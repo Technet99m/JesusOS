@@ -88,6 +88,7 @@ export function linkedHost() {
   const path = "/fixture/" + nonce;
   let count = 0;
   let invalid = false;
+  let recovering = false;
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -114,7 +115,13 @@ export function linkedHost() {
         return reject();
       const body = await request.json().catch(() => null);
       const step = steps[count];
-      if (!step || !body || body.id !== count + 1) return reject();
+      if (
+        (!recovering && count >= 3) ||
+        !step ||
+        !body ||
+        body.id !== count + 1
+      )
+        return reject();
       const [name, args, response] = step;
       if (
         !isDeepStrictEqual(body, {
@@ -140,22 +147,73 @@ export function linkedHost() {
     void server.stop(true);
     throw Error("No usable linked fixture port");
   }
+  function unexpected() {
+    return Error(
+      "Unexpected linked fixture traffic after " + count + " accepted requests",
+    );
+  }
+  function verifyLaunch() {
+    if (recovering || invalid || count !== 3) throw unexpected();
+  }
   return {
     port,
     nonce,
     async stop() {
       await server.stop(true);
     },
+    verifyLaunch,
+    beginRecovery() {
+      verifyLaunch();
+      recovering = true;
+    },
     verify() {
-      if (invalid || count !== steps.length)
-        throw Error(
-          "Unexpected linked fixture traffic after " +
-            count +
-            " accepted requests",
-        );
+      if (invalid || count !== steps.length) throw unexpected();
       return steps.map((step) => step[0]);
     },
   };
+}
+
+const launchSteps = ["links", "projects", "lost"];
+const recoverySteps = ["reconcile", "followup", "read"];
+const phases = {
+  launch: launchSteps.join(","),
+  recover: ["restore", ...recoverySteps].join(","),
+};
+
+function parsePhase(output: string, phase: keyof typeof phases) {
+  const lines = output.trim().split(/\r?\n/);
+  function field(name: string) {
+    const prefix = "INSTRUMENTATION_RESULT: " + name + "=";
+    const matches = lines.filter((line) => line.startsWith(prefix));
+    return matches.length === 1 ? matches[0].slice(prefix.length) : "";
+  }
+  const localNetwork = field("local_network");
+  const pid = field("pid");
+  if (
+    lines.at(-1) !== "INSTRUMENTATION_CODE: -1" ||
+    lines
+      .slice(0, -1)
+      .some((line) =>
+        /^(INSTRUMENTATION_(FAILED|CODE)|INSTRUMENTATION_RESULT: failed=)/.test(
+          line,
+        ),
+      ) ||
+    field("result") !== "PASS" ||
+    field("phase") !== phase ||
+    field("passed") !== phases[phase] ||
+    !/^(implicit|absent)$/.test(localNetwork) ||
+    !/^[1-9]\d{0,6}$/.test(pid)
+  ) {
+    const stage = field("failed");
+    const line = field("line");
+    throw Error(
+      "Linked fixture failed at " +
+        (/^[a-z_]{1,40}$/.test(stage) ? stage : phase) +
+        " line " +
+        (/^\d{1,5}$/.test(line) ? line : "unknown"),
+    );
+  }
+  return { pid: Number(pid), localNetwork };
 }
 
 export async function testLinked(
@@ -165,63 +223,57 @@ export async function testLinked(
 ) {
   if (
     !/^Success$/m.test(
-      await command(["install", "-t", join(dir, "LinkedTests.apk")], 60000),
+      await command(
+        ["install", "-t", "--user", "0", join(dir, "LinkedTests.apk")],
+        60000,
+      ),
     )
   )
     throw Error("Linked tests installation failed");
   const host = linkedHost();
-  let output;
-  try {
-    output = await command(
+  async function run(phase: keyof typeof phases, previous?: number) {
+    const output = await command(
       [
         "shell",
-        "am instrument -w -r -e port " +
+        "am instrument -w -r --user 0 -e phase " +
+          phase +
+          " -e port " +
           host.port +
           " -e nonce " +
           host.nonce +
+          (previous === undefined ? "" : " -e previous " + previous) +
           " org.jesusos.linkedtests/.LinkedTests",
       ],
       90000,
     );
+    return parsePhase(output, phase);
+  }
+  let launch, recover;
+  try {
+    launch = await run("launch");
+    host.verifyLaunch();
+    // Only the self-instrumenting test APK on unlocked user 0 can reach this step.
+    const stopped = await command(
+      ["shell", "am force-stop --user 0 org.jesusos.linkedtests"],
+      10000,
+    );
+    if (stopped.trim()) throw Error("Linked fixture force-stop failed");
+    host.beginRecovery();
+    recover = await run("recover", launch.pid);
   } finally {
     await host.stop();
   }
-  const lines = output.split(/\r?\n/);
-  const localNetwork = output.match(
-    /^INSTRUMENTATION_RESULT: local_network=(implicit|absent)\r?$/m,
-  )?.[1];
-  const cases = "links,projects,lost,reconcile,followup,read";
   if (
-    !localNetwork ||
-    lines.at(-1) !== "INSTRUMENTATION_CODE: -1" ||
-    lines.some(
-      (v) =>
-        v.startsWith("INSTRUMENTATION_FAILED") ||
-        v.startsWith("INSTRUMENTATION_RESULT: failed="),
-    ) ||
-    !["result=PASS", "passed=" + cases].every((s) =>
-      lines.includes("INSTRUMENTATION_RESULT: " + s),
-    ) ||
-    lines.filter((v) => /^INSTRUMENTATION_RESULT: (result|passed)=/.test(v))
-      .length !== 2
-  ) {
-    const stage = output.match(
-      /^INSTRUMENTATION_RESULT: failed=([a-z_]{1,40})\r?$/m,
-    )?.[1];
-    const line = output.match(
-      /^INSTRUMENTATION_RESULT: line=(\d{1,5})\r?$/m,
-    )?.[1];
-    throw Error(
-      "Linked fixture failed at " +
-        (stage ?? "unknown") +
-        " line " +
-        (line ?? "unknown"),
-    );
-  }
+    launch.pid === recover.pid ||
+    launch.localNetwork !== recover.localNetwork
+  )
+    throw Error("Linked fixture process or permissions mismatch");
   record("Linked requests", {
     host: "loopback fixture",
-    localNetwork,
+    localNetwork: launch.localNetwork,
+    pids: [launch.pid, recover.pid],
+    restored: "UNCERTAIN",
     methods: host.verify(),
-    passed: cases.split(","),
+    passed: [...launchSteps, ...recoverySteps],
   });
 }

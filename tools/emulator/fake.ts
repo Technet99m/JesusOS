@@ -78,9 +78,32 @@ if (binary === "adb" && args[0] === "keygen") {
     process.stdout.write(
       Buffer.from("89504e470d0a1a0a49454e4400000000", "hex"),
     );
-  else if (command === "emu")
+  else if (command === "emu") {
+    if (args.includes("load")) {
+      assert.equal(args.at(-1), "clean");
+      assert.ok(existsSync("marked"));
+      writeFileSync("restored", "");
+      if (mode === "reject-load") {
+        console.log("KO: invalid");
+        process.exit(0);
+      }
+    }
     console.log(args.at(-1) === "list" ? "1 clean 10M" : "OK");
-  else if (command === "logcat") {
+  } else if (cmd.startsWith("cd /data/local/tmp && set -C")) {
+    writeFileSync("marked", "");
+    console.log("changed");
+  } else if (cmd.startsWith("cd /data/local/tmp && test -r")) {
+    assert.ok(existsSync("restored"));
+    const marker =
+      mode === "stale-marker" || (mode === "disk-only" && existsSync("reboot"))
+        ? "present"
+        : "absent";
+    if (existsSync("reboot")) console.log(marker);
+    else
+      console.log(
+        `01234567-89ab-cdef-0123-4567890123${cold.at(-1)}0\n455\n1\nEnforcing\n${marker}`,
+      );
+  } else if (command === "logcat") {
     if (args.slice(6).includes("-s"))
       console.log("Example error\nsecret=should-be-omitted");
   } else if (cmd.startsWith("logcat -d -b crash")) {

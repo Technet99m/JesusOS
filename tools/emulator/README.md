@@ -70,20 +70,21 @@ mDNS and automatic emulator scans on its private ADB server.
 
 Use these options for focused runs.
 
-| Option             | Effect                                                                                                                                                                                                                                                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--timeout 300`    | Budget in seconds per boot or reboot, from 1 to 1800. ADB commands and teardown have separate limits.                                                                                                                                                                           |
-| `--boots 1`        | Single cold boot plus reboot for diagnosis. Two cold boots are required for acceptance.                                                                                                                                                                                         |
-| `--port 5580`      | Even console port from 5554 through 5682. The next port and console port plus 10000 must also be free.                                                                                                                                                                          |
-| `--snapshot`       | Save and confirm a named `clean` snapshot at Home on the final cold boot, before opening Settings, browsing or installing fixtures. Saving can fail on unsupported emulator configurations.                                                                                     |
-| `--fixtures DIR`   | Run the project's disposable APK checks once after the final reboot. Supply a trusted directory with `Assistant.apk`, `TestTarget.apk` and `FixtureTests.apk`.                                                                                                                  |
-| `--assist-role`    | Requires `--fixtures`. Temporarily select the test assistant on an unconfigured guest. Invoke it via the system Assist key from Home, Settings and the browser. Back must restore the exact source window.                                                                      |
-| `--phone-use DIR`  | Provide TestTarget and [PhoneUse and PhoneUseTests](../../apps/PhoneUse/README.md) signed with the same local fixture key. Exercise the scripted form with consent, interruption and lock tests.                                                                                |
-| `--panel DIR`      | Exercise the [local assistant](../../tools/platform/product.md), reboot persistence and share consent with `PanelTests.apk`. Lineage requires the built-in package. Stock also needs a locally built `JesusAssistant.apk` for sideloading. Run separately from `--assist-role`. |
-| `--power`          | Requires `--panel DIR`. Temporarily use a single long power press to invoke the panel from Settings. Verify that power with volume up is mapped to the power menu. Restore both settings.                                                                                       |
-| `--linked DIR`     | Run the [synthetic linked-thread contract](../../apps/LinkedTests/) with `LinkedTests.apk`. The guest calls an isolated host fixture over loopback. No real T3 connection or credentials are used.                                                                              |
-| `--wg-manager DIR` | Run [profile management](../../networking/wireguard/Manager/) checks on a fresh guest with two test APKs. Uses encrypted storage and simulated switches. No rooted bridge is required.                                                                                          |
-| `--wireguard DIR`  | Run the [dual-tunnel WireGuard test](../../networking/wireguard/README.md) after the last reboot. This opt-in test alone restarts the disposable guest's debug bridge as root and then unroots it.                                                                              |
+| Option               | Effect                                                                                                                                                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--timeout 300`      | Budget in seconds per boot or reboot, from 1 to 1800. ADB commands and teardown have separate limits.                                                                                                                                                                           |
+| `--boots 1`          | Single cold boot plus reboot for diagnosis. Two cold boots are required for acceptance.                                                                                                                                                                                         |
+| `--port 5580`        | Even console port from 5554 through 5682. The next port and console port plus 10000 must also be free.                                                                                                                                                                          |
+| `--snapshot`         | Save and confirm a named `clean` snapshot at Home on the final cold boot, before opening Settings, browsing or installing fixtures. Saving can fail on unsupported emulator configurations.                                                                                     |
+| `--restore-snapshot` | Also load the snapshot in the same session. Verify a later marker file disappeared, the boot ID and system server PID stayed the same, SELinux is enforcing and Home returns. Verify the marker is still absent after reboot. Implies `--snapshot`.                             |
+| `--fixtures DIR`     | Run the project's disposable APK checks once after the final reboot. Supply a trusted directory with `Assistant.apk`, `TestTarget.apk` and `FixtureTests.apk`.                                                                                                                  |
+| `--assist-role`      | Requires `--fixtures`. Temporarily select the test assistant on an unconfigured guest. Invoke it via the system Assist key from Home, Settings and the browser. Back must restore the exact source window.                                                                      |
+| `--phone-use DIR`    | Provide TestTarget and [PhoneUse and PhoneUseTests](../../apps/PhoneUse/README.md) signed with the same local fixture key. Exercise the scripted form with consent, interruption and lock tests.                                                                                |
+| `--panel DIR`        | Exercise the [local assistant](../../tools/platform/product.md), reboot persistence and share consent with `PanelTests.apk`. Lineage requires the built-in package. Stock also needs a locally built `JesusAssistant.apk` for sideloading. Run separately from `--assist-role`. |
+| `--power`            | Requires `--panel DIR`. Temporarily use a single long power press to invoke the panel from Settings. Verify that power with volume up is mapped to the power menu. Restore both settings.                                                                                       |
+| `--linked DIR`       | Run the [synthetic linked-thread contract](../../apps/LinkedTests/) with `LinkedTests.apk`. The guest calls an isolated host fixture over loopback. No real T3 connection or credentials are used.                                                                              |
+| `--wg-manager DIR`   | Run [profile management](../../networking/wireguard/Manager/) checks on a fresh guest with two test APKs. Uses encrypted storage and simulated switches. No rooted bridge is required.                                                                                          |
+| `--wireguard DIR`    | Run the [dual-tunnel WireGuard test](../../networking/wireguard/README.md) after the last reboot. This opt-in test alone restarts the disposable guest's debug bridge as root and then unroots it.                                                                              |
 
 The two assistant checks require an unlocked, provisioned Android 17 guest with
 no existing assistant. The runner refuses to displace another assistant. Each
@@ -103,8 +104,36 @@ Additional evidence can include `adb-error.log`, `failure.log`, `crash.log`,
 screenshots and local log excerpts are private. Keep the entire output directory
 out of Git and shared reports. Never sign into personal accounts on these AVDs.
 The runner generates one private ADB key pair before starting either process. It removes the pair and console token from the private
-home at shutdown. Snapshot checks confirm the save only. Restoring with a new
-ADB key may require authorization. The repeatable reset path always uses a new AVD.
+home at shutdown. Use `--restore-snapshot` for an immediate round trip.
+Restoring in a later session with a new ADB key may require authorization.
+The repeatable reset path always uses a new AVD.
+
+## Check a completed run offline
+
+Use the directory printed after `Evidence` and the checksum file from the corresponding build.
+
+```sh
+bun tools/emulator/acceptance.ts "$baseline" --checksums "$baseline_build/images.sha256"
+bun tools/emulator/acceptance.ts "$integrated" --require-restore --integrated --checksums "$integrated_build/images.sha256"
+bun tools/emulator/acceptance.ts "$stock" --stock
+```
+
+The checker reads the summary and both event logs. It requires two wiped boots,
+two reboots, four different boot IDs, one image identity, enforcing SELinux,
+Home, Settings, a browser request, a stable system server and crash checks.
+The checker verifies any requested save or restore. Pass `--require-restore`
+to reject runs without a verified rewind. When the run includes `--linked`,
+the checker requires two distinct process IDs, the saved uncertain state
+and exactly one launch among six ordered requests on the loopback fixture.
+`--integrated` requires `--checksums` and checks for the system assistant before and after reboot, the role and return checks,
+local thread persistence and share consent. Stock requires the WebView shell
+and cannot satisfy either Lineage check.
+
+The JSON result lists timings and any requested options outside the check in
+`notChecked`. Review those events separately. The checker compares recorded
+image hashes to the supplied receipt. It cannot authenticate logs or verify
+current disk images. Exit codes are 0 for success, 1 for incomplete or
+inconsistent evidence and 2 for invalid arguments.
 
 Run the tests from the manifest checkout with `bun test tools/emulator`. The
 smoke tests put fake CLI executables on an isolated path, use loopback sockets

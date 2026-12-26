@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import org.jesusos.assistant.fixture.linked.RequestStore;
 import org.json.JSONArray;
@@ -68,6 +69,13 @@ public final class ScenarioTest {
     public static void main(String[] args) throws Exception {
         endpoints();
         expect("PASS", 6, ScenarioTest::normal);
+        // A missing, stale or altered snapshot must fail before any recovery RPC.
+        expect("restore", 3, ScenarioTest::normal, Map::clear);
+        expect("restore", 3, ScenarioTest::normal, saved -> saved.put("0.0.session", "stale"));
+        expect("restore", 3, ScenarioTest::normal, saved -> saved.put("0.0.state", "SENDING"));
+        expect("restore", 3, ScenarioTest::normal, saved -> saved.put("0.0.request", "req2"));
+        expect("restore", 3, ScenarioTest::normal, saved -> saved.put("0.project", "other"));
+        expect("restore", 3, ScenarioTest::normal, saved -> saved.put("0.quote", "changed"));
         change("links", 1, body -> body.replace("reachable", "offline"));
         change("projects", 2, body -> body.replace("null", "\"more\""));
         change("reconcile", 4, body -> body.replace("[{" + THREAD + "}]", "[]"));
@@ -212,6 +220,15 @@ public final class ScenarioTest {
     }
 
     private static void expect(String outcome, int requests, Responder responder) throws Exception {
+        expect(outcome, requests, responder, saved -> {});
+    }
+
+    private static void expect(
+            String outcome,
+            int requests,
+            Responder responder,
+            Consumer<Map<String, String>> between)
+            throws Exception {
         List<Throwable> errors = Collections.synchronizedList(new ArrayList<>());
         List<String> seen = Collections.synchronizedList(new ArrayList<>());
         HttpServer server =
@@ -262,10 +279,13 @@ public final class ScenarioTest {
                             server.getAddress().getAddress().getHostAddress(),
                             server.getAddress().getPort(),
                             "/fixture/" + NONCE);
-            Scenario scenario = new Scenario(url, () -> store);
+            Scenario scenario = new Scenario(url, store);
             String actual = "PASS";
             try {
-                scenario.run();
+                scenario.launch();
+                between.accept(saved);
+                scenario = new Scenario(url, store);
+                scenario.recover();
             } catch (AssertionError failure) {
                 actual = scenario.stage();
             }

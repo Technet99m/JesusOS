@@ -90,7 +90,7 @@ async function invoke(mode: string, ...options: string[]) {
 }
 
 test("two separate Lineage wipes, reboot each, retain bounded evidence", async () => {
-  const r = await invoke("pass", "--provision", "--snapshot");
+  const r = await invoke("pass", "--provision", "--restore-snapshot");
   expect(r.code, r.err).toBe(0);
   expect(r.summary.passed).toBe(2);
   expect(statSync(r.run).mode & 0o077).toBe(0);
@@ -111,6 +111,16 @@ test("two separate Lineage wipes, reboot each, retain bounded evidence", async (
     expect(commands).toContain("android.intent.category.BROWSABLE");
     expect(commands).toContain("reboot\n");
     expect(commands.includes("snapshot save clean")).toBe(cold === "cold-2");
+    expect(commands.includes("snapshot load clean")).toBe(cold === "cold-2");
+    if (cold === "cold-2") {
+      expect(commands.indexOf("snapshot load clean")).toBeLessThan(
+        commands.indexOf("android.settings.SETTINGS"),
+      );
+      expect(r.read(cold + "/events.json")).toContain("snapshot disk verified");
+    }
+    expect(r.read(cold + "/events.json").includes("snapshot restored")).toBe(
+      cold === "cold-2",
+    );
     expect(existsSync(join(r.run, cold, "after-reboot.png"))).toBeTrue();
   }
 }, 60000);
@@ -176,3 +186,23 @@ test("a missing public key stops launch and removes the private key", async () =
   expect(existsSync(join(r.run, "cold-1/.android/adbkey"))).toBeFalse();
   expect(existsSync(join(r.run, "cold-1/commands.log"))).toBeFalse();
 });
+
+for (const [mode, error] of [
+  ["reject-load", "Snapshot load rejected"],
+  ["stale-marker", "Snapshot did not rewind userdata"],
+  ["disk-only", "Snapshot marker returned after reboot"],
+])
+  test(
+    "reject failed snapshot restore: " + mode,
+    async () => {
+      const r = await invoke(mode, "--boots", "1", "--restore-snapshot");
+      expect(r.code).not.toBe(0);
+      expect(r.summary.error).toContain(error);
+      const commands = r.read("cold-1/commands.log");
+      expect(commands.match(/snapshot load clean/g)).toHaveLength(1);
+      if (mode !== "disk-only")
+        expect(commands).not.toContain("android.settings.SETTINGS");
+      expect(commands).not.toContain("install -t");
+    },
+    60000,
+  );

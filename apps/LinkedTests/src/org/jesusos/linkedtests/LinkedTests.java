@@ -10,6 +10,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Process;
 import android.os.UserManager;
 import java.net.CookieHandler;
 import java.net.URL;
@@ -30,27 +31,37 @@ public final class LinkedTests extends Instrumentation {
     @Override
     public void onStart() {
         Bundle result = new Bundle();
-        SharedPreferences preferences = null;
         Scenario scenario = null;
         try {
             checkDevice(result);
             URL endpoint =
                     HttpT3.endpoint(arguments.getString("port"), arguments.getString("nonce"));
-            preferences =
+            String phase = arguments.getString("phase");
+            int pid = Process.myPid();
+            SharedPreferences preferences =
                     getTargetContext().getSharedPreferences("linked-tests", Context.MODE_PRIVATE);
-            require(preferences.edit().clear().commit());
-            SharedPreferences saved = preferences;
-            scenario = new Scenario(endpoint, () -> TestAccess.store(saved));
-            scenario.run();
-            result.putString("passed", Scenario.PASSED);
+            if ("launch".equals(phase)) {
+                require(!arguments.containsKey("previous"));
+                require(preferences.edit().clear().commit());
+                scenario = new Scenario(endpoint, TestAccess.store(preferences));
+                scenario.launch();
+                result.putString("passed", Scenario.LAUNCHED);
+            } else {
+                require("recover".equals(phase));
+                int previous = Integer.parseInt(arguments.getString("previous"));
+                require(previous > 0 && previous != pid);
+                scenario = new Scenario(endpoint, TestAccess.store(preferences));
+                scenario.recover();
+                require(preferences.edit().clear().commit());
+                result.putString("passed", Scenario.RECOVERED);
+            }
+            result.putString("phase", phase);
+            result.putInt("pid", pid);
             result.putString("result", "PASS");
         } catch (Throwable failure) {
             result.putString("result", "FAIL");
             result.putString("failed", scenario == null ? "setup" : scenario.stage());
             result.putInt("line", line(failure, scenario == null));
-        }
-        if (preferences != null) {
-            preferences.edit().clear().commit();
         }
         finish(
                 result.containsKey("passed") ? Activity.RESULT_OK : Activity.RESULT_CANCELED,

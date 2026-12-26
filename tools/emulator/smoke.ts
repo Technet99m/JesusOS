@@ -8,6 +8,7 @@ import {
 import { basename, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
+  AdbFailure,
   imageInfo,
   log,
   phone,
@@ -34,6 +35,7 @@ function config() {
       port: { type: "string", default: "5580" },
       boots: { type: "string", default: "2" },
       provision: { type: "boolean", default: false },
+      "restore-snapshot": { type: "boolean", default: false },
       snapshot: { type: "boolean", default: false },
       fixtures: { type: "string" },
       panel: { type: "string" },
@@ -141,7 +143,8 @@ function config() {
     timeout,
     boots,
     provision: v.provision,
-    snapshot: v.snapshot,
+    snapshot: v.snapshot || v["restore-snapshot"],
+    restoreSnapshot: v["restore-snapshot"],
   };
 }
 type Config = ReturnType<typeof config>;
@@ -235,7 +238,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         // Keep the first helper error even if cleanup also fails.
         if (name !== "probe-error.log" || !existsSync(join(home, name)))
           log(join(home, name), err.bytes.toString());
-        throw Error(
+        throw new AdbFailure(
           `adb ${args[0]} ${args[1] ?? ""} failed (${child.signalCode ?? code}, truncated=${out.truncated})`,
         );
       }
@@ -494,6 +497,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       record("test provisioning");
     }
     await homeScreen("home");
+    let verifyRewind: (() => Promise<void>) | undefined;
     if (c.snapshot && cold === c.boots) {
       const result = await command(
         ["emu", "avd", "snapshot", "save", "clean"],
@@ -503,6 +507,20 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       if (/^KO/m.test(result) || /^KO/m.test(list) || !/\bclean\b/.test(list))
         throw Error("Snapshot save not confirmed");
       record("snapshot", { name: "clean" });
+      if (c.restoreSnapshot) {
+        const { restoreSnapshot } = await import("./snapshot");
+        const { afterReboot, ...restore } = await restoreSnapshot(
+          command,
+          ports,
+          id,
+          pid,
+          c.timeout * 1000,
+        );
+        verifyRewind = afterReboot;
+        record("snapshot restored", restore);
+        await homeScreen("after-restore");
+        await crashCheck();
+      }
     }
     await launch("settings", "-a android.settings.SETTINGS");
     await network();
@@ -527,6 +545,10 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     }
     const rebooted = await boot(id);
     await homeScreen("after-reboot");
+    if (verifyRewind) {
+      await verifyRewind();
+      record("snapshot disk verified", { marker: "absent" });
+    }
     await crashCheck();
     const rebootedPid = await shell("pidof system_server");
     if (panel) {

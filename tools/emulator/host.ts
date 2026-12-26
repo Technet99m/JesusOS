@@ -206,6 +206,10 @@ export function removeAuth(home: string) {
   }
 }
 
+// Only a failed bridge subprocess can indicate a transient disconnect.
+// Ownership failures and cancellation must propagate immediately.
+export class AdbFailure extends Error {}
+
 export type Env = ReturnType<typeof phone>;
 let cancelled = false;
 const children = new Set<Bun.Subprocess>();

@@ -1,0 +1,548 @@
+import { expect, test } from "bun:test";
+import {
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { checkEvidence, type Options } from "./acceptance";
+
+type Event = { step: string; elapsedMs: number; [key: string]: any };
+type Run = { summary: Record<string, any>; cold: Event[][] };
+const names = [
+  "system-qemu.img",
+  "vendor-qemu.img",
+  "ramdisk-qemu.img",
+  "kernel-ranchu",
+];
+const secret = "private-value";
+const lineagePrint =
+  "test/lineage_sdk_phone_x86_64/emu64x:17/id/1:userdebug/test-keys";
+
+function fixture(mode: "stock" | "lineage" | "integrated"): Run {
+  const stock = mode === "stock";
+  const fingerprint = stock ? "test/sdk/emu:17/id/1:user/keys" : lineagePrint;
+  const browser = stock ? "org.chromium.webview_shell" : "org.lineageos.jelly";
+  const launcher = "com.android.launcher3";
+  const started = Date.now();
+  const cold = [1, 2].map((n) => {
+    const events: Event[] = [];
+    const add = (step: string, data: object = {}) =>
+      events.push({ step, elapsedMs: events.length * 100, ...data });
+    const boot = (step: string, id: number) => {
+      add(step, {
+        id: `00000000-0000-4000-8000-00000000000${id}`,
+        durationMs: 100,
+      });
+      add("identity", {
+        fingerprint,
+        product: stock ? "sdk" : "lineage_sdk_phone_x86_64",
+        abi: "x86_64",
+        version: stock ? "" : "24.0",
+        type: stock ? "user" : "userdebug",
+        api: "37",
+        qemu: "1",
+        selinux: "Enforcing",
+      });
+    };
+    const panel = mode === "integrated" && n === 2;
+    add("launch", { argv: [secret, "-wipe-data", "-no-snapshot-load"] });
+    boot("boot", n * 2);
+    add("home", { pkg: launcher });
+    if (n === 2) add("snapshot", { name: "clean" });
+    add("settings", { pkg: "com.android.settings" });
+    add("network", { host: "10.0.2.2", durationMs: 5 });
+    add("browser", { pkg: browser });
+    add("browser fixture", { requested: true });
+    add("system_server stable", { pid: "600" });
+    add("crash buffer checked");
+    if (panel) {
+      add("installed APK", { name: "PanelTests.apk", sha256: "0".repeat(64) });
+      add("assistant location", { phase: "before", source: "system image" });
+      add("assistant role active", { mode: "panel" });
+      for (const [from, pkg] of [
+        ["home", launcher],
+        ["settings", "com.android.settings"],
+        ["browser", browser],
+      ])
+        add("assist key", { from, pkg, returned: true });
+      add("assistant role restored");
+      add("local panel before reboot", {
+        passed: "offline,stop,retry,threads,cancel,approve,pending".split(","),
+      });
+      add("crash buffer checked");
+    }
+    boot("reboot", n * 2 + 1);
+    add("after-reboot", { pkg: launcher });
+    add("crash buffer checked");
+    if (panel) {
+      add("assistant location", { phase: "after", source: "system image" });
+      add("local panel after reboot", {
+        passed: "reboot,drafts,history,no_replay".split(","),
+      });
+      add("local panel share", {
+        passed: "resolve,reject,discard,leave,confirm,isolated".split(","),
+      });
+      add("crash buffer checked");
+    }
+    add("passed");
+    return events;
+  });
+  return {
+    cold,
+    summary: {
+      dir: "/nonexistent/" + secret,
+      image: stock
+        ? {
+            kind: "stock",
+            target: "android-37.0",
+            tag: "default",
+            fingerprint: "",
+          }
+        : {
+            kind: "lineage",
+            target: "android-37",
+            tag: "lineage",
+            fingerprint,
+          },
+      images: stock
+        ? {}
+        : Object.fromEntries(names.map((v, i) => [v, String(i).repeat(64)])),
+      ...(mode === "integrated" && { panel: "/nonexistent/" + secret }),
+      timeout: 180,
+      boots: 2,
+      snapshot: true,
+      passed: 2,
+      error: "",
+      started: new Date(started).toISOString(),
+      finished: new Date(started + 9000).toISOString(),
+    },
+  };
+}
+
+function save(run: Run) {
+  const dir = mkdtempSync(join(tmpdir(), "acceptance-"));
+  writeFileSync(join(dir, "summary.json"), JSON.stringify(run.summary));
+  run.cold.forEach((events, i) => {
+    mkdirSync(join(dir, `cold-${i + 1}`));
+    writeFileSync(
+      join(dir, `cold-${i + 1}/events.json`),
+      JSON.stringify(events),
+    );
+  });
+  if (run.summary.image?.kind === "lineage" && run.summary.images)
+    writeFileSync(
+      join(dir, "receipt"),
+      names.map((name) => run.summary.images[name] + "  " + name).join("\n") +
+        "\n",
+    );
+  return dir;
+}
+const pick = (run: Run, cold: number, step: string, nth = 0) =>
+  run.cold[cold - 1].filter((e) => e.step === step)[nth];
+const drop = (run: Run, cold: number, step: string, nth = 0) => {
+  const events = run.cold[cold - 1];
+  events.splice(events.indexOf(pick(run, cold, step, nth)), 1);
+};
+function rejects(
+  mode: "stock" | "lineage" | "integrated",
+  message: string,
+  change: (run: Run) => void,
+) {
+  const run = fixture(mode);
+  change(run);
+  const dir = save(run);
+  const result = checkEvidence(dir, {
+    checksums: mode === "integrated" ? join(dir, "receipt") : undefined,
+    stock: mode === "stock",
+    integrated: mode === "integrated",
+  });
+  expect(result.ok, message).toBe(false);
+  if (!result.ok) expect(result.failures.join("\n")).toContain(message);
+  expect(JSON.stringify(result)).not.toContain(secret);
+}
+
+test("accept complete runs in their own mode only", () => {
+  const stock = save(fixture("stock"));
+  const lineage = save(fixture("lineage"));
+  const integrated = save(fixture("integrated"));
+  expect(checkEvidence(stock, { stock: true })).toEqual({
+    ok: true,
+    kind: "stock",
+    integrated: false,
+    receipt: false,
+    snapshot: true,
+    restored: false,
+    linked: false,
+    boots: [
+      { bootMs: 100, rebootMs: 100, totalMs: 1400 },
+      { bootMs: 100, rebootMs: 100, totalMs: 1500 },
+    ],
+    notChecked: [],
+  });
+  expect(checkEvidence(lineage)).toMatchObject({ ok: true, kind: "lineage" });
+  expect(checkEvidence(integrated, { integrated: true }).ok).toBeFalse();
+  expect(checkEvidence(lineage, { requireRestore: true }).ok).toBeFalse();
+  expect(
+    checkEvidence(integrated, {
+      integrated: true,
+      checksums: join(integrated, "receipt"),
+    }),
+  ).toMatchObject({
+    ok: true,
+    integrated: true,
+    notChecked: [],
+  });
+  expect(checkEvidence(integrated)).toMatchObject({ notChecked: ["panel"] });
+  const wrong: [string, Options][] = [
+    [stock, {}],
+    [lineage, { stock: true }],
+    [lineage, { integrated: true }],
+    [integrated, { stock: true, integrated: true }],
+    [stock, { stock: true, checksums: "x" }],
+  ];
+  for (const [dir, options] of wrong)
+    expect(checkEvidence(dir, options).ok).toBe(false);
+});
+
+test("require a verified rewind at Home when restore was requested", () => {
+  const restored = () => {
+    const run = fixture("lineage");
+    const events = run.cold[1];
+    const snapshot = pick(run, 2, "snapshot");
+    events.splice(
+      events.indexOf(snapshot) + 1,
+      0,
+      {
+        step: "snapshot restored",
+        name: "clean",
+        elapsedMs: snapshot.elapsedMs + 25,
+        id: pick(run, 2, "boot").id,
+        pid: "600",
+        marker: "absent",
+        durationMs: 20,
+      },
+      {
+        step: "after-restore",
+        pkg: "com.android.launcher3",
+        elapsedMs: snapshot.elapsedMs + 50,
+      },
+      { step: "crash buffer checked", elapsedMs: snapshot.elapsedMs + 75 },
+    );
+    events.splice(events.indexOf(pick(run, 2, "after-reboot")) + 1, 0, {
+      step: "snapshot disk verified",
+      marker: "absent",
+      elapsedMs: pick(run, 2, "after-reboot").elapsedMs,
+    });
+    run.summary.restoreSnapshot = true;
+    return run;
+  };
+  expect(checkEvidence(save(restored()))).toMatchObject({
+    ok: true,
+    restored: true,
+    notChecked: [],
+  });
+  for (const key of ["name", "id", "pid", "marker", "durationMs"]) {
+    const run = restored();
+    pick(run, 2, "snapshot restored")[key] = secret;
+    expect(checkEvidence(save(run)).ok).toBeFalse();
+  }
+  for (const key of [
+    "snapshot",
+    "snapshot restored",
+    "after-restore",
+    "snapshot disk verified",
+    "crash buffer checked",
+  ]) {
+    const run = restored();
+    drop(run, 2, key);
+    expect(checkEvidence(save(run)).ok).toBeFalse();
+  }
+  const run = restored();
+  run.summary.restoreSnapshot = false;
+  expect(checkEvidence(save(run)).ok).toBeFalse();
+  const plain = fixture("lineage");
+  drop(plain, 2, "snapshot");
+  plain.summary.snapshot = false;
+  expect(checkEvidence(save(plain))).toMatchObject({
+    ok: true,
+    snapshot: false,
+    restored: false,
+    linked: false,
+  });
+});
+
+test("reject an incomplete or altered summary", () => {
+  const cases: [string, (s: Run["summary"]) => void][] = [
+    ["two passed cold boots", (s) => (s.passed = 1)],
+    ["two passed cold boots", (s) => (s.boots = 1)],
+    ["reported an error", (s) => (s.error = secret)],
+    ["finish times", (s) => delete s.finished],
+    ["finish times", (s) => (s.finished = s.started)],
+    ["snapshot setting", (s) => delete s.snapshot],
+    ["invalid timeout", (s) => (s.timeout = 0)],
+    ["image identity", (s) => (s.image.fingerprint = secret)],
+    ["image hashes", (s) => delete s.images],
+    ["image hashes", (s) => delete s.images["kernel-ranchu"]],
+    ["image hashes", (s) => (s.images["kernel-ranchu"] = secret)],
+    ["image hashes", (s) => (s.images[secret] = "0".repeat(64))],
+    ["unexpected format", (s) => (s.image = null)],
+  ];
+  for (const [message, change] of cases)
+    rejects("lineage", message, (run) => change(run.summary));
+});
+
+test("require every core step once, in order, on both boots", () => {
+  for (const cold of [1, 2]) {
+    for (const step of new Set(fixture("lineage").cold[0].map((e) => e.step))) {
+      rejects("lineage", `cold-${cold}: `, (run) => drop(run, cold, step));
+      if (step !== "crash buffer checked")
+        rejects("lineage", "near", (run) =>
+          run.cold[cold - 1].splice(1, 0, {
+            ...pick(run, cold, step),
+            elapsedMs: 0,
+          }),
+        );
+    }
+    rejects("lineage", "crash check after reboot", (run) =>
+      drop(run, cold, "crash buffer checked", 1),
+    );
+  }
+  rejects("lineage", "near 'home'", (run) => {
+    const home = pick(run, 1, "home"),
+      settings = pick(run, 1, "settings");
+    [home.step, settings.step] = [settings.step, home.step];
+  });
+  rejects("lineage", "recorded a failure", (run) =>
+    run.cold[1].push({ step: "failed", elapsedMs: 9999, error: secret }),
+  );
+  rejects("lineage", "out of place", (run) =>
+    run.cold[1].push({ step: "extra", elapsedMs: 9999 }),
+  );
+});
+
+test("reject altered boot, identity and application evidence", () => {
+  const cases: [string, string, number, object][] = [
+    ["clean cold boot", "launch", 0, { argv: ["-wipe-data"] }],
+    ["invalid boot ID", "boot", 0, { id: secret }],
+    ["boot duration", "boot", 0, { durationMs: 101.5 }],
+    ["boot duration", "boot", 0, { durationMs: 5000 }],
+    ["reboot duration", "reboot", 0, { durationMs: 103 }],
+    ["reboot duration", "reboot", 0, { durationMs: 0 }],
+    ["times go backwards", "network", 0, { elapsedMs: 1 }],
+    ["event format", "network", 0, { elapsedMs: secret }],
+    ["not enforcing after boot", "identity", 0, { selinux: "Permissive" }],
+    ["not enforcing after reboot", "identity", 1, { selinux: "Permissive" }],
+    ["fingerprint changed", "identity", 1, { fingerprint: secret }],
+    ["mismatch after reboot", "identity", 1, { product: "sdk" }],
+    ["mismatch after boot", "identity", 0, { version: "" }],
+    ["mismatch after boot", "identity", 0, { type: "user" }],
+    ["mismatch after boot", "identity", 0, { api: "36" }],
+    ["mismatch after boot", "identity", 0, { qemu: "" }],
+    ["mismatch after boot", "identity", 0, { abi: "arm64-v8a" }],
+    ["launcher", "home", 0, { pkg: secret }],
+    ["launcher", "after-reboot", 0, { pkg: secret }],
+    ["Settings", "settings", 0, { pkg: secret }],
+    ["unexpected browser", "browser", 0, { pkg: secret }],
+    ["local fixture", "browser fixture", 0, { requested: false }],
+    ["loopback", "network", 0, { host: secret }],
+    ["system_server", "system_server stable", 0, { pid: "" }],
+  ];
+  for (const cold of [1, 2])
+    for (const [message, step, nth, data] of cases)
+      rejects("lineage", message, (run) =>
+        Object.assign(pick(run, cold, step, nth), data),
+      );
+  rejects("lineage", "reused reboot ID", (run) => {
+    pick(run, 1, "reboot").id = pick(run, 1, "boot").id;
+  });
+  rejects("lineage", "cold-2: reused boot ID", (run) => {
+    pick(run, 2, "boot").id = pick(run, 1, "reboot").id;
+  });
+  // Stock has no summary fingerprint, so only the comparison catches this.
+  rejects("stock", "near 'browser'", (run) => {
+    pick(run, 2, "browser").step = "browser skipped";
+  });
+  rejects("stock", "fingerprint changed", (run) => {
+    pick(run, 2, "identity", 1).fingerprint = secret;
+  });
+  rejects("stock", "mismatch", (run) => {
+    pick(run, 2, "identity").version = "24.0";
+  });
+  rejects("stock", "mismatch", (run) => {
+    run.summary.image.target = "android-36.0";
+  });
+  rejects("lineage", "clean snapshot", (run) => {
+    pick(run, 2, "snapshot").name = secret;
+  });
+});
+
+test("require the built-in assistant and all panel evidence", () => {
+  const steps = [
+    "assistant role active",
+    "assist key",
+    "assistant role restored",
+    "local panel before reboot",
+    "local panel after reboot",
+    "local panel share",
+    "assistant location",
+  ];
+  for (const step of steps)
+    rejects("integrated", "panel step", (run) => drop(run, 2, step));
+  rejects("integrated", "panel step", (run) =>
+    drop(run, 2, "assistant location", 1),
+  );
+  rejects("integrated", "--panel", (run) => delete run.summary.panel);
+  const cases: [string, string, number, object][] = [
+    ["sideloaded", "assistant location", 0, { source: "stock sideload" }],
+    ["sideloaded", "assistant location", 1, { source: "stock sideload" }],
+    ["before and after", "assistant location", 1, { phase: "before" }],
+    ["sideloaded", "installed APK", 0, { name: "JesusAssistant.apk" }],
+    ["sideloaded", "installed APK", 0, { name: "" }],
+    ["local panel", "assistant role active", 0, { mode: "fixture" }],
+    ["from home", "assist key", 0, { returned: false }],
+    ["from settings", "assist key", 1, { from: "home" }],
+    ["from browser", "assist key", 2, { pkg: secret }],
+    ["incomplete", "local panel before reboot", 0, { passed: ["threads"] }],
+    ["incomplete", "local panel after reboot", 0, { passed: [] }],
+    ["incomplete", "local panel share", 0, { passed: "isolated" }],
+  ];
+  for (const [message, step, nth, data] of cases)
+    rejects("integrated", message, (run) =>
+      Object.assign(pick(run, 2, step, nth), data),
+    );
+  rejects("integrated", "sideloaded", (run) => {
+    const events = run.cold[0];
+    events.splice(-1, 0, {
+      step: "installed APK",
+      elapsedMs: events.at(-1)!.elapsedMs,
+      name: "JesusAssistant.apk",
+    });
+  });
+  for (const nth of [1, 3])
+    rejects("integrated", "after panel tests", (run) =>
+      drop(run, 2, "crash buffer checked", nth),
+    );
+});
+
+test("compare recorded image hashes with an explicit receipt", () => {
+  const run = fixture("lineage");
+  const dir = save(run);
+  const checksums = join(dir, "images.sha256");
+  const lines = names.map((name) => `${run.summary.images[name]}  ${name}`);
+  const verify = (rows: string[]) => {
+    writeFileSync(checksums, rows.join("\n") + "\n");
+    return checkEvidence(dir, { checksums });
+  };
+  expect(verify(lines)).toMatchObject({ ok: true, receipt: true });
+  expect(verify([lines[0].replace(/^0/, "a"), ...lines.slice(1)])).toEqual({
+    ok: false,
+    failures: ["summary: checksum mismatch for system-qemu.img"],
+  });
+  for (const rows of [lines.slice(1), [...lines, lines[0]], [secret]])
+    expect(verify(rows).ok).toBe(false);
+  expect(checkEvidence(dir, { checksums: checksums + ".absent" }).ok).toBe(
+    false,
+  );
+});
+
+test("reject missing, malformed and redirected files", () => {
+  const files = ["summary.json", "cold-1/events.json", "cold-2/events.json"];
+  for (const file of files) {
+    for (const text of ["", "{", "null", "[null]", '"' + secret + '"']) {
+      const dir = save(fixture("lineage"));
+      writeFileSync(join(dir, file), text);
+      const result = checkEvidence(dir);
+      expect(result.ok).toBe(false);
+      expect(JSON.stringify(result)).not.toContain(secret);
+    }
+    const dir = save(fixture("lineage"));
+    renameSync(join(dir, file), join(dir, "moved"));
+    expect(checkEvidence(dir).ok).toBe(false);
+    symlinkSync(join(dir, "moved"), join(dir, file));
+    expect(checkEvidence(dir).ok).toBe(false);
+  }
+  const dir = save(fixture("lineage"));
+  renameSync(join(dir, "cold-2"), join(dir, "moved"));
+  symlinkSync(join(dir, "moved"), join(dir, "cold-2"));
+  expect(checkEvidence(dir).ok).toBe(false);
+});
+
+test("report compact results and exit codes", () => {
+  const cli = (...args: string[]) => {
+    const child = Bun.spawnSync([
+      process.execPath,
+      join(import.meta.dir, "acceptance.ts"),
+      ...args,
+    ]);
+    return {
+      code: child.exitCode,
+      out: child.stdout.toString(),
+      err: child.stderr.toString(),
+    };
+  };
+  const dir = save(fixture("stock"));
+  const good = cli(dir, "--stock");
+  expect(good.code).toBe(0);
+  expect(JSON.parse(good.out).ok).toBe(true);
+  expect(good.out).not.toContain(secret);
+  const bad = cli(dir);
+  expect(bad.code).toBe(1);
+  expect(JSON.parse(bad.out).ok).toBe(false);
+  for (const args of [
+    [],
+    [dir, dir],
+    [dir, "--" + secret],
+    [dir, "--stock", "--integrated"],
+  ]) {
+    const result = cli(...args);
+    expect(result.code).toBe(2);
+    expect(result.err).toStartWith("Use acceptance.ts");
+    expect(result.err).not.toContain(secret);
+  }
+});
+
+test("require recovery by a different process and a single linked launch", () => {
+  const run = fixture("stock");
+  run.summary.linked = "/fixture";
+  const check = () => checkEvidence(save(run), { stock: true });
+  expect(check().ok).toBeFalse();
+  const events = run.cold[1];
+  const linked: Event = {
+    step: "Linked requests",
+    elapsedMs: pick(run, 2, "after-reboot").elapsedMs,
+    host: "loopback fixture",
+    localNetwork: "implicit",
+    pids: [267, 300],
+    restored: "UNCERTAIN",
+    methods: [
+      "t3_environment_links",
+      "t3_project_list",
+      "t3_thread_launch",
+      "t3_thread_list",
+      "t3_thread_send",
+      "t3_thread_read",
+    ],
+    passed: ["links", "projects", "lost", "reconcile", "followup", "read"],
+  };
+  events.splice(-2, 0, linked);
+  expect(check()).toMatchObject({ ok: true, linked: true, notChecked: [] });
+  for (const data of [
+    { host: "other" },
+    { pids: [1, 1] },
+    { pids: [1, 0] },
+    { restored: "SENDING" },
+    { passed: [] },
+    { methods: [...linked.methods, "t3_thread_launch"] },
+  ]) {
+    events.splice(-3, 1, { ...linked, ...data });
+    expect(check().ok).toBeFalse();
+  }
+  events.splice(-3, 1, linked, linked);
+  expect(check().ok).toBeFalse();
+  events.splice(-2, 1);
+  expect(check().ok).toBeFalse();
+});
