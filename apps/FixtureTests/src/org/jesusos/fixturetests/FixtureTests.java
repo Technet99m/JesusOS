@@ -1,0 +1,310 @@
+package org.jesusos.fixturetests;
+
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.app.KeyguardManager;
+import android.app.UiAutomation;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+/** Fixed, in-process instrumentation for two same-signed emulator fixtures. */
+public final class FixtureTests extends Instrumentation {
+    private static final String TARGET = "org.jesusos.testtarget";
+    private static final String ASSISTANT = "org.jesusos.assistant.fixture";
+    private static final String DRAFT = "Retain this synthetic draft on rotation";
+    private static final long WAIT_MS = 5_000;
+
+    private UiAutomation ui;
+    private KeyguardManager keyguard;
+    private String stage = "setup";
+
+    @Override
+    public void onCreate(Bundle arguments) {
+        super.onCreate(arguments);
+        start();
+    }
+
+    @Override
+    public void onStart() {
+        Bundle result = new Bundle();
+        try {
+            checkFixtures();
+            ui = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+            AccessibilityServiceInfo info = ui.getServiceInfo();
+            info.packageNames = new String[] {TARGET, ASSISTANT};
+            info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+            ui.setServiceInfo(info);
+            testReport();
+            stage("assistant");
+            AssistTest.run(this);
+        } catch (RuntimeException | AssertionError | PackageManager.NameNotFoundException e) {
+            // No UI text, event payloads or exception details in the host's result stream.
+            result.putString("result", "FAIL");
+            result.putString("failed", stage);
+            for (StackTraceElement frame : e.getStackTrace()) {
+                if (FixtureTests.class.getName().equals(frame.getClassName())
+                        && !frame.getMethodName().equals("require")
+                        && !result.containsKey("runner_line")) {
+                    result.putInt("runner_line", frame.getLineNumber());
+                }
+                if (AssistTest.class.getName().equals(frame.getClassName())) {
+                    result.putInt("assist_line", frame.getLineNumber());
+                    break;
+                }
+            }
+            finish(Activity.RESULT_CANCELED, result);
+            return;
+        }
+        result.putString("result", "PASS");
+        result.putString("passed", "form,preview,cancel,approval,retry,assistant");
+        finish(Activity.RESULT_OK, result);
+    }
+
+    private void checkFixtures() throws PackageManager.NameNotFoundException {
+        keyguard = getTargetContext().getSystemService(KeyguardManager.class);
+        require(!keyguard.isKeyguardLocked() && TARGET.equals(getTargetContext().getPackageName()));
+        PackageManager pm = getTargetContext().getPackageManager();
+        require(pm.checkSignatures(TARGET, ASSISTANT) == PackageManager.SIGNATURE_MATCH);
+        for (String name : new String[] {TARGET, ASSISTANT}) {
+            require((pm.getApplicationInfo(name, 0).flags & ApplicationInfo.FLAG_TEST_ONLY) != 0);
+        }
+    }
+
+    private void testReport() {
+        stage("form");
+        getTargetContext()
+                .startActivity(
+                        new Intent(Intent.ACTION_MAIN)
+                                .setClassName(TARGET, TARGET + ".MainActivity")
+                                .addFlags(
+                                        Intent.FLAG_ACTIVITY_NEW_TASK
+                                                | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        enter(TARGET, "feedback", DRAFT);
+        tap(TARGET, "inject_fault");
+        await(TARGET, "status", "E_FIXTURE_01", WAIT_MS);
+
+        stage("preview");
+        tap(TARGET, "review_report");
+        checkPreview("E_FIXTURE_01");
+        click("diagnostic_build");
+        checkPreview("Build ");
+
+        stage("cancel");
+        click("diagnostic_cancel");
+        await(TARGET, "feedback", DRAFT, WAIT_MS);
+
+        stage("approval");
+        tap(TARGET, "review_report");
+        checkPreview("E_FIXTURE_01");
+        stage("approval_button");
+        click("diagnostic_approve");
+        stage("approval_receipt");
+        expect("diagnostic_notice", "Simulated receipt");
+        stage("approval_close");
+        click("diagnostic_cancel");
+
+        stage("retry");
+        await(TARGET, "feedback", DRAFT, WAIT_MS);
+        tap(TARGET, "submit");
+        await(TARGET, "status", "Simulated submission 1", WAIT_MS);
+        require(value(await(TARGET, "feedback", null, WAIT_MS)).isEmpty());
+    }
+
+    private void checkPreview(String marker) {
+        String preview = value(await(ASSISTANT, "diagnostic_preview", marker, WAIT_MS));
+        require(
+                preview.contains("E_FIXTURE_01")
+                        && !preview.contains(DRAFT)
+                        && !preview.contains("JESUSOS_SYNTHETIC_SECRET")
+                        && !preview.contains("secret="));
+    }
+
+    void launchAssistant() {
+        // Wait for the previous panel to finish closing before testing a fresh invocation.
+        await(TARGET, "status", "Simulated submission 1", WAIT_MS);
+        getTargetContext()
+                .startActivity(
+                        new Intent(Intent.ACTION_ASSIST)
+                                .setClassName(ASSISTANT, ASSISTANT + ".AssistActivity")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    /** Ends the Assistant process, so the next launch can only show what is on disk. */
+    void restartAssistant() {
+        require(!shell("pidof " + ASSISTANT).isEmpty());
+        shell("am force-stop " + ASSISTANT);
+        long deadline = SystemClock.elapsedRealtime() + WAIT_MS;
+        while (!shell("pidof " + ASSISTANT).isEmpty()) {
+            require(SystemClock.elapsedRealtime() < deadline);
+            SystemClock.sleep(100);
+        }
+        // Wait for the underlying task to finish reclaiming focus before relaunch.
+        await(TARGET, "status", "Simulated submission 1", WAIT_MS);
+        require(
+                shell(
+                                "am start -W -a android.intent.action.ASSIST -n "
+                                        + ASSISTANT
+                                        + "/.AssistActivity")
+                        .lines()
+                        .anyMatch("Status: ok"::equals));
+    }
+
+    // Fixed commands only. UiAutomation runs them with the shell identity.
+    private String shell(String command) {
+        try (BufferedReader out =
+                new BufferedReader(
+                        new InputStreamReader(
+                                new ParcelFileDescriptor.AutoCloseInputStream(
+                                        ui.executeShellCommand(command)),
+                                StandardCharsets.UTF_8))) {
+            StringBuilder reply = new StringBuilder();
+            String line;
+            while ((line = out.readLine()) != null) {
+                require(line.length() + reply.length() < 4096);
+                reply.append(line.trim()).append('\n');
+            }
+            return reply.toString().trim();
+        } catch (IOException e) {
+            throw new AssertionError();
+        }
+    }
+
+    /** Selects one exact passage, as a user would with the selection handles. */
+    void selectText(String id, String passage) {
+        AccessibilityNodeInfo node = await(ASSISTANT, id, passage, WAIT_MS);
+        int start = value(node).indexOf(passage);
+        Bundle args = new Bundle();
+        args.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start);
+        args.putInt(
+                AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, start + passage.length());
+        require(!keyguard.isKeyguardLocked());
+        require(node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, args));
+    }
+
+    void expectChecked(String id) {
+        require(await(ASSISTANT, id, null, WAIT_MS).isChecked());
+    }
+
+    void expectWithout(String id, String... absent) {
+        String shown = text(id);
+        for (String item : absent) {
+            require(!shown.contains(item));
+        }
+    }
+
+    /** Call after an expectation has confirmed that the intended view is showing. */
+    void expectNoText(String substring) {
+        AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+        require(root != null && ASSISTANT.contentEquals(root.getPackageName()));
+        require(root.findAccessibilityNodeInfosByText(substring).isEmpty());
+    }
+
+    void stage(String token) {
+        require(token.matches("[a-z_]{1,40}"));
+        stage = token;
+    }
+
+    void type(String id, String text) {
+        enter(ASSISTANT, id, text);
+    }
+
+    void click(String id) {
+        tap(ASSISTANT, id);
+    }
+
+    void clickText(String exactText) {
+        // PopupMenu labels are children of the actionable menu row.
+        AccessibilityNodeInfo node = await(ASSISTANT, null, exactText, WAIT_MS);
+        while (!node.isClickable()) {
+            node = node.getParent();
+            require(node != null && ASSISTANT.contentEquals(node.getPackageName()));
+        }
+        performClick(node);
+    }
+
+    String text(String id) {
+        return value(await(ASSISTANT, id, null, WAIT_MS));
+    }
+
+    void expect(String id, String substring) {
+        await(ASSISTANT, id, substring, WAIT_MS);
+    }
+
+    void expectText(String exactText) {
+        expectText(exactText, WAIT_MS);
+    }
+
+    void expectText(String exactText, long timeoutMs) {
+        await(ASSISTANT, null, exactText, timeoutMs);
+    }
+
+    private void tap(String app, String id) {
+        performClick(await(app, id, null, WAIT_MS));
+    }
+
+    private void performClick(AccessibilityNodeInfo node) {
+        require(!keyguard.isKeyguardLocked() && node.isEnabled() && node.isClickable());
+        require(node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+    }
+
+    private void enter(String app, String id, String text) {
+        AccessibilityNodeInfo node = await(app, id, null, WAIT_MS);
+        require(!keyguard.isKeyguardLocked() && node.isEditable() && !node.isPassword());
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        require(node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
+        require(value(await(app, id, text, WAIT_MS)).equals(text));
+    }
+
+    private static String value(AccessibilityNodeInfo node) {
+        return node.isShowingHintText() || node.getText() == null ? "" : node.getText().toString();
+    }
+
+    // Match by full resource ID, or by exact text for dynamic thread choices.
+    private AccessibilityNodeInfo await(String app, String id, String expected, long timeoutMs) {
+        long deadline = SystemClock.elapsedRealtime() + timeoutMs;
+        do {
+            require(!keyguard.isKeyguardLocked());
+            if (Build.VERSION.SDK_INT >= 34) ui.clearCache();
+            AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+            if (root != null && app.contentEquals(root.getPackageName())) {
+                List<AccessibilityNodeInfo> nodes =
+                        id == null
+                                ? root.findAccessibilityNodeInfosByText(expected)
+                                : root.findAccessibilityNodeInfosByViewId(app + ":id/" + id);
+                for (AccessibilityNodeInfo node : nodes) {
+                    if (!app.contentEquals(node.getPackageName()) || node.isPassword()) continue;
+                    if (expected != null
+                            && !(id == null
+                                    ? value(node).equals(expected)
+                                    : value(node).contains(expected))) continue;
+                    if (node.isVisibleToUser()) {
+                        if (node.isEnabled()) return node;
+                        continue;
+                    }
+                    node.performAction(
+                            AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN
+                                    .getId());
+                }
+            }
+            SystemClock.sleep(100);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError();
+    }
+
+    private static void require(boolean condition) {
+        if (!condition) throw new AssertionError();
+    }
+}
