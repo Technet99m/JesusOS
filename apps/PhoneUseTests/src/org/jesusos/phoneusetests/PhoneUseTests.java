@@ -5,6 +5,8 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.KeyguardManager;
+import android.app.Notification;
+import android.app.PendingIntent;
 import android.app.UiAutomation;
 import android.content.ComponentName;
 import android.content.Context;
@@ -13,6 +15,7 @@ import android.content.ServiceConnection;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Rect;
+import android.graphics.Region;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -22,6 +25,7 @@ import android.os.SystemClock;
 import android.view.Display;
 import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.io.IOException;
@@ -42,7 +46,7 @@ public final class PhoneUseTests extends Instrumentation {
     private static final long WAIT_MS = 10_000;
     private static final String PASSED =
             "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,"
-                    + "confirm_home,approved_home,approved_stop,draft,"
+                    + "confirm_home,approved_home,approved_stop,approved_back,notification_stop,draft,"
                     + "lock,confirm_lock,approved_lock";
 
     private static final String STOPPED = "You stopped Phone Use.";
@@ -105,6 +109,8 @@ public final class PhoneUseTests extends Instrumentation {
             leave("confirm_home", Moment.CONFIRM, AccessibilityService.GLOBAL_ACTION_HOME);
             leave("approved_home", Moment.APPROVED, AccessibilityService.GLOBAL_ACTION_HOME);
             approvedStop();
+            leave("approved_back", Moment.APPROVED, AccessibilityService.GLOBAL_ACTION_BACK);
+            notificationStop();
             draft();
             lock("lock", Moment.FORM);
             lock("confirm_lock", Moment.CONFIRM);
@@ -244,7 +250,7 @@ public final class PhoneUseTests extends Instrumentation {
         startSession("");
         step("press");
         click(LAB, "phone_use_stop");
-        expectNoMoreInput(null);
+        expectNoMoreInput("");
         expectResult(STOPPED);
     }
 
@@ -259,23 +265,111 @@ public final class PhoneUseTests extends Instrumentation {
         expectResult(STOPPED);
     }
 
+    /** Use the action actually posted by the signed fixture, without clicking inside the shade. */
+    private void notificationStop() throws Exception {
+        test("notification_stop");
+        step("clear");
+        waitUntil(() -> !hasStopNotification());
+        AccessibilityEvent posted =
+                ui.executeAndWaitForEvent(
+                        () -> {
+                            startSession("");
+                            step("posted");
+                        },
+                        event ->
+                                event.getEventType()
+                                                == AccessibilityEvent
+                                                        .TYPE_NOTIFICATION_STATE_CHANGED
+                                        && PHONE_USE.equals(String.valueOf(event.getPackageName()))
+                                        && event.getParcelableData() instanceof Notification,
+                        WAIT_MS);
+        step("action");
+        Notification notification = (Notification) posted.getParcelableData();
+        require("session".equals(notification.getChannelId()));
+        require((notification.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0);
+        require(
+                "Phone Use is active"
+                        .contentEquals(
+                                notification.extras.getCharSequence(Notification.EXTRA_TITLE)));
+        require(notification.actions != null && notification.actions.length == 1);
+        Notification.Action action = notification.actions[0];
+        require("Stop".contentEquals(action.title));
+        PendingIntent stop = action.actionIntent;
+        require(stop != null && stop.isService() && stop.isImmutable());
+        require(PHONE_USE.equals(stop.getCreatorPackage()));
+        require(
+                stop.getCreatorUid()
+                        == getContext().getPackageManager().getPackageUid(PHONE_USE, 0));
+        require(stop.equals(notification.deleteIntent));
+
+        confirm();
+        step("send");
+        require(hasStopNotification());
+        stop.send();
+        step("released");
+        waitUntil(() -> !hasStopNotification());
+        expectNoMoreInput(TEXT);
+        expectResult(STOPPED);
+    }
+
     /** A real touch event outside the Stop button. */
     private void takeover() {
         test("takeover");
         startSession("");
-        step("touch");
+        step("layout");
+        AccessibilityNodeInfo status = settledControl(LAB, "status", 200);
+        step("target");
+        require(!status.isClickable() && !status.isLongClickable() && !status.isEditable());
         Rect area = new Rect();
-        await(LAB, "status", null).getBoundsInScreen(area);
+        status.getBoundsInScreen(area);
+        int x = area.centerX();
+        int y = area.centerY();
+        // Check the live form and the exact point again just before the only gesture.
+        AccessibilityNodeInfo root = focusedRoot(LAB);
+        require(root != null && root.getWindowId() == status.getWindowId());
+        AccessibilityNodeInfo stop = findIn(root, LAB, "phone_use_stop");
+        require(stop != null && stop.isVisibleToUser() && stop.isEnabled());
+        AccessibilityNodeInfo draft = findIn(root, LAB, "feedback");
+        require(draft != null && value(draft).isEmpty());
+        Rect current = new Rect();
+        AccessibilityNodeInfo target = findIn(root, LAB, "status");
+        require(target != null && target.isVisibleToUser());
+        target.getBoundsInScreen(current);
+        require(current.equals(area));
+        step("point");
+        require(touchesForm(root.getWindowId(), x, y));
         long now = SystemClock.uptimeMillis();
         for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            step(action == MotionEvent.ACTION_DOWN ? "down" : "up");
             MotionEvent event =
-                    MotionEvent.obtain(now, now, action, area.centerX(), area.centerY(), 0);
-            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-            require(ui.injectInputEvent(event, true));
-            event.recycle();
+                    MotionEvent.obtain(now, SystemClock.uptimeMillis(), action, x, y, 0);
+            try {
+                event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                require(ui.injectInputEvent(event, true));
+            } finally {
+                event.recycle();
+            }
         }
-        expectNoMoreInput(null);
+        step("stopped");
+        waitUntil(() -> !hasStopNotification());
+        expectNoMoreInput("");
         expectResult(STOPPED);
+    }
+
+    /** Windows are ordered front to back. Reject points covered by another touchable window. */
+    private boolean touchesForm(int windowId, int x, int y) {
+        ui.clearCache();
+        Region region = new Region();
+        for (AccessibilityWindowInfo window : ui.getWindows()) {
+            window.getRegionInScreen(region);
+            if (region.contains(x, y)) {
+                return window.getId() == windowId
+                        && window.isFocused()
+                        && window.isActive()
+                        && belongsTo(LAB, window.getRoot());
+            }
+        }
+        return false;
     }
 
     private void rotate(String name, int rotation) {
@@ -284,7 +378,7 @@ public final class PhoneUseTests extends Instrumentation {
         startSession("");
         step("turn");
         turn(rotation);
-        expectNoMoreInput(null);
+        expectNoMoreInput("");
         step("return");
         turn(UiAutomation.ROTATION_FREEZE_0);
         expectResult("The screen changed before the next action.");
@@ -304,17 +398,23 @@ public final class PhoneUseTests extends Instrumentation {
     private void leave(String name, Moment moment, int action) {
         test(name);
         startSession("");
-        reach(moment);
+        String draft = reachAndReadDraft(moment);
         step("leave");
         require(ui.performGlobalAction(action));
+        step("stopped");
+        waitUntil(() -> !hasStopNotification());
         SystemClock.sleep(SETTLE_MS);
         if (action == AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) {
             ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
         }
         step("return");
-        openLab(false);
-        expectNoMoreInput(moment == Moment.FORM ? null : TEXT);
-        expectResult("Feedback Lab was no longer in front.");
+        // Feedback Lab consumes the cancelling Back press and must keep the same form visible.
+        if (action != AccessibilityService.GLOBAL_ACTION_BACK) openLab(false);
+        expectNoMoreInput(draft);
+        expectResult(
+                action == AccessibilityService.GLOBAL_ACTION_BACK
+                        ? STOPPED
+                        : "Feedback Lab was no longer in front.");
     }
 
     private void draft() {
@@ -328,10 +428,7 @@ public final class PhoneUseTests extends Instrumentation {
     private void lock(String name, Moment moment) {
         test(name);
         startSession("");
-        reach(moment);
-        step("draft");
-        // The confirmation covers the form, which already holds the text by then.
-        String draft = moment == Moment.CONFIRM ? TEXT : text(LAB, "feedback");
+        String draft = reachAndReadDraft(moment);
         step("sleep");
         PowerManager power = getContext().getSystemService(PowerManager.class);
         if (!ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)) {
@@ -357,10 +454,17 @@ public final class PhoneUseTests extends Instrumentation {
         expectResult("The phone was locked.");
     }
 
-    /** Continues a new session to the point where the user interrupts it. */
-    private void reach(Moment moment) {
-        if (moment == Moment.CONFIRM) confirm();
+    /** Capture before interrupting. A late fill must never become the expected draft. */
+    private String reachAndReadDraft(Moment moment) {
+        if (moment == Moment.CONFIRM) {
+            confirm(); // The confirmation shows the exact text and covers the form.
+            return TEXT;
+        }
         if (moment == Moment.APPROVED) approve();
+        step("draft");
+        String draft = text(LAB, "feedback");
+        require(draft.equals(moment == Moment.APPROVED ? TEXT : ""));
+        return draft;
     }
 
     /** Approves and returns once the form is back, during the pause before the submission. */
@@ -369,7 +473,8 @@ public final class PhoneUseTests extends Instrumentation {
         step("approve");
         click(PHONE_USE, "confirm_approve");
         step("approved");
-        await(LAB, "phone_use_stop", null);
+        // Back must reach the form, not a confirmation window still closing over it.
+        settledControl(LAB, "phone_use_stop", 250);
     }
 
     /** Opens a fresh form, gives consent and returns once the Stop bar is visible. */
@@ -385,36 +490,55 @@ public final class PhoneUseTests extends Instrumentation {
         step("focus");
         // A node can be visible while the preceding task still owns a transition.
         // Only act after the same consent window has continuously held focus.
-        stableConsent();
+        settledControl(PHONE_USE, "start", 500);
         step("allow");
         click(PHONE_USE, "start");
         step("bar");
         // An existing draft ends the session before the bar can be read reliably.
-        await(LAB, existingDraft.isEmpty() ? "phone_use_stop" : "submit", null);
+        if (existingDraft.isEmpty()) {
+            settledControl(LAB, "phone_use_stop", 250);
+        } else {
+            await(LAB, "submit", null);
+        }
     }
 
-    private void stableConsent() {
+    /** A window may already have focus while its content is still moving into place. */
+    private AccessibilityNodeInfo settledControl(String app, String id, long durationMs) {
         long deadline = SystemClock.elapsedRealtime() + WAIT_MS;
         int previous = -1;
+        Rect bounds = new Rect();
+        Rect lastBounds = new Rect();
         long since = 0;
         while (SystemClock.elapsedRealtime() < deadline) {
-            int focused = -1;
-            ui.clearCache();
-            for (AccessibilityWindowInfo window : ui.getWindows()) {
-                if (window.isActive()
-                        && window.isFocused()
-                        && belongsTo(PHONE_USE, window.getRoot())) {
-                    focused = window.getId();
-                    break;
+            AccessibilityNodeInfo root = focusedRoot(app);
+            AccessibilityNodeInfo node = root == null ? null : findIn(root, app, id);
+            if (node != null && node.isVisibleToUser() && node.isEnabled()) {
+                node.getBoundsInScreen(bounds);
+                long now = SystemClock.elapsedRealtime();
+                if (node.getWindowId() != previous || !bounds.equals(lastBounds)) {
+                    previous = node.getWindowId();
+                    lastBounds.set(bounds);
+                    since = now;
+                } else if (!bounds.isEmpty() && now - since >= durationMs) {
+                    return node;
                 }
+            } else {
+                previous = -1;
             }
-            long now = SystemClock.elapsedRealtime();
-            if (focused != previous) since = now;
-            if (focused >= 0 && now - since >= 500) return;
-            previous = focused;
             SystemClock.sleep(80);
         }
         throw new AssertionError();
+    }
+
+    private AccessibilityNodeInfo focusedRoot(String app) {
+        ui.clearCache();
+        for (AccessibilityWindowInfo window : ui.getWindows()) {
+            if (window.isActive() && window.isFocused()) {
+                AccessibilityNodeInfo root = window.getRoot();
+                if (belongsTo(app, root)) return root;
+            }
+        }
+        return null;
     }
 
     private void confirm() {
@@ -424,21 +548,31 @@ public final class PhoneUseTests extends Instrumentation {
     }
 
     private void expectEnded() {
-        waitUntil(() -> find(LAB, "submit") != null && find(LAB, "phone_use_stop") == null);
+        waitUntil(
+                () -> {
+                    // Losing focus between two separate window lookups can hide a still-active bar.
+                    AccessibilityNodeInfo root = focusedRoot(LAB);
+                    return root != null
+                            && findIn(root, LAB, "submit") != null
+                            && findIn(root, LAB, "phone_use_stop") == null;
+                });
     }
 
     /** The session is over, and the form keeps its draft and records no submission. */
     private void expectNoMoreInput(String expectedDraft) {
         step("ended");
         expectEnded();
-        step("no_input");
-        String draft = expectedDraft == null ? text(LAB, "feedback") : expectedDraft;
+        step("draft_return");
+        require(text(LAB, "feedback").equals(expectedDraft));
+        step("late_confirmation");
         long deadline = SystemClock.elapsedRealtime() + SETTLE_MS;
         while (SystemClock.elapsedRealtime() < deadline) {
             require(find(PHONE_USE, "confirm_text") == null);
             SystemClock.sleep(100);
         }
-        require(text(LAB, "feedback").equals(draft));
+        step("draft_late");
+        require(text(LAB, "feedback").equals(expectedDraft));
+        step("submission");
         require(!text(LAB, "status").contains("Simulated submission"));
     }
 
@@ -560,6 +694,10 @@ public final class PhoneUseTests extends Instrumentation {
             }
             if (!belongsTo(app, root)) return null;
         }
+        return findIn(root, app, id);
+    }
+
+    private static AccessibilityNodeInfo findIn(AccessibilityNodeInfo root, String app, String id) {
         List<AccessibilityNodeInfo> nodes =
                 root.findAccessibilityNodeInfosByViewId(app + ":id/" + id);
         return nodes.isEmpty() ? null : nodes.get(0);

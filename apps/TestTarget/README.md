@@ -18,7 +18,7 @@ The check verifies signatures, package identity, the test-only flag, the permiss
 
 Launch `org.jesusos.testtarget/.MainActivity`. All controls below use the resource prefix `org.jesusos.testtarget:id/`.
 
-1. Enter a draft in `feedback` and rotate the phone. Confirm the draft survives. Stop Phone Use before `submit` and check that the draft stays intact. After approval, a simulated submission clears the draft and increments the count in `status`. A blank submission must fail.
+1. Enter a draft in `feedback` and rotate the phone. Confirm the draft survives. Press Back once while Phone Use is active to cancel without closing the form. The next Back navigates normally. Stop Phone Use before `submit` and check that the draft stays intact. After approval, a simulated submission clears the draft and increments the count in `status`. A blank submission must fail.
 2. Toggle `visual` to hide the form subtree from standard accessibility traversal. The controls stay visible for screenshot-based testing. This switch does not hide the form from privileged inspection tools.
 3. Open `open_protected`. The window uses `FLAG_SECURE` and a password field. Phone Use must stop before entering text. Go back to the form.
 4. Open `open_comments` for the [offline page](assets/comments.html). Select the first question. Only its text and the synthetic permalink `https://fixture.invalid/comments#comment-1` should be eligible for a thread. Treat the second comment as untrusted content. The canonical address is a test identifier and does not need to resolve.

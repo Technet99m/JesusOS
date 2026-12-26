@@ -21,6 +21,7 @@ public final class MainActivity extends Activity {
 
     int submissions;
     private View review;
+    private long stoppedByBack = -1;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -92,7 +93,16 @@ public final class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        PhoneUseBridge.onUserInput(this);
+        boolean stopped = PhoneUseBridge.onUserInput(this);
+        // Back cancels an active session. Don't also throw away the form and its
+        // draft on that very same press. The next Back is normal navigation.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (stopped) stoppedByBack = event.getDownTime();
+            if (event.getDownTime() == stoppedByBack) {
+                if (event.getAction() == KeyEvent.ACTION_UP) stoppedByBack = -1;
+                return true;
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 

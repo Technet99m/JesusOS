@@ -37,7 +37,7 @@ The check verifies the signatures, permissions and message numbers, then runs th
 
 ## Run on an emulator
 
-Use an unlocked, disposable emulator with no accounts. Install `TestTarget.apk`, `PhoneUse.apk` and `PhoneUseTests.apk` in that order as test-only APKs. Feedback Lab defines the permission, so it comes first. Run this Android shell command with a 300-second host deadline.
+Use an unlocked, disposable emulator with no accounts. Install `TestTarget.apk`, `PhoneUse.apk` and `PhoneUseTests.apk` in that order as test-only APKs. Feedback Lab defines the permission, so it comes first. Run this Android shell command with a 420-second host deadline.
 
 ```sh
 am instrument -w -r org.jesusos.phoneusetests/.PhoneUseTests
@@ -47,14 +47,22 @@ Require all three lines, in any order.
 
 ```text
 INSTRUMENTATION_RESULT: result=PASS
-INSTRUMENTATION_RESULT: passed=access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,approved_home,approved_stop,draft,lock,confirm_lock,approved_lock
+INSTRUMENTATION_RESULT: passed=access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,approved_home,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock
 INSTRUMENTATION_CODE: -1
 ```
 
-On failure, the runner reports `result=FAIL`, `failed=<test>_<step>`, `ended=<reason>` and code `0`. The reason is a fixed word for the last result on the consent screen, such as `left` or `locked`. It can predate the failed test if that test never started a session. Treat missing output or a timeout as a failure. The runner can be repeated and accepts no arguments. It grants the notification permission, rotates the screen and locks the phone at the end, so the lock must not need a PIN. During the run it turns on the swipe lock and keeps the screen awake, then restores both settings.
+The runner captures the draft before leaving the form and checks it on return and again after the input delay. `approved_back` presses Back once Feedback Lab regains focus after approval. The form must stay visible with the draft intact, a user cancellation and no submission. The test does not reopen Feedback Lab after Back.
+
+`takeover` waits for the Stop bar and the noninteractive status area to settle in the focused Feedback Lab window. It verifies the draft is empty and that Feedback Lab owns the touch point. It injects one tap there and requires cancellation before any fill. A missed tap fails the test without a retry.
+
+`notification_stop` captures the notification posted for that session through a notification accessibility event. It verifies the fixture's channel, title and single Stop action, checks that the immutable service action belongs to the signed test app and matches its dismissal action, then invokes that action during confirmation. It requires notification removal and a user cancellation. Use a guest that delivers notification accessibility events with Do Not Disturb off.
+
+On failure, the runner reports `result=FAIL`, `failed=<test>_<step>`, `ended=<reason>` and code `0`. The step distinguishes a draft mismatch on return (`draft_return`) from a later change (`draft_late`), unexpected confirmation (`late_confirmation`) or submission (`submission`). The reason is a fixed word for the last result on the consent screen, such as `left` or `locked`. It can predate the failed test if that test never started a session. Opening the consent screen to inspect a failure may itself end an active session. Treat missing output or a timeout as a failure.
+
+The runner can be repeated and accepts no arguments. It grants the notification permission, rotates the screen and locks the phone at the end, so the lock must not need a PIN. During the run it turns on the swipe lock and keeps the screen awake, then restores both settings.
 
 ## Not covered
 
-The tests do not swipe away the notification, cover the screens with another app's window or kill either app mid-session. Going Home in the instant between approval and the form's return is only caught by a best-effort signal and the handoff limit.
+The tests do not verify how SystemUI renders the Stop button, tap or swipe the notification, cover the screens with another app's window or kill either app mid-session. Going Home in the instant between approval and the form's return is only caught by a best-effort signal and the handoff limit.
 
 General app control, screenshots and visual-only forms, long press, scrolling, other profiles and a trusted system confirmation all need the platform service described in the [plan](../../PLAN.md#3-phone-use).

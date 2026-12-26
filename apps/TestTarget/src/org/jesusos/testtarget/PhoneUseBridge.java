@@ -139,8 +139,10 @@ public final class PhoneUseBridge extends Service
     }
 
     /** Any touch or key press, including on Stop, hands control back before it is delivered. */
-    static void onUserInput(Activity activity) {
-        if (instance != null && instance.form == activity) instance.stop("USER");
+    static boolean onUserInput(Activity activity) {
+        if (instance == null || instance.form != activity || instance.client == null) return false;
+        instance.stop("USER");
+        return true;
     }
 
     @Override
