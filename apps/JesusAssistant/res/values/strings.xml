@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JesusOS Assistant</string>
+    <string name="location">JesusOS · This phone</string>
+    <string name="thread">Thread %1$d</string>
+    <string name="new_thread">New thread</string>
+    <string name="no_space">Thread limit reached. Delete a thread to make room.</string>
+    <string name="delete_thread">Delete this thread</string>
+    <string name="delete_message">Delete thread %1$d, its draft and its history from this phone?</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close assistant</string>
+    <string name="draft_hint">Write a request</string>
+    <string name="draft_status">Drafts stay in this profile. No model is connected. Use /time to check the device clock.</string>
+    <string name="save">Save offline</string>
+    <string name="offline">Saved on this phone. No model is connected. This request hasn’t run.</string>
+    <string name="retry_offline">Still no model connected. Your draft is saved and hasn’t run.</string>
+    <string name="stopped">Stopped. Your draft is saved on this phone.</string>
+    <string name="retry">Retry</string>
+    <string name="stop">Stop</string>
+    <string name="time" translatable="false">/time</string>
+    <string name="review">Review</string>
+    <string name="time_description">Read the device clock after approval. The result stays on this phone.</string>
+    <string name="confirm_time">Read the device clock once and save the time in thread %1$d?</string>
+    <string name="approve">Run once</string>
+    <string name="history_item">/time  ·  %1$s</string>
+    <string name="time_result">%1$s  ·  %2$s</string>
+    <string name="load_failed">Couldn’t open local threads. Existing data was left untouched.</string>
+</resources>

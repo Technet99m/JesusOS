@@ -1,0 +1,315 @@
+package org.jesusos.assistant;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.os.UserManager;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.TextWatcher;
+import android.text.format.DateFormat;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.PopupMenu;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.util.Date;
+import java.util.StringJoiner;
+import org.jesusos.assistant.LocalThreads.State;
+
+/** Both launcher and assist intents open the panel. Neither can supply a command or an approval. */
+public final class AssistActivity extends Activity {
+    private static final long APPROVAL_MS = 30_000;
+    private SharedPreferences storage;
+    private LocalThreads book;
+    private boolean resumed;
+    private EditText draft;
+    private Button threads, send, approve, stop, time;
+    private TextView status, history;
+    private ScrollView scroll;
+    private AlertDialog deletion;
+    private final Runnable saveDraft = this::save;
+    private final Runnable expire = this::stopRequest;
+    private final BroadcastReceiver screenOff =
+            new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    finish();
+                }
+            };
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        setRecentsScreenshotEnabled(false);
+        if (!unlocked()) return;
+
+        storage = getSharedPreferences("threads", MODE_PRIVATE);
+        try {
+            book = LocalThreads.restore(storage.getAll());
+        } catch (IllegalArgumentException malformed) {
+            Toast.makeText(this, R.string.load_failed, Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+
+        registerReceiver(
+                screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED);
+        setContentView(R.layout.panel);
+        WindowManager.LayoutParams panel = getWindow().getAttributes();
+        float density = getResources().getDisplayMetrics().density;
+        panel.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        panel.width =
+                Math.round(
+                        density
+                                * Math.min(
+                                        520, getResources().getConfiguration().screenWidthDp - 24));
+        panel.y = Math.round(12 * density);
+        getWindow().setAttributes(panel);
+
+        draft = findViewById(R.id.draft);
+        threads = findViewById(R.id.threads);
+        send = findViewById(R.id.send);
+        stop = findViewById(R.id.stop);
+        approve = findViewById(R.id.approve);
+        time = findViewById(R.id.time);
+        status = findViewById(R.id.status);
+        history = findViewById(R.id.history);
+        scroll = findViewById(R.id.scroll);
+        findViewById(R.id.close).setOnClickListener(view -> finish());
+        findViewById(R.id.new_thread).setOnClickListener(view -> createThread());
+        threads.setOnClickListener(view -> chooseThread());
+        send.setOnClickListener(view -> submit());
+        stop.setOnClickListener(view -> stopRequest());
+        time.setOnClickListener(
+                view -> {
+                    if (interactive() && book.draft().isEmpty()) {
+                        book.edit(getString(R.string.time));
+                        update();
+                    }
+                });
+        draft.setFilters(new InputFilter[] {new InputFilter.LengthFilter(LocalThreads.MAX_DRAFT)});
+        draft.addTextChangedListener(
+                new TextWatcher() {
+                    @Override
+                    public void beforeTextChanged(CharSequence text, int a, int b, int c) {}
+
+                    @Override
+                    public void onTextChanged(CharSequence text, int a, int b, int c) {}
+
+                    @Override
+                    public void afterTextChanged(Editable text) {
+                        if (!interactive() || book.draft().contentEquals(text)) return;
+                        book.edit(text.toString());
+                        draft.removeCallbacks(saveDraft);
+                        draft.postDelayed(saveDraft, 200);
+                        controls();
+                    }
+                });
+    }
+
+    private boolean unlocked() {
+        if (isFinishing() || isDestroyed()) return false;
+        KeyguardManager lock = getSystemService(KeyguardManager.class);
+        if (lock.isDeviceLocked()
+                || lock.isKeyguardLocked()
+                || !getSystemService(PowerManager.class).isInteractive()
+                || !getSystemService(UserManager.class).isUserUnlocked()) {
+            finish();
+            return false;
+        }
+        return true;
+    }
+
+    private boolean interactive() {
+        return resumed && unlocked();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = unlocked();
+        if (resumed) render();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        if (book != null) {
+            if (deletion != null) deletion.dismiss();
+            if (book.state() == State.CONFIRM) book.stop();
+            clearApproval();
+            save();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (book != null) unregisterReceiver(screenOff);
+        super.onDestroy();
+    }
+
+    private void save() {
+        draft.removeCallbacks(saveDraft);
+        SharedPreferences.Editor editor = storage.edit();
+        book.snapshot().forEach(editor::putString);
+        editor.apply();
+    }
+
+    private void update() {
+        save();
+        render();
+    }
+
+    private void createThread() {
+        if (!interactive()) return;
+        if (!book.create()) {
+            Toast.makeText(this, R.string.no_space, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        update();
+    }
+
+    private void chooseThread() {
+        if (!interactive()) return;
+        if (book.state() == State.CONFIRM) stopRequest();
+        PopupMenu menu = new PopupMenu(this, threads);
+        for (int id : book.ids()) {
+            menu.getMenu()
+                    .add(getString(R.string.thread, id))
+                    .setCheckable(true)
+                    .setChecked(id == book.currentId())
+                    .setOnMenuItemClickListener(
+                            item -> {
+                                if (interactive()) {
+                                    book.select(id);
+                                    update();
+                                }
+                                return true;
+                            });
+        }
+        menu.getMenu()
+                .add(R.string.delete_thread)
+                .setOnMenuItemClickListener(
+                        item -> {
+                            if (interactive()) confirmDelete(book.currentId());
+                            return true;
+                        });
+        menu.show();
+    }
+
+    private void confirmDelete(int id) {
+        deletion =
+                new AlertDialog.Builder(this)
+                        .setMessage(getString(R.string.delete_message, id))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(
+                                R.string.delete,
+                                (dialog, button) -> {
+                                    if (interactive() && id == book.currentId()) {
+                                        book.deleteCurrent();
+                                        update();
+                                    }
+                                })
+                        .show();
+        deletion.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
+    }
+
+    private void submit() {
+        if (!interactive() || book.state() == State.CONFIRM) return;
+        boolean retryOffline = book.state() == State.OFFLINE;
+        Object token = book.submit();
+        if (token != null) {
+            int id = book.currentId();
+            long deadline = SystemClock.elapsedRealtime() + APPROVAL_MS;
+            approve.setOnClickListener(
+                    view -> {
+                        if (!interactive()
+                                || !hasWindowFocus()
+                                || book.currentId() != id
+                                || book.state() != State.CONFIRM) return;
+                        if (SystemClock.elapsedRealtime() >= deadline) {
+                            stopRequest();
+                            return;
+                        }
+                        Date clock = new Date();
+                        String result =
+                                getString(
+                                        R.string.time_result,
+                                        DateFormat.getMediumDateFormat(this).format(clock),
+                                        DateFormat.getTimeFormat(this).format(clock));
+                        if (book.confirmTime(token, result)) update();
+                    });
+            approve.postDelayed(expire, APPROVAL_MS);
+        }
+        update();
+        if (retryOffline) status.setText(R.string.retry_offline);
+    }
+
+    private void clearApproval() {
+        approve.removeCallbacks(expire);
+        approve.setOnClickListener(null);
+    }
+
+    private void stopRequest() {
+        if (!interactive()) return;
+        book.stop();
+        update();
+    }
+
+    private void render() {
+        threads.setText(getString(R.string.thread, book.currentId()));
+        StringJoiner entries = new StringJoiner("\n");
+        for (String value : book.times()) entries.add(getString(R.string.history_item, value));
+        history.setText(entries.toString());
+        history.setVisibility(entries.length() == 0 ? View.GONE : View.VISIBLE);
+        if (!book.draft().contentEquals(draft.getText())) {
+            draft.setText(book.draft());
+            draft.setSelection(draft.length());
+        }
+        controls();
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void controls() {
+        State state = book.state();
+        boolean confirming = state == State.CONFIRM;
+        boolean clock = book.draft().equals(getString(R.string.time));
+        if (confirming) {
+            getWindow().getInsetsController().hide(WindowInsets.Type.ime());
+            status.setText(getString(R.string.confirm_time, book.currentId()));
+        } else {
+            clearApproval();
+            if (state == State.OFFLINE) status.setText(R.string.offline);
+            else if (state == State.STOPPED) status.setText(R.string.stopped);
+            else status.setText(clock ? R.string.time_description : R.string.draft_status);
+        }
+        draft.setEnabled(!confirming);
+        // Keep Review on the right and Run once on the left so a second tap cannot approve.
+        boolean stoppable = confirming || state == State.OFFLINE;
+        time.setVisibility(
+                stoppable ? View.GONE : book.draft().isEmpty() ? View.VISIBLE : View.INVISIBLE);
+        approve.setVisibility(confirming ? View.VISIBLE : View.GONE);
+        stop.setVisibility(stoppable ? View.VISIBLE : View.GONE);
+        send.setVisibility(confirming ? View.GONE : View.VISIBLE);
+        send.setEnabled(!book.draft().trim().isEmpty());
+        send.setAlpha(send.isEnabled() ? 1f : 0.5f);
+        send.setText(
+                state != State.DRAFT ? R.string.retry : clock ? R.string.review : R.string.save);
+    }
+}
