@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/profile"
+    style="@style/Card">
+
+    <TextView
+        android:id="@+id/name"
+        style="@style/Body.Title" />
+
+    <TextView
+        android:id="@+id/state"
+        style="@style/Body"
+        android:layout_marginBottom="12dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/delete"
+            style="@style/Action"
+            android:text="@string/delete"
+            android:textColor="@color/danger" />
+
+        <Button
+            android:id="@+id/stop"
+            style="@style/Action"
+            android:text="@string/stop" />
+
+        <Button
+            android:id="@+id/start"
+            style="@style/Action.Primary"
+            android:text="@string/start" />
+
+        <Button
+            android:id="@+id/restart"
+            style="@style/Action.Primary"
+            android:text="@string/restart" />
+    </LinearLayout>
+</LinearLayout>

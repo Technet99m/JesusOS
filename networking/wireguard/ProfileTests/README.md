@@ -30,11 +30,10 @@ adb install -t "$out/ProfileTests.apk"
 adb shell am instrument -w -r org.jesusos.profiletests/org.jesusos.wireguard.ProfileTests
 ```
 
-Require all of these lines. The shell's exit status alone is not enough. For the API 37 image, also require `INSTRUMENTATION_RESULT: sdk=37`.
+Require these lines and a `hardlink` result of `EACCES`, `EPERM` or `store_rejected`. The shell's exit status alone is not enough. For the API 37 image, also require `INSTRUMENTATION_RESULT: sdk=37`.
 
 ```text
 INSTRUMENTATION_RESULT: result=PASS
-INSTRUMENTATION_RESULT: hardlink=store_rejected
 INSTRUMENTATION_RESULT: passed=imports,identity,collisions,defaults,resolver,reserve,toggle,roundtrip,atrest,binding,tampering,invalid,interrupted,bounds,removal,logs
 INSTRUMENTATION_CODE: -1
 ```

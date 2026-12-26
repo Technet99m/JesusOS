@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:importantForAutofill="noExcludeDescendants"
+    android:importantForContentCapture="noExcludeDescendants"
+    android:orientation="vertical">
+
+    <TextView
+        style="@style/Body.Title"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="12dp"
+        android:text="@string/simulation"
+        android:textColor="@color/accent"
+        android:textSize="23sp" />
+
+    <TextView
+        style="@style/Body"
+        android:paddingHorizontal="20dp"
+        android:paddingBottom="12dp"
+        android:text="@string/warning" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
+        android:saveEnabled="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/Body.Title"
+                    android:labelFor="@+id/config"
+                    android:text="@string/import_title" />
+
+                <TextView
+                    style="@style/Body"
+                    android:text="@string/instructions" />
+
+                <!-- Leave room above the parser cap so an oversize paste cannot silently
+                     become a valid truncated profile, even at a surrogate pair boundary. -->
+                <EditText
+                    android:id="@id/config"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginVertical="8dp"
+                    android:allowUndo="false"
+                    android:enabled="false"
+                    android:filterTouchesWhenObscured="true"
+                    android:gravity="top|start"
+                    android:hint="@string/hint"
+                    android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
+                    android:inputType="textPassword|textMultiLine|textNoSuggestions"
+                    android:maxLength="65538"
+                    android:maxLines="4"
+                    android:minLines="2"
+                    android:saveEnabled="false"
+                    android:textColor="@color/ink"
+                    android:textColorHint="@color/muted"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/review"
+                    style="@style/Body"
+                    android:layout_marginVertical="12dp"
+                    android:textColor="@color/ink"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/discard"
+                        style="@style/Action"
+                        android:text="@string/clear" />
+
+                    <Button
+                        android:id="@+id/validate"
+                        style="@style/Action.Primary"
+                        android:text="@string/validate" />
+
+                    <Button
+                        android:id="@+id/save"
+                        style="@style/Action.Primary"
+                        android:text="@string/save"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/Body.Title"
+                android:layout_marginVertical="8dp"
+                android:text="@string/profiles_title" />
+
+            <TextView
+                android:id="@+id/empty"
+                style="@style/Body"
+                android:text="@string/empty"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/profiles"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/status"
+        style="@style/Body"
+        android:accessibilityLiveRegion="polite"
+        android:background="#D9EAE8"
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="12dp"
+        android:text="@string/working"
+        android:textColor="@color/ink" />
+</LinearLayout>
