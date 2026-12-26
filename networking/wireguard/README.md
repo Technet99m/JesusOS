@@ -1,8 +1,9 @@
 # Concurrent WireGuard on Android
 
-There are three independently testable pieces.
+The components can be tested separately.
 
 - [Policy](policy/README.md) and [profile import](profiles/README.md) handle per-profile reservations, overlapping routes, resolver ownership and independent lifecycles. The [profile store](store/README.md) uses Android Keystore and private app storage. The JVM tests and [Android runtime tests](ProfileTests/README.md) use a fake backend.
+- [Tunnel lab](Manager/README.md) provides an Android interface for importing synthetic profiles, confirming encrypted storage and managing independent simulated connections. The [UI tests](ManagerTests/README.md) use fresh, disposable configurations.
 - [Disposable peers](peers/README.md) run two independent WireGuard implementations on separate userspace network stacks. Their outer UDP sockets bind only to IPv4 host loopback.
 - [ProbeApp](ProbeApp/README.md) sends concurrent IPv4 and IPv6 requests from an ordinary guest app UID. A separate test helper sets up the kernel interfaces in an isolated Android userdebug emulator.
 
@@ -40,7 +41,7 @@ The stock SDK control supports the rooted bridge used for this test. LineageOS d
 5. Remove B while A remains up. Require six HTTP connection attempts and two DNS requests to B to report unreachable, with A still carrying traffic. Restart B and require a fresh interface and handshake while A retains its interface and session.
 6. Remove the temporary setup and stop the guest. Check the per-boot `events.json` for the binary hashes, interface indices, per-phase app results, handshakes, byte counters, peer request counts and cleanup.
 
-The helper also asks the kernel which interface would carry packets from the probe UID to `192.0.2.1` and `2001:db8::1`. Both lookups must select B when present and report unreachable while B is removed. No packets are sent to these addresses. Partial initialization and restart failures roll back acknowledged additions. If a kernel operation cannot be undone, shut down the disposable guest.
+The helper also asks the kernel which interface would carry packets from the probe UID to `192.0.2.1` and `2001:db8::1`. Both lookups must select B when present and report unreachable while B is removed. No packets are sent to these addresses. For all six destinations the helper also checks that neither the shell UID nor a neighboring app UID selects a test interface or the test routing table. These are route lookups, not traffic tests from additional users. Partial initialization and restart failures roll back acknowledged additions. If a kernel operation cannot be undone, shut down the disposable guest.
 
 The guest app asks each inner peer directly for `probe.invalid` on UDP port 53. This tests DNS packets, responses and failure isolation on both families. Android’s default resolver and Private DNS remain unchanged. After the debug bridge returns to its normal UID, the separate profile APK tests the importer and lifecycle on Android with a simulated backend.
 

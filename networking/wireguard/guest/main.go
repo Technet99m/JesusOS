@@ -135,9 +135,24 @@ type probe struct {
 	configure func(string, wgtypes.Config) error
 	// Journal only acknowledged, exclusive adds by this invocation. Deleting
 	// each new link also removes its addresses and link-scoped routes.
-	links  []netlink.Link
-	rules  []*netlink.Rule
-	blocks []*netlink.Route
+	links        []netlink.Link
+	reservations []reservation
+}
+
+type reservation struct {
+	block *netlink.Route
+	rule  *netlink.Rule // nil if only the fallback has been created
+}
+
+func (p *probe) release(r reservation) error {
+	if r.rule != nil && p.RuleDel(r.rule) != nil {
+		// The UID may still match this rule. Never expose a less specific route.
+		return fmt.Errorf("release rule failed for %s", r.block.Dst)
+	}
+	if p.RouteDel(r.block) != nil {
+		return fmt.Errorf("release block failed for %s", r.block.Dst)
+	}
+	return nil
 }
 
 func (p *probe) ownedLink(created netlink.Link) (netlink.Link, error) {
@@ -164,15 +179,8 @@ func (p *probe) rollback() error {
 			result = errors.Join(result, errors.New("rollback link failed"))
 		}
 	}
-	for _, rule := range p.rules {
-		if p.RuleDel(rule) != nil {
-			result = errors.Join(result, errors.New("rollback rule failed"))
-		}
-	}
-	for _, block := range p.blocks {
-		if p.RouteDel(block) != nil {
-			result = errors.Join(result, errors.New("rollback block failed"))
-		}
+	for _, r := range p.reservations {
+		result = errors.Join(result, p.release(r))
 	}
 	return result
 }
@@ -180,6 +188,7 @@ func (p *probe) rollback() error {
 // Install an unreachable fallback before attaching the app's per-prefix rules.
 // Neither a lost handshake nor removing an interface may send traffic to the LAN.
 func (p *probe) reserve(t tunnel, uid uint32, remove bool) error {
+	var result error
 	for _, network := range t.networks {
 		dst := cidr(network)
 		family := unix.AF_INET
@@ -195,24 +204,19 @@ func (p *probe) reserve(t tunnel, uid uint32, remove bool) error {
 		r.Table = table
 		r.Priority = priority
 		if remove {
-			if err := p.RuleDel(r); err != nil {
-				return errors.New("release rule failed")
-			}
-			if err := p.RouteDel(block); err != nil {
-				return errors.New("release block failed")
-			}
+			result = errors.Join(result, p.release(reservation{block: block, rule: r}))
 			continue
 		}
 		if err := p.RouteAdd(block); err != nil {
 			return fmt.Errorf("reserve route: %w", err)
 		}
-		p.blocks = append(p.blocks, block)
+		p.reservations = append(p.reservations, reservation{block: block})
 		if err := p.RuleAdd(r); err != nil {
 			return fmt.Errorf("reserve rule: %w", err)
 		}
-		p.rules = append(p.rules, r)
+		p.reservations[len(p.reservations)-1].rule = r
 	}
-	return nil
+	return result
 }
 
 func (p *probe) start(t tunnel, cfg wgtypes.Config) error {
@@ -264,47 +268,137 @@ type stats struct {
 	TX, RX        int64
 }
 
-// Check the kernel's route lookup for the normal app UID without sending packets.
-// Before reserving A, B's default must win. Removing A must leave an unreachable
-// route for each of its two prefixes, even with B's default still installed.
-// The two documentation addresses exercise B outside both peer subnets,
-// including while A's interface is absent. No packets go to those addresses.
+// A lost stop/restart reply can leave either interface present. Only a
+// definite kernel not-found result counts as absence, never a query failure.
+func (p *probe) link(t tunnel) (netlink.Link, error) {
+	link, err := p.LinkByName(t.name)
+	var absent netlink.LinkNotFoundError
+	if errors.As(err, &absent) {
+		return nil, nil
+	}
+	if err != nil || link == nil || link.Type() != "wireguard" ||
+		link.Attrs().Name != t.name || link.Attrs().Index <= 0 {
+		return nil, errors.New("cannot verify test interface")
+	}
+	return link, nil
+}
+
+func unreachable(routes []netlink.Route, err error) bool {
+	return errors.Is(err, unix.EHOSTUNREACH) || errors.Is(err, unix.ENETUNREACH) ||
+		(err == nil && len(routes) == 1 && routes[0].Type == unix.RTN_UNREACHABLE)
+}
+
+// RTM_GETROUTE only. For each destination, check the probe's selected link or
+// fallback, then ensure neither a neighboring app UID nor shell uses our links.
+// Android may have no default network for one or both families.
 func (p *probe) lookup(uid uint32, expectedA, expectedB string) error {
+	indices := make(map[string]int)
+	for _, t := range tunnels {
+		link, err := p.link(t)
+		required := t.name == expectedA || t.name == expectedB
+		if err != nil || (link != nil) != required {
+			return fmt.Errorf("unexpected interface state for %s", t.name)
+		}
+		if link != nil {
+			indices[t.name] = link.Attrs().Index
+		}
+	}
+	const shellUID = 2000
 	for _, test := range []struct{ target, expected string }{
 		{"10.73.1.1", expectedA}, {"fd73:1::1", expectedA},
 		{"10.73.2.1", expectedB}, {"fd73:2::1", expectedB},
 		{"192.0.2.1", expectedB}, {"2001:db8::1", expectedB},
 	} {
-		target, expected := test.target, test.expected
-		routes, err := p.RouteGetWithOptions(net.ParseIP(target), &netlink.RouteGetOptions{UID: &uid})
-		if expected == "" {
-			if errors.Is(err, unix.EHOSTUNREACH) || errors.Is(err, unix.ENETUNREACH) {
-				continue
+		target := net.ParseIP(test.target)
+		routes, err := p.RouteGetWithOptions(target, &netlink.RouteGetOptions{UID: &uid})
+		if test.expected == "" {
+			if !unreachable(routes, err) {
+				return fmt.Errorf("%s is not unreachable", test.target)
 			}
-			if err == nil && len(routes) == 1 && routes[0].Type == unix.RTN_UNREACHABLE {
-				continue
-			}
-			return fmt.Errorf("%s is not unreachable", target)
+		} else if err != nil || len(routes) != 1 || routes[0].Type == unix.RTN_UNREACHABLE ||
+			routes[0].LinkIndex != indices[test.expected] {
+			return fmt.Errorf("route mismatch for %s: expected %s", test.target, test.expected)
 		}
-		link, e := p.LinkByName(expected)
-		if e != nil || err != nil || len(routes) != 1 || routes[0].LinkIndex != link.Attrs().Index {
-			return fmt.Errorf("route mismatch for %s: expected %s", target, expected)
+		// Flipping the low bit stays within the checked 10000..19999 app range.
+		for _, other := range []uint32{uid ^ 1, shellUID} {
+			routes, err := p.RouteGetWithOptions(target, &netlink.RouteGetOptions{UID: &other})
+			if err != nil && unreachable(routes, err) {
+				continue
+			}
+			if err != nil || len(routes) != 1 || routes[0].Table == table || len(routes[0].MultiPath) != 0 ||
+				(routes[0].LinkIndex <= 0 && routes[0].Type != unix.RTN_UNREACHABLE) {
+				return fmt.Errorf("cannot confirm UID isolation for %s", test.target)
+			}
+			for _, index := range indices {
+				if routes[0].LinkIndex == index {
+					return fmt.Errorf("unrelated UID captured for %s", test.target)
+				}
+			}
 		}
 	}
 	return nil
 }
 
-func (t tunnel) stop(client *wgctrl.Client, cfg wgtypes.Config) error {
-	d, err := client.Device(t.name)
-	if err != nil || d.Type != wgtypes.LinuxKernel || len(d.Peers) != 1 ||
+type deviceLookup func(string) (*wgtypes.Device, error)
+
+// Both stats and stop require the exact keyed kernel device. Names alone can
+// be reused after an interface disappears.
+func (p *probe) verified(t tunnel, device deviceLookup, cfg wgtypes.Config) (netlink.Link, *wgtypes.Device, error) {
+	link, err := p.link(t)
+	if err != nil || link == nil {
+		return nil, nil, err
+	}
+	d, err := device(t.name)
+	if err != nil || d == nil || d.Name != t.name || d.Type != wgtypes.LinuxKernel || len(d.Peers) != 1 ||
+		len(cfg.Peers) != 1 || cfg.PrivateKey == nil ||
 		d.Peers[0].PublicKey != cfg.Peers[0].PublicKey || d.PrivateKey != *cfg.PrivateKey {
-		return errors.New("not the test interface")
+		return nil, nil, errors.New("not the test interface")
 	}
-	link, err := netlink.LinkByName(t.name)
+	return link, d, nil
+}
+
+func (p *probe) stop(t tunnel, device deviceLookup, cfg wgtypes.Config, cleanup bool) error {
+	link, _, err := p.verified(t, device, cfg)
 	if err != nil {
-		return errors.New("missing interface")
+		return err
 	}
-	return netlink.LinkDel(link)
+	if link == nil {
+		if cleanup {
+			return nil
+		}
+		return errors.New("missing test interface")
+	}
+	// Delete by the observed index, not by a new lookup of a reusable name.
+	return p.LinkDel(link)
+}
+
+func (p *probe) counters(uid uint32, phase string, device deviceLookup, ca, cb wgtypes.Config) ([]stats, error) {
+	expected := [2]string{tunnels[0].name, tunnels[1].name}
+	switch phase {
+	case "stats-b":
+		expected[0] = ""
+	case "stats-a":
+		expected[1] = ""
+	case "stats":
+	default:
+		return nil, errors.New("unknown stats phase")
+	}
+	if err := p.lookup(uid, expected[0], expected[1]); err != nil {
+		return nil, err
+	}
+	configs := [2]wgtypes.Config{ca, cb}
+	var result []stats
+	for i, t := range tunnels {
+		link, d, err := p.verified(t, device, configs[i])
+		if err != nil || (link != nil) != (expected[i] != "") {
+			return nil, errors.New("unexpected stats interface")
+		}
+		if link != nil {
+			peer := d.Peers[0]
+			result = append(result, stats{t.id, !peer.LastHandshakeTime.IsZero(), link.Attrs().Index, peer.LastHandshakeTime.Unix(), peer.TransmitBytes, peer.ReceiveBytes})
+		}
+	}
+	return result, nil
 }
 
 // A restart owns only the new A link. Its pre-existing reservations and
@@ -400,70 +494,29 @@ func run() error {
 		}
 		fmt.Printf("ready uid=%d\n", uid)
 	case "stop-a":
-		if err := a.stop(client, ca); err != nil {
+		if err := probe.stop(a, client.Device, ca, false); err != nil {
 			return err
 		}
 		return probe.lookup(uid, "", b.name)
 	case "start-a":
 		return probe.activate(uid, a, b, ca, cb, false)
 	case "stop-b":
-		if err := b.stop(client, cb); err != nil {
+		if err := probe.stop(b, client.Device, cb, false); err != nil {
 			return err
 		}
 		return probe.lookup(uid, a.name, "")
 	case "start-b":
 		return probe.restartDefault(uid, a, b, cb)
-	case "cleanup-a":
-		if err := probe.lookup(uid, a.name, ""); err != nil {
-			return err
-		}
-		if err := a.stop(client, ca); err != nil {
-			return err
-		}
-		return errors.Join(probe.reserve(a, uid, true), probe.reserve(b, uid, true))
-	case "cleanup-b":
-		// A was removed deliberately. Retain its reservation until B is down.
-		if err := probe.lookup(uid, "", b.name); err != nil {
-			return err
-		}
-		if err := b.stop(client, cb); err != nil {
-			return err
-		}
-		return errors.Join(probe.reserve(a, uid, true), probe.reserve(b, uid, true))
 	case "cleanup":
-		// Stop sending all test traffic before releasing the fail-closed paths.
-		if err := errors.Join(a.stop(client, ca), b.stop(client, cb)); err != nil {
+		// Keep every fallback in place until both links are confirmed down.
+		if err := errors.Join(probe.stop(a, client.Device, ca, true), probe.stop(b, client.Device, cb, true)); err != nil {
 			return err
 		}
 		return errors.Join(probe.reserve(a, uid, true), probe.reserve(b, uid, true))
 	case "stats", "stats-a", "stats-b":
-		expectedA, expectedB := a.name, b.name
-		if os.Args[1] == "stats-b" {
-			expectedA = ""
-		} else if os.Args[1] == "stats-a" {
-			expectedB = ""
-		}
-		if err := probe.lookup(uid, expectedA, expectedB); err != nil {
+		result, err := probe.counters(uid, os.Args[1], client.Device, ca, cb)
+		if err != nil {
 			return err
-		}
-		var result []stats
-		for _, t := range tunnels {
-			if os.Args[1] != "stats" && os.Args[1] != "stats-"+t.id {
-				if _, err := netlink.LinkByName(t.name); err == nil {
-					return errors.New("stopped interface still present")
-				}
-				continue
-			}
-			d, err := client.Device(t.name)
-			if err != nil || d.Type != wgtypes.LinuxKernel || len(d.Peers) != 1 {
-				return errors.New("expected one peer per kernel interface")
-			}
-			p := d.Peers[0]
-			link, err := netlink.LinkByName(t.name)
-			if err != nil {
-				return errors.New("cannot get interface index")
-			}
-			result = append(result, stats{t.id, !p.LastHandshakeTime.IsZero(), link.Attrs().Index, p.LastHandshakeTime.Unix(), p.TransmitBytes, p.ReceiveBytes})
 		}
 		return json.NewEncoder(os.Stdout).Encode(result)
 	default:
