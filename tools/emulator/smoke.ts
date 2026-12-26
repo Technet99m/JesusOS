@@ -1,0 +1,663 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, join, relative, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import {
+  imageInfo,
+  log,
+  phone,
+  product,
+  removeAuth,
+  requireFree,
+  service,
+  startBridge,
+  spawn,
+  tail,
+} from "./host";
+
+import { sha256, verifyImages } from "./identity";
+
+function config() {
+  const { values: v } = parseArgs({
+    args: Bun.argv.slice(2),
+    options: {
+      kind: { type: "string" },
+      out: { type: "string" },
+      image: { type: "string" },
+      checksums: { type: "string" },
+      timeout: { type: "string", default: "300" },
+      port: { type: "string", default: "5580" },
+      boots: { type: "string", default: "2" },
+      provision: { type: "boolean", default: false },
+      snapshot: { type: "boolean", default: false },
+      fixtures: { type: "string" },
+      panel: { type: "string" },
+      power: { type: "boolean", default: false },
+      linked: { type: "string" },
+      "wg-manager": { type: "string" },
+      wireguard: { type: "string" },
+      "phone-use": { type: "string" },
+      "assist-role": { type: "boolean" },
+    },
+  });
+  const port = Number(v.port),
+    timeout = Number(v.timeout),
+    boots = Number(v.boots);
+  if (
+    ![1, 2].includes(boots) ||
+    !Number.isInteger(timeout) ||
+    timeout < 1 ||
+    timeout > 1800 ||
+    !Number.isInteger(port) ||
+    port % 2 ||
+    port < 5554 ||
+    port > 5682
+  )
+    throw Error(
+      "Use --boots 1 or 2, --timeout 1..1800 seconds, --port even 5554..5682",
+    );
+  const source = v.kind === "stock" ? v.image : process.env.ANDROID_PRODUCT_OUT;
+  if (!v.kind || !v.out || !source || (v.kind === "lineage" && v.image))
+    throw Error(
+      "Use --out DIR with --kind stock --image SDK_IMAGE_DIR or --kind lineage with ANDROID_PRODUCT_OUT set",
+    );
+  const image = imageInfo(v.kind, source);
+  if (v.checksums && image.kind !== "lineage")
+    throw Error("--checksums requires a Lineage image");
+  const fixtures = v.fixtures && realpathSync(v.fixtures);
+  if (v.power && !v.panel) throw Error("--power requires --panel DIR");
+  if (v.panel && v["assist-role"])
+    throw Error("Use --panel or --assist-role separately");
+  if (v.panel)
+    for (const name of image.kind === "stock"
+      ? ["JesusAssistant.apk", "PanelTests.apk"]
+      : ["PanelTests.apk"])
+      if (!existsSync(join(v.panel, name)))
+        throw Error("Incomplete panel tests directory");
+  if (v["assist-role"] && !fixtures)
+    throw Error("--assist-role requires --fixtures DIR");
+  const phoneUse = v["phone-use"] && realpathSync(v["phone-use"]);
+  if (phoneUse && fixtures && phoneUse !== fixtures)
+    throw Error(
+      "Use the same private directory for --fixtures and --phone-use",
+    );
+  if (phoneUse)
+    for (const name of ["TestTarget", "PhoneUse", "PhoneUseTests"])
+      if (!existsSync(join(phoneUse, name + ".apk")))
+        throw Error("Incomplete Phone Use directory");
+  const linked = v.linked && realpathSync(v.linked);
+  if (linked && !existsSync(join(linked, "LinkedTests.apk")))
+    throw Error("Missing linked fixture APK");
+  const manager = v["wg-manager"] && realpathSync(v["wg-manager"]);
+  if (manager)
+    for (const name of ["Manager.apk", "ManagerTests.apk"])
+      if (!existsSync(join(manager, name)))
+        throw Error("Incomplete manager fixture directory");
+  if (v.wireguard)
+    for (const name of ["peers", "probe", "ProbeApp.apk", "ProfileTests.apk"])
+      if (!existsSync(join(v.wireguard, name)))
+        throw Error("Incomplete WireGuard fixture directory");
+  const adb = Bun.which("adb"),
+    emulator = Bun.which("emulator");
+  if (!emulator || !adb) throw Error("Put emulator and adb on PATH");
+  if (v.provision && image.kind !== "lineage")
+    throw Error("--provision is only for disposable Lineage images");
+  const root = resolve(import.meta.dir, "../..");
+  let parent = resolve(v.out);
+  while (!existsSync(parent)) parent = resolve(parent, "..");
+  const destination = resolve(
+    realpathSync(parent),
+    relative(parent, resolve(v.out)),
+  );
+  if (destination === root || destination.startsWith(root + "/"))
+    throw Error("Keep --out outside the manifest checkout");
+  mkdirSync(v.out, { recursive: true });
+  const dir = mkdtempSync(
+    join(
+      realpathSync(v.out),
+      `${new Date().toISOString().replace(/[:.]/g, "-")}-${image.kind}-`,
+    ),
+  );
+  return {
+    dir,
+    image,
+    checksums: v.checksums && realpathSync(v.checksums),
+    fixtures,
+    panel: v.panel && realpathSync(v.panel),
+    power: v.power,
+    phoneUse,
+    manager,
+    linked,
+    assistRole: v["assist-role"],
+    wireguard: v.wireguard && realpathSync(v.wireguard),
+    adb,
+    emulator,
+    port,
+    timeout,
+    boots,
+    provision: v.provision,
+    snapshot: v.snapshot,
+  };
+}
+type Config = ReturnType<typeof config>;
+
+async function run(c: Config, cold: number, ids: Set<string>) {
+  const home = join(c.dir, `cold-${cold}`);
+  const serial = `emulator-${c.port}`,
+    serverPort = c.port + 10000;
+  const env = phone(home, c.image, c.adb, serverPort);
+  const ports = [c.port, c.port + 1];
+  requireFree([serverPort, ...ports]);
+  const argv = [
+    c.emulator,
+    "-avd",
+    "phone",
+    "-port",
+    String(c.port),
+    "-wipe-data",
+    "-no-snapshot-load",
+    "-no-snapshot-save",
+    "-no-window",
+    "-no-audio",
+    "-no-boot-anim",
+    "-no-metrics",
+    "-camera-front",
+    "none",
+    "-camera-back",
+    "none",
+    "-gpu",
+    "swiftshader",
+    "-accel",
+    "on",
+    "-cores",
+    "2",
+    "-memory",
+    "3072",
+  ];
+  const started = performance.now();
+  const events: object[] = [];
+  function record(step: string, data: object = {}) {
+    const event = {
+      step,
+      elapsedMs: Math.round(performance.now() - started),
+      ...data,
+    };
+    events.push(event);
+    writeFileSync(
+      join(home, "events.json"),
+      JSON.stringify(events, null, 2) + "\n",
+    );
+    console.log(JSON.stringify({ cold, ...event }));
+  }
+  record("launch", { argv, serial, serverPort });
+  const server = await startBridge(env, c.adb, serial, serverPort);
+  let emulator: ReturnType<typeof service> | undefined;
+  const owns = () => server.owns([serverPort]) && emulator?.owns(ports);
+
+  async function adb(
+    args: string[],
+    ms = 15000,
+    png = false,
+    input?: Uint8Array,
+  ) {
+    if (!owns()) throw Error("Emulator or ADB listener unavailable");
+    const child = spawn(
+      env,
+      [
+        c.adb,
+        "-H",
+        "127.0.0.1",
+        "-P",
+        String(serverPort),
+        "-s",
+        serial,
+        ...args,
+      ],
+      input,
+    );
+    const timer = setTimeout(() => child.kill("SIGKILL"), ms);
+    try {
+      const [code, out, err] = await Promise.all([
+        child.exited,
+        tail(child.stdout, png ? 16 * 1024 * 1024 : undefined),
+        tail(child.stderr),
+      ]);
+      if (code !== 0 || out.truncated) {
+        const name =
+          args[0] === "shell" && args[1] === "-T"
+            ? "probe-error.log"
+            : "adb-error.log";
+        // Keep the first helper error even if cleanup also fails.
+        if (name !== "probe-error.log" || !existsSync(join(home, name)))
+          log(join(home, name), err.bytes.toString());
+        throw Error(
+          `adb ${args[0]} ${args[1] ?? ""} failed (${child.signalCode ?? code}, truncated=${out.truncated})`,
+        );
+      }
+      return out.bytes;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  async function command(args: string[], ms?: number, input?: Uint8Array) {
+    const apk = args[0] === "install" ? args.at(-1) : undefined;
+    const hash = apk && (await sha256(apk));
+    const result = (await adb(args, ms, false, input)).toString().trim();
+    if (apk && /^Success$/m.test(result)) {
+      if (hash !== (await sha256(apk)))
+        throw Error("APK changed during installation");
+      record("installed APK", { name: basename(apk), sha256: hash });
+    }
+    return result;
+  }
+  const shell = (cmd: string, ms?: number) => command(["shell", cmd], ms);
+  async function boot(previous?: string) {
+    const start = previous ? performance.now() : started;
+    const deadline = start + c.timeout * 1000;
+    if (previous) await command(["reboot"], Math.min(10000, c.timeout * 1000));
+    let id = "";
+    while (performance.now() < deadline) {
+      if (owns()) {
+        const budget = () =>
+          Math.max(1, Math.min(5000, deadline - performance.now()));
+        try {
+          await command(["connect", `emu:${ports.join(",")}`], budget());
+          const state = await shell(
+            "getprop sys.boot_completed; cat /proc/sys/kernel/random/boot_id",
+            budget(),
+          );
+          const [ready, uuid] = state.split(/\s+/);
+          if (
+            ready === "1" &&
+            uuid !== previous &&
+            /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(uuid)
+          ) {
+            id = uuid;
+            break;
+          }
+        } catch {
+          /* adbd can be offline or restarting until boot finishes */
+        }
+      }
+      await Bun.sleep(
+        Math.max(0, Math.min(1000, deadline - performance.now())),
+      );
+    }
+    if (!id || performance.now() > deadline)
+      throw Error(
+        `${previous ? "Reboot" : "Boot"} timeout after ${c.timeout}s`,
+      );
+    if (ids.has(id)) throw Error("Reused boot ID");
+    ids.add(id);
+    record(previous ? "reboot" : "boot", {
+      id,
+      durationMs: Math.round(performance.now() - start),
+    });
+    const props = await shell("getprop");
+    const get = (key: string) =>
+      props
+        .split("\n")
+        .find((line) => line.startsWith(`[${key}]: [`))
+        ?.slice(key.length + 5, -1) ?? "";
+    const info = {
+      fingerprint: get("ro.build.fingerprint"),
+      product: get("ro.product.name"),
+      abi: get("ro.product.cpu.abi"),
+      version: get("ro.lineage.build.version"),
+      type: get("ro.build.type"),
+      api: get("ro.build.version.sdk"),
+      qemu: get("ro.boot.qemu") || get("ro.kernel.qemu"),
+      selinux: await shell("getenforce"),
+    };
+    record("identity", info);
+    if (
+      info.qemu !== "1" ||
+      info.abi !== "x86_64" ||
+      !info.fingerprint ||
+      info.selinux !== "Enforcing"
+    )
+      throw Error("Expected an enforcing x86_64 emulator");
+    if (
+      c.image.kind === "lineage"
+        ? info.fingerprint !== c.image.fingerprint ||
+          info.product !== product ||
+          info.version !== "24.0" ||
+          info.type !== "userdebug" ||
+          info.api !== "37"
+        : !!info.version ||
+          info.product === product ||
+          info.api !== c.image.target.slice(8).split(".")[0]
+    )
+      throw Error("Image identity mismatch");
+    return id;
+  }
+  async function crashCheck() {
+    // Native backtraces often push the fatal marker well outside the last page.
+    const crashes = await shell(
+      "logcat -d -b crash -v brief -m 1 -e 'FATAL EXCEPTION|Fatal signal|Abort message:'",
+    );
+    if (/FATAL EXCEPTION|Fatal signal|Abort message:/i.test(crashes)) {
+      log(join(home, "crash.log"), crashes);
+      throw Error("Fatal error in crash buffer");
+    }
+    record("crash buffer checked");
+  }
+  async function screenshot(name: string) {
+    try {
+      const bytes = await adb(["exec-out", "screencap", "-p"], 15000, true);
+      if (
+        bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+        bytes.subarray(-8, -4).toString() !== "IEND"
+      )
+        throw Error("Invalid PNG");
+      writeFileSync(join(home, name + ".png"), bytes);
+      record("screenshot", { name, bytes: bytes.length });
+    } catch {
+      record("screenshot unavailable", { name });
+    }
+  }
+  async function launch(name: string, intent: string) {
+    const resolved = await shell(
+      `cmd package resolve-activity --brief ${intent}`,
+    );
+    const pkg = resolved.match(/^([\w.]+)\/[\w.$]+$/m)?.[1];
+    if (
+      name === "browser" &&
+      c.image.kind === "stock" &&
+      !pkg &&
+      resolved.includes("No activity found")
+    ) {
+      record("browser skipped", { reason: "Stock SDK has no browser handler" });
+      return false;
+    }
+    if (
+      !pkg ||
+      /^(android|com.android.systemui)$|setupwizard|provision|resolver/i.test(
+        pkg,
+      ) ||
+      (name === "settings" && pkg !== "com.android.settings") ||
+      (name === "browser" &&
+        c.image.kind === "lineage" &&
+        pkg !== "org.lineageos.jelly")
+    )
+      throw Error(`${name} unavailable or ambiguous (${pkg ?? "unresolved"})`);
+    const result = await shell(`am start -W ${intent}`, 30000);
+    if (!/^Status: ok$/m.test(result)) throw Error(`${name} launch failed`);
+    let focused = "",
+      settling = false;
+    for (let i = 0; i < 8; ++i) {
+      const focus = await shell(
+        "dumpsys window | grep -m 1 mCurrentFocus || true",
+        5000,
+      );
+      focused = focus.match(/\bu\d+\s+([\w.]+)\//)?.[1] ?? "";
+      if (focused === pkg && settling) {
+        record(name, { pkg });
+        await screenshot(name);
+        return true;
+      }
+      settling = focused === pkg;
+      await Bun.sleep(settling ? 2000 : 500);
+    }
+    throw Error(
+      `${name} focus mismatch: expected ${pkg}, saw ${focused || "none"}`,
+    );
+  }
+  async function homeScreen(name: string) {
+    await shell("input keyevent KEYCODE_WAKEUP");
+    await shell("wm dismiss-keyguard");
+    await launch(
+      name,
+      "-a android.intent.action.MAIN -c android.intent.category.HOME",
+    );
+  }
+  async function network() {
+    const nonce = crypto.randomUUID();
+    let seen = false;
+    const web = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        if (new URL(request.url, "http://127.0.0.1").pathname !== "/" + nonce)
+          return new Response(null, { status: 404 });
+        seen = true;
+        return new Response("JesusOS emulator network OK", {
+          headers: { "Content-Type": "text/plain", Connection: "close" },
+        });
+      },
+    });
+    try {
+      const request = `printf 'GET /${nonce} HTTP/1.1\\r\\nHost: 10.0.2.2:${web.port}\\r\\nConnection: close\\r\\n\\r\\n' | toybox nc -w 5 10.0.2.2 ${web.port}`;
+      const start = performance.now();
+      let reachable = false;
+      while (performance.now() - start < 45000) {
+        try {
+          const response = await shell(request, 7000);
+          if (seen && response.includes("JesusOS emulator network OK")) {
+            reachable = true;
+            break;
+          }
+        } catch {
+          /* Android may still be bringing up its first route. */
+        }
+        owns();
+        await Bun.sleep(1000);
+      }
+      if (!reachable) {
+        log(
+          join(home, "routes.log"),
+          await shell("ip -4 route show table all", 5000),
+        );
+        throw Error("Loopback fixture unreachable from guest");
+      }
+      record("network", {
+        host: "10.0.2.2",
+        durationMs: Math.round(performance.now() - start),
+      });
+      seen = false;
+      const opened = await launch(
+        "browser",
+        `-a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d http://10.0.2.2:${web.port}/${nonce}`,
+      );
+      if (opened) {
+        for (let i = 0; i < 15 && !seen; i++) {
+          owns();
+          await Bun.sleep(1000);
+        }
+        record("browser fixture", { requested: seen });
+        if (!seen && c.image.kind === "lineage")
+          throw Error("Browser did not request the local fixture");
+      }
+    } finally {
+      web.stop(true);
+    }
+  }
+
+  try {
+    emulator = service(env, argv, join(home, "emulator.log"));
+    const id = await boot();
+    const pid = await shell("pidof system_server");
+    if (c.provision) {
+      await shell("settings put global device_provisioned 1");
+      await shell("settings put secure user_setup_complete 1");
+      // Android only permits the shell to disable whole non-test packages.
+      const status = await shell(
+        "pm disable-user --user 0 org.lineageos.setupwizard",
+      );
+      if (!status.includes("disabled-user"))
+        throw Error("Test provisioning failed");
+      record("test provisioning");
+    }
+    await homeScreen("home");
+    if (c.snapshot && cold === c.boots) {
+      const result = await command(
+        ["emu", "avd", "snapshot", "save", "clean"],
+        90000,
+      );
+      const list = await command(["emu", "avd", "snapshot", "list"]);
+      if (/^KO/m.test(result) || /^KO/m.test(list) || !/\bclean\b/.test(list))
+        throw Error("Snapshot save not confirmed");
+      record("snapshot", { name: "clean" });
+    }
+    await launch("settings", "-a android.settings.SETTINGS");
+    await network();
+    if (!/^\d+$/.test(pid) || pid !== (await shell("pidof system_server")))
+      throw Error("system_server restarted");
+    record("system_server stable", { pid });
+    await crashCheck();
+    const panel = cold === c.boots && c.panel;
+    if (panel) {
+      const { testPanel } = await import("./panel");
+      await testPanel(
+        panel,
+        c.image.kind === "lineage",
+        "before",
+        command,
+        record,
+        c.power,
+      );
+      if (pid !== (await shell("pidof system_server")))
+        throw Error("Guest restarted during panel tests");
+      await crashCheck();
+    }
+    const rebooted = await boot(id);
+    await homeScreen("after-reboot");
+    await crashCheck();
+    const rebootedPid = await shell("pidof system_server");
+    if (panel) {
+      const { testPanel } = await import("./panel");
+      await testPanel(
+        panel,
+        c.image.kind === "lineage",
+        "after",
+        command,
+        record,
+      );
+    }
+    if (c.fixtures && cold === c.boots) {
+      const { testFixtures } = await import("./fixtures");
+      await testFixtures(c.fixtures, command, record);
+      if (c.assistRole) {
+        const { testAssistRole } = await import("./assist-role");
+        await testAssistRole(command, record);
+      }
+    }
+    if (c.phoneUse && cold === c.boots) {
+      const { testPhoneUse } = await import("./phone-use");
+      await testPhoneUse(c.phoneUse, command, record, !!c.fixtures);
+    }
+    if (cold === c.boots && c.linked) {
+      const { testLinked } = await import("./linked");
+      await testLinked(c.linked, command, record);
+    }
+    if (cold === c.boots && c.manager) {
+      const { testManager } = await import("./manager");
+      await testManager(c.manager, command, record);
+    }
+    if (cold === c.boots && c.wireguard) {
+      const { testWireGuard } = await import("./wireguard");
+      await testWireGuard(c.wireguard, home, command, record, env);
+    }
+    if (
+      cold === c.boots &&
+      (panel ||
+        c.fixtures ||
+        c.phoneUse ||
+        c.linked ||
+        c.manager ||
+        c.wireguard)
+    ) {
+      await crashCheck();
+      if (
+        !/^\d+$/.test(rebootedPid) ||
+        rebootedPid !== (await shell("pidof system_server")) ||
+        rebooted !== (await shell("cat /proc/sys/kernel/random/boot_id"))
+      )
+        throw Error("Guest restarted during acceptance");
+    }
+    record("passed");
+  } catch (error) {
+    record("failed", { error: String(error) });
+    try {
+      const logs = await command(
+        [
+          "logcat",
+          "-d",
+          "-t",
+          "200",
+          "-b",
+          "system",
+          "-b",
+          "crash",
+          "-s",
+          "ActivityManager:W",
+          "ActivityTaskManager:W",
+          "AndroidRuntime:E",
+          "WindowManager:W",
+        ],
+        5000,
+      );
+      log(join(home, "failure.log"), logs);
+      await screenshot("failure");
+    } catch {
+      /* Host logs still cover failures before adbd is accessible. */
+    }
+    throw error;
+  } finally {
+    try {
+      await emulator?.stop();
+    } finally {
+      try {
+        await server.stop();
+      } finally {
+        removeAuth(home);
+      }
+    }
+  }
+}
+
+async function main() {
+  process.umask(0o077);
+  const configValue = config(),
+    ids = new Set<string>();
+  console.log(`Evidence: ${configValue.dir}`);
+  const summary = {
+    ...configValue,
+    started: new Date().toISOString(),
+    images: {} as Record<string, string>,
+    passed: 0,
+    error: "",
+  };
+  try {
+    if (configValue.image.kind === "lineage")
+      summary.images = await verifyImages(
+        configValue.image.dir,
+        configValue.checksums,
+      );
+    for (let n = 1; n <= configValue.boots; n++) {
+      await run(configValue, n, ids);
+      summary.passed++;
+    }
+  } catch (error) {
+    summary.error = String(error);
+    throw error;
+  } finally {
+    writeFileSync(
+      join(configValue.dir, "summary.json"),
+      JSON.stringify(
+        { ...summary, finished: new Date().toISOString() },
+        null,
+        2,
+      ) + "\n",
+    );
+  }
+}
+main().catch((error) => {
+  console.error(String(error));
+  process.exitCode = 1;
+});

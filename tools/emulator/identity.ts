@@ -1,0 +1,37 @@
+import { join } from "node:path";
+import { readFileSync } from "node:fs";
+const images = [
+  "system-qemu.img",
+  "vendor-qemu.img",
+  "ramdisk-qemu.img",
+  "kernel-ranchu",
+];
+
+export async function sha256(path: string) {
+  const hash = new Bun.CryptoHasher("sha256");
+  for await (const chunk of Bun.file(path).stream()) hash.update(chunk);
+  return hash.digest("hex");
+}
+
+export async function verifyImages(dir: string, receipt?: string) {
+  const expected = new Map<string, string>();
+  if (receipt) {
+    const lines = readFileSync(receipt, "utf8").trimEnd().split("\n");
+    for (const line of lines) {
+      const row = /^([0-9a-f]{64})  ([a-z0-9.-]+)$/.exec(line);
+      if (!row || !images.includes(row[2]) || expected.has(row[2]))
+        throw Error("Invalid image checksum list");
+      expected.set(row[2], row[1]);
+    }
+    if (expected.size !== images.length)
+      throw Error("Incomplete image checksum list");
+  }
+  const result: Record<string, string> = {};
+  for (const name of images) {
+    const actual = await sha256(join(dir, name));
+    if (receipt && expected.get(name) !== actual)
+      throw Error("Image checksum mismatch for " + name);
+    result[name] = actual;
+  }
+  return result;
+}

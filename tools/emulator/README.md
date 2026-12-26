@@ -1,0 +1,112 @@
+# Phone emulator smoke test
+
+Run on Linux x86_64 with KVM access, a readable `/proc`, Bun, a recent Android
+Emulator and Android SDK Platform-Tools. Put the `emulator` and `adb` binaries
+on `PATH`. Use a private directory outside this checkout for all evidence.
+Allow several GiB per cold boot and additional space for a snapshot.
+
+## Test the built image
+
+After building the [phone target](../../PLAN.md#emulator-first), run this in the
+same Bash session, with `ANDROID_PRODUCT_OUT` set. Replace the example checkout
+and evidence paths with your own.
+
+```sh
+manifest=/path/to/JesusOS
+evidence=/path/to/private/evidence
+bun "$manifest/tools/emulator/smoke.ts" --kind lineage --out "$evidence" --provision --snapshot
+```
+
+Add `--checksums "$run/images.sha256"` with the matching build evidence directory to compare the four boot artifact hashes before launch. A userdebug build can reuse the same fingerprint across source changes. Every Lineage run writes the actual hashes to its summary. Add `--panel DIR` for integrated assistant acceptance. A baseline run checks the operating system alone.
+
+The runner presents the built goldfish images to the emulator in the same layout
+as the platform's `emu_img_zip` target. It links the QEMU images, kernel, boot
+parameters and initial data into a private SDK. Keep the build outputs unchanged
+while testing. The runner compares the guest fingerprint with
+`$ANDROID_PRODUCT_OUT/build_fingerprint-lineage_sdk_phone_x86_64.txt`. It also
+checks the product name, Android API 37, LineageOS 24.0, userdebug, x86_64,
+emulator flag and enforcing SELinux on every boot.
+
+`--provision` is an explicit test shortcut for this disposable Lineage image. It
+sets the two setup-complete flags and disables the setup wizard package
+for user 0. Omit the option to test unassisted startup. A setup wizard or chooser
+in place of the launcher fails the Home check. A provisioned result does not
+test the first-run wizard.
+
+## Test a stock SDK image separately
+
+From this checkout, point `--image` at an installed Android SDK system image.
+
+```sh
+bun tools/emulator/smoke.ts --kind stock --out "$evidence" \
+  --image "$ANDROID_HOME/system-images/android-37.0/default/x86_64"
+```
+
+Stock runs are labelled in the output path and summary. A missing browser is a
+reported skip on stock only. Stock runs cannot establish the Lineage milestone.
+
+## Acceptance, reset and diagnosis
+
+Each run creates a new private directory. Each of the two cold boots uses its
+own fresh phone AVD, writable disks, home directory and ADB server. The runner
+requires KVM, uses software graphics, wipes this new AVD and disables automatic
+snapshot loading and saving. **To reset, rerun the same command.** Existing AVDs
+are never selected. The runner checks that its own processes hold the expected
+loopback listeners before issuing targeted ADB commands. It disables USB,
+mDNS and automatic emulator scans on its private ADB server.
+
+1. Wait for `sys.boot_completed=1` and a fresh kernel boot ID. Timing starts
+   before server and emulator launch. Reboot timing starts before `adb reboot`.
+2. Resolve Home and Settings, launch each and check its focused window twice.
+   Capture PNGs when supported. Check guest networking with a unique HTTP
+   request to a host loopback fixture through the emulator's `10.0.2.2` alias.
+   Allow about 45 seconds for Android to bring up its first route.
+3. Launch the browser with the local URL. Lineage requires Jelly in focus and
+   a request reaching the fixture. This checks guest-to-host TCP and HTTP.
+   External DNS, Internet access and page rendering require separate checks.
+4. Check the `system_server` PID, inspect recent crash entries, then reboot.
+   Require a different kernel boot ID, recheck image identity, return to Home
+   and inspect the crash buffer again.
+
+Use these options for focused runs.
+
+| Option             | Effect                                                                                                                                                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--timeout 300`    | Budget in seconds per boot or reboot, from 1 to 1800. ADB commands and teardown have separate limits.                                                                                                                                                                           |
+| `--boots 1`        | Single cold boot plus reboot for diagnosis. Two cold boots are required for acceptance.                                                                                                                                                                                         |
+| `--port 5580`      | Even console port from 5554 through 5682. The next port and console port plus 10000 must also be free.                                                                                                                                                                          |
+| `--snapshot`       | Save and confirm a named `clean` snapshot at Home on the final cold boot, before opening Settings, browsing or installing fixtures. Saving can fail on unsupported emulator configurations.                                                                                     |
+| `--fixtures DIR`   | Run the project's disposable APK checks once after the final reboot. Supply a trusted directory with `Assistant.apk`, `TestTarget.apk` and `FixtureTests.apk`.                                                                                                                  |
+| `--assist-role`    | Requires `--fixtures`. Temporarily select the test assistant on an unconfigured guest. Invoke it via the system Assist key from Home, Settings and the browser. Back must restore the exact source window.                                                                      |
+| `--phone-use DIR`  | Provide TestTarget and [PhoneUse and PhoneUseTests](../../apps/PhoneUse/README.md) signed with the same local fixture key. Exercise the scripted form with consent, interruption and lock tests.                                                                                |
+| `--panel DIR`      | Exercise the [local assistant](../../tools/platform/product.md), reboot persistence and share consent with `PanelTests.apk`. Lineage requires the built-in package. Stock also needs a locally built `JesusAssistant.apk` for sideloading. Run separately from `--assist-role`. |
+| `--power`          | Requires `--panel DIR`. Temporarily use a single long power press to invoke the panel from Settings. Verify that power with volume up is mapped to the power menu. Restore both settings.                                                                                       |
+| `--linked DIR`     | Run the [synthetic linked-thread contract](../../apps/LinkedTests/) with `LinkedTests.apk`. The guest calls an isolated host fixture over loopback. No real T3 connection or credentials are used.                                                                              |
+| `--wg-manager DIR` | Run [profile management](../../networking/wireguard/Manager/) checks on a fresh guest with two test APKs. Uses encrypted storage and simulated switches. No rooted bridge is required.                                                                                          |
+| `--wireguard DIR`  | Run the [dual-tunnel WireGuard test](../../networking/wireguard/README.md) after the last reboot. This opt-in test alone restarts the disposable guest's debug bridge as root and then unroots it.                                                                              |
+
+The two assistant checks require an unlocked, provisioned Android 17 guest with
+no existing assistant. The runner refuses to displace another assistant. Each
+check restores the empty role. The default check uses a keyboard event. The separate `--power` test changes two settings only in this disposable guest. It does not open the power menu or exercise emergency gestures. The panel test requires English and a clean app profile.
+Build the test driver into a private directory with
+`apps/Assistant/build.sh "$out" apps/PanelTests`. For the separate stock
+control, also run `apps/Assistant/build.sh "$out" apps/JesusAssistant`.
+Use `--panel "$out"` in either case. Keep fixtures and their signing keys
+out of the product source tree.
+
+Check `summary.json` for image source, requested options, timestamps and passed
+cycles. Each `cold-N/events.json` contains the launch arguments, timings, IDs,
+identity, checks, installed fixture APK hashes and screenshot status. A nonzero exit means at least one check
+failed. Inspect `emulator.log` and `adb.log` even if Android never started.
+Additional evidence can include `adb-error.log`, `failure.log`, `crash.log`,
+`routes.log`, `probe-error.log` and `failure.png`. Each text log retains at most 128 KiB. Raw
+screenshots and local log excerpts are private. Keep the entire output directory
+out of Git and shared reports. Never sign into personal accounts on these AVDs.
+The runner generates one private ADB key pair before starting either process. It removes the pair and console token from the private
+home at shutdown. Snapshot checks confirm the save only. Restoring with a new
+ADB key may require authorization. The repeatable reset path always uses a new AVD.
+
+Run the tests from the manifest checkout with `bun test tools/emulator`. The
+smoke tests put fake CLI executables on an isolated path, use loopback sockets
+and create test directories under `TMPDIR`. No SDK, KVM access or device is
+needed for those tests.
