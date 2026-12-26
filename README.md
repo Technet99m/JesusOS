@@ -2,11 +2,11 @@
 
 JesusOS is an independent Android project based on [LineageOS 24.0](https://github.com/LineageOS/android/tree/lineage-24.0) (Android 17). Development starts in the **x86_64 Android Emulator**. The OnePlus 8 Pro (`instantnoodlep`) is the first physical target.
 
-Hold a button in the browser and say **“Follow up on this comment.”** The main agent on the phone should identify the comment, start a T3 Code thread on an already linked machine and show progress without taking you away from the page.
+Hold a button in the browser and say **“Follow up on this comment.”** The main agent should identify the comment, start a thread on **This phone** or a linked machine and show progress without taking you away from the page.
 
 The [MVP plan](PLAN.md) pairs system-wide voice and text invocation with three capabilities.
 
-- [Built-in T3 Code](PLAN.md#1-t3-code) for starting and continuing remote work.
+- [Built-in T3 Code](PLAN.md#1-t3-code) for starting and continuing threads locally or on linked machines. Phone-hosted threads use remote model inference and work without a connected computer.
 - [Diagnostic sharing](PLAN.md#2-diagnostic-sharing) for sending selected, redacted logs directly to a development agent on the render farm.
 - [Phone Use](PLAN.md#3-phone-use) for seeing and operating the phone UI under user control.
 

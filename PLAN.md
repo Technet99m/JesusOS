@@ -2,7 +2,7 @@
 
 **Goal:** A working LineageOS 24.0 phone where you can hold a button in any unlocked app, speak or type a request, and stay in the app while your main agent starts work. The MVP has three capabilities.
 
-1. [T3 Code](#1-t3-code) starts and follows work on a machine you already linked.
+1. [T3 Code](#1-t3-code) starts and follows threads on the phone or a machine you already linked.
 2. [Diagnostic sharing](#2-diagnostic-sharing) sends a focused failure report directly to the JesusOS development agent on the render farm.
 3. [Phone Use](#3-phone-use) lets the agent see and operate the current phone UI.
 
@@ -30,11 +30,24 @@ Build and debug the complete experience on the [emulator](#emulator-first) befor
 
 ## 1. T3 Code
 
-> While reading a browser comment, hold the button and say “Follow up on this comment.” The main agent starts a new thread in the right project on a linked machine. A status card appears over the browser. Tap it to see progress, answer questions or continue the thread.
+> While reading a browser comment, say “Follow up on this comment here on my phone” or “Follow up on this comment on the render farm.” Tap the status card over the browser to see progress, answer questions or continue the thread.
 
-- [ ] Ship a first-party T3 client in the system image with accounts, linked environments, project defaults and thread history. Authorize the phone against the T3 host that owns the links through [OAuth and the remote MCP endpoint](https://t3.codes/docs/outside-agents). Store credentials in protected per-user storage. Handle session renewal and revocation. Honor the host and link permission limits.
+- [ ] Offer **This phone** alongside linked environments in the built-in T3 thread list, new thread picker and assistant overlay. Let the main agent start a separate thread and return to it by voice or text. Show where each thread runs and keep follow-ups on the same host. An explicit destination overrides a saved default. Ask when the choice is unclear.
+
+### This phone
+
+- [ ] Test native hosting early. [T3's mobile app](https://t3.codes/docs/faq) currently relies on a separate host. Try running its thread service and a provider on the x86_64 emulator, then check ARM64 compatibility. Verify the built-in client can create, stream, stop and resume a native T3 thread with no paired computer.
+- [ ] If the upstream service cannot run on Android, expose the JesusOS agent runtime through the same thread controls. Label these threads **JesusOS · This phone** and document any missing T3 features. Verify native interoperability separately before claiming that other T3 clients can open them.
+- [ ] Store local history, drafts, task state and workspace files in private per-profile storage. Execute tools on the phone with per-thread grants. Keep model inference remote and send only authorized context. Never copy a thread to another host or transfer Phone Use grants automatically.
+- [ ] Keep history and drafts available offline. Pause turns that need inference and offer an explicit retry after reconnection. Restore interrupted threads after restart without replaying completed actions.
+
+**Pass when** the following test succeeds with all linked hosts disconnected and the model endpoint reachable. Start two local threads, switch between them, run a permitted phone tool, stop one and continue the other after reboot. Verify separate histories and grants, no calls to an external T3 host and no duplicate actions. Then disconnect the model endpoint and verify draft recovery. Record which runtime passed.
+
+### Linked machines
+
+- [ ] For remote work, authorize the built-in T3 client against the host that owns the links through [OAuth and the remote MCP endpoint](https://t3.codes/docs/outside-agents). Store credentials in protected per-user storage. Handle session renewal and revocation. Honor the host and link permission limits.
 - [ ] Prove the client can discover the host's [existing outbound links](https://t3.codes/docs/remote-access) and list remote projects using `t3_environment_links` and `t3_project_list`. Verify this from the phone client early. Links are directional and do not chain. If a capability is unavailable, show the missing access or version requirement.
-- [ ] Match a known repository or site to a user-saved environment and project. For a unique authorized match, launch directly from the spoken request. Otherwise show the comment excerpt and a destination picker. Never silently substitute a different machine. Pass the user's instruction separately from the quoted comment and safe permalink. Posting a public reply requires separate approval.
+- [ ] Use the requested project and host when authorized. Resolve missing details from a unique saved repository or site mapping. If still ambiguous, show the comment excerpt and a destination picker. Never silently substitute a different machine. Pass the user's instruction separately from the quoted comment and safe permalink. Posting a public reply requires separate approval.
 - [ ] Persist a request ID before calling `t3_thread_launch` with the environment, project, title and first message. Save the returned thread ID and link in the main conversation. Use `t3_thread_read` and `t3_thread_send` for progress and follow-ups. Keep the main agent on the phone.
 - [ ] On a lost reply, reconcile through `t3_thread_list` in the same session with the original `clientRequestId` and destination. A missing result can still be in flight. Reuse the ID for retries and surface uncertainty if the session is lost. Keep offline requests visible and cancellable.
 
@@ -70,4 +83,4 @@ Start hardware work only after the custom emulator image passes the invocation a
 - [ ] Use the [device manifest](README.md#oneplus-8-pro) and [build guide](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/). Extract matching proprietary files locally. Use separate ARM64 outputs and check free space first. Build the baseline and integrated images, preserving recovery images, checksums and resolved manifests.
 - [ ] Verify boot, calls, data, Wi-Fi, camera, microphone, audio, USB, display, suspend and charging. Replay the same three scenarios on hardware with SELinux enforcing. Focus on power-button behavior, voice quality, battery use, background execution and recovery from network loss. Turn each reproducible software defect into an emulator regression test.
 
-**MVP complete:** The OnePlus remains a usable phone after reboot. From any unlocked app, the user can summon the main agent, start and continue linked T3 work, share a scoped failure report with the farm and control the phone with a visible stop action.
+**MVP complete:** The OnePlus remains a usable phone after reboot. From any unlocked app, the user can summon the main agent, start and continue threads on the phone or a linked machine, share a scoped failure report with the farm and control the phone with a visible stop action.
