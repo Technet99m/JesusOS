@@ -1,0 +1,585 @@
+package org.jesusos.phoneusetests;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.app.KeyguardManager;
+import android.app.UiAutomation;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
+import android.os.Bundle;
+import android.os.IBinder;
+import android.os.ParcelFileDescriptor;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.view.Display;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Plays the user: consents, confirms, interrupts and reads the screen.
+ *
+ * <p>During a session, only the shipped Phone Use service enters the text or submits the form.
+ */
+public final class PhoneUseTests extends Instrumentation {
+    private static final String LAB = "org.jesusos.testtarget";
+    private static final String PHONE_USE = "org.jesusos.phoneuse";
+    private static final String TEXT = "Synthetic Phone Use feedback";
+    private static final long WAIT_MS = 10_000;
+    private static final String PASSED =
+            "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,"
+                    + "confirm_home,approved_home,approved_stop,draft,"
+                    + "lock,confirm_lock,approved_lock";
+
+    private static final String STOPPED = "You stopped Phone Use.";
+    private static final String DENIED = "You did not approve";
+
+    /** Names for the host, and how each result starts on the consent screen. */
+    private static final String[][] ENDINGS = {
+        {"done", "Done."},
+        {"user", STOPPED},
+        {"denied", DENIED},
+        {"left", "Feedback Lab was no longer"},
+        {"locked", "The phone was locked."},
+        {"stale", "The screen changed"},
+        {"changed", "The form did not match"},
+        {"draft", "Feedback Lab already had a draft"},
+        {"unsupported", "This screen does not allow"},
+        {"expired", "The session ran out of time."},
+        {"lost", "The connection to Feedback Lab"},
+        {"unavailable", "Install Feedback Lab"},
+    };
+
+    /** When the user interrupts a session. */
+    private enum Moment {
+        FORM,
+        CONFIRM,
+        APPROVED
+    }
+
+    /** Longer than the pause before each automated input. */
+    private static final long SETTLE_MS = 3_000;
+
+    private UiAutomation ui;
+    private KeyguardManager keyguard;
+    private String test = "setup";
+    private String stage = "setup";
+    private String lockDisabled;
+    private String stayOn;
+
+    @Override
+    public void onCreate(Bundle arguments) {
+        super.onCreate(arguments);
+        start();
+    }
+
+    @Override
+    public void onStart() {
+        Bundle result = new Bundle();
+        try {
+            setUp();
+            access();
+            complete();
+            deny();
+            back();
+            stopButton();
+            takeover();
+            rotate("rotation", UiAutomation.ROTATION_FREEZE_90);
+            rotate("half_turn", UiAutomation.ROTATION_FREEZE_180);
+            leave("home", Moment.FORM, AccessibilityService.GLOBAL_ACTION_HOME);
+            leave("shade", Moment.FORM, AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS);
+            leave("confirm_home", Moment.CONFIRM, AccessibilityService.GLOBAL_ACTION_HOME);
+            leave("approved_home", Moment.APPROVED, AccessibilityService.GLOBAL_ACTION_HOME);
+            approvedStop();
+            draft();
+            lock("lock", Moment.FORM);
+            lock("confirm_lock", Moment.CONFIRM);
+            lock("approved_lock", Moment.APPROVED);
+        } catch (Exception | AssertionError e) {
+            // No UI text or exception details in the host's result stream.
+            result.putString("result", "FAIL");
+            result.putString("failed", stage);
+            result.putString("ended", ended());
+            cleanUp();
+            finish(Activity.RESULT_CANCELED, result);
+            return;
+        }
+        cleanUp();
+        result.putString("result", "PASS");
+        result.putString("passed", PASSED);
+        finish(Activity.RESULT_OK, result);
+    }
+
+    private void setUp() throws Exception {
+        keyguard = getContext().getSystemService(KeyguardManager.class);
+        require(!keyguard.isKeyguardLocked());
+        PackageManager pm = getContext().getPackageManager();
+        for (String app : new String[] {LAB, PHONE_USE}) {
+            require(
+                    pm.checkSignatures(getContext().getPackageName(), app)
+                            == PackageManager.SIGNATURE_MATCH);
+            require((pm.getApplicationInfo(app, 0).flags & ApplicationInfo.FLAG_TEST_ONLY) != 0);
+        }
+        ui = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        AccessibilityServiceInfo info = ui.getServiceInfo();
+        info.flags |=
+                AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                        | AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+        ui.setServiceInfo(info);
+        // Stands in for the user's answer to the system permission prompt.
+        ui.grantRuntimePermission(PHONE_USE, "android.permission.POST_NOTIFICATIONS");
+
+        // Emulators can start without a lock screen, and scripted input does not keep the screen
+        // on. Restored afterwards.
+        stage = "setup_lock";
+        require(!keyguard.isDeviceSecure());
+        String disabled = shell("locksettings get-disabled").trim();
+        require(disabled.equals("true") || disabled.equals("false"));
+        lockDisabled = disabled;
+        shell("locksettings set-disabled false");
+        require(shell("locksettings get-disabled").trim().equals("false"));
+        stage = "setup_awake";
+        String awake = shell("settings get global stay_on_while_plugged_in").trim();
+        require(awake.matches("null|[0-9]+"));
+        stayOn = awake;
+        shell("settings put global stay_on_while_plugged_in 15");
+    }
+
+    private void cleanUp() {
+        if (ui == null) return;
+        try {
+            ui.setRotation(UiAutomation.ROTATION_UNFREEZE);
+            if (lockDisabled != null) shell("locksettings set-disabled " + lockDisabled);
+            if (stayOn != null) {
+                shell(
+                        "settings "
+                                + (stayOn.equals("null") ? "delete" : "put")
+                                + " global stay_on_while_plugged_in"
+                                + (stayOn.equals("null") ? "" : " " + stayOn));
+            }
+        } catch (RuntimeException | AssertionError e) {
+            // The emulator is disposable, and the result matters more.
+        }
+    }
+
+    /** Another app cannot reach the bridge, even with the right signature. */
+    private void access() {
+        stage = "access";
+        ServiceConnection connection =
+                new ServiceConnection() {
+                    @Override
+                    public void onServiceConnected(ComponentName name, IBinder service) {}
+
+                    @Override
+                    public void onServiceDisconnected(ComponentName name) {}
+                };
+        boolean bound;
+        try {
+            bound =
+                    getContext()
+                            .bindService(
+                                    new Intent().setClassName(LAB, LAB + ".PhoneUseBridge"),
+                                    connection,
+                                    Context.BIND_AUTO_CREATE);
+        } catch (SecurityException expected) {
+            bound = false;
+        }
+        getContext().unbindService(connection);
+        require(!bound);
+    }
+
+    private void complete() {
+        test("complete");
+        startSession("");
+        step("notification");
+        waitUntil(this::hasStopNotification);
+        confirm();
+        step("approve");
+        click(PHONE_USE, "confirm_approve");
+        step("submit");
+        await(LAB, "status", "Simulated submission 1.");
+        require(text(LAB, "feedback").isEmpty());
+        expectEnded();
+        step("released");
+        waitUntil(() -> !hasStopNotification());
+        expectResult("Done.");
+    }
+
+    private void deny() {
+        test("deny");
+        startSession("");
+        confirm();
+        step("answer");
+        click(PHONE_USE, "confirm_deny");
+        expectNoMoreInput(TEXT);
+        expectResult(DENIED);
+    }
+
+    private void back() {
+        test("back");
+        startSession("");
+        confirm();
+        step("answer");
+        require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK));
+        expectNoMoreInput(TEXT);
+        expectResult(DENIED);
+    }
+
+    private void stopButton() {
+        test("stop");
+        startSession("");
+        step("press");
+        click(LAB, "phone_use_stop");
+        expectNoMoreInput(null);
+        expectResult(STOPPED);
+    }
+
+    /** Stop still works between the approval and the submission. */
+    private void approvedStop() {
+        test("approved_stop");
+        startSession("");
+        approve();
+        step("press");
+        click(LAB, "phone_use_stop");
+        expectNoMoreInput(TEXT);
+        expectResult(STOPPED);
+    }
+
+    /** A real touch event outside the Stop button. */
+    private void takeover() {
+        test("takeover");
+        startSession("");
+        step("touch");
+        Rect area = new Rect();
+        await(LAB, "status", null).getBoundsInScreen(area);
+        long now = SystemClock.uptimeMillis();
+        for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event =
+                    MotionEvent.obtain(now, now, action, area.centerX(), area.centerY(), 0);
+            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            require(ui.injectInputEvent(event, true));
+            event.recycle();
+        }
+        expectNoMoreInput(null);
+        expectResult(STOPPED);
+    }
+
+    private void rotate(String name, int rotation) {
+        test(name);
+        turn(UiAutomation.ROTATION_FREEZE_0);
+        startSession("");
+        step("turn");
+        turn(rotation);
+        expectNoMoreInput(null);
+        step("return");
+        turn(UiAutomation.ROTATION_FREEZE_0);
+        expectResult("The screen changed before the next action.");
+        require(ui.setRotation(UiAutomation.ROTATION_UNFREEZE));
+    }
+
+    /** The freeze constants match the display's own rotation constants. */
+    private void turn(int rotation) {
+        Display display =
+                getContext()
+                        .getSystemService(DisplayManager.class)
+                        .getDisplay(Display.DEFAULT_DISPLAY);
+        require(ui.setRotation(rotation));
+        waitUntil(() -> display.getRotation() == rotation);
+    }
+
+    private void leave(String name, Moment moment, int action) {
+        test(name);
+        startSession("");
+        reach(moment);
+        step("leave");
+        require(ui.performGlobalAction(action));
+        SystemClock.sleep(SETTLE_MS);
+        if (action == AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) {
+            ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+        }
+        step("return");
+        openLab(false);
+        expectNoMoreInput(moment == Moment.FORM ? null : TEXT);
+        expectResult("Feedback Lab was no longer in front.");
+    }
+
+    private void draft() {
+        test("draft");
+        startSession("My own draft");
+        expectNoMoreInput("My own draft");
+        expectResult("already had a draft");
+    }
+
+    /** Last, because these turn the screen off. Needs the swipe lock that setUp turns on. */
+    private void lock(String name, Moment moment) {
+        test(name);
+        startSession("");
+        reach(moment);
+        step("draft");
+        // The confirmation covers the form, which already holds the text by then.
+        String draft = moment == Moment.CONFIRM ? TEXT : text(LAB, "feedback");
+        step("sleep");
+        PowerManager power = getContext().getSystemService(PowerManager.class);
+        if (!ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)) {
+            shell("input keyevent KEYCODE_SLEEP");
+        }
+        waitUntil(() -> !power.isInteractive());
+        step("keyguard");
+        waitUntil(keyguard::isKeyguardLocked);
+        // The service has to stop by itself, not because the phone wakes up.
+        step("stopped");
+        waitUntil(() -> !hasStopNotification());
+        SystemClock.sleep(SETTLE_MS);
+        require(!power.isInteractive() && keyguard.isKeyguardLocked());
+        step("wake");
+        shell("input keyevent KEYCODE_WAKEUP");
+        waitUntil(power::isInteractive);
+        step("unlock");
+        shell("wm dismiss-keyguard");
+        waitUntil(() -> !keyguard.isKeyguardLocked());
+        step("return");
+        openLab(false);
+        expectNoMoreInput(draft);
+        expectResult("The phone was locked.");
+    }
+
+    /** Continues a new session to the point where the user interrupts it. */
+    private void reach(Moment moment) {
+        if (moment == Moment.CONFIRM) confirm();
+        if (moment == Moment.APPROVED) approve();
+    }
+
+    /** Approves and returns once the form is back, during the pause before the submission. */
+    private void approve() {
+        confirm();
+        step("approve");
+        click(PHONE_USE, "confirm_approve");
+        step("approved");
+        await(LAB, "phone_use_stop", null);
+    }
+
+    /** Opens a fresh form, gives consent and returns once the Stop bar is visible. */
+    private void startSession(String existingDraft) {
+        step("form");
+        openLab(true);
+        await(LAB, "submit", null);
+        if (!existingDraft.isEmpty()) enter(LAB, "feedback", existingDraft);
+        step("consent");
+        openPhoneUse();
+        step("text");
+        enter(PHONE_USE, "text", TEXT);
+        step("focus");
+        // A node can be visible while the preceding task still owns a transition.
+        // Only act after the same consent window has continuously held focus.
+        stableConsent();
+        step("allow");
+        click(PHONE_USE, "start");
+        step("bar");
+        // An existing draft ends the session before the bar can be read reliably.
+        await(LAB, existingDraft.isEmpty() ? "phone_use_stop" : "submit", null);
+    }
+
+    private void stableConsent() {
+        long deadline = SystemClock.elapsedRealtime() + WAIT_MS;
+        int previous = -1;
+        long since = 0;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            int focused = -1;
+            ui.clearCache();
+            for (AccessibilityWindowInfo window : ui.getWindows()) {
+                if (window.isActive()
+                        && window.isFocused()
+                        && belongsTo(PHONE_USE, window.getRoot())) {
+                    focused = window.getId();
+                    break;
+                }
+            }
+            long now = SystemClock.elapsedRealtime();
+            if (focused != previous) since = now;
+            if (focused >= 0 && now - since >= 500) return;
+            previous = focused;
+            SystemClock.sleep(80);
+        }
+        throw new AssertionError();
+    }
+
+    private void confirm() {
+        step("confirm");
+        require(await(PHONE_USE, "confirm_text", null).getText().toString().equals(TEXT));
+        await(PHONE_USE, "confirm_approve", null);
+    }
+
+    private void expectEnded() {
+        waitUntil(() -> find(LAB, "submit") != null && find(LAB, "phone_use_stop") == null);
+    }
+
+    /** The session is over, and the form keeps its draft and records no submission. */
+    private void expectNoMoreInput(String expectedDraft) {
+        step("ended");
+        expectEnded();
+        step("no_input");
+        String draft = expectedDraft == null ? text(LAB, "feedback") : expectedDraft;
+        long deadline = SystemClock.elapsedRealtime() + SETTLE_MS;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            require(find(PHONE_USE, "confirm_text") == null);
+            SystemClock.sleep(100);
+        }
+        require(text(LAB, "feedback").equals(draft));
+        require(!text(LAB, "status").contains("Simulated submission"));
+    }
+
+    private void expectResult(String expected) {
+        step("result");
+        openPhoneUse();
+        await(PHONE_USE, "result", expected);
+        if (!expected.equals("Done.")) {
+            require(text(PHONE_USE, "result").endsWith(" Nothing was submitted."));
+        }
+    }
+
+    /**
+     * Why the last session ended, as a fixed word for the host. Best effort after a failure, and
+     * only meaningful for the failed test once its session has started.
+     */
+    private String ended() {
+        if (ui == null) return "unknown";
+        try {
+            openPhoneUse();
+            String result = text(PHONE_USE, "result");
+            for (String[] known : ENDINGS) {
+                if (result.startsWith(known[1])) return known[0];
+            }
+            return result.isEmpty() ? "none" : "unknown";
+        } catch (RuntimeException | AssertionError e) {
+            return "unknown";
+        }
+    }
+
+    private void test(String name) {
+        test = name;
+        stage = name;
+    }
+
+    private void step(String name) {
+        stage = test + "_" + name;
+    }
+
+    private void openLab(boolean fresh) {
+        open(LAB, ".MainActivity", fresh ? Intent.FLAG_ACTIVITY_CLEAR_TASK : 0);
+    }
+
+    private void openPhoneUse() {
+        open(PHONE_USE, ".ConsentActivity", 0);
+        await(PHONE_USE, "start", null);
+    }
+
+    private void open(String app, String activity, int flags) {
+        getContext()
+                .startActivity(
+                        new Intent(Intent.ACTION_MAIN)
+                                .addCategory(Intent.CATEGORY_LAUNCHER)
+                                .setClassName(app, app + activity)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | flags));
+    }
+
+    private boolean hasStopNotification() {
+        return shell("cmd notification list").contains("|" + PHONE_USE + "|");
+    }
+
+    private String shell(String command) {
+        try (InputStream output =
+                new ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command))) {
+            return new String(output.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private void click(String app, String id) {
+        AccessibilityNodeInfo node = await(app, id, null);
+        require(node.isClickable());
+        require(node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+    }
+
+    private void enter(String app, String id, String text) {
+        Bundle value = new Bundle();
+        value.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        require(await(app, id, null).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value));
+        await(app, id, text);
+    }
+
+    private String text(String app, String id) {
+        return value(await(app, id, null));
+    }
+
+    private static String value(AccessibilityNodeInfo node) {
+        return node.isShowingHintText() || node.getText() == null ? "" : node.getText().toString();
+    }
+
+    /** Waits for an enabled control in the active window that contains the expected text. */
+    private AccessibilityNodeInfo await(String app, String id, String expected) {
+        AccessibilityNodeInfo[] found = new AccessibilityNodeInfo[1];
+        waitUntil(
+                () -> {
+                    AccessibilityNodeInfo node = find(app, id);
+                    if (node == null) return false;
+                    if (!node.isVisibleToUser()) {
+                        node.performAction(
+                                AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN
+                                        .getId());
+                        return false;
+                    }
+                    found[0] = node;
+                    return node.isEnabled() && (expected == null || value(node).contains(expected));
+                });
+        return found[0];
+    }
+
+    private AccessibilityNodeInfo find(String app, String id) {
+        ui.clearCache();
+        AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+        if (!belongsTo(app, root)) {
+            // The active window can lag behind a relaunched activity or an unlocked screen.
+            root = null;
+            for (AccessibilityWindowInfo window : ui.getWindows()) {
+                if (window.isFocused()) root = window.getRoot();
+            }
+            if (!belongsTo(app, root)) return null;
+        }
+        List<AccessibilityNodeInfo> nodes =
+                root.findAccessibilityNodeInfosByViewId(app + ":id/" + id);
+        return nodes.isEmpty() ? null : nodes.get(0);
+    }
+
+    private static boolean belongsTo(String app, AccessibilityNodeInfo root) {
+        return root != null
+                && root.getPackageName() != null
+                && app.contentEquals(root.getPackageName());
+    }
+
+    private static void waitUntil(BooleanSupplier condition) {
+        long deadline = SystemClock.elapsedRealtime() + WAIT_MS;
+        while (!condition.getAsBoolean()) {
+            require(SystemClock.elapsedRealtime() < deadline);
+            SystemClock.sleep(50);
+        }
+    }
+
+    private static void require(boolean condition) {
+        if (!condition) throw new AssertionError();
+    }
+}
