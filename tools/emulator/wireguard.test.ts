@@ -47,7 +47,9 @@ test("distinguish silent packet loss from an unreachable reservation", () => {
     [true, true],
   ] as const) {
     const result = response(...args);
-    expect(probeResult(result, uid, args[0], args[1]).uid).toBe(uid);
+    expect(
+      probeResult(result, uid, args[0] ? "a" : undefined, args[1]).uid,
+    ).toBe(uid);
     for (const wrong of [
       result.replace("dns_b6=OK", "dns_b6=DOWN"),
       result.replace(": b6=OK", ": b6=DOWN"),
@@ -60,24 +62,26 @@ test("distinguish silent packet loss from an unreachable reservation", () => {
       "INSTRUMENTATION_RESULT: result=FAIL\n" + result,
       "INSTRUMENTATION_FAILED: test\n" + result,
     ])
-      expect(() => probeResult(wrong, uid, args[0], args[1])).toThrow();
+      expect(() =>
+        probeResult(wrong, uid, args[0] ? "a" : undefined, args[1]),
+      ).toThrow();
   }
   expect(
     probeResult(
       response().replace(": a_timeout=0", ": a_timeout=2"),
       uid,
-      false,
+      undefined,
       false,
     ).a_timeout,
   ).toBe("2");
-  expect(() => probeResult(response(true, false), uid, true, true)).toThrow();
-  expect(() => probeResult(response(true, true), uid, true, false)).toThrow();
+  expect(() => probeResult(response(true, false), uid, "a", true)).toThrow();
+  expect(() => probeResult(response(true, true), uid, "a", false)).toThrow();
 });
 
 test("keep only bounded schema fields and redact host diagnostics", async () => {
   const extra = "INSTRUMENTATION_RESULT: debug=fixture-value\n";
   expect(
-    JSON.stringify(probeResult(extra + response(), uid, false, false)),
+    JSON.stringify(probeResult(extra + response(), uid, undefined, false)),
   ).not.toContain("fixture-value");
   const dir = mkdtempSync(join(tmpdir(), "jesus-log-"));
   const path = join(dir, "fixture.log");
@@ -162,7 +166,7 @@ test("removing the default must block B immediately and leave A healthy", () => 
     .replaceAll(/b([46])=OK/g, "b$1=DOWN")
     .replace("dns_b_no_route=0", "dns_b_no_route=2")
     .replace(": b_no_route=0", ": b_no_route=6");
-  const read = (s: string) => probeResult(s, uid, false, true, undefined, true);
+  const read = (s: string) => probeResult(s, uid, "b", true);
   expect(read(evidence).b_no_route).toBe("6");
   for (const bad of [
     "dns_b_no_route=2",
@@ -176,4 +180,27 @@ test("removing the default must block B immediately and leave A healthy", () => 
   ])
     expect(() => read(evidence.replace(bad, ""))).toThrow();
   expect(() => read(response())).toThrow();
+});
+
+test("silent default peer times out on both families while split traffic continues", () => {
+  const evidence = response()
+    .replaceAll(/b([46])=OK/g, "b$1=DOWN")
+    .replace("dns_b_timeout=0", "dns_b_timeout=2")
+    .replace(": b_timeout=0", ": b_timeout=6");
+  const read = (s: string) => probeResult(s, uid, "b", false);
+  expect(read(evidence).b_timeout).toBe("6");
+  expect(() => probeResult(evidence, uid, "b", true)).toThrow();
+  for (const invalid of [
+    "dns_b_timeout=2",
+    ": b_timeout=6",
+    "dns_b_no_route=0",
+    ": b_no_route=0",
+    "dns_a_timeout=0",
+    ": a_timeout=0",
+    "dns_a4=OK",
+    ": a6=OK",
+    ": b4=DOWN",
+    "dns_b6=DOWN",
+  ])
+    expect(() => read(evidence.replace(invalid, ""))).toThrow();
 });

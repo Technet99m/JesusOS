@@ -86,6 +86,11 @@ function fixture(mode: "stock" | "lineage" | "integrated"): Run {
       add("local panel share", {
         passed: "resolve,reject,discard,leave,confirm,isolated".split(","),
       });
+      add("local panel selection", {
+        passed: "resolve,reject,discard,leave,confirm,result,isolated".split(
+          ",",
+        ),
+      });
       add("crash buffer checked");
     }
     add("passed");
@@ -147,6 +152,45 @@ const drop = (run: Run, cold: number, step: string, nth = 0) => {
   const events = run.cold[cold - 1];
   events.splice(events.indexOf(pick(run, cold, step, nth)), 1);
 };
+function provision(run: Run, persisted = true) {
+  run.summary.provision = true;
+  for (const events of run.cold) {
+    const insert = (step: string, before: string) => {
+      const index = events.findIndex((e) => e.step === before);
+      events.splice(index, 0, { step, elapsedMs: events[index].elapsedMs });
+    };
+    insert("test provisioning", "home");
+    if (persisted) insert("test provisioning persisted", "after-reboot");
+  }
+}
+
+function powered() {
+  const run = fixture("integrated");
+  run.summary.power = true;
+  const events = run.cold[1];
+  const browser = pick(run, 2, "assist key", 2);
+  const elapsedMs = browser.elapsedMs;
+  const original = () => ({
+    stored: { long: null, chord: "1" },
+    effective: { long: "1", chord: "1" },
+  });
+  events.splice(
+    events.indexOf(browser),
+    0,
+    { step: "power settings before", elapsedMs, ...original() },
+    {
+      step: "power long press assigned",
+      elapsedMs,
+      powerMenu: "power + volume up",
+      stored: { long: "5", chord: "2" },
+      effective: { long: "5", chord: "2" },
+    },
+    { step: "power long press", elapsedMs, from: "settings", returned: true },
+    { step: "power settings restored", elapsedMs, ...original() },
+  );
+  return run;
+}
+
 function rejects(
   mode: "stock" | "lineage" | "integrated",
   message: string,
@@ -177,6 +221,9 @@ test("accept complete runs in their own mode only", () => {
     snapshot: true,
     restored: false,
     linked: false,
+    power: false,
+    provision: false,
+    provisionPersisted: false,
     boots: [
       { bootMs: 100, rebootMs: 100, totalMs: 1400 },
       { bootMs: 100, rebootMs: 100, totalMs: 1500 },
@@ -206,6 +253,150 @@ test("accept complete runs in their own mode only", () => {
   ];
   for (const [dir, options] of wrong)
     expect(checkEvidence(dir, options).ok).toBe(false);
+});
+
+test("check provisioning once before Home on each cold boot, with optional reboot readback", () => {
+  for (const persisted of [false, true]) {
+    const run = fixture("lineage");
+    provision(run, persisted);
+    expect(checkEvidence(save(run), { requireProvision: true })).toMatchObject({
+      ok: true,
+      provision: true,
+      provisionPersisted: persisted,
+      notChecked: [],
+    });
+  }
+  for (const cold of [1, 2]) {
+    for (const step of ["test provisioning", "test provisioning persisted"]) {
+      rejects("lineage", "provisioning", (run) => {
+        provision(run);
+        drop(run, cold, step);
+      });
+      rejects("lineage", "provisioning", (run) => {
+        provision(run);
+        const events = run.cold[cold - 1];
+        events.splice(-1, 0, { step, elapsedMs: events.at(-1)!.elapsedMs });
+      });
+      rejects("lineage", "provisioning", (run) => {
+        provision(run);
+        const events = run.cold[cold - 1];
+        drop(run, cold, step);
+        events.splice(-1, 0, { step, elapsedMs: events.at(-1)!.elapsedMs });
+      });
+    }
+  }
+  rejects("lineage", "unexpected provisioning", (run) => {
+    provision(run);
+    run.summary.provision = false;
+  });
+  rejects(
+    "lineage",
+    "invalid provisioning",
+    (run) => (run.summary.provision = secret),
+  );
+  rejects("stock", "invalid provisioning", provision);
+});
+
+test("check power in the temporary panel role and preserve absent or explicit settings", () => {
+  const run = powered();
+  const dir = save(run);
+  expect(checkEvidence(dir, { requirePower: true })).toMatchObject({
+    ok: true,
+    power: true,
+    notChecked: ["panel"],
+  });
+  expect(
+    checkEvidence(dir, { integrated: true, checksums: join(dir, "receipt") }),
+  ).toMatchObject({
+    ok: true,
+    power: true,
+    notChecked: [],
+  });
+  for (const step of ["power settings before", "power settings restored"]) {
+    const e = pick(run, 2, step);
+    e.stored = { long: "5", chord: null };
+    e.effective = { long: "5", chord: "2" };
+  }
+  expect(checkEvidence(save(run)).ok).toBeTrue();
+});
+
+test("reject power events outside the Assist sequence, incomplete or replayed", () => {
+  const reject = (change: (run: Run) => void) => {
+    const run = powered();
+    change(run);
+    const result = checkEvidence(save(run));
+    expect(result.ok).toBeFalse();
+    expect(JSON.stringify(result)).not.toContain(secret);
+  };
+  for (const step of [
+    "power settings before",
+    "power long press assigned",
+    "power long press",
+    "power settings restored",
+    "assistant role active",
+    "assistant role restored",
+  ]) {
+    reject((run) => drop(run, 2, step));
+    reject((run) => {
+      const event = pick(run, 2, step);
+      run.cold[1].splice(run.cold[1].indexOf(event), 0, event);
+    });
+  }
+  reject((run) => (run.summary.power = false));
+  reject((run) => (run.summary.power = secret));
+  reject((run) => delete run.summary.panel);
+  reject((run) => (pick(run, 2, "assistant role active").mode = "fixture"));
+  reject((run) => drop(run, 2, "crash buffer checked", 1));
+  reject((run) =>
+    run.cold[0].splice(-1, 0, {
+      ...pick(run, 2, "power long press"),
+      elapsedMs: run.cold[0].at(-1)!.elapsedMs,
+    }),
+  );
+  reject((run) => {
+    const events = run.cold[1];
+    const index = events.indexOf(pick(run, 2, "power long press"));
+    [events[index], events[index - 1]] = [events[index - 1], events[index]];
+  });
+  reject((run) => {
+    const events = run.cold[1];
+    const browser = pick(run, 2, "assist key", 2);
+    drop(run, 2, "assist key", 2);
+    events.splice(
+      events.indexOf(pick(run, 2, "power settings before")),
+      0,
+      browser,
+    );
+  });
+});
+
+test("reject incorrect power policy, stored settings, invocation or cleanup", () => {
+  const cases: [string, object][] = [
+    ["power settings before", { stored: null }],
+    ["power settings before", { effective: { long: "5", chord: "2" } }],
+    ["power long press assigned", { powerMenu: secret }],
+    ["power long press assigned", { effective: { long: "5", chord: "1" } }],
+    ["power long press assigned", { stored: { long: null, chord: "2" } }],
+    ["power long press", { from: secret }],
+    ["power long press", { returned: false }],
+    ["power settings restored", { stored: { long: "1", chord: "1" } }],
+    ["power settings restored", { stored: { long: null, chord: null } }],
+    ["power settings restored", { effective: { long: "5", chord: "1" } }],
+  ];
+  for (const [step, data] of cases) {
+    const run = powered();
+    Object.assign(pick(run, 2, step), data);
+    expect(checkEvidence(save(run))).toEqual({
+      ok: false,
+      failures: ["cold-2: invalid power test or restoration"],
+    });
+  }
+  for (const long of ["0", 1, null, undefined]) {
+    const run = powered();
+    for (const step of ["power settings before", "power settings restored"])
+      pick(run, 2, step).effective.long = long;
+    expect(checkEvidence(save(run)).ok).toBeFalse();
+  }
 });
 
 test("require a verified rewind at Home when restore was requested", () => {
@@ -388,6 +579,7 @@ test("require the built-in assistant and all panel evidence", () => {
     "local panel before reboot",
     "local panel after reboot",
     "local panel share",
+    "local panel selection",
     "assistant location",
   ];
   for (const step of steps)
@@ -409,6 +601,7 @@ test("require the built-in assistant and all panel evidence", () => {
     ["incomplete", "local panel before reboot", 0, { passed: ["threads"] }],
     ["incomplete", "local panel after reboot", 0, { passed: [] }],
     ["incomplete", "local panel share", 0, { passed: "isolated" }],
+    ["incomplete", "local panel selection", 0, { passed: ["resolve"] }],
   ];
   for (const [message, step, nth, data] of cases)
     rejects("integrated", message, (run) =>
@@ -489,6 +682,12 @@ test("report compact results and exit codes", () => {
   expect(good.code).toBe(0);
   expect(JSON.parse(good.out).ok).toBe(true);
   expect(good.out).not.toContain(secret);
+  const run = powered();
+  provision(run);
+  expect(cli(save(run), "--require-power", "--require-provision").code).toBe(0);
+  const baseline = save(fixture("lineage"));
+  for (const flag of ["--require-power", "--require-provision"])
+    expect(cli(baseline, flag).code).toBe(1);
   const bad = cli(dir);
   expect(bad.code).toBe(1);
   expect(JSON.parse(bad.out).ok).toBe(false);

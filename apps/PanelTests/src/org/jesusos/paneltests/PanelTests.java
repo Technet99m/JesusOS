@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.KeyguardManager;
 import android.app.UiAutomation;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -16,6 +17,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.SpannableString;
+import android.text.style.UnderlineSpan;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.List;
 
@@ -30,6 +33,8 @@ public final class PanelTests extends Instrumentation {
             "/time\n https://example.test/comments/7?token=synthetic#part";
     private static final String DRAFT =
             "Shared text:\n> /time\n\nSource: https://example.test/comments/7";
+    private static final String SELECTED = "Selected comment\n/time";
+    private static final String SELECTED_DRAFT = "Shared text:\n> Selected comment\n> /time";
     private static final String OFFLINE =
             "Saved on this phone. No model is connected. This request hasn’t run.";
     private static final String STOPPED = "Stopped. Your draft is saved on this phone.";
@@ -52,7 +57,11 @@ public final class PanelTests extends Instrumentation {
         Bundle result = new Bundle();
         try {
             deadline = SystemClock.elapsedRealtime() + 60_000;
-            require("before".equals(phase) || "after".equals(phase) || "share".equals(phase));
+            require(
+                    "before".equals(phase)
+                            || "after".equals(phase)
+                            || "share".equals(phase)
+                            || "selection".equals(phase));
             result.putString("phase", phase);
             Context self = getTargetContext();
             require("org.jesusos.paneltests".equals(self.getPackageName()));
@@ -94,6 +103,9 @@ public final class PanelTests extends Instrumentation {
             } else if ("share".equals(phase)) {
                 share();
                 result.putString("passed", "resolve,reject,discard,leave,confirm,isolated");
+            } else if ("selection".equals(phase)) {
+                selection();
+                result.putString("passed", "resolve,reject,discard,leave,confirm,result,isolated");
             } else {
                 after(marker.getString("history", ""));
                 stage = "clear_marker";
@@ -221,17 +233,8 @@ public final class PanelTests extends Instrumentation {
         stage = "share_leave";
         send(SHARED);
         await("share_text", DRAFT);
-        require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME));
-        // Home is asynchronous. Wait for the launcher before asking for the panel again.
         stage = "share_home";
-        long until = SystemClock.elapsedRealtime() + 6_000;
-        while (true) {
-            AccessibilityNodeInfo window = root();
-            if (window != null && "com.android.launcher3".contentEquals(window.getPackageName()))
-                break;
-            require(SystemClock.elapsedRealtime() < until);
-            SystemClock.sleep(100);
-        }
+        home();
         stage = "share_reopen";
         unchanged();
 
@@ -241,15 +244,190 @@ public final class PanelTests extends Instrumentation {
         await("share_links", null);
         tap("share_create", "Create draft");
         await("threads", "Thread 4");
-        sharedDraft();
+        sharedDraft(DRAFT);
 
         stage = "share_isolated";
         require(history.equals(existing()));
         select(3);
         stopped("/time");
         select(4);
-        sharedDraft();
+        sharedDraft(DRAFT);
         tap("close", null);
+    }
+
+    /** Continues from the exact state the share phase leaves. */
+    private void selection() {
+        stage = "selection_state";
+        await("threads", "Thread 4");
+        sharedDraft(DRAFT);
+        String history = existing();
+        select(3);
+        stopped("/time");
+        select(4);
+        tap("close", null);
+
+        stage = "selection_resolve";
+        PackageManager packages = getTargetContext().getPackageManager();
+        List<ResolveInfo> targets =
+                packages.queryIntentActivities(
+                        new Intent(Intent.ACTION_PROCESS_TEXT)
+                                .setType("text/plain")
+                                .setPackage(APP),
+                        PackageManager.ResolveInfoFlags.of(0));
+        require(
+                targets.size() == 1
+                        && (APP + ".ShareActivity").equals(targets.get(0).activityInfo.name)
+                        && targets.get(0).activityInfo.exported
+                        && targets.get(0).activityInfo.permission == null
+                        && "New local draft".contentEquals(targets.get(0).loadLabel(packages)));
+        for (String type : new String[] {"image/png", "text/html", null}) {
+            require(
+                    packages.queryIntentActivities(
+                                    new Intent(Intent.ACTION_PROCESS_TEXT)
+                                            .setType(type)
+                                            .setPackage(APP),
+                                    PackageManager.ResolveInfoFlags.of(0))
+                            .isEmpty());
+        }
+
+        stage = "selection_reject";
+        String process = Intent.ACTION_PROCESS_TEXT;
+        for (Intent invalid :
+                new Intent[] {
+                    offer(process),
+                    offer(process).putExtra(Intent.EXTRA_TEXT, SELECTED),
+                    offer(process).putExtra(Intent.EXTRA_PROCESS_TEXT, 7),
+                    offer(process)
+                            .putExtra(Intent.EXTRA_PROCESS_TEXT, "https://example.test/link-only")
+                            .putExtra(Intent.EXTRA_TEXT, SELECTED),
+                    offer(Intent.ACTION_SEND).putExtra(Intent.EXTRA_PROCESS_TEXT, SELECTED)
+                }) {
+            // A preview would wait for a tap, so a result here means none was shown.
+            request(invalid);
+            canceled();
+        }
+        selectionUnchanged();
+
+        stage = "selection_discard";
+        preview();
+        tap("share_discard", "Discard");
+        canceled();
+        selectionUnchanged();
+
+        stage = "selection_leave";
+        preview();
+        stage = "selection_home";
+        home();
+        stage = "selection_reopen";
+        selectionUnchanged();
+        // A stopped caller gets its result when it returns to the front.
+        caller();
+        canceled();
+
+        stage = "selection_confirm";
+        preview();
+        tap("share_create", "Create draft");
+        await("threads", "Thread 5");
+        sharedDraft(SELECTED_DRAFT);
+        tap("close", null);
+
+        stage = "selection_result";
+        caller();
+        canceled();
+
+        stage = "selection_isolated";
+        openPanel();
+        await("threads", "Thread 5");
+        sharedDraft(SELECTED_DRAFT);
+        require(history.equals(existing()));
+        select(3);
+        stopped("/time");
+        select(4);
+        sharedDraft(DRAFT);
+        select(5);
+        sharedDraft(SELECTED_DRAFT);
+        tap("close", null);
+        require(SelectionActivity.RESULTS.isEmpty());
+    }
+
+    /** Only the action's own text extra may count. Everything set here must be ignored. */
+    private static Intent offer(String action) {
+        Intent intent =
+                new Intent(action)
+                        .setType("text/plain")
+                        .setClassName(APP, APP + ".ShareActivity")
+                        .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+                        .putExtra(Intent.EXTRA_SUBJECT, "Ignored subject")
+                        .putExtra("prompt", "/time");
+        intent.setClipData(ClipData.newPlainText("Ignored label", "Ignored clip"));
+        return intent;
+    }
+
+    private void preview() {
+        SpannableString styled = new SpannableString(SELECTED);
+        styled.setSpan(new UnderlineSpan(), 0, 8, 0);
+        request(
+                offer(Intent.ACTION_PROCESS_TEXT)
+                        .putExtra(Intent.EXTRA_PROCESS_TEXT, styled)
+                        .putExtra(Intent.EXTRA_TEXT, "Ignored text"));
+        await("share_text", SELECTED_DRAFT);
+        require(SelectionActivity.RESULTS.isEmpty());
+    }
+
+    private void request(Intent intent) {
+        SelectionActivity caller = caller();
+        require(SelectionActivity.RESULTS.isEmpty());
+        runOnMainSync(() -> caller.startActivityForResult(intent, SelectionActivity.REQUEST));
+    }
+
+    /** Starts the calling activity, or returns its existing task to the front. */
+    private SelectionActivity caller() {
+        getTargetContext()
+                .startActivity(
+                        new Intent(getTargetContext(), SelectionActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        long until = SystemClock.elapsedRealtime() + 6_000;
+        while (true) {
+            SelectionActivity caller = SelectionActivity.focused;
+            if (caller != null) return caller;
+            require(
+                    SystemClock.elapsedRealtime() < until
+                            && SystemClock.elapsedRealtime() < deadline);
+            SystemClock.sleep(100);
+        }
+    }
+
+    /** Requires one RESULT_CANCELED without data for the last request. */
+    private void canceled() {
+        long until = SystemClock.elapsedRealtime() + 6_000;
+        Boolean empty;
+        while ((empty = SelectionActivity.RESULTS.poll()) == null) {
+            require(
+                    SystemClock.elapsedRealtime() < until
+                            && SystemClock.elapsedRealtime() < deadline);
+            SystemClock.sleep(100);
+        }
+        require(empty && SelectionActivity.RESULTS.isEmpty());
+    }
+
+    private void selectionUnchanged() {
+        openPanel();
+        await("threads", "Thread 4");
+        sharedDraft(DRAFT);
+        tap("close", null);
+    }
+
+    private void home() {
+        require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME));
+        // Home is asynchronous. Wait for the launcher before starting anything else.
+        long until = SystemClock.elapsedRealtime() + 6_000;
+        while (true) {
+            AccessibilityNodeInfo window = root();
+            if (window != null && "com.android.launcher3".contentEquals(window.getPackageName()))
+                break;
+            require(SystemClock.elapsedRealtime() < until);
+            SystemClock.sleep(100);
+        }
     }
 
     private void send(String text) {
@@ -298,8 +476,8 @@ public final class PanelTests extends Instrumentation {
         return history;
     }
 
-    private void sharedDraft() {
-        await("draft", DRAFT);
+    private void sharedDraft(String text) {
+        await("draft", text);
         await("send", "Save offline");
         absent("history");
         absent("approve");

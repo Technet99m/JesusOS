@@ -29,7 +29,10 @@ emulator flag and enforcing SELinux on every boot.
 
 `--provision` is an explicit test shortcut for this disposable Lineage image. It
 sets the two setup-complete flags and disables the setup wizard package
-for user 0. Omit the option to test unassisted startup. A setup wizard or chooser
+for user 0. It allows at least 12 seconds for the package state to persist before
+a snapshot or reboot and confirms it remains disabled after reboot. If Home
+initially resolves to the wizard after reboot, the runner waits up to ten
+seconds for the launcher without changing setup a second time. Omit the option to test unassisted startup. A setup wizard or chooser
 in place of the launcher fails the Home check. A provisioned result does not
 test the first-run wizard.
 
@@ -86,6 +89,13 @@ Use these options for focused runs.
 | `--wg-manager DIR`   | Run [profile management](../../networking/wireguard/Manager/) checks on a fresh guest with two test APKs. Uses encrypted storage and simulated switches. No rooted bridge is required.                                                                                          |
 | `--wireguard DIR`    | Run the [dual-tunnel WireGuard test](../../networking/wireguard/README.md) after the last reboot. This opt-in test alone restarts the disposable guest's debug bridge as root and then unroots it.                                                                              |
 
+For a separate Lineage WireGuard guest, add `--debug-settings DIR` with
+`DebugSettingsTests.apk`. This explicitly opts into the temporary **Rooted
+debugging** switch through Settings in that disposable userdebug guest. Use
+`--boots 1 --checksums FILE --provision --wireguard DIR` and omit snapshots and
+all other suites. See the [reproduction steps](../../networking/wireguard/README.md)
+for cleanup and security boundaries.
+
 The two assistant checks require an unlocked, provisioned Android 17 guest with
 no existing assistant. The runner refuses to displace another assistant. Each
 check restores the empty role. The default check uses a keyboard event. The separate `--power` test changes two settings only in this disposable guest. It does not open the power menu or exercise emergency gestures. The panel test requires English and a clean app profile.
@@ -114,7 +124,7 @@ Use the directory printed after `Evidence` and the checksum file from the corres
 
 ```sh
 bun tools/emulator/acceptance.ts "$baseline" --checksums "$baseline_build/images.sha256"
-bun tools/emulator/acceptance.ts "$integrated" --require-restore --integrated --checksums "$integrated_build/images.sha256"
+bun tools/emulator/acceptance.ts "$integrated" --require-restore --require-provision --require-power --integrated --checksums "$integrated_build/images.sha256"
 bun tools/emulator/acceptance.ts "$stock" --stock
 ```
 
@@ -126,8 +136,14 @@ to reject runs without a verified rewind. When the run includes `--linked`,
 the checker requires two distinct process IDs, the saved uncertain state
 and exactly one launch among six ordered requests on the loopback fixture.
 `--integrated` requires `--checksums` and checks for the system assistant before and after reboot, the role and return checks,
-local thread persistence and share consent. Stock requires the WebView shell
+local thread persistence, share consent and a separate selected-text preview that returns no data to its caller. Use the checker from the matching source revision for older evidence. Stock requires the WebView shell
 and cannot satisfy either Lineage check.
+
+Use `--require-power` to require a tested long press and restoration of both
+effective values and stored settings. Use `--require-provision` for the two
+explicitly provisioned boots. Check `provisionPersisted` for post-reboot
+readback of the disabled setup wizard. It is false for older runs without
+that check.
 
 The JSON result lists timings and any requested options outside the check in
 `notChecked`. Review those events separately. The checker compares recorded

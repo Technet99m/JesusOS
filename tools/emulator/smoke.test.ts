@@ -45,6 +45,19 @@ async function invoke(mode: string, ...options: string[]) {
       { mode: 0o700 },
     );
   }
+  const invalid = mode === "invalid-debug";
+  if (invalid) {
+    for (const file of [
+      "DebugSettingsTests.apk",
+      "peers",
+      "probe",
+      "ProbeApp.apk",
+      "ProfileTests.apk",
+      "LinkedTests.apk",
+    ])
+      writeFileSync(join(dir, file), "");
+    options = options.map((v) => (v === "DIR" ? dir : v));
+  }
   const proc = Bun.spawn(
     [
       process.execPath,
@@ -68,7 +81,7 @@ async function invoke(mode: string, ...options: string[]) {
       },
       stderr: "pipe",
       stdout: "pipe",
-      timeout: 50000,
+      timeout: 75000,
     },
   );
   const [code, err, stdout] = await Promise.all([
@@ -76,6 +89,19 @@ async function invoke(mode: string, ...options: string[]) {
     new Response(proc.stderr).text(),
     new Response(proc.stdout).text(),
   ]);
+  if (invalid) {
+    expect(code).not.toBe(0);
+    expect(err).toContain("--debug-settings");
+    expect(existsSync(out)).toBeFalse();
+    return {
+      code,
+      err,
+      stdout,
+      run: "",
+      read: (_path: string) => "",
+      summary: null,
+    };
+  }
   expect(existsSync(out), err).toBeTrue();
   const run = join(out, readdirSync(out)[0]);
   const read = (path: string) => readFileSync(join(run, path), "utf8");
@@ -123,7 +149,7 @@ test("two separate Lineage wipes, reboot each, retain bounded evidence", async (
     );
     expect(existsSync(join(r.run, cold, "after-reboot.png"))).toBeTrue();
   }
-}, 60000);
+}, 85000);
 test("stock SDK is clearly separated", async () => {
   const r = await invoke("stock", "--boots", "1");
   expect(r.code, r.err).toBe(0);
@@ -206,3 +232,38 @@ for (const [mode, error] of [
     },
     60000,
   );
+
+test("wait for the provisioned launcher after reboot without another setup change", async () => {
+  const r = await invoke("transient-wizard", "--boots", "1", "--provision");
+  expect(r.code, r.err).toBe(0);
+  expect(r.read("cold-1/events.json")).toContain("waiting for launcher");
+  expect(r.read("cold-1/commands.log").match(/pm disable-user/g)).toHaveLength(
+    1,
+  );
+}, 45000);
+
+test("fail when provisioning did not persist without disabling the wizard again", async () => {
+  const r = await invoke("lost-provision", "--boots", "1", "--provision");
+  expect(r.code).not.toBe(0);
+  expect(r.summary.error).toContain("Test provisioning did not survive reboot");
+  expect(r.read("cold-1/commands.log").match(/pm disable-user/g)).toHaveLength(
+    1,
+  );
+}, 45000);
+
+test("reject mixed, unverified or ambiguous Lineage debug requests before launch", async () => {
+  const probe = ["--wireguard", "DIR", "--debug-settings", "DIR"];
+  const suite = [...probe, "--boots", "1", "--provision", "--checksums", "DIR"];
+  for (const args of [
+    ["--debug-settings", ""],
+    ["--wireguard", "DIR"],
+    ["--debug-settings", "DIR"],
+    [...probe, "--boots", "1", "--provision"],
+    [...probe, "--boots", "1", "--checksums", "DIR"],
+    [...probe, "--provision", "--checksums", "DIR"],
+    [...suite, "--restore-snapshot"],
+    [...suite, "--snapshot"],
+    [...suite, "--linked", "DIR"],
+  ])
+    await invoke("invalid-debug", ...args);
+});

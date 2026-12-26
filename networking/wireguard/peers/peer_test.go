@@ -141,6 +141,10 @@ func verifyBoth(t *testing.T, clients [2]*tunnel, networks [2]network) {
 	}
 }
 
+func (s report) peer(i int) stats {
+	return [2]stats{s.A, s.B}[i]
+}
+
 func TestPeers(t *testing.T) {
 	for _, shared := range []bool{false, true} {
 		t.Run(fmt.Sprintf("shared=%v", shared), func(t *testing.T) {
@@ -172,39 +176,47 @@ func TestPeers(t *testing.T) {
 			}
 			t.Logf("initial A=%+v B=%+v", initial.A, initial.B)
 			if shared {
-				for _, state := range []string{"dropped", "down"} {
-					cmd := "drop-a"
-					if state == "down" {
-						cmd = "down-a"
-					}
-					command(t, dir, cmd)
-					before := waitReport(t, dir, func(s report) bool { return s.A.State == state })
-					if err := probe(clients[0], networks[0], 0, 500*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
-						t.Fatal("expected peer A timeout")
+				for _, outage := range []struct {
+					target        int
+					action, state string
+				}{
+					{0, "drop", "dropped"},
+					{1, "drop", "dropped"},
+					{0, "down", "down"},
+				} {
+					target, other := outage.target, 1-outage.target
+					name := networks[target].name
+					command(t, dir, outage.action+"-"+name)
+					before := waitReport(t, dir, func(s report) bool { return s.peer(target).State == outage.state })
+					if err := probe(clients[target], networks[target], 0, 500*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
+						t.Fatalf("expected peer %s timeout, got %v", name, err)
 					}
 					for family := range 2 {
-						if err := probe(clients[1], networks[1], family, 3*time.Second); err != nil {
+						if err := probe(clients[other], networks[other], family, 3*time.Second); err != nil {
 							t.Fatal(err)
 						}
 					}
+					prev := before.peer(other)
 					after := waitReport(t, dir, func(s report) bool {
-						return s.B.V4 > before.B.V4 && s.B.V6 > before.B.V6 && s.B.DNS4 > before.B.DNS4 && s.B.DNS6 > before.B.DNS6
+						now := s.peer(other)
+						return now.V4 > prev.V4 && now.V6 > prev.V6 && now.DNS4 > prev.DNS4 && now.DNS6 > prev.DNS6
 					})
-					if after.A.V4 != before.A.V4 || after.A.V6 != before.A.V6 ||
-						after.B.Handshake != initial.B.Handshake ||
-						after.B.RX <= before.B.RX || after.B.TX <= before.B.TX {
+					silent, active := after.peer(target), after.peer(other)
+					if silent.V4 != before.peer(target).V4 || silent.V6 != before.peer(target).V6 ||
+						active.State != "up" || active.Handshake != initial.peer(other).Handshake ||
+						active.RX <= prev.RX || active.TX <= prev.TX {
 						t.Fatalf("traffic was not isolated: A %+v -> %+v B %+v -> %+v", before.A, after.A, before.B, after.B)
 					}
-					t.Logf("A timed out A=%+v B=%+v", after.A, after.B)
-					command(t, dir, "up-a")
-					restored := waitReport(t, dir, func(s report) bool { return s.A.State == "up" })
+					t.Logf("%s timed out A=%+v B=%+v", name, after.A, after.B)
+					command(t, dir, "up-"+name)
+					restored := waitReport(t, dir, func(s report) bool { return s.peer(target).State == "up" })
 					if restored.A.Port != initial.A.Port || restored.B.Port != initial.B.Port {
 						t.Fatal("port changed on recovery")
 					}
-					if state == "down" {
-						// Recreate only client A to initiate a fresh handshake immediately.
-						clients[0].dev.Close()
-						clients[0] = client(t, dir, networks[0], initial.A.Port)
+					if outage.state == "down" {
+						// Recreate only the stopped peer's client to initiate a fresh handshake immediately.
+						clients[target].dev.Close()
+						clients[target] = client(t, dir, networks[target], initial.peer(target).Port)
 					}
 					verifyBoth(t, clients, networks)
 				}

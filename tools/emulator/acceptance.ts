@@ -18,6 +18,8 @@ export type Options = {
   integrated?: boolean;
   checksums?: string;
   requireRestore?: boolean;
+  requirePower?: boolean;
+  requireProvision?: boolean;
 };
 export type Boot = { bootMs: number; rebootMs: number; totalMs: number };
 export type Result =
@@ -29,6 +31,9 @@ export type Result =
       snapshot: boolean;
       restored: boolean;
       linked: boolean;
+      power: boolean;
+      provision: boolean;
+      provisionPersisted: boolean;
       boots: Boot[];
       // Requested by the run, but outside this check.
       notChecked: string[];
@@ -57,29 +62,39 @@ const core = [
   "after-reboot",
   "passed",
 ];
-const panelSteps = [
-  "assistant location",
+const roleSteps = [
   "assistant role active",
   "assist key",
   "assist key",
   "assist key",
   "assistant role restored",
+];
+const powerSteps = [
+  "power settings before",
+  "power long press assigned",
+  "power long press",
+  "power settings restored",
+];
+const panelSteps = [
+  "assistant location",
+  ...roleSteps,
   "local panel before reboot",
   "reboot",
   "assistant location",
   "local panel after reboot",
   "local panel share",
+  "local panel selection",
 ];
 const panelCases = {
   "local panel before reboot":
     "offline,stop,retry,threads,cancel,approve,pending",
   "local panel after reboot": "reboot,drafts,history,no_replay",
   "local panel share": "resolve,reject,discard,leave,confirm,isolated",
+  "local panel selection":
+    "resolve,reject,discard,leave,confirm,result,isolated",
 };
 const extras = [
-  "provision",
   "panel",
-  "power",
   "fixtures",
   "assistRole",
   "phoneUse",
@@ -92,6 +107,37 @@ const object = (v: unknown): v is Json =>
 const matches = (v: unknown, pattern: RegExp) =>
   typeof v === "string" && pattern.test(v);
 const count = (v: unknown): v is number => Number.isSafeInteger(v) && +v! >= 0;
+
+// Null means absent in Settings. Restoring the effective default by writing
+// it explicitly would change that stored state.
+function validPowerSettings(before: Json, assigned: Json, restored: Json) {
+  if (
+    !object(before.effective) ||
+    !object(before.stored) ||
+    !object(assigned.effective) ||
+    !object(assigned.stored) ||
+    !object(restored.effective) ||
+    !object(restored.stored)
+  )
+    return false;
+  for (const [key, target] of [
+    ["long", "5"],
+    ["chord", "2"],
+  ] as const) {
+    const active = before.effective[key];
+    const stored = before.stored[key];
+    if (
+      (active !== "1" && active !== target) ||
+      (stored !== null && stored !== active) ||
+      assigned.effective[key] !== target ||
+      assigned.stored[key] !== target ||
+      restored.effective[key] !== active ||
+      restored.stored[key] !== stored
+    )
+      return false;
+  }
+  return assigned.powerMenu === "power + volume up";
+}
 
 function read(path: string, name: string) {
   let fd: number | undefined;
@@ -196,6 +242,22 @@ function check(dir: string, options: Options, failures: string[]): Result {
   );
   if (options.requireRestore)
     need(summary.restoreSnapshot === true, "summary: restore required");
+  need(
+    summary.provision === undefined ||
+      summary.provision === false ||
+      (summary.provision === true && kind === "lineage"),
+    "summary: invalid provisioning setting",
+  );
+  need(
+    summary.power === undefined ||
+      summary.power === false ||
+      (summary.power === true && matches(summary.panel, /\S/)),
+    "summary: invalid power setting or missing --panel",
+  );
+  if (options.requireProvision)
+    need(summary.provision === true, "summary: provisioning required");
+  if (options.requirePower)
+    need(summary.power === true, "summary: power required");
   if (summary.linked !== undefined)
     need(matches(summary.linked, /\S/), "summary: invalid linked option");
   const api = /^android-(\d+)(?:\.\d+)*$/.exec(String(image.target))?.[1];
@@ -228,6 +290,7 @@ function check(dir: string, options: Options, failures: string[]): Result {
   const ids = new Set<string>();
   const fingerprints = new Set<unknown>();
   const boots: Boot[] = [];
+  let provisionPersisted = false;
   for (const cold of [1, 2]) {
     const name = `cold-${cold}`;
     const fail = (ok: boolean, message: string) =>
@@ -272,6 +335,32 @@ function check(dir: string, options: Options, failures: string[]): Result {
       passed,
     ] = found;
     const at = (e: Json) => events.indexOf(e);
+    const provisioning = events.filter((e) => e.step === "test provisioning");
+    const persisted = events.filter(
+      (e) => e.step === "test provisioning persisted",
+    );
+    if (summary.provision === true) {
+      fail(
+        provisioning.length === 1 &&
+          at(firstIdentity) < at(provisioning[0]) &&
+          at(provisioning[0]) < at(home),
+        "missing, repeated or misplaced provisioning",
+      );
+      // Legacy runners did not record the post-reboot readback on either boot.
+      if (cold === 1) provisionPersisted = persisted.length > 0;
+      fail(
+        provisionPersisted
+          ? persisted.length === 1 &&
+              at(secondIdentity) < at(persisted[0]) &&
+              at(persisted[0]) < at(after)
+          : persisted.length === 0,
+        "invalid provisioning persistence evidence",
+      );
+    } else
+      fail(
+        !provisioning.length && !persisted.length,
+        "unexpected provisioning",
+      );
     fail(
       events[0] === launch && events.at(-1) === passed,
       "launch or final success is out of place",
@@ -432,6 +521,51 @@ function check(dir: string, options: Options, failures: string[]): Result {
       );
     } else fail(!linked.length, "unexpected linked recovery");
 
+    const power = events.filter((e) => powerSteps.includes(String(e.step)));
+    if (cold !== 2 || summary.power !== true)
+      fail(!power.length, "unexpected power test");
+    if (cold === 2 && (summary.power === true || options.integrated)) {
+      const role = events.filter((e) => roleSteps.includes(String(e.step)));
+      if (
+        role.length !== roleSteps.length ||
+        roleSteps.some((step, i) => role[i].step !== step) ||
+        at(role[0]) <= at(stable) ||
+        at(role[4]) >= at(reboot)
+      )
+        throw Error(
+          name + ": missing, repeated or misplaced panel step during Assist",
+        );
+      fail(
+        role[0].mode === "panel",
+        "Assist was not tested with the local panel",
+      );
+      [
+        ["home", "com.android.launcher3"],
+        ["settings", "com.android.settings"],
+        ["browser", browserPkg],
+      ].forEach(([from, pkg], i) => {
+        const e = role[1 + i];
+        fail(
+          e.from === from && e.pkg === pkg && e.returned === true,
+          `invalid Assist invocation from ${from}`,
+        );
+      });
+      if (summary.power === true) {
+        const [before, assigned, press, restored] = power;
+        fail(
+          power.length === powerSteps.length &&
+            powerSteps.every((step, i) => power[i].step === step) &&
+            at(role[2]) < at(before) &&
+            at(restored) < at(role[3]) &&
+            press.from === "settings" &&
+            press.returned === true &&
+            validPowerSettings(before, assigned, restored) &&
+            crashBetween(role[4], reboot),
+          "invalid power test or restoration",
+        );
+      }
+    }
+
     if (options.integrated) {
       fail(
         !events.some(
@@ -455,21 +589,6 @@ function check(dir: string, options: Options, failures: string[]): Result {
           panel[0].phase === "before" && panel[8].phase === "after",
           "assistant package was not checked before and after reboot",
         );
-        fail(
-          panel[1].mode === "panel",
-          "Assist was not tested with the local panel",
-        );
-        [
-          ["home", "com.android.launcher3"],
-          ["settings", "com.android.settings"],
-          ["browser", browserPkg],
-        ].forEach(([from, pkg], i) => {
-          const e = panel[2 + i];
-          fail(
-            e.from === from && e.pkg === pkg && e.returned === true,
-            `invalid Assist invocation from ${from}`,
-          );
-        });
         for (const [step, cases] of Object.entries(panelCases)) {
           const e = panel.find((v) => v.step === step)!;
           fail(
@@ -479,7 +598,7 @@ function check(dir: string, options: Options, failures: string[]): Result {
           );
         }
         fail(
-          crashBetween(panel[6], reboot) && crashBetween(panel[10], passed),
+          crashBetween(panel[6], reboot) && crashBetween(panel.at(-1)!, passed),
           "missing crash check after panel tests",
         );
       }
@@ -500,6 +619,9 @@ function check(dir: string, options: Options, failures: string[]): Result {
     snapshot: summary.snapshot === true,
     restored: summary.restoreSnapshot === true,
     linked: !!summary.linked,
+    power: summary.power === true,
+    provision: summary.provision === true,
+    provisionPersisted,
     boots,
     notChecked: extras.filter(
       (name) => summary[name] && !(name === "panel" && options.integrated),
@@ -518,6 +640,8 @@ function main() {
         integrated: { type: "boolean", default: false },
         checksums: { type: "string" },
         "require-restore": { type: "boolean" },
+        "require-power": { type: "boolean" },
+        "require-provision": { type: "boolean" },
       },
     });
     if (
@@ -531,10 +655,12 @@ function main() {
     result = checkEvidence(positionals[0], {
       ...values,
       requireRestore: values["require-restore"],
+      requirePower: values["require-power"],
+      requireProvision: values["require-provision"],
     });
   } catch {
     console.error(
-      "Use acceptance.ts RUN_DIR [--require-restore] [--stock | --checksums FILE [--integrated]]",
+      "Use acceptance.ts RUN_DIR [--require-restore] [--require-power] [--require-provision] [--stock | --checksums FILE [--integrated]]",
     );
     process.exitCode = 2;
     return;

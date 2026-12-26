@@ -42,11 +42,8 @@ final class Dns {
             boolean expected;
             if (peerA && scenario == Scenario.DOWN_A) {
                 expected = reply == Reply.TIMEOUT || reply == Reply.NO_ROUTE;
-            } else if (!peerA && scenario == Scenario.DOWN_B) {
-                // Only an immediate rejection counts. A timeout could be silent loss.
-                expected = reply == Reply.NO_ROUTE;
             } else {
-                expected = reply == Reply.OK;
+                expected = reply == (peerA ? Reply.OK : scenario.expectedB);
             }
             replies.put(target, expected ? reply : Reply.ERROR);
         }

@@ -60,39 +60,46 @@ public final class DnsTest {
         }
     }
 
-    /** B down requires both B queries to be rejected at once and both A queries to succeed. */
-    private static void downB() {
+    /** Both B queries must fail in the specified way, and both A queries must succeed. */
+    private static void downB(Scenario scenario, Reply expectedB) {
+        boolean silent = expectedB == Reply.TIMEOUT;
         Dns dns = new Dns();
         // Reusing the object also proves that every counter restarts.
         for (int i = 0; i < 2; i++) {
-            check(dns.run(Scenario.DOWN_B, target -> target.peerA() ? Reply.OK : Reply.NO_ROUTE));
+            check(dns.run(scenario, target -> target.peerA() ? Reply.OK : expectedB));
             check(dns.timeoutsA == 0 && dns.noRoutesA == 0);
-            check(dns.timeoutsB == 0 && dns.noRoutesB == 2);
+            check(dns.timeoutsB == (silent ? 2 : 0) && dns.noRoutesB == (silent ? 0 : 2));
             for (Target target : Target.values()) {
                 check(dns.replies.get(target).status.equals(target.peerA() ? "OK" : "DOWN"));
             }
         }
         for (Target odd : Target.values()) {
             for (Reply reply : Reply.values()) {
-                if (reply == (odd.peerA() ? Reply.OK : Reply.NO_ROUTE)) continue;
+                if (reply == (odd.peerA() ? Reply.OK : expectedB)) continue;
                 check(
                         !dns.run(
-                                Scenario.DOWN_B,
+                                scenario,
                                 target -> {
                                     if (target == odd) return reply;
-                                    return target.peerA() ? Reply.OK : Reply.NO_ROUTE;
+                                    return target.peerA() ? Reply.OK : expectedB;
                                 }));
                 check(dns.replies.get(odd) == Reply.ERROR);
                 int timeout = reply == Reply.TIMEOUT ? 1 : 0;
                 int noRoute = reply == Reply.NO_ROUTE ? 1 : 0;
                 check(dns.timeoutsA == (odd.peerA() ? timeout : 0));
                 check(dns.noRoutesA == (odd.peerA() ? noRoute : 0));
-                check(dns.timeoutsB == (odd.peerA() ? 0 : timeout));
-                check(dns.noRoutesB == (odd.peerA() ? 2 : 1));
+                if (odd.peerA()) {
+                    check(dns.timeoutsB == (silent ? 2 : 0));
+                    check(dns.noRoutesB == (silent ? 0 : 2));
+                } else {
+                    check(dns.timeoutsB == (silent ? 1 : timeout));
+                    check(dns.noRoutesB == (silent ? noRoute : 1));
+                }
             }
         }
-        check(!dns.run(Scenario.DOWN_B, target -> target.peerA() ? Reply.OK : Reply.TIMEOUT));
-        check(dns.timeoutsB == 2 && dns.noRoutesB == 0);
+        Reply opposite = silent ? Reply.NO_ROUTE : Reply.TIMEOUT;
+        check(!dns.run(scenario, target -> target.peerA() ? Reply.OK : opposite));
+        check(dns.timeoutsB == (silent ? 0 : 2) && dns.noRoutesB == (silent ? 2 : 0));
     }
 
     public static void main(String[] args) {
@@ -123,7 +130,8 @@ public final class DnsTest {
             check(dns.timeoutsA == 0 && dns.noRoutesA == 2);
             check(dns.timeoutsB == 1 && dns.noRoutesB == 0);
         }
-        downB();
+        downB(Scenario.DOWN_B, Reply.NO_ROUTE);
+        downB(Scenario.SILENT_B, Reply.TIMEOUT);
         System.out.println("DNS probe tests passed");
     }
 }

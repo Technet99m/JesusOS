@@ -16,7 +16,8 @@ public final class SharedDraftTest {
 
     private static void quotesTextAndSource() {
         same("one\r\ntwo", "Shared text:\n> one\n> two");
-        // The same input and draft as PanelTests.
+        // The same inputs and drafts as PanelTests.
+        same("Selected comment\n/time", "Shared text:\n> Selected comment\n> /time");
         same(
                 "/time\n https://example.test/comments/7?token=synthetic#part",
                 "Shared text:\n> /time\n\nSource: https://example.test/comments/7");

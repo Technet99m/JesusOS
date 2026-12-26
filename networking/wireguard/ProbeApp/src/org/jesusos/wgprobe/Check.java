@@ -19,14 +19,17 @@ final class Check {
     static final int ROUNDS = 3;
 
     enum Scenario {
-        NORMAL("normal"),
-        DOWN_A("down-a"),
-        DOWN_B("down-b");
+        NORMAL("normal", Reply.OK),
+        DOWN_A("down-a", Reply.OK),
+        DOWN_B("down-b", Reply.NO_ROUTE),
+        SILENT_B("silent-b", Reply.TIMEOUT);
 
         private final String argument;
+        final Reply expectedB;
 
-        Scenario(String argument) {
+        Scenario(String argument, Reply expectedB) {
             this.argument = argument;
+            this.expectedB = expectedB;
         }
 
         /** Returns null for a missing or unknown argument. */
@@ -116,19 +119,21 @@ final class Check {
                     return false;
                 }
                 boolean upA = up(Target.A4) && up(Target.A6);
-                boolean upB = up(Target.B4) && up(Target.B6);
+                boolean matchesB =
+                        replies.get(Target.B4) == scenario.expectedB
+                                && replies.get(Target.B6) == scenario.expectedB;
                 if (scenario == Scenario.DOWN_A) {
                     // A must stay down and B must keep working in every round.
-                    if (up(Target.A4) || up(Target.A6) || !upB) {
+                    if (up(Target.A4) || up(Target.A6) || !matchesB) {
                         return false;
                     }
-                } else if (scenario == Scenario.DOWN_B) {
-                    // A must keep working and B's route must reject both families in every round.
-                    if (!upA || !noRoute(Target.B4) || !noRoute(Target.B6)) {
-                        return false;
+                } else if (scenario == Scenario.NORMAL) {
+                    if (upA && matchesB) {
+                        return true;
                     }
-                } else if (upA && upB) {
-                    return true;
+                } else if (!upA || !matchesB) {
+                    // A must stay up and both B families must fail as specified in every round.
+                    return false;
                 }
             }
             return scenario != Scenario.NORMAL;
@@ -165,9 +170,5 @@ final class Check {
 
     private boolean up(Target target) {
         return replies.get(target) == Reply.OK;
-    }
-
-    private boolean noRoute(Target target) {
-        return replies.get(target) == Reply.NO_ROUTE;
     }
 }

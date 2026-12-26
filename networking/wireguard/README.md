@@ -32,13 +32,13 @@ bun tools/emulator/smoke.ts --kind stock --boots 1 --wireguard "$out" \
   --image "$ANDROID_HOME/system-images/android-37.0/default/x86_64" --out "$out/evidence"
 ```
 
-The stock SDK control supports the rooted bridge used for this test. LineageOS disables rooted debugging by default. Run ordinary Lineage acceptance separately with no `--wireguard` flag. The runner owns a new AVD and checks its identity before and after reboot. The extra test uses `adb root` **inside this disposable guest only** to install temporary routing rules for the test UID. It leaves SELinux enforcing. The guest helper refuses other device types and only accepts the two generated peer configurations. Never install the helper or test APKs in a product. No host TUN device, route, resolver or firewall change is required.
+The stock SDK control supports the rooted bridge used for this test. LineageOS disables rooted debugging by default. Run ordinary Lineage acceptance separately with no `--wireguard` flag. The runner owns a new AVD and checks its identity before and after reboot. The extra test uses `adb root` **inside this disposable guest only** to install temporary routing rules for the test UID. Global SELinux stays enforcing. The Lineage userdebug helper can run in the permissive `su` domain. The runner records the domain. This does not test a production SELinux policy. The guest helper refuses other device types and only accepts the two generated peer configurations. Never install the helper or test APKs in a product. No host TUN device, route, resolver or firewall change is required.
 
 1. Start distinct loopback peers with fresh in-memory keys. Pass the client configurations to the guest helper over standard input. Do not print them.
 2. Give B the probe UID's default routes. Verify both of A's destinations initially select B, then reserve A's more specific subnets with unreachable routes before starting A.
 3. Require successful HTTP and direct UDP DNS replies from each peer on both address families. Drop A's packets, continue probing B, remove only A's interface, then verify the kernel lookup for the probe UID is unreachable for both A destinations.
 4. Restore A with a new kernel interface and handshake. Require B's original interface and handshake to survive. Verify traffic on both peers again.
-5. Remove B while A remains up. Require six HTTP connection attempts and two DNS requests to B to report unreachable, with A still carrying traffic. Restart B and require a fresh interface and handshake while A retains its interface and session.
+5. Drop packets to B while A remains up. Check for six HTTP timeouts and two DNS timeouts on B, with fresh replies from A. Then remove B. Require six HTTP connection attempts and two DNS requests to B to report unreachable, with A still carrying traffic. Restart B and require a fresh interface and handshake while A retains its interface and session.
 6. Remove the temporary setup and stop the guest. Check the per-boot `events.json` for the binary hashes, interface indices, per-phase app results, handshakes, byte counters, peer request counts and cleanup.
 
 The helper also asks the kernel which interface would carry packets from the probe UID to `192.0.2.1` and `2001:db8::1`. Both lookups must select B when present and report unreachable while B is removed. No packets are sent to these addresses. For all six destinations the helper also checks that neither the shell UID nor a neighboring app UID selects a test interface or the test routing table. These are route lookups, not traffic tests from additional users. Partial initialization and restart failures roll back acknowledged additions. If a kernel operation cannot be undone, shut down the disposable guest.
@@ -46,3 +46,27 @@ The helper also asks the kernel which interface would carry packets from the pro
 The guest app asks each inner peer directly for `probe.invalid` on UDP port 53. This tests DNS packets, responses and failure isolation on both families. Android’s default resolver and Private DNS remain unchanged. After the debug bridge returns to its normal UID, the separate profile APK tests the importer and lifecycle on Android with a simulated backend.
 
 All activity is synthetic. Guest route lookups cover the tested destinations and UID. They do not prove that every socket binding or future platform configuration prevents leakage. Protect the entire output directory, especially after an interrupted run.
+
+## Lineage userdebug opt-in
+
+Run this separately on a disposable emulator after the ordinary two-boot checks.
+Use the [test driver](../../apps/DebugSettingsTests/) only for this purpose. Supply
+the checksum receipt from the exact build and set `ANDROID_PRODUCT_OUT` as for
+the [Lineage smoke test](../../tools/emulator/README.md).
+
+```bash
+apps/Assistant/build.sh "$out" apps/DebugSettingsTests
+bun tools/emulator/smoke.ts --kind lineage --provision --boots 1 \
+  --checksums "$run/images.sha256" --wireguard "$out" \
+  --debug-settings "$out" --out "$out/evidence"
+```
+
+The driver uses the Settings UI to enable Developer options if needed and
+requires Rooted debugging to be off initially. It checks the switch again
+after enabling it. The probe uses the guest debug bridge only during the
+kernel test. After returning to the shell UID, the runner turns the switch
+off, waits for reconnection and verifies the setting again. It leaves the
+Developer options master switch alone during cleanup to preserve the bridge.
+The guest must keep ADB authentication enabled. Check for the final
+`Rooted debugging disabled` event and empty WireGuard cleanup errors.
+Treat an interrupted run as unverified. Never reuse its writable guest disks.

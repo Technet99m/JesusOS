@@ -43,6 +43,7 @@ function config() {
       linked: { type: "string" },
       "wg-manager": { type: "string" },
       wireguard: { type: "string" },
+      "debug-settings": { type: "string" },
       "phone-use": { type: "string" },
       "assist-role": { type: "boolean" },
     },
@@ -100,10 +101,34 @@ function config() {
     for (const name of ["Manager.apk", "ManagerTests.apk"])
       if (!existsSync(join(manager, name)))
         throw Error("Incomplete manager fixture directory");
+  if (v.wireguard && image.kind === "lineage" && !v["debug-settings"])
+    throw Error("Lineage --wireguard requires explicit --debug-settings DIR");
   if (v.wireguard)
     for (const name of ["peers", "probe", "ProbeApp.apk", "ProfileTests.apk"])
       if (!existsSync(join(v.wireguard, name)))
         throw Error("Incomplete WireGuard fixture directory");
+  const debugSettings =
+    v["debug-settings"] && realpathSync(v["debug-settings"]);
+  if (
+    v["debug-settings"] !== undefined &&
+    (!debugSettings ||
+      !v.wireguard ||
+      image.kind !== "lineage" ||
+      !v.provision ||
+      !v.checksums ||
+      boots !== 1 ||
+      fixtures ||
+      v.panel ||
+      phoneUse ||
+      linked ||
+      manager ||
+      v.snapshot ||
+      v["restore-snapshot"] ||
+      !existsSync(join(debugSettings, "DebugSettingsTests.apk")))
+  )
+    throw Error(
+      "Use --debug-settings DIR only with a single, checksummed, provisioned Lineage --wireguard test and no other suites or snapshots",
+    );
   const adb = Bun.which("adb"),
     emulator = Bun.which("emulator");
   if (!emulator || !adb) throw Error("Put emulator and adb on PATH");
@@ -136,6 +161,7 @@ function config() {
     manager,
     linked,
     assistRole: v["assist-role"],
+    debugSettings,
     wireguard: v.wireguard && realpathSync(v.wireguard),
     adb,
     emulator,
@@ -365,10 +391,31 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     }
   }
   async function launch(name: string, intent: string) {
-    const resolved = await shell(
-      `cmd package resolve-activity --brief ${intent}`,
-    );
-    const pkg = resolved.match(/^([\w.]+)\/[\w.$]+$/m)?.[1];
+    // Lineage may still report Setup Wizard as HOME immediately after
+    // sys.boot_completed. Never launch it or re-provision on a reboot.
+    const resolveActivity = async () => {
+      const resolved = await shell(
+        `cmd package resolve-activity --brief ${intent}`,
+        5000,
+      );
+      return { resolved, pkg: resolved.match(/^([\w.]+)\/[\w.$]+$/m)?.[1] };
+    };
+    let { resolved, pkg } = await resolveActivity();
+    if (
+      c.provision &&
+      name === "after-reboot" &&
+      pkg === "org.lineageos.setupwizard"
+    ) {
+      record("waiting for launcher");
+      const until = performance.now() + 10000;
+      do {
+        await Bun.sleep(500);
+        ({ resolved, pkg } = await resolveActivity());
+      } while (
+        pkg === "org.lineageos.setupwizard" &&
+        performance.now() < until
+      );
+    }
     if (
       name === "browser" &&
       c.image.kind === "stock" &&
@@ -485,6 +532,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     emulator = service(env, argv, join(home, "emulator.log"));
     const id = await boot();
     const pid = await shell("pidof system_server");
+    let persistAfter = 0;
     if (c.provision) {
       await shell("settings put global device_provisioned 1");
       await shell("settings put secure user_setup_complete 1");
@@ -495,10 +543,18 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       if (!status.includes("disabled-user"))
         throw Error("Test provisioning failed");
       record("test provisioning");
+      // PackageManager schedules the per-user write with a ten-second delay.
+      // Give it time to persist before freezing RAM or restarting Android.
+      persistAfter = performance.now() + 12000;
     }
     await homeScreen("home");
+    const awaitPersistence = async () => {
+      const remaining = persistAfter - performance.now();
+      if (remaining > 0) await Bun.sleep(Math.ceil(remaining));
+    };
     let verifyRewind: (() => Promise<void>) | undefined;
     if (c.snapshot && cold === c.boots) {
+      await awaitPersistence();
       const result = await command(
         ["emu", "avd", "snapshot", "save", "clean"],
         90000,
@@ -543,7 +599,18 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         throw Error("Guest restarted during panel tests");
       await crashCheck();
     }
+    await awaitPersistence();
     const rebooted = await boot(id);
+    if (c.provision) {
+      const disabled = await shell(
+        "pm list packages -d --user 0 org.lineageos.setupwizard",
+      );
+      if (
+        !disabled.split(/\r?\n/).includes("package:org.lineageos.setupwizard")
+      )
+        throw Error("Test provisioning did not survive reboot");
+      record("test provisioning persisted");
+    }
     await homeScreen("after-reboot");
     if (verifyRewind) {
       await verifyRewind();
@@ -582,8 +649,20 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       await testManager(c.manager, command, record);
     }
     if (cold === c.boots && c.wireguard) {
-      const { testWireGuard } = await import("./wireguard");
-      await testWireGuard(c.wireguard, home, command, record, env);
+      const { testWireGuard, profileTests } = await import("./wireguard");
+      const dir = c.wireguard;
+      const runProbe = () => testWireGuard(dir, home, command, record, env);
+      if (c.debugSettings) {
+        const { withDebugSettings } = await import("./debug-settings");
+        await withDebugSettings(
+          c.debugSettings,
+          rebooted,
+          command,
+          record,
+          runProbe,
+        );
+      } else await runProbe();
+      await profileTests(dir, command, record);
     }
     if (
       cold === c.boots &&

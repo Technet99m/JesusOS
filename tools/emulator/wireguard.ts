@@ -29,23 +29,26 @@ export async function testWireGuard(
   const shell = (line: string) => command(["shell", line]);
   const status = () =>
     JSON.parse(readFileSync(join(path, "status.json"), "utf8"));
-  async function waitFor(state: string) {
+  async function waitFor(id: "a" | "b", state: "up" | "dropped") {
     for (let i = 0; i < 50; i++) {
       if (!peer.running()) throw Error("WireGuard fixture exited");
-      if (
-        existsSync(join(path, "status.json")) &&
-        status().running &&
-        status().a.state === state
-      )
-        return;
+      if (existsSync(join(path, "status.json"))) {
+        const current = status();
+        if (
+          current.running &&
+          current[id].state === state &&
+          current[id === "a" ? "b" : "a"].state === "up"
+        )
+          return;
+      }
       await Bun.sleep(200);
     }
     throw Error("WireGuard peer did not reach " + state);
   }
-  async function change(action: string, state: string) {
-    writeFileSync(join(path, "pending"), action);
+  async function change(id: "a" | "b", action: "drop" | "up") {
+    writeFileSync(join(path, "pending"), action + "-" + id);
     renameSync(join(path, "pending"), join(path, "control"));
-    await waitFor(state);
+    await waitFor(id, action === "drop" ? "dropped" : "up");
   }
   if ((await shell("getprop ro.build.type")) !== "userdebug")
     throw Error("Requires userdebug");
@@ -86,7 +89,7 @@ export async function testWireGuard(
     throw Error("Debug bridge did not reach expected UID");
   }
   try {
-    await waitFor("up");
+    await waitFor("a", "up");
     root = true;
     const reply = await command(["root"]);
     if (/disabled|cannot|denied|not allowed|refused/i.test(reply))
@@ -94,6 +97,10 @@ export async function testWireGuard(
     await bridge("0");
     if ((await shell("getenforce")) !== "Enforcing")
       throw Error("Expected enforcing guest");
+    const domain = await shell("id -Z");
+    if (!/^u:r:[a-z0-9_]+:s0$/.test(domain))
+      throw Error("Unexpected debug bridge domain");
+    record("WireGuard debug bridge", { domain, globalPolicy: "Enforcing" });
     await shell("mkdir -m 700 " + guest);
     created = true;
     await command(["push", join(dir, "probe"), guest + "/probe"]);
@@ -119,18 +126,17 @@ export async function testWireGuard(
         [
           "shell",
           "am instrument -w -r -e scenario " +
-            (offline ? "down-" + offline : "normal") +
+            (offline === "b" && !removed
+              ? "silent-b"
+              : offline
+                ? "down-" + offline
+                : "normal") +
             " org.jesusos.wgprobe/.Probe",
         ],
         35000,
       );
-      const values = probeResult(
-        output,
-        uid!,
-        offline === "a",
-        !!removed,
-        (values) => record("WireGuard " + name + " failed", { values }),
-        offline === "b",
+      const values = probeResult(output, uid!, offline, !!removed, (values) =>
+        record("WireGuard " + name + " failed", { values }),
       );
       const counters: {
         ID: string;
@@ -191,7 +197,7 @@ export async function testWireGuard(
       return counters;
     }
     const before = await phase("both");
-    await change("drop-a", "dropped");
+    await change("a", "drop");
     const during = await phase("peer A offline", "a");
     if (
       during[0].RX !== before[0].RX ||
@@ -204,7 +210,7 @@ export async function testWireGuard(
     const [remaining] = await phase("A removed", "a");
     if (remaining.RX <= during[1].RX || remaining.Index !== before[1].Index)
       throw Error("B stalled while A stopped");
-    await change("up-a", "up");
+    await change("a", "up");
     await invoke("start-a");
     removed = undefined;
     const after = await phase("recovery", undefined, "a");
@@ -216,15 +222,25 @@ export async function testWireGuard(
       after[1].HandshakeTime !== before[1].HandshakeTime
     )
       throw Error("Missing recovery traffic");
+    await change("b", "drop");
+    const silent = await phase("peer B offline", "b");
+    if (
+      silent[1].RX !== after[1].RX ||
+      silent[0].RX <= after[0].RX ||
+      silent[0].TX <= after[0].TX ||
+      silent.some((row, i) => row.Index !== after[i].Index)
+    )
+      throw Error("Unexpected traffic during default tunnel outage");
     await invoke("stop-b");
     removed = "b";
     const [split] = await phase("B removed", "b");
     if (
       split.Index !== after[0].Index ||
-      split.RX <= after[0].RX ||
-      split.TX <= after[0].TX
+      split.RX <= silent[0].RX ||
+      split.TX <= silent[0].TX
     )
       throw Error("A stalled while B stopped");
+    await change("b", "up");
     await invoke("start-b");
     removed = undefined;
     const recovered = await phase("B recovery", undefined, "b");
@@ -258,10 +274,13 @@ export async function testWireGuard(
     record("WireGuard cleanup", { errors });
     if (success && errors.length) throw Error("WireGuard teardown incomplete");
   }
-  await profileTests(dir, command, record);
 }
 
-async function profileTests(dir: string, command: Command, record: RecordStep) {
+export async function profileTests(
+  dir: string,
+  command: Command,
+  record: RecordStep,
+) {
   if (
     !/^Success$/m.test(
       await command(["install", "-t", join(dir, "ProfileTests.apk")], 60000),
@@ -328,10 +347,9 @@ export function profileResult(output: string, record: RecordStep) {
 export function probeResult(
   output: string,
   uid: string,
-  down: boolean,
+  offline: "a" | "b" | undefined,
   removed: boolean,
   failure?: (values: Record<string, string>) => void,
-  downB = false,
 ) {
   const lines = output.split(/\r?\n/);
   const values: Record<string, string> = {};
@@ -341,36 +359,35 @@ export function probeResult(
     if (key in values) throw Error("Duplicate probe result");
     values[key] = value;
   }
-  const expected = down ? "DOWN" : "OK";
-  const expectedB = downB ? "DOWN" : "OK";
-  const removedA = removed && down;
+  const validPeer = (id: "a" | "b") => {
+    const down = id === offline;
+    const expected = down ? "DOWN" : "OK";
+    const silent = down && !removed;
+    const unreachable = down && removed;
+    const timeouts = values[id + "_timeout"];
+    return (
+      // During initial handshakes a normal run can retry two HTTP rounds.
+      (offline
+        ? timeouts === (silent ? "6" : "0")
+        : /^[0-4]$/.test(timeouts)) &&
+      values[id + "_no_route"] === (unreachable ? "6" : "0") &&
+      values["dns_" + id + "_timeout"] === (silent ? "2" : "0") &&
+      values["dns_" + id + "_no_route"] === (unreachable ? "2" : "0") &&
+      ["4", "6"].every(
+        (family) =>
+          values[id + family] === expected &&
+          values["dns_" + id + family] === expected,
+      )
+    );
+  };
   if (
     lines.at(-1) !== "INSTRUMENTATION_CODE: -1" ||
     lines.some((line) => line.startsWith("INSTRUMENTATION_FAILED")) ||
     values.uid !== uid ||
-    // Normal runs can retry two rounds while a peer completes its handshake.
-    (downB && (!removed || down)) ||
-    (down || downB
-      ? values.b_timeout !== "0"
-      : !/^[0-4]$/.test(values.b_timeout)) ||
-    values.b_no_route !== (downB ? "6" : "0") ||
-    values.dns_b_no_route !== (downB ? "2" : "0") ||
-    values.dns_b_timeout !== "0" ||
-    (down || downB
-      ? values.a_timeout !== (removed ? "0" : "6")
-      : !/^[0-4]$/.test(values.a_timeout)) ||
-    values.dns_a_timeout !== (down && !removed ? "2" : "0") ||
-    values.dns_a_no_route !== (removedA ? "2" : "0") ||
-    values.a_no_route !== (removedA ? "6" : "0") ||
     values.result !== "PASS" ||
-    values.dns_a4 !== expected ||
-    values.dns_a6 !== expected ||
-    values.dns_b4 !== expectedB ||
-    values.dns_b6 !== expectedB ||
-    values.a4 !== expected ||
-    values.a6 !== expected ||
-    values.b4 !== expectedB ||
-    values.b6 !== expectedB
+    (removed && !offline) ||
+    !validPeer("a") ||
+    !validPeer("b")
   ) {
     failure?.(values);
     throw Error("Unexpected probe result");

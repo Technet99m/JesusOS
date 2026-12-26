@@ -180,19 +180,24 @@ final class LinkedPanel {
     private void show(String next) {
         if (!open.equals(next)) {
             open = next;
-            save();
+            // Persist the selected view before exposing it. A process death
+            // immediately after navigation must not reopen the thread picker.
+            if (!snapshot().commit()) toast(R.string.linked_not_saved);
         }
     }
 
     // Unsent input only. Requests are saved synchronously by PreferencesRequestStore.
     private void save() {
+        snapshot().apply();
+    }
+
+    private SharedPreferences.Editor snapshot() {
         SharedPreferences.Editor edit = storage.edit().clear();
         drafts.forEach((key, text) -> edit.putString("draft." + key, text));
-        edit.putString("open", open)
+        return edit.putString("open", open)
                 .putString("project", project)
                 .putString("quote", quote == null ? "" : quote.text)
-                .putString("link", quote == null ? "" : quote.permalink)
-                .apply();
+                .putString("link", quote == null ? "" : quote.permalink);
     }
 
     private String draft() {

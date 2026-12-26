@@ -19,7 +19,7 @@ For a separate stock SDK run, also build the panel with
 `apps/Assistant/build.sh "$out" apps/JesusAssistant`. The Lineage run requires
 the panel in the system image. Add `--panel "$out"` to the corresponding smoke
 command. The runner checks the install location and system Assist invocation,
-then runs three phases on the same guest.
+then runs these phases in order on the same guest.
 
 1. **Before reboot** the test saves a synthetic offline request in thread 1,
    stops it and retries. In thread 2 it cancels a clock request, retries,
@@ -34,6 +34,14 @@ then runs three phases on the same guest.
    unchanged. A pass reports
    `passed=resolve,reject,discard,leave,confirm,isolated`. Locking, rotation,
    Recents and the browser's own share menu need separate device checks.
+4. **Selection** (`-e phase selection`) must follow Share. A test activity
+   offers styled text with `ACTION_PROCESS_TEXT` through a real
+   `startActivityForResult` call. The test checks the target, rejects a missing,
+   wrongly typed, link-only or other action's extra, then discards, leaves and
+   confirms. Every call must return exactly one `RESULT_CANCELED` without data,
+   and the first four threads must stay unchanged. A pass reports
+   `passed=resolve,reject,discard,leave,confirm,result,isolated`. The system's
+   own selection menu needs a separate device check.
 
 The test keeps the boot count and synthetic clock result in its own private
 preferences until the first two phases succeed. It reports fixed phase, case and failure

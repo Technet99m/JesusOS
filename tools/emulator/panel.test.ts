@@ -46,12 +46,16 @@ test("require a separate consent and draft isolation phase after reboot", async 
       if (cmd.startsWith("pm path"))
         return "package:/product/app/JesusAssistant/JesusAssistant.apk";
       const share = cmd.includes("phase share ");
-      const cases = share
-        ? "resolve,reject,discard,leave,confirm,isolated"
-        : "reboot,drafts,history,no_replay";
+      const selection = cmd.includes("phase selection ");
+      const cases = selection
+        ? "resolve,reject,discard,leave,confirm,result,isolated"
+        : share
+          ? "resolve,reject,discard,leave,confirm,isolated"
+          : "reboot,drafts,history,no_replay";
       return [
         "INSTRUMENTATION_RESULT: result=PASS",
-        "INSTRUMENTATION_RESULT: phase=" + (share ? "share" : "after"),
+        "INSTRUMENTATION_RESULT: phase=" +
+          (selection ? "selection" : share ? "share" : "after"),
         "INSTRUMENTATION_RESULT: passed=" + cases,
         "INSTRUMENTATION_CODE: -1",
       ].join("\n");
@@ -62,5 +66,24 @@ test("require a separate consent and draft isolation phase after reboot", async 
     "assistant location",
     "local panel after reboot",
     "local panel share",
+    "local panel selection",
   ]);
+});
+
+test("selection requires a single result and proof the caller received no data", () => {
+  const report = [
+    "INSTRUMENTATION_RESULT: result=PASS",
+    "INSTRUMENTATION_RESULT: phase=selection",
+    "INSTRUMENTATION_RESULT: passed=resolve,reject,discard,leave,confirm,result,isolated",
+    "INSTRUMENTATION_CODE: -1",
+  ].join("\n");
+  for (const invalid of [
+    report.replace(",result,", ","),
+    "INSTRUMENTATION_RESULT: phase=share\n" + report,
+    "INSTRUMENTATION_CODE: 0\n" + report,
+    "INSTRUMENTATION_RESULT: failed=selection_result\n" + report,
+  ])
+    expect(() => panelResult(invalid, "selection", () => {})).toThrow(
+      "Panel selection",
+    );
 });

@@ -10,8 +10,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Previews text the user shared. Nothing is stored here. Leaving in any way discards the preview,
- * and confirming only asks the panel to add one new draft.
+ * Previews text the user shared or selected. Nothing is stored here. Leaving in any way discards
+ * the preview, and confirming only asks the panel to add one new draft. No result is ever set, so
+ * an app that offered its selection gets RESULT_CANCELED without data and keeps its text.
  */
 public final class ShareActivity extends Activity {
     private SharedDraft shared;
@@ -46,13 +47,16 @@ public final class ShareActivity extends Activity {
         findViewById(R.id.share_create).setOnClickListener(view -> create());
     }
 
-    /** Only EXTRA_TEXT is read. Other extras, ClipData and URIs are ignored. */
+    /** Reads only the action's own text extra. Other extras, ClipData and URIs are ignored. */
     private static SharedDraft read(Intent intent) {
-        if (!Intent.ACTION_SEND.equals(intent.getAction())
-                || !"text/plain".equals(intent.getType())
-                || intent.getData() != null) return null;
+        String extra;
+        if (Intent.ACTION_SEND.equals(intent.getAction())) extra = Intent.EXTRA_TEXT;
+        else if (Intent.ACTION_PROCESS_TEXT.equals(intent.getAction()))
+            extra = Intent.EXTRA_PROCESS_TEXT;
+        else return null;
+        if (!"text/plain".equals(intent.getType()) || intent.getData() != null) return null;
         try {
-            return SharedDraft.from(intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
+            return SharedDraft.from(intent.getCharSequenceExtra(extra));
         } catch (RuntimeException malformed) {
             // A hostile sender can supply extras that fail to unparcel.
             return null;

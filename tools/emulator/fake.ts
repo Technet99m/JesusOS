@@ -116,6 +116,10 @@ if (binary === "adb" && args[0] === "keygen") {
     console.log(`1\n01234567-89ab-cdef-0123-4567890123${cold.at(-1)}${step}`);
   } else if (cmd === "pm disable-user --user 0 org.lineageos.setupwizard") {
     console.log("Package org.lineageos.setupwizard new state: disabled-user");
+  } else if (cmd === "pm list packages -d --user 0 org.lineageos.setupwizard") {
+    assert.ok(existsSync("reboot"));
+    if (mode !== "lost-provision")
+      console.log("package:org.lineageos.setupwizard");
   } else if (cmd === "getprop") {
     const name = lineage ? "lineage_sdk_phone_x86_64" : "sdk_phone64_x86_64";
     console.log(`[ro.build.fingerprint]: [test/${name}/emu64x:17/id/${mode === "wrong" ? 2 : 1}:userdebug/test-keys]
@@ -129,6 +133,17 @@ if (binary === "adb" && args[0] === "keygen") {
     console.log(mode === "lax" ? "Permissive" : "Enforcing");
   else if (cmd === "pidof system_server") console.log("455");
   else if (cmd.startsWith("cmd package") || cmd.startsWith("am start")) {
+    if (
+      mode === "transient-wizard" &&
+      existsSync("reboot") &&
+      !existsSync("settled") &&
+      cmd.includes("HOME")
+    ) {
+      assert.ok(cmd.startsWith("cmd package"));
+      writeFileSync("settled", "");
+      console.log("org.lineageos.setupwizard/.Main");
+      process.exit(0);
+    }
     const pkg = cmd.includes("HOME")
       ? mode === "wizard"
         ? "org.lineageos.setupwizard"

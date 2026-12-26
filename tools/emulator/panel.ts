@@ -36,7 +36,9 @@ export async function testPanel(
   });
   if (phase === "before") await testAssistRole(command, record, "panel", power);
   const checks =
-    phase === "before" ? (["before"] as const) : (["after", "share"] as const);
+    phase === "before"
+      ? (["before"] as const)
+      : (["after", "share", "selection"] as const);
   for (const stage of checks) {
     const output = await command(
       [
@@ -53,26 +55,33 @@ export async function testPanel(
 
 export function panelResult(
   output: string,
-  phase: "before" | "after" | "share",
+  phase: "before" | "after" | "share" | "selection",
   record: RecordStep,
 ) {
-  const cases =
-    phase === "before"
-      ? "offline,stop,retry,threads,cancel,approve,pending"
-      : phase === "after"
-        ? "reboot,drafts,history,no_replay"
-        : "resolve,reject,discard,leave,confirm,isolated";
-  const label = phase === "share" ? "share" : phase + " reboot";
+  const cases = {
+    before: "offline,stop,retry,threads,cancel,approve,pending",
+    after: "reboot,drafts,history,no_replay",
+    share: "resolve,reject,discard,leave,confirm,isolated",
+    selection: "resolve,reject,discard,leave,confirm,result,isolated",
+  }[phase];
+  const label =
+    phase === "share" || phase === "selection" ? phase : phase + " reboot";
   const lines = output.split(/\r?\n/);
   const prefix = "INSTRUMENTATION_RESULT: ";
   if (
     lines.at(-1) !== "INSTRUMENTATION_CODE: -1" ||
-    !["result=PASS", "phase=" + phase, "passed=" + cases].every((v) =>
-      lines.includes(prefix + v),
+    !["result=PASS", "phase=" + phase, "passed=" + cases].every(
+      (v) =>
+        lines.filter((line) => line.startsWith(prefix + v.split("=")[0] + "="))
+          .length === 1 && lines.includes(prefix + v),
     ) ||
+    lines
+      .slice(0, -1)
+      .some((line) => line.startsWith("INSTRUMENTATION_CODE:")) ||
     lines.some(
       (v) =>
-        v.startsWith("INSTRUMENTATION_FAILED") || v === prefix + "result=FAIL",
+        v.startsWith("INSTRUMENTATION_FAILED") ||
+        v.startsWith(prefix + "failed="),
     )
   ) {
     const stage = output.match(

@@ -10,7 +10,7 @@ The [MVP plan](PLAN.md) pairs system-wide voice and text invocation with three c
 - [Diagnostic sharing](PLAN.md#2-diagnostic-sharing) for sending selected, redacted logs directly to a development agent on the render farm.
 - [Phone Use](PLAN.md#3-phone-use) for seeing and operating the phone UI under user control.
 
-**Status** — The [emulator checks](tools/emulator/README.md) exercise two clean boots, networking, a browser and reboot. The [Android fixtures](apps/FixtureTests/README.md) use simulated replies and a local report preview. All three workflows must pass in the integrated emulator image before hardware testing.
+**Status** — Both the unmodified phone and the image with the built-in assistant passed [two clean boots](tools/emulator/README.md) with test provisioning, Home, Settings, a local page in Jelly, reboot and snapshot restore. On the integrated image, the panel opened from Home, Settings and Jelly after assigning the assistant role. Live model and T3 connections, voice input and full device control remain open. All three workflows must pass in the integrated emulator before hardware testing.
 
 ## Working with the source
 
@@ -56,7 +56,7 @@ run="$evidence/phone-REPLACE_WITH_BUILD_RUN"
 export ANDROID_PRODUCT_OUT="$(sed -n '2p' "$run/target")"
 export PATH="$PWD/prebuilts/android-emulator/linux-x86_64:$PWD/out/host/linux-x86/bin:$PATH"
 emulator -accel-check
-bun "$manifest/tools/emulator/smoke.ts" --kind lineage --out "$evidence" --checksums "$run/images.sha256" --provision --snapshot
+bun "$manifest/tools/emulator/smoke.ts" --kind lineage --out "$evidence" --checksums "$run/images.sha256" --provision --restore-snapshot
 ```
 
 `--provision` skips first-run setup on disposable emulator data. See the [smoke test guide](tools/emulator/README.md) for the exact checks, reset, diagnostics and separate stock SDK mode. For app tests, build the [three fixture APKs](apps/FixtureTests/README.md) into one private directory and add `--fixtures "$out"` to the smoke command. The APKs are installed after the last reboot. They stay out of the system image.
