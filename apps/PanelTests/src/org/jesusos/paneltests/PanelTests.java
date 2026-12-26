@@ -1,5 +1,6 @@
 package org.jesusos.paneltests;
 
+import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Instrumentation;
@@ -10,6 +11,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -24,6 +26,10 @@ public final class PanelTests extends Instrumentation {
     private static final String APP = "org.jesusos.assistant";
     private static final String FIRST = "First synthetic draft includes /time";
     private static final String SECOND = "Second unsent draft";
+    private static final String SHARED =
+            "/time\n https://example.test/comments/7?token=synthetic#part";
+    private static final String DRAFT =
+            "Shared text:\n> /time\n\nSource: https://example.test/comments/7";
     private static final String OFFLINE =
             "Saved on this phone. No model is connected. This request hasn’t run.";
     private static final String STOPPED = "Stopped. Your draft is saved on this phone.";
@@ -46,7 +52,7 @@ public final class PanelTests extends Instrumentation {
         Bundle result = new Bundle();
         try {
             deadline = SystemClock.elapsedRealtime() + 60_000;
-            require("before".equals(phase) || "after".equals(phase));
+            require("before".equals(phase) || "after".equals(phase) || "share".equals(phase));
             result.putString("phase", phase);
             Context self = getTargetContext();
             require("org.jesusos.paneltests".equals(self.getPackageName()));
@@ -65,7 +71,7 @@ public final class PanelTests extends Instrumentation {
                             self.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
             require(boot >= 0);
             SharedPreferences marker = self.getSharedPreferences("reboot", Context.MODE_PRIVATE);
-            if ("before".equals(phase)) {
+            if (!"after".equals(phase)) {
                 require(marker.getAll().isEmpty());
             } else {
                 int earlier = marker.getInt("boot", -1);
@@ -78,16 +84,16 @@ public final class PanelTests extends Instrumentation {
             info.packageNames = new String[] {APP};
             info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
             ui.setServiceInfo(info);
-            self.startActivity(
-                    new Intent(Intent.ACTION_ASSIST)
-                            .setClassName(APP, APP + ".AssistActivity")
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            openPanel();
 
             if ("before".equals(phase)) {
                 String history = before();
                 stage = "save_marker";
                 require(marker.edit().putInt("boot", boot).putString("history", history).commit());
                 result.putString("passed", "offline,stop,retry,threads,cancel,approve,pending");
+            } else if ("share".equals(phase)) {
+                share();
+                result.putString("passed", "resolve,reject,discard,leave,confirm,isolated");
             } else {
                 after(marker.getString("history", ""));
                 stage = "clear_marker";
@@ -170,6 +176,142 @@ public final class PanelTests extends Instrumentation {
         select(3);
         stopped("/time");
         tap("close", null);
+    }
+
+    /** Continues from the exact state the after phase leaves, and stops at the first mismatch. */
+    private void share() {
+        stage = "share_state";
+        String history = existing();
+        select(3);
+        tap("close", null);
+
+        stage = "share_resolve";
+        PackageManager packages = getTargetContext().getPackageManager();
+        List<ResolveInfo> targets =
+                packages.queryIntentActivities(
+                        new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(APP),
+                        PackageManager.ResolveInfoFlags.of(0));
+        require(
+                targets.size() == 1
+                        && (APP + ".ShareActivity").equals(targets.get(0).activityInfo.name));
+        for (Intent other :
+                new Intent[] {
+                    new Intent(Intent.ACTION_SEND).setType("image/png"),
+                    new Intent(Intent.ACTION_SEND).setType("text/html"),
+                    new Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/plain")
+                }) {
+            require(
+                    packages.queryIntentActivities(
+                                    other.setPackage(APP), PackageManager.ResolveInfoFlags.of(0))
+                            .isEmpty());
+        }
+
+        stage = "share_reject";
+        send(null);
+        noPreview();
+        send("https://example.test/link-only");
+        noPreview();
+
+        stage = "share_discard";
+        send(SHARED);
+        await("share_text", DRAFT);
+        tap("share_discard", "Discard");
+        unchanged();
+
+        stage = "share_leave";
+        send(SHARED);
+        await("share_text", DRAFT);
+        require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME));
+        // Home is asynchronous. Wait for the launcher before asking for the panel again.
+        stage = "share_home";
+        long until = SystemClock.elapsedRealtime() + 6_000;
+        while (true) {
+            AccessibilityNodeInfo window = root();
+            if (window != null && "com.android.launcher3".contentEquals(window.getPackageName()))
+                break;
+            require(SystemClock.elapsedRealtime() < until);
+            SystemClock.sleep(100);
+        }
+        stage = "share_reopen";
+        unchanged();
+
+        stage = "share_confirm";
+        send(SHARED);
+        await("share_text", DRAFT);
+        await("share_links", null);
+        tap("share_create", "Create draft");
+        await("threads", "Thread 4");
+        sharedDraft();
+
+        stage = "share_isolated";
+        require(history.equals(existing()));
+        select(3);
+        stopped("/time");
+        select(4);
+        sharedDraft();
+        tap("close", null);
+    }
+
+    private void send(String text) {
+        Intent intent =
+                new Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .setClassName(APP, APP + ".ShareActivity")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Ignored subject")
+                        .putExtra("prompt", "/time")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (text != null) intent.putExtra(Intent.EXTRA_TEXT, text);
+        getTargetContext().startActivity(intent);
+    }
+
+    private void noPreview() {
+        long until = SystemClock.elapsedRealtime() + 2_000;
+        do {
+            AccessibilityNodeInfo root = root();
+            require(
+                    !ours(root)
+                            || root.findAccessibilityNodeInfosByViewId(APP + ":id/share_text")
+                                    .isEmpty());
+            SystemClock.sleep(100);
+        } while (SystemClock.elapsedRealtime() < until);
+    }
+
+    private void unchanged() {
+        openPanel();
+        // A new draft would be selected, so thread 3 also shows that none was created.
+        await("threads", "Thread 3");
+        stopped("/time");
+        tap("close", null);
+    }
+
+    private String existing() {
+        if ("share_state".equals(stage)) {
+            await("threads", "Thread 3");
+            stopped("/time");
+        }
+        select(1);
+        offline();
+        select(2);
+        String history = value(await("history", null));
+        require(history.startsWith("/time"));
+        checkHistory(history);
+        return history;
+    }
+
+    private void sharedDraft() {
+        await("draft", DRAFT);
+        await("send", "Save offline");
+        absent("history");
+        absent("approve");
+        absent("stop");
+    }
+
+    private void openPanel() {
+        getTargetContext()
+                .startActivity(
+                        new Intent(Intent.ACTION_ASSIST)
+                                .setClassName(APP, APP + ".AssistActivity")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private void blankThread(int id) {

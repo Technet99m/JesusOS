@@ -1,6 +1,6 @@
 # JesusOS Assistant
 
-This Android app opens a compact local thread panel through the launcher or Android’s assistant role. It requests no permissions. It never reads an incoming prompt, screen content or tool approval from an intent.
+This Android app opens a compact local thread panel through the launcher or Android’s assistant role. It requests no permissions. Launcher and assist intents never supply a prompt, screen content or tool approval. Text enters from another app only through the [share preview](#share-text).
 
 - **This phone** keeps up to 32 independent local threads in the current Android user's private app data. Each holds a draft and up to 64 clock results. Backup is disabled. Deleting a thread removes it from the saved state.
 - **Save offline** keeps the draft when there is no model. Retry rechecks the local request. Text other than the exact command `/time` remains offline.
@@ -8,15 +8,29 @@ This Android app opens a compact local thread panel through the launcher or Andr
 
 This implements the [local fallback](../../PLAN.md#this-phone). It includes no model, remote transport, linked accounts, speech recognition or general tool execution. The [test assistant](../Assistant/README.md) is a separate package with simulated providers.
 
+## Share text
+
+Select a comment in a browser, tap **Share** and choose **New local draft**. The preview shows the exact draft. **Create draft** adds it as a new thread and opens the panel. **Discard**, leaving, locking or rotating the phone drops it. Existing threads and drafts stay as they are.
+
+- `ShareActivity` accepts only `ACTION_SEND` with type `text/plain` on an unlocked phone. It reads only `EXTRA_TEXT`. Subjects, streams, `ClipData` and URIs are ignored and never opened. If a sender attaches a URI grant, Android ties it to the preview's lifetime.
+- Every line is quoted, so shared text containing `/time` stays an ordinary draft. Control, bidirectional and most invisible characters are removed, and repeated blank space is collapsed.
+- The excerpt is limited to 2,000 UTF-16 units and 40 lines, with a visible notice when shortened. Input over 16,384 units, or a link without any text, is rejected.
+- A link at the end becomes the source. Links keep only the `https` host, port and path. Links with credentials, other `scheme://` addresses, non-ASCII characters or more than 1,024 characters are removed. Dropping a query can change which page opens, so the preview says when links changed.
+- The unconfirmed text is never written to storage. A confirmed draft passes to the panel in memory and expires after 10 seconds. If Android stops the app in between, share again.
+
+The app can't verify that the text came from a browser or that the link matches it. Addresses without a scheme and secrets inside a link's path are not detected. Check the preview before confirming.
+
 ## Verify
 
 Follow the [product staging instructions](../../tools/platform/product.md) after a successful baseline build. Select JesusOS Assistant as the default digital assistant to enable system invocation. The [emulator test](../PanelTests/README.md) checks the installed partition, temporarily assigns the role on an unconfigured device and tests persistence across a real reboot. The stock SDK control installs the panel into the disposable user profile instead.
 
-Run the state tests on the host from this directory, with a private output location outside Git.
+Run the state and share tests on the host from this directory, with a private output location outside Git.
 
 ```sh
 classes=$(mktemp -d)
 javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
-    src/org/jesusos/assistant/LocalThreads.java tests/LocalThreadsTest.java
+    src/org/jesusos/assistant/LocalThreads.java \
+    src/org/jesusos/assistant/SharedDraft.java tests/*.java
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
+java -cp "$classes" org.jesusos.assistant.SharedDraftTest
 ```

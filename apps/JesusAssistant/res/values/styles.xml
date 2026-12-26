@@ -22,4 +22,11 @@
         <item name="android:paddingHorizontal">20dp</item>
         <item name="android:textColor">@color/on_accent</item>
     </style>
+    <style name="Note">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textColor">@color/secondary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
 </resources>

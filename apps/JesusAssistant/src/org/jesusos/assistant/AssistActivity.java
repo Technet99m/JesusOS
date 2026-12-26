@@ -30,12 +30,16 @@ import java.util.Date;
 import java.util.StringJoiner;
 import org.jesusos.assistant.LocalThreads.State;
 
-/** Both launcher and assist intents open the panel. Neither can supply a command or an approval. */
+/**
+ * Both launcher and assist intents open the panel. Neither can supply a command or an approval.
+ * Text confirmed in ShareActivity arrives in this process and only becomes a new draft.
+ */
 public final class AssistActivity extends Activity {
     private static final long APPROVAL_MS = 30_000;
     private SharedPreferences storage;
     private LocalThreads book;
     private boolean resumed;
+    private String shared;
     private EditText draft;
     private Button threads, send, approve, stop, time;
     private TextView status, history;
@@ -56,7 +60,9 @@ public final class AssistActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         setRecentsScreenshotEnabled(false);
-        if (!unlocked()) return;
+        // Take this even if the panel can't open, so it is dropped rather than kept for later.
+        shared = SharedDraft.take(SystemClock.elapsedRealtime());
+        if (!unlocked(this)) return;
 
         storage = getSharedPreferences("threads", MODE_PRIVATE);
         try {
@@ -70,16 +76,7 @@ public final class AssistActivity extends Activity {
         registerReceiver(
                 screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED);
         setContentView(R.layout.panel);
-        WindowManager.LayoutParams panel = getWindow().getAttributes();
-        float density = getResources().getDisplayMetrics().density;
-        panel.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        panel.width =
-                Math.round(
-                        density
-                                * Math.min(
-                                        520, getResources().getConfiguration().screenWidthDp - 24));
-        panel.y = Math.round(12 * density);
-        getWindow().setAttributes(panel);
+        placePanel(this);
 
         draft = findViewById(R.id.draft);
         threads = findViewById(R.id.threads);
@@ -122,28 +119,47 @@ public final class AssistActivity extends Activity {
                 });
     }
 
-    private boolean unlocked() {
-        if (isFinishing() || isDestroyed()) return false;
-        KeyguardManager lock = getSystemService(KeyguardManager.class);
+    static void placePanel(Activity activity) {
+        WindowManager.LayoutParams panel = activity.getWindow().getAttributes();
+        float density = activity.getResources().getDisplayMetrics().density;
+        int screenWidth = activity.getResources().getConfiguration().screenWidthDp;
+        panel.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        panel.width = Math.round(density * Math.min(520, screenWidth - 24));
+        panel.y = Math.round(12 * density);
+        activity.getWindow().setAttributes(panel);
+    }
+
+    /** Finishes the activity if the device or user is locked. */
+    static boolean unlocked(Activity activity) {
+        if (activity.isFinishing() || activity.isDestroyed()) return false;
+        KeyguardManager lock = activity.getSystemService(KeyguardManager.class);
         if (lock.isDeviceLocked()
                 || lock.isKeyguardLocked()
-                || !getSystemService(PowerManager.class).isInteractive()
-                || !getSystemService(UserManager.class).isUserUnlocked()) {
-            finish();
+                || !activity.getSystemService(PowerManager.class).isInteractive()
+                || !activity.getSystemService(UserManager.class).isUserUnlocked()) {
+            activity.finish();
             return false;
         }
         return true;
     }
 
     private boolean interactive() {
-        return resumed && unlocked();
+        return resumed && unlocked(this);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        resumed = unlocked();
-        if (resumed) render();
+        String incoming = SharedDraft.take(SystemClock.elapsedRealtime());
+        if (incoming == null) incoming = shared;
+        shared = null;
+        resumed = unlocked(this);
+        if (!resumed) return;
+        if (incoming != null) {
+            if (book.createDraft(incoming)) save();
+            else Toast.makeText(this, R.string.no_space, Toast.LENGTH_LONG).show();
+        }
+        render();
     }
 
     @Override

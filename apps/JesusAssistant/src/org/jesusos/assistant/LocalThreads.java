@@ -68,6 +68,13 @@ final class LocalThreads {
         return true;
     }
 
+    /** Adds a separate thread for confirmed shared text. Never edits an existing one. */
+    boolean createDraft(String text) {
+        if (!create()) return false;
+        edit(text);
+        return true;
+    }
+
     void select(int id) {
         for (Entry entry : entries) {
             if (entry.id == id) {

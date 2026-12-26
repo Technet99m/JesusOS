@@ -1,0 +1,98 @@
+package org.jesusos.assistant;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/**
+ * Previews text the user shared. Nothing is stored here. Leaving in any way discards the preview,
+ * and confirming only asks the panel to add one new draft.
+ */
+public final class ShareActivity extends Activity {
+    private SharedDraft shared;
+    private boolean resumed;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        setRecentsScreenshotEnabled(false);
+        Intent intent = getIntent();
+        setIntent(new Intent());
+        if (!AssistActivity.unlocked(this)) return;
+        if (state != null) {
+            finish();
+            return;
+        }
+        shared = read(intent);
+        if (shared == null) {
+            Toast.makeText(this, R.string.share_rejected, Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        setContentView(R.layout.share);
+        AssistActivity.placePanel(this);
+        ((TextView) findViewById(R.id.share_text)).setText(shared.text);
+        findViewById(R.id.share_shortened)
+                .setVisibility(shared.shortened ? View.VISIBLE : View.GONE);
+        findViewById(R.id.share_links)
+                .setVisibility(shared.linksChanged ? View.VISIBLE : View.GONE);
+        findViewById(R.id.share_discard).setOnClickListener(view -> finish());
+        findViewById(R.id.share_create).setOnClickListener(view -> create());
+    }
+
+    /** Only EXTRA_TEXT is read. Other extras, ClipData and URIs are ignored. */
+    private static SharedDraft read(Intent intent) {
+        if (!Intent.ACTION_SEND.equals(intent.getAction())
+                || !"text/plain".equals(intent.getType())
+                || intent.getData() != null) return null;
+        try {
+            return SharedDraft.from(intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
+        } catch (RuntimeException malformed) {
+            // A hostile sender can supply extras that fail to unparcel.
+            return null;
+        }
+    }
+
+    private void create() {
+        if (shared == null || !resumed || !hasWindowFocus() || !AssistActivity.unlocked(this))
+            return;
+        try {
+            // Read only. The panel is the sole writer, so its open drafts cannot be lost.
+            if (LocalThreads.restore(getSharedPreferences("threads", MODE_PRIVATE).getAll())
+                            .ids()
+                            .size()
+                    >= LocalThreads.MAX_THREADS) {
+                Toast.makeText(this, R.string.no_space, Toast.LENGTH_LONG).show();
+                return;
+            }
+        } catch (IllegalArgumentException malformed) {
+            Toast.makeText(this, R.string.load_failed, Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        SharedDraft.confirm(shared, SystemClock.elapsedRealtime());
+        shared = null;
+        startActivity(new Intent(this, AssistActivity.class));
+        finish();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = AssistActivity.unlocked(this);
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        shared = null;
+        finish();
+        super.onPause();
+    }
+}

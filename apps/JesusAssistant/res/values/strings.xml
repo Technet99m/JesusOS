@@ -25,4 +25,12 @@
     <string name="history_item">/time  ·  %1$s</string>
     <string name="time_result">%1$s  ·  %2$s</string>
     <string name="load_failed">Couldn’t open local threads. Existing data was left untouched.</string>
+    <string name="share_label">New local draft</string>
+    <string name="share_title">Create a draft from shared text?</string>
+    <string name="share_description">This adds one new thread on this phone. Nothing is sent or run. Leaving discards the text.</string>
+    <string name="share_shortened">The text was too long and has been shortened.</string>
+    <string name="share_links">Some links were removed, or their query and fragment were. They may open a different page.</string>
+    <string name="share_create">Create draft</string>
+    <string name="share_discard">Discard</string>
+    <string name="share_rejected">Select some text first, then share up to 16,384 characters as plain text.</string>
 </resources>

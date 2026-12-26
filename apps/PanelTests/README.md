@@ -19,7 +19,7 @@ For a separate stock SDK run, also build the panel with
 `apps/Assistant/build.sh "$out" apps/JesusAssistant`. The Lineage run requires
 the panel in the system image. Add `--panel "$out"` to the corresponding smoke
 command. The runner checks the install location and system Assist invocation,
-then runs both phases on the same guest.
+then runs three phases on the same guest.
 
 1. **Before reboot** the test saves a synthetic offline request in thread 1,
    stops it and retries. In thread 2 it cancels a clock request, retries,
@@ -28,9 +28,15 @@ then runs both phases on the same guest.
 2. **After reboot** the test requires an increased Android boot count. It checks
    that thread 3 is still selected with the request stopped, the first two
    drafts remain distinct and only thread 2 contains the original clock result.
+3. **Share** checks the text share target, verifies that no preview appears for
+   two invalid shares, and tests discard, leaving for the home screen and one
+   confirmed draft. The first three threads must stay
+   unchanged. A pass reports
+   `passed=resolve,reject,discard,leave,confirm,isolated`. Locking, rotation,
+   Recents and the browser's own share menu need separate device checks.
 
 The test keeps the boot count and synthetic clock result in its own private
-preferences until both phases succeed. It reports fixed phase, case and failure
+preferences until the first two phases succeed. It reports fixed phase, case and failure
 labels. A pass requires the full case list for each phase, `result=PASS` and
 instrumentation return code `-1`. Use a new disposable run to start over.
 Never commit or share the output directory, which also holds a local signing key.
