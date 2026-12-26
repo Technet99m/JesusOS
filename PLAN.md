@@ -6,6 +6,8 @@
 2. [Diagnostic sharing](#2-diagnostic-sharing) sends a focused failure report directly to the JesusOS development agent on the render farm.
 3. [Phone Use](#3-phone-use) lets the agent see and operate the current phone UI.
 
+Develop [simultaneous WireGuard tunnels](#simultaneous-wireguard-tunnels) in parallel with the three assistant workflows.
+
 Build and debug the complete experience on the [emulator](#emulator-first) before [testing hardware](#oneplus-8-pro-sign-off). Keep the standard LineageOS launcher, settings and apps. A replacement launcher, calendar automation, background routines, more devices and public OTA infrastructure can wait.
 
 ## Emulator first
@@ -74,6 +76,17 @@ Build and debug the complete experience on the [emulator](#emulator-first) befor
 - [ ] Show the exact target and effect before sending, purchasing, deleting or changing sensitive settings. Use trusted system UI for confirmation. Recheck the target before execution and verify the result before reporting success.
 
 **Pass when** the agent completes the form on both a semantic and a visual-only fixture. Test rotation, an unexpected dialog, a protected screen, user takeover and a mid-step stop. No input may occur after cancellation. Run acceptance tests through the shipped service, without a debug shell driving the task.
+
+## Simultaneous WireGuard tunnels
+
+**Goal** — On one Android profile, keep two or more WireGuard configurations active concurrently. Each has its own key material, interface or protocol instance, routes, status, counters and lifecycle. Multiple peers on one interface do not satisfy this requirement.
+
+- [ ] Verify kernel support separately on the emulator and OnePlus target. Prefer kernel WireGuard behind a narrowly scoped system service. Integrate Android network management, per-profile routing and SELinux. Apps must not require root. Where the kernel is unavailable, evaluate independent userspace WireGuard instances behind [one Android VPN service per profile](https://developer.android.com/develop/connectivity/vpn).
+- [ ] Import configurations, keep keys in protected per-profile storage and provide independent toggles. Exclude secrets from logs, model context, reports and Git. Do not pass arbitrary shell commands or configuration hooks to the system service.
+- [ ] Plan IPv4, IPv6 and DNS together. Permit a default tunnel with more specific split routes. Reject competing defaults and ambiguous prefixes before activation. Keep private routes reserved on failure so they cannot fall through to a broader tunnel or the underlying network.
+- [ ] Exercise two isolated peers from an ordinary app on the same guest. Record separate handshakes, traffic counters and responses. Drop and restore one tunnel while the other remains usable. Verify conflict rejection, DNS behavior, teardown and isolation across profiles.
+
+**Pass when** both tunnels carry traffic at the same time, either one can be restarted independently and a failed tunnel cannot leak private traffic. Record host simulation, disposable guest tests and integrated system-service tests separately.
 
 ## OnePlus 8 Pro sign-off
 

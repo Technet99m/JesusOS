@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.jesusos.wgprobe"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <instrumentation
+        android:name=".Probe"
+        android:targetPackage="org.jesusos.wgprobe" />
+
+    <application
+        android:allowBackup="false"
+        android:testOnly="true"
+        android:usesCleartextTraffic="true" />
+</manifest>

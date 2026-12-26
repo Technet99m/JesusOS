@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.jesusos.profiletests"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <!-- Profile import needs the platform's XDH provider, added in API 33. -->
+    <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35" />
+
+    <!-- The runner shares the library's Java package to reach its package-private test hooks. -->
+    <instrumentation
+        android:name="org.jesusos.wireguard.ProfileTests"
+        android:targetPackage="org.jesusos.profiletests" />
+
+    <application
+        android:allowBackup="false"
+        android:testOnly="true" />
+</manifest>
