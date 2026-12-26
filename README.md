@@ -16,14 +16,16 @@ This Git repository contains the Android Repo manifest. Cloning it is enough to 
 
 ### Initialize a platform workspace
 
+Use `instantnoodlep.xml` to fetch the OnePlus 8 Pro device tree, shared hardware and kernel during the initial sync. It includes the upstream platform manifest. Omit `-m instantnoodlep.xml` for the generic LineageOS project set.
+
 Follow the [OnePlus 8 Pro build guide](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for host dependencies. Use an empty directory on a Linux SSD filesystem separate from this Git checkout. Plan for 64 GB RAM and about 500 GiB of free storage for one target including cache and headroom.
 
 ```sh
-repo init -u https://github.com/Technet99m/JesusOS.git -b jesus-24.0 --git-lfs --no-clone-bundle
-repo list -a -p
+repo init -u https://github.com/Technet99m/JesusOS.git -b jesus-24.0 -m instantnoodlep.xml --git-lfs --no-clone-bundle
+repo list -a -p | grep -E "^(device/oneplus/|hardware/(oneplus|oplus)$|kernel/oneplus/)"
 ```
 
-Initialization fetches the manifest and Repo tool. The next command downloads the Android source tree and can take hours.
+Initialization fetches the manifest and Repo tool. Check that the list includes both device directories, both hardware directories and the SM8250 kernel. The next command downloads the Android source tree and can take hours.
 
 ```sh
 repo sync -c -j4 --fail-fast
