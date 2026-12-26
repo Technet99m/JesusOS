@@ -21,9 +21,9 @@ Install the test-only APKs in that order on the isolated emulator. Start the ins
 am instrument -w -r org.jesusos.fixturetests/.FixtureTests
 ```
 
-The runner verifies the two apps' test-only flags and shared signing identity. It fills the form, injects a failure, checks both redacted previews, cancels and reopens the report, approves a simulation, then retries the form. It invokes the assistant, stops a pending turn, checks draft isolation across two local threads and a simulated linked thread, retries a turn and reopens the panel.
+The runner verifies the two apps' test-only flags and shared signing identity. It fills the form, injects a failure, checks both redacted previews, cancels and reopens the report, approves a simulation, then retries the form. Cancelling must not start the recipient process, and binding to it from the test app must fail. After approval, the runner checks that the receipt came through a separate Assistant process and that a lookup returns the original receipt. It invokes the assistant, stops a pending turn, checks draft isolation across two local threads and a simulated linked thread, retries a turn and reopens the panel.
 
-For the linked thread, it selects one passage of a sample comment, checks the cleaned quote and link, then reviews and sends the request. It force-stops the Assistant and confirms that its process has ended before checking each saved state: draft, unsent, offline, interrupted and cancelled. It runs only two fixed shell commands, `pidof` and `am force-stop`, both on the Assistant fixture.
+For the linked thread, it selects one passage of a sample comment, checks the cleaned quote and link, then reviews and sends the request. It force-stops the Assistant and confirms that its process has ended before checking each saved state: draft, unsent, offline, interrupted and cancelled. Its fixed shell commands are `pidof`, `am force-stop` and `am start`, all on the Assistant fixture. It does not lock the screen, obscure the review or wait for an approval to expire.
 
 Require all three result lines, in any order. A successful shell exit alone is insufficient.
 

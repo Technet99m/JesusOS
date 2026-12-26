@@ -5,14 +5,19 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.KeyguardManager;
 import android.app.UiAutomation;
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.ServiceConnection;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.TextView;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -23,9 +28,11 @@ import java.util.List;
 public final class FixtureTests extends Instrumentation {
     private static final String TARGET = "org.jesusos.testtarget";
     private static final String ASSISTANT = "org.jesusos.assistant.fixture";
+    private static final String RECIPIENT = ASSISTANT + ":diagnostics";
     private static final String DRAFT = "Retain this synthetic draft on rotation";
     private static final long WAIT_MS = 5_000;
 
+    private Activity targetActivity;
     private UiAutomation ui;
     private KeyguardManager keyguard;
     private String stage = "setup";
@@ -84,8 +91,8 @@ public final class FixtureTests extends Instrumentation {
 
     private void testReport() {
         stage("form");
-        getTargetContext()
-                .startActivity(
+        targetActivity =
+                startActivitySync(
                         new Intent(Intent.ACTION_MAIN)
                                 .setClassName(TARGET, TARGET + ".MainActivity")
                                 .addFlags(
@@ -96,14 +103,19 @@ public final class FixtureTests extends Instrumentation {
         await(TARGET, "status", "E_FIXTURE_01", WAIT_MS);
 
         stage("preview");
+        require(shell("pidof " + RECIPIENT).isEmpty());
         tap(TARGET, "review_report");
         checkPreview("E_FIXTURE_01");
         click("diagnostic_build");
         checkPreview("Build ");
 
         stage("cancel");
+        require(shell("pidof " + RECIPIENT).isEmpty());
         click("diagnostic_cancel");
         await(TARGET, "feedback", DRAFT, WAIT_MS);
+        // Reviewing and cancelling must not start the recipient.
+        require(shell("pidof " + RECIPIENT).isEmpty());
+        requirePrivateRecipient();
 
         stage("approval");
         tap(TARGET, "review_report");
@@ -111,7 +123,22 @@ public final class FixtureTests extends Instrumentation {
         stage("approval_button");
         click("diagnostic_approve");
         stage("approval_receipt");
-        expect("diagnostic_notice", "Simulated receipt");
+        expect("diagnostic_notice", "Received once");
+        String receipt = text("diagnostic_notice");
+        require(
+                receipt.startsWith("Simulated receipt")
+                        && receipt.contains("E_FIXTURE_01")
+                        && receipt.contains("fingerprint not included"));
+        String process = shell("pidof " + RECIPIENT);
+        require(process.matches("[0-9]+") && !process.equals(shell("pidof " + ASSISTANT)));
+        click("diagnostic_retry");
+        expect("diagnostic_notice", "Original receipt found");
+        // The same request and diagnosis, from the same process.
+        require(
+                text("diagnostic_notice")
+                        .replace("Original receipt found", "Received once")
+                        .equals(receipt));
+        require(shell("pidof " + RECIPIENT).equals(process));
         stage("approval_close");
         click("diagnostic_cancel");
 
@@ -120,6 +147,36 @@ public final class FixtureTests extends Instrumentation {
         tap(TARGET, "submit");
         await(TARGET, "status", "Simulated submission 1", WAIT_MS);
         require(value(await(TARGET, "feedback", null, WAIT_MS)).isEmpty());
+    }
+
+    /** This runner shares the signing key but not the UID, so Android must refuse the bind. */
+    private void requirePrivateRecipient() {
+        Context context = getTargetContext();
+        ServiceConnection connection =
+                new ServiceConnection() {
+                    @Override
+                    public void onServiceConnected(ComponentName name, IBinder binder) {}
+
+                    @Override
+                    public void onServiceDisconnected(ComponentName name) {}
+                };
+        ComponentName component = new ComponentName(ASSISTANT, ASSISTANT + ".DiagnosticService");
+        try {
+            android.content.pm.ServiceInfo info =
+                    context.getPackageManager().getServiceInfo(component, 0);
+            require(info.enabled && !info.exported && RECIPIENT.equals(info.processName));
+            require(info.applicationInfo.uid != android.os.Process.myUid());
+        } catch (PackageManager.NameNotFoundException missing) {
+            throw new AssertionError();
+        }
+        try {
+            context.bindService(
+                    new Intent().setComponent(component), connection, Context.BIND_AUTO_CREATE);
+        } catch (SecurityException expected) {
+            return;
+        }
+        context.unbindService(connection);
+        throw new AssertionError();
     }
 
     private void checkPreview(String marker) {
@@ -150,8 +207,9 @@ public final class FixtureTests extends Instrumentation {
             require(SystemClock.elapsedRealtime() < deadline);
             SystemClock.sleep(100);
         }
-        // Wait for the underlying task to finish reclaiming focus before relaunch.
-        await(TARGET, "status", "Simulated submission 1", WAIT_MS);
+        // Force-stop can leave UiAutomation pointed at the dead window. Observe
+        // the underlying activity in our own instrumented process before relaunch.
+        awaitTargetFocus();
         require(
                 shell(
                                 "am start -W -a android.intent.action.ASSIST -n "
@@ -159,6 +217,32 @@ public final class FixtureTests extends Instrumentation {
                                         + "/.AssistActivity")
                         .lines()
                         .anyMatch("Status: ok"::equals));
+    }
+
+    private void awaitTargetFocus() {
+        long deadline = SystemClock.elapsedRealtime() + WAIT_MS;
+        int statusId = getTargetContext().getResources().getIdentifier("status", "id", TARGET);
+        require(statusId != 0);
+        boolean[] ready = {false};
+        do {
+            require(!keyguard.isKeyguardLocked());
+            runOnMainSync(
+                    () -> {
+                        TextView status = targetActivity.findViewById(statusId);
+                        ready[0] =
+                                !targetActivity.isFinishing()
+                                        && !targetActivity.isDestroyed()
+                                        && targetActivity.hasWindowFocus()
+                                        && status != null
+                                        && status.isShown()
+                                        && status.getText()
+                                                .toString()
+                                                .startsWith("Simulated submission 1.");
+                    });
+            if (ready[0]) return;
+            SystemClock.sleep(100);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError();
     }
 
     // Fixed commands only. UiAutomation runs them with the shell identity.

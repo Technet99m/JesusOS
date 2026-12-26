@@ -43,4 +43,11 @@ Linked requests and unsent linked drafts use their own private preferences, sepa
 
 Each Android profile also keeps up to eight phone threads in private preferences with backup disabled. Each thread holds up to 16 completed turns and a draft of up to 512 UTF-16 code units. **Threads → Delete this thread** asks for confirmation before removing the selected history and draft.
 
-[Feedback Lab](../TestTarget/README.md) opens the separate diagnostic preview through a signature-protected activity. Only a same-signed fixture can request a preview. The user can inspect the fixed failure report, optionally include the build fingerprint, cancel or approve a simulated receipt. No report is transmitted.
+[Feedback Lab](../TestTarget/README.md) opens the separate diagnostic preview through a signature-protected activity. Only a same-signed fixture can request a preview. The user can inspect the fixed failure report, optionally include the build fingerprint, then cancel or approve.
+
+Approval sends exactly the displayed text to `DiagnosticService`, a private service in this app's `:diagnostics` process. It stands in for a development thread and returns a fixed test diagnosis. Nothing leaves the phone or is written to storage.
+
+- Each approval binds one request ID to the recipient, text and a two-minute deadline from opening the review. The screen checks them again just before sending. The service checks them again on receipt, along with the caller's UID, which includes the Android user.
+- The service accepts only the known report format. It refuses changed or expired requests and any request received while the phone is locked.
+- **Check receipt** looks up the original receipt by request ID and digest. Once delivery has been attempted, the screen cannot resend the report. A missing receipt leaves the outcome unconfirmed. The service holds up to 16 unexpired receipts in memory and refuses new requests when full. They disappear when the review closes or the recipient process ends. A failed lookup keeps any confirmation already shown on the review screen.
+- Locking the phone, leaving the screen or touching it through an overlay closes the review and drops an unsent request. Closing cannot recall a request already delivered to the simulation.

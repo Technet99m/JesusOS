@@ -20,6 +20,10 @@
             android:exported="true"
             android:permission="org.jesusos.assistant.fixture.REVIEW_FAULT"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <service
+            android:name=".DiagnosticService"
+            android:exported="false"
+            android:process=":diagnostics" />
         <activity
             android:name=".AssistActivity"
             android:excludeFromRecents="true"

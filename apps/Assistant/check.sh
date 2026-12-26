@@ -21,10 +21,14 @@ manifest=$("$tools/aapt2" dump xmltree "$1" --file AndroidManifest.xml)
 grep -Fq '"android.intent.action.ASSIST"' <<<"$manifest"
 grep -Eq ':protectionLevel\([^)]+\)=0x00000002$' <<<"$manifest"
 grep -Eq ":permission\\([^)]+\\)=\"$package.REVIEW_FAULT\"" <<<"$manifest"
+service=$(sed -n '/E: service/,/E: activity/p' <<<"$manifest")
+grep -Eq ":name\\([^)]+\\)=\"\.DiagnosticService\"" <<<"$service"
+grep -Eq ':exported\([^)]+\)=false$' <<<"$service"
+grep -Eq ':process\([^)]+\)=":diagnostics"' <<<"$service"
 
 classes=$(mktemp -d "$(dirname "$1")/jvm-tests.XXXXXXXX")
 javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
-    "$here"/src/org/jesusos/assistant/fixture/{DemoThreads,DiagnosticReport}.java \
+    "$here"/src/org/jesusos/assistant/fixture/{DemoThreads,DiagnosticInbox,DiagnosticReport,DiagnosticRequest}.java \
     "$here"/tests/{DemoThreads,DiagnosticReport}Test.java
 java -cp "$classes" "$package.DemoThreadsTest"
 java -cp "$classes" "$package.DiagnosticReportTest"
