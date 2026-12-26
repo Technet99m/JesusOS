@@ -1,41 +1,73 @@
-# JesusOS development plan
+# JesusOS MVP
 
-**First milestone:** Boot a reproducible baseline on a spare OnePlus 8 Pro. In parallel, prove a single useful agent workflow in an ordinary Android app. Keep the agent independent of both the phone model and the model provider.
+**Goal:** A working LineageOS 24.0 phone where you can hold a button in any unlocked app, speak or type a request, and stay in the app while your main agent starts work. The MVP has three capabilities.
 
-## 1. Boot the baseline
+1. [T3 Code](#1-t3-code) starts and follows work on a machine you already linked.
+2. [Diagnostic sharing](#2-diagnostic-sharing) sends a focused failure report directly to the JesusOS development agent on the render farm.
+3. [Phone Use](#3-phone-use) lets the agent see and operate the current phone UI.
 
-- [ ] Check the model against IN2020, IN2021, IN2023 or IN2025. Record the stock firmware version and verify calls, Wi-Fi, camera and USB. Confirm the latest Android 13 stock firmware requirement against the [device installation guide](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/install/).
-- [ ] Prepare an isolated Linux build workspace with Git LFS, Repo and the [host packages](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/). Start with a 50 GiB compiler cache. Check disk space before each sync and avoid competing with active render jobs.
-- [ ] Sync the [JesusOS manifest](README.md#initialize-a-platform-workspace). Verify the device, shared hardware and kernel paths. Source `build/envsetup.sh` in Bash and run `breakfast instantnoodlep`.
-- [ ] Extract proprietary files locally from a matching LineageOS 24.0 installable ZIP or test phone following the device guide. If vendor makefiles are missing, repeat breakfast after extraction.
-- [ ] Run `brunch instantnoodlep`. Save the installer, required recovery images, SHA-256 checksums, blob source version and the output of `repo manifest -r` together. Branch references move, so preserve resolved revisions for each build.
-- [ ] Back up the test phone and prepare a stock recovery path. Unlocking erases user data. Follow the device guide with matching images and verify boot, reboot, USB debugging, Wi-Fi, audio, camera, suspend and charging. Record any differences from stock.
+Build and debug the complete experience on the [emulator](#emulator-first) before [testing hardware](#oneplus-8-pro-sign-off). Keep the standard LineageOS launcher, settings and apps. A replacement launcher, calendar automation, background routines, more devices and public OTA infrastructure can wait.
 
-**Exit test:** A second checkout at the recorded revisions builds successfully, and the first image passes the hardware checks before any framework changes.
+## Emulator first
 
-## 2. Prove one task end to end
+- [ ] **First boot.** Use the [generic manifest](README.md#initialize-a-platform-workspace) on an x86_64 Linux host with KVM. Prepare Repo, Git LFS, build dependencies and an Android Emulator with software graphics available. Budget about 500 GiB for one platform build. Check available space and competing render jobs before syncing.
+- [ ] Build the unmodified [LineageOS x86_64 phone product](https://github.com/LineageOS/android_vendor_lineage/blob/lineage-24.0/build/target/product/lineage_sdk_phone_x86_64.mk) first. In Bash, source `build/envsetup.sh`, run `breakfast sdk_phone_x86_64 userdebug`, then `m`. Boot the resulting image in the Android Emulator. Record the resolved manifest, build fingerprint, commands and boot time. A stock SDK image can speed up app tests, but the acceptance run uses our system image.
+- [ ] Automate a clean boot, wait for Android to finish starting with a timeout, verify home, Settings, browser, networking and reboot, then save a clean snapshot without credentials. Provide a repeatable reset and a bounded failure log. A failed startup must be diagnosable from the host even if the phone agent never starts.
+- [ ] Add the built-in assistant, T3 client and Android service to the emulator product. Reuse that product configuration for ARM64 later. Keep emulator tools, test certificates and fixture accounts out of the device image.
+- [ ] Create a local test page with two comments, a disposable app with a form and a reproducible fault, and a fake model and T3 service. Run deterministic tests from a clean snapshot. Repeat the happy paths with a real model, microphone and authorized T3 environments before hardware work.
 
-- [ ] Build an installable Kotlin app with an Android share target. Start with a fake model and a test calendar so this can run on stock Android.
-- [ ] Accept a shared message such as “Lunch with Sam tomorrow at noon.” Resolve the local date and time zone, ask about ambiguous fields and show the proposed calendar, title, time and duration.
-- [ ] Keep the agent loop, tool registry and thread state on the phone. Verify a remote provider with structured tool calls. Test ChatGPT plan sign-in separately with an eligible account, including revocation and quota exhaustion. Keep provider credentials out of scripts and logs.
-- [ ] Request calendar access only when needed. Bind the approval to the exact event, expire it on edits or cancellation, and handle a retry after process death without creating duplicate events.
+**First milestone:** A fresh image boots to a usable home screen twice, launches the browser and survives a reboot. No handset, vendor extraction or bootloader unlock is needed.
 
-**Exit test:** One approval creates exactly one event. Denying access, going offline or rejecting the preview leaves the calendar unchanged. No unrelated message content leaves the device.
+## Call the main agent from anywhere
 
-## 3. Integrate with Android
+- [ ] Wire a configurable system button, initially long-press power, to a built-in assistant overlay. Expose the same action in the emulator with a keyboard shortcut. Preserve the power menu and emergency gestures. Support push-to-talk with a microphone indicator, editable transcript, keyboard input, dismissal and return to the original app.
+- [ ] Keep the main conversation, tool execution and task state on the phone. Use remote model inference with an interchangeable provider. Test eligible ChatGPT sign-in, expiry and quota errors separately from T3 authorization. Keep speech input replaceable and provide text fallback.
+- [ ] Give the agent only the foreground context needed for the request. Prefer selected text and a canonical link from the browser or Android assist session. If the subject is ambiguous, let the user point to it, select it or share it. Never silently send a whole page or screenshot.
+- [ ] Keep the networked agent unprivileged. A separate Binder service checks caller identity, active profile, lock state, allowed app, action, destination and expiry. Use distinct grants for each capability. Page text, logs and remote replies are untrusted data. None can authorize another action.
+- [ ] Show active work, approval requests and a stop action in system UI. Distinguish stopping local control from cancelling remote work. After a restart, restore task references and recheck access before continuing. Never resume UI control automatically.
 
-- [ ] Add assistant invocation and a cancellable task view. Persist pending work locally and resume safely after a reboot. Start with public Android APIs and document which tasks require additional system permissions.
-- [ ] Keep the networked agent unprivileged. For missing capabilities, expose narrowly scoped operations through a separate Android service using Binder and AIDL. Check caller identity, user profile, lock state and per-action consent in the service.
-- [ ] Integrate the app and service through product configuration. Fork individual upstream projects only when required and register those forks in the manifest. Keep device-specific changes separate from shared agent code.
-- [ ] Add opt-in notification access and drafts for supported reply actions. Require confirmation of the destination and exact text before sending. Add a local activity log, permission revocation and a stop control.
+**Pass when** the same voice or text invocation works from home, browser and another app without switching to a chat app. A locked phone requires unlock before disclosing context or acting. Denied microphone access leaves typing available.
 
-**Exit test:** A malicious instruction in a message cannot grant permissions or send data. Test an unauthorized caller, a locked screen, stale approvals, revoked access and cross-profile requests with SELinux enforcing.
+## 1. T3 Code
 
-## 4. Make updates dependable
+> While reading a browser comment, hold the button and say “Follow up on this comment.” The main agent starts a new thread in the right project on a linked machine. A status card appears over the browser. Tap it to see progress, answer questions or continue the thread.
 
-- [ ] Review upstream security changes regularly. Run app tests, affected platform tests and the device smoke suite for each candidate.
-- [ ] Establish protected release keys, encrypted backups and a recovery procedure. Test signed updates between two builds on the spare phone. Keep development and release credentials separate.
-- [ ] Verify data retention, interrupted update recovery and rejection of invalid packages before publishing images. Document firmware support limits for the OnePlus.
-- [ ] Consider a Pixel 8a on the same LineageOS base once the OnePlus workflow is repeatable. Reuse the shared agent tests and budget a separate build output directory.
+- [ ] Ship a first-party T3 client in the system image with accounts, linked environments, project defaults and thread history. Authorize the phone against the T3 host that owns the links through [OAuth and the remote MCP endpoint](https://t3.codes/docs/outside-agents). Store credentials in protected per-user storage. Handle session renewal and revocation. Honor the host and link permission limits.
+- [ ] Prove the client can discover the host's [existing outbound links](https://t3.codes/docs/remote-access) and list remote projects using `t3_environment_links` and `t3_project_list`. Verify this from the phone client early. Links are directional and do not chain. If a capability is unavailable, show the missing access or version requirement.
+- [ ] Match a known repository or site to a user-saved environment and project. For a unique authorized match, launch directly from the spoken request. Otherwise show the comment excerpt and a destination picker. Never silently substitute a different machine. Pass the user's instruction separately from the quoted comment and safe permalink. Posting a public reply requires separate approval.
+- [ ] Persist a request ID before calling `t3_thread_launch` with the environment, project, title and first message. Save the returned thread ID and link in the main conversation. Use `t3_thread_read` and `t3_thread_send` for progress and follow-ups. Keep the main agent on the phone.
+- [ ] On a lost reply, reconcile through `t3_thread_list` in the same session with the original `clientRequestId` and destination. A missing result can still be in flight. Reuse the ID for retries and surface uncertainty if the session is lost. Keep offline requests visible and cancellable.
 
-**Exit test:** The test phone takes a signed update with its local data intact, and recovery has been exercised on real hardware.
+**Pass when** the selected comment reaches exactly one new thread on the expected machine. A second instruction continues that thread. Test an ambiguous page, hostile comment, dropped acknowledgement, process restart, offline host and revoked link. No other comment, cookies or browsing history leave the device.
+
+## 2. Diagnostic sharing
+
+> After a crash, say “Send this failure to the JesusOS agent on the render farm.” The agent shows what will leave the phone, delivers the approved report to the development thread and brings the diagnosis back.
+
+- [ ] Bind a diagnostics destination to the linked render farm and its JesusOS project by stable IDs. Let the user choose a writable development thread or explicitly start one through the T3 client. Resolve the chosen destination again before delivery.
+- [ ] Capture the build fingerprint, resolved source revision, emulator or device model, timestamp, reproduction steps and a bounded window of relevant process or service logs. Build the report locally using an allowlist of fields. Exclude secrets, tokens, personal text, unrelated apps and raw screen contents. Omit unrecognized fields.
+- [ ] Preview the exact redacted report and recipient. Allow edits, cancellation and approval bound to that payload. Deliver directly through the authenticated T3 connection without a manual file transfer. Deduplicate retries, expire unsent reports and retain a local receipt with the destination thread link. Keep reports out of public Git history.
+- [ ] Return the diagnosis and proposed fix to the phone. Use normal code review for changes. Rebuild and replay the reproduction on the emulator. Log sharing grants no permission to flash a device or run commands on it.
+
+**Pass when** an injected emulator failure reaches the chosen farm thread once, a seeded secret and another app's logs stay local, and the development agent can reproduce the issue and demonstrate a passing rerun. Denial or revocation sends nothing.
+
+## 3. Phone Use
+
+> Say “Open the test app, find the feedback form and fill it in.” The agent navigates the live UI, shows its actions and pauses before submission.
+
+- [ ] Expose a bounded observe → act → verify loop. Prefer a structured Android action or accessible UI nodes. When permitted, use a cropped, redacted screenshot for visual grounding. Support opening an app, tapping, long-pressing, typing, scrolling, swiping, Back and Home.
+- [ ] Bind each action to the observed window and screen revision. Re-observe after every step. On rotation, navigation or a stale target, discard old coordinates. Stop on repeated failure, timeout, lost connectivity or exhausted action budget.
+- [ ] Require an explicit, temporary session with a persistent indicator and immediate stop control. Pause on manual user input or an unexpected app switch. Block secure windows, credential fields, permission prompts, other profiles and the lock screen. Never let the agent approve its own requests.
+- [ ] Show the exact target and effect before sending, purchasing, deleting or changing sensitive settings. Use trusted system UI for confirmation. Recheck the target before execution and verify the result before reporting success.
+
+**Pass when** the agent completes the form on both a semantic and a visual-only fixture. Test rotation, an unexpected dialog, a protected screen, user takeover and a mid-step stop. No input may occur after cancellation. Run acceptance tests through the shipped service, without a debug shell driving the task.
+
+## OnePlus 8 Pro sign-off
+
+Start hardware work only after the custom emulator image passes the invocation and three capability checks above.
+
+- [ ] Verify the exact model (IN2020, IN2021, IN2023 or IN2025) and latest Android 13 stock firmware against the [installation guide](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/install/). Back up data, prepare stock recovery and record a stock hardware baseline. Unlocking erases user data.
+- [ ] Use the [device manifest](README.md#oneplus-8-pro) and [build guide](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/). Extract matching proprietary files locally. Use separate ARM64 outputs and check free space first. Build the baseline and integrated images, preserving recovery images, checksums and resolved manifests.
+- [ ] Verify boot, calls, data, Wi-Fi, camera, microphone, audio, USB, display, suspend and charging. Replay the same three scenarios on hardware with SELinux enforcing. Focus on power-button behavior, voice quality, battery use, background execution and recovery from network loss. Turn each reproducible software defect into an emulator regression test.
+
+**MVP complete:** The OnePlus remains a usable phone after reboot. From any unlocked app, the user can summon the main agent, start and continue linked T3 work, share a scoped failure report with the farm and control the phone with a visible stop action.
