@@ -1,6 +1,8 @@
 # Phone Use on a development phone
 
 Phone Use lets a model operate supported apps through Android accessibility. The [Feedback Lab demo](../PhoneUse/README.md) remains a separate regression fixture.
+The controller accepts the LineageOS x86_64 development emulator. It also recognizes a built-in, non-test controller on the OnePlus 8 Pro development target (`lineage_instantnoodlep`, device `instantnoodlep`, brand `OnePlus`). Both require a userdebug build, an unlocked primary user and explicit Phone access. This does not enable release builds or relax the emulator-only lab connection.
+
 
 Open **Agents** on the unlocked English userdebug phone. Sign in once with a test account. Ask questions and request actions in the same local T3 conversation. The model decides when it needs the phone. Use synthetic data only.
 

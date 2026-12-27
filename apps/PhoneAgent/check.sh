@@ -36,6 +36,8 @@ javac --release 11 -Xlint:all -Werror -d "$work" \
     "$here/src/org/jesusos/phoneagent/TaskLog.java" "$here/tests/TaskLogTest.java"
 java -cp "$work" org.jesusos.phoneagent.TaskLogTest
 src="$here/src/org/jesusos/phoneagent"
+javac --release 11 -Xlint:all -Werror -d "$work" "$src/DevelopmentBuild.java" "$here/tests/DevelopmentBuildTest.java"
+java -cp "$work" org.jesusos.phoneagent.DevelopmentBuildTest
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/TaskText.java" "$here/tests/TaskTextTest.java"
 java -cp "$work" org.jesusos.phoneagent.TaskTextTest
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/Fields.java" "$here/tests/InputTest.java"
