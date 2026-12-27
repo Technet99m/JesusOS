@@ -186,6 +186,10 @@ export async function testWireGuard(
     if (users) {
       if (init !== "ready owner=" + users.ownerUid + " other=" + users.otherUid)
         throw Error("Kernel helper resolved different application UIDs");
+      // Let the first five-second keepalive interval elapse before taking
+      // the session baseline. No traffic, route changes or reconnect retries
+      // are issued by the runner during this startup window.
+      await Bun.sleep(6000);
       await testUserRoutes(
         users,
         command,
@@ -551,19 +555,28 @@ export async function testUserRoutes(
       if (
         peer.state !== "up" ||
         !Number.isSafeInteger(peer.last_handshake_unix) ||
-        (observed[id] && peer.last_handshake_unix <= 0) ||
-        (peerSessions.has(id) &&
-          peerSessions.get(id) !== peer.last_handshake_unix)
+        peer.last_handshake_unix <= 0
       )
-        throw Error("Peer unavailable");
-      if (peer.last_handshake_unix > 0)
-        peerSessions.set(id, peer.last_handshake_unix);
+        throw Error("Peer unavailable " + id);
+      if (
+        peerSessions.has(id) &&
+        peerSessions.get(id) !== peer.last_handshake_unix
+      )
+        throw Error("Peer handshake changed " + id);
+      peerSessions.set(id, peer.last_handshake_unix);
       for (const field of peerFields) {
         const expected = observed[id] * (field.startsWith("dns") ? 1 : 3);
         if (peer[field] !== expected)
           throw Error("Unexpected peer traffic for " + id + " " + field);
       }
     }
+    return ids.map((id) => ({
+      id,
+      handshake: snapshot[id].last_handshake_unix,
+      ...Object.fromEntries(
+        peerFields.map((field) => [field, snapshot[id][field]]),
+      ),
+    }));
   }
   async function counters(swapped: boolean) {
     const raw = await invoke(
@@ -586,21 +599,25 @@ export async function testUserRoutes(
         row.Index <= 0 ||
         (indexes.has(id)
           ? indexes.get(id) !== row.Index
-          : [...indexes.values()].includes(row.Index)) ||
+          : [...indexes.values()].includes(row.Index))
+      )
+        throw Error("Unverified kernel interface " + id);
+      if (
         !Number.isSafeInteger(row.TX) ||
         row.TX < 0 ||
         !Number.isSafeInteger(row.RX) ||
         row.RX < 0 ||
-        (prior &&
-          (row.RX < prior.rx ||
-            row.TX < prior.tx ||
-            (prior.handshake > 0 && row.HandshakeTime !== prior.handshake))) ||
-        typeof row.Handshake !== "boolean" ||
-        !Number.isSafeInteger(row.HandshakeTime) ||
-        row.Handshake !== row.HandshakeTime > 0 ||
-        (observed[id] && !row.Handshake)
+        (prior && (row.RX < prior.rx || row.TX < prior.tx))
       )
-        throw Error("Unverified kernel interface " + id);
+        throw Error("Invalid kernel counters " + id);
+      if (
+        row.Handshake !== true ||
+        !Number.isSafeInteger(row.HandshakeTime) ||
+        row.HandshakeTime <= 0
+      )
+        throw Error("Missing kernel handshake " + id);
+      if (prior && row.HandshakeTime !== prior.handshake)
+        throw Error("Kernel handshake changed " + id);
       indexes.set(id, row.Index);
       previous.set(id, {
         rx: row.RX,
@@ -616,7 +633,7 @@ export async function testUserRoutes(
       };
     });
   }
-  checkPeers(await evidence());
+  record("WireGuard user baseline", { peers: checkPeers(await evidence()) });
   for (const swapped of [false, true]) {
     if (swapped && (await invoke("users-swap " + users.user)) !== "")
       throw Error("Unexpected swap reply");
@@ -656,8 +673,7 @@ export async function testUserRoutes(
         after[index].tx <= before[index].tx
       )
         throw Error("No authenticated progress on " + allowed);
-      const snapshot = await evidence();
-      checkPeers(snapshot);
+      const peers = checkPeers(await evidence());
       record("WireGuard user traffic", {
         swapped,
         user,
@@ -667,13 +683,7 @@ export async function testUserRoutes(
         values,
         before,
         after,
-        peers: ids.map((id) => ({
-          id,
-          handshake: snapshot[id].last_handshake_unix,
-          ...Object.fromEntries(
-            peerFields.map((field) => [field, snapshot[id][field]]),
-          ),
-        })),
+        peers,
       });
     }
   }

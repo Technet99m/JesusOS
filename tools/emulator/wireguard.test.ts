@@ -222,11 +222,12 @@ async function multiUserTrial(fault = "", identities = users) {
   let instrumented = 0;
   const peer = (id: "a" | "b") => ({
     state: "up",
-    last_handshake_unix: totals[id]
-      ? fault === "peerReset" && swapped
-        ? 11
-        : 10
-      : 0,
+    last_handshake_unix:
+      fault === "coldPeer" && !instrumented
+        ? 0
+        : fault === "peerReset" && swapped
+          ? 11
+          : 10,
     requests_v4: totals[id] * 3,
     requests_v6: totals[id] * 3,
     dns_v4: totals[id],
@@ -275,12 +276,14 @@ async function multiUserTrial(fault = "", identities = users) {
         (["a", "b"] as const).map((id, i) => ({
           ID: id,
           Index: 100 + i + Number(fault === "index" && swapped),
-          Handshake: totals[id] > 0 && fault !== "handshake",
-          HandshakeTime: totals[id]
-            ? fault === "rekey" && swapped
-              ? 11
-              : 10
-            : 0,
+          Handshake: fault !== "handshake",
+          HandshakeTime:
+            fault === "coldKernel" && !instrumented
+              ? 0
+              : (fault === "rekey" && swapped) ||
+                  (fault === "earlyRekey" && instrumented)
+                ? 11
+                : 10,
           RX:
             fault === "stalled" || (fault === "reset" && swapped)
               ? 0
@@ -298,6 +301,20 @@ async function multiUserTrial(fault = "", identities = users) {
       b: peer("b"),
     }),
     (step, data) => {
+      if (step === "WireGuard user baseline") {
+        expect(instrumented).toBe(0);
+        expect(data).toEqual({
+          peers: ["a", "b"].map((id) => ({
+            id,
+            handshake: 10,
+            requests_v4: 0,
+            requests_v6: 0,
+            dns_v4: 0,
+            dns_v6: 0,
+          })),
+        });
+        return;
+      }
       expect(step).toBe(
         ["uid", "timeout"].includes(fault) && step.endsWith("failed")
           ? "WireGuard user traffic failed"
@@ -330,10 +347,13 @@ test("reject unrelated users, dropped evidence, extra DNS traffic and replaced i
     uid: "Unexpected probe result",
     timeout: "Unexpected probe result",
     index: "Unverified kernel",
-    reset: "Unverified kernel",
-    rekey: "Unverified kernel",
-    peerReset: "Peer unavailable",
-    handshake: "Unverified kernel",
+    reset: "Invalid kernel counters a",
+    rekey: "Kernel handshake changed a",
+    earlyRekey: "Kernel handshake changed a",
+    peerReset: "Peer handshake changed a",
+    handshake: "Missing kernel handshake a",
+    coldKernel: "Missing kernel handshake a",
+    coldPeer: "Peer unavailable a",
     stalled: "No authenticated",
     json: "Invalid kernel",
     shared: "separate live peers",
