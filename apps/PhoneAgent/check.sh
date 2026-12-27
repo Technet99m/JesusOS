@@ -4,7 +4,13 @@ set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd -P)
 tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/35.0.0"
-for apk in "${1:?PhoneAgent.apk required}" "${2:-}"; do
+case ${JESUSOS_ARCH:-x86_64} in
+    x86_64) abi=x86_64; machine='Advanced Micro Devices X86-64' ;;
+    arm64) abi=arm64-v8a; machine=AArch64 ;;
+    *) echo 'Expected JESUSOS_ARCH x86_64 or arm64' >&2; exit 2 ;;
+esac
+work=$(mktemp -d "$(dirname "${1:?PhoneAgent.apk required}")/peer-check.XXXXXXXX")
+for apk in "$1" "${2:-}"; do
     if [[ -z $apk ]]; then continue; fi
     "$tools/apksigner" verify "$apk"
     manifest=$("$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml)
@@ -16,7 +22,12 @@ for apk in "${1:?PhoneAgent.apk required}" "${2:-}"; do
         exit 1
     fi
     if [[ $apk == "$1" ]]; then
-        jar tf "$apk" | grep -Fx 'lib/x86_64/libjesus_phone_peer.so' >/dev/null
+        unzip -p "$apk" "lib/$abi/libjesus_phone_peer.so" >"$work/peer.so"
+        LC_ALL=C readelf -h "$work/peer.so" | grep -E "^ +Machine: +$machine$" >/dev/null || {
+            echo "Phone Use native library does not match $abi" >&2
+            exit 1
+        }
+        "$tools/zipalign" -c -P 16 4 "$apk"
         if grep -Eq 'DecisionProvider|android.permission.DUMP|testOnly' <<<"$manifest"; then
             echo 'Lab bridge found in product' >&2
             exit 1
@@ -27,7 +38,6 @@ for apk in "${1:?PhoneAgent.apk required}" "${2:-}"; do
         grep -Fq 'testOnly' <<<"$manifest"
     fi
 done
-work=$(mktemp -d "$(dirname "$1")/peer-check.XXXXXXXX")
 jdk=${JAVA_HOME:-$(dirname "$(dirname "$(realpath "$(command -v javac)")")")}
 cc -Wall -Wextra -Werror -I"$jdk/include" -I"$jdk/include/linux" \
     "$here/tests/peer_test.c" -o "$work/peer-test"

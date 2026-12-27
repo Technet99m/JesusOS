@@ -92,6 +92,17 @@ bun tools/emulator/smoke.ts --kind lineage --checksums "$checksums" --out "$evid
 
 Only the first four modes use the lab APK. Its shell-only provider transports observations and replies to the restricted host model adapter. It is absent from the product APK. The model cannot call host tools or issue shell commands. The two offline modes use the product APK. The harness temporarily enables rooted debugging on the verified disposable guest for staging and restores it afterward. All task actions run through the same Android service.
 
+### Offline ARM64 package check
+
+With a Linux Android NDK, use a separate private output directory and run the two commands below. The checker uses `unzip` and GNU `readelf` to check the packaged library’s actual machine type and the SDK to verify APK alignment and signing. The default architecture is x86_64. The lab and emulator tests stay on x86_64.
+
+```bash
+JESUSOS_ARCH=arm64 apps/PhoneAgent/build.sh "$arm_out"
+JESUSOS_ARCH=arm64 apps/PhoneAgent/check.sh "$arm_out/PhoneAgent.apk"
+```
+
+This checks the SDK artifact only. The OnePlus gate still requires the built-in controller from the development system image. A temporary signing key cannot enable Phone Use on a handset.
+
 ## Inserting an answer from the card
 
 The signed assistant can request one text replacement after the user taps **Insert**. The card must leave the screen first. Focus an empty message field before opening the assistant. Phone Use shows a Stop bar while inserting. A second tap for a shorter reply creates a fresh request. It may replace only an unchanged draft written during this conversation. It never clicks a button, presses Enter or sends a message.
