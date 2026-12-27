@@ -59,8 +59,8 @@ export function panelResult(
   record: RecordStep,
 ) {
   const cases = {
-    before: "offline,stop,retry,threads,cancel,approve,pending,quoted",
-    after: "reboot,drafts,history,no_replay,paired",
+    before: "offline,stop,retry,threads,cancel,approve,pending,quoted,source",
+    after: "reboot,drafts,history,no_replay,paired,omitted",
     share: "resolve,reject,discard,leave,confirm,isolated,readonly",
     selection:
       "resolve,reject,discard,leave,confirm,result,isolated,instruction",

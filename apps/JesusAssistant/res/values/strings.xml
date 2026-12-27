@@ -33,6 +33,7 @@
     <string name="share_description">The quote stays read-only in a new thread. Write your instruction separately. Nothing is sent or run. Leaving discards the preview.</string>
     <string name="share_shortened">The text was too long and has been shortened.</string>
     <string name="share_links">Some links were removed, or their query and fragment were. They may open a different page.</string>
+    <string name="share_include_source">Include source link</string>
     <string name="share_create">Create draft</string>
     <string name="share_discard">Discard</string>
     <string name="share_rejected">Select some text first, up to 16,384 characters of plain text.</string>

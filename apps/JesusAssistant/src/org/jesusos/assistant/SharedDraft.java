@@ -111,6 +111,11 @@ final class SharedDraft {
         return new SharedDraft(excerpt, source, shortened, linksChanged);
     }
 
+    /** The same quote and notices without the separate source. Links in the excerpt stay. */
+    SharedDraft withoutSource() {
+        return source == null ? this : new SharedDraft(excerpt, null, shortened, linksChanged);
+    }
+
     private static boolean visible(int c) {
         return c != ' '
                 && c != '\n'

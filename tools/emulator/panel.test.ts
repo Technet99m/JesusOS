@@ -6,7 +6,7 @@ test("require persistent state and a new boot before accepting panel results", a
   const out = [
     "INSTRUMENTATION_RESULT: result=PASS",
     "INSTRUMENTATION_RESULT: phase=after",
-    "INSTRUMENTATION_RESULT: passed=reboot,drafts,history,no_replay,paired",
+    "INSTRUMENTATION_RESULT: passed=reboot,drafts,history,no_replay,paired,omitted",
     "INSTRUMENTATION_CODE: -1",
   ].join("\n");
   panelResult(out, "after", report);
@@ -37,8 +37,12 @@ test("require persistent state and a new boot before accepting panel results", a
 });
 
 for (const [phase, previous, marker] of [
-  ["before", "offline,stop,retry,threads,cancel,approve,pending", "quoted"],
-  ["after", "reboot,drafts,history,no_replay", "paired"],
+  [
+    "before",
+    "offline,stop,retry,threads,cancel,approve,pending,quoted",
+    "source",
+  ],
+  ["after", "reboot,drafts,history,no_replay,paired", "omitted"],
   ["share", "resolve,reject,discard,leave,confirm,isolated", "readonly"],
   [
     "selection",
@@ -80,7 +84,7 @@ test("require a separate consent and draft isolation phase after reboot", async 
         ? "resolve,reject,discard,leave,confirm,result,isolated,instruction"
         : share
           ? "resolve,reject,discard,leave,confirm,isolated,readonly"
-          : "reboot,drafts,history,no_replay,paired";
+          : "reboot,drafts,history,no_replay,paired,omitted";
       return [
         "INSTRUMENTATION_RESULT: result=PASS",
         "INSTRUMENTATION_RESULT: phase=" +

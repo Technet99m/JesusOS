@@ -44,8 +44,11 @@ public final class PanelTests extends Instrumentation {
     private static final String DRAFT =
             "Shared text:\n> /time\n\nSource: https://example.test/comments/7";
     private static final String EARLIER = "/time\nhttps://example.test/comments/3?test=removed";
-    private static final String EARLIER_QUOTE =
-            "Shared text:\n> /time\n\nSource: https://example.test/comments/3";
+    private static final String EARLIER_QUOTE = "Shared text:\n> /time";
+    private static final String EARLIER_WITH_SOURCE =
+            EARLIER_QUOTE + "\n\nSource: https://example.test/comments/3";
+    private static final String INCLUDE_SOURCE = "share_include_source";
+    private static final String SOURCE_LABEL = "Include source link";
     private static final String FOLLOW_UP = "Summarize this comment in one sentence.";
     private static final String SELECTED = "Selected comment\n/time";
     private static final String SELECTED_DRAFT = "Shared text:\n> Selected comment\n> /time";
@@ -128,7 +131,8 @@ public final class PanelTests extends Instrumentation {
                 stage = "save_marker";
                 require(marker.edit().putInt("boot", boot).putString("history", history).commit());
                 result.putString(
-                        "passed", "offline,stop,retry,threads,cancel,approve,pending,quoted");
+                        "passed",
+                        "offline,stop,retry,threads,cancel,approve,pending,quoted,source");
             } else if ("share".equals(phase)) {
                 share();
                 result.putString(
@@ -148,7 +152,7 @@ public final class PanelTests extends Instrumentation {
                 after(marker.getString("history", ""));
                 stage = "clear_marker";
                 require(marker.edit().clear().commit());
-                result.putString("passed", "reboot,drafts,history,no_replay,paired");
+                result.putString("passed", "reboot,drafts,history,no_replay,paired,omitted");
             }
         } catch (RuntimeException | AssertionError | PackageManager.NameNotFoundException failure) {
             if ("interrupt".equals(phase))
@@ -201,7 +205,18 @@ public final class PanelTests extends Instrumentation {
 
         stage = "quoted_share";
         tap("close", null);
-        confirmShare(3, EARLIER, EARLIER_QUOTE);
+        send(EARLIER);
+        sourcePreview(EARLIER_WITH_SOURCE, true);
+        stage = "source_omit";
+        tap(INCLUDE_SOURCE, SOURCE_LABEL);
+        sourcePreview(EARLIER_QUOTE, false);
+        stage = "source_restore";
+        tap(INCLUDE_SOURCE, SOURCE_LABEL);
+        sourcePreview(EARLIER_WITH_SOURCE, true);
+        stage = "source_confirm";
+        tap(INCLUDE_SOURCE, SOURCE_LABEL);
+        sourcePreview(EARLIER_QUOTE, false);
+        confirmShare(3, EARLIER_QUOTE);
         stage = "quoted_instruction";
         enter(FOLLOW_UP);
         quote(EARLIER_QUOTE);
@@ -314,7 +329,9 @@ public final class PanelTests extends Instrumentation {
         unchanged();
 
         stage = "share_confirm";
-        confirmShare(5, SHARED, DRAFT);
+        send(SHARED);
+        sourcePreview(DRAFT, true);
+        confirmShare(5, DRAFT);
 
         stage = "share_isolated";
         require(history.equals(existing()));
@@ -788,6 +805,7 @@ public final class PanelTests extends Instrumentation {
                         .putExtra(Intent.EXTRA_PROCESS_TEXT, styled)
                         .putExtra(Intent.EXTRA_TEXT, "Ignored text"));
         await("share_text", SELECTED_DRAFT);
+        absent(INCLUDE_SOURCE, "share_text");
         require(SelectionActivity.RESULTS.isEmpty());
     }
 
@@ -942,10 +960,21 @@ public final class PanelTests extends Instrumentation {
         absent("quote_links");
     }
 
-    private void confirmShare(int id, String input, String expected) {
-        send(input);
+    private void sourcePreview(String expected, boolean included) {
         await("share_text", expected);
         await("share_links", null);
+        AccessibilityNodeInfo box = await(INCLUDE_SOURCE, SOURCE_LABEL);
+        require(
+                "android.widget.CheckBox".contentEquals(box.getClassName())
+                        && box.isCheckable()
+                        && box.isEnabled()
+                        && box.isClickable()
+                        && box.isChecked() == included);
+    }
+
+    private void confirmShare(int id, String expected) {
+        // A source change briefly disables confirmation. Wait before the single guarded tap.
+        waitUntil(() -> await("share_create", "Create draft").isEnabled());
         tap("share_create", "Create draft");
         await("threads", "Thread " + id);
         sharedDraft(expected);
@@ -1133,10 +1162,15 @@ public final class PanelTests extends Instrumentation {
     }
 
     private void absent(String id) {
+        absent(id, "draft");
+    }
+
+    private void absent(String id, String anchor) {
         AccessibilityNodeInfo root = root();
         require(
                 ours(root)
-                        && !root.findAccessibilityNodeInfosByViewId(APP + ":id/draft").isEmpty());
+                        && !root.findAccessibilityNodeInfosByViewId(APP + ":id/" + anchor)
+                                .isEmpty());
         require(root.findAccessibilityNodeInfosByViewId(APP + ":id/" + id).isEmpty());
     }
 

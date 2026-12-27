@@ -23,30 +23,38 @@ then runs these phases in order on the same guest.
 
 1. **Before reboot** the test saves a synthetic offline request in thread 1,
    stops it and retries. In thread 2 it cancels a clock request, retries,
-   approves it once and enters a different draft. It confirms a share in
-   thread 3. The read-only quote must match the preview, including `/time`
-   and the cleaned source link. The instruction must be blank and editable,
+   approves it once and enters a different draft. For thread 3 the test shares
+   `/time` with a separate source link. **Include source link** starts checked.
+   The test removes the cleaned link, restores it and removes it again, checking
+   the exact preview and link warning each time. It chooses **Create draft**.
+   The read-only quote must match the final preview and keep the link warning.
+   The instruction must be blank and editable,
    with **Save offline** disabled and no clock shortcut, approval or history.
    The test types a separate instruction, saves it offline, stops it, retries
    and checks both fields after switching threads. It leaves a clock request
    awaiting approval in thread 4. A pass reports
-   `passed=offline,stop,retry,threads,cancel,approve,pending,quoted`.
+   `passed=offline,stop,retry,threads,cancel,approve,pending,quoted,source`.
 2. **After reboot** the test requires an increased Android boot count. It checks
    that thread 4 is still selected with the request stopped, the first two
    drafts remain distinct and only thread 2 contains the original clock result.
-   Thread 3 must retain its quote, instruction and offline status without
-   replay. The driver edits the restored instruction, saves it offline and then restores the earlier instruction with the same quote. A pass reports `passed=reboot,drafts,history,no_replay,paired`.
+   Thread 3 must retain its source-free quote, link warning, instruction and
+   offline status without replay. The driver edits the restored instruction,
+   saves it offline and then restores the earlier instruction with the same
+   quote. A pass reports `passed=reboot,drafts,history,no_replay,paired,omitted`.
 3. **Share** checks the text share target, verifies that no preview appears for
    two invalid shares, and tests discard, leaving for the home screen and one
-   confirmed draft. Thread 5 must retain its non-clickable, read-only quote
-   and blank instruction. Android must refuse an attempt to edit the quote. The first four threads must stay unchanged.
+   confirmed draft. The test leaves **Include source link** checked. Thread 5
+   must retain the cleaned link in its non-clickable, read-only quote and keep
+   the instruction blank. Android must refuse an attempt to edit the quote.
+   The first four threads must stay unchanged.
    A pass reports `passed=resolve,reject,discard,leave,confirm,isolated,readonly`.
    Recents and the browser's own share menu need separate device checks.
 4. **Selection** (`-e phase selection`) must follow Share. A test activity
    offers styled text with `ACTION_PROCESS_TEXT` through a real
    `startActivityForResult` call. The test checks the target, rejects a missing,
    wrongly typed, link-only or other action's extra, then discards, leaves and
-   confirms. Every call must return exactly one `RESULT_CANCELED` without data,
+   confirms. The selection has no source link, so the preview must omit the
+   checkbox. Every call must return exactly one `RESULT_CANCELED` without data,
    and the first five threads must stay unchanged. In thread 6 the test checks
    the selection quote and blank instruction, then types `/time` and approves
    a fresh request. Only the instruction clears. The quote and single clock

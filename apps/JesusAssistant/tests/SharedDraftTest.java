@@ -1,7 +1,10 @@
 package org.jesusos.assistant;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jesusos.assistant.LocalThreads.State;
 
 public final class SharedDraftTest {
@@ -230,6 +233,49 @@ public final class SharedDraftTest {
         check(book.context() == null && book.ids().size() == LocalThreads.MAX_THREADS);
     }
 
+    private static void leavesOutOnlyTheSource() {
+        String link = "https://a.test/in";
+        SharedDraft full = SharedDraft.from("see " + link + " ok\nhttps://b.test/out?token=canary");
+        String text = full.text;
+        SharedDraft bare = full.withoutSource();
+        check(bare != full && bare.source == null && bare.excerpt.equals(full.excerpt));
+        check(bare.text.equals("Shared text:\n> see " + link + " ok"));
+        check(bare.linksChanged && !bare.shortened);
+        restores(bare);
+        // The original is untouched, so including the source again shows the same preview.
+        check(full.text.equals(text) && full.source.equals("https://b.test/out"));
+        check(text.equals(bare.text + "\n\nSource: https://b.test/out"));
+        check(bare.withoutSource() == bare);
+
+        SharedDraft cut =
+                SharedDraft.from("x".repeat(3000) + " https://b.test/out").withoutSource();
+        check(cut.shortened && !cut.linksChanged && cut.source == null);
+        restores(cut);
+
+        // A link that was not separate, or was not safe to keep, leaves nothing to choose.
+        SharedDraft inline = SharedDraft.from("see " + link + " ok");
+        check(inline.source == null && inline.withoutSource() == inline);
+        SharedDraft unsafe = SharedDraft.from("text http://b.test/out");
+        check(unsafe.withoutSource() == unsafe && unsafe.linksChanged);
+    }
+
+    private static void savesNoOmittedSource() {
+        SharedDraft full = SharedDraft.from("quote\nhttps://b.test/omitted?canary");
+        for (SharedDraft quote : List.of(full, full.withoutSource())) {
+            LocalThreads book = LocalThreads.restore(Map.of());
+            check(book.createDraft(quote));
+            Map<String, ?> saved = book.snapshot();
+            check(saved.keySet().equals(Set.of("local.threads.v2")));
+            byte[] bytes = Base64.getDecoder().decode((String) saved.get("local.threads.v2"));
+            String raw = new String(bytes, StandardCharsets.ISO_8859_1);
+            check(raw.contains("quote") && !raw.contains("canary"));
+            check(raw.contains("b.test/omitted") == (quote == full));
+            SharedDraft reloaded = LocalThreads.restore(saved).context();
+            check(reloaded.text.equals(quote.text) && reloaded.linksChanged);
+            check((reloaded.source == null) == (quote != full));
+        }
+    }
+
     private static void handsOverOnce() {
         SharedDraft draft = SharedDraft.from("text");
         check(SharedDraft.take(0) == null);
@@ -249,6 +295,8 @@ public final class SharedDraftTest {
         removesHiddenCharacters();
         requiresBoundedExcerpt();
         addsOnlyANewInertThread();
+        leavesOutOnlyTheSource();
+        savesNoOmittedSource();
         handsOverOnce();
         System.out.println("SharedDraftTest passed");
     }

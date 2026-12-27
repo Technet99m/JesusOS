@@ -74,7 +74,7 @@ function fixture(mode: "stock" | "lineage" | "integrated"): Run {
       add("assistant role restored");
       addPanel(
         "before reboot",
-        "offline,stop,retry,threads,cancel,approve,pending,quoted",
+        "offline,stop,retry,threads,cancel,approve,pending,quoted,source",
       );
       add("crash buffer checked");
     }
@@ -83,7 +83,10 @@ function fixture(mode: "stock" | "lineage" | "integrated"): Run {
     add("crash buffer checked");
     if (panel) {
       add("assistant location", { phase: "after", source: "system image" });
-      addPanel("after reboot", "reboot,drafts,history,no_replay,paired");
+      addPanel(
+        "after reboot",
+        "reboot,drafts,history,no_replay,paired,omitted",
+      );
       addPanel(
         "share",
         "resolve,reject,discard,leave,confirm,isolated,readonly",
@@ -635,13 +638,17 @@ test("reject altered boot, identity and application evidence", () => {
 
 for (const [step, marker] of [
   ["local panel before reboot", "quoted"],
+  ["local panel before reboot", "source"],
   ["local panel after reboot", "paired"],
+  ["local panel after reboot", "omitted"],
   ["local panel share", "readonly"],
   ["local panel selection", "instruction"],
 ] as const) {
   test(`reject integrated evidence missing only ${marker}`, () => {
     rejects("integrated", `incomplete ${step} checks`, (run) => {
-      expect(pick(run, 2, step).passed.pop()).toBe(marker);
+      const passed: string[] = pick(run, 2, step).passed;
+      expect(passed).toContain(marker);
+      passed.splice(passed.indexOf(marker), 1);
     });
   });
 }

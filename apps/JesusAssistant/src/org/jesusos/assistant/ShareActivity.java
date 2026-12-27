@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.CheckBox;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -15,7 +16,11 @@ import android.widget.Toast;
  * an app that offered its selection gets RESULT_CANCELED without data and keeps its text.
  */
 public final class ShareActivity extends Activity {
+    private static final long SETTLE_MS = 500;
+
+    /** Exactly the quote on screen, or null once it is discarded or confirmed. */
     private SharedDraft shared;
+
     private boolean resumed;
 
     @Override
@@ -38,13 +43,51 @@ public final class ShareActivity extends Activity {
         }
         setContentView(R.layout.share);
         AssistActivity.placePanel(this);
-        ((TextView) findViewById(R.id.share_text)).setText(shared.text);
+        show(shared);
+        offerSource(shared);
         findViewById(R.id.share_shortened)
                 .setVisibility(shared.shortened ? View.VISIBLE : View.GONE);
         findViewById(R.id.share_links)
                 .setVisibility(shared.linksChanged ? View.VISIBLE : View.GONE);
         findViewById(R.id.share_discard).setOnClickListener(view -> finish());
-        findViewById(R.id.share_create).setOnClickListener(view -> create());
+        findViewById(R.id.share_create)
+                .setOnClickListener(
+                        view -> {
+                            if (view.isEnabled()) create();
+                        });
+    }
+
+    private void show(SharedDraft draft) {
+        shared = draft;
+        ((TextView) findViewById(R.id.share_text)).setText(draft.text);
+    }
+
+    /** Lets the user leave out the separate source link. Links inside the excerpt stay. */
+    private void offerSource(SharedDraft full) {
+        CheckBox include = findViewById(R.id.share_include_source);
+        include.setVisibility(full.source == null ? View.GONE : View.VISIBLE);
+        if (full.source == null) return;
+        SharedDraft bare = full.withoutSource();
+        View create = findViewById(R.id.share_create);
+        Runnable settled =
+                () -> {
+                    if (shared != null) {
+                        create.setEnabled(true);
+                        create.setAlpha(1f);
+                    }
+                };
+        include.setOnCheckedChangeListener(
+                (view, checked) -> {
+                    // A discarded or confirmed preview must not come back.
+                    if (shared == null) return;
+                    // The panel resizes, so a tap already under way must not land on Create.
+                    create.removeCallbacks(settled);
+                    create.cancelPendingInputEvents();
+                    create.setEnabled(false);
+                    create.setAlpha(0.5f);
+                    show(checked ? full : bare);
+                    create.postDelayed(settled, SETTLE_MS);
+                });
     }
 
     /** Reads only the action's own text extra. Other extras, ClipData and URIs are ignored. */
