@@ -41,8 +41,8 @@ Build and debug the complete experience on the [emulator](#emulator-first) befor
 
 ### This phone
 
-- [ ] Provision the local service at first unlock, authenticate the client privately and reconnect on service restart. [T3's mobile app](https://t3.codes/docs/faq) currently relies on a separate host. Try running its thread service and a provider on the x86_64 emulator, then check ARM64 compatibility. Verify the built-in client can create, stream, stop and resume a native T3 thread with no paired computer.
-- [ ] If the upstream service cannot run on Android, expose the JesusOS agent runtime through the same thread controls. Label these threads **JesusOS · This phone** and document any missing T3 features. Verify native interoperability separately before claiming that other T3 clients can open them.
+- [x] On the x86_64 userdebug emulator, start T3 Code at first unlock, open the Home icon, authenticate the built-in client privately and create a native thread through Power. Verify the same blank thread after app restart, Meta+Space, reboot and a restart of the service with the host isolated to loopback. See the [signed-out phone check](tools/local-agent/README.md). The client currently supports the owner profile only.
+- [ ] Connect a signed-in provider to this same environment on the phone. Verify a real streamed turn, an approved phone action, interruption and resume, with no paired computer. Keep sign-in on the device. Verify upstream client interoperability and check ARM64 separately.
 - [ ] Store local history, drafts, task state and workspace files in private per-profile storage. Execute tools on the phone with per-thread grants. Keep model inference remote and send only authorized context. Never copy a thread to another host or transfer Phone Use grants automatically.
 - [ ] Keep history and drafts available offline. Pause turns that need inference and offer an explicit retry after reconnection. Restore interrupted threads after restart without replaying completed actions.
 

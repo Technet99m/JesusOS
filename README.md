@@ -11,9 +11,11 @@ The [MVP plan](PLAN.md) has two acceptance paths.
 
 **Working.** Both the baseline and assistant images passed [two clean boots](tools/emulator/README.md), Home, Settings, Jelly, reboot and snapshot restore with test provisioning. The role-assigned assistant opened from Home, Settings and Jelly.
 
+**Local T3 on x86_64.** The [on-device T3 service](tools/local-agent/README.md) starts after owner unlock. T3 Code opens from the first Home screen or app list. With external networking disabled, the built-in client created a blank thread through Power and reopened it through the app and Meta+Space, after reboot and after a service restart. No pairing or provider login was involved.
+
 **Experimental.** The [live linked lab](tools/emulator/live-t3.md) delivered synthetic context and a follow-up through an authenticated host. The emulator work also exercises local Linux processes and phone tools. A host-driven test or a scripted model response proves only the steps it actually runs.
 
-**Planned acceptance.** Verify automatic local T3 provisioning and shortcut continuity across reboot, authenticated cloud turns from the phone, a shared terminal, and the complete two-way app test on the integrated image before hardware work.
+**Planned acceptance.** Verify authenticated cloud turns from the phone, a shared terminal, and the complete two-way app test on the integrated image before hardware work.
 
 ## Working with the source
 
