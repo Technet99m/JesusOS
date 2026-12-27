@@ -1,18 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.jesusos.assistant"
-    android:versionCode="10"
-    android:versionName="2.0">
+    android:versionCode="11"
+    android:versionName="2.1">
 
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-
+    <!-- The live reply: a card over other apps, its status bar chip, and speech input. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Look up the label of the one foreground package supplied by Android. -->
     <queries>
         <package android:name="org.jesusos.phoneagent" />
         <package android:name="org.lineageos.aperture" />
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -28,6 +37,14 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/PanelTheme">
+        <activity
+            android:name=".PeerSettingsActivity"
+            android:label="@string/peer_title"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/JosTheme" />
         <!-- Settings for Agents. Listed in Android's Settings and behind the gear in App info. -->
         <activity
             android:name=".AgentSettingsActivity"
@@ -119,6 +136,25 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- Asks an agent about one shared text or file. Shows a preview first. -->
+        <activity
+            android:name=".SendToAgentActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/send_to_agent_label"
+            android:taskAffinity=""
+            android:theme="@style/JosTheme"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/jpeg" />
+                <data android:mimeType="image/png" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".ShareActivity"
             android:excludeFromRecents="true"
@@ -184,6 +220,15 @@
             android:taskAffinity=""
             android:theme="@style/JosTheme"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+        <!-- Runs only while an agent works on something the user asked for. -->
+        <service
+            android:name=".ReplyService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shows an agent's answer to the user's question as it is written" />
+        </service>
         <!-- Screen access still requires a separate opt-in. -->
         <service
             android:name=".JesusVoiceService"

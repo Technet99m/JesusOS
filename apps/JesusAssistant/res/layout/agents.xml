@@ -42,6 +42,10 @@
                 layout="@layout/agents_row" />
 
             <include
+                android:id="@+id/agents_peer"
+                layout="@layout/agents_row" />
+
+            <include
                 android:id="@+id/agents_access"
                 layout="@layout/agents_row" />
 

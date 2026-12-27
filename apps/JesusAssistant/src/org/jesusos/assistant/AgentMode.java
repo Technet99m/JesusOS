@@ -13,9 +13,9 @@ import android.os.UserManager;
 import android.service.voice.VoiceInteractionService;
 
 /**
- * The saved agent mode choice on the disposable userdebug emulator. It is off until the user taps
- * Enable in {@link AgentSetupActivity}. The choice is kept per Android user and survives a reboot.
- * Every other build reports it as unavailable and off.
+ * The saved agent mode choice on supported userdebug products. It is off until the user taps Enable
+ * in {@link AgentSetupActivity}. The choice is kept per Android user and survives a reboot. Every
+ * other build reports it as unavailable and off.
  */
 final class AgentMode {
     /** Sent only to this package, after the choice is saved as off. Has no extras. */
@@ -29,9 +29,11 @@ final class AgentMode {
     /** Whether this is the test image's built-in assistant. Unlike available, ignores the lock. */
     static boolean supported(Context context) {
         return Build.VERSION.SDK_INT >= 37
-                && ("ranchu".equals(Build.HARDWARE) || "goldfish".equals(Build.HARDWARE))
+                && (RuntimeProduct.handset()
+                        || "ranchu".equals(Build.HARDWARE)
+                        || "goldfish".equals(Build.HARDWARE))
                 && (context.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0
-                && LinkedOutbox.available(context);
+                && RuntimeProduct.owner(context);
     }
 
     /** Whether agent mode can be used right now. False while the phone is locked or asleep. */

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- The Agents mark without the icon's safe zone, for the status bar and the card. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <group
+        android:translateX="-27.5"
+        android:translateY="-27">
+        <path
+            android:pathData="M35,38 L51,54 L35,70"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="8" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M60,36 H72 A2,2 0,0 1,74 38 V70 A2,2 0,0 1,72 72 H60 A2,2 0,0 1,58 70 V38 A2,2 0,0 1,60 36 Z" />
+    </group>
+</vector>

@@ -67,8 +67,8 @@ final class Access {
 
     static boolean enabled(Context context) {
         UserManager users = context.getSystemService(UserManager.class);
-        if (!"userdebug".equals(Build.TYPE)
-                || !"lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
+        if (!DevelopmentBuild.supported(
+                        Build.TYPE, Build.PRODUCT, Build.DEVICE, Build.BRAND, builtIn(context))
                 || !users.isSystemUser()
                 || !users.isUserUnlocked()
                 || !context.getSystemService(PowerManager.class).isInteractive()

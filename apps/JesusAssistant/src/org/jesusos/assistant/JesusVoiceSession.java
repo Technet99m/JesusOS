@@ -27,6 +27,8 @@ import java.util.List;
 final class JesusVoiceSession extends VoiceInteractionSession {
     // Android gives up on an app's assist data after two seconds.
     private static final long TIMEOUT_MS = 3_000;
+    // The prompt must not feel slow. Without an answer by then, it can't offer to add a draft.
+    private static final long FIELD_MS = 1_500;
     private static final int CONTEXT = SHOW_WITH_ASSIST | SHOW_WITH_SCREENSHOT;
     // KEY_FOREGROUND_ACTIVITIES, which SDK 35 doesn't have.
     private static final String FOREGROUND = "android.service.voice.FOREGROUND_ACTIVITIES";
@@ -40,6 +42,11 @@ final class JesusVoiceSession extends VoiceInteractionSession {
     private boolean confirmed;
     private ComponentName expected;
     private Bitmap screenshot;
+
+    /** Opens the prompt, once Phone Use answered or took too long. Null once that is settled. */
+    private Runnable asking;
+
+    private Bitmap picture;
 
     JesusVoiceSession(Context context) {
         super(context);
@@ -64,10 +71,9 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         ComponentName visible = onlyActivity(args);
         if (!ScreenCapture.unlocked(getContext())) {
             hide();
-        } else if (!ScreenCapture.optedIn(getContext())) {
-            openChat();
-        } else if ((flags & SHOW_SOURCE_ASSIST_GESTURE) == 0) {
-            openChat();
+        } else if (!ScreenCapture.optedIn(getContext())
+                || (flags & SHOW_SOURCE_ASSIST_GESTURE) == 0) {
+            ask();
         } else if ((flags & CONTEXT) == CONTEXT
                 && settled
                 && eligible(visible)
@@ -188,8 +194,39 @@ final class JesusVoiceSession extends VoiceInteractionSession {
             return;
         }
         ScreenCapture.stage = "ready";
+        String name = expected.getPackageName();
         drop();
-        open(new Intent(getContext(), AskActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        // A connected test host still answers on the separate screen.
+        if (AskOutbox.hostConnected(getContext()) || !LiveReply.available(getContext())) {
+            open(
+                    new Intent(getContext(), AskActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            return;
+        }
+        Bitmap taken = ScreenCapture.take();
+        String label = ScreenCapture.source().replace(" (" + name + ")", "");
+        String[] field = new String[1];
+        Runnable show =
+                () -> {
+                    asking = null;
+                    picture = null;
+                    hide();
+                    LiveReply.get(getContext()).compose(taken, label, name, field[0], false);
+                };
+        asking = show;
+        picture = taken;
+        handler.postDelayed(show, FIELD_MS);
+        // Phone Use looks for an empty text field now, before the prompt takes the focus from it.
+        DraftPermit.remember(
+                getContext(),
+                name,
+                found -> {
+                    // Another gesture, the lock screen or the timeout came first.
+                    if (asking != show) return;
+                    handler.removeCallbacks(show);
+                    field[0] = found;
+                    show.run();
+                });
     }
 
     /** The gesture asked about a screen that could not be read. Says so, then opens the chat. */
@@ -197,7 +234,18 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         if (ScreenCapture.unlocked(getContext()))
             Toast.makeText(getContext(), R.string.agent_capture_unavailable, Toast.LENGTH_SHORT)
                     .show();
-        openChat();
+        ask();
+    }
+
+    /** The prompt without a picture, over the current app. */
+    private void ask() {
+        if (!LiveReply.available(getContext()) || !ScreenCapture.unlocked(getContext())) {
+            openChat();
+            return;
+        }
+        drop();
+        hide();
+        LiveReply.get(getContext()).compose(null, "", "", null, false);
     }
 
     private void openChat() {
@@ -214,6 +262,10 @@ final class JesusVoiceSession extends VoiceInteractionSession {
 
     private void drop() {
         handler.removeCallbacks(timeout);
+        if (asking != null) handler.removeCallbacks(asking);
+        asking = null;
+        if (picture != null) picture.recycle();
+        picture = null;
         waiting = false;
         confirmed = false;
         expected = null;

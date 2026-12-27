@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/send_to_agent_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/jos_surface"
+    android:filterTouchesWhenObscured="true"
+    android:forceDarkAllowed="false"
+    android:importantForAutofill="noExcludeDescendants"
+    android:importantForContentCapture="noExcludeDescendants"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/send_to_agent_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:paddingStart="@dimen/jos_space_4"
+        android:paddingEnd="@dimen/jos_space_1">
+
+        <TextView
+            style="@style/JosText.Title"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:paddingVertical="@dimen/jos_space_2"
+            android:text="@string/send_to_agent_title" />
+
+        <ImageButton
+            android:id="@+id/send_to_agent_close"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/send_to_agent_close"
+            android:src="@drawable/jos_ic_close" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/send_to_agent_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fadeScrollbars="false"
+        android:saveEnabled="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/jos_space_4"
+            android:paddingTop="@dimen/jos_space_1"
+            android:paddingBottom="@dimen/jos_space_4">
+
+            <TextView
+                android:id="@+id/send_to_agent_opening"
+                style="@style/JosChip.Pending"
+                android:accessibilityLiveRegion="polite"
+                android:text="@string/send_to_agent_opening" />
+
+            <LinearLayout
+                android:id="@+id/send_to_agent_shared"
+                style="@style/JosCard"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/send_to_agent_shared_label"
+                    style="@style/JosText.Label"
+                    android:accessibilityHeading="true" />
+
+                <TextView
+                    android:id="@+id/send_to_agent_name"
+                    style="@style/JosText.Prose"
+                    android:layout_marginTop="@dimen/jos_space_1"
+                    android:autoLink="none"
+                    android:saveEnabled="false" />
+
+                <TextView
+                    android:id="@+id/send_to_agent_details"
+                    style="@style/JosText.Note" />
+
+                <ImageView
+                    android:id="@+id/send_to_agent_picture"
+                    style="@style/JosPreview"
+                    android:layout_width="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="@dimen/jos_space_2"
+                    android:clipToOutline="true"
+                    android:contentDescription="@string/send_to_agent_picture"
+                    android:foreground="@drawable/jos_frame"
+                    android:maxHeight="320dp"
+                    android:padding="0dp"
+                    android:saveEnabled="false" />
+
+                <TextView
+                    android:id="@+id/send_to_agent_text"
+                    style="@style/JosText.Prose"
+                    android:layout_marginTop="@dimen/jos_space_1"
+                    android:autoLink="none"
+                    android:saveEnabled="false" />
+
+                <TextView
+                    android:id="@+id/send_to_agent_note"
+                    style="@style/JosText.Note"
+                    android:layout_marginTop="@dimen/jos_space_2" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/send_to_agent_where"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/jos_space_4"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/JosText.Label"
+                    android:accessibilityHeading="true"
+                    android:text="@string/send_to_agent_where" />
+
+                <RadioGroup
+                    android:id="@+id/send_to_agent_targets"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:saveEnabled="false">
+
+                    <RadioButton
+                        android:id="@+id/send_to_agent_phone"
+                        style="@style/JosCheck"
+                        android:checked="true"
+                        android:filterTouchesWhenObscured="true"
+                        android:saveEnabled="false"
+                        android:text="@string/send_to_agent_phone" />
+
+                    <RadioButton
+                        android:id="@+id/send_to_agent_machine"
+                        style="@style/JosCheck"
+                        android:filterTouchesWhenObscured="true"
+                        android:saveEnabled="false" />
+                </RadioGroup>
+
+                <TextView
+                    android:id="@+id/send_to_agent_no_files"
+                    style="@style/JosText.Note"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/send_to_agent_turn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/jos_space_4"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/JosText.Label"
+                    android:accessibilityHeading="true"
+                    android:text="@string/send_to_agent_asked" />
+
+                <TextView
+                    android:id="@+id/send_to_agent_question"
+                    style="@style/JosText.Prose"
+                    android:layout_marginTop="@dimen/jos_space_1"
+                    android:autoLink="none"
+                    android:saveEnabled="false" />
+
+                <TextView
+                    style="@style/JosText.Label"
+                    android:layout_marginTop="@dimen/jos_space_4"
+                    android:accessibilityHeading="true"
+                    android:text="@string/send_to_agent_answer" />
+
+                <!-- Not a live region. A screen reader would start over with every new word. -->
+                <TextView
+                    android:id="@+id/send_to_agent_reply"
+                    style="@style/JosText.Prose"
+                    android:layout_marginTop="@dimen/jos_space_1"
+                    android:autoLink="none"
+                    android:saveEnabled="false"
+                    android:textIsSelectable="true" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Always on screen, so where this goes is next to Send. -->
+    <LinearLayout
+        android:id="@+id/send_to_agent_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/jos_space_4"
+        android:paddingTop="@dimen/jos_space_2"
+        android:paddingBottom="@dimen/jos_space_3"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/send_to_agent_status"
+            style="@style/JosChip"
+            android:layout_marginBottom="@dimen/jos_space_2"
+            android:accessibilityLiveRegion="polite"
+            android:saveEnabled="false"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/send_to_agent_notice"
+            style="@style/JosText.Prose"
+            android:layout_marginBottom="@dimen/jos_space_2"
+            android:accessibilityLiveRegion="polite"
+            android:background="@drawable/jos_card"
+            android:padding="@dimen/jos_space_3"
+            android:saveEnabled="false"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/send_to_agent_destination"
+            style="@style/JosText.Note"
+            android:accessibilityLiveRegion="polite"
+            android:saveEnabled="false"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:id="@+id/send_to_agent_compose"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/jos_space_2"
+            android:addStatesFromChildren="true"
+            android:background="@drawable/jos_field"
+            android:baselineAligned="false"
+            android:gravity="bottom"
+            android:orientation="horizontal"
+            android:padding="@dimen/jos_space_1">
+
+            <EditText
+                android:id="@+id/send_to_agent_request"
+                style="@style/JosField"
+                android:layout_width="0dp"
+                android:layout_marginEnd="@dimen/jos_space_1"
+                android:layout_weight="1"
+                android:background="@null"
+                android:gravity="center_vertical|start"
+                android:hint="@string/send_to_agent_hint"
+                android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
+                android:inputType="textCapSentences|textMultiLine"
+                android:maxLength="4000"
+                android:maxLines="4"
+                android:minLines="1"
+                android:saveEnabled="false" />
+
+            <Button
+                android:id="@+id/send_to_agent_send"
+                style="@style/JosButton.Primary"
+                android:filterTouchesWhenObscured="true"
+                android:text="@string/send_to_agent_send" />
+        </LinearLayout>
+
+        <!-- Stop is on the left, so a second tap on Send can't reach it. -->
+        <LinearLayout
+            android:id="@+id/send_to_agent_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/jos_space_2"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/send_to_agent_stop"
+                style="@style/JosButton.Secondary"
+                android:layout_marginEnd="@dimen/jos_space_2"
+                android:text="@string/send_to_agent_stop" />
+
+            <Button
+                android:id="@+id/send_to_agent_open_chat"
+                style="@style/JosButton.Secondary"
+                android:layout_marginEnd="@dimen/jos_space_2"
+                android:filterTouchesWhenObscured="true"
+                android:text="@string/send_to_agent_open_chat" />
+
+            <Button
+                android:id="@+id/send_to_agent_again"
+                style="@style/JosButton.Primary"
+                android:filterTouchesWhenObscured="true"
+                android:text="@string/send_to_agent_again" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

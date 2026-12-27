@@ -55,6 +55,54 @@ final class Fields {
         return kind(type);
     }
 
+    static boolean visible(String value) {
+        return value.codePoints()
+                .anyMatch(
+                        c ->
+                                !Character.isWhitespace(c)
+                                        && !Character.isSpaceChar(c)
+                                        && Character.getType(c) != Character.FORMAT
+                                        && Character.getType(c) != Character.CONTROL);
+    }
+
+    private static String resource(String name) {
+        int at = name.indexOf(":id/");
+        return at < 0 ? name : name.substring(at + 4);
+    }
+
+    /** A conversation title or addressee, never a generic toolbar action or field label. */
+    static boolean conversation(boolean heading, String viewId, String title) {
+        String name = words(resource(viewId));
+        if (!heading
+                && !name.matches(
+                        "(recipient|contact|conversation|thread|chat|participant|addressee|to)"
+                                + "( display)?( name| title| header| heading| label)?( text)?"))
+            return false;
+        String value = words(title).trim();
+        return visible(value)
+                && !value.matches(
+                        "back|send|mic|microphone|more|message(s)?|reply|draft(s)?|compose|chat(s)?|new"
+                                + " message|conversation|cancel|search|subject|to:?");
+    }
+
+    /**
+     * Only text composition controls. Single-line fields need a message hint or input variation.
+     */
+    static boolean draft(int type, boolean multiline, String... names) {
+        if ((type & CLASS) != TEXT || password(type)) return false;
+        int variation = type & VARIATION;
+        if (variation != 0 && variation != 0x40 && variation != 0x50) return false;
+        StringBuilder labels = new StringBuilder();
+        for (String name : names) labels.append(resource(name)).append(' ');
+        String words = words(labels.toString());
+        if (words.matches("(?s).*\\b(search|subject|query|filter|title|recipient|address)\\b.*"))
+            return false;
+        return multiline
+                || variation == 0x40
+                || variation == 0x50
+                || words.matches("(?s).*\\b(message|reply|compose|comment|body|draft)\\b.*");
+    }
+
     static String kind(int type) {
         switch (type & CLASS) {
             case TEXT:
