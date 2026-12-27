@@ -35,6 +35,10 @@ For `accessory`, check that the label actually changed. For `switch`, verify tha
 
 Run `fixture=delayed` with `phase=delayed`, a fresh seed and a runner timeout of at least 400 seconds. The client waits 330 seconds after recording the source before the first insertion. It also leaves a prepared request unused for 32 seconds. Require `firstDelayMs` of at least 330000, `expired=stale`, `expiredReplay=duplicate`, `short=applied` and the normal success markers. Inspect **Text actions 0** before and **Text actions 2** after, then verify the one saved shorter draft. This exercises a long idle interval and a real Android permit timeout. Streaming and reconnect need a separate integration run.
 
+### Second shortcut over a verified draft
+
+Use `fixture=delayed` for its edit counter and `phase=shortcut` for the normal timing. After the first insertion, require `newGesture=occupied` without a handle and `wrongSource=occupied` with an unrelated one. Only the original handle should give `sameEditor=same`. Require `noAlias=stale` and `noPermit=stale` for the probe ID. A fresh request using the original handle should produce `short=applied`. Verify **Text actions 2** and exactly one stored `Thanks $seed` draft for the original recipient.
+
 ### Second gesture in another conversation
 
 Launch with `fixture=switch` and start `phase=recapture` on the original empty editor within three seconds. The fixture changes the addressee without changing the activity or editable node. The client captures the second empty field with a new handle, then attempts the delayed first answer with the original handle. Require `recaptured=remembered`, `late=stale` and `lateWrite=stale`. A new question using the second handle must report `first=applied`, `short=applied` and `duplicate=stale`.

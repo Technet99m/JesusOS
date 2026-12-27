@@ -6,7 +6,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
-
 import java.util.UUID;
 
 /** Signed test-only client. Only operates on the synthetic Draft Box on the disposable emulator. */
@@ -78,6 +77,7 @@ public final class DraftInsertTests extends Instrumentation {
                 Thread.sleep(5000);
                 check("afterTouch", "applyDraft", id, text, "stale");
             } else if ("replace".equals(phase)
+                    || "shortcut".equals(phase)
                     || "recapture".equals(phase)
                     || "delayed".equals(phase)
                     || "accessory".equals(phase)
@@ -120,6 +120,26 @@ public final class DraftInsertTests extends Instrumentation {
                         UUID.randomUUID().toString(),
                         gesture,
                         "occupied");
+                if ("shortcut".equals(phase)) {
+                    gesture.putString("source", UUID.randomUUID().toString());
+                    check(
+                            "wrongSource",
+                            "rememberDraft",
+                            UUID.randomUUID().toString(),
+                            gesture,
+                            "occupied");
+                    String probe = UUID.randomUUID().toString();
+                    check("sameEditor", "rememberDraft", probe, target, "same");
+                    // A match keeps the original handle. The probe must not mint a second one.
+                    gesture.putString("source", probe);
+                    check(
+                            "noAlias",
+                            "prepareDraft",
+                            UUID.randomUUID().toString(),
+                            gesture,
+                            "stale");
+                    check("noPermit", "applyDraft", probe, text, "stale");
+                }
                 text.putString("text", "Should not be inserted " + seed);
                 check("replay", "applyDraft", id, text, "stale");
                 check("reuse", "prepareDraft", id, target, "duplicate");
