@@ -74,6 +74,8 @@ public final class DraftInsertTests extends Instrumentation {
                 check("ready", "prepareDraft", id, target, "ready");
                 check("wrong", "applyDraft", UUID.randomUUID().toString(), text, "stale");
                 check("first", "applyDraft", id, text, "applied");
+                // A new gesture comes after the Stop overlay has left the window list.
+                Thread.sleep(600);
                 Bundle gesture = new Bundle();
                 gesture.putString("package", "org.jesusos.draftbox");
                 check(
