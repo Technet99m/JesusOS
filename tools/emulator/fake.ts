@@ -114,6 +114,18 @@ if (binary === "adb" && args[0] === "keygen") {
   } else if (cmd.startsWith("getprop sys.boot_completed")) {
     const step = existsSync("reboot") && mode !== "stale" ? "1" : "0";
     console.log(`1\n01234567-89ab-cdef-0123-4567890123${cold.at(-1)}${step}`);
+  } else if (cmd === "am force-stop --user 0 org.lineageos.setupwizard") {
+    assert.ok(lineage && !existsSync("reboot"));
+    writeFileSync("setup-stopped", "");
+  } else if (cmd === "pidof org.lineageos.setupwizard || true") {
+    assert.ok(existsSync("setup-stopped"));
+    if (
+      mode === "busy-wizard" ||
+      (mode === "pass" && !existsSync("setup-exited"))
+    ) {
+      console.log("1234");
+      writeFileSync("setup-exited", "");
+    }
   } else if (cmd === "pm disable-user --user 0 org.lineageos.setupwizard") {
     console.log("Package org.lineageos.setupwizard new state: disabled-user");
   } else if (cmd === "pm list packages -d --user 0 org.lineageos.setupwizard") {

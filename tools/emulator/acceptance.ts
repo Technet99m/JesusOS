@@ -99,6 +99,7 @@ const extras = [
   "assistRole",
   "phoneUse",
   "manager",
+  "selectionMenu",
   "wireguard",
 ];
 

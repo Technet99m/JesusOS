@@ -40,8 +40,8 @@ then runs these phases in order on the same guest.
    wrongly typed, link-only or other action's extra, then discards, leaves and
    confirms. Every call must return exactly one `RESULT_CANCELED` without data,
    and the first four threads must stay unchanged. A pass reports
-   `passed=resolve,reject,discard,leave,confirm,result,isolated`. The system's
-   own selection menu needs a separate device check.
+   `passed=resolve,reject,discard,leave,confirm,result,isolated`. The [editor test](../SelectionMenuTests/)
+   checks the system selection menu separately.
 
 The test keeps the boot count and synthetic clock result in its own private
 preferences until the first two phases succeed. It reports fixed phase, case and failure

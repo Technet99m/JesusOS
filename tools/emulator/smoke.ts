@@ -41,6 +41,7 @@ function config() {
       panel: { type: "string" },
       power: { type: "boolean", default: false },
       linked: { type: "string" },
+      "selection-menu": { type: "string" },
       "wg-manager": { type: "string" },
       wireguard: { type: "string" },
       "debug-settings": { type: "string" },
@@ -107,6 +108,20 @@ function config() {
     for (const name of ["peers", "probe", "ProbeApp.apk", "ProfileTests.apk"])
       if (!existsSync(join(v.wireguard, name)))
         throw Error("Incomplete WireGuard fixture directory");
+  const selectionMenu =
+    v["selection-menu"] && realpathSync(v["selection-menu"]);
+  if (
+    v["selection-menu"] !== undefined &&
+    (!selectionMenu ||
+      image.kind !== "lineage" ||
+      !v.provision ||
+      !v.checksums ||
+      v.wireguard ||
+      !existsSync(join(selectionMenu, "SelectionMenuTests.apk")))
+  )
+    throw Error(
+      "Use --selection-menu DIR on checksummed, provisioned Lineage without --wireguard",
+    );
   const debugSettings =
     v["debug-settings"] && realpathSync(v["debug-settings"]);
   if (
@@ -161,6 +176,7 @@ function config() {
     manager,
     linked,
     assistRole: v["assist-role"],
+    selectionMenu,
     debugSettings,
     wireguard: v.wireguard && realpathSync(v.wireguard),
     adb,
@@ -534,6 +550,15 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     const pid = await shell("pidof system_server");
     let persistAfter = 0;
     if (c.provision) {
+      // The wizard may still be advancing between steps at boot_completed.
+      // Disabling its NEXT handler mid-transition can crash the active step.
+      await shell("am force-stop --user 0 org.lineageos.setupwizard");
+      const exitDeadline = performance.now() + 5000;
+      while (await shell("pidof org.lineageos.setupwizard || true", 2000)) {
+        if (performance.now() >= exitDeadline)
+          throw Error("Setup Wizard is still running");
+        await Bun.sleep(250);
+      }
       await shell("settings put global device_provisioned 1");
       await shell("settings put secure user_setup_complete 1");
       // Android only permits the shell to disable whole non-test packages.
@@ -619,6 +644,12 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     await crashCheck();
     const rebootedPid = await shell("pidof system_server");
     if (panel) {
+      // On Lineage the test-key warning can interrupt the first popup just
+      // after unlock. Let it expire normally, without dismissing any alert.
+      if (c.image.kind === "lineage") {
+        await Bun.sleep(8000);
+        await crashCheck();
+      }
       const { testPanel } = await import("./panel");
       await testPanel(
         panel,
@@ -643,6 +674,10 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     if (cold === c.boots && c.linked) {
       const { testLinked } = await import("./linked");
       await testLinked(c.linked, command, record);
+    }
+    if (cold === c.boots && c.selectionMenu) {
+      const { testSelectionMenu } = await import("./selection-menu");
+      await testSelectionMenu(c.selectionMenu, command, record);
     }
     if (cold === c.boots && c.manager) {
       const { testManager } = await import("./manager");
@@ -670,6 +705,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         c.fixtures ||
         c.phoneUse ||
         c.linked ||
+        c.selectionMenu ||
         c.manager ||
         c.wireguard)
     ) {
