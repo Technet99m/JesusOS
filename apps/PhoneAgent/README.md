@@ -93,10 +93,11 @@ Only the first four modes use the lab APK. Its shell-only provider transports ob
 
 ## Inserting an answer from the card
 
-The signed assistant can request one text replacement after the user taps **Insert**. The card must leave the screen first. Phone Use displays a Stop bar and requires one writable text field in the same unlocked foreground app. A second tap for a shorter reply creates a fresh request. Insert replaces the entire field. It never clicks a button, presses Enter or sends a message.
+The signed assistant can request one text replacement after the user taps **Insert**. The card must leave the screen first. Focus an empty message field before opening the assistant. Phone Use shows a Stop bar while inserting. A second tap for a shorter reply creates a fresh request. It may replace only an unchanged draft written during this conversation. It never clicks a button, presses Enter or sends a message.
 
-- `prepareDraft` takes a new UUID and the foreground package. It records the window, screen revision and field for up to 30 seconds. Reusing a claimed ID fails, including after restart.
-- `applyDraft` takes that ID and the displayed text. A fresh Android window capture must succeed and the original field and revision must still match. Phone Use issues at most one accessibility text replacement, then reads the field again. Only exact readback produces `applied`. An `unverified` result may have changed the field. Check the app before trying again.
+- Before the prompt covers the app, `rememberDraft` checks the unlocked window, the surrounding content and the focused field. It refuses existing text, search boxes, subject fields and forms with more than one editable node. Only an opaque handle goes to the assistant. The matching fingerprint stays in memory for 15 minutes and is lost on process death or lock. It grants no action.
+- `prepareDraft` takes a new UUID, the source handle and the foreground package. The original screen context and field must match. It binds the current window, screen revision and field for up to 30 seconds. Reusing a claimed ID fails, including after restart.
+- `applyDraft` takes that ID and the displayed text. A fresh Android window capture must succeed and the original field and revision must still match. Phone Use issues at most one accessibility text replacement, then reads the field again. Only exact readback produces `applied` and updates the fingerprint for the next turn. An `unverified` result may have changed the field. Check the app before trying again.
 - `cancelDraft`, touch, a key press, display changes, locking or revoking access prevent pending edits. A completed edit is not undone.
 - The existing app exclusions, locked and protected window checks apply. The provider accepts calls only from the signed, built-in assistant. It returns a state without the field, window image or answer. The general chat task still requires the assistant in front.
 

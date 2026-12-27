@@ -5,6 +5,7 @@ import android.app.Instrumentation;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 
 import java.util.UUID;
 
@@ -39,16 +40,48 @@ public final class DraftInsertTests extends Instrumentation {
             Bundle text = new Bundle();
             text.putString("text", "This is my first reply " + seed);
             check("noGrant", "applyDraft", id, text, "stale");
-            check("ready", "prepareDraft", id, target, "ready");
-            if ("takeover".equals(phase)) {
+            String source = UUID.randomUUID().toString();
+            String expected = "remembered";
+            if ("protected".equals(phase) || "ambiguous".equals(phase) || "occupied".equals(phase))
+                expected = phase;
+            if ("search".equals(phase) || "unfocused".equals(phase)) expected = "ambiguous";
+            long start = SystemClock.elapsedRealtime();
+            check("source", "rememberDraft", source, target, expected);
+            report.putLong("snapshotMs", SystemClock.elapsedRealtime() - start);
+            target.putString("source", UUID.randomUUID().toString());
+            check("forged", "prepareDraft", id, target, "stale");
+            target.putString("source", source);
+            if (!"remembered".equals(expected)) {
+                check("refused", "prepareDraft", id, target, "stale");
+                check("afterRefusal", "applyDraft", id, text, "stale");
+            } else if ("switch".equals(phase) || "stale".equals(phase) || "edited".equals(phase)) {
+                if ("edited".equals(phase)) {
+                    check("ready", "prepareDraft", id, target, "ready");
+                    check("first", "applyDraft", id, text, "applied");
+                    id = UUID.randomUUID().toString();
+                }
+                Thread.sleep(6000);
+                check("changed", "prepareDraft", id, target, "stale");
+                check("afterChange", "applyDraft", id, text, "stale");
+            } else if ("takeover".equals(phase)) {
+                check("ready", "prepareDraft", id, target, "ready");
                 Bundle waiting = new Bundle();
                 waiting.putString("phase", "takeover");
                 sendStatus(1, waiting);
                 Thread.sleep(5000);
                 check("afterTouch", "applyDraft", id, text, "stale");
             } else if ("replace".equals(phase)) {
+                check("ready", "prepareDraft", id, target, "ready");
                 check("wrong", "applyDraft", UUID.randomUUID().toString(), text, "stale");
                 check("first", "applyDraft", id, text, "applied");
+                Bundle gesture = new Bundle();
+                gesture.putString("package", "org.jesusos.draftbox");
+                check(
+                        "newGesture",
+                        "rememberDraft",
+                        UUID.randomUUID().toString(),
+                        gesture,
+                        "occupied");
                 text.putString("text", "Should not be inserted " + seed);
                 check("replay", "applyDraft", id, text, "stale");
                 check("reuse", "prepareDraft", id, target, "duplicate");

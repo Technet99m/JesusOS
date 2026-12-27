@@ -26,7 +26,10 @@ public final class MainActivity extends Activity {
                     view ->
                             startActivity(
                                     new Intent(this, ComposeActivity.class)
-                                            .putExtra(ComposeActivity.RECIPIENT, recipient.id)));
+                                            .putExtra(ComposeActivity.RECIPIENT, recipient.id)
+                                            .putExtra(
+                                                    "fixture",
+                                                    getIntent().getStringExtra("fixture"))));
             list.addView(row);
         }
     }

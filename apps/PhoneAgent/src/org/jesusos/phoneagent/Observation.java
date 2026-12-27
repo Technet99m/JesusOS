@@ -132,7 +132,7 @@ final class Observation {
     private final MessageDigest digest;
     private final JSONArray list = new JSONArray();
     private final long deadline = SystemClock.elapsedRealtime() + READ_MS;
-    private int visited;
+    private int visited, editableCount;
     private int textLeft = MAX_TEXT;
     // Chat apps only. Separate from labels, so any text that can be entered can be read back.
     private int editableLeft = MAX_TEXT;
@@ -418,6 +418,7 @@ final class Observation {
             throw new Blocked("permission", "Review file access on the phone.");
         require(!isSensitive(node), "The screen has a password or other private field");
 
+        if (node.isEditable()) editableCount++;
         Rect box = position(node);
         boolean shows = node.isVisibleToUser() && box.intersect(clip);
         if (shows) {
@@ -657,18 +658,77 @@ final class Observation {
 
     /** A single visible, writable plain text field. Ambiguous forms need the user. */
     int draftField() {
-        if (truncated) return -1;
+        if (truncated || editableCount != 1) return -1;
         int found = -1;
         for (int i = 0; i < nodes.size(); i++) {
             AccessibilityNodeInfo node = nodes.get(i);
             if (!node.isEditable()) continue;
             if (found != -1
                     || hiddenCenter(node)
-                    || !"text".equals(Fields.kind(node.getInputType()))
+                    || !node.isFocused()
+                    || !Fields.draft(
+                            node.getInputType(),
+                            node.isMultiLine(),
+                            hint(node),
+                            text(node.getViewIdResourceName()),
+                            text(node.getContentDescription()),
+                            labelledBy(node))
                     || actionId(node, "type") == 0) return -1;
             found = i;
         }
         return found;
+    }
+
+    /**
+     * Bind the original conversation without retaining a screenshot, text or node between turns.
+     * Keyboard insets, focus transitions and caret positions may change under the reply card.
+     */
+    byte[] draftIdentity() {
+        return draftIdentity(null);
+    }
+
+    byte[] draftIdentity(String replacement) {
+        int index = draftField();
+        if (index < 0) return null;
+        try {
+            MessageDigest identity = MessageDigest.getInstance("SHA-256");
+            update(
+                    identity,
+                    packageName,
+                    Integer.toString(windowId),
+                    Integer.toString(taskId),
+                    screen.optString("title"),
+                    Integer.toString(nodes.get(index).hashCode()));
+            boolean context = false;
+            for (AccessibilityNodeInfo node : nodes) {
+                String value =
+                        node.isEditable() && replacement != null ? replacement : content(node);
+                String label = text(node.getContentDescription());
+                if (!node.isEditable() && (!value.isBlank() || !label.isBlank())) context = true;
+                update(
+                        identity,
+                        text(node.getViewIdResourceName()),
+                        text(node.getClassName()),
+                        value,
+                        label,
+                        hint(node));
+            }
+            return context ? identity.digest() : null;
+        } catch (NoSuchAlgorithmException unavailable) {
+            return null;
+        }
+    }
+
+    /** Last local check before dispatch. Never redirect a pending edit to a replacement node. */
+    boolean draftStillFocused() {
+        int index = draftField();
+        if (index < 0 || !focused()) return false;
+        AccessibilityNodeInfo field = nodes.get(index);
+        return field.refresh()
+                && field.isVisibleToUser()
+                && field.isFocused()
+                && !isSensitive(field)
+                && print(field).equals(prints.get(index));
     }
 
     boolean sameDraftField(Observation before) {
@@ -1003,6 +1063,10 @@ final class Observation {
     }
 
     private void add(String... values) {
+        update(digest, values);
+    }
+
+    private static void update(MessageDigest digest, String... values) {
         for (String value : values) {
             byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
             digest.update(ByteBuffer.allocate(4).putInt(bytes.length).array());

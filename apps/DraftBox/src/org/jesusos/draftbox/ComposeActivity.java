@@ -2,6 +2,8 @@ package org.jesusos.draftbox;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -33,10 +35,40 @@ public final class ComposeActivity extends Activity {
                                 ? R.string.reyes
                                 : recipient == Recipient.MAYA_REED ? R.string.reed : R.string.pike);
         message = findViewById(R.id.message);
+        String fixture = getIntent().getStringExtra("fixture");
+        if ("search".equals(fixture)) {
+            message.setHint("Search");
+        } else if ("protected".equals(fixture)) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        } else if ("ambiguous".equals(fixture)) {
+            EditText other = new EditText(this);
+            other.setHint("Private note");
+            ((ViewGroup) message.getParent()).addView(other);
+        }
         if (state != null) return; // Android restores the text after a rotation.
         try {
             message.setText(drafts.read(recipient));
             message.setSelection(message.length());
+            if ("occupied".equals(fixture) && message.length() == 0)
+                message.setText("My own draft");
+            if ("switch".equals(fixture) || "stale".equals(fixture) || "edited".equals(fixture)) {
+                // A change in the same window, without a touch or a new accessibility node.
+                message.postDelayed(
+                        () -> {
+                            if (!hasWindowFocus()) return;
+                            if ("switch".equals(fixture)) {
+                                recipient =
+                                        recipient == Recipient.MAYA_REYES
+                                                ? Recipient.MAYA_REED
+                                                : Recipient.MAYA_REYES;
+                                this.<TextView>findViewById(R.id.to)
+                                        .setText(getString(R.string.to, recipient.label));
+                            } else if ("edited".equals(fixture) || message.length() == 0) {
+                                message.setText("Restored locally");
+                            }
+                        },
+                        6000);
+            }
         } catch (IOException e) {
             // Leave without saving, so the unreadable draft isn't replaced by an empty one.
             message = null;

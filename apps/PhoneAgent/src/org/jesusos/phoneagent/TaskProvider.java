@@ -68,6 +68,7 @@ public final class TaskProvider extends ContentProvider {
         switch (method) {
             case "shown":
                 return extras == null ? known(onMain(() -> AgentService.shown(id))) : "invalid";
+            case "rememberDraft":
             case "prepareDraft":
             case "applyDraft":
             case "cancelDraft":

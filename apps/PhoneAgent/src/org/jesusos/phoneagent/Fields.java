@@ -55,6 +55,22 @@ final class Fields {
         return kind(type);
     }
 
+    /**
+     * Only text composition controls. Single-line fields need a message hint or input variation.
+     */
+    static boolean draft(int type, boolean multiline, String... names) {
+        if ((type & CLASS) != TEXT || password(type)) return false;
+        int variation = type & VARIATION;
+        if (variation != 0 && variation != 0x40 && variation != 0x50) return false;
+        String words = words(String.join(" ", names));
+        if (words.matches("(?s).*\\b(search|subject|query|filter|title|recipient|address)\\b.*"))
+            return false;
+        return multiline
+                || variation == 0x40
+                || variation == 0x50
+                || words.matches("(?s).*\\b(message|reply|compose|comment|body|draft)\\b.*");
+    }
+
     static String kind(int type) {
         switch (type & CLASS) {
             case TEXT:

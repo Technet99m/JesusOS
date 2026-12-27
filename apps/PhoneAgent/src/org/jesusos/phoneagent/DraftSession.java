@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
+import java.util.Arrays;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -21,7 +22,10 @@ import java.util.function.Consumer;
 final class DraftSession {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final long LIFETIME = 30_000;
+
     final String app;
+    private final String source;
+    private final boolean remembering;
     private final String id;
     private final AgentService service;
     private final long deadline;
@@ -30,9 +34,16 @@ final class DraftSession {
     private boolean dispatched;
 
     private DraftSession(
-            AgentService service, String id, String app, CompletableFuture<String> reply) {
+            AgentService service,
+            String id,
+            String app,
+            String source,
+            boolean remembering,
+            CompletableFuture<String> reply) {
         this.service = service;
         this.id = id;
+        this.source = source;
+        this.remembering = remembering;
         this.app = app;
         this.reply = reply;
         deadline = SystemClock.elapsedRealtime() + LIFETIME;
@@ -40,12 +51,16 @@ final class DraftSession {
 
     static String call(String method, String id, Bundle extras) {
         boolean cancel = "cancelDraft".equals(method);
-        boolean prepare = "prepareDraft".equals(method);
+        boolean remember = "rememberDraft".equals(method);
+        boolean prepare = "prepareDraft".equals(method) || remember;
         String key = prepare ? "package" : "text";
+        String source = prepare && !remember && extras != null ? extras.getString("source") : null;
+        if (prepare && !remember && source == null) return "invalid";
         if (cancel
                 ? extras != null
-                : extras == null || extras.size() != 1 || extras.getString(key) == null)
-            return "invalid";
+                : extras == null
+                        || extras.size() != (source == null ? 1 : 2)
+                        || extras.getString(key) == null) return "invalid";
         String value = cancel ? null : extras.getString(key);
         if (!cancel
                 && (value.isBlank()
@@ -61,7 +76,7 @@ final class DraftSession {
                         return;
                     }
                     try {
-                        handle(service, id, prepare, cancel, value, result);
+                        handle(service, id, method, value, source, result);
                     } catch (RuntimeException unavailable) {
                         if (service.draft != null && id.equals(service.draft.id))
                             service.draft.end("unavailable");
@@ -88,26 +103,37 @@ final class DraftSession {
     private static void handle(
             AgentService service,
             String id,
-            boolean prepare,
-            boolean cancel,
+            String method,
             String value,
+            String source,
             CompletableFuture<String> result) {
         DraftSession current = service.draft;
         SharedPreferences claims = service.getSharedPreferences("tasks", 0);
-        if (cancel) {
+        if ("cancelDraft".equals(method)) {
             if (current != null && id.equals(current.id)) current.end("stopped");
             // Cancellation can arrive before prepare on the Binder pool.
             if (!claims.contains(id)) claims.edit().putBoolean(id, true).apply();
             result.complete("stopped");
-        } else if (prepare) {
+        } else if ("rememberDraft".equals(method)) {
+            if (current != null || AgentService.running()) result.complete("busy");
+            else if (!permitted(service, value)) result.complete("disabled");
+            else {
+                DraftSession session = new DraftSession(service, id, value, null, true, result);
+                service.draft = session;
+                session.read(session::remember);
+            }
+        } else if ("prepareDraft".equals(method)) {
             if (claims.contains(id)) result.complete("duplicate");
+            else if (!service.draftSources.valid(source, SystemClock.elapsedRealtime()))
+                result.complete("stale");
             else if (current != null || AgentService.running()) result.complete("busy");
             else if (!permitted(service, value)) result.complete("disabled");
             else if (!claims.edit().putBoolean(id, true).commit() || result.isDone())
                 result.complete("unavailable");
             else {
-                DraftSession session = new DraftSession(service, id, value, result);
-                service.showDraft(session, session::prepare);
+                DraftSession session = new DraftSession(service, id, value, source, false, result);
+                // Let the card and its keyboard disappear before checking the original field.
+                service.showDraft(session, () -> MAIN.postDelayed(session::prepare, 300));
                 MAIN.postDelayed(() -> session.end("stale"), LIFETIME);
             }
         } else if (current == null
@@ -127,12 +153,32 @@ final class DraftSession {
                 && AppCatalog.launch(service, app) != null;
     }
 
+    boolean boundToWindow() {
+        return remembering || bound != null;
+    }
+
+    private void remember(Observation screen) {
+        byte[] identity = screen.draftIdentity();
+        if (identity == null) end("ambiguous");
+        else if (!screen.draftMatches("")) end("occupied");
+        else {
+            service.draftSources.add(id, identity, SystemClock.elapsedRealtime());
+            MAIN.postDelayed(
+                    () -> service.draftSources.expire(SystemClock.elapsedRealtime()),
+                    DraftSources.LIFETIME);
+            end("remembered");
+        }
+    }
+
     private boolean live() {
         if (service.draft != this) return false;
         try {
             if (!reply.isDone()
                     && SystemClock.elapsedRealtime() < deadline
-                    && service.showingDraft()
+                    && (remembering
+                            || (service.showingDraft()
+                                    && service.draftSources.valid(
+                                            source, SystemClock.elapsedRealtime())))
                     && !AgentService.running()
                     && permitted(service, app)) return true;
         } catch (RuntimeException unavailable) {
@@ -175,8 +221,9 @@ final class DraftSession {
     private void prepare() {
         read(
                 screen -> {
-                    if (screen.draftField() < 0) {
-                        end("ambiguous");
+                    if (!service.draftSources.matches(
+                            source, screen.draftIdentity(), SystemClock.elapsedRealtime())) {
+                        end("stale");
                         return;
                     }
                     bound = screen;
@@ -203,7 +250,7 @@ final class DraftSession {
     private void commit(Observation now, String text, BooleanSupplier action) {
         if (!live()) return;
         try {
-            if (action == null || !now.focused()) {
+            if (action == null || !now.draftStillFocused()) {
                 end("stale");
                 return;
             }
@@ -219,12 +266,23 @@ final class DraftSession {
     }
 
     private void verify(Observation before, Observation after, String text) {
-        end(after.sameDraftField(before) && after.draftMatches(text) ? "applied" : "unverified");
+        byte[] identity = after.draftIdentity();
+        if (identity == null
+                || !after.sameDraftField(before)
+                || !after.draftMatches(text)
+                || !Arrays.equals(before.draftIdentity(text), identity)) {
+            end("unverified");
+            return;
+        }
+        service.draftSources.advance(source, identity);
+        end("applied");
     }
 
     void end(String state) {
         if (service.draft != this) return;
-        service.closeDraft(this);
+        if (remembering) service.draft = null;
+        else service.closeDraft(this);
+        if (dispatched && !"applied".equals(state)) service.draftSources.clear();
         bound = null;
         reply.complete(dispatched && !"applied".equals(state) ? "unverified" : state);
     }

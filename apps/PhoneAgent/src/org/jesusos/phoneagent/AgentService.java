@@ -113,6 +113,7 @@ public final class AgentService extends AccessibilityService {
     private final ExecutorService reader = Executors.newSingleThreadExecutor();
     private Run active;
     DraftSession draft;
+    final DraftSources draftSources = new DraftSources();
 
     void readDraft(Runnable work) {
         reader.execute(work);
@@ -239,6 +240,7 @@ public final class AgentService extends AccessibilityService {
     }
 
     private void begin(MainActivity owner, String task, String id, boolean interactive) {
+        draftSources.clear();
         cancelDraft();
         dismiss();
         Run run = new Run(owner, task, id, interactive);
@@ -268,7 +270,10 @@ public final class AgentService extends AccessibilityService {
     }
 
     static void stop() {
-        if (connected()) service.cancelDraft();
+        if (connected()) {
+            service.draftSources.clear();
+            service.cancelDraft();
+        }
         if (running()) service.active.end("stopped", "Stopped. You have control.");
     }
 
@@ -325,7 +330,7 @@ public final class AgentService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         Run run = active;
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
-        if (draft != null && !focused(draft.app)) cancelDraft();
+        if (draft != null && draft.boundToWindow() && !focused(draft.app)) cancelDraft();
         if (run == null) {
             if (returnFrom != null && !focused(returnFrom)) dismiss();
             return;

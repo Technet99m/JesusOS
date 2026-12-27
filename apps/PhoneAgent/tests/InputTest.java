@@ -9,6 +9,15 @@ public final class InputTest {
         check(Fields.input("Hello 👩‍🚀\nПривіт\t世界"));
         check(Fields.input("") && Fields.input("  two  spaces  "));
         check(!Fields.input("test\u202Ehidden") && !Fields.input("\uD800"));
+        check(Fields.draft(1, true, "Write here"));
+        check(Fields.draft(1, false, "messageBody"));
+        check(Fields.draft(0x41, false, ""));
+        check(!Fields.draft(0x81, true, "Message"));
+        check(!Fields.draft(1, true, "searchMessage"));
+        check(!Fields.draft(1, false, "subject", "Draft"));
+        check(!Fields.draft(0x31, true, "Mail subject"));
+        check(!Fields.draft(1, false, "Unknown"));
+        check(!Fields.draft(3, true, "Phone"));
         String value = "a😀b";
         check(Fields.range(value, 1, 3) && Fields.range(value, 4, 4));
         check(!Fields.range(value, 2, 3) && !Fields.range(value, 1, 2));
