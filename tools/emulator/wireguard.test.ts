@@ -305,7 +305,36 @@ test("silent default peer times out on both families while split traffic continu
 
 const users = { user: 10, ownerUid: 10156, otherUid: 1010156 };
 
-async function multiUserTrial(fault = "", identities = users) {
+function bothDenied(result: string) {
+  return result
+    .replace(/b([46])=OK/g, "b$1=DOWN")
+    .replace(": b_no_route=0", ": b_no_route=6")
+    .replace(": dns_b_no_route=0", ": dns_b_no_route=2");
+}
+
+test("require all route rejections with both grants revoked", () => {
+  const denied = bothDenied(response(true, true));
+  const read = (output: string) => probeResult(output, uid, "both", true);
+  expect(read(denied).result).toBe("PASS");
+  expect(() => probeResult(denied, uid, "both", false)).toThrow();
+  for (const prefix of ["", "dns_"])
+    for (const peer of ["a", "b"]) {
+      for (const suffix of ["4", "6", "_no_route", "_timeout"]) {
+        const field = "INSTRUMENTATION_RESULT: " + prefix + peer + suffix + "=";
+        const missing = denied
+          .split("\r\n")
+          .filter((line) => !line.startsWith(field))
+          .join("\r\n");
+        expect(() => read(missing)).toThrow("Unexpected probe result");
+      }
+    }
+});
+
+async function multiUserTrial(
+  fault = "",
+  identities = users,
+  calls: string[] = [],
+) {
   const phases: string[] = [];
   const totals = { a: 0, b: 0 };
   let swapped = false;
@@ -351,10 +380,8 @@ async function multiUserTrial(fault = "", identities = users) {
       if (revoked) {
         if (fault === "grantLeak") totals[allowed]++;
         if (fault === "oneAllowed") return result;
-        const blocked = result
-          .replace(/b([46])=OK/g, "b$1=DOWN")
-          .replace(": b_no_route=0", ": b_no_route=6")
-          .replace(": dns_b_no_route=0", ": dns_b_no_route=2");
+        calls.push("probe " + user);
+        const blocked = bothDenied(result);
         if (fault === "revokedTimeout" && secondary)
           return blocked.replace(": a_timeout=0", ": a_timeout=1");
         if (fault === "revokedDns")
@@ -368,6 +395,13 @@ async function multiUserTrial(fault = "", identities = users) {
       );
     },
     async (op) => {
+      if (revoked || op === "users-revoke 10") calls.push(op);
+      if (
+        fault === "afterProbe" &&
+        op === "users-denied 10" &&
+        instrumented === 4
+      )
+        throw Error("Lost final denial check");
       if (op === "users-revoke 10") {
         expect(instrumented).toBe(2);
         expect(revoked || swapped).toBe(false);
@@ -465,6 +499,26 @@ async function multiUserTrial(fault = "", identities = users) {
   );
   return phases;
 }
+
+test("verify denial around each app and withhold grants on a lost final check", async () => {
+  const timeline = [
+    "users-revoke 10",
+    "users-denied 10",
+    "probe 0",
+    "users-denied 10",
+    "users-denied 10",
+    "probe 10",
+    "users-denied 10",
+  ];
+  const success: string[] = [];
+  await multiUserTrial("", users, success);
+  expect(success).toEqual([...timeline, "users-grant 10"]);
+  const interrupted: string[] = [];
+  await expect(
+    multiUserTrial("afterProbe", users, interrupted),
+  ).rejects.toThrow("Lost final denial check");
+  expect(interrupted).toEqual(timeline);
+});
 
 test("both ordinary UIDs change access while the same interfaces stay live", async () => {
   expect(await multiUserTrial()).toEqual([
