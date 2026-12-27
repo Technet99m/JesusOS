@@ -60,12 +60,17 @@ public final class PanelTests extends Instrumentation {
     private static final long EXPIRY_MARGIN_MS = 25_000;
 
     private static final long SETTLE_MS = 1_000;
+    /** Longest that an absence check waits for its missing root or anchor to be reported. */
+    private static final long ANCHOR_WAIT_MS = 2_000;
 
     private UiAutomation ui;
     private KeyguardManager keyguard;
     private String phase;
     private String stage = "setup";
     private long deadline;
+    /** The window in which await() or shows() last matched a node. */
+    private int matchedWindow = -1;
+
     private int autoRotate;
     private int userRotation;
     private boolean turned;
@@ -738,7 +743,10 @@ public final class PanelTests extends Instrumentation {
         if (!ours(root)) return false;
         for (AccessibilityNodeInfo node :
                 root.findAccessibilityNodeInfosByViewId(APP + ":id/" + id)) {
-            if (ours(node) && value(node).equals(expected)) return true;
+            if (ours(node) && value(node).equals(expected)) {
+                matchedWindow = root.getWindowId();
+                return true;
+            }
         }
         return false;
     }
@@ -1165,13 +1173,28 @@ public final class PanelTests extends Instrumentation {
         absent(id, "draft");
     }
 
+    /**
+     * Wait only for a missing root or anchor in the last matched window. Reject an observed
+     * forbidden node even if the anchor is temporarily missing during a redraw.
+     */
     private void absent(String id, String anchor) {
-        AccessibilityNodeInfo root = root();
-        require(
-                ours(root)
-                        && !root.findAccessibilityNodeInfosByViewId(APP + ":id/" + anchor)
-                                .isEmpty());
-        require(root.findAccessibilityNodeInfosByViewId(APP + ":id/" + id).isEmpty());
+        long until = Math.min(deadline, SystemClock.elapsedRealtime() + ANCHOR_WAIT_MS);
+        require(matchedWindow >= 0);
+        do {
+            AccessibilityNodeInfo root = root();
+            if (root != null) {
+                require(ours(root));
+                require(root.getWindowId() == matchedWindow);
+                require(root.findAccessibilityNodeInfosByViewId(APP + ":id/" + id).isEmpty());
+                if (!root.findAccessibilityNodeInfosByViewId(APP + ":id/" + anchor).isEmpty()) {
+                    // Check again now that the window is reporting its nodes.
+                    require(root.findAccessibilityNodeInfosByViewId(APP + ":id/" + id).isEmpty());
+                    return;
+                }
+            }
+            SystemClock.sleep(100);
+        } while (SystemClock.elapsedRealtime() < until);
+        throw new AssertionError();
     }
 
     private AccessibilityNodeInfo await(String id, String expected) {
@@ -1186,7 +1209,10 @@ public final class PanelTests extends Instrumentation {
                 for (AccessibilityNodeInfo node : nodes) {
                     if (!ours(node) || (expected != null && !value(node).equals(expected)))
                         continue;
-                    if (node.isVisibleToUser()) return node;
+                    if (node.isVisibleToUser()) {
+                        matchedWindow = root.getWindowId();
+                        return node;
+                    }
                     node.performAction(
                             AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN
                                     .getId());
