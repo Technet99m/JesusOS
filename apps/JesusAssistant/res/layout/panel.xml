@@ -81,6 +81,38 @@
                 android:textColor="@color/ink"
                 android:textSize="16sp" />
 
+            <TextView
+                android:id="@+id/quoted_context"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:autoLink="none"
+                android:background="@drawable/field"
+                android:clickable="false"
+                android:lineSpacingExtra="3dp"
+                android:linksClickable="false"
+                android:longClickable="false"
+                android:padding="12dp"
+                android:saveEnabled="false"
+                android:textColor="@color/secondary"
+                android:textIsSelectable="false"
+                android:textSize="15sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/quote_shortened"
+                style="@style/Note"
+                android:saveEnabled="false"
+                android:text="@string/quote_shortened"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/quote_links"
+                style="@style/Note"
+                android:saveEnabled="false"
+                android:text="@string/quote_links"
+                android:visibility="gone" />
+
             <EditText
                 android:id="@+id/draft"
                 android:layout_width="match_parent"

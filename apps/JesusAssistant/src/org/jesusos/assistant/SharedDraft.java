@@ -7,8 +7,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Untrusted shared text reduced to one bounded, quoted draft. Quoting every line means the draft
- * can never equal a command or imitate the source line.
+ * Untrusted shared text reduced to one bounded, immutable quote. It is context for an instruction
+ * and never an instruction itself. Quoting every preview line means it can't imitate the source.
  */
 final class SharedDraft {
     static final int MAX_INPUT = 16_384;
@@ -21,19 +21,31 @@ final class SharedDraft {
     static final String REMOVED = "[link removed]";
     private static final Pattern LINK =
             Pattern.compile("[a-z][a-z0-9+.-]{0,30}://[^\\s\"<>“”]*", Pattern.CASE_INSENSITIVE);
+    // What shortening can leave of a safe link at the end of an excerpt.
+    private static final Pattern CUT_LINK =
+            Pattern.compile("https://[!-~&&[^/?#@\\\\]]*(/[!-~&&[^?#\\\\]]*)?…");
 
     // The confirmed draft crosses to the panel only in this process, on the main thread.
-    private static String confirmed;
+    private static SharedDraft confirmed;
     private static long confirmedUntil;
 
-    /** Exactly what the preview shows and the new thread receives. */
+    /** Exactly what the preview shows: the quoted excerpt and its source. */
     final String text;
+
+    /** The sanitized selection, without quote marks. */
+    final String excerpt;
+
+    /** The sanitized https address shared after the selection, or null. */
+    final String source;
 
     final boolean shortened;
     final boolean linksChanged;
 
-    private SharedDraft(String text, boolean shortened, boolean linksChanged) {
-        this.text = text;
+    private SharedDraft(String excerpt, String source, boolean shortened, boolean linksChanged) {
+        String quote = HEADER + "\n> " + excerpt.replace("\n", "\n> ");
+        this.text = source == null ? quote : quote + "\n\n" + SOURCE + source;
+        this.excerpt = excerpt;
+        this.source = source;
         this.shortened = shortened;
         this.linksChanged = linksChanged;
     }
@@ -75,9 +87,28 @@ final class SharedDraft {
         }
         boolean shortened = limit < excerpt.length();
         if (shortened) excerpt = excerpt.substring(0, limit).trim() + "…";
-        String text = HEADER + "\n> " + excerpt.replace("\n", "\n> ");
-        if (source != null) text += "\n\n" + SOURCE + source;
-        return new SharedDraft(text, shortened, changed);
+        return new SharedDraft(excerpt, source, shortened, changed);
+    }
+
+    /**
+     * This validation is part of the v2 storage format. Migrate existing quotes before tightening
+     * the limits or changing normalization. Never silently rewrite a confirmed excerpt.
+     */
+    static SharedDraft restore(
+            String excerpt, String source, boolean shortened, boolean linksChanged) {
+        if (excerpt.length() > MAX_EXCERPT + (shortened ? 1 : 0)
+                || (shortened && !excerpt.endsWith("…"))
+                || excerpt.chars().filter(c -> c == '\n').count() >= MAX_LINES
+                || excerpt.codePoints().noneMatch(SharedDraft::visible)
+                || !excerpt.equals(clean(excerpt))
+                || (source != null && !source.equals(safeLink(source)))) return null;
+        Matcher links = LINK.matcher(excerpt);
+        while (links.find()) {
+            String link = links.group();
+            boolean cut = shortened && links.end() == excerpt.length();
+            if (cut ? !CUT_LINK.matcher(link).matches() : !link.equals(safeLink(link))) return null;
+        }
+        return new SharedDraft(excerpt, source, shortened, linksChanged);
     }
 
     private static boolean visible(int c) {
@@ -146,14 +177,14 @@ final class SharedDraft {
     }
 
     static void confirm(SharedDraft draft, long now) {
-        confirmed = draft.text;
+        confirmed = draft;
         confirmedUntil = now + HANDOFF_MS;
     }
 
     /** Hands a confirmed draft over once. A late or repeated panel launch gets nothing. */
-    static String take(long now) {
-        String text = now < confirmedUntil ? confirmed : null;
+    static SharedDraft take(long now) {
+        SharedDraft draft = now < confirmedUntil ? confirmed : null;
         confirmed = null;
-        return text;
+        return draft;
     }
 }

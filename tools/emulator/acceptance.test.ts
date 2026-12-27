@@ -32,6 +32,8 @@ function fixture(mode: "stock" | "lineage" | "integrated"): Run {
     const events: Event[] = [];
     const add = (step: string, data: object = {}) =>
       events.push({ step, elapsedMs: events.length * 100, ...data });
+    const addPanel = (phase: string, cases: string) =>
+      add("local panel " + phase, { passed: cases.split(",") });
     const boot = (step: string, id: number) => {
       add(step, {
         id: `00000000-0000-4000-8000-00000000000${id}`,
@@ -70,9 +72,10 @@ function fixture(mode: "stock" | "lineage" | "integrated"): Run {
       ])
         add("assist key", { from, pkg, returned: true });
       add("assistant role restored");
-      add("local panel before reboot", {
-        passed: "offline,stop,retry,threads,cancel,approve,pending".split(","),
-      });
+      addPanel(
+        "before reboot",
+        "offline,stop,retry,threads,cancel,approve,pending,quoted",
+      );
       add("crash buffer checked");
     }
     boot("reboot", n * 2 + 1);
@@ -80,17 +83,15 @@ function fixture(mode: "stock" | "lineage" | "integrated"): Run {
     add("crash buffer checked");
     if (panel) {
       add("assistant location", { phase: "after", source: "system image" });
-      add("local panel after reboot", {
-        passed: "reboot,drafts,history,no_replay".split(","),
-      });
-      add("local panel share", {
-        passed: "resolve,reject,discard,leave,confirm,isolated".split(","),
-      });
-      add("local panel selection", {
-        passed: "resolve,reject,discard,leave,confirm,result,isolated".split(
-          ",",
-        ),
-      });
+      addPanel("after reboot", "reboot,drafts,history,no_replay,paired");
+      addPanel(
+        "share",
+        "resolve,reject,discard,leave,confirm,isolated,readonly",
+      );
+      addPanel(
+        "selection",
+        "resolve,reject,discard,leave,confirm,result,isolated,instruction",
+      );
       add("crash buffer checked");
     }
     add("passed");
@@ -570,6 +571,19 @@ test("reject altered boot, identity and application evidence", () => {
     pick(run, 2, "snapshot").name = secret;
   });
 });
+
+for (const [step, marker] of [
+  ["local panel before reboot", "quoted"],
+  ["local panel after reboot", "paired"],
+  ["local panel share", "readonly"],
+  ["local panel selection", "instruction"],
+] as const) {
+  test(`reject integrated evidence missing only ${marker}`, () => {
+    rejects("integrated", `incomplete ${step} checks`, (run) => {
+      expect(pick(run, 2, step).passed.pop()).toBe(marker);
+    });
+  });
+}
 
 test("require the built-in assistant and all panel evidence", () => {
   const steps = [

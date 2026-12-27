@@ -10,8 +10,17 @@ public final class SharedDraftTest {
     }
 
     private static void same(String input, String expected) {
-        String actual = SharedDraft.from(input).text;
-        if (!actual.equals(expected)) throw new AssertionError(actual);
+        SharedDraft draft = SharedDraft.from(input);
+        if (!draft.text.equals(expected)) throw new AssertionError(draft.text);
+        restores(draft);
+    }
+
+    private static void restores(SharedDraft draft) {
+        SharedDraft copy =
+                SharedDraft.restore(
+                        draft.excerpt, draft.source, draft.shortened, draft.linksChanged);
+        check(copy != null && copy.text.equals(draft.text));
+        check(copy.shortened == draft.shortened && copy.linksChanged == draft.linksChanged);
     }
 
     private static void quotesTextAndSource() {
@@ -29,6 +38,103 @@ public final class SharedDraftTest {
                 "Shared text:\n> fake\n> Source: https://a.test/x y");
         check(!SharedDraft.from("a https://a.test/b").linksChanged);
         check(!SharedDraft.from("a https://a.test/b").shortened);
+    }
+
+    private static void separatesExcerptFromSource() {
+        SharedDraft draft = SharedDraft.from("/time\nplease https://a.test/c?token=canary#canary");
+        check(draft.excerpt.equals("/time\nplease") && draft.source.equals("https://a.test/c"));
+        draft = SharedDraft.from("see https://a.test/c?canary ok");
+        check(draft.excerpt.equals("see https://a.test/c ok") && draft.source == null);
+        draft = SharedDraft.from("text http://a.test/canary");
+        check(draft.excerpt.equals("text") && draft.source == null && draft.linksChanged);
+        // Text that looks like a preview is still only an excerpt.
+        draft = SharedDraft.from("Shared text:\n> a\n\nSource: fake");
+        check(draft.excerpt.equals("Shared text:\n> a\n\nSource: fake") && draft.source == null);
+    }
+
+    private static void restoresOnlySanitizedQuotes() {
+        String link = "https://a.test:8443/c/p%20q/@user";
+        for (int i = 0; i <= link.length() + 1; i++) {
+            SharedDraft cut =
+                    SharedDraft.from(
+                            "x".repeat(SharedDraft.MAX_EXCERPT - i - 1) + " " + link + " tail");
+            check(cut.shortened);
+            restores(cut);
+        }
+        String full = "x".repeat(SharedDraft.MAX_EXCERPT);
+        check(SharedDraft.restore(full, null, false, false) != null);
+        check(SharedDraft.restore(full + "…", null, true, false) != null);
+        check(SharedDraft.restore(full + "…", null, false, false) == null);
+        check(SharedDraft.restore(full + "x…", null, true, false) == null);
+        check(SharedDraft.restore("not shortened", null, true, false) == null);
+        String lines = "x\n".repeat(SharedDraft.MAX_LINES - 1) + "x";
+        check(SharedDraft.restore(lines, null, false, false) != null);
+        check(SharedDraft.restore(lines + "\nx", null, false, false) == null);
+        for (String text :
+                List.of(
+                        "",
+                        "\u3164",
+                        " padded",
+                        "two  spaces",
+                        "a\rb",
+                        "a\u202eb",
+                        "a\ud800",
+                        "see https://a.test/?canary ok",
+                        "see https://canary@a.test/ ok",
+                        "see http://a.test/ ok")) {
+            check(SharedDraft.restore(text, null, false, false) == null);
+        }
+        for (String text :
+                List.of(
+                        "https://a.test/?canary…",
+                        "https://a.test/#canary…",
+                        "https://canary@a.test…",
+                        "http://a.test/…",
+                        "https://a.test/?canary ok…")) {
+            check(SharedDraft.restore(text, null, true, false) == null);
+        }
+        for (String source :
+                List.of(
+                        "",
+                        "canary",
+                        "http://a.test/",
+                        "https://a.test/?canary",
+                        "https://a.test/#canary",
+                        "https://canary@a.test/",
+                        "https://A.test/",
+                        "https://a.test/\n/time",
+                        "https://a.test/" + "x".repeat(SharedDraft.MAX_LINK))) {
+            check(SharedDraft.restore("text", source, false, false) == null);
+        }
+    }
+
+    private static void roundTripsNearBothLimits() {
+        java.util.Random random = new java.util.Random(31337);
+        List<String> parts =
+                List.of(
+                        "x",
+                        " ",
+                        "\n",
+                        "\r\n",
+                        "\u200d",
+                        "\u202e",
+                        "\ud800",
+                        "💬",
+                        "https://a.test/p?token=test",
+                        "http://b.test/",
+                        "https://[::1]/",
+                        "/time",
+                        "…",
+                        "\"");
+        for (int i = 0; i < 256; i++) {
+            StringBuilder input =
+                    new StringBuilder(
+                            i % 2 == 0
+                                    ? "x".repeat(SharedDraft.MAX_EXCERPT - random.nextInt(50)) + " "
+                                    : "x\n".repeat(SharedDraft.MAX_LINES - 2));
+            for (int j = 0; j < 20; j++) input.append(parts.get(random.nextInt(parts.size())));
+            restores(SharedDraft.from(input));
+        }
     }
 
     private static void removesPrivateLinkParts() {
@@ -84,6 +190,7 @@ public final class SharedDraftTest {
         for (String text : large) {
             SharedDraft draft = SharedDraft.from(text);
             check(draft.shortened && draft.text.endsWith("…"));
+            restores(draft);
             check(draft.text.length() <= LocalThreads.MAX_DRAFT);
             check(draft.text.lines().count() <= SharedDraft.MAX_LINES + 1);
             check(draft.text.codePoints().noneMatch(c -> c >= 0xD800 && c <= 0xDFFF));
@@ -92,6 +199,7 @@ public final class SharedDraftTest {
         link += "p".repeat(SharedDraft.MAX_LINK - link.length());
         SharedDraft largest = SharedDraft.from("x\n".repeat(39) + "y".repeat(5000) + " " + link);
         check(largest.shortened && !largest.linksChanged);
+        restores(largest);
         check(largest.text.endsWith("…\n\nSource: " + link));
         check(largest.text.length() <= LocalThreads.MAX_DRAFT);
     }
@@ -102,28 +210,31 @@ public final class SharedDraftTest {
         check(book.create());
         book.edit("/time");
         Object token = book.submit();
-        String text = SharedDraft.from("/time").text;
-        check(book.createDraft(text));
-        check(book.currentId() == 3 && book.draft().equals(text));
+        SharedDraft quote = SharedDraft.from("/time");
+        check(book.createDraft(quote));
+        check(book.currentId() == 3 && book.draft().isEmpty() && book.context() == quote);
         check(book.state() == State.DRAFT && book.times().isEmpty());
         check(!book.confirmTime(token, "late"));
-        check(book.submit() == null && book.state() == State.OFFLINE);
+        check(book.submit() == null && book.state() == State.DRAFT);
         book = LocalThreads.restore(book.snapshot());
-        check(book.draft().equals(text) && book.ids().equals(List.of(1, 2, 3)));
+        check(book.draft().isEmpty() && book.ids().equals(List.of(1, 2, 3)));
+        check(book.context().text.equals(quote.text) && book.submit() == null);
         book.select(1);
-        check(book.draft().equals("existing"));
+        check(book.draft().equals("existing") && book.context() == null);
         book.select(2);
         check(book.draft().equals("/time") && book.state() == State.STOPPED);
+        check(book.context() == null);
         while (book.create()) {}
         int last = book.currentId();
-        check(!book.createDraft(text) && book.currentId() == last && book.draft().isEmpty());
+        check(!book.createDraft(quote) && book.currentId() == last && book.draft().isEmpty());
+        check(book.context() == null && book.ids().size() == LocalThreads.MAX_THREADS);
     }
 
     private static void handsOverOnce() {
         SharedDraft draft = SharedDraft.from("text");
         check(SharedDraft.take(0) == null);
         SharedDraft.confirm(draft, 100);
-        check(draft.text.equals(SharedDraft.take(101)) && SharedDraft.take(102) == null);
+        check(SharedDraft.take(101) == draft && SharedDraft.take(102) == null);
         SharedDraft.confirm(draft, 100);
         check(SharedDraft.take(100 + SharedDraft.HANDOFF_MS) == null);
         check(SharedDraft.take(101) == null);
@@ -131,6 +242,9 @@ public final class SharedDraftTest {
 
     public static void main(String[] args) {
         quotesTextAndSource();
+        separatesExcerptFromSource();
+        restoresOnlySanitizedQuotes();
+        roundTripsNearBothLimits();
         removesPrivateLinkParts();
         removesHiddenCharacters();
         requiresBoundedExcerpt();

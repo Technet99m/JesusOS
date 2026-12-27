@@ -39,10 +39,9 @@ public final class AssistActivity extends Activity {
     private SharedPreferences storage;
     private LocalThreads book;
     private boolean resumed;
-    private String shared;
     private EditText draft;
     private Button threads, send, approve, stop, time;
-    private TextView status, history;
+    private TextView status, history, quote;
     private ScrollView scroll;
     private AlertDialog deletion;
     private final Runnable saveDraft = this::save;
@@ -60,14 +59,16 @@ public final class AssistActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         setRecentsScreenshotEnabled(false);
-        // Take this even if the panel can't open, so it is dropped rather than kept for later.
-        shared = SharedDraft.take(SystemClock.elapsedRealtime());
-        if (!unlocked(this)) return;
+        if (!unlocked(this)) {
+            SharedDraft.take(SystemClock.elapsedRealtime());
+            return;
+        }
 
         storage = getSharedPreferences("threads", MODE_PRIVATE);
         try {
             book = LocalThreads.restore(storage.getAll());
         } catch (IllegalArgumentException malformed) {
+            SharedDraft.take(SystemClock.elapsedRealtime());
             Toast.makeText(this, R.string.load_failed, Toast.LENGTH_LONG).show();
             finish();
             return;
@@ -78,6 +79,7 @@ public final class AssistActivity extends Activity {
         setContentView(R.layout.panel);
         placePanel(this);
 
+        quote = findViewById(R.id.quoted_context);
         draft = findViewById(R.id.draft);
         threads = findViewById(R.id.threads);
         send = findViewById(R.id.send);
@@ -94,7 +96,7 @@ public final class AssistActivity extends Activity {
         stop.setOnClickListener(view -> stopRequest());
         time.setOnClickListener(
                 view -> {
-                    if (interactive() && book.draft().isEmpty()) {
+                    if (interactive() && book.context() == null && book.draft().isEmpty()) {
                         book.edit(getString(R.string.time));
                         update();
                     }
@@ -150,9 +152,8 @@ public final class AssistActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        String incoming = SharedDraft.take(SystemClock.elapsedRealtime());
-        if (incoming == null) incoming = shared;
-        shared = null;
+        // Check expiry when the panel can actually accept the confirmed text.
+        SharedDraft incoming = SharedDraft.take(SystemClock.elapsedRealtime());
         resumed = unlocked(this);
         if (!resumed) return;
         if (incoming != null) {
@@ -192,7 +193,9 @@ public final class AssistActivity extends Activity {
 
     private void save() {
         draft.removeCallbacks(saveDraft);
-        SharedPreferences.Editor editor = storage.edit();
+        // The whole private file is one validated snapshot. Replace the old version's key
+        // together with the new value so a later read never sees a mixed store.
+        SharedPreferences.Editor editor = storage.edit().clear();
         book.snapshot().forEach(editor::putString);
         editor.apply();
     }
@@ -300,6 +303,14 @@ public final class AssistActivity extends Activity {
 
     private void render() {
         threads.setText(getString(R.string.thread, book.currentId()));
+        SharedDraft context = book.context();
+        quote.setText(context == null ? "" : context.text);
+        quote.setVisibility(context == null ? View.GONE : View.VISIBLE);
+        findViewById(R.id.quote_shortened)
+                .setVisibility(context != null && context.shortened ? View.VISIBLE : View.GONE);
+        findViewById(R.id.quote_links)
+                .setVisibility(context != null && context.linksChanged ? View.VISIBLE : View.GONE);
+        draft.setHint(context == null ? R.string.draft_hint : R.string.instruction_hint);
         StringJoiner entries = new StringJoiner("\n");
         for (String value : book.times()) entries.add(getString(R.string.history_item, value));
         history.setText(entries.toString());
@@ -328,8 +339,9 @@ public final class AssistActivity extends Activity {
         draft.setEnabled(!confirming);
         // Keep Review on the right and Run once on the left so a second tap cannot approve.
         boolean stoppable = confirming || state == State.OFFLINE;
-        time.setVisibility(
-                stoppable ? View.GONE : book.draft().isEmpty() ? View.VISIBLE : View.INVISIBLE);
+        // Keep the Create draft tap target empty when the preview opens this panel.
+        boolean shortcut = book.context() == null && book.draft().isEmpty();
+        time.setVisibility(stoppable ? View.GONE : shortcut ? View.VISIBLE : View.INVISIBLE);
         approve.setVisibility(confirming ? View.VISIBLE : View.GONE);
         stop.setVisibility(stoppable ? View.VISIBLE : View.GONE);
         send.setVisibility(confirming ? View.GONE : View.VISIBLE);

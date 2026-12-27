@@ -87,11 +87,11 @@ const panelSteps = [
 ];
 const panelCases = {
   "local panel before reboot":
-    "offline,stop,retry,threads,cancel,approve,pending",
-  "local panel after reboot": "reboot,drafts,history,no_replay",
-  "local panel share": "resolve,reject,discard,leave,confirm,isolated",
+    "offline,stop,retry,threads,cancel,approve,pending,quoted",
+  "local panel after reboot": "reboot,drafts,history,no_replay,paired",
+  "local panel share": "resolve,reject,discard,leave,confirm,isolated,readonly",
   "local panel selection":
-    "resolve,reject,discard,leave,confirm,result,isolated",
+    "resolve,reject,discard,leave,confirm,result,isolated,instruction",
 };
 const extras = [
   "panel",

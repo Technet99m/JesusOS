@@ -59,10 +59,11 @@ export function panelResult(
   record: RecordStep,
 ) {
   const cases = {
-    before: "offline,stop,retry,threads,cancel,approve,pending",
-    after: "reboot,drafts,history,no_replay",
-    share: "resolve,reject,discard,leave,confirm,isolated",
-    selection: "resolve,reject,discard,leave,confirm,result,isolated",
+    before: "offline,stop,retry,threads,cancel,approve,pending,quoted",
+    after: "reboot,drafts,history,no_replay,paired",
+    share: "resolve,reject,discard,leave,confirm,isolated,readonly",
+    selection:
+      "resolve,reject,discard,leave,confirm,result,isolated,instruction",
     interrupt: "offline,shade,home,rotate,lock,share,selection,isolated",
   }[phase];
   const label =

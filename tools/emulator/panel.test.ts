@@ -6,7 +6,7 @@ test("require persistent state and a new boot before accepting panel results", a
   const out = [
     "INSTRUMENTATION_RESULT: result=PASS",
     "INSTRUMENTATION_RESULT: phase=after",
-    "INSTRUMENTATION_RESULT: passed=reboot,drafts,history,no_replay",
+    "INSTRUMENTATION_RESULT: passed=reboot,drafts,history,no_replay,paired",
     "INSTRUMENTATION_CODE: -1",
   ].join("\n");
   panelResult(out, "after", report);
@@ -36,6 +36,35 @@ test("require persistent state and a new boot before accepting panel results", a
   ]);
 });
 
+for (const [phase, previous, marker] of [
+  ["before", "offline,stop,retry,threads,cancel,approve,pending", "quoted"],
+  ["after", "reboot,drafts,history,no_replay", "paired"],
+  ["share", "resolve,reject,discard,leave,confirm,isolated", "readonly"],
+  [
+    "selection",
+    "resolve,reject,discard,leave,confirm,result,isolated",
+    "instruction",
+  ],
+] as const) {
+  test(`require ${marker} in the ${phase} panel result`, () => {
+    const output = (cases: string) =>
+      [
+        "INSTRUMENTATION_RESULT: result=PASS",
+        "INSTRUMENTATION_RESULT: phase=" + phase,
+        "INSTRUMENTATION_RESULT: passed=" + cases,
+        "INSTRUMENTATION_CODE: -1",
+      ].join("\n");
+    const events: unknown[] = [];
+    const record = (_: string, data?: object) => events.push(data);
+    expect(() => panelResult(output(previous), phase, record)).toThrow(
+      "Panel " + phase,
+    );
+    const complete = previous + "," + marker;
+    panelResult(output(complete), phase, record);
+    expect(events).toEqual([{ passed: complete.split(",") }]);
+  });
+}
+
 test("require a separate consent and draft isolation phase after reboot", async () => {
   const events: string[] = [];
   await testPanel(
@@ -48,10 +77,10 @@ test("require a separate consent and draft isolation phase after reboot", async 
       const share = cmd.includes("phase share ");
       const selection = cmd.includes("phase selection ");
       const cases = selection
-        ? "resolve,reject,discard,leave,confirm,result,isolated"
+        ? "resolve,reject,discard,leave,confirm,result,isolated,instruction"
         : share
-          ? "resolve,reject,discard,leave,confirm,isolated"
-          : "reboot,drafts,history,no_replay";
+          ? "resolve,reject,discard,leave,confirm,isolated,readonly"
+          : "reboot,drafts,history,no_replay,paired";
       return [
         "INSTRUMENTATION_RESULT: result=PASS",
         "INSTRUMENTATION_RESULT: phase=" +
@@ -74,7 +103,7 @@ test("selection requires a single result and proof the caller received no data",
   const report = [
     "INSTRUMENTATION_RESULT: result=PASS",
     "INSTRUMENTATION_RESULT: phase=selection",
-    "INSTRUMENTATION_RESULT: passed=resolve,reject,discard,leave,confirm,result,isolated",
+    "INSTRUMENTATION_RESULT: passed=resolve,reject,discard,leave,confirm,result,isolated,instruction",
     "INSTRUMENTATION_CODE: -1",
   ].join("\n");
   for (const invalid of [

@@ -25,6 +25,7 @@ import android.text.SpannableString;
 import android.text.style.UnderlineSpan;
 import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -42,6 +43,7 @@ public final class PanelTests extends Instrumentation {
             "/time\n https://example.test/comments/7?token=synthetic#part";
     private static final String DRAFT =
             "Shared text:\n> /time\n\nSource: https://example.test/comments/7";
+    private static final String FOLLOW_UP = "Summarize this comment in one sentence.";
     private static final String SELECTED = "Selected comment\n/time";
     private static final String SELECTED_DRAFT = "Shared text:\n> Selected comment\n> /time";
     private static final String OFFLINE =
@@ -122,13 +124,17 @@ public final class PanelTests extends Instrumentation {
                 String history = before();
                 stage = "save_marker";
                 require(marker.edit().putInt("boot", boot).putString("history", history).commit());
-                result.putString("passed", "offline,stop,retry,threads,cancel,approve,pending");
+                result.putString(
+                        "passed", "offline,stop,retry,threads,cancel,approve,pending,quoted");
             } else if ("share".equals(phase)) {
                 share();
-                result.putString("passed", "resolve,reject,discard,leave,confirm,isolated");
+                result.putString(
+                        "passed", "resolve,reject,discard,leave,confirm,isolated,readonly");
             } else if ("selection".equals(phase)) {
                 selection();
-                result.putString("passed", "resolve,reject,discard,leave,confirm,result,isolated");
+                result.putString(
+                        "passed",
+                        "resolve,reject,discard,leave,confirm,result,isolated,instruction");
             } else if ("interrupt".equals(phase)) {
                 interrupt();
                 stage = "restore";
@@ -139,7 +145,7 @@ public final class PanelTests extends Instrumentation {
                 after(marker.getString("history", ""));
                 stage = "clear_marker";
                 require(marker.edit().clear().commit());
-                result.putString("passed", "reboot,drafts,history,no_replay");
+                result.putString("passed", "reboot,drafts,history,no_replay,paired");
             }
         } catch (RuntimeException | AssertionError | PackageManager.NameNotFoundException failure) {
             if ("interrupt".equals(phase))
@@ -187,16 +193,26 @@ public final class PanelTests extends Instrumentation {
         stopped("/time");
         stage = "approve";
         review(2, "Retry");
-        tap("approve", "Run once");
-        await("draft", "");
-        String history = value(await("history", null));
-        require(
-                history.startsWith("/time")
-                        && history.contains("·")
-                        && !history.contains("\n")
-                        && history.lastIndexOf("/time") == 0);
-        absent("approve");
+        String history = approveTime();
         enter(SECOND);
+
+        stage = "quoted_share";
+        tap("close", null);
+        confirmShare(3);
+        stage = "quoted_instruction";
+        enter(FOLLOW_UP);
+        quote(DRAFT);
+        absent("approve");
+        absent("history");
+        tap("send", "Save offline");
+        paired();
+        stage = "quoted_stop";
+        tap("stop", "Stop");
+        stopped(FOLLOW_UP);
+        quote(DRAFT);
+        stage = "quoted_retry";
+        tap("send", "Retry");
+        paired();
 
         stage = "first_draft";
         select(1);
@@ -204,37 +220,46 @@ public final class PanelTests extends Instrumentation {
         stage = "second_draft";
         select(2);
         checkHistory(history);
+        stage = "quoted_switch";
+        select(3);
+        paired();
         stage = "pending";
         tap("new_thread", "New thread");
-        blankThread(3);
+        blankThread(4);
         tap("time", "/time");
         await("draft", "/time");
-        review(3, "Review");
+        review(4, "Review");
         // Deliberately leave this request unapproved when the host reboots the emulator.
         return history;
     }
 
     private void after(String history) {
         stage = "restored_selection";
-        await("threads", "Thread 3");
+        await("threads", "Thread 4");
         stopped("/time");
+        absent("quoted_context");
         stage = "restored_first";
         select(1);
         offline();
         stage = "restored_second";
         select(2);
         checkHistory(history);
-        stage = "no_replay";
+        stage = "restored_pair";
         select(3);
+        paired();
+        stage = "no_replay";
+        select(4);
         stopped("/time");
+        absent("quoted_context");
         tap("close", null);
     }
 
     /** Continues from the exact state the after phase leaves, and stops at the first mismatch. */
     private void share() {
         stage = "share_state";
+        await("threads", "Thread 4");
+        stopped("/time");
         String history = existing();
-        select(3);
         tap("close", null);
 
         stage = "share_resolve";
@@ -279,18 +304,11 @@ public final class PanelTests extends Instrumentation {
         unchanged();
 
         stage = "share_confirm";
-        send(SHARED);
-        await("share_text", DRAFT);
-        await("share_links", null);
-        tap("share_create", "Create draft");
-        await("threads", "Thread 4");
-        sharedDraft(DRAFT);
+        confirmShare(5);
 
         stage = "share_isolated";
         require(history.equals(existing()));
-        select(3);
-        stopped("/time");
-        select(4);
+        select(5);
         sharedDraft(DRAFT);
         tap("close", null);
     }
@@ -298,12 +316,10 @@ public final class PanelTests extends Instrumentation {
     /** Continues from the exact state the share phase leaves. */
     private void selection() {
         stage = "selection_state";
-        await("threads", "Thread 4");
+        await("threads", "Thread 5");
         sharedDraft(DRAFT);
         String history = existing();
-        select(3);
-        stopped("/time");
-        select(4);
+        select(5);
         tap("close", null);
 
         stage = "selection_resolve";
@@ -367,7 +383,7 @@ public final class PanelTests extends Instrumentation {
         stage = "selection_confirm";
         preview();
         tap("share_create", "Create draft");
-        await("threads", "Thread 5");
+        await("threads", "Thread 6");
         sharedDraft(SELECTED_DRAFT);
         tap("close", null);
 
@@ -377,16 +393,30 @@ public final class PanelTests extends Instrumentation {
 
         stage = "selection_isolated";
         openPanel();
-        await("threads", "Thread 5");
+        await("threads", "Thread 6");
         sharedDraft(SELECTED_DRAFT);
         require(history.equals(existing()));
-        select(3);
-        stopped("/time");
-        select(4);
-        sharedDraft(DRAFT);
         select(5);
+        sharedDraft(DRAFT);
+        select(6);
         sharedDraft(SELECTED_DRAFT);
+
+        stage = "selection_instruction";
+        enter("/time");
+        quote(SELECTED_DRAFT);
+        absent("approve");
+        absent("history");
+        review(6, "Review");
+        quote(SELECTED_DRAFT);
+        String result = approveTime();
+        blankInstruction(SELECTED_DRAFT);
+        select(5);
+        sharedDraft(DRAFT);
+        select(6);
+        blankInstruction(SELECTED_DRAFT);
+        await("history", result);
         tap("close", null);
+        caller();
         require(SelectionActivity.RESULTS.isEmpty());
     }
 
@@ -786,7 +816,7 @@ public final class PanelTests extends Instrumentation {
 
     private void selectionUnchanged() {
         openPanel();
-        await("threads", "Thread 4");
+        await("threads", "Thread 5");
         sharedDraft(DRAFT);
         tap("close", null);
     }
@@ -868,32 +898,69 @@ public final class PanelTests extends Instrumentation {
 
     private void unchanged() {
         openPanel();
-        // A new draft would be selected, so thread 3 also shows that none was created.
-        await("threads", "Thread 3");
+        // A new draft would be selected, so thread 4 also shows that none was created.
+        await("threads", "Thread 4");
         stopped("/time");
+        absent("quoted_context");
         tap("close", null);
     }
 
+    /** Verify all four threads from the reboot phases, ending on the stopped request. */
     private String existing() {
-        if ("share_state".equals(stage)) {
-            await("threads", "Thread 3");
-            stopped("/time");
-        }
         select(1);
         offline();
         select(2);
         String history = value(await("history", null));
         require(history.startsWith("/time"));
         checkHistory(history);
+        select(3);
+        paired();
+        select(4);
+        stopped("/time");
+        absent("quoted_context");
         return history;
     }
 
-    private void sharedDraft(String text) {
-        await("draft", text);
-        await("send", "Save offline");
-        absent("history");
+    private void confirmShare(int id) {
+        send(SHARED);
+        await("share_text", DRAFT);
+        await("share_links", null);
+        tap("share_create", "Create draft");
+        await("threads", "Thread " + id);
+        sharedDraft(DRAFT);
+    }
+
+    private void quote(String text) {
+        AccessibilityNodeInfo node = await("quoted_context", text);
+        require(
+                "android.widget.TextView".contentEquals(node.getClassName())
+                        && !node.isEditable()
+                        && !node.isClickable()
+                        && !node.isLongClickable()
+                        && !node.getActionList().contains(AccessibilityAction.ACTION_SET_TEXT));
+        absent("time");
+        absent("quote_shortened");
+        if (DRAFT.equals(text)) await("quote_links", "Links were changed or removed.");
+        else absent("quote_links");
+    }
+
+    private void blankInstruction(String text) {
+        quote(text);
+        AccessibilityNodeInfo draft = await("draft", "");
+        require(draft.isEditable() && draft.isEnabled());
+        require(!await("send", "Save offline").isEnabled());
         absent("approve");
         absent("stop");
+    }
+
+    private void sharedDraft(String text) {
+        blankInstruction(text);
+        absent("history");
+    }
+
+    private void paired() {
+        quote(DRAFT);
+        offline(FOLLOW_UP);
     }
 
     private void openPanel() {
@@ -907,13 +974,19 @@ public final class PanelTests extends Instrumentation {
     private void blankThread(int id) {
         await("threads", "Thread " + id);
         await("draft", "");
+        absent("quoted_context");
         absent("history");
         absent("approve");
     }
 
     private void offline() {
+        offline(FIRST);
+        absent("quoted_context");
+    }
+
+    private void offline(String draft) {
         await("status", OFFLINE);
-        await("draft", FIRST);
+        await("draft", draft);
         await("send", "Retry");
         absent("history");
         absent("approve");
@@ -935,10 +1008,24 @@ public final class PanelTests extends Instrumentation {
         absent("history");
     }
 
+    private String approveTime() {
+        tap("approve", "Run once");
+        await("draft", "");
+        String history = value(await("history", null));
+        require(
+                history.startsWith("/time")
+                        && history.contains("·")
+                        && !history.contains("\n")
+                        && history.lastIndexOf("/time") == 0);
+        absent("approve");
+        return history;
+    }
+
     private void checkHistory(String history) {
         await("draft", SECOND);
         await("history", history);
         await("send", "Save offline");
+        absent("quoted_context");
         absent("approve");
     }
 

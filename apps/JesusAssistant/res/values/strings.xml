@@ -6,10 +6,13 @@
     <string name="new_thread">New thread</string>
     <string name="no_space">Thread limit reached. Delete a thread to make room.</string>
     <string name="delete_thread">Delete this thread</string>
-    <string name="delete_message">Delete thread %1$d, its draft and its history from this phone?</string>
+    <string name="delete_message">Delete thread %1$d, including its draft, shared text and history?</string>
     <string name="delete">Delete</string>
     <string name="close">Close assistant</string>
     <string name="draft_hint">Write a request</string>
+    <string name="quote_shortened">This quote was shortened.</string>
+    <string name="quote_links">Links were changed or removed.</string>
+    <string name="instruction_hint">Write an instruction about this text</string>
     <string name="draft_status">Drafts stay in this profile. No model is connected. Use /time to check the device clock.</string>
     <string name="save">Save offline</string>
     <string name="offline">Saved on this phone. No model is connected. This request hasn’t run.</string>
@@ -27,7 +30,7 @@
     <string name="load_failed">Couldn’t open local threads. Existing data was left untouched.</string>
     <string name="share_label">New local draft</string>
     <string name="share_title">Create a draft from shared text?</string>
-    <string name="share_description">This adds one new thread on this phone. Nothing is sent or run. Leaving discards the text.</string>
+    <string name="share_description">The quote stays read-only in a new thread. Write your instruction separately. Nothing is sent or run. Leaving discards the preview.</string>
     <string name="share_shortened">The text was too long and has been shortened.</string>
     <string name="share_links">Some links were removed, or their query and fragment were. They may open a different page.</string>
     <string name="share_create">Create draft</string>

@@ -13,14 +13,21 @@ import java.util.Map;
 
 /**
  * JesusOS · This phone. The foreground panel owns one instance per private profile store. Only an
- * exact /time request can ask for tool approval. Everything else stays a draft.
+ * exact /time request can ask for tool approval. Everything else stays a draft. Shared text is
+ * read-only context beside the draft and is never part of a request.
  */
 final class LocalThreads {
     static final int MAX_DRAFT = 4096;
     static final int MAX_THREADS = 32;
     static final int MAX_TIMES = 64;
     private static final int MAX_TIME_LENGTH = 128;
-    private static final String STORE_KEY = "local.threads.v1";
+    private static final String STORE_KEY = "local.threads.v2";
+    // No separate context. Shared text was part of the draft and stays there, still editable.
+    private static final String LEGACY_KEY = "local.threads.v1";
+    private static final int CONTEXT = 1;
+    private static final int CONTEXT_SOURCE = 2;
+    private static final int CONTEXT_SHORTENED = 4;
+    private static final int CONTEXT_LINKS_CHANGED = 8;
     // Includes modified UTF-8's worst case of three bytes per UTF-16 code unit and base64.
     private static final int MAX_ENCODED_LENGTH = 2 * 1024 * 1024;
 
@@ -33,12 +40,14 @@ final class LocalThreads {
 
     private static final class Entry {
         final int id;
+        final SharedDraft context;
         final List<String> times = new ArrayList<>();
         String draft = "";
         State state = State.DRAFT;
 
-        Entry(int id) {
+        Entry(int id, SharedDraft context) {
             this.id = id;
+            this.context = context;
         }
     }
 
@@ -61,18 +70,21 @@ final class LocalThreads {
     }
 
     boolean create() {
+        return create(null);
+    }
+
+    private boolean create(SharedDraft context) {
         if (entries.size() >= MAX_THREADS || nextId == Integer.MAX_VALUE) return false;
         cancelConfirmation();
-        current = new Entry(nextId++);
+        current = new Entry(nextId++, context);
         entries.add(current);
         return true;
     }
 
-    /** Adds a separate thread for confirmed shared text. Never edits an existing one. */
-    boolean createDraft(String text) {
-        if (!create()) return false;
-        edit(text);
-        return true;
+    /** Adds a separate thread with a blank draft beside confirmed shared text. */
+    boolean createDraft(SharedDraft context) {
+        if (context == null) throw new IllegalArgumentException("Missing shared text");
+        return create(context);
     }
 
     void select(int id) {
@@ -95,6 +107,11 @@ final class LocalThreads {
         } else {
             current = entries.get(entries.size() - 1);
         }
+    }
+
+    /** The current thread's read-only shared text, or null. Kept until the thread is deleted. */
+    SharedDraft context() {
+        return current.context;
     }
 
     String draft() {
@@ -163,8 +180,9 @@ final class LocalThreads {
     }
 
     /**
-     * One versioned preference value keeps the selection, drafts and history together. Binary
-     * framing avoids delimiter collisions and preserves arbitrary draft text through XML storage.
+     * One versioned preference value keeps the selection, drafts, context and history together.
+     * Binary framing avoids delimiter collisions and preserves arbitrary draft text through XML
+     * storage. This must replace every stored preference, including a legacy value.
      */
     Map<String, String> snapshot() {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -174,6 +192,7 @@ final class LocalThreads {
             out.writeByte(entries.size());
             for (Entry entry : entries) {
                 out.writeInt(entry.id);
+                writeContext(out, entry.context);
                 out.writeUTF((entry.state == State.CONFIRM ? State.STOPPED : entry.state).name());
                 out.writeUTF(entry.draft);
                 out.writeByte(entry.times.size());
@@ -186,6 +205,37 @@ final class LocalThreads {
                 STORE_KEY, Base64.getEncoder().encodeToString(bytes.toByteArray()));
     }
 
+    private static void writeContext(DataOutputStream out, SharedDraft context) throws IOException {
+        if (context == null) {
+            out.writeByte(0);
+            return;
+        }
+        out.writeByte(
+                CONTEXT
+                        | (context.source == null ? 0 : CONTEXT_SOURCE)
+                        | (context.shortened ? CONTEXT_SHORTENED : 0)
+                        | (context.linksChanged ? CONTEXT_LINKS_CHANGED : 0));
+        out.writeUTF(context.excerpt);
+        if (context.source != null) out.writeUTF(context.source);
+    }
+
+    private static SharedDraft readContext(DataInputStream in) throws IOException {
+        int flags = in.readUnsignedByte();
+        if (flags == 0) return null;
+        int known = CONTEXT | CONTEXT_SOURCE | CONTEXT_SHORTENED | CONTEXT_LINKS_CHANGED;
+        if ((flags & CONTEXT) == 0 || (flags & ~known) != 0) throw malformed();
+        String excerpt = in.readUTF();
+        String source = (flags & CONTEXT_SOURCE) == 0 ? null : in.readUTF();
+        SharedDraft context =
+                SharedDraft.restore(
+                        excerpt,
+                        source,
+                        (flags & CONTEXT_SHORTENED) != 0,
+                        (flags & CONTEXT_LINKS_CHANGED) != 0);
+        if (context == null) throw malformed();
+        return context;
+    }
+
     static LocalThreads restore(Map<String, ?> prefs) {
         if (prefs == null) throw malformed();
         LocalThreads threads = new LocalThreads();
@@ -193,7 +243,8 @@ final class LocalThreads {
             threads.create();
             return threads;
         }
-        Object value = prefs.get(STORE_KEY);
+        boolean legacy = prefs.containsKey(LEGACY_KEY);
+        Object value = prefs.get(legacy ? LEGACY_KEY : STORE_KEY);
         if (prefs.size() != 1
                 || !(value instanceof String)
                 || ((String) value).length() > MAX_ENCODED_LENGTH) {
@@ -211,7 +262,7 @@ final class LocalThreads {
                 int id = in.readInt();
                 if (id <= previousId || id >= threads.nextId) throw malformed();
                 previousId = id;
-                Entry entry = new Entry(id);
+                Entry entry = new Entry(id, legacy ? null : readContext(in));
                 entry.state = State.valueOf(in.readUTF());
                 entry.draft = in.readUTF();
                 if (entry.state == State.CONFIRM
