@@ -18,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 /** Local to this Android kernel. No TCP listener, network permission or shell intermediary. */
 final class GuestEndpoint implements AutoCloseable {
     private static final String NAME = "org.jesusos.phoneagent.v1";
-    private static final int AGENT_UID = 29001;
     private final Context context;
     private LocalServerSocket listener;
     private final Thread worker = new Thread(this::serve, "phone-guest");
@@ -37,7 +36,7 @@ final class GuestEndpoint implements AutoCloseable {
             while (!worker.isInterrupted()) {
                 LocalSocket client = server.accept();
                 try (LocalSocket peer = client) {
-                    if (peer.getPeerCredentials().getUid() != AGENT_UID) continue;
+                    if (!Access.caller(context, peer.getPeerCredentials().getUid())) continue;
                     peer.setSoTimeout(3000);
                     JSONObject request = read(peer.getInputStream());
                     byte[] response = respond(request);

@@ -1,4 +1,4 @@
-// Linux guest only. A private root-owned file pins the UID of Android's signed
+// Linux guest only. The trusted launcher pins the UID of Android's signed
 // controller. Android independently checks the connecting guest process's UID.
 package main
 
@@ -17,16 +17,27 @@ import (
 
 const endpoint = "@org.jesusos.phoneagent.v1"
 
-func exchange(request json.RawMessage) (json.RawMessage, error) {
-	pin, err := os.ReadFile("/etc/jesusos-phone-uid")
-	if err != nil {
-		return nil, err
+// Native Android children receive the pin directly. Only the separate
+// Debian test environment has a private /etc.
+func controllerUID(args []string) (uint32, error) {
+	var value string
+	switch {
+	case len(args) == 0:
+		pin, err := os.ReadFile("/etc/jesusos-phone-uid")
+		if err != nil {
+			return 0, err
+		}
+		value = strings.TrimSpace(string(pin))
+	case len(args) == 2 && args[0] == "--controller-uid":
+		value = args[1]
+	default:
+		return 0, errors.New("invalid launcher options")
 	}
-	uid, err := strconv.ParseUint(strings.TrimSpace(string(pin)), 10, 32)
-	if err != nil || uid < 10000 || uid > 19999 {
-		return nil, errors.New("invalid Android UID")
+	uid, err := strconv.ParseUint(value, 10, 32)
+	if err != nil || len(value) != 5 || uid < 10000 || uid > 19999 {
+		return 0, errors.New("invalid Android UID")
 	}
-	return query(endpoint, uint32(uid), request)
+	return uint32(uid), nil
 }
 
 func query(address string, uid uint32, request json.RawMessage) (json.RawMessage, error) {

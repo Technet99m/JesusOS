@@ -46,3 +46,18 @@ func TestUnixPeerAndFraming(t *testing.T) {
 		}
 	}
 }
+
+func TestNativePin(t *testing.T) {
+	for _, arg := range []string{"5901", "0", "9999", "20000", "1010012", " 10011", "10000\n", "abc", ""} {
+		if _, err := controllerUID([]string{"--controller-uid", arg}); err == nil {
+			t.Fatal("untrusted UID accepted")
+		}
+	}
+	if _, err := controllerUID([]string{"--app", "10004"}); err == nil {
+		t.Fatal("unknown flag accepted")
+	}
+	uid, err := controllerUID([]string{"--controller-uid", "10004"})
+	if err != nil || uid != 10004 {
+		t.Fatal("app pin rejected")
+	}
+}

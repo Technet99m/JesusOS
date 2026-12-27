@@ -478,6 +478,10 @@ func (s *server) serve(in io.Reader) {
 }
 
 func main() {
-	s := &server{exchange: exchange, wait: maxWait, out: os.Stdout}
+	uid, err := controllerUID(os.Args[1:])
+	if err != nil {
+		os.Exit(2)
+	}
+	s := &server{exchange: func(request json.RawMessage) (json.RawMessage, error) { return query(endpoint, uid, request) }, wait: maxWait, out: os.Stdout}
 	s.serve(os.Stdin)
 }

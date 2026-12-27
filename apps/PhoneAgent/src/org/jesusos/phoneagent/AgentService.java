@@ -502,7 +502,10 @@ public final class AgentService extends AccessibilityService {
         }
 
         private void settle() {
-            main.postDelayed(() -> read(this::ask), 950);
+            // Let the scroll animation and its fading thumb finish before binding pixels.
+            main.postDelayed(
+                    () -> read(this::ask),
+                    last.startsWith("scroll") || last.equals("swipe") ? 1750 : 950);
         }
 
         private void invalid() {
@@ -536,6 +539,9 @@ public final class AgentService extends AccessibilityService {
                                     new GestureDescription.StrokeDescription(
                                             path, 0, swipe ? 350 : 80))
                             .build();
+            // Like a semantic click, a gesture can open a different activity before
+            // Android acknowledges completion. The next read must still be in this app.
+            bound = null;
             gesture = true;
             if (!dispatchGesture(
                     stroke,
@@ -543,7 +549,6 @@ public final class AgentService extends AccessibilityService {
                         @Override
                         public void onCompleted(GestureDescription g) {
                             gesture = false;
-                            bound = null;
                             if (live()) settle();
                         }
 
