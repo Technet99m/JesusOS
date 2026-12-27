@@ -10,16 +10,18 @@ final class LabImage {
     private LabImage() {}
 
     /** Returns a new 150 by 60 bitmap sampled from the panel in {@code raw}, or null. */
-    static Bitmap crop(Bitmap raw) {
+    static Bitmap crop(Bitmap raw, boolean screenshot) {
         Bitmap readable = null;
         try {
             if (raw == null || !LabPixels.supported(raw.getWidth(), raw.getHeight())) return null;
             readable = readable(raw);
             if (readable == null) return null;
             Bitmap image = readable;
+            LabPixels.Source rows =
+                    (x, y, count, out) -> image.getPixels(out, 0, count, x, y, count, 1);
             int[] pixels =
                     LabPixels.crop(
-                            (x, y, count, out) -> image.getPixels(out, 0, count, x, y, count, 1),
+                            screenshot ? LabPixels.display(rows) : rows,
                             image.getWidth(),
                             image.getHeight());
             if (pixels == null) return null;

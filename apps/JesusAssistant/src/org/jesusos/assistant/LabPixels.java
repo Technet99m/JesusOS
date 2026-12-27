@@ -23,6 +23,27 @@ final class LabPixels {
 
     private LabPixels() {}
 
+    // The display compositor can dither even solid WebView fills. Snap endpoint channels
+    // before testing the screenshot. Never relax alpha, picker input or the outgoing RGB check.
+    static Source display(Source source) {
+        return (x, y, count, out) -> {
+            source.read(x, y, count, out);
+            for (int i = 0; i < count; i++) {
+                int pixel = out[i];
+                out[i] =
+                        (pixel & 0xff000000)
+                                | endpoint(pixel >> 16) << 16
+                                | endpoint(pixel >> 8) << 8
+                                | endpoint(pixel);
+            }
+        };
+    }
+
+    private static int endpoint(int channel) {
+        channel &= 255;
+        return channel <= 8 ? 0 : channel >= 247 ? 255 : channel;
+    }
+
     static boolean supported(int width, int height) {
         return width >= WIDTH
                 && height >= HEIGHT

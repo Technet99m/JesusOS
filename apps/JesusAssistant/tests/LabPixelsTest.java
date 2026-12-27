@@ -176,7 +176,22 @@ public final class LabPixelsTest {
         check(LabPixels.rgb(panel) == null);
     }
 
+    private static void normalizesOnlyDisplayRounding() {
+        Image image = screen().fill(20, 30, 80, 150, 0xfff70801).fill(19, 30, 20, 150, 0xfff7faff);
+        LabPixels.Source display =
+                LabPixels.display(
+                        (x, y, n, out) ->
+                                System.arraycopy(image.pixels, y * image.width + x, out, 0, n));
+        check(image.crop() == null);
+        matches(LabPixels.crop(display, image.width, image.height), COLORS);
+        for (int bad : new int[] {0xfff60000, 0xffff0900, 0xffff0009, 0xfeff0000, PRIVATE}) {
+            image.fill(40, 50, 41, 51, bad);
+            check(LabPixels.crop(display, image.width, image.height) == null);
+        }
+    }
+
     public static void main(String[] args) {
+        normalizesOnlyDisplayRounding();
         acceptsEveryOrder(COLORS, 0);
         acceptsScalesAndPositions();
         rejectsAnythingElse();

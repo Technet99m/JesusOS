@@ -322,11 +322,7 @@ public final class VisualActivity extends Activity {
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (code == ACCESS) {
-            notice =
-                    result == RESULT_OK && ScreenCapture.authorized(this)
-                            ? R.string.visual_granted
-                            : R.string.visual_denied;
-            render();
+            checkGrant(result == RESULT_OK, 8);
             return;
         }
         if (code != PICK || result != RESULT_OK || data == null || request != null) return;
@@ -344,10 +340,23 @@ public final class VisualActivity extends Activity {
         open(() -> readPhoto(uri), R.string.visual_photo_failed);
     }
 
+    // The permission controller can return RESULT_OK just before the grant takes effect.
+    private void checkGrant(boolean accepted, int remaining) {
+        if (isFinishing() || isDestroyed() || opening != null || request != null || shot != null)
+            return;
+        boolean granted = accepted && ScreenCapture.authorized(this);
+        if (accepted && !granted && remaining > 0) {
+            scroll.postDelayed(() -> checkGrant(true, remaining - 1), 125);
+            return;
+        }
+        notice = granted ? R.string.visual_granted : R.string.visual_denied;
+        render();
+    }
+
     private void openCapture(Bitmap raw) {
         open(
                 () -> {
-                    Bitmap crop = labCrop(raw);
+                    Bitmap crop = labCrop(raw, true);
                     if (crop != raw) raw.recycle();
                     return crop == null ? null : new Shot(crop, BROWSER, true);
                 },
@@ -405,7 +414,7 @@ public final class VisualActivity extends Activity {
                                 decoder.setTargetSize(scaled(width, scale), scaled(height, scale));
                             }
                         });
-        Bitmap crop = labCrop(photo);
+        Bitmap crop = labCrop(photo, false);
         if (crop != null) {
             if (crop != photo) photo.recycle();
             return new Shot(crop, PICKER, true);
@@ -429,8 +438,8 @@ public final class VisualActivity extends Activity {
     }
 
     /** The recognized lab image, or null for anything else. */
-    private static Bitmap labCrop(Bitmap full) {
-        Bitmap crop = LabImage.crop(full);
+    private static Bitmap labCrop(Bitmap full, boolean screenshot) {
+        Bitmap crop = LabImage.crop(full, screenshot);
         return crop != null && crop.getWidth() == LAB_WIDTH && crop.getHeight() == LAB_HEIGHT
                 ? crop
                 : null;
@@ -551,6 +560,7 @@ public final class VisualActivity extends Activity {
 
         visible(R.id.visual_result, result);
         if (result) showResult();
+        else scroll.setKeepScreenOn(false);
 
         boolean setup = (result || (composing && shot == null)) && ScreenCapture.allowed(this);
         visible(R.id.visual_enable, setup);
@@ -617,6 +627,8 @@ public final class VisualActivity extends Activity {
         visible(R.id.visual_link, !link.isEmpty());
         text(R.id.visual_link, link);
         boolean ended = status.equals("completed") || status.equals("unconfirmed");
+        // The foreground wait is bounded by VisualOutbox. A deliberate lock still closes it.
+        scroll.setKeepScreenOn(!ended);
         visible(R.id.visual_waiting, !ended);
         if (resumed && !ended) scroll.postDelayed(tick, REFRESH_MS);
     }
