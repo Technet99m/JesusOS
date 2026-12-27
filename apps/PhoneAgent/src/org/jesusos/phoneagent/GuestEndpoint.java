@@ -36,7 +36,7 @@ final class GuestEndpoint implements AutoCloseable {
             while (!worker.isInterrupted()) {
                 LocalSocket client = server.accept();
                 try (LocalSocket peer = client) {
-                    if (!Access.caller(context, peer.getPeerCredentials().getUid())) continue;
+                    if (!Access.caller(context, peer)) continue;
                     peer.setSoTimeout(3000);
                     JSONObject request = read(peer.getInputStream());
                     byte[] response = respond(request);

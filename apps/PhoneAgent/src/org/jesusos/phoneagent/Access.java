@@ -5,11 +5,14 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.net.LocalSocket;
 import android.net.Uri;
 import android.os.Build;
+import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
 import android.os.UserManager;
 
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -19,15 +22,25 @@ final class Access {
     static final String CALCULATOR = "com.android.calculator2";
     private static final String ASSISTANT = "org.jesusos.assistant";
 
+    private static native boolean runtimePeer(int fd, boolean allowDebug);
+
     // SO_PEERCRED is supplied by the kernel. Never let a request name its caller.
-    static boolean caller(Context context, int uid) {
-        // The disposable Debian harness uses an OEM test UID. Never accept this
-        // path on an image with the controller installed as a system app.
+    static boolean caller(Context context, LocalSocket peer) throws IOException {
+        int uid = peer.getPeerCredentials().getUid();
         if (uid == 5901) {
-            return "userdebug".equals(Build.TYPE)
-                    && "lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
-                    && ("ranchu".equals(Build.HARDWARE) || "goldfish".equals(Build.HARDWARE))
-                    && (context.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0;
+            boolean sideloaded =
+                    (context.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0;
+            boolean testGuest =
+                    "userdebug".equals(Build.TYPE)
+                            && "lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
+                            && ("ranchu".equals(Build.HARDWARE)
+                                    || "goldfish".equals(Build.HARDWARE));
+            try (ParcelFileDescriptor copy = ParcelFileDescriptor.dup(peer.getFileDescriptor())) {
+                System.loadLibrary("jesus_phone_peer");
+                return runtimePeer(copy.getFd(), sideloaded && testGuest);
+            } catch (LinkageError unavailable) {
+                return false;
+            }
         }
         try {
             PackageManager pm = context.getPackageManager();
