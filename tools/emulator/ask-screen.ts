@@ -567,7 +567,7 @@ export async function askScreen(
     await checkLineageShell(command, boot);
     await shell("input keyevent KEYCODE_ASSIST");
     await waitFor("protected fallback", async () =>
-      / u0 org\.jesusos\.assistant\/(?:org\.jesusos\.assistant)?\.AssistActivity\}/.test(
+      / u0 org\.jesusos\.assistant\/(?:org\.jesusos\.assistant)?\.T3Activity\}/.test(
         await focus(),
       ),
     );
@@ -657,11 +657,11 @@ export async function checkAfterReboot(
   record("Agent choice persisted", { state: expected });
   if (!fast) return;
   await sh(
-    "am start -W --user 0 -a android.intent.action.ASSIST -n " +
+    "am start -W --user 0 -a android.intent.action.APPLICATION_PREFERENCES -n " +
       app +
-      "/.AssistActivity",
+      "/.AgentSettingsActivity",
   );
-  await phases(command, record)("ask_panel_stop");
+  await phases(command, record)("ask_off");
   await waitFor("stop agent", async () => (await mode(command)) === "off");
   const report = await sh(
     "content call --uri " + uri + " --user 0 --method diagnostics",
@@ -675,9 +675,9 @@ export async function checkAfterReboot(
   await sh("input keyevent KEYCODE_HOME");
   await Bun.sleep(1200);
   await sh("input keyevent KEYCODE_ASSIST");
-  await waitFor("text panel after Stop", async () =>
-    (await sh("dumpsys window | grep -m 1 mCurrentFocus || true")).includes(
-      ".AssistActivity}",
+  await waitFor("conversation after Stop", async () =>
+    / u0 org\.jesusos\.assistant\/(?:org\.jesusos\.assistant)?\.T3Activity\}/.test(
+      await sh("dumpsys window | grep -m 1 mCurrentFocus || true"),
     ),
   );
   if (!pid || (await sh("pidof com.android.systemui")) !== pid)

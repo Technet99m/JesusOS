@@ -126,13 +126,17 @@ function guest(options: {
     access: options.access ?? "ignore",
     mode: options.mode ?? "undecided",
     focus: "",
+    gesture: options.mode === "ready",
   };
   const calls: string[] = [];
   const events: [string, object | undefined][] = [];
   const permission =
     "com.android.permissioncontroller/com.android.permissioncontroller.role.ui.";
   function phase(name: string) {
-    if (name === "ask_off") s.mode = "off";
+    if (name === "ask_off") {
+      s.mode = "off";
+      s.gesture = false;
+    }
     if (name === "ask_enable") {
       s.mode = "enabled";
       s.focus =
@@ -145,6 +149,7 @@ function guest(options: {
     if (name === "ask_grant" || name === "ask_access") {
       expect(s.holder).toBe(app);
       s.access = "allow";
+      s.gesture = true;
       if (name === "ask_grant") s.mode = "ready";
     }
     return name === options.fail
@@ -167,8 +172,12 @@ function guest(options: {
     if (line.includes("--method mode"))
       return "Result: Bundle[{data=" + s.mode + "}]";
     if (line.includes("--method status")) return "Result: Bundle[{data=idle}]";
+    if (line === "pidof com.android.systemui") return "521";
+    if (line === "input keyevent KEYCODE_HOME") return "";
     if (line.includes("--method diagnostics"))
-      return "Voice service: active\nScreen access: granted, gesture on";
+      return s.mode === "off"
+        ? "Result: Bundle[{data=}]"
+        : "Voice service: active\nScreen access: granted, gesture on";
     if (line.startsWith("pm path"))
       return "package:/product/app/JesusAssistant/JesusAssistant.apk";
     if (line.startsWith("pm list packages -U"))
@@ -218,7 +227,7 @@ function guest(options: {
       return "";
     }
     if (line === "input keyevent KEYCODE_ASSIST") {
-      s.focus = app + "/.AskActivity";
+      s.focus = app + (s.gesture ? "/.AskActivity" : "/.T3Activity");
       return "";
     }
     if (line === "input keyevent KEYCODE_BACK") return "";
@@ -435,3 +444,16 @@ test.concurrent(
     ).rejects.toThrow("Another assistant");
   },
 );
+
+test("after reboot revoke phone access in Agents settings and return to chat", async () => {
+  const g = guest({ integrated: true, mode: "ready", access: "allow" });
+  await checkAfterReboot("test", g.command, g.record, true);
+  expect(g.calls.join()).toContain(app + "/.AgentSettingsActivity");
+  expect(g.calls.join()).toContain("phase ask_off");
+  expect(g.s.mode).toBe("off");
+  expect(g.s.focus).toBe(app + "/.T3Activity");
+  expect(g.events.at(-1)).toEqual([
+    "Stopped after reboot",
+    { diagnostics: false, outbox: "idle" },
+  ]);
+});
