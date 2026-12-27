@@ -25,9 +25,7 @@ final class LiveReplyState {
     /** The one main button the card may offer. */
     enum Offer {
         NONE,
-        /** Lets the agent go on after the user did a step. */
-        CONTINUE,
-        /** Approvals are only ever answered in the chat. */
+        /** Approvals and questions are only ever answered in the chat. */
         OPEN_CHAT,
         /** Read the same run again without resending the question or Stop. */
         CHECK_STATUS,
@@ -310,8 +308,9 @@ final class LiveReplyState {
                     : Offer.NONE;
         }
         if (phase == Phase.WAITING) {
-            if ("approval".equals(kind)) return Offer.OPEN_CHAT;
-            return "user_step".equals(kind) && !stopped ? Offer.CONTINUE : Offer.OPEN_CHAT;
+            // T3 takes the decision or the answer there. A message from here would only wait
+            // behind it, unseen, and hide that the agent still needs the user.
+            return named() ? Offer.OPEN_CHAT : Offer.NONE;
         }
         if (phase != Phase.FAILED || stopped) return Offer.NONE;
         if ("signed_out".equals(reason)) return Offer.SIGN_IN;
@@ -324,6 +323,6 @@ final class LiveReplyState {
 
     /** Whether the user may write here now. T3 runs one request per conversation at a time. */
     boolean canReply() {
-        return !stopUnclear() && (!running() && !stopping && !threadId.isEmpty() || editable());
+        return !stopUnclear() && (!live() && !stopping && !threadId.isEmpty() || editable());
     }
 }

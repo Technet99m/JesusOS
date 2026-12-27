@@ -229,6 +229,7 @@
             android:minHeight="52dp"
             android:paddingHorizontal="@dimen/jos_space_3"
             android:paddingVertical="@dimen/jos_space_3"
+            android:privateImeOptions="com.android.inputmethod.latin.noMicrophoneKey"
             android:textColor="@color/jos_text"
             android:textColorHint="@color/jos_text_muted"
             android:textSize="16sp" />

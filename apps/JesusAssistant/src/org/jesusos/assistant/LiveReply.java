@@ -8,6 +8,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentCallbacks;
 import android.content.Context;
 import android.content.Intent;
@@ -552,11 +554,6 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private void offered() {
         if (state == null) return;
         switch (state.offer()) {
-            case CONTINUE:
-                // A tap is the only way on. It is a normal message in the same conversation.
-                written = app.getString(R.string.live_continue_message);
-                send();
-                return;
             case OPEN_CHAT:
                 openChat();
                 return;
@@ -586,6 +583,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 return;
             default:
                 if (canInsert()) insert();
+                else if (note == R.string.live_insert_stale) copy();
         }
     }
 
@@ -620,6 +618,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 && note != R.string.live_inserted
                 && note != R.string.live_insert_unclear
                 && note != R.string.live_insert_stopped
+                // That field is gone, so another try can't work either.
+                && note != R.string.live_insert_stale
+                && note != R.string.live_copied
                 && !LiveReplyText.draft(state.answer()).isBlank()
                 && LiveReplyText.draft(state.answer()).length() <= MAX_DRAFT;
     }
@@ -635,7 +636,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 ready -> {
                     if (draft != permit) return;
                     if (!"ready".equals(ready)) {
-                        inserted(R.string.live_insert_refused);
+                        inserted(
+                                "stale".equals(ready)
+                                        ? R.string.live_insert_stale
+                                        : R.string.live_insert_refused);
                         return;
                     }
                     permit.apply(
@@ -648,6 +652,17 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                                                 : R.string.live_insert_unclear);
                             });
                 });
+    }
+
+    /** The user decides where it goes. Android itself confirms what was copied. */
+    private void copy() {
+        app.getSystemService(ClipboardManager.class)
+                .setPrimaryClip(
+                        ClipData.newPlainText(
+                                app.getString(R.string.live_title),
+                                LiveReplyText.draft(state.answer())));
+        note = R.string.live_copied;
+        changed();
     }
 
     private void inserted(int result) {
@@ -1449,15 +1464,15 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         body(sheet, compose);
 
         LiveReplyState.Offer offer = state == null ? LiveReplyState.Offer.NONE : state.offer();
-        boolean waiting =
-                offer == LiveReplyState.Offer.CONTINUE || offer == LiveReplyState.Offer.OPEN_CHAT;
+        boolean waiting = offer == LiveReplyState.Offer.OPEN_CHAT;
         panel.setActivated(waiting && !compose);
         status(compose);
 
         visible(R.id.live_actions, !compose);
-        boolean running = state != null && state.running();
+        // Also while it waits for the user: closing the card would lose track of the request.
+        boolean running = state != null && state.live();
         visible(R.id.live_stop, running && !state.stopping());
-        visible(R.id.live_chat, !sheet && state != null && state.named());
+        visible(R.id.live_chat, !sheet && !waiting && state != null && state.named());
         visible(R.id.live_header_chat, state != null && state.named());
         visible(R.id.live_close, !sheet && !running);
         View reply = panel.findViewById(R.id.live_reply);
@@ -1528,8 +1543,6 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     private int label(LiveReplyState.Offer offer) {
         switch (offer) {
-            case CONTINUE:
-                return R.string.live_continue;
             case OPEN_CHAT:
                 return R.string.live_open_chat;
             case CHECK_STATUS:
@@ -1541,6 +1554,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             case NEW_CHAT:
                 return R.string.live_new_chat;
             default:
+                if (note == R.string.live_insert_stale) return R.string.live_copy;
                 if (!canInsert()) return 0;
                 return drafted ? R.string.live_insert_again : R.string.live_insert;
         }
@@ -1560,14 +1574,18 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             line = R.string.live_working;
         }
         String said = line == 0 ? "" : app.getString(line);
-        if (line == 0 && note == 0 && below(compose)) said = app.getString(problem());
+        if (line == 0 && note == 0 && below(compose)) said = app.getString(problem(), machine());
         if (line == 0 && note != 0) {
             said = app.getString(note, source.label);
         }
         if (compose && said.isEmpty() && held())
             said =
-                    app.getString(
-                            state.stopUnclear() ? R.string.live_stop_unclear : R.string.live_held);
+                    state.phase == LiveReplyState.Phase.WAITING
+                            ? app.getString(problem(), machine())
+                            : app.getString(
+                                    state.stopUnclear()
+                                            ? R.string.live_stop_unclear
+                                            : R.string.live_held);
         visible(R.id.live_status, !said.isEmpty() && !cramped());
         TextView view = panel.findViewById(R.id.live_status);
         if (!said.contentEquals(view.getText())) view.setText(said);
@@ -1583,9 +1601,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private int problem() {
         switch (state.phase) {
             case WAITING:
-                return "approval".equals(state.kind)
-                        ? R.string.live_approval
-                        : state.answer().isEmpty() ? R.string.live_waiting : 0;
+                // The chat on the phone may not be paired with that machine. The user can still
+                // answer there.
+                if ("approval".equals(state.kind))
+                    return away() ? R.string.live_approval_away : R.string.live_approval;
+                return away() ? R.string.live_waiting_away : R.string.live_waiting;
             case STOPPED:
                 return R.string.live_stopped;
             case DONE:
@@ -1669,7 +1689,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         }
         int problem = compose || below(false) ? 0 : problem();
         if (problem != 0) {
-            TextView said = prose(app.getString(problem));
+            TextView said = prose(app.getString(problem, machine()));
             if (body.getChildCount() > 0) said.setPadding(0, dp(8), 0, 0);
             said.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             body.addView(said);
