@@ -91,18 +91,12 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     /** What a question is about. */
     private static final class Subject {
-        final String label, name;
+        final LiveReplySource from;
         final boolean photo;
-
-        /** Names the empty text field that had focus, or null. Only Phone Use can read it. */
-        final String field;
-
         Bitmap picture;
 
-        Subject(String label, String name, String field, Bitmap picture, boolean photo) {
-            this.label = label;
-            this.name = name;
-            this.field = field;
+        Subject(LiveReplySource from, Bitmap picture, boolean photo) {
+            this.from = from;
             this.picture = picture;
             this.photo = photo;
         }
@@ -123,10 +117,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     private Subject subject;
 
-    /** Where the first question was asked, and its text field. Drafts only go there. */
-    private String source = "", sourceLabel = "";
+    /** Where the last question with a subject was asked. Drafts only go there. */
+    private LiveReplySource source = LiveReplySource.NONE;
 
-    private String sourceField;
     private boolean drafted;
     private DraftPermit draft;
 
@@ -136,6 +129,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private boolean remote;
     private int note;
     private Mode mode = Mode.FOLDED, before = Mode.FOLDED;
+
+    /** Whether the prompt has just opened and still needs the keyboard. */
+    private boolean opening;
+
     private boolean locked, listening;
 
     /** This app's own screens that are open. A card over them would block their buttons. */
@@ -237,7 +234,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         locked = false;
         dropPicture();
         Bitmap readable = readable(picture);
-        subject = new Subject(label, name, field, photo ? readable : withoutCard(readable), photo);
+        subject =
+                new Subject(
+                        new LiveReplySource(name, label, field),
+                        photo ? readable : withoutCard(readable),
+                        photo);
         if (state != null && !live() && SystemClock.elapsedRealtime() - endedAt > KEEP_MS) forget();
         remote = false;
         peer = PeerSettings.selected(app);
@@ -245,6 +246,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         else if (unlinked()) forget();
         before = Mode.FOLDED;
         mode = Mode.COMPOSE;
+        opening = true;
         render();
         if (panel != null) main.postDelayed(new Covered(panel), COVERED_MS);
     }
@@ -306,6 +308,20 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         Bitmap copy = picture.copy(Bitmap.Config.ARGB_8888, false);
         picture.recycle();
         return copy;
+    }
+
+    boolean onScreen() {
+        return panel != null;
+    }
+
+    /**
+     * Folds the card once a gesture has its picture, and cuts it out of that picture. Phone Use
+     * doesn't trust a text field while another window covers part of its app.
+     */
+    Bitmap stepAside(Bitmap picture) {
+        Bitmap readable = withoutCard(readable(picture));
+        if (panel != null) fold();
+        return readable;
     }
 
     /** Android takes the picture with this card in it. It covers the bottom, so cut there. */
@@ -397,7 +413,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     private void send() {
         String text = written.trim();
-        if (text.isEmpty() || state != null && !state.canReply()) return;
+        if (text.isEmpty() || held()) return;
         listen(false);
         if (!sameMachine()) {
             note = R.string.live_machine_changed;
@@ -428,17 +444,13 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         subject = null;
         written = "";
         note = 0;
-        // Another question over the same app keeps the field the conversation began with, unless
-        // the
-        // user is in another empty one now.
-        if (about != null
-                && !about.name.isEmpty()
-                && (!about.name.equals(source) || about.field != null)) {
-            source = about.name;
-            sourceLabel = about.label;
-            sourceField = about.field;
-            drafted = false;
-        }
+        // An answer on its way into the previous field must not be reported for this question.
+        if (draft != null) draft.cancel();
+        draft = null;
+        // Only now, so that a prompt the user closes again leaves the last answer where it belongs.
+        LiveReplySource last = source;
+        source = source.next(about == null ? null : about.from);
+        if (source != last) drafted = false;
         state.sent(command);
         mode = Mode.CARD;
         changed();
@@ -490,9 +502,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         byte[] data = Base64.decode(jpeg, Base64.NO_WRAP);
         subject =
                 new Subject(
-                        about.label,
-                        about.name,
-                        about.field,
+                        about.from,
                         BitmapFactory.decodeByteArray(data, 0, data.length),
                         about.photo);
     }
@@ -515,8 +525,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                             .put("text", command.text);
             if (about == null) return out;
             JSONObject context = new JSONObject();
-            if (!about.label.isEmpty()) context.put("app", about.label);
-            if (!about.name.isEmpty()) context.put("package", about.name);
+            if (!about.from.label.isEmpty()) context.put("app", about.from.label);
+            if (!about.from.name.isEmpty()) context.put("package", about.from.name);
             if (about.picture != null) {
                 byte[] jpeg = AskActivity.jpeg(about.picture);
                 about.picture.recycle();
@@ -552,6 +562,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 startOver();
                 before = Mode.FOLDED;
                 mode = Mode.COMPOSE;
+                opening = true;
                 render();
                 return;
             case SIGN_IN:
@@ -595,7 +606,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private boolean canInsert() {
         return state != null
                 && state.phase == LiveReplyState.Phase.DONE
-                && sourceField != null
+                && source.field != null
                 // Nor again after an uncertain result, which could change it twice.
                 && note != R.string.live_inserted
                 && note != R.string.live_insert_unclear
@@ -607,11 +618,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     /** Only from a tap, after the user could read the text. Phone Use checks the field itself. */
     private void insert() {
         String text = LiveReplyText.draft(state.answer());
-        DraftPermit permit = new DraftPermit(app, sourceField);
+        DraftPermit permit = new DraftPermit(app, source.field);
         draft = permit;
         changed();
         permit.prepare(
-                source,
+                source.name,
                 ready -> {
                     if (draft != permit) return;
                     if (!"ready".equals(ready)) {
@@ -806,6 +817,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             before = Mode.FOLDED;
         }
         mode = Mode.COMPOSE;
+        opening = true;
         render();
     }
 
@@ -1013,8 +1025,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         request = null;
         sentAbout = null;
         read = false;
-        source = sourceLabel = "";
-        sourceField = null;
+        source = LiveReplySource.NONE;
         drafted = false;
         note = 0;
     }
@@ -1271,8 +1282,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         }
     }
 
+    /** Once for every prompt. After that it is the user who opens and closes the keyboard. */
     private void keyboard() {
-        if (panel == null || mode != Mode.COMPOSE) return;
+        if (panel == null || mode != Mode.COMPOSE || !opening) return;
+        opening = false;
         EditText field = panel.findViewById(R.id.live_text);
         field.requestFocus();
         app.getSystemService(InputMethodManager.class).showSoftInput(field, 0);
@@ -1324,9 +1337,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                     @Override
                     public void afterTextChanged(Editable text) {
                         written = text.toString();
-                        if (panel != null)
-                            panel.findViewById(R.id.live_send)
-                                    .setEnabled(!written.trim().isEmpty());
+                        if (panel != null) sendable();
                     }
                 });
         field.setOnEditorActionListener(
@@ -1436,7 +1447,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         shown.setImageBitmap(picture ? subject.picture : null);
         shown.setAlpha(pictureAllowed() ? 1 : .4f);
         if (picture) {
-            shown.setContentDescription(app.getString(R.string.live_picture, subject.label));
+            shown.setContentDescription(app.getString(R.string.live_picture, subject.from.label));
             text(
                     R.id.live_picture_note,
                     !pictureAllowed()
@@ -1463,9 +1474,18 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         EditText field = panel.findViewById(R.id.live_text);
         field.setHint(state == null ? R.string.live_ask_hint : R.string.live_reply);
         if (!field.getText().toString().equals(written)) field.setText(written);
-        panel.findViewById(R.id.live_send).setEnabled(!written.trim().isEmpty());
+        sendable();
         if (panel.hasWindowFocus()) keyboard();
         else field.requestFocus();
+    }
+
+    /** Whether a question has to wait for the end of the current answer. */
+    private boolean held() {
+        return state != null && !state.canReply();
+    }
+
+    private void sendable() {
+        panel.findViewById(R.id.live_send).setEnabled(!held() && !written.trim().isEmpty());
     }
 
     private String machine() {
@@ -1512,8 +1532,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         String said = line == 0 ? "" : app.getString(line);
         if (line == 0 && note == 0 && below(compose)) said = app.getString(problem());
         if (line == 0 && note != 0) {
-            said = app.getString(note, sourceLabel);
+            said = app.getString(note, source.label);
         }
+        if (compose && said.isEmpty() && held()) said = app.getString(R.string.live_held);
         visible(R.id.live_status, !said.isEmpty());
         TextView view = panel.findViewById(R.id.live_status);
         if (!said.contentEquals(view.getText())) view.setText(said);

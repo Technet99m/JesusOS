@@ -18,7 +18,7 @@ Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen a
 
 - **Drag the card** up for the whole conversation, down to fold it into the status bar. Tap the mark there, or its notification, to bring it back.
 - **Reply** continues the same T3 thread. **Open chat** shows it in Agents. **Stop** ends the run and keeps what was written. The card says **Stopping** until the agent’s machine confirms it, and says so if it never does.
-- **Use as draft** appears only if an empty text field had focus when the prompt was opened. It puts the reply into that field, never sends it and never replaces text the user wrote. Afterwards the button says **Replace draft** and only replaces its own text.
+- **Use as draft** appears only if an empty text field had focus when the prompt was opened. It puts the reply into that field, never sends it and never replaces text the user wrote. Afterwards the button says **Replace draft** and only replaces its own text. A reply typed in the card keeps that field. A new question from the shortcut or the camera doesn’t, even in the same app, because it could be another chat.
 - If another machine is linked, a line above the field says where a new conversation runs. It starts on **This phone**. A conversation never moves. If the linked project changes while the user writes, nothing is sent until they check the new one.
 - **Send again** repeats the same command, which T3 runs only once. It is offered only when delivery is unknown. A refused question returns to the field with its picture, and **New chat** asks it in a new thread.
 
@@ -119,10 +119,11 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplyState}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplySource,LiveReplyState}.java tests/*.java
 java -cp "$classes" org.jesusos.assistant.ChatRouteTest
 java -cp "$classes" org.jesusos.assistant.GatewayPinTest
 java -cp "$classes" org.jesusos.assistant.LiveReplyTextTest
+java -cp "$classes" org.jesusos.assistant.LiveReplySourceTest
 java -cp "$classes" org.jesusos.assistant.LiveReplyStateTest
 java -cp "$classes" org.jesusos.assistant.EntryPointTest
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
