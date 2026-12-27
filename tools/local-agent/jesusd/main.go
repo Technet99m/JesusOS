@@ -86,6 +86,10 @@ func run() error {
 	if err := d.prepare(dataDir); err != nil {
 		return err
 	}
+	// Threads on this phone work without a provider.
+	if a := phoneAccount(); d.openNetwork(ctx, a.certs, a.dial) != nil {
+		os.Stderr.WriteString("jesusd: no provider network\n")
+	}
 	if err := d.start(); err != nil {
 		return err
 	}
@@ -178,7 +182,7 @@ func (d *daemon) start() error {
 	}
 	d.server = exec.Command(d.t3, "serve", "--mode", "web", "--host", "127.0.0.1", "--port", strconv.Itoa(d.port),
 		"--base-dir", d.base, "--no-browser", "--bootstrap-fd", "0")
-	d.server.Env, d.server.Dir = d.env(), d.work
+	d.server.Env, d.server.Dir = append(d.env(), codexArgs()), d.work
 	d.server.Stdin = bytes.NewReader(append(boot, '\n'))
 	// Stdout and stderr stay nil, which is /dev/null: serve prints pairing details.
 	d.server.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}

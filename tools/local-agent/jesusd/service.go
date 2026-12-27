@@ -89,6 +89,12 @@ func (s *service) handle(conn *net.UnixConn) {
 		send(conn, failure(errRequest))
 		return
 	}
+	if operation == "login" || operation == "vision" || operation == "preflight" || operation == "phone" {
+		defer conn.Close()
+		_ = conn.SetReadDeadline(time.Time{})
+		handleProvider(conn, operation, line)
+		return
+	}
 	select {
 	case s.turn <- struct{}{}:
 	case <-time.After(s.queue):
@@ -110,7 +116,7 @@ func (s *service) handle(conn *net.UnixConn) {
 // readRequest reads one line. The bridge checks the ids and titles; this only keeps
 // obvious nonsense from starting a process.
 func readRequest(r io.Reader) (string, []byte, bool) {
-	buf := make([]byte, 0, maxRequest)
+	buf := make([]byte, 0, maxVisionRequest)
 	for {
 		n, err := r.Read(buf[len(buf):cap(buf)])
 		if end := bytes.IndexByte(buf[len(buf):len(buf)+n], '\n'); end >= 0 {
@@ -129,6 +135,8 @@ func readRequest(r io.Reader) (string, []byte, bool) {
 		Operation string `json:"operation"`
 		ThreadID  string `json:"threadId"`
 		Title     string `json:"title"`
+		Question  string `json:"question"`
+		Frame     []byte `json:"frame"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(buf))
 	dec.DisallowUnknownFields()
@@ -138,8 +146,23 @@ func readRequest(r io.Reader) (string, []byte, bool) {
 	if _, err := dec.Token(); err != io.EOF {
 		return "", nil, false
 	}
+	if req.Operation == "vision" {
+		if req.Title != "" || req.ThreadID != "" || len(req.Frame) == 0 || len(req.Frame) > 300*1024 || len(req.Question) == 0 || len(req.Question) > 16000 {
+			return "", nil, false
+		}
+		return req.Operation, buf, true
+	}
+	if len(buf) > maxRequest || req.Question != "" || req.Frame != nil {
+		return "", nil, false
+	}
+	if req.Operation == "phone" && req.Title == "" && taskID.MatchString(req.ThreadID) {
+		return req.Operation, buf, true
+	}
+	if req.Operation == "login" && bytes.Equal(buf, []byte(`{"operation":"login"}`+"\n")) {
+		return req.Operation, buf, true
+	}
 	switch req.Operation {
-	case "list", "new", "open":
+	case "list", "new", "open", "preflight":
 		return req.Operation, buf, true
 	}
 	return "", nil, false

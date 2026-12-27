@@ -77,7 +77,7 @@ for target, source in sorted(zip(targets, sources)):
 if actual != pins:
     raise ValueError("Unexpected product dependency or content")
 
-for name in ("jesusd", "t3bridge"):
+for name in ("jesusd", "t3bridge", "phone-mcp"):
     add(helpers / name, name)
 
 # Soong names intermediate outputs by basename, even with nested dsts.

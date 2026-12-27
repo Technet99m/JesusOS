@@ -136,6 +136,11 @@ final class AskOutbox {
         return key.equals(id) ? answer : "";
     }
 
+    /** Remove camera content while the host is still verifying the delivery receipt. */
+    static synchronized void forgetAnswer(String id) {
+        if (key.equals(id)) answer = "";
+    }
+
     /** Whether a request is still queued or claimed, so another can't be submitted. */
     static synchronized boolean busy() {
         expire();

@@ -7,13 +7,11 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.provider.Settings;
 import android.view.accessibility.AccessibilityNodeInfo;
-
+import java.util.List;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-
-import java.util.List;
-import java.util.Set;
 
 /** A narrow capability. Only live controls are offered, with no ordering or action plan. */
 final class ThemeScope {

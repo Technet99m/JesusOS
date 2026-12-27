@@ -3,13 +3,11 @@ package org.jesusos.phoneagent;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /** A task can only be started locally. One observation permits exactly one decision. */
 final class Decisions {
@@ -22,7 +20,7 @@ final class Decisions {
     private static final class Decision {
         final String id = UUID.randomUUID().toString();
         final Consumer<JSONObject> receive;
-        final long deadline = SystemClock.elapsedRealtime() + 60000;
+        long deadline = SystemClock.elapsedRealtime() + 60000;
         final byte[] data;
         final Runnable expire = () -> finish(this, null);
 
@@ -87,6 +85,13 @@ final class Decisions {
     static synchronized byte[] observe() {
         if (pending == null || (!"queued".equals(status()) && !"claimed".equals(status())))
             return null;
+        // Give the first claimant its full decision window after model startup.
+        // Re-reading an observation must never extend it. The task has a separate total limit.
+        if ("queued".equals(state)) {
+            main.removeCallbacks(pending.expire);
+            pending.deadline = SystemClock.elapsedRealtime() + 60000;
+            main.postDelayed(pending.expire, 60000);
+        }
         state = "claimed";
         return pending.data;
     }

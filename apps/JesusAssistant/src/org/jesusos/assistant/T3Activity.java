@@ -3,6 +3,7 @@ package org.jesusos.assistant;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.os.Bundle;
@@ -103,6 +104,7 @@ public final class T3Activity extends Activity {
         messages = findViewById(R.id.t3_messages);
 
         View header = getLayoutInflater().inflate(R.layout.t3_header, threads, false);
+        providerButton(header);
         project = header.findViewById(R.id.t3_project);
         threadsEmpty = header.findViewById(R.id.t3_threads_empty);
         threads.addHeaderView(header, null, false);
@@ -117,8 +119,9 @@ public final class T3Activity extends Activity {
         messagesNote = new TextView(this, null, 0, R.style.JosText_Note);
         messages.addHeaderView(messagesNote, null, false);
         // Sits where the message box will go.
-        messages.addFooterView(
-                getLayoutInflater().inflate(R.layout.t3_signed_out, messages, false), null, false);
+        View footer = getLayoutInflater().inflate(R.layout.t3_signed_out, messages, false);
+        providerButton(footer);
+        messages.addFooterView(footer, null, false);
         messageRows = new Rows(false);
         messages.setAdapter(messageRows);
 
@@ -128,6 +131,12 @@ public final class T3Activity extends Activity {
         render();
         if (session.open != null) showLatest();
         if (session.composing) compose();
+    }
+
+    private void providerButton(View parent) {
+        parent.findViewById(R.id.t3_provider_sign_in)
+                .setOnClickListener(
+                        view -> startActivity(new Intent(this, ProviderLoginActivity.class)));
     }
 
     @Override

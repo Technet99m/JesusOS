@@ -3,17 +3,15 @@ package org.jesusos.phoneagent;
 import android.content.Context;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
-
-import org.json.JSONException;
-import org.json.JSONObject;
-import org.json.JSONTokener;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.JSONTokener;
 
 /** Local to this Android kernel. No TCP listener, network permission or shell intermediary. */
 final class GuestEndpoint implements AutoCloseable {

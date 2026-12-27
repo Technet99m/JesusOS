@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_ask_title">Ask JesusOS</string>
+    <string name="lock_ask_close">Cancel and close</string>
+    <string name="lock_ask_input_label">Request</string>
+    <string name="lock_ask_input_hint">What do you need?</string>
+    <string name="lock_ask_send">Ask</string>
+    <string name="lock_ask_stop">Stop</string>
+    <string name="lock_ask_note">Nothing is sent until you unlock the phone.</string>
+    <string name="lock_ask_unlocking">Unlock the phone to send this.</string>
+    <string name="lock_ask_working">Working…</string>
+    <string name="lock_ask_cancelled">Not sent. The phone is still locked. Tap Ask to try again.</string>
+    <string name="lock_ask_failed">Not sent. Android didn’t confirm the unlock. Tap Ask to try again.</string>
+    <string name="lock_ask_not_secure">Not sent. Set a PIN, pattern or password in Settings before asking from the lock screen.</string>
+    <string name="lock_ask_not_started">Couldn’t start this request. Close this and ask again.</string>
+    <string name="lock_ask_empty">Couldn’t verify the result. The task may have run and won’t be repeated.</string>
+</resources>

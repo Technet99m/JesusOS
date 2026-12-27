@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/lock_ask_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/jos_surface"
+    android:filterTouchesWhenObscured="true"
+    android:forceDarkAllowed="false"
+    android:importantForAutofill="noExcludeDescendants"
+    android:importantForContentCapture="noExcludeDescendants"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:paddingStart="@dimen/jos_space_4"
+        android:paddingEnd="@dimen/jos_space_1">
+
+        <TextView
+            style="@style/JosText.Title"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:paddingVertical="@dimen/jos_space_2"
+            android:text="@string/lock_ask_title" />
+
+        <ImageButton
+            android:id="@+id/lock_ask_close"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/lock_ask_close"
+            android:src="@drawable/jos_ic_close" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:saveEnabled="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/jos_space_4"
+            android:paddingTop="@dimen/jos_space_1"
+            android:paddingBottom="@dimen/jos_space_4">
+
+            <TextView
+                style="@style/JosText.Label"
+                android:layout_marginBottom="@dimen/jos_space_1"
+                android:labelFor="@id/lock_ask_input"
+                android:text="@string/lock_ask_input_label" />
+
+            <EditText
+                android:id="@+id/lock_ask_input"
+                style="@style/JosField"
+                android:hint="@string/lock_ask_input_hint"
+                android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
+                android:inputType="textMultiLine|textCapSentences|textNoSuggestions"
+                android:maxLength="4000"
+                android:maxLines="6"
+                android:minLines="2"
+                android:saveEnabled="false" />
+
+            <TextView
+                android:id="@+id/lock_ask_status"
+                style="@style/JosText.Note"
+                android:layout_marginTop="@dimen/jos_space_3"
+                android:accessibilityLiveRegion="polite"
+                android:saveEnabled="false" />
+
+            <TextView
+                android:id="@+id/lock_ask_answer"
+                style="@style/JosText.Prose"
+                android:layout_marginTop="@dimen/jos_space_3"
+                android:accessibilityLiveRegion="polite"
+                android:autoLink="none"
+                android:background="@drawable/jos_card"
+                android:padding="@dimen/jos_space_3"
+                android:saveEnabled="false"
+                android:textIsSelectable="false"
+                android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Outside the scroll, so it stays above the keyboard. -->
+    <Button
+        android:id="@+id/lock_ask_send"
+        style="@style/JosButton.Primary"
+        android:layout_width="match_parent"
+        android:layout_marginHorizontal="@dimen/jos_space_4"
+        android:layout_marginVertical="@dimen/jos_space_3"
+        android:filterTouchesWhenObscured="true"
+        android:text="@string/lock_ask_send" />
+
+    <Button
+        android:id="@+id/lock_ask_stop"
+        style="@style/JosButton.Danger"
+        android:layout_width="match_parent"
+        android:layout_marginHorizontal="@dimen/jos_space_4"
+        android:layout_marginVertical="@dimen/jos_space_3"
+        android:text="@string/lock_ask_stop"
+        android:visibility="gone" />
+</LinearLayout>

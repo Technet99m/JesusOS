@@ -10,6 +10,7 @@
     <!-- Look up the label of the one foreground package supplied by Android. -->
     <queries>
         <package android:name="org.jesusos.phoneagent" />
+        <package android:name="org.lineageos.aperture" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -24,6 +25,29 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/PanelTheme">
+        <activity
+            android:name=".ProviderLoginActivity"
+            android:exported="false"
+            android:label="@string/provider_login_title"
+            android:theme="@style/JosTheme" />
+        <activity
+            android:name=".LockAskActivity"
+            android:configChanges="mcc|mnc|locale|layoutDirection|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|density|fontScale|fontWeightAdjustment|colorMode|uiMode"
+            android:exported="true"
+            android:label="@string/lock_ask_title"
+            android:launchMode="singleTask"
+            android:permission="android.permission.STATUS_BAR_SERVICE"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/JosTheme"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+        <activity
+            android:name=".CameraAskActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/JosTheme"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
         <activity
             android:name=".T3Activity"
             android:exported="true"

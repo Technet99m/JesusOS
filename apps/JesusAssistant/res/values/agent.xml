@@ -25,5 +25,10 @@
     <string name="agent_on">Agent on</string>
     <string name="agent_report">Diagnostics</string>
     <string name="agent_phone">Phone Use</string>
+    <string name="agent_phone_on">Phone Use is on.</string>
+    <string name="agent_phone_off">Phone Use is off.</string>
+    <string name="agent_phone_note">Optional. Screen questions work without it. During a task you start, Phone Use can operate Calculator and test apps, and turn on dark theme. It sends their controls and window images to the connected model. To turn it on or off, open Accessibility settings and choose Phone Use. Turning off agent mode stops tasks but doesn’t change this setting.</string>
+    <string name="agent_phone_settings">Open Accessibility settings</string>
+    <string name="agent_phone_no_settings">Android’s Accessibility settings didn’t open. Open Settings, then Accessibility, and choose Phone Use.</string>
     <string name="agent_capture_unavailable">Screen unavailable. Try an unlocked app or choose a photo.</string>
 </resources>

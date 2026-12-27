@@ -18,7 +18,7 @@ socket `org.jesusos.t3.v1`.
 Status 10–19 identifies the failing stage (identity, core limits, data directory, settings,
 port, launch, readiness, socket bind, server exit, socket failure). Status 1 covers other failures.
 Init restarts the service. SIGTERM stops T3 and exits 0.
-Stderr gets one fixed line, never output of T3 or user content.
+Stderr gets fixed status messages, never output of T3 or user content.
 
 T3 and running bridges get SIGKILL when jesusd dies. The kernel drops that if they enter
 another SELinux domain, and it does not cover T3's own children, so init must also kill the
@@ -26,7 +26,7 @@ service's process group.
 
 ## Socket
 
-Each connection carries one request line of at most 16 KiB and gets one line of at most
+A T3 thread connection carries one request line of at most 16 KiB and gets one line of at most
 4 MiB, both counted with the newline, in the format of t3bridge. The request must arrive
 within 5 seconds. Requests run one at a time, for at most about 170 seconds each.
 
@@ -41,6 +41,14 @@ bridge can also report it after creating the thread, so jesusd turns it into `th
 
 jesusd never repeats a request, and drops one whose client left before it started. After
 a `new` that ends in any other error or without an answer, `list` before trying again.
+
+## Provider and phone requests
+
+The signed client also uses this socket for [device sign-in](login.md), [a single camera question](vision.md) and [a lock screen task](phone_model.md). Each runs in a separate process. Only one provider operation runs at a time. A disconnected client cancels its operation. The login returns an optional device challenge followed by a final status. Camera input has a 480 KiB envelope and a 300 KiB JPEG limit. The phone command accepts only a task UUID. The controller checks it on every call. The model receives a bounded list of visible Settings controls, with no grant IDs or screen images.
+
+The default T3 provider gets Android DNS and CA support through a loopback relay. Its temporary password lives in the private provider home. Processes that share the runtime UID can read it. The relay accepts TLS tunnels to the sign-in and model hosts on port 443. If it cannot start, local threads remain available.
+
+The preflight operation checks the CLI version and verifies the two server certificates without an HTTP request or account. It also confirms that the production controller refuses an unknown task. These checks cannot prove account access.
 
 ## Build and test
 

@@ -7,11 +7,15 @@
     style="@style/JosCard">
 
     <TextView
-        style="@style/JosChip.Error"
+        style="@style/JosText.Label"
         android:text="@string/t3_signed_out" />
 
     <TextView
         style="@style/JosText.Note"
         android:layout_marginTop="@dimen/jos_space_2"
         android:text="@string/t3_signed_out_note" />
+    <Button
+        android:id="@+id/t3_provider_sign_in"
+        style="@style/JosButton.Secondary"
+        android:text="@string/provider_login_title" />
 </LinearLayout>

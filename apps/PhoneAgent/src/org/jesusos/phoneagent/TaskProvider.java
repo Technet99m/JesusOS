@@ -14,7 +14,6 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.UserManager;
 import android.util.Log;
-
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;

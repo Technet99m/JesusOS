@@ -10,22 +10,23 @@ src=$root/apps/PhoneAgent
 policy=$stage/runtime-policy
 [[ ! -L $policy && -d $policy ]]
 for path in "$stage/product.mk" "$policy"/{seapp_contexts,mac_permissions.xml,jesus_runtime.te}; do
-    [[ -f $path && ! -L $path && $(stat -c %h "$path") == 1 ]]
+  [[ -f $path && ! -L $path && $(stat -c %h "$path") == 1 ]]
 done
 [[ ! -e $policy/jesus_phone.te && ! -L $policy/jesus_phone.te ]]
 module=$stage/JesusPhoneAgent
 mkdir "$module"
 (
-    cd "$src"
-    [[ ! -L src && ! -L res && ! -L native ]]
-    {
-        printf '%s\0' Android.bp AndroidManifest.xml native/peer.c
-        find src res -mindepth 1 ! -type d -print0
-    } | while IFS= read -r -d '' path; do
-        [[ $path =~ ^(Android\.bp|AndroidManifest\.xml|native/peer\.c|src/[A-Za-z0-9_/-]+\.java|res/[A-Za-z0-9_/-]+\.xml)$ ]]
-        [[ -f $path && ! -L $path && $(stat -c %h "$path") == 1 ]]
-        install -Dm600 -- "$path" "$module/$path"
-    done
+  cd "$src"
+  [[ ! -L src && ! -L res && ! -L native ]]
+  {
+    printf '%s\0' Android.bp AndroidManifest.xml native/peer.c
+    find src res -mindepth 1 ! -type d -print0
+  } | while IFS= read -r -d '' path; do
+    [[ $path =~ ^(Android\.bp|AndroidManifest\.xml|native/peer\.c|src/[A-Za-z0-9_/-]+\.java|res/[A-Za-z0-9_/-]+\.xml)$ ]]
+    [[ -f $path && ! -L $path && $(stat -c %h "$path") == 1 ]]
+    mkdir -p -- "$(dirname "$module/$path")"
+    install -m600 -- "$path" "$module/$path"
+  done
 )
 [[ -f $module/src/org/jesusos/phoneagent/AgentService.java ]]
 install -m600 "$here/jesus_phone.te" "$policy/jesus_phone.te"
