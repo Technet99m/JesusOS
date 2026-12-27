@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="agents_icon_base">#191724</color>
+    <string name="agents_title">Agents</string>
+    <string name="agents_where">On this phone</string>
+
+    <string name="agents_ask">Ask</string>
+    <string name="agents_new">Ask an agent…</string>
+    <string name="agents_new_note">Opens T3 Code</string>
+    <string name="agents_picture">Ask about a picture</string>
+    <string name="agents_camera">Ask with the camera</string>
+    <string name="agents_phone">Use this phone</string>
+    <string name="agents_phone_note">Opens apps and works in them while you watch</string>
+    <string name="agents_phone_needs_mode">Turn on agent mode first</string>
+    <string name="agents_phone_needs_access">Turn on Phone Use in Accessibility first</string>
+
+    <string name="agents_status">Status</string>
+    <string name="agents_service">Agent service</string>
+    <string name="agents_account">Account</string>
+    <string name="agents_on">On</string>
+    <string name="agents_off">Off</string>
+    <string name="agents_unfinished">Not finished</string>
+    <string name="agents_unsupported">Not available</string>
+    <string name="agents_missing">Not installed</string>
+    <string name="agents_working">Working</string>
+    <string name="agents_checking">Checking</string>
+    <string name="agents_running">Running</string>
+    <string name="agents_no_answer">No answer</string>
+    <string name="agents_waiting">Waiting for you</string>
+    <string name="agents_manage">Sign in</string>
+    <string name="agents_check_hint">Tap to test the connection</string>
+    <string name="agents_check_running">Testing the connection…</string>
+    <string name="agents_check_passed">The runtime, sign-in and model servers answered.</string>
+    <string name="agents_check_failed">The test didn’t finish. Tap to try again.</string>
+    <string name="agents_check_silent">No answer from: %1$s. Check the network, then tap to try again.</string>
+    <string name="agents_check_runtime">agent runtime</string>
+    <string name="agents_check_auth">sign-in server</string>
+    <string name="agents_check_model">model server</string>
+
+    <string name="agents_more">More</string>
+    <string name="agents_drafts">Offline drafts</string>
+
+    <string name="agents_task_title">Phone Use is working</string>
+    <string name="agents_task_body">An agent is using this phone. Changes it already made stay if you stop it.</string>
+    <string name="agents_task_stop">Stop</string>
+    <string name="agents_sign_in_title">Finish signing in</string>
+    <string name="agents_sign_in_body">Your sign-in is still open.</string>
+    <string name="agents_sign_in_action">Continue</string>
+    <string name="agents_setup_title">Set up agent mode</string>
+    <string name="agents_setup_body">Agent mode lets an agent see your screen and use this phone. You can still use T3 Code without it.</string>
+    <string name="agents_setup_action">Set up</string>
+    <string name="agents_finish_title">Finish setting up</string>
+    <string name="agents_finish_body">Agent mode is on, but Android still needs you to choose the assistant or allow screen access.</string>
+    <string name="agents_finish_action">Continue</string>
+    <string name="agents_service_title">The agent service isn’t answering</string>
+    <string name="agents_service_body">It can take a minute after the phone starts. If this stays, restart the phone.</string>
+    <string name="agents_service_retry">Try again</string>
+    <string name="agents_result_title">Last phone task</string>
+    <string name="agents_result_open">Open Phone Use</string>
+    <string name="agents_dismiss">Dismiss</string>
+</resources>

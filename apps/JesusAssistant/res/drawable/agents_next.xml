@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/jos_card" />
+    <stroke android:width="@dimen/jos_border" android:color="@color/jos_accent" />
+    <corners android:radius="@dimen/jos_radius" />
+</shape>

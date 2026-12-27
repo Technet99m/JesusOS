@@ -47,6 +47,19 @@ public final class TaskProvider extends ContentProvider {
             if (!Access.assistant(context, uid))
                 throw new SecurityException("Only the assistant can use phone tasks");
             Bundle reply = new Bundle();
+            if ("overview".equals(method) && id == null && extras == null) {
+                // For the assistant's Agents screen. Never the request itself.
+                reply.putString(
+                        "state", known(onMain(() -> AgentService.running() ? "running" : "idle")));
+                // The detailed outcome may include text from a private app window.
+                String outcome = onMain(AgentService::outcome);
+                reply.putString(
+                        "outcome",
+                        outcome != null && outcome.startsWith("On screen · ")
+                                ? "Task complete. Open Phone Use to see the result."
+                                : outcome);
+                return reply;
+            }
             reply.putString("state", handle(context, method, id, extras));
             return reply;
         } finally {
