@@ -34,8 +34,8 @@ grep -Fq "launchable-activity: name='$package.MainActivity'" <<<"$badging" ||
 if (($# == 2)); then
     manifest=$("$tools/aapt2" dump xmltree "$2" --file AndroidManifest.xml)
     # Instrumenting the agent would stop it and its accessibility service.
-    [[ $(grep ':targetPackage(' <<<"$manifest" | sed 's/.*)="\([^"]*\)".*/\1/' | sort -u) == \
-        "$(printf '%s\n' org.jesusos.phoneagenttests "$package")" ]] ||
+    targets=$(grep ':targetPackage(' <<<"$manifest" | sed 's/.*)="\([^"]*\)".*/\1/' | sort -u)
+    [[ $targets == "$(printf '%s\n' org.jesusos.phoneagenttests "$package")" ]] ||
         fail "Unexpected instrumentation target"
 fi
 
