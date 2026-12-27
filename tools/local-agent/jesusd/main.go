@@ -97,12 +97,19 @@ func run() error {
 	if err := d.ready(ctx); err != nil {
 		return err
 	}
+	// The assistant's threads work without the web UI.
+	w, err := d.startWeb()
+	if err != nil {
+		os.Stderr.WriteString("jesusd: no web gateway\n")
+	} else {
+		defer w.close()
+	}
 	l, err := net.Listen("unix", socketName)
 	if err != nil {
 		return stage("socket unavailable")
 	}
 	failed := make(chan struct{})
-	s := newService(trusted, d.call)
+	s := newService(trusted, d.operations(w))
 	go func() { s.serve(l); close(failed) }()
 	select {
 	case <-ctx.Done():
@@ -130,17 +137,48 @@ func (d *daemon) prepare(home string) error {
 	// Keep existing settings, which may have been changed in T3. The rename means that
 	// a crash cannot leave a half-written file behind.
 	settings := filepath.Join(state, "settings.json")
-	if _, err := os.Lstat(settings); err == nil {
-		return nil
+	// The upstream default is full access. Seed an approval requirement once, including
+	// on images with the old minimal settings. An explicit user choice always wins.
+	values := map[string]json.RawMessage{"enableProviderUpdateChecks": json.RawMessage("false")}
+	if st, err := os.Lstat(settings); err == nil {
+		if !st.Mode().IsRegular() || st.Size() > 16<<20 {
+			return stage("settings refused")
+		}
+		data, err := os.ReadFile(settings)
+		values = nil
+		if err != nil || json.Unmarshal(data, &values) != nil || values == nil {
+			return stage("settings refused")
+		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return stage("settings refused")
 	}
-	fresh := settings + ".jesusd"
-	if os.WriteFile(fresh, []byte(`{"enableProviderUpdateChecks":false}`), 0o600) != nil ||
-		os.Rename(fresh, settings) != nil {
+	themed := seedTheme(state, values)
+	if _, set := values["defaultRuntimeMode"]; !set {
+		values["defaultRuntimeMode"] = json.RawMessage(`"approval-required"`)
+	} else if !themed {
+		return nil
+	}
+	data, err := json.Marshal(values)
+	if err != nil || publish(settings, data) != nil {
 		return stage("settings refused")
 	}
 	return nil
+}
+
+// publish makes the completed file visible atomically within its private directory.
+func publish(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".jesusd-*")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if closed := f.Close(); err == nil {
+		err = closed
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }
 
 // private reports whether path is a real directory that only this UID can use.
@@ -158,7 +196,7 @@ func secret() string {
 
 func (d *daemon) env() []string {
 	return []string{"HOME=" + d.home, "TMPDIR=" + d.tmp, "PATH=" + binDir + ":/system/bin",
-		"LD_LIBRARY_PATH=" + binDir, "T3CODE_TELEMETRY_ENABLED=false", "DO_NOT_TRACK=1", "LANG=C.UTF-8"}
+		"SHELL=/system/bin/sh", "LD_LIBRARY_PATH=" + binDir, "T3CODE_TELEMETRY_ENABLED=false", "DO_NOT_TRACK=1", "LANG=C.UTF-8"}
 }
 
 // start launches T3 as t3bridge/README.md specifies. Call it from the main thread.
@@ -231,6 +269,29 @@ func (d *daemon) ready(ctx context.Context) error {
 		}
 	}
 	return stage("server not ready")
+}
+
+// operations handles the local client and leaves thread operations to the bridge.
+func (d *daemon) operations(w *web) func(context.Context, string, []byte) []byte {
+	return func(ctx context.Context, operation string, line []byte) []byte {
+		// The cover only needs to know whether a sign-in is saved. Never open
+		// the credentials or start a provider on resume. This is a UI hint,
+		// not a check for a valid session or permission to run a task.
+		if operation == "account" {
+			a := account{home: d.home}
+			if a.saved() {
+				return []byte(`{"signedIn":true}` + "\n")
+			}
+			return []byte(`{"signedIn":false}` + "\n")
+		}
+		if operation != "web" {
+			return d.call(ctx, operation, line)
+		}
+		if w == nil {
+			return failure(errUnavailable)
+		}
+		return w.open(ctx)
+	}
 }
 
 // call runs the bridge exactly once and returns one line. It never tries again: the

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -33,6 +34,7 @@ type client struct {
 	out  *bufio.Reader
 	sent []string
 	raw  string // The last response.
+	meta string // What the client says about the call, if anything.
 }
 
 func connect(t *testing.T, answer exchanger) *client {
@@ -40,7 +42,7 @@ func connect(t *testing.T, answer exchanger) *client {
 	input, in := io.Pipe()
 	output, out := io.Pipe()
 	c.in, c.out = in, bufio.NewReader(output)
-	s := &server{wait: maxWait, out: out, exchange: func(request json.RawMessage) (json.RawMessage, error) {
+	s := &server{wait: maxWait, out: out, exchange: func(_ context.Context, request json.RawMessage, _ string) (json.RawMessage, error) {
 		c.sent = append(c.sent, string(request))
 		return answer(request)
 	}}
@@ -82,7 +84,7 @@ func (c *client) read() (response struct {
 
 func (c *client) start(tool, args string) {
 	c.t.Helper()
-	c.write(`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"` + tool + `","arguments":` + args + `}}`)
+	c.write(`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"` + tool + `","arguments":` + args + c.meta + `}}`)
 }
 
 func (c *client) result() (content []map[string]string, failed bool) {
@@ -141,7 +143,7 @@ func TestToolsAreClosedAndDescribed(t *testing.T) {
 		}
 		if tool["name"] == "phone_act" {
 			properties := input["properties"].(map[string]any)
-			for _, shape := range shapes {
+			for _, shape := range lab.shapes {
 				if !strings.Contains(description, shape.action) {
 					t.Errorf("%s is not described", shape.action)
 				}
@@ -155,6 +157,36 @@ func TestToolsAreClosedAndDescribed(t *testing.T) {
 	}
 	if want := []string{"phone_status", "phone_observe", "phone_act"}; !reflect.DeepEqual(names, want) {
 		t.Errorf("tools: %v", names)
+	}
+}
+
+// The broader interactive contract must not reach the lab.
+func TestLabStaysNarrow(t *testing.T) {
+	c := connect(t, always(opened))
+	c.write(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	c.read()
+	for _, text := range []string{"longPressAt", "imeEnter", `"select"`, `"insert"`, `"start"`, "fresh observation", generalRules} {
+		if strings.Contains(c.raw, text) {
+			t.Errorf("the lab offers %q", text)
+		}
+	}
+	if !strings.Contains(c.raw, "exact substring of task") || !strings.Contains(c.raw, rules) {
+		t.Error("the lab lost its rules")
+	}
+	for _, fields := range []string{
+		`"action":"select","node":0,"start":0,"end":1`, `"action":"insert","node":0,"text":"Violet"`,
+		`"action":"wait"`, `"action":"imeEnter","node":0`, `"action":"longPressAt","x":500,"y":500`,
+		`"action":"tapAt","x":0,"y":1000`, `"action":"type","node":0,"text":""`,
+		`"action":"type","node":0,"text":"` + strings.Repeat("x", 161) + `"`,
+		`"action":"done","evidence":"` + strings.Repeat("x", 161) + `"`,
+	} {
+		c.start("phone_act", act(fields))
+		if _, failed := c.result(); !failed {
+			t.Errorf("the lab accepts %.60s", fields)
+		}
+	}
+	if len(c.sent) > 0 {
+		t.Errorf("sent %v", c.sent)
 	}
 }
 
@@ -392,7 +424,9 @@ func TestCancelledCallGetsNoResponse(t *testing.T) {
 
 func TestLastLineWithoutNewlineIsAnswered(t *testing.T) {
 	var out strings.Builder
-	s := &server{wait: maxWait, out: &out, exchange: always(opened)}
+	s := &server{wait: maxWait, out: &out, exchange: func(context.Context, json.RawMessage, string) (json.RawMessage, error) {
+		return json.RawMessage(opened), nil
+	}}
 	s.serve(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"phone_observe"}}`))
 	if !strings.Contains(out.String(), pixel) {
 		t.Error(out.String())
@@ -412,7 +446,7 @@ func TestSettingsIsTextOnly(t *testing.T) {
 		strings.Replace(payload, `"Settings"`, `"Settings","other":"Other"`, 1),
 		strings.Replace(payload, "Turn on", "Turn off", 1),
 	} {
-		if _, err := resultFrom(json.RawMessage(bad)); err == nil {
+		if _, err := resultFrom(json.RawMessage(bad), false); err == nil {
 			t.Fatal("invalid Settings scope")
 		}
 	}

@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +16,9 @@ import (
 	"time"
 	"unsafe"
 )
+
+// Room for 2000 UTF-16 units of typed text even if JSON escapes each as \uXXXX.
+const maxRequest = 16 << 10
 
 const endpoint = "@org.jesusos.phoneagent.v1"
 
@@ -62,19 +66,20 @@ func androidController(fd uintptr, uid uint32) bool {
 
 // The trusted launcher selects the grant. Never take it from an MCP argument
 // or include it in an observation.
-func query(address string, uid uint32, request json.RawMessage, taskID string) (json.RawMessage, error) {
+func query(ctx context.Context, address string, uid uint32, request json.RawMessage, taskID string) (json.RawMessage, error) {
 	if taskID != "" {
 		var fields map[string]json.RawMessage
 		if !uuid.MatchString(taskID) || json.Unmarshal(request, &fields) != nil || fields == nil || fields["taskId"] != nil {
 			return nil, errors.New("invalid grant")
 		}
 		fields["taskId"], _ = json.Marshal(taskID)
-		request, _ = json.Marshal(fields)
+		request, _ = encode(fields)
 	}
-	if len(request) > 4096 || !json.Valid(request) || bytes.ContainsAny(request, "\r\n") {
+	if len(request) > maxRequest || !json.Valid(request) || bytes.ContainsAny(request, "\r\n") {
 		return nil, errors.New("invalid request")
 	}
-	c, err := net.DialTimeout("unix", address, 2*time.Second)
+	dialer := net.Dialer{Timeout: 2 * time.Second}
+	c, err := dialer.DialContext(ctx, "unix", address)
 	if err != nil {
 		return nil, err
 	}
@@ -82,6 +87,7 @@ func query(address string, uid uint32, request json.RawMessage, taskID string) (
 	if err = c.SetDeadline(time.Now().Add(20 * time.Second)); err != nil {
 		return nil, err
 	}
+	defer context.AfterFunc(ctx, func() { c.SetDeadline(time.Unix(1, 0)) })()
 	raw, err := c.(*net.UnixConn).SyscallConn()
 	if err != nil {
 		return nil, err

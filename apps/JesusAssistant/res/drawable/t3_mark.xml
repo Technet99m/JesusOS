@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Agents mark in the phone's own palette. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M14,16 L30,32 L14,48"
+        android:strokeColor="@color/jos_accent"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="7" />
+    <path
+        android:fillColor="@color/jos_text"
+        android:pathData="M40,14 H51 A2,2 0,0 1,53 16 V48 A2,2 0,0 1,51 50 H40 A2,2 0,0 1,38 48 V16 A2,2 0,0 1,40 14 Z" />
+</vector>

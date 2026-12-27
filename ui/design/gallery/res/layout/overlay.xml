@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/jos_card">
+<LinearLayout style="@style/JosOverlay" android:layout_gravity="bottom" android:layout_margin="@dimen/jos_space_2">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+<TextView style="@style/JosText.Title" android:layout_width="0dp" android:layout_weight="1" android:text="This phone" />
+<ImageButton style="@style/JosIconButton" android:src="@drawable/jos_ic_close" android:contentDescription="@string/close" />
+</LinearLayout>
+<EditText style="@style/JosField" android:hint="Write a request" android:minLines="2" android:layout_marginTop="@dimen/jos_space_2" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/jos_space_3">
+<Button style="@style/JosButton.Secondary" android:text="Ask about screen" />
+<Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+<Button style="@style/JosButton.Primary" android:text="Review" />
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>

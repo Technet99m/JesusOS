@@ -177,7 +177,6 @@ public final class AssistActivity extends Activity {
             else Toast.makeText(this, R.string.no_space, Toast.LENGTH_LONG).show();
         }
         render();
-        AgentPanel.refresh(this);
         if (AgentMode.available(this) && !AgentMode.decided(this)) AgentMode.launch(this);
     }
 

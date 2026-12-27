@@ -32,6 +32,8 @@ const (
 	maxCodexLine  = 1 << 20
 	maxAuthFile   = 1 << 20
 	maxStatus     = 4 << 10
+	startTries    = 3
+	startPause    = 2 * time.Second
 )
 
 var loginCode = regexp.MustCompile(`^[A-Z0-9]{3,8}(-[A-Z0-9]{3,8}){1,2}$`)
@@ -44,12 +46,14 @@ type account struct {
 	certs             []string // directories with Android's CA certificates; the first usable one counts
 	dial              func(ctx context.Context, host string) (net.Conn, error)
 	limit, grace      time.Duration
+	note              func(stage) // told why a login failed, in fixed words; may be nil
 }
 
 func phoneAccount() *account {
 	return &account{codex: binDir + "/codex", home: dataDir, path: binDir + ":/system/bin",
 		certs: []string{"/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"},
-		dial:  dialAndroid, limit: loginTime, grace: codexGrace}
+		dial:  dialAndroid, limit: loginTime, grace: codexGrace,
+		note: func(s stage) { os.Stderr.WriteString("jesusd: login: " + s.Error() + "\n") }}
 }
 
 // loginTurn allows one login at a time.
@@ -97,19 +101,32 @@ func (a *account) login(ctx context.Context, conn net.Conn) {
 	done := false
 	select {
 	case loginTurn <- struct{}{}:
-		done = a.signIn(ctx, func(code string) bool {
+		err := a.signIn(ctx, func(code string) bool {
 			return emit(struct {
 				URL  string `json:"url"`
 				Code string `json:"code"`
 			}{loginURL, code})
-		}) == nil
+		})
+		done = err == nil
+		if !done && ctx.Err() != nil {
+			a.tell("stopped by the client or the time limit")
+		} else if s, ok := err.(stage); ok {
+			a.tell(s)
+		}
 		<-loginTurn
 	case <-ctx.Done():
 	case <-time.After(loginWait):
+		a.tell("another login is running")
 	}
 	emit(struct {
 		SignedIn bool `json:"signedIn"`
 	}{done})
+}
+
+func (a *account) tell(s stage) {
+	if a.note != nil {
+		a.note(s)
+	}
 }
 
 // signIn returns nil once Codex is signed in. It calls show at most once.
@@ -120,30 +137,45 @@ func (a *account) signIn(ctx context.Context, show func(code string) bool) error
 	}
 	tmp, err := a.prepare()
 	if err != nil {
-		return err
+		return stage("data directory refused")
 	}
 	ca := filepath.Join(tmp, "ca.pem")
 	if err := writeCertificates(ca, a.certs); err != nil {
-		return err
+		return stage("no CA certificates")
 	}
 	relayCtx, stopRelay := context.WithCancel(ctx)
 	defer stopRelay()
-	proxy, err := startRelay(relayCtx, a.dial)
+	proxy, err := startRelay(relayCtx, a.patientDial)
 	if err != nil {
-		return err
+		return stage("no relay")
 	}
 	// Pdeathsig follows the thread that starts Codex.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	c, err := a.start(ctx, tmp, proxy, "CODEX_CA_CERTIFICATE="+ca, "SSL_CERT_FILE="+ca)
 	if err != nil {
-		return err
+		return stage("cannot start Codex")
 	}
 	defer c.stop(a.grace)
 
 	var r struct{ Type, LoginID, UserCode, VerificationURL string }
-	if err := c.call(ctx, "account/login/start", map[string]any{"type": "chatgptDeviceCode"}, &r); err != nil {
-		return err
+	// Nobody has seen a code yet, so a passing failure is worth another try.
+	startCtx, stopStart := context.WithTimeout(ctx, codexCallTime)
+	defer stopStart()
+	for try := 1; ; try++ {
+		c.refusal = ""
+		if c.call(startCtx, "account/login/start", map[string]any{"type": "chatgptDeviceCode"}, &r) == nil {
+			break
+		}
+		why := reason(c.refusal)
+		if try == startTries || why != whyNetwork && why != whyDown {
+			return stage("no code: ") + why
+		}
+		select {
+		case <-startCtx.Done():
+			return stage("no code: ") + why
+		case <-time.After(startPause):
+		}
 	}
 	pending := true
 	defer func() {
@@ -153,13 +185,16 @@ func (a *account) signIn(ctx context.Context, show func(code string) bool) error
 		}
 	}()
 	if r.Type != "chatgptDeviceCode" || r.LoginID == "" || r.VerificationURL != loginURL ||
-		!loginCode.MatchString(r.UserCode) || !show(r.UserCode) {
-		return errLogin
+		!loginCode.MatchString(r.UserCode) {
+		return stage("no code: unexpected form")
+	}
+	if !show(r.UserCode) {
+		return stage("client left")
 	}
 	for {
 		m, err := c.next(ctx)
 		if err != nil {
-			return err
+			return stage("Codex stopped")
 		}
 		if m.Method != "account/login/completed" {
 			continue
@@ -167,24 +202,56 @@ func (a *account) signIn(ctx context.Context, show func(code string) bool) error
 		var p struct {
 			LoginID string
 			Success bool
+			Error   string
 		}
 		if json.Unmarshal(m.Params, &p) != nil {
-			return errLogin
+			return stage("not completed: unexpected form")
 		}
 		if p.LoginID != r.LoginID {
 			continue
 		}
 		pending = false
 		if !p.Success {
-			return errLogin
+			return stage("not completed: ") + reason(p.Error)
 		}
 		break
 	}
 	// Report only what Codex can use again after a restart.
 	if !a.signedIn(ctx) {
-		return errLogin
+		return stage("sign-in not saved")
 	}
 	return nil
+}
+
+const (
+	whyNetwork stage = "network failed"
+	whyDown    stage = "provider unavailable"
+)
+
+// reason sorts an error message of Codex 0.180.0. The message itself may quote private
+// text and goes nowhere.
+func reason(message string) stage {
+	if _, status, ok := strings.Cut(message, "failed with status "); ok {
+		switch {
+		case strings.HasPrefix(status, "429"):
+			return "provider limits requests"
+		case strings.HasPrefix(status, "5"):
+			return whyDown
+		}
+		return "provider refused"
+	}
+	switch {
+	case message == "":
+		return "no answer from Codex"
+	case strings.Contains(message, "error sending request"):
+		return whyNetwork
+	case strings.Contains(message, "timed out after 15 minutes"):
+		return "code expired"
+	case strings.Contains(message, "error decoding response"), strings.Contains(message, "invalid type"),
+		strings.Contains(message, "missing field"):
+		return "unexpected provider reply"
+	}
+	return "other failure"
 }
 
 func (a *account) signedIn(ctx context.Context) bool {
@@ -261,6 +328,8 @@ type appServer struct {
 	quit  chan struct{} // closed when nobody reads lines any more
 	ended chan struct{} // closed at the end of its output
 	id    int
+
+	refusal string // message of the last error reply; it may quote private text
 }
 
 type rpcMessage struct {
@@ -322,7 +391,7 @@ func (c *appServer) read(out io.Reader) {
 	for s.Scan() {
 		var m rpcMessage
 		if json.Unmarshal(s.Bytes(), &m) != nil {
-			return
+			continue // a stray line is not worth the login
 		}
 		select {
 		case c.lines <- m:
@@ -375,6 +444,12 @@ func (c *appServer) call(ctx context.Context, method string, params, result any)
 		}
 		if m.Method != "" || string(m.ID) != strconv.Itoa(c.id) {
 			continue
+		}
+		if len(m.Error) != 0 {
+			var e struct{ Message string }
+			json.Unmarshal(m.Error, &e)
+			c.refusal = e.Message
+			return errLogin
 		}
 		if len(m.Result) == 0 || json.Unmarshal(m.Result, result) != nil {
 			return errLogin

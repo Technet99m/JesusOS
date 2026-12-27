@@ -5,7 +5,9 @@ userdebug phone. Keep all payloads, test signatures and evidence outside Git.
 
 ## Integrated client
 
-The launcher entry and default assist gesture open T3 Code. Android init starts
+The **Agents** icon and default assist gesture open the unmodified T3 Code 0.1.18
+web client in Android WebView. This is an unofficial integration for a private
+emulator. It uses the same release as the on-phone server. Android init starts
 a dedicated service after first unlock. Only the owner profile is supported.
 The service runs as UID 5901 and keeps state in private, credential-encrypted
 storage under `/data/misc_ce/0/jesusos`. The app connects over a Unix socket.
@@ -13,39 +15,107 @@ The service checks its Android peer's UID and SELinux domain.
 The server and the CLI share a local base directory and the
 Projects workspace. The [bridge](t3bridge/README.md) verifies the loopback
 server before sending a session credential. Thread creation sends no model
-prompt. The [provider sign-in](jesusd/login.md) enables two dedicated requests on the phone.
-Linked environments and sending general chat messages from the thread list remain separate work.
+prompt. The [local gateway](jesusd/web.md) authenticates the WebView with a
+private session. The client handles the composer, streaming, history and
+environment settings. For linked servers, use HTTPS with a certificate
+trusted by Android. The WebView blocks cleartext LAN addresses and does
+not accept custom certificate exceptions for linked hosts. Reopening Agents
+preserves the current page while the client is alive and the gateway address
+and certificate are unchanged. A running turn may outlive the view, so check
+its history before resending.
+
+The sign-in prompt uses a local indicator of a saved account. The service
+checks file metadata only. A saved sign-in can still expire or be revoked.
+
+If the provider reports **workspace routing discovery failed** just after
+boot, wait for Android to get online, then tap **Refresh Codex provider status**
+in the provider banner. That checks the provider again. If the local service cannot
+start, use **Try again**. Long-press **Agents** and open **Settings** to
+check the connection or manage sign-in. Keep app data intact.
+
+The service offers the JesusOS theme in light and dark when the server
+has no theme collection or saved theme or appearance preference. It preserves
+explicit server choices. The upstream client applies a new server default
+once. If you previously chose a colour scheme only in the web client, you
+may need to reselect it after upgrading.
+
+New installations and old settings without a saved mode default to requiring
+approval. Explicit choices, existing drafts and existing threads can differ.
+The upstream UI can run commands as the runtime user. Check its access mode
+before sending and use a dedicated test account. The camera and lock screen
+actions have their own consent flows. Only use trusted projects on this
+development image.
+
+### Supervised shell commands
+
+Keep **Supervised** selected and inspect the full command and working
+directory at every prompt. This emulator kernel lacks the user and PID
+namespaces needed by Bubblewrap. For `uname -a`, the first **Command approval**
+asks to attempt the command in the sandbox. The second prompt reads
+**command failed; retry without sandbox?** Approving that retry runs
+the command without the CLI sandbox. Android still enforces SELinux,
+but UID 5901 can read its own provider credentials and change its files.
+Decline unfamiliar commands and avoid session-wide approval. Use a linked
+Linux environment with working sandbox support for untrusted work.
+
+The image installs the pinned code-mode host and `rg` beside the CLI in
+`/product/bin/jos`, with Bubblewrap under `codex-resources/bwrap`.
+The runtime sets `SHELL=/system/bin/sh`. The CLI may display `/bin/sh`,
+which resolves to the Android shell on this image. Updating the app alone
+cannot repair a missing product executable.
+
+For a cold upgrade, shut down the emulator and back up the entire AVD
+directory and its companion `.ini` file, preserving timestamps. Point the
+existing AVD's `image.sysdir.1` and `tag.id` at the new matching image.
+Keep all data disks, overlays, keys and metadata together. Boot without
+loading or saving snapshots and omit `-wipe-data`. Verify existing history
+before sending a new prompt. Keep the backup until the upgrade is verified.
 
 ### Private test device
 
 Use an owner-only, persistent x86_64 test AVD and a test account. Keep the
 emulator window private. Disable screen sharing, recording, snapshots and
-automation during sign-in. A mirror may be blank because Android protects
-the sign-in window. The userdebug image and its shared runtime UID are for
+automation during sign-in. On this userdebug emulator, the instructions
+are visible in a mirror. The code is hidden until you explicitly tap
+**Show code on mirrors (test emulator)**. Do this only on a private display.
+Keep the emulator awake until the attempt completes.
+The userdebug image and its shared runtime UID are for
 development. Anyone who controls the emulator host can access guest data.
 
-1. Unlock Android at least once. Open **T3 Code**, then **Model provider** →
-   **Sign in to OpenAI** → **Start sign-in**. Leave that screen open. On another
-   trusted device, open the exact official address shown and enter the code
+1. Unlock Android at least once. Open **Agents**, then **Sign in** → **Start sign-in**.
+   On another trusted device, open the exact official address shown and enter the code
    there. Never put it in a message, a command or a test report. Wait for
-   confirmation on the phone. A new sign-in can replace a revoked session.
-2. For a camera question leave **Agent mode** off. Open the regular unlocked
+   confirmation on the phone. Home and reopening Agents keep the attempt
+   alive while the app process runs. Returning hides the code from mirrors
+   again. Back, Close, Cancel, a locked device or process death stop the
+   attempt. Use **Try again** to request a new code after a failure. A new
+   sign-in can replace a revoked session.
+2. For a camera question, open the regular unlocked
    Camera, tap **Ask**, review the image, type the question and tap **Send**.
+   For camera tests use the emulator's virtual cameras, for example
+   `-camera-front emulated -camera-back virtualscene`. With both cameras
+   disabled, Aperture can exit during CameraX initialization.
    **New photo** takes another frame for a follow-up. The app never saves
-   the image to the gallery. With Agent mode on, the camera uses the separate
-   host test relay shown on the screen. No automatic fallback occurs.
-3. For the Settings test, set a PIN and turn dark theme off. Open **JesusOS
-   Assistant** → **Agent mode**, read the warning, enable it, then enable
+   the image to the gallery. On a normal phone the destination is your model
+   provider. Only an explicitly connected image lab can use the host relay.
+   Check the destination before sending. A change requires a new decision.
+3. For the Settings test, set a PIN and turn dark theme off. Long-press **Agents**
+   and open **Settings** → **Phone access**, read the warning, enable it, then enable
    **Phone Use** in Android Accessibility settings. Use the English UI. Lock
    and wake the device. Hold **Ask the agent** at bottom left, type “Turn on
    dark theme”, tap **Ask**, and unlock normally. Leave the phone untouched
    while the agent navigates Settings. Stop or take over to interrupt it.
    Only this specific setting is supported. Verify the switch in Display.
-4. After testing, disable Phone Use and Agent mode separately. Turning them
+4. With both toggles enabled, try “Open Clock” in a local T3 chat.
+   Supported apps are available without further prompts. Ask “Which apps can you use?”
+   to list them, or exclude apps under **Phone access** → **Manage app access**.
+   Keep T3 in front until the app opens. See [Phone Use](../../apps/PhoneAgent)
+   for screen sharing, task limits and a disposable Contacts check.
+5. After testing, disable Phone Use and Phone access separately. Turning them
    off does not revoke the provider sign-in or undo an applied change.
 
 The installed controller checks the task grant and the runtime's Unix socket
-credentials and SELinux label. The task UUID is passed as a process argument.
+credentials and SELinux label. The launcher supplies the task UUID over a private pipe.
 Processes sharing the runtime UID and domain are inside the trust boundary.
 The system app has no host decision provider. A disposable lab APK changes
 that for the host-backed Settings test only.
@@ -61,9 +131,13 @@ restricted host adapter and synthetic inputs. The latter takes the lab
 directory described in the [controller tests](../../apps/PhoneAgent/README.md).
 Neither run establishes a signed-in guest result.
 
-The product build installs a read-only, reduced headless payload in
+The product build installs the pinned read-only server, web client and notices in
 `/product/bin/jos`. It replaces the pinned executable's ELF interpreter path
 with the bundled Debian loader, leaving the executable offsets intact.
+It includes the [upstream MIT notice](T3-LICENSE) and the client's
+third-party notices. Review the [upstream branding policy](https://github.com/pingdotgg/t3code/blob/v0.1.18/TRADEMARK.md)
+and the licensing of bundled dependencies before distributing an image.
+
 The product includes a service policy for this emulator. It leaves the Android
 app syscall filter intact and copies no accounts. Keep the test kit below out of the image.
 
@@ -102,15 +176,15 @@ systemd-run --user --collect --wait --pipe --working-directory="$PWD" \
   --checksums "$run/images.sha256" --out "$evidence" --this-phone --jelly-selection "$driver"
 ```
 
-The test taps the real Home icon, checks for an empty local project, switches
-to Settings, holds Power and creates one uniquely named blank thread. It
-reopens that thread after an app force-stop, via Meta+Space and after reboot.
+The test opens Agents from Home, taps **Not now** on the sign-in screen and
+checks the signed-out composer before and after reopening the app. It repeats that check via Power from Settings, after an app force-stop, via
+Meta+Space and after reboot. It never signs in or submits a prompt.
 The test skips the Android setup wizard on fresh data. It does not set a role
 or supply a URL or account. To also exercise a service restart, append
 `--restart-runtime "$debugKit"` with the DebugSettingsTests APK directory.
 Only after the reboot check, this option temporarily enables guest root
 debugging, restarts the named init service, checks that both process IDs changed under UID 5901,
-restores the shell and switch and verifies the same thread from the app.
+restores the shell and switch and verifies the web client again.
 
 The second path stages the complete Linux userland on a disposable guest.
 It needs the separate Phone Use test kit (PhoneAgent.apk and phone-mcp built

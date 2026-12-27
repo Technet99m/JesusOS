@@ -18,6 +18,9 @@ final class CameraAskSession {
     /** The last answered turn, or two empty strings. */
     final String question, answer;
 
+    /** Whether the turn went to the test host. The next photo must go to the same place. */
+    final boolean host;
+
     final boolean include;
     /** Text typed but not sent. */
     final String draft;
@@ -26,11 +29,17 @@ final class CameraAskSession {
     private final long deadline;
 
     private CameraAskSession(
-            String question, String answer, boolean include, String draft, long deadline) {
+            String question,
+            String answer,
+            boolean include,
+            String draft,
+            boolean host,
+            long deadline) {
         this.question = question;
         this.answer = answer;
         this.include = include;
         this.draft = draft;
+        this.host = host;
         this.deadline = deadline;
         byte[] random = new byte[32];
         new SecureRandom().nextBytes(random);
@@ -38,8 +47,9 @@ final class CameraAskSession {
     }
 
     /** Replaces any stored session and returns the new one's token. */
-    static String store(String question, String answer, boolean include, String draft, long now) {
-        stored = new CameraAskSession(question, answer, include, draft, now + TTL_MS);
+    static String store(
+            String question, String answer, boolean include, String draft, boolean host, long now) {
+        stored = new CameraAskSession(question, answer, include, draft, host, now + TTL_MS);
         return stored.token;
     }
 

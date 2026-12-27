@@ -132,6 +132,44 @@ async function agentState(sh: Shell) {
   };
 }
 
+class ImageHostRefused extends Error {}
+
+// Register only for the explicit image lab. Ordinary health checks, the photo
+// picker and phone actions must never select a destination for a picture.
+export async function withImageHost(
+  command: Command,
+  boot: string,
+  run: (renew: () => Promise<void>) => Promise<void>,
+) {
+  const set = async (method: "connect" | "disconnect") => {
+    await checkLineageShell(command, boot);
+    const result = await command(
+      ["shell", "content call --uri " + uri + " --user 0 --method " + method],
+      8000,
+    );
+    if (method === "connect" && result === "Result: Bundle[{data=refused}]")
+      throw new ImageHostRefused("Phone unavailable for image questions");
+    if (result !== "Result: Bundle[{data=" + method + "ed}]")
+      throw Error("Image host " + method + " failed");
+  };
+  let completed = false;
+  try {
+    await set("connect");
+    await run(() => set("connect"));
+    completed = true;
+  } finally {
+    // Also close a grant whose connect reply was lost. If the guest is
+    // unreachable the registration expires in the app.
+    // SIGINT also stops the private adb server and the disposable guest.
+    // Preserve the original error if teardown has already started.
+    try {
+      await set("disconnect");
+    } catch (error) {
+      if (completed) throw error;
+    }
+  }
+}
+
 export function bridge(command: Command, boot: string, model = answer) {
   const guard = () => checkLineageShell(command, boot);
   async function status(id?: string) {
@@ -377,13 +415,23 @@ export async function askScreen(
   if ((await host.status()) !== "idle")
     throw Error("Expected unused built-in assistant");
   await checkBuiltIn(shell);
-  if (!dir) {
+  if (picker) {
+    return exerciseScreen(boot, command, record, picker, fast, host);
+  }
+  return withImageHost(command, boot, async (renew) => {
+    if (dir)
+      return exerciseScreen(boot, command, record, picker, fast, host, renew);
+    let refresh = performance.now() + 240000;
     // No instrumentation, assistant assignment or screen capture by the host.
     record("Image questions enabled", { minutes: 30 });
     const until = performance.now() + 1800000;
     let failures = 0;
     while (performance.now() < until) {
       try {
+        if (performance.now() >= refresh) {
+          await renew();
+          refresh = performance.now() + 240000;
+        }
         if ((await host.status()) === "queued") {
           try {
             await host.deliver();
@@ -402,12 +450,26 @@ export async function askScreen(
         }
         failures = 0;
       } catch (e) {
-        if (!(e instanceof AdbFailure) || ++failures > 2) throw e;
+        // A locked guest refuses renewal. Skip delivery, keep the deadline
+        // and try again on the next pass. Scripted sends must still fail.
+        if (e instanceof ImageHostRefused) failures = 0;
+        else if (!(e instanceof AdbFailure) || ++failures > 2) throw e;
       }
       await Bun.sleep(1500);
     }
-    return;
-  }
+  });
+}
+
+async function exerciseScreen(
+  boot: string,
+  command: Command,
+  record: RecordStep,
+  picker: boolean,
+  fast: boolean,
+  host: ReturnType<typeof bridge>,
+  renew?: () => Promise<void>,
+) {
+  const shell = (line: string) => command(["shell", line], 12000);
   const phase = phases(command, record);
   const open = () =>
     shell(
@@ -466,6 +528,8 @@ export async function askScreen(
       await phase("ask_access");
     } else if ((await mode(command)) !== "ready")
       throw Error("Expected enabled agent mode");
+    if (!renew) throw Error("Image host required");
+    await renew();
     const code = String(randomInt(10000, 100000));
     await shell(
       "am start -S -W --user 0 -n " +
@@ -511,6 +575,9 @@ export async function askScreen(
     let image = "",
       previous = "";
     for (const turn of [0, 1]) {
+      await renew();
+      if (fast && (await mode(command)) !== "ready")
+        throw Error("Phone access changed");
       await phase(
         fast
           ? turn
@@ -567,7 +634,7 @@ export async function askScreen(
     await checkLineageShell(command, boot);
     await shell("input keyevent KEYCODE_ASSIST");
     await waitFor("protected fallback", async () =>
-      / u0 org\.jesusos\.assistant\/(?:org\.jesusos\.assistant)?\.AssistActivity\}/.test(
+      / u0 org\.jesusos\.assistant\/(?:org\.jesusos\.assistant)?\.T3Activity\}/.test(
         await focus(),
       ),
     );
@@ -657,11 +724,11 @@ export async function checkAfterReboot(
   record("Agent choice persisted", { state: expected });
   if (!fast) return;
   await sh(
-    "am start -W --user 0 -a android.intent.action.ASSIST -n " +
+    "am start -W --user 0 -a android.intent.action.APPLICATION_PREFERENCES -n " +
       app +
-      "/.AssistActivity",
+      "/.AgentSettingsActivity",
   );
-  await phases(command, record)("ask_panel_stop");
+  await phases(command, record)("ask_off");
   await waitFor("stop agent", async () => (await mode(command)) === "off");
   const report = await sh(
     "content call --uri " + uri + " --user 0 --method diagnostics",
@@ -675,9 +742,9 @@ export async function checkAfterReboot(
   await sh("input keyevent KEYCODE_HOME");
   await Bun.sleep(1200);
   await sh("input keyevent KEYCODE_ASSIST");
-  await waitFor("text panel after Stop", async () =>
-    (await sh("dumpsys window | grep -m 1 mCurrentFocus || true")).includes(
-      ".AssistActivity}",
+  await waitFor("conversation after Stop", async () =>
+    / u0 org\.jesusos\.assistant\/(?:org\.jesusos\.assistant)?\.T3Activity\}/.test(
+      await sh("dumpsys window | grep -m 1 mCurrentFocus || true"),
     ),
   );
   if (!pid || (await sh("pidof com.android.systemui")) !== pid)

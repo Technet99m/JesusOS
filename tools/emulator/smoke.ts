@@ -47,6 +47,9 @@ function config() {
       "selection-menu": { type: "string" },
       "jelly-selection": { type: "string" },
       "live-t3": { type: "string" },
+      "lock-task": { type: "string" },
+      "camera-ask": { type: "boolean" },
+      "phone-runtime": { type: "boolean" },
       "this-phone": { type: "boolean" },
       "restart-runtime": { type: "string" },
       "local-agent": { type: "string" },
@@ -233,6 +236,35 @@ function config() {
   }
   const ask = v["ask-screen"] || !!agent;
   const fast = v["agent-mode"];
+  const lockTask = v["lock-task"];
+  const cameraAsk = v["camera-ask"];
+  const phoneRuntime = v["phone-runtime"];
+  const feature = lockTask !== undefined || cameraAsk || phoneRuntime;
+  if (
+    feature &&
+    ((phoneRuntime && (lockTask !== undefined || cameraAsk)) ||
+      !dedicatedBoot ||
+      !jellySelection ||
+      picker ||
+      ask ||
+      fast ||
+      localThreads ||
+      localAgent !== undefined ||
+      liveT3 !== undefined ||
+      v.wireguard !== undefined ||
+      v["debug-settings"] !== undefined ||
+      v["manual-t3"] ||
+      v["visual-t3"] ||
+      (lockTask !== undefined &&
+        (cameraAsk ||
+          !lockTask ||
+          !["PhoneAgentLab.apk", "PhoneAgentTests.apk"].every((name) =>
+            existsSync(join(lockTask, name)),
+          ))))
+  )
+    throw Error(
+      "Use one of --lock-task DIR, --phone-runtime or --camera-ask with a dedicated provisioned checksummed Lineage boot and --jelly-selection DIR",
+    );
   if (fast && (!ask || !jellySelection))
     throw Error("Use --agent-mode with --ask-screen and --jelly-selection DIR");
   if (
@@ -390,6 +422,10 @@ function config() {
     manual,
     ask,
     localThreads,
+    lockTask,
+    cameraAsk,
+    phoneRuntime,
+    feature,
     restartRuntime,
     localAgent,
     fast: fast || !!agent,
@@ -440,9 +476,10 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     "-no-boot-anim",
     "-no-metrics",
     "-camera-front",
-    "none",
-    "-camera-back",
-    "none",
+    c.cameraAsk ? "emulated" : "none",
+    ...(c.cameraAsk
+      ? (await import("./camera-scene")).cameraArgs(home)
+      : ["-camera-back", "none"]),
     "-gpu",
     "swiftshader",
     "-accel",
@@ -497,11 +534,14 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     try {
       const [code, out, err] = await Promise.all([
         child.exited,
-        tail(child.stdout, c.ask || png ? 16 * 1024 * 1024 : undefined),
+        tail(
+          child.stdout,
+          c.ask || c.feature || png ? 16 * 1024 * 1024 : undefined,
+        ),
         tail(child.stderr),
       ]);
       if (code !== 0 || out.truncated) {
-        if (c.ask || c.localThreads || c.localAgent)
+        if (c.ask || c.feature || c.localThreads || c.localAgent)
           throw new AdbFailure("Image session bridge command failed");
         if (
           (c.jellySelection || c.manual) &&
@@ -624,7 +664,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       "logcat -d -b crash -v brief -m 1 -e 'FATAL EXCEPTION|Fatal signal|Abort message:'",
     );
     if (/FATAL EXCEPTION|Fatal signal|Abort message:/i.test(crashes)) {
-      if (!c.ask && !c.localThreads && !c.localAgent)
+      if (!c.ask && !c.feature && !c.localThreads && !c.localAgent)
         log(join(home, "crash.log"), crashes);
       throw Error("Fatal error in crash buffer");
     }
@@ -702,7 +742,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       focused = focus.match(/\bu\d+\s+([\w.]+)\//)?.[1] ?? "";
       if (focused === pkg && settling) {
         record(name, { pkg });
-        if (!c.ask && !c.localThreads && !c.liveT3 && !c.picker)
+        if (!c.ask && !c.feature && !c.localThreads && !c.liveT3 && !c.picker)
           await screenshot(name);
         return true;
       }
@@ -957,6 +997,72 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       const remaining = persistAfter - performance.now();
       if (remaining > 0) await Bun.sleep(Math.ceil(remaining));
     };
+    if (c.feature && c.jellySelection) {
+      const { setupAgent } = await import("./ask-screen");
+      await setupAgent(c.jellySelection, id, command, record, true);
+      if (c.phoneRuntime) {
+        const { checkPhoneRuntime } = await import("./lock-driver");
+        await checkPhoneRuntime(id, command, record);
+      }
+      if (c.cameraAsk) {
+        const { testCamera } = await import("./camera-driver");
+        const { aimCamera, changeFrame } = await import("./camera-scene");
+        await aimCamera(command);
+        await testCamera(
+          id,
+          command,
+          record,
+          () => changeFrame(command),
+          async () => {
+            // Evidence of the disposable virtual scene only. Never inspect the
+            // composer, keyguard, other apps, or a physical camera.
+            await Bun.sleep(5000);
+            const focus = await shell(
+              "dumpsys window | grep -m 1 mCurrentFocus || true",
+            );
+            const aperture = focus.includes("org.lineageos.aperture/");
+            const top = (
+              await shell(
+                "dumpsys activity activities | grep -m 1 topResumedActivity || true",
+              )
+            ).match(/ u0 ([A-Za-z0-9._]+\/[A-Za-z0-9._]+)/)?.[1];
+            const errors = (
+              await shell(
+                "logcat -b crash -d -v brief | grep -iE 'Caused by:|Exception:|Process:' | head -8 || true",
+              )
+            ).match(/[.a-zA-Z]+(?:Exception|Error):/g);
+            record("Camera diagnostics", { top, errors });
+            record("Virtual viewfinder", {
+              aperture,
+              permissions: focus.includes("permissioncontroller/"),
+            });
+            if (aperture) await screenshot("virtual-camera");
+          },
+        );
+      } else if (c.lockTask) {
+        const { testLock } = await import("./lock-driver");
+        const { setupDarkThemeLab, runDarkThemeModel } = await import(
+          "./phone-agent"
+        );
+        const restore = await setupDarkThemeLab(
+          c.lockTask,
+          id,
+          command,
+          record,
+        );
+        try {
+          await testLock(id, command, record, async () => {
+            if ((await runDarkThemeModel(id, command, record)) !== 1)
+              throw Error("Expected one verified switch change");
+          });
+        } finally {
+          await restore();
+        }
+      }
+      await crashCheck();
+      record("passed");
+      return;
+    }
     if (c.localThreads && c.jellySelection) {
       record("Loopback-only host network", {});
       const { thisPhone } = await import("./this-phone");
@@ -1173,7 +1279,8 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     record("passed");
   } catch (error) {
     record("failed", { error: String(error) });
-    if (c.ask || c.picker || c.localThreads || c.localAgent) throw error;
+    if (c.ask || c.feature || c.picker || c.localThreads || c.localAgent)
+      throw error;
     try {
       const logs = await command(
         [

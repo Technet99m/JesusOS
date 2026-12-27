@@ -1,22 +1,41 @@
-# Ask from the lock screen and the camera
+# Assistant, Contacts and Settings integration
 
-Two platform patches that open the assistant. They do not need the JesusOS theme and can be applied
-with or without it.
+Apply these patches to the synced phone projects with or without the JesusOS theme.
 
 | Patch                          | Project                  | Base                                       |
 | ------------------------------ | ------------------------ | ------------------------------------------ |
 | `frameworks_base.patch`        | `frameworks/base`        | `a13cf5bff16adc794aabde96c1855f2851fcbd4f` |
 | `packages_apps_Aperture.patch` | `packages/apps/Aperture` | `767ab91bf6cb1f77928752f24994a6deede6467e` |
+| `packages_apps_Contacts.patch` | `packages/apps/Contacts` | `117939bb307da6953448ee26d08f65a2526862c9` |
+| `packages_apps_Settings.patch` | `packages/apps/Settings` | `3e01adbaf64049d4a67ee492739eed8257da0565` |
 
-```sh
-for p in frameworks/base packages/apps/Aperture; do
+```bash
+for p in frameworks/base packages/apps/Aperture packages/apps/Contacts packages/apps/Settings; do
   git -C PLATFORM/$p apply --check "$PWD/ui/ask/${p//\//_}.patch" &&
   git -C PLATFORM/$p apply "$PWD/ui/ask/${p//\//_}.patch"
 done
 ```
 
-Add `--reverse` to take them out. Both modules are already in the product image, so no `.mk` or
+Add `--reverse` to take them out. All four modules are already in the product image, so no `.mk` or
 `Android.bp` changes are needed.
+
+## Settings
+
+On the userdebug emulator only, the Settings activity includes its current
+fragment class in the root accessibility node. Phone Use checks that the
+window belongs to the system Settings app and checks this marker on every
+read. The [supported pages](../../apps/PhoneAgent/src/org/jesusos/phoneagent/SettingsScope.java)
+include Display, Sound, Battery and Date & time. Unrecognized screens,
+permission management and Settings dialogs require a manual handoff. The
+separate [theme patch](../patches/packages_apps_Settings.patch) changes only resources.
+
+## Contacts
+
+Only on the x86_64 userdebug phone, Contacts delays its notification permission
+request until import or export. When inserting a contact without a storage
+default or another writable account, Contacts uses the device for that insert.
+It leaves existing choices alone. This also applies to manual inserts on the
+test image. The controller never chooses accounts or grants Android permissions.
 
 ## Lock screen
 
@@ -35,6 +54,11 @@ every other shortcut.
 - It is only the default. A shortcut the user already picked for that corner is kept.
 
 ## Camera
+
+The integrated x86_64 phone stages an Aperture resource overlay from `overlay/`.
+Goldfish assigns virtual-scene cameras IDs starting at 10. Aperture normally
+hides cameras other than 0 and 1, which can leave only the emulated front
+camera available. The overlay allows the virtual rear camera on this product.
 
 An **Ask** button in the regular camera. View `org.lineageos.aperture:id/askButton`, description "Ask
 the agent about this view".

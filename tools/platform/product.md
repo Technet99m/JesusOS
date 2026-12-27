@@ -6,7 +6,20 @@ The phone inherits `generic_system.mk`, which reserves the root and system paths
 
 ## Add the camera and lock screen controls
 
-Apply the [two pinned patches](../../ui/ask/README.md) once in the synced platform projects before building. Check the revisions listed there and start with clean projects. This rebuilds SystemUI and Aperture from source. Keep the patch digests with the resolved manifest, since Repo does not record uncommitted platform changes. To remove the controls, reverse the same patches separately from reverting the staged product.
+Apply the [four pinned patches](../../ui/ask/README.md) once in the synced platform projects before building. Check the revisions listed there and start with clean projects. This rebuilds SystemUI, Aperture, Contacts and Settings from source. Keep the patch digests with the resolved manifest, since Repo does not record uncommitted platform changes. To remove the controls, reverse the same patches separately from reverting the staged product.
+
+## Add the system theme
+
+After applying the Ask changes, run these from the manifest checkout. Set `PLATFORM` to the absolute path of the synced phone tree.
+
+```sh
+ui/tests/run.sh "$PLATFORM"
+ui/apply.sh check "$PLATFORM"
+ui/apply.sh apply "$PLATFORM"
+ui/apply.sh check "$PLATFORM"
+```
+
+Apply once. The final check should show all six projects as applied. The theme uses a separate `vendor/jesus` product overlay that takes precedence over the unthemed workspace for new devices. Upgrades keep the existing workspace. Keep the platform patches and theme resources at the same revision as the [manifest checkout](../../ui/README.md). Use `ui/apply.sh revert "$PLATFORM"` with the same checkout to remove the theme before updating it.
 
 ## Stage and verify
 
@@ -26,7 +39,7 @@ stage="$manifest/tools/platform/stage-product.sh"
 "$stage" verify "$receipts"
 ```
 
-Keep `JESUSOS_LOCAL` set for both apply and verify. With this directory the script stages the pinned headless runtime, compiled service and bridge, init and product policy, the first Home layout and the [Phone Use controller](../../apps/PhoneAgent/README.md). The controller’s accessibility service remains off until enabled in Android Settings. See [local prerequisites](../local-agent/README.md). The Home layout applies when Launcher3 creates the default 4×5 or 5×5 grid. Existing profiles keep their layouts. The public emulator test key is unsuitable for a physical device. Without this variable the script stages an app-only development build, which cannot connect to a local environment.
+Keep `JESUSOS_LOCAL` set for both apply and verify. With this directory the script stages the pinned runtime and web client, compiled service and bridge, init and product policy, the first Home layout and the [Phone Use controller](../../apps/PhoneAgent/README.md). The controller’s accessibility service remains off until enabled in Android Settings. See [local prerequisites](../local-agent/README.md). The Home layout applies when Launcher3 creates the default 4×5 or 5×5 grid. Existing profiles keep their layouts. The public emulator test key is unsuitable for a physical device. Without this variable the script stages an app-only development build, which cannot connect to a local environment.
 
 Only `Android.bp`, `AndroidManifest.xml`, `src/**/*.java` and `res/**/*.xml` enter `vendor/extra/JesusAssistant/`. Keep the module self-contained. The script checks its name, package and app type. The app module excludes fixture packages, test directories, binaries and signing files. Source links are rejected. The generated product file and module inputs are listed in the printed run directory's `files.sha256`. Keep this inventory with the build evidence because Repo's manifest excludes these local additions.
 

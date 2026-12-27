@@ -1,57 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-     SPDX-FileCopyrightText: The JesusOS Project
-     SPDX-License-Identifier: Apache-2.0
--->
-<!-- T3 Code launcher client: threads on this phone. -->
 <resources>
-    <string name="t3_title">T3 Code</string>
-    <string name="t3_back">All threads</string>
-    <string name="t3_target">Where threads run</string>
-    <string name="t3_this_phone">This phone</string>
-    <string name="t3_linked">Linked computer: unavailable</string>
-    <string name="t3_linked_note">This version can’t link to a computer yet.</string>
-    <string name="t3_project">Project</string>
-    <string name="t3_project_unknown">Not loaded yet</string>
-    <string name="t3_threads">Threads on this phone</string>
-    <string name="t3_threads_empty">No threads yet. Tap New thread to create one.</string>
-    <string name="t3_resume">Resume</string>
-    <string name="t3_resume_last">Resume · last opened</string>
-
-    <!-- Provider -->
-    <string name="t3_signed_out">Model provider</string>
-    <string name="t3_signed_out_note">Local threads work without an account. Sign in for camera questions and lock screen tasks. Sending messages from this view is still unavailable.</string>
-
-    <!-- New thread -->
-    <string name="t3_new">New thread</string>
-    <string name="t3_new_title">Title (optional)</string>
-    <string name="t3_new_create">Create</string>
-    <string name="t3_new_cancel">Cancel</string>
-    <!-- Sent when the title is left blank -->
-    <string name="t3_new_default">New thread</string>
-
-    <!-- One thread -->
-    <string name="t3_messages_empty">No messages in this thread yet.</string>
-    <string name="t3_messages_missing">T3 Code didn’t return this thread’s messages.</string>
-    <string name="t3_role_user">You</string>
-    <string name="t3_role_agent">Agent</string>
-    <string name="t3_role_system">System</string>
-    <string name="t3_role_other">Other</string>
-    <string name="t3_untitled">Untitled thread</string>
-
-    <!-- Running -->
-    <string name="t3_loading">Connecting to T3 Code on this phone…</string>
-    <string name="t3_creating">Creating the thread…</string>
-    <string name="t3_opening">Opening the thread…</string>
-
-    <!-- Failed -->
-    <string name="t3_reconnect">Reconnect</string>
-    <string name="t3_error_missing">T3 Code isn’t installed or ready on this phone.</string>
-    <string name="t3_error_connect">Couldn’t connect to T3 Code on this phone.</string>
-    <string name="t3_error_timeout">T3 Code on this phone didn’t answer in time.</string>
-    <string name="t3_error_blocked">Android blocked access to T3 Code on this phone.</string>
-    <string name="t3_error_response">T3 Code sent an answer this app can’t read.</string>
-    <string name="t3_error_failed">T3 Code on this phone couldn’t finish this.</string>
-    <string name="t3_error_new">The thread may still have been created. Reconnect and check the list before you create it again.</string>
-    <string name="t3_error_stale">The list may be out of date.</string>
+    <string name="t3_title">Agents</string>
+    <string name="t3_loading">Starting…</string>
+    <string name="t3_sign_in_title">Sign in to start</string>
+    <string name="t3_sign_in_body">Agents on this phone work through your OpenAI account.</string>
+    <string name="t3_sign_in">Sign in</string>
+    <string name="t3_later">Not now</string>
+    <string name="t3_error_title">Agents didn’t start</string>
+    <string name="t3_error_connect">The service on this phone isn’t answering. It can take a minute after the phone starts.</string>
+    <string name="t3_error_blocked">The service on this phone didn’t pass a security check, so nothing was opened.</string>
+    <string name="t3_reconnect">Try again</string>
+    <string name="t3_settings">Settings</string>
 </resources>

@@ -296,20 +296,20 @@ public final class LockAskActivity extends Activity {
         setShowWhenLocked(false);
         render();
         Retained owner = retained;
-        Runnable cancel = null;
+        AskDispatch.Call call = null;
         try {
-            cancel =
+            call =
                     AskDispatch.start(
                             this,
                             question,
-                            null,
                             answer -> MAIN.post(() -> answered(owner, answer.text)));
         } catch (RuntimeException failed) {
             // Not logged, because the message can include the question.
         }
-        owner.request.started(cancel);
+        AskDispatch.Call started = call;
+        owner.request.started(started == null ? null : started::stop);
         // Never retried, because it could have started before it failed.
-        if (cancel == null && owner.request.answered(getString(R.string.lock_ask_not_started))) {
+        if (started == null && owner.request.answered(getString(R.string.lock_ask_not_started))) {
             render();
         }
         if (owner.screen == this) schedulePoll(LOCK_CHECK_MS);

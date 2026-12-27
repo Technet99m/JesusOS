@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeoutException;
 import org.json.JSONObject;
 
-/** The Android client has no network permission, environment secret or provider credentials. */
+/** Only the signed system package can request a browser session from the local runtime. */
 final class T3Runtime {
     private static final int OWNER = 5901;
     private static final LocalSocketAddress SERVICE =
@@ -40,7 +40,7 @@ final class T3Runtime {
                 try {
                     socket.connect(SERVICE);
                 } catch (IOException starting) {
-                    if (!op.equals("list")) throw starting;
+                    if (!op.equals("list") && !op.equals("web")) throw starting;
                     Thread.sleep(400);
                     continue;
                 }
@@ -48,7 +48,11 @@ final class T3Runtime {
                 // A queued create may still commit. Wait through the bridge deadline and never
                 // replay it.
                 socket.setSoTimeout(
-                        op.equals("new") ? 210000 : op.equals("preflight") ? 40000 : 30000);
+                        op.equals("new")
+                                ? 210000
+                                : op.equals("web")
+                                        ? 95000
+                                        : op.equals("preflight") ? 40000 : 30000);
                 socket.getOutputStream().write(line);
                 JSONObject reply = read(socket.getInputStream());
                 if (reply.has("error")) throw new IOException();

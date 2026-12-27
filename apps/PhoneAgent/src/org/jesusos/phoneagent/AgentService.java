@@ -19,14 +19,17 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.Button;
 import android.widget.TextView;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
@@ -41,16 +44,48 @@ import org.json.JSONObject;
 public final class AgentService extends AccessibilityService {
     private static AgentService service;
     private static String result = "";
+    // Separate from any task grant. Never surface another app's text in the launcher.
+    private static String resultId = "", summary = "";
+
+    private static void finishResult(String state, String message) {
+        result = message;
+        resultId = UUID.randomUUID().toString();
+        switch (state) {
+            case "done":
+            case "home":
+                summary = "Task complete.";
+                break;
+            case "touch":
+            case "stopped":
+                summary = "Stopped. You have control.";
+                break;
+            default:
+                summary = "Task incomplete.";
+        }
+    }
+
+    static String overview(android.os.Bundle reply) {
+        reply.putString("resultId", resultId);
+        reply.putString("outcome", summary);
+        return running() ? "running" : "idle";
+    }
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService reader = Executors.newSingleThreadExecutor();
     private Run active;
     private GuestEndpoint endpoint;
     private View bar;
+    private String returnFrom;
+    // Kept between runs, because a picker can be left open by an earlier one.
+    private final AppTasks tasks = new AppTasks();
     private final BroadcastReceiver screenOff =
             new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context context, Intent intent) {
-                    if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) stop();
+                    if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                        stop();
+                        dismiss();
+                    }
                 }
             };
 
@@ -59,6 +94,11 @@ public final class AgentService extends AccessibilityService {
         super.onCreate();
         registerReceiver(
                 screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED);
+    }
+
+    /** The connected service, or null. */
+    static AgentService instance() {
+        return service;
     }
 
     static boolean connected() {
@@ -75,23 +115,64 @@ public final class AgentService extends AccessibilityService {
 
     static void start(MainActivity owner, String task) {
         if (running() || !connected() || !owner.hasWindowFocus() || !Access.enabled(owner)) return;
-        service.begin(owner, task, null);
+        // The test variants bring their own model. The built-in controller asks the assistant.
+        String id = Access.builtIn(owner) ? UUID.randomUUID().toString() : null;
+        service.begin(owner, task, id, false);
     }
 
     static void startTheme(String id) {
-        service.begin(null, ThemeScope.ENABLE, id);
+        service.begin(null, ThemeScope.ENABLE, id, false);
     }
 
-    private void begin(MainActivity owner, String task, String requestId) {
-        dismiss();
-        active = new Run(owner, task, requestId);
-        Decisions.begin(requestId);
+    /**
+     * Starts a task under the active Phone Use setting with the assistant still in front. Call on
+     * the main thread with a fresh UUID. Returns whether the task started.
+     */
+    static boolean startInteractive(String id, String task) {
+        if (Looper.myLooper() != Looper.getMainLooper()
+                || running()
+                || !connected()
+                || !uuid(id)
+                || task == null
+                || task.isBlank()
+                || task.length() > 2000
+                || !Access.enabled(service)
+                || !service.assistantFocused()) return false;
+        service.begin(null, task, id, true);
+        return running() && id.equals(service.active.requestId);
+    }
+
+    /** Ends only the manual task with this ID. The message is shown as it is. */
+    static void manualFailed(String id, String message) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            new Handler(Looper.getMainLooper()).post(() -> manualFailed(id, message));
+            return;
+        }
+        if (id != null && running() && id.equals(service.active.manualId))
+            service.active.end("unavailable", message);
+    }
+
+    private static boolean uuid(String id) {
         try {
-            active.begin();
+            return id != null && UUID.fromString(id).toString().equals(id);
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
+    private void begin(MainActivity owner, String task, String id, boolean interactive) {
+        dismiss();
+        Run run = new Run(owner, task, id, interactive);
+        active = run;
+        Decisions.begin(id);
+        try {
+            run.begin();
+            if (run.manualId != null) ManualRun.start(this, run.manualId, run.theme);
         } catch (RuntimeException unavailable) {
             active = null;
+            if (run.manualId != null) ManualRun.cancel(run.manualId);
             Decisions.clear("unavailable");
-            result = "Could not show Phone Use controls.";
+            finishResult("unavailable", "Could not show Phone Use controls.");
             dismiss();
         }
         if (owner != null) owner.refresh();
@@ -135,13 +216,22 @@ public final class AgentService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN) stop();
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (active == null) dismiss();
+            else stop();
+        }
         return false;
     }
 
     @Override
     public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
+        // An interactive display change invalidates pending input. The next decision
+        // must still match the focused window, rotation, bounds and visible controls.
+        if (active != null && active.interactive) {
+            active.displayChanged = true;
+            return;
+        }
         if (active != null && !active.expectedNightChange(config))
             active.end("configuration", "Display changed. Stopped.");
     }
@@ -149,9 +239,17 @@ public final class AgentService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         Run run = active;
-        if (run == null
-                || run.bound == null
-                || event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
+        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
+        if (run == null) {
+            if (returnFrom != null && !focused(returnFrom)) dismiss();
+            return;
+        }
+        if (run.interactive && run.target == null && !assistantFocused()) {
+            // Allow brief focus transitions during a window update.
+            main.postDelayed(run::requireAssistant, 300);
+            return;
+        }
+        if (run.bound == null) return;
         for (AccessibilityWindowInfo window : getWindows()) {
             if (window.isFocused() && window.getId() != run.bound.windowId) {
                 run.end("stale", "Window changed. No further actions.");
@@ -160,7 +258,55 @@ public final class AgentService extends AccessibilityService {
         }
     }
 
+    private boolean assistantFocused() {
+        return focused(Access.ASSISTANT);
+    }
+
+    private boolean focused(String app) {
+        for (AccessibilityWindowInfo window : getWindows()) {
+            if (!window.isFocused()) continue;
+            if (!window.isActive() || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION)
+                return false;
+            AccessibilityNodeInfo root = window.getRoot();
+            return root != null && app.equals(root.getPackageName());
+        }
+        return false;
+    }
+
+    // The model has no action for this. Only a fresh tap on the finished bar may
+    // bring the existing task forward. Never accept a destination or task data.
+    private void offerChat(View finished, String app) {
+        if (!focused(app) || !Access.enabled(this)) return;
+        returnFrom = app;
+        Button chat = finished.findViewById(R.id.chat);
+        chat.setEnabled(false);
+        chat.setVisibility(View.VISIBLE);
+        chat.postDelayed(() -> chat.setEnabled(true), 800);
+        chat.setOnClickListener(
+                v -> {
+                    if (active != null || bar != finished || !app.equals(returnFrom)) return;
+                    boolean allowed = Access.enabled(this) && focused(app);
+                    dismiss();
+                    if (!allowed) return;
+                    try {
+                        startActivity(
+                                new Intent(Intent.ACTION_MAIN)
+                                        .setClassName(
+                                                Access.ASSISTANT, Access.ASSISTANT + ".T3Activity")
+                                        .addCategory(Intent.CATEGORY_LAUNCHER)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (RuntimeException unavailable) {
+                        android.widget.Toast.makeText(
+                                        this,
+                                        "Could not open the conversation.",
+                                        android.widget.Toast.LENGTH_SHORT)
+                                .show();
+                    }
+                });
+    }
+
     private void dismiss() {
+        returnFrom = null;
         if (bar != null) {
             try {
                 getSystemService(WindowManager.class).removeViewImmediate(bar);
@@ -172,12 +318,13 @@ public final class AgentService extends AccessibilityService {
     }
 
     private final class Run {
-        private static final int LIMIT = 16;
         private final long deadline = SystemClock.elapsedRealtime() + 300000;
         private final String task;
         private final Map<String, String> apps;
-        private final String requestId;
-        private final boolean theme, desired;
+        // Only a task the assistant started through TaskProvider is in its log.
+        private final String requestId, manualId;
+        private final boolean theme, desired, interactive;
+        private final GeneralTask general;
         private boolean switchSent;
         private Configuration beforeToggle;
         private MainActivity owner;
@@ -188,17 +335,43 @@ public final class AgentService extends AccessibilityService {
         private boolean inputConfirmed;
         private int steps, failures;
         private Observation bound;
+        // The last app opened with launch, and the task that was in front before.
+        private String launched;
+        private int launchedFrom = AppTasks.NONE;
+        private boolean displayChanged;
         private TextView progress;
         private Button stop;
 
-        Run(MainActivity owner, String task, String requestId) {
-            this.requestId = requestId;
+        Run(MainActivity owner, String task, String id, boolean interactive) {
+            requestId = owner == null ? id : null;
+            manualId = owner == null ? null : id;
+            this.interactive = interactive;
+            general = interactive ? null : new GeneralTask(task);
             desired = ThemeScope.ENABLE.equals(task);
             boolean lab = (getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0;
-            theme = desired || (lab && ThemeScope.RESTORE.equals(task));
-            apps = theme ? Map.of(ThemeScope.PACKAGE, "Settings") : Access.apps(AgentService.this);
+            theme = !interactive && (desired || (lab && ThemeScope.RESTORE.equals(task)));
+            apps =
+                    interactive
+                            ? AppCatalog.chat(AgentService.this)
+                            : theme
+                                    ? Map.of(ThemeScope.PACKAGE, "Settings")
+                                    : Access.apps(AgentService.this);
             this.owner = owner;
             this.task = task;
+        }
+
+        /** Phone Practice, Test Parcel, Calculator and the theme keep their own stricter rules. */
+        private boolean ordinary() {
+            return !theme
+                    && target != null
+                    && !Access.PRACTICE.equals(target)
+                    && !Access.PARCEL.equals(target)
+                    && !Access.CALCULATOR.equals(target);
+        }
+
+        private void requireAssistant() {
+            if (active == this && target == null && !assistantFocused())
+                end("stale", "Window changed. No further actions.");
         }
 
         private boolean expectedNightChange(Configuration config) {
@@ -240,7 +413,8 @@ public final class AgentService extends AccessibilityService {
                             if (ownClick) clickAt = 0;
                             if (active == this && !ownClick && !(gesture && e.getDeviceId() == -1))
                                 end("touch", "You have control.");
-                            else if (active == null) dismiss();
+                            else if (active == null
+                                    && e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) dismiss();
                         }
                         return false;
                     });
@@ -255,7 +429,15 @@ public final class AgentService extends AccessibilityService {
                                     | LayoutParams.FLAG_KEEP_SCREEN_ON
                                     | LayoutParams.FLAG_SECURE,
                             PixelFormat.TRANSLUCENT);
+            // A tap at the navigation edge can also start the Recents gesture,
+            // bringing the previous task straight back over the chat.
+            p.setFitInsetsTypes(
+                    WindowInsets.Type.systemBars()
+                            | WindowInsets.Type.displayCutout()
+                            | WindowInsets.Type.mandatorySystemGestures());
             p.gravity = Gravity.BOTTOM;
+            // A hidden gesture bar can report zero insets while Recents still listens.
+            p.y = Math.round(32 * getResources().getDisplayMetrics().density);
             p.setTitle("Phone Use");
             getSystemService(WindowManager.class).addView(bar, p);
             main.postDelayed(() -> end("timeout", "Time limit reached."), 300000);
@@ -277,7 +459,10 @@ public final class AgentService extends AccessibilityService {
                     || (target != null
                             && !(theme
                                     ? ThemeScope.launch(AgentService.this) != null
-                                    : Access.apps(AgentService.this).containsKey(target)))) {
+                                    : interactive
+                                            ? AppCatalog.chatLaunch(AgentService.this, target)
+                                                    != null
+                                            : Access.launch(AgentService.this, target) != null))) {
                 end("unavailable", "Phone Use paused. Check the screen and start again.");
                 return false;
             }
@@ -290,7 +475,8 @@ public final class AgentService extends AccessibilityService {
             bound = null;
             previousImage = null;
             Decisions.clear(state);
-            if (requestId != null)
+            if (manualId != null) ManualRun.cancel(manualId);
+            if (requestId != null && !interactive)
                 TaskProvider.finish(
                         AgentService.this,
                         requestId,
@@ -299,27 +485,80 @@ public final class AgentService extends AccessibilityService {
                                 : ("stopped".equals(state) || "touch".equals(state)
                                         ? "cancelled"
                                         : "failed"));
-            result = message;
+            finishResult(state, message);
             if (owner != null) owner.refresh();
             owner = null;
-            progress.setText(message);
+            // Keep app data out of the overlay once control has returned to the user.
+            progress.setText(interactive && "done".equals(state) ? "Task complete" : message);
             stop.setOnTouchListener(null);
             stop.setText("Close");
             stop.setOnClickListener(v -> dismiss());
             View finished = bar;
+            if (interactive && target != null && !"touch".equals(state) && !"home".equals(state))
+                offerChat(finished, target);
+            int timeout =
+                    getSystemService(AccessibilityManager.class)
+                            .getRecommendedTimeoutMillis(
+                                    returnFrom == null ? 9000 : 15000,
+                                    AccessibilityManager.FLAG_CONTENT_TEXT
+                                            | AccessibilityManager.FLAG_CONTENT_CONTROLS);
             main.postDelayed(
                     () -> {
                         if (bar == finished) dismiss();
                     },
-                    9000);
+                    timeout);
         }
 
         private void read(BiConsumer<Observation, String> callback) {
+            read(callback, interactive ? SystemClock.elapsedRealtime() + 2000 : 0);
+        }
+
+        /**
+         * Reads after an action. An ordinary app may still be opening, saving or showing a toast,
+         * so wait until two reads agree, or take the latest if the screen never rests.
+         */
+        private void next() {
+            if (interactive || ordinary()) settled(null, SystemClock.elapsedRealtime() + 6000);
+            else read(this::ask);
+        }
+
+        private void settled(String revision, long until) {
+            read(
+                    (now, png) -> {
+                        if (now.revision.equals(revision) || SystemClock.elapsedRealtime() >= until)
+                            ask(now, png);
+                        else main.postDelayed(() -> settled(now.revision, until), 500);
+                    },
+                    until);
+        }
+
+        // Only reading is retried, never an action.
+        private void retry(
+                BiConsumer<Observation, String> callback, long until, String state, String why) {
+            if (SystemClock.elapsedRealtime() >= until) end(state, why);
+            else main.postDelayed(() -> read(callback, until), 700);
+        }
+
+        private void read(BiConsumer<Observation, String> callback, long until) {
             if (!live()) return;
+            // Only a dispatched action may hand off to a different allowed app. A decision
+            // remains bound to its original window until it has been consumed.
+            // A launch must show that app, or a picker seen earlier in that app's own task.
+            boolean launching = interactive && bound == null && last.equals("launch");
+            String expected = launching ? launched : target;
+            boolean transition = interactive && bound == null && !launching;
+            int from = launchedFrom;
             reader.execute(
                     () -> {
                         try {
-                            Observation screen = Observation.read(AgentService.this, target);
+                            Observation screen =
+                                    Observation.read(
+                                            AgentService.this,
+                                            expected,
+                                            interactive ? apps.keySet() : null,
+                                            transition,
+                                            launching ? tasks : null,
+                                            from);
                             main.post(
                                     () -> {
                                         if (!live()) return;
@@ -328,15 +567,30 @@ public final class AgentService extends AccessibilityService {
                                                 png -> {
                                                     if (!live()) return;
                                                     if (png == null)
-                                                        end(
+                                                        retry(
+                                                                callback,
+                                                                until,
                                                                 "protected",
                                                                 "Window protected or changed."
                                                                         + " Stopped.");
-                                                    else callback.accept(screen, png);
+                                                    else {
+                                                        target = screen.packageName;
+                                                        if (launching
+                                                                && target.equals(expected)
+                                                                && screen.taskId != launchedFrom)
+                                                            tasks.opened(expected, screen.taskId);
+                                                        else if (transition)
+                                                            tasks.handedOff(target, screen.taskId);
+                                                        if (live()) callback.accept(screen, png);
+                                                    }
                                                 });
                                     });
                         } catch (IllegalStateException unsafe) {
-                            main.post(() -> end("window", unsafe.getMessage()));
+                            String state =
+                                    unsafe instanceof Observation.Blocked
+                                            ? ((Observation.Blocked) unsafe).state
+                                            : "window";
+                            main.post(() -> retry(callback, until, state, unsafe.getMessage()));
                         }
                     });
         }
@@ -345,21 +599,24 @@ public final class AgentService extends AccessibilityService {
             if (screen != null && previousRevision != null) {
                 boolean changed =
                         !screen.revision.equals(previousRevision) || !png.equals(previousImage);
-                if ("type".equals(last) && !visible(screen, typed, true)) {
+                if (!interactive
+                        && "type".equals(last)
+                        && !(ordinary() ? screen.entered(typed) : visible(screen, typed, true))) {
                     end("unverified", "Could not verify the text.");
                     return;
                 }
                 failures = changed ? 0 : failures + 1;
-                if (failures >= 2) {
+                if (!interactive && failures >= 2) {
                     end("stuck", "No progress after two attempts.");
                     return;
                 }
             }
-            if (steps >= LIMIT) {
+            if (steps >= (interactive ? 96 : ordinary() ? 24 : 16)) {
                 end("limit", "Step limit reached.");
                 return;
             }
             bound = screen;
+            displayChanged = false;
             previousRevision = screen == null ? null : screen.revision;
             previousImage = png;
             if (screen != null)
@@ -373,9 +630,14 @@ public final class AgentService extends AccessibilityService {
                 JSONObject payload =
                         new JSONObject()
                                 .put("task", task)
-                                .put("apps", new JSONObject(apps))
+                                .put(
+                                        "apps",
+                                        new JSONObject(
+                                                interactive || target == null
+                                                        ? apps
+                                                        : Map.of(target, apps.get(target))))
                                 .put("step", ++steps)
-                                .put("last", last)
+                                .put("last", resumed(screen) ? "resumed" : last)
                                 .put("unchanged", failures > 0)
                                 .put("screen", screen == null ? JSONObject.NULL : screen.screen)
                                 .put("png", theme ? "" : png);
@@ -383,6 +645,14 @@ public final class AgentService extends AccessibilityService {
             } catch (JSONException e) {
                 end("invalid", "Could not prepare the observation.");
             }
+        }
+
+        /** Whether the launched app came back with another app's picker in front. */
+        private boolean resumed(Observation screen) {
+            return interactive
+                    && screen != null
+                    && last.equals("launch")
+                    && !screen.packageName.equals(launched);
         }
 
         private void reply(JSONObject decision) {
@@ -397,47 +667,37 @@ public final class AgentService extends AccessibilityService {
                 return;
             }
             if (target == null) {
-                String app = decision.optString("app");
-                if (!"launch".equals(action)
-                        || decision.length() != 2
-                        || !apps.containsKey(app)
-                        || (!theme && !Access.apps(owner).containsKey(app))) {
-                    invalid();
-                    return;
-                }
-                Intent launch =
-                        theme
-                                ? ThemeScope.launch(AgentService.this)
-                                : getPackageManager().getLaunchIntentForPackage(app);
-                if (launch == null
-                        || (!theme && !app.equals(launch.getComponent().getPackageName()))) {
-                    invalid();
-                    return;
-                }
-                if (requestId != null && !assistantFocused()) {
-                    end("stale", "Window changed. No further actions.");
-                    return;
-                }
-                progress.setText("Opening " + apps.get(app));
-                target = app;
-                MainActivity start = owner;
-                owner = null;
-                last = "launch";
-                try {
-                    if (start != null) start.startActivity(launch);
-                    else startActivity(launch);
-                    main.postDelayed(() -> read(this::ask), 1400);
-                } catch (RuntimeException failed) {
-                    end("window", "Could not open the app.");
-                }
+                launch(decision, action);
+                return;
+            }
+            if (interactive && "wait".equals(action) && decision.length() == 1) {
+                last = action;
+                bound = null;
+                settle();
                 return;
             }
             read(
                     (now, png) -> {
+                        // A result is checked on this fresh read, so a running clock may differ.
+                        boolean result = (interactive || ordinary()) && "done".equals(action);
                         if (bound == null
-                                || !now.revision.equals(bound.revision)
-                                || (isGesture(action) && !png.equals(previousImage))) {
+                                || now.windowId != bound.windowId
+                                || !now.packageName.equals(bound.packageName)) {
                             end("stale", "Screen changed. No further actions.");
+                            return;
+                        }
+                        if (displayChanged
+                                || (!result && !now.revision.equals(bound.revision))
+                                || (isGesture(action)
+                                        && !png.equals(previousImage)
+                                        && (!interactive
+                                                || !now.matchesGesture(bound, decision)))) {
+                            if (interactive) {
+                                // Dynamic sites change during inference. Show the new state without
+                                // ever applying the stale action to it.
+                                last = "changed";
+                                ask(now, png);
+                            } else end("stale", "Screen changed. No further actions.");
                             return;
                         }
                         if (!now.focused()) {
@@ -452,20 +712,50 @@ public final class AgentService extends AccessibilityService {
                     });
         }
 
-        private boolean assistantFocused() {
-            for (AccessibilityWindowInfo window : getWindows()) {
-                if (!window.isFocused()) continue;
-                if (!window.isActive()
-                        || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION)
-                    return false;
-                AccessibilityNodeInfo root = window.getRoot();
-                return root != null && Access.ASSISTANT.equals(root.getPackageName());
+        private void launch(JSONObject decision, String action) {
+            String app = decision.optString("app");
+            if (!"launch".equals(action) || decision.length() != 2 || !apps.containsKey(app)) {
+                invalid();
+                return;
             }
-            return false;
+            Intent launch =
+                    theme
+                            ? ThemeScope.launch(AgentService.this)
+                            : interactive
+                                    ? AppCatalog.chatLaunch(AgentService.this, app)
+                                    : Access.launch(AgentService.this, app);
+            if (launch == null
+                    || (!(theme || interactive && ThemeScope.PACKAGE.equals(app))
+                            && (launch.getComponent() == null
+                                    || !app.equals(launch.getComponent().getPackageName())))) {
+                invalid();
+                return;
+            }
+            if (requestId != null && target == null && !assistantFocused()) {
+                end("stale", "Window changed. No further actions.");
+                return;
+            }
+            progress.setText("Opening " + apps.get(app));
+            launched = app;
+            launchedFrom = bound == null ? AppTasks.NONE : bound.taskId;
+            bound = null;
+            previousRevision = null;
+            previousImage = null;
+            target = app;
+            MainActivity start = owner;
+            owner = null;
+            last = "launch";
+            try {
+                if (start != null) start.startActivity(launch);
+                else startActivity(launch);
+                main.postDelayed(this::next, 1400);
+            } catch (RuntimeException failed) {
+                end("window", "Could not open the app.");
+            }
         }
 
-        // Phone Practice is the only app with text input. If the request names a
-        // destination code, never type on a near-match or a different detail page.
+        // For Phone Practice. If the request names a destination code, never
+        // type on a near-match or a different detail page.
         private boolean destinationMatches(Observation now) {
             Matcher number = Pattern.compile("(?i)\\bcode\\s*[:#]?\\s*([0-9]{5})\\b").matcher(task);
             while (number.find()) if (!now.shows("code", number.group(1))) return false;
@@ -505,8 +795,26 @@ public final class AgentService extends AccessibilityService {
                 }
             }
             switch (action) {
+                case "launch":
+                    if (interactive) launch(d, action);
+                    else invalid();
+                    return;
                 case "done":
                     String evidence = d.getString("evidence");
+                    if (interactive) {
+                        if (d.length() != 2 || evidence.isBlank() || evidence.length() > 500)
+                            invalid();
+                        else end("done", "Task complete");
+                        return;
+                    }
+                    if (ordinary()) {
+                        if (d.length() == 2
+                                && evidence.length() <= 160
+                                && general.verified(now.screen, evidence))
+                            end("done", "On screen · " + evidence);
+                        else end("unverified", "Could not verify the result.");
+                        return;
+                    }
                     if (d.length() != 2
                             || evidence.length() > 160
                             || !visible(now, evidence, false)
@@ -536,32 +844,70 @@ public final class AgentService extends AccessibilityService {
                         return;
                     }
                     break;
+                case "longPressAt":
+                    if (!interactive) {
+                        invalid();
+                        return;
+                    }
+                    gesture(now, d);
+                    return;
                 case "tapAt":
                 case "swipe":
                     gesture(now, d);
                     return;
+                case "select":
+                case "insert":
+                case "imeEnter":
                 case "type":
                 case "scrollDown":
                 case "scrollUp":
                 case "tap":
                 case "longPress":
-                    if ("type".equals(action)) {
+                    boolean selection = action.equals("select");
+                    boolean entry = action.equals("type") || action.equals("insert");
+                    if ((!interactive
+                                    && (selection
+                                            || action.equals("insert")
+                                            || action.equals("imeEnter")))
+                            || d.length() != (selection ? 4 : entry ? 3 : 2)
+                            || !(d.opt("node") instanceof Integer)
+                            || (selection
+                                    && (!(d.opt("start") instanceof Integer)
+                                            || !(d.opt("end") instanceof Integer)))) {
+                        invalid();
+                        return;
+                    }
+                    if (entry) {
+                        if (!(d.opt("text") instanceof String)) {
+                            invalid();
+                            return;
+                        }
                         typed = d.getString("text");
-                        if (typed.isBlank()
-                                || typed.length() > 160
-                                || !task.contains(typed)
-                                || !destinationMatches(now)
-                                || !Access.PRACTICE.equals(target)) {
+                        if (interactive
+                                ? typed.length() > 2000 || !Fields.input(typed)
+                                : typed.isBlank()
+                                        || typed.length() > 160
+                                        || (!ordinary()
+                                                && (!task.contains(typed)
+                                                        || !destinationMatches(now)
+                                                        || !Access.PRACTICE.equals(target)))) {
                             invalid();
                             return;
                         }
                     }
-                    if (d.length() != ("type".equals(action) ? 3 : 2)
-                            || !(d.opt("node") instanceof Integer)) {
-                        invalid();
+                    if (now.underShortcut(d.getInt("node"))) {
+                        end(
+                                "covered",
+                                "Move the accessibility shortcut away from the control and retry.");
                         return;
                     }
-                    prepare(now, action, d.getInt("node"));
+                    if (!interactive
+                            && ordinary()
+                            && !general.permits(now.screen, d.getInt("node"), action, typed)) {
+                        end("declined", "This step needs you. Stopped.");
+                        return;
+                    }
+                    prepare(now, action, d.getInt("node"), d);
                     return;
                 default:
                     invalid();
@@ -570,10 +916,16 @@ public final class AgentService extends AccessibilityService {
             settle();
         }
 
-        private void prepare(Observation now, String action, int node) {
+        private void prepare(Observation now, String action, int node, JSONObject d) {
             reader.execute(
                     () -> {
-                        BooleanSupplier commit = now.prepare(action, node, typed);
+                        BooleanSupplier commit =
+                                now.prepare(
+                                        action,
+                                        node,
+                                        typed,
+                                        d.optInt("start", -1),
+                                        d.optInt("end", -1));
                         main.post(() -> commit(now, action, node, commit));
                     });
         }
@@ -581,6 +933,11 @@ public final class AgentService extends AccessibilityService {
         private void commit(
                 Observation now, String action, int nodeForCommit, BooleanSupplier commit) {
             if (!live()) return;
+            if (interactive && (commit == null || displayChanged)) {
+                last = "changed";
+                next();
+                return;
+            }
             if (commit == null || !now.focused()) {
                 end("stale", "Screen changed. No further actions.");
                 return;
@@ -602,6 +959,8 @@ public final class AgentService extends AccessibilityService {
                     return;
                 }
                 inputConfirmed = true;
+                if (!interactive && ordinary())
+                    general.did(now.screen, nodeForCommit, action, typed);
                 settle();
             } catch (RuntimeException denied) {
                 invalid();
@@ -623,7 +982,7 @@ public final class AgentService extends AccessibilityService {
         private void settle() {
             // Let the scroll animation and its fading thumb finish before binding pixels.
             main.postDelayed(
-                    () -> read(this::ask),
+                    this::next,
                     theme || last.startsWith("scroll") || last.equals("swipe") ? 1750 : 950);
         }
 
@@ -632,12 +991,13 @@ public final class AgentService extends AccessibilityService {
         }
 
         private boolean isGesture(String action) {
-            return action.equals("tapAt") || action.equals("swipe");
+            return action.equals("tapAt") || action.equals("longPressAt") || action.equals("swipe");
         }
 
         private void gesture(Observation now, JSONObject d) throws JSONException {
             boolean swipe = "swipe".equals(last);
-            if (!Access.PRACTICE.equals(target) || d.length() != (swipe ? 5 : 3)) {
+            if ((!interactive && !Access.PRACTICE.equals(target))
+                    || d.length() != (swipe ? 5 : 3)) {
                 invalid();
                 return;
             }
@@ -645,8 +1005,13 @@ public final class AgentService extends AccessibilityService {
             int x = point(d, "x", b.left, b.width()), y = point(d, "y", b.top, b.height());
             int x2 = swipe ? point(d, "x2", b.left, b.width()) : x;
             int y2 = swipe ? point(d, "y2", b.top, b.height()) : y;
-            if (now.covered(x, y) || now.covered(x2, y2) || !now.focused()) {
-                invalid();
+            if (interactive && now.covered(x, y, x2, y2)) {
+                last = "covered";
+                next();
+                return;
+            }
+            if (!now.focused() || now.covered(x, y, x2, y2)) {
+                end("covered", "Move the obstruction and retry.");
                 return;
             }
             Path path = new Path();
@@ -656,10 +1021,12 @@ public final class AgentService extends AccessibilityService {
                     new GestureDescription.Builder()
                             .addStroke(
                                     new GestureDescription.StrokeDescription(
-                                            path, 0, swipe ? 350 : 80))
+                                            path,
+                                            0,
+                                            swipe ? 450 : last.equals("longPressAt") ? 750 : 80))
                             .build();
             // Like a semantic click, a gesture can open a different activity before
-            // Android acknowledges completion. The next read must still be in this app.
+            // Android acknowledges completion. A chat handoff is checked on the next read.
             bound = null;
             gesture = true;
             if (!dispatchGesture(
@@ -681,9 +1048,10 @@ public final class AgentService extends AccessibilityService {
 
         private int point(JSONObject d, String key, int start, int size) throws JSONException {
             int value = d.getInt(key);
-            if (!(d.get(key) instanceof Integer) || value < 50 || value > 950)
-                throw new IllegalArgumentException();
-            return start + value * size / 1000;
+            if (!(d.get(key) instanceof Integer)
+                    || value < (interactive ? 0 : 50)
+                    || value > (interactive ? 1000 : 950)) throw new IllegalArgumentException();
+            return start + Math.min(size - 1, value * size / 1000);
         }
 
         private String describe(String action) {

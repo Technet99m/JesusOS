@@ -35,4 +35,27 @@ cc -Wall -Wextra -Werror -I"$jdk/include" -I"$jdk/include/linux" \
 javac --release 11 -Xlint:all -Werror -d "$work" \
     "$here/src/org/jesusos/phoneagent/TaskLog.java" "$here/tests/TaskLogTest.java"
 java -cp "$work" org.jesusos.phoneagent.TaskLogTest
+src="$here/src/org/jesusos/phoneagent"
+javac --release 11 -Xlint:all -Werror -d "$work" "$src/TaskText.java" "$here/tests/TaskTextTest.java"
+java -cp "$work" org.jesusos.phoneagent.TaskTextTest
+javac --release 11 -Xlint:all -Werror -d "$work" "$src/Fields.java" "$here/tests/InputTest.java"
+java -cp "$work" org.jesusos.phoneagent.InputTest
+javac --release 11 -Xlint:all -Werror -d "$work" "$src/GestureFrame.java" "$here/tests/GestureFrameTest.java"
+java -cp "$work" org.jesusos.phoneagent.GestureFrameTest
+javac --release 11 -Xlint:all -Werror -d "$work" "$src/AppTasks.java" "$here/tests/AppTasksTest.java"
+java -cp "$work" org.jesusos.phoneagent.AppTasksTest
+mkdir "$work/settings"
+mapfile -d '' settings < <(find "$here/tests/settings" -name '*.java' -print0)
+javac --release 11 -Xlint:all -Werror -d "$work/settings" "${settings[@]}" "$src/SettingsScope.java"
+java -cp "$work/settings" org.jesusos.phoneagent.SettingsScopeTest
+if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
+    javac --release 11 -Xlint:all -Werror -cp "$work:$ANDROID_JSON_JAR" -d "$work" \
+        "$src/GeneralTask.java" "$here/tests/GeneralTaskTest.java"
+    java -cp "$work:$ANDROID_JSON_JAR" org.jesusos.phoneagent.GeneralTaskTest
+    mkdir "$work/endpoint"
+    mapfile -d '' endpoint < <(find "$here/tests/endpoint" -name '*.java' -print0)
+    javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/endpoint" \
+        "${endpoint[@]}" "$src/GuestEndpoint.java" "$src/Decisions.java"
+    java -cp "$work/endpoint:$ANDROID_JSON_JAR" org.jesusos.phoneagent.GuestEndpointTest
+fi
 echo 'Phone Use package and socket checks passed'

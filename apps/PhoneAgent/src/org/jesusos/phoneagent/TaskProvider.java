@@ -47,6 +47,14 @@ public final class TaskProvider extends ContentProvider {
             if (!Access.assistant(context, uid))
                 throw new SecurityException("Only the assistant can use phone tasks");
             Bundle reply = new Bundle();
+            if ("overview".equals(method) && id == null && extras == null) {
+                // For the assistant's Agents screen. Never the request itself.
+                Bundle snapshot = new Bundle();
+                String state = onMain(() -> AgentService.overview(snapshot));
+                if (state != null) reply.putAll(snapshot);
+                reply.putString("state", known(state));
+                return reply;
+            }
             reply.putString("state", handle(context, method, id, extras));
             return reply;
         } finally {

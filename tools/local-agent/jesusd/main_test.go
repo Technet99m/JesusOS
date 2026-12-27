@@ -262,14 +262,21 @@ func TestPrepare(t *testing.T) {
 		t.Fatal(err)
 	}
 	settings := filepath.Join(d.base, "userdata/settings.json")
-	if b, _ := os.ReadFile(settings); string(b) != `{"enableProviderUpdateChecks":false}` {
+	if b, _ := os.ReadFile(settings); string(b) != `{"defaultAppearance":"system","defaultRuntimeMode":"approval-required","defaultTheme":"jesusos","enableProviderUpdateChecks":false}` {
 		t.Fatalf("%s", b)
 	}
-	os.WriteFile(settings, []byte("{}"), 0o600)
+	os.WriteFile(settings, []byte(`{"custom":{"enabled":true}}`), 0o600)
 	if err := d.prepare(home); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(settings); string(b) != "{}" {
+	if b, _ := os.ReadFile(settings); string(b) != `{"custom":{"enabled":true},"defaultRuntimeMode":"approval-required"}` {
+		t.Fatal("settings migration")
+	}
+	os.WriteFile(settings, []byte(`{"defaultRuntimeMode":"full-access"}`), 0o600)
+	if err := d.prepare(home); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(settings); string(b) != `{"defaultRuntimeMode":"full-access"}` {
 		t.Fatal("overwrote settings")
 	}
 	os.Chmod(d.work, 0o750)
@@ -319,7 +326,7 @@ func TestStartFollowsContract(t *testing.T) {
 	}
 	env := read("env")
 	for _, want := range []string{"LD_LIBRARY_PATH=/product/bin/jos\n", "PATH=/product/bin/jos:/system/bin\n", "HOME=" + d.home + "\n",
-		"TMPDIR=" + d.home + "/tmp\n", "T3CODE_TELEMETRY_ENABLED=false\n", "DO_NOT_TRACK=1\n"} {
+		"SHELL=/system/bin/sh\n", "TMPDIR=" + d.home + "/tmp\n", "T3CODE_TELEMETRY_ENABLED=false\n", "DO_NOT_TRACK=1\n"} {
 		if !strings.Contains(env, want) {
 			t.Errorf("missing %s", want)
 		}
@@ -414,4 +421,37 @@ func TestRealServer(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Error("server exit not noticed")
 	}
+}
+
+func TestSavedAccountIndicator(t *testing.T) {
+	d := &daemon{home: scratch(t)}
+	dial := listen(t, newService(anyone, d.operations(nil)))
+	check := func(input, expected string) {
+		t.Helper()
+		c := dial()
+		if _, err := io.WriteString(c, input+"\n"); err != nil {
+			t.Fatal(err)
+		}
+		if got := answer(c); got != expected+"\n" {
+			t.Fatalf("unexpected account indicator %q", got)
+		}
+	}
+	const request = `{"operation":"account","threadId":"","title":""}`
+	const empty = `{"signedIn":false}`
+	check(request, empty)
+	check(`{"operation":"account","threadId":"extra"}`, `{"error":"bad_request"}`)
+	check(`{"operation":"account","title":"extra"}`, `{"error":"bad_request"}`)
+	a := account{home: d.home}
+	if err := os.Mkdir(a.codexHome(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(a.codexHome(), "auth.json")
+	if err := os.WriteFile(file, []byte("placeholder"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(request, `{"signedIn":true}`)
+	if err := os.Chmod(file, 0644); err != nil {
+		t.Fatal(err)
+	}
+	check(request, empty)
 }

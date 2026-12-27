@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Switch xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/JosText"
+    android:background="?android:attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="64dp"
+    android:paddingVertical="@dimen/jos_space_3"
+    android:saveEnabled="false"
+    android:switchPadding="@dimen/jos_space_3"
+    android:textSize="16sp" />

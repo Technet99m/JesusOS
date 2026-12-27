@@ -26,13 +26,6 @@
             android:textColor="@color/ink"
             android:textSize="19sp" />
 
-        <Button
-            android:id="@+id/visual_open"
-            style="@style/Action"
-            android:filterTouchesWhenObscured="true"
-            android:text="@string/visual_open"
-            android:visibility="gone" />
-
         <ImageButton
             android:id="@+id/close"
             android:layout_width="48dp"
@@ -44,53 +37,13 @@
     </LinearLayout>
 
     <Button
-        android:id="@+id/local_agent_open"
-        style="@style/Action"
+        android:id="@+id/visual_open"
+        style="@style/JosButton.Secondary"
         android:layout_width="match_parent"
+        android:layout_marginBottom="@dimen/jos_space_2"
         android:filterTouchesWhenObscured="true"
-        android:text="@string/local_agent_title"
+        android:text="@string/visual_open"
         android:visibility="gone" />
-
-    <LinearLayout
-        android:id="@+id/agent_controls"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:visibility="gone">
-
-        <Button
-            android:id="@+id/agent_settings"
-            style="@style/Action"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:filterTouchesWhenObscured="true"
-            android:text="@string/agent_title" />
-
-        <Button
-            android:id="@+id/agent_report"
-            style="@style/Action"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:filterTouchesWhenObscured="true"
-            android:text="@string/agent_report" />
-
-        <Button
-            android:id="@+id/agent_phone"
-            style="@style/Action"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:filterTouchesWhenObscured="true"
-            android:text="@string/agent_phone" />
-
-        <Button
-            android:id="@+id/agent_panel_stop"
-            style="@style/JosButton.Danger"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:filterTouchesWhenObscured="true"
-            android:text="@string/ask_agent_stop" />
-
-    </LinearLayout>
 
     <ScrollView
         android:id="@+id/scroll"

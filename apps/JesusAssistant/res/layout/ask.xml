@@ -11,6 +11,7 @@
     android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/ask_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -31,45 +32,6 @@
             style="@style/JosIconButton"
             android:contentDescription="@string/ask_close"
             android:src="@drawable/jos_ic_close" />
-    </LinearLayout>
-
-    <!-- Outside the scroll, so the indicator and Stop agent are always on screen. -->
-    <LinearLayout
-        android:id="@+id/ask_agent"
-        style="@style/JosActiveBar"
-        android:layout_width="match_parent"
-        android:layout_marginHorizontal="@dimen/jos_space_4"
-        android:layout_marginBottom="@dimen/jos_space_3"
-        android:orientation="vertical"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:baselineAligned="false"
-            android:gravity="center_vertical">
-
-            <TextView
-                android:id="@+id/ask_agent_status"
-                style="@style/JosChip.Active"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:accessibilityLiveRegion="polite"
-                android:text="@string/ask_agent_status" />
-
-            <Button
-                android:id="@+id/ask_agent_stop"
-                style="@style/JosButton.Danger"
-                android:text="@string/ask_agent_stop" />
-        </LinearLayout>
-
-        <!-- On its own row and at the other side, so it can't squeeze Stop or be hit instead. -->
-        <Button
-            android:id="@+id/agent_phone"
-            style="@style/JosButton"
-            android:layout_gravity="start"
-            android:filterTouchesWhenObscured="true"
-            android:text="@string/agent_phone" />
     </LinearLayout>
 
     <ScrollView
@@ -113,7 +75,13 @@
             <ImageView
                 android:id="@+id/ask_image"
                 style="@style/JosPreview"
+                android:layout_width="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="@dimen/jos_space_3"
                 android:contentDescription="@string/ask_image"
+                android:foreground="@drawable/jos_frame"
+                android:maxHeight="@dimen/ask_image"
+                android:padding="0dp"
                 android:saveEnabled="false"
                 android:visibility="gone" />
 
@@ -142,20 +110,6 @@
                 android:text="@string/ask_remove"
                 android:visibility="gone" />
 
-            <EditText
-                android:id="@+id/ask_question"
-                style="@style/JosField"
-                android:layout_marginBottom="@dimen/jos_space_2"
-                android:layout_marginTop="@dimen/jos_space_1"
-                android:hint="@string/ask_question_hint"
-                android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
-                android:inputType="textCapSentences|textMultiLine"
-                android:maxLength="1500"
-                android:maxLines="8"
-                android:minLines="3"
-                android:saveEnabled="false"
-                android:visibility="gone" />
-
             <CheckBox
                 android:id="@+id/ask_source"
                 style="@style/JosCheck"
@@ -180,17 +134,16 @@
             <LinearLayout
                 android:id="@+id/ask_asked"
                 style="@style/JosCard"
+                android:layout_width="wrap_content"
+                android:layout_gravity="end"
+                android:layout_marginStart="48dp"
                 android:layout_marginBottom="@dimen/jos_space_3"
                 android:visibility="gone">
 
                 <TextView
-                    style="@style/JosText.Label"
-                    android:text="@string/ask_question_label" />
-
-                <TextView
                     android:id="@+id/ask_asked_text"
                     style="@style/JosText.Prose"
-                    android:layout_marginTop="@dimen/jos_space_1"
+                    android:layout_width="wrap_content"
                     android:autoLink="none"
                     android:saveEnabled="false" />
             </LinearLayout>
@@ -213,14 +166,6 @@
                     android:saveEnabled="false"
                     android:text="@string/ask_destination" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/ask_agent_note"
-                style="@style/JosText.Note"
-                android:layout_marginBottom="@dimen/jos_space_2"
-                android:text="@string/ask_agent_note"
-                android:textColor="@color/jos_text"
-                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/ask_consent"
@@ -328,8 +273,6 @@
                     android:layout_marginBottom="@dimen/jos_space_3"
                     android:accessibilityLiveRegion="polite"
                     android:autoLink="none"
-                    android:background="@drawable/jos_card"
-                    android:padding="@dimen/jos_space_3"
                     android:saveEnabled="false"
                     android:visibility="gone" />
             </LinearLayout>
@@ -444,25 +387,57 @@
                 android:layout_width="match_parent"
                 android:layout_marginTop="@dimen/jos_space_2"
                 android:filterTouchesWhenObscured="true"
-                android:paddingVertical="@dimen/jos_space_2"
-                android:text="@string/ask_text_only" />
+                android:paddingVertical="@dimen/jos_space_2" />
         </LinearLayout>
     </ScrollView>
 
+    <!-- Always on screen, so what is sent, and to whom, is next to Send. -->
     <LinearLayout
+        android:id="@+id/ask_composer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="end"
+        android:orientation="vertical"
         android:paddingHorizontal="@dimen/jos_space_4"
-        android:paddingVertical="@dimen/jos_space_2">
+        android:paddingTop="@dimen/jos_space_2"
+        android:paddingBottom="@dimen/jos_space_3">
 
-        <Button
-            android:id="@+id/ask_review"
-            style="@style/JosButton.Primary"
+        <TextView
+            android:id="@+id/ask_agent_note"
+            style="@style/JosText.Note"
+            android:layout_marginBottom="@dimen/jos_space_2"
+            android:textSize="13sp" />
+
+        <LinearLayout
             android:layout_width="match_parent"
-            android:filterTouchesWhenObscured="true"
-            android:paddingVertical="@dimen/jos_space_2"
-            android:text="@string/ask_review"
-            android:visibility="gone" />
+            android:layout_height="wrap_content"
+            android:addStatesFromChildren="true"
+            android:background="@drawable/jos_field"
+            android:baselineAligned="false"
+            android:gravity="bottom"
+            android:orientation="horizontal"
+            android:padding="@dimen/jos_space_1">
+
+            <EditText
+                android:id="@+id/ask_question"
+                style="@style/JosField"
+                android:layout_width="0dp"
+                android:layout_marginEnd="@dimen/jos_space_1"
+                android:layout_weight="1"
+                android:background="@null"
+                android:gravity="center_vertical|start"
+                android:hint="@string/ask_question_hint"
+                android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
+                android:inputType="textCapSentences|textMultiLine"
+                android:maxLength="1500"
+                android:maxLines="5"
+                android:minLines="1"
+                android:saveEnabled="false" />
+
+            <Button
+                android:id="@+id/ask_review"
+                style="@style/JosButton.Primary"
+                android:filterTouchesWhenObscured="true"
+                android:text="@string/ask_send" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

@@ -14,14 +14,15 @@ import android.os.SystemClock;
 import android.os.UserHandle;
 import android.service.voice.VoiceInteractionSession;
 import android.view.Display;
+import android.widget.Toast;
 import java.util.List;
 
 /**
  * Receives the one screenshot Android takes for an assistant gesture, before any assistant window
  * is on screen. It opens {@link AskActivity} if one eligible app activity was visible. Otherwise it
- * drops the screenshot and opens {@link AssistActivity} as usual. Only the app's identity, capture
- * time, displays and secure markers are read from the assist data, never its text. All callbacks
- * arrive on the main thread.
+ * drops the screenshot and opens the conversation in {@link T3Activity}. Only the app's identity,
+ * capture time, displays and secure markers are read from the assist data, never its text. All
+ * callbacks arrive on the main thread.
  */
 final class JesusVoiceSession extends VoiceInteractionSession {
     // Android gives up on an app's assist data after two seconds.
@@ -34,7 +35,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
     private static long lastRequest = -TIMEOUT_MS;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable timeout = this::openPanel;
+    private final Runnable timeout = this::openWithoutScreen;
     private boolean waiting;
     private boolean confirmed;
     private ComponentName expected;
@@ -64,9 +65,9 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         if (!ScreenCapture.unlocked(getContext())) {
             hide();
         } else if (!ScreenCapture.optedIn(getContext())) {
-            open(new Intent(getContext(), T3Activity.class));
+            openChat();
         } else if ((flags & SHOW_SOURCE_ASSIST_GESTURE) == 0) {
-            openPanel();
+            openChat();
         } else if ((flags & CONTEXT) == CONTEXT
                 && settled
                 && eligible(visible)
@@ -79,7 +80,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
             // "callbacks" also covers a gesture too soon after another to tell their data apart.
             ScreenCapture.stage =
                     (flags & CONTEXT) != CONTEXT ? "context" : settled ? "foreground" : "callbacks";
-            openPanel();
+            openWithoutScreen();
         }
     }
 
@@ -154,7 +155,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         }
         if (!matched) {
             ScreenCapture.stage = "activity";
-            openPanel();
+            openWithoutScreen();
             return;
         }
         ScreenCapture.stage = "screenshot";
@@ -168,7 +169,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
             if (bitmap != null) bitmap.recycle();
             if (waiting) {
                 ScreenCapture.stage = "unavailable";
-                openPanel();
+                openWithoutScreen();
             }
             return;
         }
@@ -183,7 +184,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         Bitmap bitmap = screenshot;
         screenshot = null;
         if (!ScreenCapture.put(getContext(), bitmap, expected.getPackageName())) {
-            openPanel();
+            openWithoutScreen();
             return;
         }
         ScreenCapture.stage = "ready";
@@ -191,24 +192,22 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         open(new Intent(getContext(), AskActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
 
-    private void openPanel() {
+    /** The gesture asked about a screen that could not be read. Says so, then opens the chat. */
+    private void openWithoutScreen() {
+        if (ScreenCapture.unlocked(getContext()))
+            Toast.makeText(getContext(), R.string.agent_capture_unavailable, Toast.LENGTH_SHORT)
+                    .show();
+        openChat();
+    }
+
+    private void openChat() {
         drop();
-        if (ScreenCapture.unlocked(getContext())) {
-            if (ScreenCapture.optedIn(getContext()))
-                android.widget.Toast.makeText(
-                                getContext(),
-                                R.string.agent_capture_unavailable,
-                                android.widget.Toast.LENGTH_SHORT)
-                        .show();
-            open(new Intent(Intent.ACTION_ASSIST).setClass(getContext(), AssistActivity.class));
-        } else {
-            hide();
-        }
+        if (ScreenCapture.unlocked(getContext())) open(new Intent(getContext(), T3Activity.class));
+        else hide();
     }
 
     private void open(Intent intent) {
-        // startAssistantActivity would put AssistActivity in a separate assistant task. A second
-        // instance could then overwrite the first one's saved threads.
+        // startAssistantActivity would open a second copy in a separate assistant task.
         getContext().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         hide();
     }

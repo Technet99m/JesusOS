@@ -32,6 +32,8 @@ const (
 	connectTime   = 10 * time.Second
 	resolveTime   = 15 * time.Second
 	proxyHeadTime = 10 * time.Second
+	patience      = 2 * time.Minute
+	dialPause     = time.Second
 )
 
 // relayHosts serve the sign-in and the account's workspace, which Codex looks up before
@@ -110,11 +112,33 @@ func relay(ctx context.Context, c net.Conn, want string, dial func(context.Conte
 	io.Copy(c, up)
 }
 
+// patientDial keeps trying while the network is away. Codex 0.180.0 ends a login, and with
+// it the code that the user is typing, at the first poll that fails. It waits for a slow
+// proxy, though.
+func (a *account) patientDial(ctx context.Context, host string) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, patience)
+	defer cancel()
+	for first := true; ; first = false {
+		c, err := a.dial(ctx, host)
+		if err == nil {
+			return c, nil
+		}
+		if s, ok := err.(stage); ok && first && ctx.Err() == nil {
+			a.tell(s)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, errLogin
+		case <-time.After(dialPause):
+		}
+	}
+}
+
 // dialAndroid connects to port 443 of host over the phone's default network.
 func dialAndroid(ctx context.Context, host string) (net.Conn, error) {
 	addresses, err := resolveAndroid(ctx, dnsSocket, host)
 	if err != nil {
-		return nil, err
+		return nil, stage("name lookup failed")
 	}
 	d := net.Dialer{Timeout: connectTime}
 	for _, a := range addresses { // Android has sorted them
@@ -122,7 +146,7 @@ func dialAndroid(ctx context.Context, host string) (net.Conn, error) {
 			return c, nil
 		}
 	}
-	return nil, errLogin
+	return nil, stage("no connection")
 }
 
 // resolveAndroid asks netd as bionic's android_getaddrinfo_proxy does. This follows

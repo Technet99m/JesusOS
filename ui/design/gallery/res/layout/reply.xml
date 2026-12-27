@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingStart="@dimen/jos_space_4" android:paddingEnd="@dimen/jos_space_1" android:minHeight="56dp">
+<TextView style="@style/JosText.Title" android:layout_width="0dp" android:layout_weight="1" android:text="Ask about this screen" />
+<ImageButton style="@style/JosIconButton" android:src="@drawable/jos_ic_close" android:contentDescription="@string/close" />
+</LinearLayout>
+<ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="@dimen/jos_space_4" android:paddingBottom="@dimen/jos_space_4">
+<TextView style="@style/JosChip.Done" android:text="Answered" />
+<LinearLayout style="@style/JosCard" android:layout_marginTop="@dimen/jos_space_3">
+<TextView style="@style/JosText.Label" android:text="Question" />
+<TextView style="@style/JosText.Prose" android:text="Which train leaves first, and from which platform?" android:layout_marginTop="@dimen/jos_space_1" />
+</LinearLayout>
+<LinearLayout style="@style/JosCard" android:layout_marginTop="@dimen/jos_space_3">
+<TextView style="@style/JosText.Label" android:text="Answer" />
+<TextView style="@style/JosText.Prose" android:text="The 09:42 to Harbour leaves first, from platform 3. The next one is the 09:55 from platform 1." android:layout_marginTop="@dimen/jos_space_1" android:textIsSelectable="true" />
+</LinearLayout>
+<EditText style="@style/JosField" android:hint="Ask a follow-up about this image" android:minLines="2" android:layout_marginTop="@dimen/jos_space_3" />
+</LinearLayout>
+</ScrollView>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end" android:padding="@dimen/jos_space_3">
+<Button style="@style/JosButton" android:text="Clear" android:layout_marginEnd="@dimen/jos_space_2" />
+<Button style="@style/JosButton.Primary" android:text="Review" android:enabled="false" />
+</LinearLayout>
+</LinearLayout>

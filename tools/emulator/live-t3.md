@@ -60,7 +60,7 @@ bun tools/emulator/smoke.ts --kind lineage --boots 1 --provision \
   --live-t3 "$JESUSOS_LAB_PROJECT" --jelly-selection "$apks"
 ```
 
-- **Text** selects Riverstone in Jelly, chooses **New local draft**, enters
+- **Text** selects Riverstone in Jelly, chooses **Use in Agents**, enters
   “follow up on this comment”, cancels the first review and approves a new one.
   The assistant shows the answer and thread reference. A new approval sends
   “What was the selected word?” to that thread without repeating the quote.

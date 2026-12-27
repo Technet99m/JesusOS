@@ -1,0 +1,122 @@
+diff --git a/src/com/android/settings/SettingsApplication.java b/src/com/android/settings/SettingsApplication.java
+index 477022c60e73a001754acb6feb6aee0cb7f11469..10e2413f8fe6c351589ccbce174e280f754d62c6 100644
+--- a/src/com/android/settings/SettingsApplication.java
++++ b/src/com/android/settings/SettingsApplication.java
+@@ -33,6 +33,7 @@ import androidx.annotation.Nullable;
+ import com.android.settings.activityembedding.ActivityEmbeddingRulesController;
+ import com.android.settings.activityembedding.ActivityEmbeddingUtils;
+ import com.android.settings.biometrics.fingerprint2.BiometricsEnvironment;
++import com.android.settings.core.PageMarker;
+ import com.android.settings.core.instrumentation.ElapsedTimeUtils;
+ import com.android.settings.development.DeveloperOptionsActivityLifecycle;
+ import com.android.settings.flags.Flags;
+@@ -123,6 +124,7 @@ public class SettingsApplication extends Application {
+         }
+ 
+         registerActivityLifecycleCallbacks(new DeveloperOptionsActivityLifecycle());
++        PageMarker.install(this);
+ 
+         MSDLPlayerWrapper.INSTANCE.createPlayer(this);
+     }
+diff --git a/src/com/android/settings/core/PageMarker.java b/src/com/android/settings/core/PageMarker.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..b82ac957cf0d1884ed8a169db5a8276849feb0c7
+--- /dev/null
++++ b/src/com/android/settings/core/PageMarker.java
+@@ -0,0 +1,96 @@
++/*
++ * Copyright (C) 2026 The JesusOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.core;
++
++import android.app.Activity;
++import android.app.Application;
++import android.os.Build;
++import android.os.Bundle;
++import android.view.View;
++import android.view.accessibility.AccessibilityNodeInfo;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++import androidx.fragment.app.Fragment;
++import androidx.fragment.app.FragmentActivity;
++
++import com.android.settings.R;
++import com.android.settings.SettingsActivity;
++import com.android.settings.homepage.SettingsHomepageActivity;
++
++/**
++ * Tells accessibility services which page is open, whatever the language or the rows on it.
++ *
++ * <p>The window's root node carries the class name of the fragment on screen. It is looked up on
++ * every read. Dialogs have their own window, so they carry nothing, and neither do other activities.
++ */
++public final class PageMarker implements Application.ActivityLifecycleCallbacks {
++    /** Read by Phone Use. Keep in step with its SettingsScope. */
++    public static final String EXTRA_PAGE = "org.jesusos.settings.PAGE";
++
++    /** Adds the marker on the development emulator only. */
++    public static void install(@NonNull Application application) {
++        if ("userdebug".equals(Build.TYPE) && "lineage_sdk_phone_x86_64".equals(Build.PRODUCT)) {
++            application.registerActivityLifecycleCallbacks(new PageMarker());
++        }
++    }
++
++    private PageMarker() {}
++
++    // Not onActivityCreated: it runs before the activity has requested its window features.
++    @Override
++    public void onActivityPostCreated(@NonNull Activity activity, @Nullable Bundle state) {
++        if (!(activity instanceof SettingsActivity)
++                && !(activity instanceof SettingsHomepageActivity)) {
++            return;
++        }
++        final FragmentActivity host = (FragmentActivity) activity;
++        host.getWindow().getDecorView().setAccessibilityDelegate(new View.AccessibilityDelegate() {
++            @Override
++            public void onInitializeAccessibilityNodeInfo(@NonNull View view,
++                    @NonNull AccessibilityNodeInfo info) {
++                super.onInitializeAccessibilityNodeInfo(view, info);
++                final Fragment page =
++                        host.getSupportFragmentManager().findFragmentById(R.id.main_content);
++                if (page != null && page.isVisible()) {
++                    info.getExtras().putString(EXTRA_PAGE, page.getClass().getName());
++                }
++            }
++        });
++    }
++
++    @Override
++    public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle state) {}
++
++    @Override
++    public void onActivityStarted(@NonNull Activity activity) {}
++
++    @Override
++    public void onActivityResumed(@NonNull Activity activity) {}
++
++    @Override
++    public void onActivityPaused(@NonNull Activity activity) {}
++
++    @Override
++    public void onActivityStopped(@NonNull Activity activity) {}
++
++    @Override
++    public void onActivitySaveInstanceState(@NonNull Activity activity, @NonNull Bundle state) {}
++
++    @Override
++    public void onActivityDestroyed(@NonNull Activity activity) {}
++}

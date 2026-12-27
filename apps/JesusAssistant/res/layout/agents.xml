@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/agents_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/jos_surface"
+    android:fillViewport="true"
+    android:forceDarkAllowed="false">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="@dimen/jos_space_6">
+
+        <ImageButton
+            android:id="@+id/agents_back"
+            style="@style/JosIconButton"
+            android:layout_marginStart="@dimen/jos_space_1"
+            android:layout_marginTop="@dimen/jos_space_1"
+            android:contentDescription="@string/agents_back"
+            android:src="@drawable/agents_ic_back" />
+
+        <TextView
+            android:id="@+id/agents_heading"
+            style="@style/JosText.Title"
+            android:layout_marginTop="@dimen/jos_space_6"
+            android:paddingHorizontal="@dimen/jos_space_6"
+            android:text="@string/agents_title"
+            android:textSize="32sp" />
+
+        <LinearLayout
+            style="@style/AgentsGroup"
+            android:layout_marginTop="@dimen/jos_space_6">
+
+            <include
+                android:id="@+id/agents_account"
+                layout="@layout/agents_row" />
+
+            <include
+                android:id="@+id/agents_machines"
+                layout="@layout/agents_row" />
+
+            <include
+                android:id="@+id/agents_access"
+                layout="@layout/agents_row" />
+
+            <include
+                android:id="@+id/agents_service"
+                layout="@layout/agents_row" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/JosText.Label"
+            android:layout_marginTop="@dimen/jos_space_6"
+            android:accessibilityHeading="true"
+            android:paddingHorizontal="@dimen/jos_space_6"
+            android:text="@string/agents_advanced" />
+
+        <LinearLayout
+            style="@style/AgentsGroup"
+            android:layout_marginTop="@dimen/jos_space_2">
+
+            <include
+                android:id="@+id/agents_drafts"
+                layout="@layout/agents_row" />
+
+            <include
+                android:id="@+id/agents_diagnostics"
+                layout="@layout/agents_row"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="app_name">System summary</string>
+    <string name="widget_description">Clock and system summary</string>
+    <string name="os">os</string>
+    <string name="os_value">JesusOS</string>
+    <string name="host">host</string>
+    <string name="kernel">kernel</string>
+    <string name="uptime">uptime</string>
+    <string name="date_format" translatable="false">EEE d MMM</string>
+</resources>

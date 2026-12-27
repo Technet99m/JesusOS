@@ -1,6 +1,8 @@
 package org.jesusos.phoneagent;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.pm.PackageManager;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -14,7 +16,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.text.InputType;
 import android.util.Base64;
 import android.view.Display;
 import android.view.WindowManager;
@@ -31,10 +32,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -52,7 +53,8 @@ import org.json.JSONObject;
  * {"package", "title", "rotation": 0-3, "size": [width, height], "keyboard": bool,
  *  "truncated": bool,
  *  "nodes": [{"id", "in": ID of the nearest listed container, "role", "text", "label", "hint",
- *    "error", "value", "state": [checked|unchecked|selected|focused|disabled|editable],
+ *    "error", "value", "input", "length", "selection": [start, end], "multiline": bool,
+ *    "textTruncated": bool, "state": [checked|unchecked|selected|focused|disabled|editable],
  *    "actions": [tap|longPress|type|scrollDown|scrollUp],
  *    "box": [left, top, right, bottom], 0..1000 across {@link #bounds}, like the screenshot}]}
  * </pre>
@@ -71,15 +73,22 @@ final class Observation {
     private static final int PREFETCH =
             AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST
                     | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE;
-    private static final String[] ACTIONS = {"tap", "longPress", "type", "scrollDown", "scrollUp"};
-    private static final Pattern CREDENTIAL =
-            Pattern.compile(
-                    "passw|passcode|passphrase|\\b(pass|pin|otp|2fa|cvv|cvc)\\b"
-                            + "|one time code|(verification|security|recovery|login|sms) code"
-                            + "|(card|account|social security) (number|no)\\b|\\bssn\\b"
-                            + "|(seed|recovery) phrase|(api|secret|private|recovery) key");
+    private static final String[] ACTIONS = {
+        "tap", "longPress", "type", "scrollDown", "scrollUp", "imeEnter", "select", "insert"
+    };
 
     final int windowId;
+
+    /** The Android task of the window, or {@link AppTasks#NONE}. */
+    final int taskId;
+
+    private GestureFrame frame;
+
+    boolean matchesGesture(Observation other, JSONObject action) {
+        int x = action.optInt("x", -1), y = action.optInt("y", -1);
+        return frame != null
+                && frame.matches(other.frame, x, y, action.optInt("x2", x), action.optInt("y2", y));
+    }
 
     /** SHA-256 of the window, its rotation and every visible node, including text cut below. */
     final String revision;
@@ -92,10 +101,24 @@ final class Observation {
     final int rotation;
 
     private final AccessibilityService service;
-    private final String packageName;
+    final String packageName;
+    // Non-null only for an unlocked, enabled local chat on the test emulator.
+    private final Set<String> chatApps;
+    private final boolean themeOnly;
 
     /** System bars and the keyboard. Nodes below them are left out. */
     private final Region bars = new Region();
+
+    private final Region shortcut = new Region();
+
+    static final class Blocked extends IllegalStateException {
+        final String state;
+
+        Blocked(String state, String reason) {
+            super(reason);
+            this.state = state;
+        }
+    }
 
     /** This service's own overlay. It moves independently, so it is not part of the revision. */
     private final Region overlay = new Region();
@@ -109,23 +132,42 @@ final class Observation {
     private final long deadline = SystemClock.elapsedRealtime() + READ_MS;
     private int visited;
     private int textLeft = MAX_TEXT;
+    // Chat apps only. Separate from labels, so any text that can be entered can be read back.
+    private int editableLeft = MAX_TEXT;
     private boolean truncated;
 
     /**
      * Reads the window in front.
      *
+     * @param launched after a launch in chat, the known tasks. Allows a picker in place of the
+     *     expected app if it was seen in that app's task before. Otherwise null.
+     * @param launchedFrom the task in front before that launch, or {@link AppTasks#NONE}
      * @throws IllegalStateException if it isn't safe to use. The message has no text from the app.
      */
-    static Observation read(AccessibilityService service, String expectedPackage) {
+    static Observation read(
+            AccessibilityService service,
+            String expectedPackage,
+            Set<String> chatApps,
+            boolean transition,
+            AppTasks launched,
+            int launchedFrom) {
         try {
-            return new Observation(service, expectedPackage);
+            return new Observation(
+                    service, expectedPackage, chatApps, transition, launched, launchedFrom);
         } catch (JSONException | NoSuchAlgorithmException | RuntimeException e) {
-            if (e.getClass() == IllegalStateException.class) throw (IllegalStateException) e;
+            if (e instanceof Blocked || e.getClass() == IllegalStateException.class)
+                throw (IllegalStateException) e;
             throw new IllegalStateException("Could not read the screen");
         }
     }
 
-    private Observation(AccessibilityService service, String expectedPackage)
+    private Observation(
+            AccessibilityService service,
+            String expectedPackage,
+            Set<String> chatApps,
+            boolean transition,
+            AppTasks launched,
+            int launchedFrom)
             throws JSONException, NoSuchAlgorithmException {
         require(
                 expectedPackage != null
@@ -133,7 +175,7 @@ final class Observation {
                         && !expectedPackage.equals(service.getPackageName()),
                 "Not an allowed app");
         this.service = service;
-        packageName = expectedPackage;
+        this.chatApps = chatApps;
         digest = MessageDigest.getInstance("SHA-256");
         service.clearCache(); // Otherwise a missed event could return an old screen.
 
@@ -153,7 +195,42 @@ final class Observation {
                 "No single app window is in front");
         AccessibilityNodeInfo root = target.getRoot(PREFETCH);
         require(root != null, "The app window has no readable content");
-        require(expectedPackage.contentEquals(text(root.getPackageName())), "Another app is open");
+        String focused = text(root.getPackageName());
+        if ("com.android.permissioncontroller".equals(focused)
+                || "com.google.android.permissioncontroller".equals(focused)) {
+            throw new Blocked("permission", "Answer the Android permission prompt, then retry.");
+        }
+        if (chatApps == null
+                && "com.android.contacts".equals(expectedPackage)
+                && "com.android.settings".equals(focused)) {
+            throw new Blocked("storage", "Check the default account in Contacts, then retry.");
+        }
+        taskId = AppTasks.id(target.toString(), target.getId());
+        if ((!transition || chatApps == null) && !expectedPackage.equals(focused)) {
+            // Only allowed apps are named as a handoff. The checks below still apply to a picker.
+            require(
+                    chatApps != null && launched != null && chatApps.contains(focused),
+                    "Another app is open");
+            AppTasks.Front front =
+                    launched.front(
+                            expectedPackage,
+                            focused,
+                            AppCatalog.picker(service, focused),
+                            taskId,
+                            launchedFrom);
+            require(front != AppTasks.Front.WINDOW, "The app did not open");
+            if (front == AppTasks.Front.HANDOFF)
+                throw new Blocked(
+                        "handoff", "Another app's screen is in front. Close it, then retry.");
+        }
+        if (chatApps != null
+                && (!chatApps.contains(focused) || AppCatalog.chatLaunch(service, focused) == null))
+            throw new Blocked(
+                    "protected", "This window is outside Phone Use. Take over on the phone.");
+        packageName = focused;
+        themeOnly = chatApps == null && ThemeScope.PACKAGE.equals(focused);
+        if (!themeOnly && ThemeScope.PACKAGE.equals(focused) && !SettingsScope.allowed(root))
+            throw new Blocked("protected", "This Settings page needs you. Take over on the phone.");
 
         windowId = target.getId();
         // The window's own region is where it takes touches: for a dialog, the whole screen.
@@ -164,30 +241,47 @@ final class Observation {
         Rect full =
                 service.getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
         // Leaves room for a letterboxed cutout. Dialogs, popups and split screen are smaller.
+        boolean fullSize =
+                bounds.width() >= full.width() * 0.9 && bounds.height() >= full.height() * 0.9;
         require(
                 !bounds.isEmpty()
                         && full.contains(bounds)
-                        && bounds.width() >= full.width() * 0.9
-                        && bounds.height() >= full.height() * 0.9,
+                        && ((chatApps != null && !ThemeScope.PACKAGE.equals(packageName))
+                                || fullSize),
                 "A dialog or partial window is open");
 
         boolean keyboard = false;
         for (AccessibilityWindowInfo window : windows) {
+            // A focused app dialog has its own tree and window screenshot. Never read or
+            // dispatch to the application window behind it.
+            if (chatApps != null
+                    && window.getType() == AccessibilityWindowInfo.TYPE_APPLICATION
+                    && window.getLayer() < target.getLayer()
+                    && !window.isInPictureInPictureMode()) continue;
             if (window.getId() != windowId) keyboard |= classify(window, full);
         }
 
-        add(expectedPackage, text(target.getTitle()), bounds.flattenToString());
+        add(packageName, text(target.getTitle()), bounds.flattenToString());
         add(windowId + " " + rotation + " " + full.flattenToString() + " " + keyboard);
         visit(root, -1, 0, new Rect(bounds));
-        require(nodes.size() > 0, "The app window has no readable content");
+        // Files dialogs can filter obscured touches. Android then hides their whole tree from
+        // services that aren't accessibility tools. Renaming, deleting and granting access to a
+        // folder look the same here. Never infer which one it is from a screenshot alone. A full
+        // window without controls may have another cause, such as still loading.
+        if (chatApps != null && "com.android.documentsui".equals(packageName) && nodes.isEmpty()) {
+            require(!fullSize, "Files shows no readable controls. Check it on the phone.");
+            throw new Blocked(
+                    "dialog", "Check Files on the phone. Finish or cancel any dialog, then retry.");
+        }
+        require(chatApps != null || !nodes.isEmpty(), "The app window has no readable content");
 
         screen =
                 new JSONObject()
-                        .put("package", expectedPackage)
+                        .put("package", packageName)
                         .put("rotation", rotation)
                         .put("size", new JSONArray().put(bounds.width()).put(bounds.height()))
                         .put("keyboard", keyboard);
-        if (!ThemeScope.PACKAGE.equals(packageName)) put(screen, "title", text(target.getTitle()));
+        if (!themeOnly) put(screen, "title", text(target.getTitle()));
         screen.put("truncated", truncated).put("nodes", list);
         StringBuilder hex = new StringBuilder();
         for (byte b : digest.digest()) hex.append(String.format(Locale.ROOT, "%02x", b));
@@ -203,8 +297,27 @@ final class Observation {
         AccessibilityNodeInfo root = window.getRoot();
         String owner = root == null ? "" : text(root.getPackageName());
         switch (window.getType()) {
+            case AccessibilityWindowInfo.TYPE_APPLICATION:
+                // Selection handles, floating toolbars and suggestions are child windows.
+                // Never read their contents or dispatch a gesture through them. Some handles
+                // have no accessibility tree, so require Android's parent link in every case.
+                AccessibilityWindowInfo parent = window.getParent();
+                require(
+                        chatApps != null
+                                && parent != null
+                                && parent.getId() == windowId
+                                && !window.isActive()
+                                && !window.isFocused()
+                                && !window.isInPictureInPictureMode()
+                                && window.getDisplayId() == Display.DEFAULT_DISPLAY
+                                && (root == null || owner.equals(packageName)),
+                        "Another window covers the app");
+                bars.op(region, Region.Op.UNION);
+                add("child", area.flattenToString());
+                return false;
             case AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY:
-                require(owner.equals(service.getPackageName()), "Another overlay is open");
+                if (!owner.equals(service.getPackageName()))
+                    throw new Blocked("overlay", "Dismiss the other overlay and retry.");
                 overlay.op(region, Region.Op.UNION);
                 return false;
             case AccessibilityWindowInfo.TYPE_INPUT_METHOD:
@@ -217,6 +330,16 @@ final class Observation {
                 bars.op(region, Region.Op.UNION);
                 return true;
             case AccessibilityWindowInfo.TYPE_SYSTEM:
+                if (owner.equals("com.android.systemui")
+                        && !window.isFocused()
+                        && !window.isActive()
+                        && window.getDisplayId() == Display.DEFAULT_DISPLAY
+                        && isShortcut(root)) {
+                    shortcut.op(region, Region.Op.UNION);
+                    bars.op(region, Region.Op.UNION);
+                    add("shortcut", area.flattenToString());
+                    return false;
+                }
                 // Status and navigation bars only. A heads-up notification also starts at the top
                 // edge but is narrower. With gestures, the navigation bar is just its buttons.
                 boolean wide = area.left <= full.left && area.right >= full.right;
@@ -227,13 +350,52 @@ final class Observation {
                         tall
                                 && area.width() <= full.width() * 0.15
                                 && (area.left <= full.left || area.right >= full.right);
-                require(
-                        owner.equals("com.android.systemui") && (top || bottom || side),
-                        "A system window covers the app");
+                if (!owner.equals("com.android.systemui") || !(top || bottom || side))
+                    throw new Blocked("overlay", "Dismiss the system overlay and retry.");
                 bars.op(region, Region.Op.UNION);
                 return false;
             default:
                 throw new IllegalStateException("Another window covers the app");
+        }
+    }
+
+    // SystemUI's floating accessibility menu can be dragged anywhere. Identify its own
+    // localized description, never the label of an installed service or the window size.
+    private boolean isShortcut(AccessibilityNodeInfo root) {
+        Resources res = service.getResources();
+        int id = res.getIdentifier("accessibility_select_shortcut_menu_title", "string", "android");
+        if (id == 0) return false;
+        String title = res.getString(id);
+        for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(title)) {
+            if (title.contentEquals(text(node.getContentDescription()))
+                    && "com.android.systemui".contentEquals(text(node.getPackageName())))
+                return true;
+        }
+        return false;
+    }
+
+    private boolean hiddenCenter(AccessibilityNodeInfo node) {
+        Rect box = position(node);
+        return shortcut.contains(box.centerX(), box.centerY());
+    }
+
+    boolean underShortcut(int index) {
+        return index >= 0 && index < nodes.size() && hiddenCenter(nodes.get(index));
+    }
+
+    // DocumentsUI reuses the same positive button for grants, Save, Rename and New folder.
+    // Match its own localized resources, and leave ambiguous buttons to the user.
+    private boolean directoryGrant(CharSequence label) {
+        if (label == null || label.length() == 0) return true;
+        try {
+            Resources res = service.getPackageManager().getResourcesForApplication(packageName);
+            for (String name : new String[] {"open_tree_button", "allow"}) {
+                int id = res.getIdentifier(name, "string", packageName);
+                if (id == 0 || res.getString(id).equalsIgnoreCase(label.toString())) return true;
+            }
+            return false;
+        } catch (PackageManager.NameNotFoundException | Resources.NotFoundException e) {
+            return true;
         }
     }
 
@@ -246,6 +408,12 @@ final class Observation {
                 owner == null || packageName.contentEquals(owner),
                 "The window has content from another app");
         // Also applies to fields scrolled out of view.
+        // Android's directory grant button can confer persistent access to an entire tree.
+        if ("com.android.documentsui".equals(packageName)
+                && "android:id/button1".equals(node.getViewIdResourceName())
+                && node.isVisibleToUser()
+                && directoryGrant(node.getText()))
+            throw new Blocked("permission", "Review file access on the phone.");
         require(!isSensitive(node), "The screen has a password or other private field");
 
         Rect box = position(node);
@@ -277,14 +445,20 @@ final class Observation {
             throws JSONException {
         String text = node.isShowingHintText() ? "" : text(node.getText());
         String label = text(node.getContentDescription());
-        String hint = text(node.getHintText());
+        String hint = hint(node);
         String error = text(node.getError());
         String value = value(node);
         JSONArray actions = new JSONArray();
-        for (String action : ACTIONS) {
-            if (actionId(node, action) != 0) actions.put(action);
+        if (!hiddenCenter(node)) {
+            for (String action : ACTIONS) {
+                if ((chatApps != null
+                                || !(action.equals("imeEnter")
+                                        || action.equals("select")
+                                        || action.equals("insert")))
+                        && actionId(node, action) != 0) actions.put(action);
+            }
         }
-        if (ThemeScope.PACKAGE.equals(packageName)) {
+        if (themeOnly) {
             JSONObject view = ThemeScope.describe(node, actions);
             if (view == null) return container;
             require(nodes.size() < MAX_NODES, "Settings list too long");
@@ -314,11 +488,23 @@ final class Observation {
         JSONObject json = new JSONObject().put("id", id);
         if (container >= 0) json.put("in", container);
         json.put("role", role(node));
-        put(json, "text", text);
+        if (chatApps != null && node.isEditable()) putEditable(json, text);
+        else put(json, "text", text);
         if (!label.equals(text)) put(json, "label", label);
         put(json, "hint", hint);
         put(json, "error", error);
         put(json, "value", value);
+        if (node.isEditable()) {
+            json.put("input", Fields.kind(node.getInputType()));
+            if (chatApps != null) {
+                json.put("length", text.length());
+                // Dragging a selection backwards can report its end first.
+                int from = Math.min(node.getTextSelectionStart(), node.getTextSelectionEnd());
+                int to = Math.max(node.getTextSelectionStart(), node.getTextSelectionEnd());
+                if (from >= 0) json.put("selection", new JSONArray().put(from).put(to));
+                if (node.isMultiLine()) json.put("multiline", true);
+            }
+        }
         if (state.length() > 0) json.put("state", state);
         if (actions.length() > 0) json.put("actions", actions);
         json.put(
@@ -336,14 +522,18 @@ final class Observation {
 
     // The final synchronous call is posted to the main queue only after
     // expensive traversal and refresh. A queued Stop wins over a pending input.
-    BooleanSupplier prepare(String action, int node, String text) {
+    BooleanSupplier prepare(String action, int node, String text, int start, int end) {
         try {
-            Observation now = new Observation(service, packageName);
-            if (!now.revision.equals(revision) || node < 0 || node >= now.nodes.size()) {
+            Observation now =
+                    new Observation(service, packageName, chatApps, false, null, AppTasks.NONE);
+            if (!now.revision.equals(revision)
+                    || node < 0
+                    || node >= now.nodes.size()
+                    || now.underShortcut(node)) {
                 return null;
             }
-            if (ThemeScope.PACKAGE.equals(packageName)
-                    && !control(node).toString().equals(now.control(node).toString())) return null;
+            if (themeOnly && !control(node).toString().equals(now.control(node).toString()))
+                return null;
             AccessibilityNodeInfo target = now.nodes.get(node);
             // The rest of the window was read after this node.
             if (!target.refresh()
@@ -354,20 +544,81 @@ final class Observation {
             }
             int id = actionId(target, action);
             if (id == 0) return null;
-            if (!action.equals("type")) return () -> target.performAction(id);
-            int max = target.getMaxTextLength();
-            if (text == null
-                    || text.length() > (max > 0 ? Math.min(max, MAX_INPUT) : MAX_INPUT)
-                    || !text.equals(clean(text))
-                    || (text.indexOf('\n') >= 0 && !target.isMultiLine())) {
-                return null;
-            }
             Bundle arguments = new Bundle();
+            if (action.equals("select")) {
+                if (!Fields.range(content(target), start, end)) return null;
+                // Android reports failure when asked for the selection it already has.
+                if (target.getTextSelectionStart() == start && target.getTextSelectionEnd() == end)
+                    return () -> true;
+                arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start);
+                arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end);
+                return () -> target.performAction(id, arguments);
+            }
+            if (!action.equals("type") && !action.equals("insert"))
+                return () -> target.performAction(id);
+            if (text == null || text.length() > MAX_INPUT || !Fields.input(text)) return null;
+            String current = content(target);
+            int cursor = -1;
+            if (action.equals("insert")) {
+                int from = target.getTextSelectionStart(), to = target.getTextSelectionEnd();
+                int left = Math.min(from, to), right = Math.max(from, to);
+                if (!Fields.range(current, left, right)) return null;
+                cursor = left + text.length();
+                text = current.substring(0, left) + text + current.substring(right);
+            }
+            int max = target.getMaxTextLength();
+            if ((max > 0 && text.length() > max)
+                    || text.length() > MAX_TEXT
+                    || (text.indexOf('\n') >= 0 && !target.isMultiLine())) return null;
             arguments.putCharSequence(
                     AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
-            return () -> target.performAction(id, arguments);
+            if (cursor < 0) return () -> target.performAction(id, arguments);
+            String result = text;
+            int after = cursor;
+            return () -> {
+                if (!target.performAction(id, arguments)) return false;
+                // The edit is done. A failure here must not look like a failed edit, or it could
+                // be repeated. The next observation shows where the cursor really is.
+                try {
+                    moveCursor(target, current, result, after);
+                } catch (RuntimeException ignored) {
+                    // The text was still entered.
+                }
+                return true;
+            };
         } catch (JSONException | NoSuchAlgorithmException | RuntimeException e) {
             return null;
+        }
+    }
+
+    /** Setting text moves the cursor to the end, so put it back after the inserted part. */
+    private static void moveCursor(
+            AccessibilityNodeInfo node, String before, String result, int cursor) {
+        if (!node.refresh() || isSensitive(node)) return;
+        String now = content(node);
+        // Web views apply actions in order but later. Any other text was reformatted by the app.
+        if (!now.equals(result) && !now.equals(before)) return;
+        if (now.equals(result)
+                && node.getTextSelectionStart() == cursor
+                && node.getTextSelectionEnd() == cursor) return;
+        Bundle arguments = new Bundle();
+        arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor);
+        arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor);
+        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, arguments);
+    }
+
+    private static String content(AccessibilityNodeInfo node) {
+        return node.isShowingHintText() ? "" : text(node.getText());
+    }
+
+    /** Keeps every offset valid for select. Only the end of a very long text is left out. */
+    private void putEditable(JSONObject json, String value) throws JSONException {
+        String shown = Fields.editable(value, editableLeft);
+        editableLeft -= shown.length();
+        if (!shown.isEmpty()) json.put("text", shown);
+        if (shown.length() < value.length()) {
+            truncated = true;
+            json.put("textTruncated", true);
         }
     }
 
@@ -402,12 +653,29 @@ final class Observation {
         return false;
     }
 
+    /** Whether an editable field holds this text, apart from phone or number formatting. */
+    boolean entered(String value) {
+        for (AccessibilityNodeInfo node : nodes) {
+            if (node.isEditable()
+                    && !node.isShowingHintText()
+                    && Fields.entered(value, text(node.getText()), node.getInputType()))
+                return true;
+        }
+        return false;
+    }
+
     /**
      * Whether a touch at this screen position would miss the app: outside its window, or on a
      * system bar, the keyboard or this service's overlay.
      */
-    boolean covered(int x, int y) {
-        return !bounds.contains(x, y) || bars.contains(x, y) || overlay.contains(x, y);
+    boolean covered(int x, int y, int x2, int y2) {
+        int steps = Math.max(1, Math.max(Math.abs(x2 - x), Math.abs(y2 - y)));
+        for (int i = 0; i <= steps; i++) {
+            int px = x + (x2 - x) * i / steps, py = y + (y2 - y) * i / steps;
+            if (!bounds.contains(px, py) || bars.contains(px, py) || overlay.contains(px, py))
+                return true;
+        }
+        return false;
     }
 
     /**
@@ -443,7 +711,15 @@ final class Observation {
                                 png = encode(screenshot);
                                 // The image must match the nodes the model gets.
                                 if (png != null
-                                        && !read(service, packageName).revision.equals(revision)) {
+                                        && !read(
+                                                        service,
+                                                        packageName,
+                                                        chatApps,
+                                                        false,
+                                                        null,
+                                                        AppTasks.NONE)
+                                                .revision
+                                                .equals(revision)) {
                                     png = null;
                                 }
                             } catch (RuntimeException | OutOfMemoryError e) {
@@ -482,6 +758,17 @@ final class Observation {
         if (image == null) return null;
         int width = image.getWidth();
         int height = image.getHeight();
+        // Android adds equal surface insets on all four sides of elevated dialogs.
+        // Window screenshots include this shadow. Accessibility coordinates exclude it.
+        int margin = width - bounds.width();
+        if (chatApps != null
+                && margin > 0
+                && margin == height - bounds.height()
+                && margin % 2 == 0) {
+            width = bounds.width();
+            height = bounds.height();
+            image = Bitmap.createBitmap(image, margin / 2, margin / 2, width, height);
+        }
         // A different shape means the pixels don't line up with the node positions.
         if (Math.abs((double) width * bounds.height() / bounds.width() - height) > 2) return null;
         double scale = Math.min(1, (double) MAX_IMAGE_SIDE / Math.max(width, height));
@@ -510,6 +797,11 @@ final class Observation {
         Paint gray = new Paint();
         gray.setColor(Color.GRAY);
         canvas.drawPath(bars.getBoundaryPath(), gray);
+        if (chatApps != null) {
+            canvas.drawPath(overlay.getBoundaryPath(), gray);
+            flat.getPixels(pixels, 0, width, 0, 0, width, height);
+            frame = new GestureFrame(width, height, pixels);
+        }
         flat.setHasAlpha(false);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         if (!flat.compress(Bitmap.CompressFormat.PNG, 100, out)) return null;
@@ -541,6 +833,18 @@ final class Observation {
                 return available(node, AccessibilityAction.ACTION_CLICK);
             case "longPress":
                 return available(node, AccessibilityAction.ACTION_LONG_CLICK);
+            case "select":
+                return node.isEditable()
+                        ? available(node, AccessibilityAction.ACTION_SET_SELECTION)
+                        : 0;
+            case "insert":
+                return node.isEditable() && node.getTextSelectionStart() >= 0
+                        ? available(node, AccessibilityAction.ACTION_SET_TEXT)
+                        : 0;
+            case "imeEnter":
+                return node.isEditable() && node.isFocused()
+                        ? available(node, AccessibilityAction.ACTION_IME_ENTER)
+                        : 0;
             case "type":
                 return node.isEditable() ? available(node, AccessibilityAction.ACTION_SET_TEXT) : 0;
             case "scrollDown":
@@ -581,37 +885,29 @@ final class Observation {
     private static boolean isSensitive(AccessibilityNodeInfo node) {
         if (node.isPassword() || node.isAccessibilityDataSensitive()) return true;
         if (!node.isEditable()) return false;
-        int type = node.getInputType();
-        int variation = type & InputType.TYPE_MASK_VARIATION;
-        switch (type & InputType.TYPE_MASK_CLASS) {
-            case InputType.TYPE_CLASS_TEXT:
-                if (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
-                        || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                        || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) {
-                    return true;
-                }
-                break;
-            case InputType.TYPE_CLASS_NUMBER:
-                if (variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) return true;
-                break;
-            default:
-                break;
-        }
-        AccessibilityNodeInfo label = node.getLabeledBy();
+        if (Fields.password(node.getInputType())) return true;
         String id = text(node.getViewIdResourceName());
-        String names =
-                String.join(
-                        " . ",
-                        id.substring(id.indexOf('/') + 1),
-                        text(node.getHintText()),
-                        text(node.getContentDescription()),
-                        label == null ? "" : text(label.getText()));
-        // Splits names such as loginPin and card_number into words.
-        String words =
-                names.replaceAll("([a-z])([A-Z])", "$1 $2")
-                        .replaceAll("[_\\s-]+", " ")
-                        .toLowerCase(Locale.ROOT);
-        return CREDENTIAL.matcher(words).find();
+        return Fields.credential(
+                id.substring(id.indexOf('/') + 1),
+                text(node.getHintText()),
+                text(node.getContentDescription()),
+                labelledBy(node));
+    }
+
+    private static String labelledBy(AccessibilityNodeInfo node) {
+        AccessibilityNodeInfo label = node.getLabeledBy();
+        return label == null ? "" : text(label.getText());
+    }
+
+    /** What an input field is for. Apps often name it only through a label or view ID. */
+    private static String hint(AccessibilityNodeInfo node) {
+        if (!node.isEditable()) return text(node.getHintText());
+        return Fields.hint(
+                text(node.getHintText()),
+                text(node.getContentDescription()),
+                labelledBy(node),
+                text(node.getViewIdResourceName()),
+                node.getInputType());
     }
 
     /** Everything about one node that must not change before acting on it. */
@@ -624,7 +920,8 @@ final class Observation {
                                 text(node.getViewIdResourceName()),
                                 text(node.getText()),
                                 text(node.getContentDescription()),
-                                text(node.getHintText()),
+                                hint(node),
+                                node.getInputType(),
                                 text(node.getError()),
                                 value(node),
                                 position(node).flattenToString(),
@@ -633,6 +930,8 @@ final class Observation {
                                 node.isCheckable(),
                                 node.isChecked(),
                                 node.isSelected(),
+                                node.getTextSelectionStart(),
+                                node.getTextSelectionEnd(),
                                 node.isFocused(),
                                 node.isEnabled(),
                                 node.isEditable()))
@@ -679,7 +978,7 @@ final class Observation {
     }
 
     private void put(JSONObject json, String key, String value) throws JSONException {
-        String clean = clean(value).trim();
+        String clean = Fields.clean(value).trim();
         int end = Math.min(clean.length(), Math.min(MAX_FIELD, textLeft));
         if (end < clean.length()) {
             truncated = true;
@@ -688,21 +987,5 @@ final class Observation {
         if (end == 0) return;
         textLeft -= end;
         json.put(key, clean.substring(0, end));
-    }
-
-    /** Drops control characters, invisible direction marks and broken surrogate pairs. */
-    private static String clean(String value) {
-        StringBuilder out = new StringBuilder(value.length());
-        value.codePoints()
-                .filter(
-                        c ->
-                                c == '\n'
-                                        || c == '\t'
-                                        || c == 0x200d // Joins emoji and some scripts.
-                                        || !(Character.isISOControl(c)
-                                                || Character.getType(c) == Character.FORMAT
-                                                || Character.getType(c) == Character.SURROGATE))
-                .forEach(out::appendCodePoint);
-        return out.toString();
     }
 }

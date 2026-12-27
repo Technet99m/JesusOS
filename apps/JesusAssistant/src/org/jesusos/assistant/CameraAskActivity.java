@@ -49,7 +49,7 @@ public final class CameraAskActivity extends Activity {
     private static final class Held {
         final byte[] jpeg;
         final String askedQuestion, answer, draft;
-        final boolean include, interrupted;
+        final boolean include, interrupted, host, moved;
 
         Held(
                 byte[] jpeg,
@@ -57,13 +57,17 @@ public final class CameraAskActivity extends Activity {
                 String answer,
                 String draft,
                 boolean include,
-                boolean interrupted) {
+                boolean interrupted,
+                boolean host,
+                boolean moved) {
             this.jpeg = jpeg;
             this.askedQuestion = askedQuestion;
             this.answer = answer;
             this.draft = draft;
             this.include = include;
             this.interrupted = interrupted;
+            this.host = host;
+            this.moved = moved;
         }
     }
 
@@ -93,11 +97,13 @@ public final class CameraAskActivity extends Activity {
     private String askedQuestion = "", answer = "";
     // Identifies the request in progress. An answer for another token is dropped.
     private Object request;
-    private Runnable cancel;
+    private AskDispatch.Call cancel;
     private int notice;
     private boolean resumed, registered;
-    // The destination on screen. While waiting, the one the request was sent to.
+    // Whether the screen names the test host as the destination. It never changes on this screen.
     private boolean agentShown;
+    // The destination no longer applies, so nothing more can be sent from this screen.
+    private boolean moved;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -120,6 +126,8 @@ public final class CameraAskActivity extends Activity {
             // Any stored session is used up here, even if this photo doesn't continue it.
             String token = getIntent().getStringExtra(SESSION);
             session = CameraAskSession.take(token, SystemClock.elapsedRealtime());
+            // Neither the turn nor the draft follows a changed destination.
+            if (session != null && session.host != AskDispatch.toHost(this)) session = null;
             if (token != null && session == null) notice = R.string.camera_ask_session_ended;
         }
         // Otherwise Android restarted the app, and an old photo isn't shown again.
@@ -150,6 +158,8 @@ public final class CameraAskActivity extends Activity {
                 .setOnClickListener(view -> stopRequest(R.string.camera_ask_stopped));
         findViewById(R.id.camera_ask_close).setOnClickListener(view -> finish());
 
+        agentShown = held != null ? held.host : AskDispatch.toHost(this);
+        moved = held != null && held.moved;
         if (held != null) {
             askedQuestion = held.askedQuestion;
             answer = held.answer;
@@ -195,7 +205,9 @@ public final class CameraAskActivity extends Activity {
                         answer,
                         question.getText().toString(),
                         include.isChecked(),
-                        request != null);
+                        request != null,
+                        agentShown,
+                        moved);
         // The next instance owns it now, so onDestroy doesn't wipe it.
         jpeg = null;
         return held;
@@ -299,6 +311,9 @@ public final class CameraAskActivity extends Activity {
                                                     | WindowInsets.Type.ime()
                                                     | WindowInsets.Type.displayCutout());
                             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                            visible(
+                                    R.id.camera_ask_header,
+                                    AskActivity.titleFits(this, insets, bars));
                             return WindowInsets.CONSUMED;
                         });
         int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
@@ -320,8 +335,9 @@ public final class CameraAskActivity extends Activity {
             show(R.string.camera_ask_question_missing);
             return;
         }
-        if (AgentMode.enabled(this) != agentShown) {
-            show(R.string.camera_ask_destination_changed);
+        if (moved || AskDispatch.toHost(this) != agentShown) {
+            moved = true;
+            render();
             return;
         }
         boolean earlier = include.isChecked() && !answer.isEmpty();
@@ -330,22 +346,27 @@ public final class CameraAskActivity extends Activity {
         notice = 0;
         getWindow().getInsetsController().hide(WindowInsets.Type.ime());
         render();
-        Runnable stop = null;
+        AskDispatch.Call stop = null;
         try {
             // A copy, because this screen wipes its own when it closes.
             byte[] copy = jpeg.clone();
             Consumer<AskDispatch.Reply> onAnswer =
                     reply -> runOnUiThread(() -> answered(token, asked, reply));
             stop =
-                    earlier
-                            ? AskDispatch.start(this, asked, copy, askedQuestion, answer, onAnswer)
-                            : AskDispatch.start(this, asked, copy, onAnswer);
+                    AskDispatch.start(
+                            this,
+                            asked,
+                            copy,
+                            earlier ? askedQuestion : "",
+                            earlier ? answer : "",
+                            agentShown,
+                            onAnswer);
         } catch (RuntimeException failed) {
             // Not logged, because the message can include the question.
         }
         // It may have been answered, or this screen closed, before start returned.
         if (request != token) {
-            if (stop != null && isFinishing()) stop.run();
+            if (stop != null && isFinishing()) stop.stop();
             return;
         }
         if (stop == null) {
@@ -368,7 +389,7 @@ public final class CameraAskActivity extends Activity {
         }
         String reply = response.text;
         if (reply == null || CameraAskSession.blank(reply)) {
-            show(R.string.camera_ask_no_answer);
+            show(response.sent ? R.string.camera_ask_no_answer : R.string.camera_ask_not_sent);
             return;
         }
         askedQuestion = asked;
@@ -384,13 +405,13 @@ public final class CameraAskActivity extends Activity {
     /** Stops waiting. The question stays in the field, and a late answer is dropped. */
     private void stopRequest(int reason) {
         if (request == null) return;
-        Runnable stop = cancel;
+        AskDispatch.Call stop = cancel;
         request = null;
         cancel = null;
         scroll.removeCallbacks(timeout);
         if (stop != null) {
             try {
-                stop.run();
+                if (!stop.stop() && reason != 0) reason = R.string.camera_ask_cancelled;
             } catch (RuntimeException failed) {
                 // The answer is dropped either way.
             }
@@ -407,6 +428,7 @@ public final class CameraAskActivity extends Activity {
                         answer,
                         include.isChecked(),
                         question.getText().toString(),
+                        agentShown,
                         SystemClock.elapsedRealtime());
         new Handler(Looper.getMainLooper())
                 .postDelayed(
@@ -427,16 +449,30 @@ public final class CameraAskActivity extends Activity {
     private void render() {
         boolean waiting = request != null;
         boolean answered = !answer.isEmpty();
-        if (!waiting) agentShown = AgentMode.enabled(this);
+        if (!waiting && AskDispatch.toHost(this) != agentShown) moved = true;
         text(
                 R.id.camera_ask_destination,
                 getString(
-                        agentShown
-                                ? R.string.camera_ask_destination_agent
-                                : R.string.camera_ask_destination_phone));
+                        moved
+                                ? R.string.camera_ask_destination_changed
+                                : agentShown
+                                        ? R.string.camera_ask_destination_agent
+                                        : R.string.camera_ask_destination_phone));
+        findViewById(R.id.camera_ask_send).setEnabled(!moved);
         text(R.id.camera_ask_notice, notice == 0 ? "" : getString(notice));
         visible(R.id.camera_ask_notice, notice != 0);
         visible(R.id.camera_ask_turn, answered);
+        // Leaves room for the answer, or for what to do about a notice.
+        int height =
+                getResources()
+                        .getDimensionPixelSize(
+                                answered || notice != 0
+                                        ? R.dimen.ask_image_small
+                                        : R.dimen.ask_image);
+        if (image.getMaxHeight() != height) {
+            image.setMaxHeight(height);
+            image.requestLayout();
+        }
         text(R.id.camera_ask_asked, askedQuestion);
         text(R.id.camera_ask_answer, answer);
         visible(R.id.camera_ask_include, answered);
@@ -444,8 +480,9 @@ public final class CameraAskActivity extends Activity {
         question.setEnabled(!waiting);
         question.setHint(
                 answered ? R.string.camera_ask_followup_hint : R.string.camera_ask_question_hint);
-        visible(R.id.camera_ask_note, !waiting);
-        visible(R.id.camera_ask_actions, !waiting);
+        visible(R.id.camera_ask_note, !waiting && !moved);
+        visible(R.id.camera_ask_refresh, !waiting);
+        visible(R.id.camera_ask_send, !waiting);
         visible(R.id.camera_ask_waiting, waiting);
         // Bounded by the answer timeout. A deliberate lock still closes this screen.
         scroll.setKeepScreenOn(waiting);

@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
-import { askScreen, bridge, checkAfterReboot, setupAgent } from "./ask-screen";
+import {
+  askScreen,
+  bridge,
+  checkAfterReboot,
+  setupAgent,
+  withImageHost,
+} from "./ask-screen";
 import type { AskRequest } from "./ask-model";
+import { testCamera } from "./camera-driver";
 
 const sample: AskRequest = {
   id: "61130864-f51b-4d98-8c83-de70996d301a",
@@ -126,13 +133,17 @@ function guest(options: {
     access: options.access ?? "ignore",
     mode: options.mode ?? "undecided",
     focus: "",
+    gesture: options.mode === "ready",
   };
   const calls: string[] = [];
   const events: [string, object | undefined][] = [];
   const permission =
     "com.android.permissioncontroller/com.android.permissioncontroller.role.ui.";
   function phase(name: string) {
-    if (name === "ask_off") s.mode = "off";
+    if (name === "ask_off") {
+      s.mode = "off";
+      s.gesture = false;
+    }
     if (name === "ask_enable") {
       s.mode = "enabled";
       s.focus =
@@ -145,6 +156,7 @@ function guest(options: {
     if (name === "ask_grant" || name === "ask_access") {
       expect(s.holder).toBe(app);
       s.access = "allow";
+      s.gesture = true;
       if (name === "ask_grant") s.mode = "ready";
     }
     return name === options.fail
@@ -167,8 +179,16 @@ function guest(options: {
     if (line.includes("--method mode"))
       return "Result: Bundle[{data=" + s.mode + "}]";
     if (line.includes("--method status")) return "Result: Bundle[{data=idle}]";
+    if (line.endsWith("--method connect"))
+      return "Result: Bundle[{data=connected}]";
+    if (line.endsWith("--method disconnect"))
+      return "Result: Bundle[{data=disconnected}]";
+    if (line === "pidof com.android.systemui") return "521";
+    if (line === "input keyevent KEYCODE_HOME") return "";
     if (line.includes("--method diagnostics"))
-      return "Voice service: active\nScreen access: granted, gesture on";
+      return s.mode === "off"
+        ? "Result: Bundle[{data=}]"
+        : "Voice service: active\nScreen access: granted, gesture on";
     if (line.startsWith("pm path"))
       return "package:/product/app/JesusAssistant/JesusAssistant.apk";
     if (line.startsWith("pm list packages -U"))
@@ -218,7 +238,7 @@ function guest(options: {
       return "";
     }
     if (line === "input keyevent KEYCODE_ASSIST") {
-      s.focus = app + "/.AskActivity";
+      s.focus = app + (s.gesture ? "/.AskActivity" : "/.T3Activity");
       return "";
     }
     if (line === "input keyevent KEYCODE_BACK") return "";
@@ -337,6 +357,7 @@ test.concurrent(
       await askScreen("/apk", "test", g.command, g.record, true);
       expect(g.changes()).toEqual([]);
       expect(g.events.at(-1)?.[0]).toBe("Photo removed");
+      expect(g.calls.join()).not.toContain("--method connect");
     }
   },
 );
@@ -435,3 +456,113 @@ test.concurrent(
     ).rejects.toThrow("Another assistant");
   },
 );
+
+test("after reboot revoke phone access in Agents settings and return to chat", async () => {
+  const g = guest({ integrated: true, mode: "ready", access: "allow" });
+  await checkAfterReboot("test", g.command, g.record, true);
+  expect(g.calls.join()).toContain(app + "/.AgentSettingsActivity");
+  expect(g.calls.join()).toContain("phase ask_off");
+  expect(g.s.mode).toBe("off");
+  expect(g.s.focus).toBe(app + "/.T3Activity");
+  expect(g.events.at(-1)).toEqual([
+    "Stopped after reboot",
+    { diagnostics: false, outbox: "idle" },
+  ]);
+});
+
+test("the image lab renews only on request and disconnects on failure", async () => {
+  const g = guest({ integrated: true });
+  await expect(
+    withImageHost(g.command, "test", async (renew) => {
+      await renew();
+      throw Error("cancel");
+    }),
+  ).rejects.toThrow("cancel");
+  expect(
+    g.calls
+      .filter((line) => line.includes("--method "))
+      .map((line) => line.split(" ").at(-1)),
+  ).toEqual(["connect", "connect", "disconnect"]);
+});
+
+test("an unconfirmed image host cannot run the lab", async () => {
+  const g = guest({ integrated: true });
+  let ran = false;
+  const lost = async (args: string[]) => {
+    const answer = await g.command(args);
+    return args.join(" ").endsWith("--method connect")
+      ? "Result: Bundle[{}]"
+      : answer;
+  };
+  await expect(
+    withImageHost(lost, "test", async () => {
+      ran = true;
+    }),
+  ).rejects.toThrow("Image host connect failed");
+  expect(ran).toBeFalse();
+  expect(g.calls.join()).toContain("--method disconnect");
+});
+
+test("loss of the guest at disconnect preserves a lab failure and fails a successful lab", async () => {
+  const g = guest({ integrated: true });
+  const interrupted = async (args: string[]) => {
+    if (args.join(" ").endsWith("--method disconnect"))
+      throw Error("guest gone");
+    return g.command(args);
+  };
+  await expect(
+    withImageHost(interrupted, "test", async () => {
+      throw Error("question stopped");
+    }),
+  ).rejects.toThrow("question stopped");
+  await expect(
+    withImageHost(interrupted, "test", async () => {}),
+  ).rejects.toThrow("guest gone");
+});
+
+test("losing phone access after taking a lab photo prevents the automated send", async () => {
+  const g = guest({ integrated: true, mode: "ready" });
+  const phases: string[] = [];
+  const command = async (args: string[]) => {
+    const line = args.slice(1).join(" ");
+    if (line.startsWith("pm path"))
+      return "package:/product/app/Aperture/Aperture.apk";
+    if (line.startsWith("content query")) return "No result found.";
+    if (line.startsWith("dumpsys package")) {
+      return line.match(/android\.permission\.[A-Z_]+/)?.[0] + ": granted=true";
+    }
+    if (line.startsWith("am start") || line.startsWith("am force-stop"))
+      return "";
+    const phase = /-e phase (camera_\w+)/.exec(line)?.[1];
+    if (phase) {
+      phases.push(phase);
+      if (phases.length === 3) g.s.mode = "off";
+    }
+    return g.command(args);
+  };
+  await expect(
+    testCamera("test", command, g.record, async () => {}),
+  ).rejects.toThrow("Camera test requires phone access");
+  expect(phases).toEqual(["camera_open", "camera_close", "camera_open"]);
+  expect(g.calls.join()).toContain("--method disconnect");
+});
+
+test("a locked guest refuses scripted renewal without a fallback delivery", async () => {
+  const g = guest({ integrated: true });
+  let connected = false;
+  const command = async (args: string[]) => {
+    const reply = await g.command(args);
+    if (args.join(" ").endsWith("--method connect")) {
+      if (connected) return "Result: Bundle[{data=refused}]";
+      connected = true;
+    }
+    return reply;
+  };
+  await expect(
+    withImageHost(command, "test", async (renew) => {
+      await renew();
+      throw Error("unexpected send");
+    }),
+  ).rejects.toThrow("Phone unavailable for image questions");
+  expect(g.calls.at(-1)).toContain("--method disconnect");
+});

@@ -1,5 +1,6 @@
 package org.jesusos.jellyselectiontests;
 
+import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Instrumentation;
@@ -10,70 +11,68 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Rect;
-import android.graphics.Region;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.LocaleList;
 import android.os.SystemClock;
 import android.os.UserManager;
-import android.view.InputDevice;
-import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 
 /**
- * Drives T3 Code's thread list on this phone. The host opens it before each phase, with the power
- * button or from the launcher. Every phase needs the list, not an open thread, and ends on it.
+ * Checks that T3 Code on this phone shows the web client's new-thread composer, signed out.
  *
  * <ul>
- *   <li>{@code t3_ready} requires a connection and no threads.
- *   <li>{@code t3_create} creates one blank thread with the given title.
- *   <li>{@code t3_verify} finds and reopens that thread after a restart. It never creates one.
+ *   <li>{@code t3_home} opens Agents from Home, skips sign-in and checks the composer before and
+ *       after returning Home and reopening the app.
+ *   <li>{@code t3_ready} checks the composer after the host opened T3 Code.
  * </ul>
  *
- * <p>This never signs in, sends a message or reconnects after an error. A failure reports only the
- * line and one of the fixed codes assigned to {@link #stage}, never any text from the screen.
+ * <p>Only Home, the Agents icon and the native Not now button are pressed. The test never types or
+ * presses web controls, so it can't sign in, create a thread or send a message. A failure reports
+ * only the line and one of the fixed codes assigned to {@link #stage}, never any text from the
+ * screen.
  */
 public final class T3Tests extends Instrumentation {
     private static final String SELF = "org.jesusos.jellyselectiontests";
     private static final String APP = "org.jesusos.assistant";
-    private static final Set<String> PHASES =
-            Set.of("t3_home", "t3_ready", "t3_create", "t3_verify");
-
-    /** The only controls this may press, besides the row with the given title. */
-    private static final Set<String> BUTTONS = Set.of("t3_new", "t3_new_create", "t3_back");
+    private static final String LAUNCHER = "com.android.launcher3";
+    private static final Set<String> PHASES = Set.of("t3_home", "t3_ready");
 
     /** Failures in these helpers report their caller's line. */
-    private static final Set<String> HELPERS = Set.of("require", "await", "tap");
+    private static final Set<String> HELPERS = Set.of("require", "await");
 
-    // T3 Code waits up to 50 seconds for a reply. The host allows 90 seconds for a phase.
-    private static final long CONNECT_MS = 145_000;
+    // Starting the web session and loading the page may each take over a minute.
+    private static final long CONNECT_MS = 240_000;
+    // The host allows 405 seconds for a phase.
     private static final long PHASE_MS = 390_000;
 
-    // Keep these the same as JesusAssistant's strings. Everything else is matched by ID.
-    private static final String HEADING = "T3 Code";
+    // Keep these the same as JesusAssistant's strings.
+    private static final String APP_NAME = "Agents";
     private static final String THIS_PHONE = "This phone";
-    private static final String NO_THREADS = "No threads yet. Tap New thread to create one.";
-    private static final String NO_MESSAGES = "No messages in this thread yet.";
+    private static final String SIGN_IN = "Sign in";
 
     /** The start of each error message, then its code. */
     private static final String[][] ERRORS = {
-        {"T3 Code isn\u2019t installed or ready on this phone.", "error_missing"},
-        {"Couldn\u2019t connect to T3 Code on this phone.", "error_connect"},
-        {"T3 Code on this phone didn\u2019t answer in time.", "error_timeout"},
-        {"Android blocked access to T3 Code on this phone.", "error_blocked"},
-        {"T3 Code sent an answer this app can\u2019t read.", "error_response"},
-        {"T3 Code on this phone couldn\u2019t finish this.", "error_failed"},
+        {"The service on this phone isn\u2019t answering.", "error_connect"},
+        {"The service on this phone didn\u2019t pass a security check.", "error_blocked"},
     };
 
+    // Text of the pinned web client. The placeholder and the settings button show only while no
+    // provider is signed in, and the heading only in a new thread without messages.
+    private static final String WEB_HEADING = "What should we build?";
+    private static final String WEB_PLACEHOLDER = "Enable a provider in Settings to send a message";
+    private static final String WEB_PROVIDER = "Open provider settings";
+    private static final String WEB_MODE = "Supervised";
+
+    private static final String WEB_VIEW = "android.webkit.WebView";
+
     private String phase;
-    private String title;
     private String stage = "setup";
     private UiAutomation ui;
     private UserManager users;
@@ -83,10 +82,7 @@ public final class T3Tests extends Instrumentation {
     @Override
     public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
-        if (arguments != null) {
-            phase = arguments.getString("phase");
-            title = arguments.getString("title");
-        }
+        if (arguments != null) phase = arguments.getString("phase");
         start();
     }
 
@@ -99,10 +95,18 @@ public final class T3Tests extends Instrumentation {
             setUp();
             if ("t3_home".equals(phase)) {
                 fromHome();
-                ready();
-            } else if ("t3_ready".equals(phase)) ready();
-            else if ("t3_create".equals(phase)) create();
-            else verify();
+                skipSignIn();
+            }
+            ready(CONNECT_MS, 2);
+            if ("t3_home".equals(phase)) {
+                guard();
+                stage = "return_home";
+                require(APP.equals(activePackage()));
+                require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME));
+                fromHome();
+                // The upstream reconnect banner is suppressed for the first two seconds.
+                ready(30_000, 6);
+            }
             result.putString("passed", phase);
             result.putString("result", "PASS");
             code = Activity.RESULT_OK;
@@ -126,17 +130,16 @@ public final class T3Tests extends Instrumentation {
     /** Use only the visible workspace icon, never an app drawer or a search result. */
     private void fromHome() {
         stage = "home_missing";
-        String launcher = "com.android.launcher3";
-        await(8_000, () -> launcher.equals(activePackage()));
+        await(8_000, () -> LAUNCHER.equals(activePackage()));
         settle();
         AccessibilityNodeInfo root = ui.getRootInActiveWindow();
         require(root != null);
         AccessibilityNodeInfo icon = null;
-        for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(HEADING)) {
+        for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(APP_NAME)) {
             if (!node.isVisibleToUser()
                     || !node.isClickable()
-                    || !launcher.contentEquals(node.getPackageName())
-                    || !HEADING.equals(text(node))) continue;
+                    || !LAUNCHER.contentEquals(node.getPackageName())
+                    || !APP_NAME.equals(text(node))) continue;
             require(icon == null);
             icon = node;
         }
@@ -144,13 +147,13 @@ public final class T3Tests extends Instrumentation {
         stage = "home_workspace";
         AccessibilityNodeInfo ancestor = icon.getParent();
         for (int i = 0; i < 20 && ancestor != null; i++) {
-            if ((launcher + ":id/workspace").equals(ancestor.getViewIdResourceName())) {
+            if ((LAUNCHER + ":id/workspace").equals(ancestor.getViewIdResourceName())) {
                 guard();
                 require(
-                        launcher.equals(activePackage())
+                        LAUNCHER.equals(activePackage())
                                 && icon.refresh()
                                 && icon.isVisibleToUser()
-                                && HEADING.equals(text(icon)));
+                                && APP_NAME.equals(text(icon)));
                 require(icon.performAction(AccessibilityNodeInfo.ACTION_CLICK));
                 return;
             }
@@ -159,225 +162,136 @@ public final class T3Tests extends Instrumentation {
         throw new AssertionError();
     }
 
-    private void ready() {
-        awaitList();
-        stage = "not_empty";
-        require(has("t3_threads_empty", NO_THREADS));
-        do {
-            require(rows().isEmpty());
-        } while (scroll(true));
-        require(listShows());
-    }
-
-    private void create() {
-        awaitList();
-        stage = "title_exists";
-        do {
-            for (AccessibilityNodeInfo row : rows()) require(!title.equals(rowTitle(row)));
-        } while (scroll(true));
-
-        stage = "new_thread";
-        tap("t3_new");
-        await(
-                6_000,
-                () -> {
-                    AccessibilityNodeInfo field = node("t3_new_title");
-                    return usable(field) && field.isEditable();
-                });
-        settle();
-        AccessibilityNodeInfo field = node("t3_new_title");
-        guard();
-        // Never add to a title that was already typed.
-        require(usable(field) && (field.isShowingHintText() || text(field).isEmpty()));
-        Bundle value = new Bundle();
-        value.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, title);
-        require(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value));
-        await(6_000, () -> has("t3_new_title", title));
-        tap("t3_new_create");
-
-        checkBlankThread();
-        returnToList();
-    }
-
-    private void verify() {
-        awaitList();
-        stage = "thread_missing";
-        AccessibilityNodeInfo row = findRow();
-        while (row == null) {
-            require(scroll(true));
-            row = findRow();
-        }
-        stage = "open_thread";
-        touch(row);
-        checkBlankThread();
-        returnToList();
-    }
-
-    /** Waits for the connected list, then scrolls to its top and checks where threads run. */
-    private void awaitList() {
-        stage = "not_open";
+    /** On a fresh image require the native sign-in offer, then leave the account untouched. */
+    private void skipSignIn() {
+        stage = "sign_in_cover";
         await(
                 CONNECT_MS,
                 () -> {
-                    if (!APP.equals(activePackage()) || node("t3_root") == null) {
-                        stage = "not_open";
-                        return false;
-                    }
+                    if (!APP.equals(activePackage()) || node("t3_cover") == null) return false;
                     failOnError();
-                    stage = node("t3_back") == null ? "not_connected" : "not_on_list";
-                    return listShows();
+                    return button(node("t3_later"));
                 });
-        settle();
-        stage = "list_scroll";
-        for (int page = 0; scroll(false); page++) require(page < 100);
-        stage = "wrong_target";
-        AccessibilityNodeInfo phone = node("t3_this_phone");
-        require(phone != null && phone.isChecked() && THIS_PHONE.equals(text(phone)));
-        // This says "Not loaded yet" until the first reply.
-        require(has("t3_project", THIS_PHONE));
-        require(listShows());
+        AccessibilityNodeInfo signIn = node("t3_provider_sign_in");
+        require(button(signIn) && SIGN_IN.equals(text(signIn)));
+        AccessibilityNodeInfo later = node("t3_later");
+        guard();
+        require(
+                APP.equals(activePackage())
+                        && button(later)
+                        && later.refresh()
+                        && isId(later, "t3_later")
+                        && "Not now".equals(text(later)));
+        require(later.performAction(AccessibilityNodeInfo.ACTION_CLICK));
     }
 
-    /** T3 Code enables this button only after a reply, while nothing is running. */
-    private boolean listShows() {
-        AccessibilityNodeInfo create = node("t3_new");
-        return APP.equals(activePackage())
-                && has("t3_heading", HEADING)
-                && node("t3_threads") != null
-                && usable(create)
-                && create.isClickable()
-                && node("t3_new_title") == null
-                && node("t3_back") == null
-                && node("t3_messages") == null
-                && node("t3_status") == null
-                && node("t3_error") == null
-                && node("t3_reconnect") == null;
-    }
-
-    /** Waits for the thread with this title to open, and requires it to have no messages. */
-    private void checkBlankThread() {
-        stage = "thread_not_open";
-        await(
-                "t3_create".equals(phase) ? 215_000 : CONNECT_MS,
-                () -> {
-                    failOnError();
-                    return threadShows();
-                });
-        settle();
-        stage = "not_blank";
-        boolean empty = false;
-        for (AccessibilityNodeInfo node : tree(node("t3_messages"))) {
-            require(!isId(node, "t3_row_label") && !isId(node, "t3_row_text"));
-            empty |= NO_MESSAGES.equals(text(node)) && node.isVisibleToUser();
+    private void ready(long timeoutMs, int seconds) {
+        stage = "not_open";
+        await(timeoutMs, this::composerShows);
+        // The page may still be replaced while T3 Code reconnects.
+        for (int i = 0; i < seconds; i++) {
+            SystemClock.sleep(1_000);
+            settle();
+            guard();
+            require(composerShows());
         }
-        require(empty);
-        require(threadShows());
     }
 
-    private boolean threadShows() {
-        return APP.equals(activePackage())
-                && has("t3_heading", title)
-                && usable(node("t3_back"))
-                && node("t3_messages") != null
-                && node("t3_threads") == null
-                && node("t3_new") == null
-                && node("t3_new_title") == null
-                && node("t3_status") == null
-                && node("t3_error") == null;
-    }
+    /**
+     * Checks that the cover is gone, then checks the page itself. Sets {@link #stage} to what is
+     * missing.
+     */
+    private boolean composerShows() {
+        stage = "not_open";
+        if (!APP.equals(activePackage()) || node("t3_root") == null) return false;
+        failOnError();
+        stage = "not_connected";
+        if (node("t3_cover") != null || node("t3_status") != null) return false;
 
-    /** Goes back, which reloads the list, and requires exactly one thread with this title. */
-    private void returnToList() {
-        stage = "back";
-        tap("t3_back");
-        awaitList();
-        stage = "list_rows";
-        // The reload gave every row its position, so rows seen on two pages count once.
-        TreeMap<Integer, String> seen = new TreeMap<>();
-        do {
-            for (AccessibilityNodeInfo row : rows()) {
-                AccessibilityNodeInfo.CollectionItemInfo item = row.getCollectionItemInfo();
-                String name = rowTitle(row);
-                require(item != null && !name.isEmpty());
-                String before = seen.put(item.getRowIndex(), name);
-                require(before == null || before.equals(name));
-            }
-        } while (scroll(true));
-        // The list's header has position 0. A gap means that a row was missed.
-        require(!seen.isEmpty() && seen.firstKey() == 1 && seen.lastKey() == seen.size());
-        int matches = 0;
-        for (String name : seen.values()) if (title.equals(name)) matches++;
-        stage = matches == 0 ? "thread_missing" : "thread_duplicate";
-        require(matches == 1);
-        stage = "list_changed";
-        require(listShows());
+        stage = "web_missing";
+        AccessibilityNodeInfo content = node("t3_content");
+        AccessibilityNodeInfo web = null;
+        for (int i = 0; content != null && i < content.getChildCount(); i++) {
+            AccessibilityNodeInfo child = content.getChild(i);
+            if (!is(child, WEB_VIEW)) continue;
+            require(web == null);
+            web = child;
+        }
+        if (!usable(web)) return false;
+
+        // Only nodes inside the WebView count from here on.
+        List<AccessibilityNodeInfo> page = tree(web, true);
+        stage = "web_reconnecting";
+        if (shows(page, "Retry now") || shows(page, "localhost is reconnecting")) return false;
+        stage = "web_composer";
+        AccessibilityNodeInfo editor = null;
+        for (AccessibilityNodeInfo node : page) {
+            if (!is(node, "android.widget.EditText") || !node.isVisibleToUser()) continue;
+            if (editor != null) return false;
+            editor = node;
+        }
+        if (!usable(editor) || !editor.isEditable()) return false;
+        Rect area = bounds(web);
+        Rect box = bounds(editor);
+        if (box.width() < area.width() / 2 || box.height() < 40 || !area.contains(box))
+            return false;
+        // An empty editor may report its placeholder as text, as a hint or as a description.
+        stage = "web_draft";
+        String typed = text(editor).trim();
+        if (!typed.isEmpty() && !WEB_PLACEHOLDER.equals(typed)) return false;
+        stage = "web_signed_out";
+        // Chromium exposes the placeholder as a child TextView on Android 17.
+        if (!shows(page, WEB_PLACEHOLDER)
+                && !WEB_PLACEHOLDER.equals(typed)
+                && !WEB_PLACEHOLDER.contentEquals(string(editor.getHintText()))
+                && !WEB_PLACEHOLDER.contentEquals(string(editor.getContentDescription())))
+            return false;
+        if (!button(webButton(page, WEB_PROVIDER))) return false;
+        stage = "web_mode";
+        if (!shows(page, WEB_MODE)) return false;
+        stage = "web_new_thread";
+        if (!shows(page, WEB_HEADING)) return false;
+        stage = "web_project";
+        return shows(page, THIS_PHONE);
     }
 
     /** Stops at once on an error, which stays until someone reconnects. */
     private void failOnError() {
-        AccessibilityNodeInfo error = node("t3_error");
-        if (error == null) return;
-        stage = "error_unknown";
-        for (String[] known : ERRORS) if (text(error).startsWith(known[0])) stage = known[1];
-        throw new AssertionError();
-    }
-
-    /** The thread rows on this page, including any that are partly out of view. */
-    private List<AccessibilityNodeInfo> rows() {
-        AccessibilityNodeInfo list = node("t3_threads");
-        require(list != null);
-        List<AccessibilityNodeInfo> rows = new ArrayList<>();
-        for (int i = 0; i < list.getChildCount(); i++) {
-            AccessibilityNodeInfo row = list.getChild(i);
-            require(row != null);
-            if (rowText(row) != null) rows.add(row);
+        String status = text(node("t3_status"));
+        for (String[] known : ERRORS) {
+            if (!status.startsWith(known[0])) continue;
+            stage = known[1];
+            throw new AssertionError();
         }
-        return rows;
     }
 
-    private AccessibilityNodeInfo rowText(AccessibilityNodeInfo row) {
-        for (AccessibilityNodeInfo node : tree(row)) if (isId(node, "t3_row_text")) return node;
-        return null;
-    }
-
-    private String rowTitle(AccessibilityNodeInfo row) {
-        return text(rowText(row));
-    }
-
-    /** Returns the one row on this page with this title, or null if it can't be touched yet. */
-    private AccessibilityNodeInfo findRow() {
+    /** Returns the page's one visible button with this label, or null. */
+    private static AccessibilityNodeInfo webButton(List<AccessibilityNodeInfo> page, String label) {
         AccessibilityNodeInfo found = null;
-        for (AccessibilityNodeInfo row : rows()) {
-            if (!title.equals(rowTitle(row))) continue;
-            require(found == null);
-            found = row;
+        for (AccessibilityNodeInfo node : page) {
+            if (!is(node, "android.widget.Button")
+                    || !node.isVisibleToUser()
+                    || !label.equals(label(node))) continue;
+            if (found != null) return null;
+            found = node;
         }
-        return found != null && found.isVisibleToUser() && bounds(found).height() >= 40
-                ? found
-                : null;
+        return found;
     }
 
-    /** Moves the thread list by one page. Returns false at the end. */
-    private boolean scroll(boolean down) {
-        AccessibilityNodeInfo list = node("t3_threads");
-        guard();
-        require(list != null && APP.equals(activePackage()));
-        AccessibilityNodeInfo.AccessibilityAction action =
-                down
-                        ? AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD
-                        : AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD;
-        if (!list.getActionList().contains(action)) return false;
-        require(list.performAction(action.getId()));
-        // The list animates for 200 ms.
-        SystemClock.sleep(300);
-        settle();
-        return true;
+    private static boolean shows(List<AccessibilityNodeInfo> page, String label) {
+        for (AccessibilityNodeInfo node : page)
+            if (node.isVisibleToUser() && label.equals(label(node))) return true;
+        return false;
+    }
+
+    /** The web client names icon buttons with aria-label, which may become either property. */
+    private static String label(AccessibilityNodeInfo node) {
+        String text = text(node).trim();
+        return text.isEmpty() ? string(node.getContentDescription()).toString().trim() : text;
     }
 
     private void setUp() throws Exception {
         require(phase != null && PHASES.contains(phase));
-        // The host may pass the title to every phase.
-        require(title == null ? "t3_ready".equals(phase) : title.matches("Parcel[0-9]{8}"));
         Context self = getTargetContext();
         require(SELF.equals(self.getPackageName()));
         require((self.getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0);
@@ -409,62 +323,6 @@ public final class T3Tests extends Instrumentation {
         require(!lock.isKeyguardSecure() && !lock.isDeviceSecure());
     }
 
-    /** Clicks one allowed button by ID. Only {@code t3_create} may create a thread. */
-    private void tap(String id) {
-        require(BUTTONS.contains(id));
-        require("t3_back".equals(id) || "t3_create".equals(phase));
-        await(6_000, () -> usable(node(id)));
-        settle();
-        AccessibilityNodeInfo button = node(id);
-        guard();
-        require(usable(button) && button.isClickable() && APP.equals(activePackage()));
-        require(button.performAction(AccessibilityNodeInfo.ACTION_CLICK));
-    }
-
-    /**
-     * Touches the center of a row. A list that loaded before this test connected doesn't offer
-     * accessibility clicks on its rows.
-     */
-    private void touch(AccessibilityNodeInfo row) {
-        guard();
-        require(listShows() && row.refresh() && row.isVisibleToUser() && focused(row));
-        require(title.equals(rowTitle(row)));
-        Rect bounds = bounds(row);
-        require(bounds.height() >= 40 && uncovered(row, bounds));
-        long down = SystemClock.uptimeMillis();
-        inject(down, MotionEvent.ACTION_DOWN, bounds);
-        SystemClock.sleep(50);
-        inject(down, MotionEvent.ACTION_UP, bounds);
-    }
-
-    private void inject(long down, int action, Rect bounds) {
-        MotionEvent event =
-                MotionEvent.obtain(
-                        down,
-                        SystemClock.uptimeMillis(),
-                        action,
-                        bounds.centerX(),
-                        bounds.centerY(),
-                        0);
-        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        try {
-            require(ui.injectInputEvent(event, true));
-        } finally {
-            event.recycle();
-        }
-    }
-
-    /** Requires the row's own window to be the top one at the center. Windows come top first. */
-    private boolean uncovered(AccessibilityNodeInfo node, Rect bounds) {
-        for (AccessibilityWindowInfo window : ui.getWindows()) {
-            Region region = new Region();
-            window.getRegionInScreen(region);
-            if (region.contains(bounds.centerX(), bounds.centerY()))
-                return window.getId() == node.getWindowId();
-        }
-        return false;
-    }
-
     private static Rect bounds(AccessibilityNodeInfo node) {
         Rect bounds = new Rect();
         node.getBoundsInScreen(bounds);
@@ -480,8 +338,14 @@ public final class T3Tests extends Instrumentation {
         return window != null && window.isFocused();
     }
 
-    private boolean has(String id, String expected) {
-        return expected.equals(text(node(id)));
+    private static boolean button(AccessibilityNodeInfo node) {
+        return usable(node) && node.isClickable();
+    }
+
+    private static boolean is(AccessibilityNodeInfo node, String type) {
+        return node != null
+                && type.contentEquals(string(node.getClassName()))
+                && APP.contentEquals(string(node.getPackageName()));
     }
 
     /** Returns the assistant's one node with this ID, or null. Views that are gone have no node. */
@@ -492,7 +356,7 @@ public final class T3Tests extends Instrumentation {
             if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
             AccessibilityNodeInfo root = window.getRoot();
             if (root == null || !APP.contentEquals(string(root.getPackageName()))) continue;
-            for (AccessibilityNodeInfo node : tree(root)) {
+            for (AccessibilityNodeInfo node : tree(root, false)) {
                 if (!isId(node, id)) continue;
                 require(found == null && APP.contentEquals(string(node.getPackageName())));
                 found = node;
@@ -505,13 +369,14 @@ public final class T3Tests extends Instrumentation {
         return (APP + ":id/" + id).equals(node.getViewIdResourceName());
     }
 
-    /** The node and everything under it. */
-    private static List<AccessibilityNodeInfo> tree(AccessibilityNodeInfo root) {
+    /** The node and everything under it, without what is inside a WebView unless asked. */
+    private static List<AccessibilityNodeInfo> tree(AccessibilityNodeInfo root, boolean web) {
         List<AccessibilityNodeInfo> nodes = new ArrayList<>();
         if (root != null) nodes.add(root);
         for (int i = 0; i < nodes.size(); i++) {
-            require(i < 500);
+            require(i < 2_000);
             AccessibilityNodeInfo node = nodes.get(i);
+            if (!web && is(node, WEB_VIEW)) continue;
             for (int child = 0; child < node.getChildCount(); child++) {
                 AccessibilityNodeInfo next = node.getChild(child);
                 if (next != null) nodes.add(next);

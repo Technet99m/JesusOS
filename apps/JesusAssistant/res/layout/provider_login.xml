@@ -50,6 +50,7 @@
             android:paddingBottom="@dimen/jos_space_4">
 
             <TextView
+                android:id="@+id/provider_login_intro"
                 style="@style/JosText.Prose"
                 android:text="@string/provider_login_intro" />
 
@@ -108,22 +109,64 @@
                     android:layout_marginTop="@dimen/jos_space_4"
                     android:text="@string/provider_login_step_code" />
 
-                <!-- Not selectable, so it can't reach the clipboard. Hidden from accessibility
-                     services that aren't accessibility tools, such as phone agents. -->
-                <TextView
-                    android:id="@+id/provider_login_code"
-                    style="@style/JosText"
+                <!-- Neither view is selectable, so the code can't reach the clipboard. Both are hidden
+                     from accessibility services that aren't accessibility tools, such as phone
+                     agents. -->
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/jos_space_2"
-                    android:accessibilityDataSensitive="yes"
-                    android:autoLink="none"
                     android:background="@drawable/jos_card"
-                    android:fontFamily="monospace"
-                    android:gravity="center"
-                    android:padding="@dimen/jos_space_4"
-                    android:saveEnabled="false"
-                    android:textDirection="ltr"
-                    android:textIsSelectable="false"
-                    android:textSize="28sp" />
+                    android:padding="@dimen/jos_space_2">
+
+                    <!-- Black on mirrors, recordings and screenshots -->
+                    <org.jesusos.assistant.ProviderLoginCodeView
+                        android:id="@+id/provider_login_code_secure"
+                        android:layout_width="match_parent"
+                        android:layout_height="64sp"
+                        android:accessibilityDataSensitive="yes"
+                        android:importantForAccessibility="yes"
+                        android:visibility="gone" />
+
+                    <!-- Stays empty unless the user reveals the code on the test emulator -->
+                    <TextView
+                        android:id="@+id/provider_login_code"
+                        style="@style/JosText"
+                        android:accessibilityDataSensitive="yes"
+                        android:autoLink="none"
+                        android:fontFamily="monospace"
+                        android:gravity="center"
+                        android:minHeight="64sp"
+                        android:saveEnabled="false"
+                        android:textDirection="ltr"
+                        android:textIsSelectable="false"
+                        android:textSize="28sp"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <!-- Test emulator only -->
+                <LinearLayout
+                    android:id="@+id/provider_login_mirror"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/jos_space_2"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/provider_login_mirror_note"
+                        style="@style/JosText.Note" />
+
+                    <Button
+                        android:id="@+id/provider_login_reveal"
+                        style="@style/JosButton.Secondary"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="@dimen/jos_space_2"
+                        android:accessibilityDataSensitive="yes"
+                        android:filterTouchesWhenObscured="true"
+                        android:paddingVertical="@dimen/jos_space_2"
+                        android:text="@string/provider_login_reveal" />
+                </LinearLayout>
 
                 <TextView
                     style="@style/JosText.Prose"

@@ -6,7 +6,6 @@ function fixture(failure = "") {
   let boot = "a";
   const phases: string[] = [],
     actions: string[] = [];
-  const titles = new Set<string>();
   async function command(args: string[]) {
     const [cmd, line] = args;
     if (cmd === "install") return "Success";
@@ -31,9 +30,8 @@ function fixture(failure = "") {
         : "u:r:jesus_runtime:s0 5901 55 1 jesusd\nu:r:jesus_runtime:s0 5901 60 55 t3";
     if (line.startsWith("logcat ") || line.startsWith("ps ")) return "";
     if (line.startsWith("am instrument ")) {
-      const match = line.match(/-e phase (t3_\w+) -e title (Parcel[0-9]{8}) /)!;
+      const match = line.match(/-e phase (t3_\w+) /)!;
       phases.push(match[1]);
-      titles.add(match[2]);
       if (failure === match[1])
         return "INSTRUMENTATION_RESULT: failed=private-contents\nINSTRUMENTATION_CODE: 0";
       return (
@@ -63,20 +61,19 @@ function fixture(failure = "") {
         return boot;
       },
     );
-  return { run, actions, phases, titles };
+  return { run, actions, phases };
 }
 
-test("one thread through Home, Power, app restart and reboot without provisioning it", async () => {
+test("real composer through Home, Power, app restart and reboot without a provider", async () => {
   const ctx = fixture();
   await ctx.run();
   expect(ctx.phases).toEqual([
     "t3_home",
-    "t3_create",
-    "t3_verify",
-    "t3_verify",
-    "t3_verify",
+    "t3_ready",
+    "t3_ready",
+    "t3_ready",
+    "t3_ready",
   ]);
-  expect(ctx.titles.size).toBe(1);
   expect(
     ctx.actions.filter((line) => line.endsWith("KEYCODE_POWER")),
   ).toHaveLength(2);
@@ -85,15 +82,15 @@ test("missing assistant role fails without assigning a replacement", async () =>
   for (const boot of ["a", "b"]) {
     const ctx = fixture(boot);
     await expect(ctx.run()).rejects.toThrow("defaults");
-    expect(ctx.phases.filter((p) => p === "t3_create")).toHaveLength(
-      boot === "a" ? 0 : 1,
+    expect(ctx.phases.filter((p) => p === "t3_ready")).toHaveLength(
+      boot === "a" ? 0 : 3,
     );
   }
 });
-test("a failed create never replays or reports unexpected driver text", async () => {
-  const ctx = fixture("t3_create");
-  await expect(ctx.run()).rejects.toThrow("t3_create (unknown) line ?");
-  expect(ctx.phases).toEqual(["t3_home", "t3_create"]);
+test("a failed page check never replays or reports unexpected driver text", async () => {
+  const ctx = fixture("t3_ready");
+  await expect(ctx.run()).rejects.toThrow("t3_ready (unknown) line ?");
+  expect(ctx.phases).toEqual(["t3_home", "t3_ready"]);
 });
 
 test("an answering client alone cannot prove a running guest server", async () => {

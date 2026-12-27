@@ -1,10 +1,8 @@
 package org.jesusos.assistant;
 
-import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.voiceinteraction.VoiceInteractionManager;
 import android.content.ActivityNotFoundException;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Insets;
@@ -19,16 +17,15 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Explains agent mode and turns it on or off. After Enable it opens Android's assistant settings
- * and then its screen access request, once each. The user makes both choices there. It closes when
- * setup finishes, and each step can be retried.
+ * Explains phone access and turns it on or off. After Turn on it opens Android's assistant settings
+ * and then its screen access request, once each, and last offers Phone Use. The user makes every
+ * choice there. It closes when setup finishes, and each step can be retried.
  */
 public final class AgentSetupActivity extends Activity {
     private static final int ACCESS = 1;
+    private static final int APPS = 2;
     // Android applies the role and the access grant shortly after its own screens close.
     private static final long REFRESH_MS = 500;
-    private static final ComponentName PHONE_USE =
-            new ComponentName(AgentProvider.CONTROLLER, AgentProvider.CONTROLLER + ".AgentService");
 
     private final Runnable tick = this::render;
     // Android can connect or disconnect the service after its settings close.
@@ -58,6 +55,7 @@ public final class AgentSetupActivity extends Activity {
         on(R.id.agent_assistant, this::openAssistant);
         on(R.id.agent_access, this::openAccess);
         on(R.id.agent_phone_settings, this::openPhoneUse);
+        on(R.id.agent_phone_apps, this::openApps);
         // Turning it off works even if something covers the button.
         findViewById(R.id.agent_off).setOnClickListener(view -> turnOff());
         findViewById(R.id.agent_close).setOnClickListener(view -> finish());
@@ -209,20 +207,19 @@ public final class AgentSetupActivity extends Activity {
         if (notice != 0) render();
     }
 
-    private boolean phoneUseInstalled() {
-        return AgentProvider.trusted(this)
-                && getPackageManager().resolveService(new Intent().setComponent(PHONE_USE), 0)
-                        != null;
-    }
-
-    private boolean phoneUseOn() {
-        for (AccessibilityServiceInfo service :
-                getSystemService(AccessibilityManager.class)
-                        .getEnabledAccessibilityServiceList(
-                                AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
-            if (PHONE_USE.flattenToShortString().equals(service.getId())) return true;
+    private void openApps() {
+        if (!AgentsStatus.phoneUseInstalled(this)) return;
+        notice = 0;
+        // Starting for a result lets the controller verify the calling package.
+        String controller = AgentProvider.CONTROLLER;
+        try {
+            startActivityForResult(
+                    new Intent().setClassName(controller, controller + ".AppExclusionsActivity"),
+                    APPS);
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            notice = R.string.agent_phone_apps_unavailable;
+            render();
         }
-        return false;
     }
 
     private void render() {
@@ -231,7 +228,11 @@ public final class AgentSetupActivity extends Activity {
         boolean enabled = AgentMode.saved(this);
         boolean assistant = enabled && AgentMode.assistantActive(this);
         boolean ready = assistant && AgentMode.ready(this);
-        if (ready && settingUp) {
+        boolean phoneUse = AgentsStatus.phoneUseInstalled(this);
+        boolean phoneUseOn = phoneUse && AgentsStatus.phoneUseOn(this);
+        // The last step. Agents can answer without it, but can't work inside apps.
+        boolean needsPhoneUse = ready && phoneUse && !phoneUseOn;
+        if (ready && settingUp && !needsPhoneUse) {
             Toast.makeText(this, R.string.agent_ready, Toast.LENGTH_LONG).show();
             finish();
             return;
@@ -240,7 +241,7 @@ public final class AgentSetupActivity extends Activity {
         if (!enabled) {
             status = AgentMode.decided(this) ? R.string.agent_is_off : R.string.agent_undecided;
         } else if (ready) {
-            status = R.string.agent_ready;
+            status = needsPhoneUse ? R.string.agent_need_phone : R.string.agent_ready;
         } else if (assistant) {
             status = R.string.agent_need_access;
         } else {
@@ -259,10 +260,9 @@ public final class AgentSetupActivity extends Activity {
         // Stays visible after a failed save so it can be tried again.
         show(R.id.agent_off, enabled || !decided || notice == R.string.agent_off_failed);
         text(R.id.agent_off, decided ? R.string.agent_turn_off : R.string.agent_keep_off);
-        // Never part of finishing setup. Stays reachable while on, even with agent mode off.
-        boolean phoneUse = phoneUseInstalled();
-        boolean phoneUseOn = phoneUse && phoneUseOn();
-        show(R.id.agent_phone_use, phoneUse && (enabled || phoneUseOn));
+        // Let people exclude apps before they turn on phone access.
+        show(R.id.agent_phone_use, phoneUse);
+        show(R.id.agent_phone_settings, needsPhoneUse || phoneUseOn);
         text(
                 R.id.agent_phone_status,
                 phoneUseOn ? R.string.agent_phone_on : R.string.agent_phone_off);

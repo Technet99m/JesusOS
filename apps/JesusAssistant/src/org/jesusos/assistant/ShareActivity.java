@@ -12,8 +12,8 @@ import android.widget.Toast;
 
 /**
  * Previews text the user shared or selected. Nothing is stored here. Leaving in any way discards
- * the preview, and confirming only asks the panel to add one new draft. No result is ever set, so
- * an app that offered its selection gets RESULT_CANCELED without data and keeps its text.
+ * the preview. Confirmation offers the quote to a draft or to the T3 composer. No result is ever
+ * set, so an app that offered its selection gets RESULT_CANCELED without data and keeps its text.
  */
 public final class ShareActivity extends Activity {
     private static final long SETTLE_MS = 500;
@@ -50,6 +50,18 @@ public final class ShareActivity extends Activity {
         findViewById(R.id.share_links)
                 .setVisibility(shared.linksChanged ? View.VISIBLE : View.GONE);
         findViewById(R.id.share_discard).setOnClickListener(view -> finish());
+        findViewById(R.id.share_chat)
+                .setOnClickListener(
+                        view -> {
+                            if (shared == null
+                                    || !resumed
+                                    || !hasWindowFocus()
+                                    || !AssistActivity.unlocked(this)
+                                    || !view.isEnabled()) return;
+                            T3Activity.quote(this, shared);
+                            shared = null;
+                            finish();
+                        });
         findViewById(R.id.share_create)
                 .setOnClickListener(
                         view -> {
@@ -69,9 +81,12 @@ public final class ShareActivity extends Activity {
         if (full.source == null) return;
         SharedDraft bare = full.withoutSource();
         View create = findViewById(R.id.share_create);
+        View chat = findViewById(R.id.share_chat);
         Runnable settled =
                 () -> {
                     if (shared != null) {
+                        chat.setEnabled(true);
+                        chat.setAlpha(1f);
                         create.setEnabled(true);
                         create.setAlpha(1f);
                     }
@@ -80,8 +95,11 @@ public final class ShareActivity extends Activity {
                 (view, checked) -> {
                     // A discarded or confirmed preview must not come back.
                     if (shared == null) return;
-                    // The panel resizes, so a tap already under way must not land on Create.
+                    // The panel resizes, so a tap already under way must not confirm either action.
                     create.removeCallbacks(settled);
+                    chat.cancelPendingInputEvents();
+                    chat.setEnabled(false);
+                    chat.setAlpha(0.5f);
                     create.cancelPendingInputEvents();
                     create.setEnabled(false);
                     create.setAlpha(0.5f);

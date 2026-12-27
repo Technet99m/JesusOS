@@ -32,7 +32,8 @@ import java.util.function.BooleanSupplier;
  * Drives the assistant's question screen over {@link ParcelActivity}. The host opens the assistant
  * before each of the first two phases. It then opens the parcel card and presses the assist key
  * once for all the others. After each approval, the host collects the request and delivers the
- * reply before {@code ask_done}.
+ * reply before {@code ask_done}. The host must connect to the assistant's provider first. Without
+ * that, the question screen names the phone's own account and this sends nothing.
  *
  * <p>The fast phases need agent mode, where one tap sends without a review. {@code ask_off} and
  * {@code ask_enable} each press one button on the assistant's agent setup screen, which the host
@@ -54,8 +55,6 @@ public final class AskTests extends Instrumentation {
                     "ask_followup",
                     "ask_fast",
                     "ask_fast_followup",
-                    "ask_panel_stop",
-                    "ask_stop",
                     "ask_grant",
                     "ask_off",
                     "ask_enable");
@@ -74,8 +73,7 @@ public final class AskTests extends Instrumentation {
                     "ask_cancel",
                     "ask_confirm",
                     "ask_followup",
-                    "agent_panel_stop",
-                    "ask_agent_stop",
+                    "agents_access",
                     "agent_off",
                     "agent_enable");
 
@@ -85,7 +83,7 @@ public final class AskTests extends Instrumentation {
     private static final String ACCESS = "Review Android screen access";
     private static final String GRANTED =
             "Screen access allowed. Open an app and use the assistant gesture.";
-    private static final String SEND = "Send once";
+    private static final String SEND = "Send";
     // Never approve a request to anywhere else.
     private static final String DESTINATION = "render-farm \u00b7 Claude model only";
     private static final String SOURCE = "Parcel Inbox (" + SELF + ")";
@@ -125,8 +123,6 @@ public final class AskTests extends Instrumentation {
             else if ("ask_cancel".equals(phase)) cancel();
             else if ("ask_send".equals(phase) || "ask_fast".equals(phase)) send();
             else if ("ask_followup".equals(phase) || "ask_fast_followup".equals(phase)) followUp();
-            else if ("ask_panel_stop".equals(phase)) agentSetup("agent_panel_stop");
-            else if ("ask_stop".equals(phase)) stopAgent();
             else if ("ask_grant".equals(phase)) grant();
             else if ("ask_off".equals(phase)) agentSetup("agent_off");
             else if ("ask_enable".equals(phase)) agentSetup("agent_enable");
@@ -253,7 +249,7 @@ public final class AskTests extends Instrumentation {
     /** Sends with one tap in agent mode. A review must never appear. */
     private void sendOnce() {
         reveal("ask_destination");
-        reveal("ask_agent_stop");
+        reveal("ask_agent_note");
         require(previewShows());
         require(has("ask_question", question) && has("ask_destination", DESTINATION));
         tap("ask_review", SEND);
@@ -263,21 +259,24 @@ public final class AskTests extends Instrumentation {
                     require(node("ask_confirm") == null);
                     return requestShows();
                 });
-        reveal("ask_agent_stop");
         require(node("ask_confirm") == null);
         // The host answers only after this phase ends.
         require(node("ask_reply") == null);
     }
 
-    /** Stops agent mode from the answer, which must close the question screen. */
-    private void stopAgent() {
-        await(10_000, () -> APP.equals(activePackage()) && !text(node("ask_reply")).isEmpty());
-        tap("ask_agent_stop", null);
-        await(6_000, () -> node("ask_agent_stop") == null && node("ask_reply") == null);
-    }
-
     /** Presses one button on the agent setup screen. Android may then show its own dialog. */
     private void agentSetup(String id) {
+        // First boot opens the setup screen directly. A returning owner opens
+        // the same screen from the Phone access row in Agents settings.
+        if ("agent_off".equals(id)) {
+            await(
+                    15_000,
+                    () ->
+                            APP.equals(activePackage())
+                                    && (node("agents_access") != null
+                                            || node("agent_off") != null));
+            if (node("agents_access") != null) tap("agents_access", null);
+        }
         await(15_000, () -> APP.equals(activePackage()) && node(id) != null);
         tap(id, null);
     }
@@ -474,8 +473,7 @@ public final class AskTests extends Instrumentation {
         require(!"ask_confirm".equals(id) || CONFIRM_PHASES.contains(phase));
         // After an approval, this ID withdraws the request instead.
         require(!"ask_cancel".equals(id) || "ask_cancel".equals(phase));
-        require(!"agent_panel_stop".equals(id) || "ask_panel_stop".equals(phase));
-        require(!"ask_agent_stop".equals(id) || "ask_stop".equals(phase));
+        require(!"agents_access".equals(id) || "ask_off".equals(phase));
         require(!"agent_off".equals(id) || "ask_off".equals(phase));
         require(!"agent_enable".equals(id) || "ask_enable".equals(phase));
         // The assistant ignores its buttons until the window has input focus.

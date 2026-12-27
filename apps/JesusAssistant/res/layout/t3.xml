@@ -1,111 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-     SPDX-FileCopyrightText: The JesusOS Project
-     SPDX-License-Identifier: Apache-2.0
--->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The conversation fills the screen. The cover shows only when there is nothing to talk to yet. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/t3_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/jos_surface"
     android:forceDarkAllowed="false"
     android:importantForAutofill="noExcludeDescendants"
-    android:importantForContentCapture="noExcludeDescendants"
-    android:orientation="vertical">
+    android:importantForContentCapture="noExcludeDescendants">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:minHeight="56dp"
-        android:paddingStart="@dimen/jos_space_4"
-        android:paddingEnd="@dimen/jos_space_1">
-
-        <TextView
-            android:id="@+id/t3_heading"
-            style="@style/JosText.Title"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:paddingVertical="@dimen/jos_space_2"
-            android:text="@string/t3_title" />
-
-        <Button
-            android:id="@+id/t3_back"
-            style="@style/JosButton"
-            android:text="@string/t3_back"
-            android:visibility="gone" />
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+        <LinearLayout
+            android:id="@+id/quote_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="12dp"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+            <TextView
+                style="@style/JosText.Note"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="@string/quote_hint" />
+            <Button
+                android:id="@+id/quote_insert"
+                style="@style/Action.Primary"
+                android:filterTouchesWhenObscured="true"
+                android:text="@string/quote_insert" />
+            <Button
+                android:id="@+id/quote_discard"
+                style="@style/Action"
+                android:text="@string/share_discard" />
+        </LinearLayout>
+        <!-- Holds only the web page. Phone Use checks that the page is its direct child. -->
+        <FrameLayout
+            android:id="@+id/t3_content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
     </LinearLayout>
 
-    <ListView
-        android:id="@+id/t3_threads"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:divider="@null"
-        android:dividerHeight="@dimen/jos_space_2"
-        android:drawSelectorOnTop="true"
-        android:listSelector="@drawable/jos_button_text"
-        android:paddingHorizontal="@dimen/jos_space_4"
-        android:paddingBottom="@dimen/jos_space_2"
-        android:saveEnabled="false"
-        android:scrollbarStyle="outsideOverlay" />
-
-    <ListView
-        android:id="@+id/t3_messages"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:divider="@null"
-        android:dividerHeight="@dimen/jos_space_2"
-        android:listSelector="@android:color/transparent"
-        android:paddingHorizontal="@dimen/jos_space_4"
-        android:paddingBottom="@dimen/jos_space_2"
-        android:saveEnabled="false"
-        android:scrollbarStyle="outsideOverlay"
-        android:visibility="gone" />
-
-    <!-- Outside the list, so progress and errors are always on screen. -->
-    <LinearLayout
-        android:id="@+id/t3_bar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="@dimen/jos_space_4"
-        android:paddingVertical="@dimen/jos_space_2">
-
-        <TextView
-            android:id="@+id/t3_status"
-            style="@style/JosText"
-            android:accessibilityLiveRegion="polite"
-            android:paddingVertical="@dimen/jos_space_1"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/t3_error"
-            style="@style/JosText.Prose"
-            android:accessibilityLiveRegion="polite"
-            android:background="@drawable/jos_card_error"
-            android:padding="@dimen/jos_space_3"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/t3_reconnect"
-            style="@style/JosButton.Secondary"
-            android:layout_width="match_parent"
-            android:layout_marginTop="@dimen/jos_space_2"
-            android:text="@string/t3_reconnect"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/t3_new"
-            style="@style/JosButton.Primary"
-            android:layout_width="match_parent"
-            android:layout_marginTop="@dimen/jos_space_2"
-            android:text="@string/t3_new" />
-    </LinearLayout>
-</LinearLayout>
+    <include layout="@layout/t3_cover" />
+</FrameLayout>
