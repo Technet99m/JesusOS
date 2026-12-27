@@ -209,6 +209,7 @@ type stats struct {
 	DNS6      uint64 `json:"dns_v6"`
 	V4        uint64 `json:"requests_v4"`
 	V6        uint64 `json:"requests_v6"`
+	Dropped   uint64 `json:"dropped_datagrams"`
 }
 
 func (p *peer) stats() (stats, error) {
@@ -220,7 +221,11 @@ func (p *peer) stats() (stats, error) {
 		return stats{}, errors.New("WireGuard counters unavailable")
 	}
 	// UAPI returns private material alongside counters. Only allow numeric fields.
-	s := stats{State: p.state, DNS4: p.answers[0].Load(), DNS6: p.answers[1].Load(), V4: p.requests[0].Load(), V6: p.requests[1].Load()}
+	s := stats{
+		State: p.state, Dropped: p.bind.dropped.Load(),
+		DNS4: p.answers[0].Load(), DNS6: p.answers[1].Load(),
+		V4: p.requests[0].Load(), V6: p.requests[1].Load(),
+	}
 	for _, line := range strings.Split(raw, "\n") {
 		k, v, _ := strings.Cut(line, "=")
 		switch k {

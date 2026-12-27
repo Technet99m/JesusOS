@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
 
@@ -26,7 +27,13 @@ func waitReport(t *testing.T, dir string, ready func(report) bool) report {
 		data, e := os.ReadFile(filepath.Join(dir, "status.json"))
 		if e == nil {
 			var s report
-			if json.Unmarshal(data, &s) != nil || strings.Contains(string(data), "key") {
+			var counters struct {
+				A, B struct {
+					Dropped *uint64 `json:"dropped_datagrams"`
+				}
+			}
+			if json.Unmarshal(data, &s) != nil || strings.Contains(string(data), "key") ||
+				json.Unmarshal(data, &counters) != nil || counters.A.Dropped == nil || counters.B.Dropped == nil {
 				t.Fatal("invalid status")
 			}
 			if ready(s) {
@@ -173,6 +180,9 @@ func TestPeers(t *testing.T) {
 				if p.Handshake == 0 || p.RX == 0 || p.TX == 0 {
 					t.Fatal("missing WireGuard counters")
 				}
+				if p.Dropped != 0 {
+					t.Fatal("counted drops before any drop command")
+				}
 			}
 			t.Logf("initial A=%+v B=%+v", initial.A, initial.B)
 			if shared {
@@ -207,11 +217,19 @@ func TestPeers(t *testing.T) {
 						active.RX <= prev.RX || active.TX <= prev.TX {
 						t.Fatalf("traffic was not isolated: A %+v -> %+v B %+v -> %+v", before.A, after.A, before.B, after.B)
 					}
+					// The timed-out probe sent real datagrams. Only an open, dropping listener counts them.
+					grew := silent.Dropped > before.peer(target).Dropped
+					if grew != (outage.action == "drop") || active.Dropped != prev.Dropped {
+						t.Fatalf("incorrect drop counts: A %d -> %d B %d -> %d", before.A.Dropped, after.A.Dropped, before.B.Dropped, after.B.Dropped)
+					}
 					t.Logf("%s timed out A=%+v B=%+v", name, after.A, after.B)
 					command(t, dir, "up-"+name)
 					restored := waitReport(t, dir, func(s report) bool { return s.peer(target).State == "up" })
 					if restored.A.Port != initial.A.Port || restored.B.Port != initial.B.Port {
 						t.Fatal("port changed on recovery")
+					}
+					if restored.A.Dropped < after.A.Dropped || restored.B.Dropped < after.B.Dropped {
+						t.Fatal("drop count reset on recovery")
 					}
 					if outage.state == "down" {
 						// Recreate only the stopped peer's client to initiate a fresh handshake immediately.
@@ -254,6 +272,101 @@ func TestLoopbackOnly(t *testing.T) {
 	if port == 0 || b.socket.Load().LocalAddr().(*net.UDPAddr).AddrPort().Addr() != localhost {
 		t.Fatal("incorrect UDP binding")
 	}
+}
+
+func TestDroppedDatagrams(t *testing.T) {
+	type result struct {
+		size int
+		err  error
+	}
+	open := func(b *loopbackBind) (<-chan result, *net.UDPConn) {
+		t.Helper()
+		receivers, port, err := b.Open(0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { b.Close() })
+		sender, err := net.DialUDP("udp4", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(localhost, port)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { sender.Close() })
+		received := make(chan result, 1)
+		go func() {
+			sizes := make([]int, 1)
+			_, err := receivers[0]([][]byte{make([]byte, 64)}, sizes, make([]conn.Endpoint, 1))
+			received <- result{sizes[0], err}
+		}()
+		return received, sender
+	}
+	send := func(sender *net.UDPConn, payload string) {
+		t.Helper()
+		if _, err := sender.Write([]byte(payload)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitDrops := func(b *loopbackBind, want uint64) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for b.dropped.Load() < want && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+		}
+		if got := b.dropped.Load(); got != want {
+			t.Fatalf("dropped %d datagrams, want %d", got, want)
+		}
+	}
+	deliver := func(received <-chan result, sender *net.UDPConn) {
+		t.Helper()
+		send(sender, "delivered")
+		select {
+		case r := <-received:
+			if r.err != nil || r.size != len("delivered") {
+				t.Fatalf("unexpected delivery: %+v", r)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("datagram not delivered")
+		}
+	}
+
+	a, b := new(loopbackBind), new(loopbackBind)
+	receivedA, senderA := open(a)
+	receivedB, senderB := open(b)
+	a.drop.Store(true)
+	// These are not WireGuard messages. Drops are counted before any parsing.
+	for _, payload := range []string{"", "x", "not WireGuard"} {
+		send(senderA, payload)
+	}
+	waitDrops(a, 3)
+	deliver(receivedB, senderB)
+	waitDrops(b, 0)
+
+	// Discarded outbound traffic is not counted.
+	endpoint, err := a.ParseEndpoint(senderA.LocalAddr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Send([][]byte{[]byte("outbound")}, endpoint); err != nil {
+		t.Fatal(err)
+	}
+	waitDrops(a, 3)
+
+	a.drop.Store(false)
+	deliver(receivedA, senderA)
+	waitDrops(a, 3)
+
+	// The count survives closing and reopening the socket.
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	receivedA, senderA = open(a)
+	waitDrops(a, 3)
+	a.drop.Store(true)
+	send(senderA, "again")
+	waitDrops(a, 4)
+	waitDrops(b, 0)
+	a.drop.Store(false)
+	deliver(receivedA, senderA)
+	waitDrops(a, 4)
 }
 
 func TestExistingDirectory(t *testing.T) {

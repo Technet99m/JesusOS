@@ -14,8 +14,9 @@ import (
 var localhost = netip.MustParseAddr("127.0.0.1")
 
 type loopbackBind struct {
-	socket atomic.Pointer[net.UDPConn]
-	drop   atomic.Bool
+	socket  atomic.Pointer[net.UDPConn]
+	drop    atomic.Bool
+	dropped atomic.Uint64 // Raw inbound datagrams discarded by drop, across reopens.
 }
 
 func (b *loopbackBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
@@ -34,7 +35,11 @@ func (b *loopbackBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
 			if err != nil {
 				return 0, err
 			}
-			if from.Addr() != localhost || b.drop.Load() {
+			if from.Addr() != localhost {
+				continue
+			}
+			if b.drop.Load() {
+				b.dropped.Add(1)
 				continue
 			}
 			sizes[0] = n

@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import {
+  checkDropWindow,
+  dropCounts,
   interfaceSession,
   probeResult,
   probeScenario,
@@ -16,6 +18,50 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+
+test("measure new discards only at the selected loopback listener", () => {
+  const sample = (state: string, dropped_datagrams: number) => ({
+    state,
+    dropped_datagrams,
+  });
+  for (const id of ["a", "b"] as const) {
+    const pair = (down = 4, up = 2) =>
+      id === "a"
+        ? { a: sample("dropped", down), b: sample("up", up) }
+        : { b: sample("dropped", down), a: sample("up", up) };
+    expect(() =>
+      checkDropWindow(dropCounts(pair(), id), dropCounts(pair(5), id), id),
+    ).not.toThrow();
+    for (const invalid of [
+      pair(),
+      pair(3),
+      pair(6, 3),
+      pair(6, 1),
+      pair(4.5),
+      pair(NaN),
+      pair(Infinity),
+      pair(Number.MAX_SAFE_INTEGER + 1),
+      pair(5, -1),
+      { ...pair(5), [id]: sample("up", 5) },
+    ]) {
+      expect(() =>
+        checkDropWindow(dropCounts(pair(), id), dropCounts(invalid, id), id),
+      ).toThrow();
+    }
+    expect(() => dropCounts(pair(-1), id)).toThrow();
+    for (const value of [undefined, null, "4"]) {
+      const malformed = JSON.parse(
+        JSON.stringify({
+          ...pair(),
+          [id]: { state: "dropped", dropped_datagrams: value },
+        }),
+      );
+      expect(() => dropCounts(malformed, id)).toThrow(
+        "Invalid WireGuard drop evidence",
+      );
+    }
+  }
+});
 
 const uid = "10156";
 function response(offline = false, removed = false) {

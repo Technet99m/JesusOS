@@ -60,6 +60,38 @@ export function interfaceSession(
   };
 }
 
+type DropSample = { state: string; dropped_datagrams: number };
+
+type DropCounts = Record<"a" | "b", number>;
+
+export function dropCounts(
+  snapshot: Record<"a" | "b", DropSample>,
+  silent: "a" | "b",
+): DropCounts {
+  for (const id of ["a", "b"] as const) {
+    const sample = snapshot[id];
+    if (
+      sample.state !== (id === silent ? "dropped" : "up") ||
+      !Number.isSafeInteger(sample.dropped_datagrams) ||
+      sample.dropped_datagrams < 0
+    )
+      throw Error("Invalid WireGuard drop evidence");
+  }
+  return { a: snapshot.a.dropped_datagrams, b: snapshot.b.dropped_datagrams };
+}
+
+// Require a new discard after the listener acknowledges the drop command.
+// These are raw, unauthenticated loopback datagrams, potentially keepalives.
+export function checkDropWindow(
+  before: DropCounts,
+  after: DropCounts,
+  silent: "a" | "b",
+) {
+  const active = silent === "a" ? "b" : "a";
+  if (after[silent] <= before[silent] || after[active] !== before[active])
+    throw Error("Unexpected WireGuard drop count");
+}
+
 // Only used after two identity checks on an owned, freshly wiped userdebug guest.
 // The unprivileged probe APK never receives the helper, test keys or shell access.
 export async function testWireGuard(
@@ -86,7 +118,7 @@ export async function testWireGuard(
           current[id].state === state &&
           current[id === "a" ? "b" : "a"].state === "up"
         )
-          return;
+          return current;
       }
       await Bun.sleep(200);
     }
@@ -95,7 +127,7 @@ export async function testWireGuard(
   async function change(id: "a" | "b", action: "drop" | "up") {
     writeFileSync(join(path, "pending"), action + "-" + id);
     renameSync(join(path, "pending"), join(path, "control"));
-    await waitFor(id, action === "drop" ? "dropped" : "up");
+    return waitFor(id, action === "drop" ? "dropped" : "up");
   }
   if ((await shell("getprop ro.build.type")) !== "userdebug")
     throw Error("Requires userdebug");
@@ -211,6 +243,15 @@ export async function testWireGuard(
       offline?: "a" | "b",
       restarted?: "a" | "b",
     ) {
+      const dropping = offline && !removed ? offline : undefined;
+      const start = dropping
+        ? dropCounts(await change(dropping, "drop"), dropping)
+        : undefined;
+      if (dropping)
+        record("WireGuard drop started", {
+          peer: dropping,
+          counts: start,
+        });
       const output = await command(
         [
           "shell",
@@ -250,6 +291,8 @@ export async function testWireGuard(
       const current = status();
       if (Date.parse(current.updated_at) <= end || !current.running)
         throw Error("Stale WireGuard evidence");
+      if (dropping && start)
+        checkDropWindow(start, dropCounts(current, dropping), dropping);
       for (const id of ["a", "b"]) {
         const p = current[id],
           old = previous?.[id];
@@ -282,7 +325,6 @@ export async function testWireGuard(
       return counters;
     }
     const before = await phase("both");
-    await change("a", "drop");
     const during = await phase("peer A offline", "a");
     if (
       during[0].RX !== before[0].RX ||
@@ -307,7 +349,6 @@ export async function testWireGuard(
       after[1].HandshakeTime !== before[1].HandshakeTime
     )
       throw Error("Missing recovery traffic");
-    await change("b", "drop");
     const silent = await phase("peer B offline", "b");
     if (
       silent[1].RX !== after[1].RX ||

@@ -63,6 +63,14 @@ program replaces `status.json` with a UTC timestamp, run flags and separate
 handshake), `rx_bytes`, `tx_bytes`, `requests_v4` and `requests_v6`. Request
 counters distinguish health checks from keepalives.
 
+`dropped_datagrams` counts inbound loopback UDP datagrams that the peer's
+listener received and discarded while in `dropped`. It is cumulative for the
+run and survives `up`, `down` and socket reopens. The datagrams are raw and
+unauthenticated. Keepalives, handshake retries and any other local UDP traffic
+to that port all count. The counter alone cannot attribute a datagram to the
+emulator or a particular health check. Discarded
+outgoing packets and traffic sent while the socket is closed are not counted.
+
 Use one command at a time. For example, atomically drop traffic on A.
 
 ```sh
