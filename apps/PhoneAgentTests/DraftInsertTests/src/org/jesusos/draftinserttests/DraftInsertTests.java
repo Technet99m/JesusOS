@@ -1,0 +1,79 @@
+package org.jesusos.draftinserttests;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+
+import java.util.UUID;
+
+/** Signed test-only client. Only operates on the synthetic Draft Box on the disposable emulator. */
+public final class DraftInsertTests extends Instrumentation {
+    private static final Uri TASKS = Uri.parse("content://org.jesusos.phoneagent.tasks");
+    private String seed;
+    private String phase;
+    private final Bundle report = new Bundle();
+
+    @Override
+    public void onCreate(Bundle args) {
+        super.onCreate(args);
+        if (args != null) {
+            seed = args.getString("seed");
+            phase = args.getString("phase", "replace");
+        }
+        start();
+    }
+
+    @Override
+    public void onStart() {
+        try {
+            if (!"userdebug".equals(Build.TYPE)
+                    || !"lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
+                    || !("goldfish".equals(Build.HARDWARE) || "ranchu".equals(Build.HARDWARE))
+                    || seed == null
+                    || !seed.matches("[a-f0-9]{12}")) throw new IllegalArgumentException();
+            String id = UUID.randomUUID().toString();
+            Bundle target = new Bundle();
+            target.putString("package", "org.jesusos.draftbox");
+            Bundle text = new Bundle();
+            text.putString("text", "This is my first reply " + seed);
+            check("noGrant", "applyDraft", id, text, "stale");
+            check("ready", "prepareDraft", id, target, "ready");
+            if ("takeover".equals(phase)) {
+                Bundle waiting = new Bundle();
+                waiting.putString("phase", "takeover");
+                sendStatus(1, waiting);
+                Thread.sleep(5000);
+                check("afterTouch", "applyDraft", id, text, "stale");
+            } else if ("replace".equals(phase)) {
+                check("wrong", "applyDraft", UUID.randomUUID().toString(), text, "stale");
+                check("first", "applyDraft", id, text, "applied");
+                text.putString("text", "Should not be inserted " + seed);
+                check("replay", "applyDraft", id, text, "stale");
+                check("reuse", "prepareDraft", id, target, "duplicate");
+                id = UUID.randomUUID().toString();
+                check("second", "prepareDraft", id, target, "ready");
+                check("cancel", "cancelDraft", id, null, "stopped");
+                check("cancelled", "applyDraft", id, text, "stale");
+                id = UUID.randomUUID().toString();
+                check("followup", "prepareDraft", id, target, "ready");
+                text.putString("text", "Thanks " + seed);
+                check("short", "applyDraft", id, text, "applied");
+                check("duplicate", "applyDraft", id, text, "stale");
+            } else throw new IllegalArgumentException();
+            report.putString("result", "PASS");
+            finish(Activity.RESULT_OK, report);
+        } catch (Exception failed) {
+            report.putString("result", "FAIL");
+            finish(Activity.RESULT_CANCELED, report);
+        }
+    }
+
+    private void check(String step, String op, String id, Bundle data, String expected) {
+        Bundle result = getTargetContext().getContentResolver().call(TASKS, op, id, data);
+        String actual = result == null ? "absent" : result.getString("state", "unknown");
+        report.putString(step, actual);
+        if (!expected.equals(actual)) throw new IllegalStateException();
+    }
+}

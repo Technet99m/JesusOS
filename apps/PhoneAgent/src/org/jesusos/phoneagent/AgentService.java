@@ -28,6 +28,11 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.Button;
 import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -36,9 +41,6 @@ import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /** Android owns execution. Every callback, including Stop, commits on the main thread. */
 public final class AgentService extends AccessibilityService {
@@ -47,17 +49,52 @@ public final class AgentService extends AccessibilityService {
     // Separate from any task grant. Never surface another app's text in the launcher.
     private static String resultId = "", summary = "";
 
+    private static String ended = "";
+
+    private void notifyActive() {
+        try {
+            getContentResolver()
+                    .notifyChange(
+                            android.net.Uri.parse("content://org.jesusos.phoneagent.tasks/active"),
+                            null);
+        } catch (RuntimeException unavailable) {
+            // Failure of an observer must never suppress Stop or prevent cleanup.
+        }
+    }
+
+    static String shown(String id) {
+        if (running() || !resultId.equals(id) || service == null || service.draft != null)
+            return "stale";
+        service.dismiss();
+        return "shown";
+    }
+
     private static void finishResult(String state, String message) {
         result = message;
         resultId = UUID.randomUUID().toString();
+        ended = "failed";
         switch (state) {
             case "done":
             case "home":
+                ended = "done";
                 summary = "Task complete.";
                 break;
             case "touch":
             case "stopped":
+                ended = state;
                 summary = "Stopped. You have control.";
+                break;
+            case "limit":
+            case "stuck":
+                ended = "stuck";
+                summary = "Task incomplete.";
+                break;
+            case "dialog":
+            case "permission":
+            case "protected":
+            case "overlay":
+                ended = "protected";
+                summary = "Task incomplete.";
                 break;
             default:
                 summary = "Task incomplete.";
@@ -65,6 +102,8 @@ public final class AgentService extends AccessibilityService {
     }
 
     static String overview(android.os.Bundle reply) {
+        reply.putBoolean("active", running());
+        reply.putString("ended", running() ? "" : ended);
         reply.putString("resultId", resultId);
         reply.putString("outcome", summary);
         return running() ? "running" : "idle";
@@ -73,6 +112,45 @@ public final class AgentService extends AccessibilityService {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService reader = Executors.newSingleThreadExecutor();
     private Run active;
+    DraftSession draft;
+
+    void readDraft(Runnable work) {
+        reader.execute(work);
+    }
+
+    void cancelDraft() {
+        if (draft != null) draft.end("stopped");
+    }
+
+    void closeDraft(DraftSession session) {
+        if (draft != session) return;
+        draft = null;
+        dismiss();
+    }
+
+    boolean showingDraft() {
+        return draft != null && bar != null && bar.isAttachedToWindow() && bar.isShown();
+    }
+
+    void showDraft(DraftSession session, Runnable ready) {
+        dismiss();
+        draft = session;
+        bar = LayoutInflater.from(this).inflate(R.layout.progress, null);
+        bar.<TextView>findViewById(R.id.progress).setText("Phone Use · Inserting draft");
+        bar.findViewById(R.id.stop).setOnClickListener(v -> session.end("stopped"));
+        View.OnTouchListener takeover =
+                (v, event) -> {
+                    if (event.getActionMasked() == MotionEvent.ACTION_OUTSIDE
+                            || event.getActionMasked() == MotionEvent.ACTION_DOWN)
+                        session.end("stopped");
+                    return false;
+                };
+        bar.setOnTouchListener(takeover);
+        bar.findViewById(R.id.stop).setOnTouchListener(takeover);
+        attachBar();
+        bar.post(ready);
+    }
+
     private GuestEndpoint endpoint;
     private View bar;
     private String returnFrom;
@@ -161,10 +239,12 @@ public final class AgentService extends AccessibilityService {
     }
 
     private void begin(MainActivity owner, String task, String id, boolean interactive) {
+        cancelDraft();
         dismiss();
         Run run = new Run(owner, task, id, interactive);
         active = run;
         Decisions.begin(id);
+        notifyActive();
         try {
             run.begin();
             if (run.manualId != null) ManualRun.start(this, run.manualId, run.theme);
@@ -173,6 +253,7 @@ public final class AgentService extends AccessibilityService {
             if (run.manualId != null) ManualRun.cancel(run.manualId);
             Decisions.clear("unavailable");
             finishResult("unavailable", "Could not show Phone Use controls.");
+            notifyActive();
             dismiss();
         }
         if (owner != null) owner.refresh();
@@ -187,6 +268,7 @@ public final class AgentService extends AccessibilityService {
     }
 
     static void stop() {
+        if (connected()) service.cancelDraft();
         if (running()) service.active.end("stopped", "Stopped. You have control.");
     }
 
@@ -198,6 +280,7 @@ public final class AgentService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
+        cancelDraft();
         if (active != null) active.end("interrupted", "Android interrupted Phone Use.");
     }
 
@@ -217,6 +300,7 @@ public final class AgentService extends AccessibilityService {
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            cancelDraft();
             if (active == null) dismiss();
             else stop();
         }
@@ -226,6 +310,7 @@ public final class AgentService extends AccessibilityService {
     @Override
     public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
+        cancelDraft();
         // An interactive display change invalidates pending input. The next decision
         // must still match the focused window, rotation, bounds and visible controls.
         if (active != null && active.interactive) {
@@ -240,6 +325,7 @@ public final class AgentService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         Run run = active;
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
+        if (draft != null && !focused(draft.app)) cancelDraft();
         if (run == null) {
             if (returnFrom != null && !focused(returnFrom)) dismiss();
             return;
@@ -303,6 +389,31 @@ public final class AgentService extends AccessibilityService {
                                 .show();
                     }
                 });
+    }
+
+    private void attachBar() {
+        LayoutParams p =
+                new LayoutParams(
+                        LayoutParams.MATCH_PARENT,
+                        LayoutParams.WRAP_CONTENT,
+                        LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                        LayoutParams.FLAG_NOT_FOCUSABLE
+                                | LayoutParams.FLAG_NOT_TOUCH_MODAL
+                                | LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                                | LayoutParams.FLAG_KEEP_SCREEN_ON
+                                | LayoutParams.FLAG_SECURE,
+                        PixelFormat.TRANSLUCENT);
+        // A tap at the navigation edge can also start the Recents gesture,
+        // bringing the previous task straight back over the chat.
+        p.setFitInsetsTypes(
+                WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout()
+                        | WindowInsets.Type.mandatorySystemGestures());
+        p.gravity = Gravity.BOTTOM;
+        // A hidden gesture bar can report zero insets while Recents still listens.
+        p.y = Math.round(32 * getResources().getDisplayMetrics().density);
+        p.setTitle("Phone Use");
+        getSystemService(WindowManager.class).addView(bar, p);
     }
 
     private void dismiss() {
@@ -418,28 +529,7 @@ public final class AgentService extends AccessibilityService {
                         }
                         return false;
                     });
-            LayoutParams p =
-                    new LayoutParams(
-                            LayoutParams.MATCH_PARENT,
-                            LayoutParams.WRAP_CONTENT,
-                            LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                            LayoutParams.FLAG_NOT_FOCUSABLE
-                                    | LayoutParams.FLAG_NOT_TOUCH_MODAL
-                                    | LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-                                    | LayoutParams.FLAG_KEEP_SCREEN_ON
-                                    | LayoutParams.FLAG_SECURE,
-                            PixelFormat.TRANSLUCENT);
-            // A tap at the navigation edge can also start the Recents gesture,
-            // bringing the previous task straight back over the chat.
-            p.setFitInsetsTypes(
-                    WindowInsets.Type.systemBars()
-                            | WindowInsets.Type.displayCutout()
-                            | WindowInsets.Type.mandatorySystemGestures());
-            p.gravity = Gravity.BOTTOM;
-            // A hidden gesture bar can report zero insets while Recents still listens.
-            p.y = Math.round(32 * getResources().getDisplayMetrics().density);
-            p.setTitle("Phone Use");
-            getSystemService(WindowManager.class).addView(bar, p);
+            attachBar();
             main.postDelayed(() -> end("timeout", "Time limit reached."), 300000);
             progress.setText(theme ? task : "Phone Use · Choosing an app");
             bar.post(
@@ -486,6 +576,7 @@ public final class AgentService extends AccessibilityService {
                                         ? "cancelled"
                                         : "failed"));
             finishResult(state, message);
+            notifyActive();
             if (owner != null) owner.refresh();
             owner = null;
             // Keep app data out of the overlay once control has returned to the user.

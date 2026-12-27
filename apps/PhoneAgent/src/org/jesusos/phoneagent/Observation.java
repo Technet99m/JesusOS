@@ -23,6 +23,11 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 import android.view.accessibility.AccessibilityNodeInfo.RangeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -36,9 +41,6 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /**
  * One bounded snapshot of the only app window in front.
@@ -102,7 +104,7 @@ final class Observation {
 
     private final AccessibilityService service;
     final String packageName;
-    // Non-null only for an unlocked, enabled local chat on the test emulator.
+    // Non-null for an enabled interactive session on an unlocked development phone.
     private final Set<String> chatApps;
     private final boolean themeOnly;
 
@@ -651,6 +653,37 @@ final class Observation {
                     && value.contentEquals(text(node.getText()))) return true;
         }
         return false;
+    }
+
+    /** A single visible, writable plain text field. Ambiguous forms need the user. */
+    int draftField() {
+        if (truncated) return -1;
+        int found = -1;
+        for (int i = 0; i < nodes.size(); i++) {
+            AccessibilityNodeInfo node = nodes.get(i);
+            if (!node.isEditable()) continue;
+            if (found != -1
+                    || hiddenCenter(node)
+                    || !"text".equals(Fields.kind(node.getInputType()))
+                    || actionId(node, "type") == 0) return -1;
+            found = i;
+        }
+        return found;
+    }
+
+    boolean sameDraftField(Observation before) {
+        int index = draftField(), original = before.draftField();
+        return index >= 0
+                && original >= 0
+                && windowId == before.windowId
+                && taskId == before.taskId
+                && packageName.equals(before.packageName)
+                && nodes.get(index).equals(before.nodes.get(original));
+    }
+
+    boolean draftMatches(String value) {
+        int index = draftField();
+        return index >= 0 && content(nodes.get(index)).equals(value);
     }
 
     /** Whether an editable field holds this text, apart from phone or number formatting. */
