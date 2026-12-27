@@ -27,13 +27,14 @@ import java.util.function.BooleanSupplier;
  * Checks that T3 Code on this phone shows the web client's new-thread composer, signed out.
  *
  * <ul>
- *   <li>{@code t3_home} opens T3 Code from its Home icon, then checks the composer.
+ *   <li>{@code t3_home} opens T3 Code from its Home icon, then checks the composer before and after
+ *       reconnect.
  *   <li>{@code t3_ready} checks the composer after the host opened T3 Code.
  * </ul>
  *
- * <p>The Home icon is the only thing this ever presses. It never touches or types in T3 Code, so it
- * can't sign in, create a thread or send a message. A failure reports only the line and one of the
- * fixed codes assigned to {@link #stage}, never any text from the screen.
+ * <p>Only the Home icon and native reconnect button are pressed. The test never types or presses
+ * web controls, so it can't sign in, create a thread or send a message. A failure reports only the
+ * line and one of the fixed codes assigned to {@link #stage}, never any text from the screen.
  */
 public final class T3Tests extends Instrumentation {
     private static final String SELF = "org.jesusos.jellyselectiontests";
@@ -91,7 +92,12 @@ public final class T3Tests extends Instrumentation {
             deadline = SystemClock.elapsedRealtime() + PHASE_MS;
             setUp();
             if ("t3_home".equals(phase)) fromHome();
-            ready();
+            ready(CONNECT_MS, 2);
+            if ("t3_home".equals(phase)) {
+                reconnect();
+                // The upstream reconnect banner is suppressed for the first two seconds.
+                ready(30_000, 6);
+            }
             result.putString("passed", phase);
             result.putString("result", "PASS");
             code = Activity.RESULT_OK;
@@ -147,11 +153,25 @@ public final class T3Tests extends Instrumentation {
         throw new AssertionError();
     }
 
-    private void ready() {
+    /** Check the rendered composer. The WebView may keep the same accessibility nodes. */
+    private void reconnect() {
+        stage = "reconnect";
+        AccessibilityNodeInfo reconnect = node("t3_reconnect");
+        guard();
+        require(
+                APP.equals(activePackage())
+                        && button(reconnect)
+                        && isId(reconnect, "t3_reconnect"));
+        require(reconnect.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        // Let the local navigation start before looking for a stable new document.
+        SystemClock.sleep(3_000);
+    }
+
+    private void ready(long timeoutMs, int seconds) {
         stage = "not_open";
-        await(CONNECT_MS, this::composerShows);
+        await(timeoutMs, this::composerShows);
         // The page may still be replaced while T3 Code reconnects.
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < seconds; i++) {
             SystemClock.sleep(1_000);
             settle();
             guard();
@@ -185,6 +205,8 @@ public final class T3Tests extends Instrumentation {
 
         // Only nodes inside the WebView count from here on.
         List<AccessibilityNodeInfo> page = tree(web, true);
+        stage = "web_reconnecting";
+        if (shows(page, "Retry now") || shows(page, "localhost is reconnecting")) return false;
         stage = "web_composer";
         AccessibilityNodeInfo editor = null;
         for (AccessibilityNodeInfo node : page) {

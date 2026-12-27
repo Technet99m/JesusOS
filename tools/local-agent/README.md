@@ -20,7 +20,15 @@ private session. The client handles the composer, streaming, history and
 environment settings. For linked servers, use HTTPS with a certificate
 trusted by Android. The WebView blocks cleartext LAN addresses and does
 not accept custom certificate exceptions for linked hosts. Tapping Reconnect
-reloads the local client. A running turn may outlive the view, so check its history before resending.
+reloads the current local page when the gateway address and certificate
+are unchanged. A running turn may outlive the view, so check its history
+before resending.
+
+If the provider reports **workspace routing discovery failed** just after
+boot, wait for Android to get online, then tap **Refresh Codex provider status**
+in the provider banner. That checks the provider again. The native reconnect
+button in the top bar reconnects the web client to the local server. Neither
+action requires clearing app data or signing in again.
 
 New installations and old settings without a saved mode default to requiring
 approval. Explicit choices, existing drafts and existing threads can differ.
@@ -125,7 +133,8 @@ systemd-run --user --collect --wait --pipe --working-directory="$PWD" \
   --checksums "$run/images.sha256" --out "$evidence" --this-phone --jelly-selection "$driver"
 ```
 
-The test taps the Home icon and checks for the signed-out web client. It
+The test taps the Home icon and checks for the signed-out web client before
+and after tapping the native reconnect button. It
 repeats that check via Power from Settings, after an app force-stop, via
 Meta+Space and after reboot. It never signs in or submits a prompt.
 The test skips the Android setup wizard on fresh data. It does not set a role

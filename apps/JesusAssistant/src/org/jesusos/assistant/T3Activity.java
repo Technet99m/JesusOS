@@ -24,7 +24,6 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import java.io.ByteArrayInputStream;
-import java.security.MessageDigest;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONObject;
@@ -83,12 +82,16 @@ public final class T3Activity extends Activity {
                             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
             return;
         }
-        connect(refresh);
+        boolean reload = refresh;
         refresh = false;
+        connect(reload);
     }
 
     private void connect(boolean reload) {
-        if (connecting) return;
+        if (connecting) {
+            refresh |= reload;
+            return;
+        }
         connecting = true;
         int attempt = ++generation;
         if (browser == null) {
@@ -114,10 +117,16 @@ public final class T3Activity extends Activity {
                                 () -> {
                                     if (attempt != generation) return;
                                     connecting = false;
-                                    if (!reload
-                                            && browser != null
+                                    boolean requested = reload || refresh;
+                                    refresh = false;
+                                    if (browser != null
                                             && address.equals(origin)
-                                            && pin.equals(certificate)) return;
+                                            && pin.equals(certificate)) {
+                                        // A pooled HTTPS connection may not prompt again. Keep the
+                                        // verified decision for the next WebSocket handshake.
+                                        if (requested) load(browser, address, cookie, true);
+                                        return;
+                                    }
                                     open(address, pin, cookie);
                                 });
                     } catch (Exception ex) {
@@ -131,7 +140,9 @@ public final class T3Activity extends Activity {
                                     // A busy service can miss a background health check while
                                     // the current page is still streaming a reply.
                                     connecting = false;
-                                    if (reload || browser == null) fail(message);
+                                    boolean requested = reload || refresh;
+                                    refresh = false;
+                                    if (requested || browser == null) fail(message);
                                 });
                     }
                 });
@@ -152,6 +163,8 @@ public final class T3Activity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        // Establish trust over HTTPS even on a cold start with a cached document.
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptThirdPartyCookies(page, false);
         page.setWebChromeClient(
@@ -163,14 +176,25 @@ public final class T3Activity extends Activity {
                 });
         page.setWebViewClient(new Client(address, pin));
         content.addView(page, new FrameLayout.LayoutParams(-1, -1));
-        cookies.setCookie(
-                address,
-                cookie,
-                accepted -> {
-                    if (page != browser) return;
-                    if (accepted) page.loadUrl(address);
-                    else fail(R.string.t3_error_blocked);
-                });
+        load(page, address, cookie, false);
+    }
+
+    private void load(WebView page, String address, String cookie, boolean reload) {
+        CookieManager.getInstance()
+                .setCookie(
+                        address,
+                        cookie,
+                        accepted -> {
+                            if (page != browser) return;
+                            if (!accepted) {
+                                fail(R.string.t3_error_blocked);
+                                return;
+                            }
+                            String current = page.getUrl();
+                            if (reload && current != null && current.startsWith(address))
+                                page.reload();
+                            else page.loadUrl(address);
+                        });
     }
 
     private final class Client extends WebViewClient {
@@ -207,17 +231,14 @@ public final class T3Activity extends Activity {
         @Override
         public void onReceivedSslError(WebView page, SslErrorHandler handler, SslError error) {
             try {
-                if (page == browser && local(Uri.parse(error.getUrl()))) {
-                    byte[] der = error.getCertificate().getX509Certificate().getEncoded();
-                    byte[] digest = MessageDigest.getInstance("SHA-256").digest(der);
-                    StringBuilder hex = new StringBuilder(64);
-                    for (byte b : digest)
-                        hex.append(Character.forDigit((b >> 4) & 15, 16))
-                                .append(Character.forDigit(b & 15, 16));
-                    if (pin.contentEquals(hex)) {
-                        handler.proceed();
-                        return;
-                    }
+                if (page == browser
+                        && GatewayPin.matches(
+                                address,
+                                pin,
+                                error.getUrl(),
+                                error.getCertificate().getX509Certificate().getEncoded())) {
+                    handler.proceed();
+                    return;
                 }
             } catch (Exception invalid) {
                 // A missing or malformed certificate is never trusted.

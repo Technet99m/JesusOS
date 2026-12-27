@@ -15,12 +15,16 @@ revoked. Errors are `server_unavailable` (try again), `auth_failed`, `web_missin
 
 1. Set `cookie` for `url` with `CookieManager`, and load `url` from its callback. Never put
    the cookie in a URL, an Intent, saved state or a log.
-2. In `onReceivedSslError`, proceed only if the origin is that of `url` and the SHA-256 of
-   the DER certificate is `certificateSha256`. Cancel everything else.
+2. In `onReceivedSslError`, proceed only for HTTPS or WSS at the exact IP and port of
+   `url` with the SHA-256 of the DER certificate equal to `certificateSha256`.
+   Cancel everything else. Only HTTPS is eligible for page navigation.
 3. Keep only this exact origin in the WebView. Refuse other ports on its address, because
    cookies ignore ports.
 4. Ask again on every open and after a connection error, 403 or 502. After a restart of
-   jesusd, drop the old cookie and SSL decision.
+   jesusd, drop the old cookie and SSL decision. If the address and pin are unchanged,
+   refresh the cookie in place and reload the current page on explicit reconnect or
+   successful sign-in. Clearing the decision on this path can leave the page working
+   over an existing HTTPS connection while a new WebSocket cannot connect.
 
 ## Trust
 

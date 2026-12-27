@@ -39,7 +39,7 @@ The app can't verify that the text came from a browser or that the link matches 
 
 Follow the [product staging instructions](../../tools/platform/product.md) after a successful baseline build. Select JesusOS Assistant as the default digital assistant to enable system invocation. The [emulator test](../PanelTests/README.md) checks the installed partition, temporarily assigns the role on an unconfigured device and tests persistence across a real reboot. The stock SDK control installs the panel into the disposable user profile instead.
 
-Run the state and share tests on the host from this directory, with a private output location outside Git.
+Run the state, share and gateway tests on the host from this directory, with a private output location outside Git.
 
 ```sh
 classes=$(mktemp -d)
@@ -47,7 +47,8 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,GatewayPin}.java tests/*.java
+java -cp "$classes" org.jesusos.assistant.GatewayPinTest
 java -cp "$classes" org.jesusos.assistant.EntryPointTest
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
 java -cp "$classes" org.jesusos.assistant.SharedDraftTest
