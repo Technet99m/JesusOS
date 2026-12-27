@@ -59,7 +59,9 @@
         android:layout_height="wrap_content"
         android:layout_weight="0"
         android:defaultFocusHighlightEnabled="false"
-        android:fadeScrollbars="true">
+        android:fadeScrollbars="true"
+        android:fadingEdgeLength="28dp"
+        android:requiresFadingEdge="vertical">
 
         <LinearLayout
             android:id="@+id/live_body"
@@ -121,6 +123,7 @@
             android:id="@+id/live_offer"
             style="@style/JosButton.Primary"
             android:layout_marginHorizontal="@dimen/jos_space_1"
+            android:layout_marginTop="@dimen/jos_space_1"
             android:filterTouchesWhenObscured="true"
             android:maxLines="1"
             android:paddingHorizontal="@dimen/jos_space_3"

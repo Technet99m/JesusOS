@@ -144,6 +144,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private final Set<Activity> screens = new HashSet<>();
 
     private String written = "";
+
+    /** Whether the user had seen the end of a restored run. */
+    private boolean read;
+
     private long endedAt;
 
     /** Failed attempts to follow the current run again since its last snapshot. */
@@ -349,8 +353,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     /**
      * After an update, a restart or a crash. Follows the last run again, or gets the end of it, and
-     * the user can go on in the same conversation. The question itself was never saved. A reply the
-     * user has already seen only comes back if they ask for it.
+     * the user can go on in the same conversation. The question itself was never saved. An older
+     * reply the user has already seen only comes back if they ask for it.
      */
     void restore(boolean asked) {
         if (state != null) return;
@@ -359,7 +363,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         String thread = saved.getString("thread", "");
         long age = System.currentTimeMillis() - saved.getLong("at", 0);
         if (environment.isEmpty() || thread.isEmpty() || age < 0 || age > RESTORE_MS) return;
-        if (!asked && saved.getBoolean("over", false)) return;
+        read = saved.getBoolean("over", false);
+        if (!asked && read && age > KEEP_MS) return;
         state = new LiveReplyState(environment, thread);
         state.local = saved.getBoolean("local", true);
         state.machine = saved.getString("machine", "");
@@ -665,7 +670,12 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         String title = name(s, "title"), machine = name(s, "environment");
         if (!title.isEmpty()) state.title = title;
         if (!machine.isEmpty()) state.machine = machine;
-        if (was && !state.live()) ended();
+        if (was && !state.live()) {
+            ended();
+            // It isn't news a second time.
+            if (read) state.seen = true;
+            read = false;
+        }
         if (state.editable()) correct();
         changed();
     }
@@ -1004,6 +1014,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         state = null;
         request = null;
         sentAbout = null;
+        read = false;
         source = sourceLabel = "";
         sourceField = null;
         drafted = false;
@@ -1234,7 +1245,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         params.y = dp(8);
         float share = mode == Mode.SHEET ? .62f : screen.width() > screen.height() ? .6f : .4f;
         // The user is typing in the app. Leave its text field visible.
-        if (typing && mode == Mode.CARD) share = note == 0 ? .22f : .3f;
+        if (typing && mode == Mode.CARD) share = note == 0 ? .25f : .3f;
         panel.limit(Math.round(screen.height() * share), mode == Mode.SHEET);
     }
 
@@ -1441,7 +1452,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         }
         // A new conversation can choose. A follow-up stays where the conversation is.
         boolean choice = state == null && peer != null;
-        visible(R.id.live_machine, compose && (choice || away()));
+        boolean moved = note == R.string.live_machine_changed;
+        visible(R.id.live_machine, compose && (choice || away() || moved));
         TextView machine = panel.findViewById(R.id.live_machine);
         machine.setClickable(choice);
         machine.setCompoundDrawablesRelativeWithIntrinsicBounds(
@@ -1500,6 +1512,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             line = R.string.live_working;
         }
         String said = line == 0 ? "" : app.getString(line);
+        if (line == 0 && note == 0 && below(compose)) said = app.getString(problem());
         if (line == 0 && note != 0) {
             said = app.getString(note, sourceLabel);
         }
@@ -1537,6 +1550,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             default:
                 return 0;
         }
+    }
+
+    /** The short card cuts a long answer, so how it ended goes below it. */
+    private boolean below(boolean compose) {
+        return !compose && mode == Mode.CARD && !state.answer().isEmpty() && problem() != 0;
     }
 
     private void body(boolean sheet, boolean compose) {
@@ -1597,7 +1615,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             if (!compose && state.running()) growing = answer;
             else if (!compose) panel.post(() -> more(answer));
         }
-        int problem = compose ? 0 : problem();
+        int problem = compose || below(false) ? 0 : problem();
         if (problem != 0) {
             TextView said = prose(app.getString(problem));
             if (body.getChildCount() > 0) said.setPadding(0, dp(8), 0, 0);
