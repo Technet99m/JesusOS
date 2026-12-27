@@ -238,11 +238,11 @@ final class LiveReplyState {
         return !threadId.isEmpty() && !LOCAL.equals(environmentId) && !environmentId.isEmpty();
     }
 
-    // After a restart we can still observe the saved message or turn. We no longer
-    // have the original command, so typing the question again would create a new one.
+    // Losing observation does not mean the run ended. A fresh question could
+    // duplicate it or queue behind an approval the user can no longer see.
     boolean observationLost() {
         return phase == Phase.FAILED
-                && command == null
+                && !refused
                 && named()
                 && (!turnId.isEmpty() || !messageId.isEmpty())
                 && ("other".equals(reason) || "offline".equals(reason));
@@ -312,7 +312,8 @@ final class LiveReplyState {
 
     Offer offer() {
         if (stopping) return Offer.NONE;
-        if (observationLost()) return Offer.CHECK_STATUS;
+        if (observationLost() && (command == null || !answer().isEmpty()))
+            return Offer.CHECK_STATUS;
         if (stopUnclear()) {
             return named() && (!turnId.isEmpty() || !messageId.isEmpty())
                     ? Offer.CHECK_STATUS

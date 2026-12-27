@@ -14,6 +14,12 @@ public final class LiveReplySourceTest {
     public static void main(String[] args) {
         LiveReplySource a = LiveReplySource.NONE.next(chat("field-a"));
         check("field-a".equals(a.field));
+        // A gesture over the same draft may cross an expiry, unlink or New chat.
+        LiveReplySource expired = a.withoutReplacement("field-a");
+        check(expired.field == null && APP.equals(expired.name) && "Chat".equals(expired.label));
+        check(a.withoutReplacement("another-field") == a);
+        check(a.withoutReplacement(null) == a);
+        check(expired.withoutReplacement("field-a") == expired);
 
         // "Make it shorter", typed in the card, still belongs to the first chat.
         check(a.next(null) == a);

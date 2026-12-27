@@ -229,15 +229,20 @@ final class JesusVoiceSession extends VoiceInteractionSession {
     }
 
     private void find(Runnable show, String name, String[] field) {
+        LiveReply reply = LiveReply.get(getContext());
+        String previous = reply.field(name);
         DraftPermit.remember(
                 getContext(),
                 name,
-                LiveReply.get(getContext()).field(name),
+                previous,
                 found -> {
                     // Another gesture, the lock screen or the timeout came first.
                     if (asking != show) return;
                     handler.removeCallbacks(show);
-                    field[0] = found;
+                    // A delayed confirmation belongs only to the conversation that asked.
+                    if (previous == null
+                            || !previous.equals(found)
+                            || previous.equals(reply.field(name))) field[0] = found;
                     show.run();
                 });
     }

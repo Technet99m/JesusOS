@@ -31,7 +31,7 @@
     <string name="live_check_before_asking">Your question may have arrived. Check the chat before asking again.</string>
     <string name="live_refused">Your question wasn’t accepted. You can change it, or ask it in a new chat.</string>
     <string name="live_offline">You’re offline. Use Send again to retry the same request once you’re connected.</string>
-    <string name="live_broken">The reply stopped early. Open the chat to see what was done.</string>
+    <string name="live_broken">The reply was interrupted here. Check the chat to see how it ended.</string>
     <plurals name="live_more">
         <item quantity="one">%d more line</item>
         <item quantity="other">%d more lines</item>
@@ -43,7 +43,7 @@
     <string name="live_insert">Use as draft</string>
     <string name="live_inserted">Added to %s. It hasn’t been sent.</string>
     <string name="live_insert_again">Replace draft</string>
-    <string name="live_insert_stale">This chat was left or has changed since you asked, so nothing was added.</string>
+    <string name="live_insert_stale">The draft changed or its access expired. Nothing was added.</string>
     <string name="live_copy">Copy reply</string>
     <string name="live_copied">Copied. You can paste it where you want it.</string>
     <string name="live_insert_refused">This couldn’t be added to %s. Nothing was changed.</string>
@@ -73,6 +73,5 @@
     <item name="live_expand" type="id" />
     <item name="live_collapse" type="id" />
     <item name="live_fold" type="id" />
-    <!-- Sent as the user’s message when they tap Continue. -->
     <string name="live_channel">Replies</string>
 </resources>
