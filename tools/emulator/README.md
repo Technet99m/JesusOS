@@ -156,15 +156,39 @@ checks the client's recovery under simulated deduplication. Live T3 delivery
 guarantees remain unverified.
 `--integrated` requires `--checksums` and checks for the system assistant before and after reboot, the role and return checks,
 local thread persistence, share consent and a separate selected-text preview that returns no data to its caller. Use the checker from the matching source revision for older evidence. Stock requires the WebView shell
-and cannot satisfy either Lineage check.
+and cannot satisfy either Lineage check. Integrated checks also require one
+recorded installation of `PanelTests.apk` before the first panel check, with
+no installations on the first cold boot.
+
+For a panel run, optionally with the linked fixture, save a checksum list
+from the trusted APK directory **before** running the emulator. Pass the
+list to the offline checker to verify the recorded APK names, order and
+SHA-256 values. This example uses the same private build directory for
+`--panel` and `--linked`. For separate directories, run `sha256sum` inside
+each one and combine the rows in a single list.
+
+```sh
+apks=/path/to/private/fixture-apks
+(cd "$apks" && sha256sum PanelTests.apk LinkedTests.apk) > "$evidence/panel.sha256"
+# After the run, use its Evidence directory as "$integrated".
+bun tools/emulator/acceptance.ts "$integrated" --integrated --checksums "$integrated_build/images.sha256" --panel-checksums "$evidence/panel.sha256" --require-restore --require-provision --require-power
+```
+
+Omit `LinkedTests.apk` if the run omits `--linked`. For a stock panel
+control, include `JesusAssistant.apk` in the list and use `--stock` in
+place of `--integrated --checksums FILE`. Omit `--require-provision` on
+stock. The checker requires bare filenames and rejects missing, duplicate
+or extra entries and installations. With `--panel-checksums`, it checks
+panel results on both kinds of image and reports `panelReceipt: true`.
+The built-in app on Lineage is covered by the image receipt.
 
 Use `--require-power` to require a tested long press and restoration of both
 effective values and stored settings. On Lineage a power run also requires all
 three Meta+Space invocations in order. Check older runs without these events
 with their original checker. Use `--require-provision` for the two
-explicitly provisioned boots. Check `provisionPersisted` for post-reboot
-readback of the disabled setup wizard. It is false for older runs without
-that check.
+explicitly provisioned boots. Provisioned integrated runs require a check
+after each reboot that the setup wizard remains disabled. Older baseline
+runs without that check report `provisionPersisted: false`.
 
 The JSON result lists timings and any requested options outside the check in
 `notChecked`. Review those events separately. The checker compares recorded

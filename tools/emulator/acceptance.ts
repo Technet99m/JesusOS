@@ -17,6 +17,7 @@ export type Options = {
   stock?: boolean;
   integrated?: boolean;
   checksums?: string;
+  panelChecksums?: string;
   requireRestore?: boolean;
   requirePower?: boolean;
   requireProvision?: boolean;
@@ -28,6 +29,7 @@ export type Result =
       kind: "lineage" | "stock";
       integrated: boolean;
       receipt: boolean;
+      panelReceipt?: true;
       snapshot: boolean;
       restored: boolean;
       linked: boolean;
@@ -169,16 +171,16 @@ function json(path: string, name: string): unknown {
   }
 }
 
-function receiptHashes(path: string) {
+function receiptHashes(path: string, names = images, kind = "image") {
   const result = new Map<string, string>();
-  for (const line of read(path, "checksums").trimEnd().split("\n")) {
-    const row = /^([0-9a-f]{64})  ([a-z0-9.-]+)$/.exec(line);
-    if (!row || !images.includes(row[2]) || result.has(row[2]))
-      throw Error("checksums: invalid image checksum list");
+  for (const line of read(path, "checksums").replace(/\n$/, "").split("\n")) {
+    const row = /^([0-9a-f]{64})  ([A-Za-z0-9.-]+)$/.exec(line);
+    if (!row || !names.includes(row[2]) || result.has(row[2]))
+      throw Error("checksums: invalid " + kind + " checksum list");
     result.set(row[2], row[1]);
   }
-  if (result.size !== images.length)
-    throw Error("checksums: incomplete image checksum list");
+  if (result.size !== names.length)
+    throw Error("checksums: incomplete " + kind + " checksum list");
   return result;
 }
 
@@ -203,6 +205,11 @@ function check(dir: string, options: Options, failures: string[]): Result {
     throw Error("--integrated and --checksums require a Lineage run");
   if (options.integrated && !options.checksums)
     throw Error("--integrated requires --checksums");
+  const panelFile = options.panelChecksums;
+  const pinPanel = panelFile !== undefined;
+  if (pinPanel && !options.integrated && !options.stock)
+    throw Error("--panel-checksums requires --integrated or --stock");
+  const checkPanel = options.integrated || pinPanel;
   const kind = options.stock ? "stock" : "lineage";
   const need = (ok: boolean, message: string) => {
     if (!ok) failures.push(message);
@@ -288,8 +295,16 @@ function check(dir: string, options: Options, failures: string[]): Result {
   } else {
     need(!!api, "summary: invalid stock image target");
   }
-  if (options.integrated)
-    need(matches(summary.panel, /./), "summary: run did not use --panel");
+  if (checkPanel)
+    need(matches(summary.panel, /\S/), "summary: run did not use --panel");
+  const expectedApks = [
+    ...(options.stock ? ["JesusAssistant.apk"] : []),
+    "PanelTests.apk",
+    ...(summary.linked ? ["LinkedTests.apk"] : []),
+  ];
+  const panelHashes = pinPanel
+    ? receiptHashes(panelFile, expectedApks, "panel APK")
+    : undefined;
 
   const ids = new Set<string>();
   const fingerprints = new Set<unknown>();
@@ -350,10 +365,10 @@ function check(dir: string, options: Options, failures: string[]): Result {
           at(provisioning[0]) < at(home),
         "missing, repeated or misplaced provisioning",
       );
-      // Legacy runners did not record the post-reboot readback on either boot.
+      // Allow the original baseline to predate the post-reboot readback.
       if (cold === 1) provisionPersisted = persisted.length > 0;
       fail(
-        provisionPersisted
+        options.integrated || provisionPersisted
           ? persisted.length === 1 &&
               at(secondIdentity) < at(persisted[0]) &&
               at(persisted[0]) < at(after)
@@ -541,7 +556,7 @@ function check(dir: string, options: Options, failures: string[]): Result {
     );
     if (cold !== 2 || summary.power !== true)
       fail(!power.length, "unexpected power test");
-    if (cold === 2 && (summary.power === true || options.integrated)) {
+    if (cold === 2 && (summary.power === true || checkPanel)) {
       const role = events.filter((e) => roleSteps.includes(String(e.step)));
       if (
         role.length !== roleSteps.length ||
@@ -596,29 +611,61 @@ function check(dir: string, options: Options, failures: string[]): Result {
       }
     }
 
-    if (options.integrated) {
+    if (checkPanel) {
+      const installs = events.filter((e) => e.step === "installed APK");
+      const source = options.stock ? "stock sideload" : "system image";
       fail(
         !events.some(
           (e) =>
             (e.step === "installed APK" &&
-              !matches(e.name, /^(?!JesusAssistant\.apk$)[\w.-]+\.apk$/i)) ||
-            (e.step === "assistant location" && e.source !== "system image"),
+              (!matches(e.name, /^[\w.-]+\.apk$/) ||
+                (!options.stock &&
+                  matches(e.name, /^JesusAssistant\.apk$/i)))) ||
+            (e.step === "assistant location" && e.source !== source),
         ),
-        "assistant was sideloaded or an install is unidentified",
+        options.stock
+          ? "expected stock sideload and identified installs"
+          : "assistant was sideloaded or an install is unidentified",
       );
+      const panel = events.filter((e) => panelSteps.includes(String(e.step)));
+      if (cold === 1)
+        fail(
+          installs.length === 0 && panel.length === 1 && panel[0] === reboot,
+          "unexpected installation or panel step on first boot",
+        );
       if (cold === 2) {
-        const panel = events
-          .slice(at(stable) + 1, at(passed))
-          .filter((e) => panelSteps.includes(String(e.step)));
         const bad = panelSteps.findIndex((step, i) => panel[i]?.step !== step);
         if (bad >= 0 || panel.length !== panelSteps.length)
           throw Error(
             `${name}: missing, repeated or misplaced panel step near '${panelSteps[bad] ?? "local panel share"}'`,
           );
         fail(
-          panel[0].phase === "before" && panel[8].phase === "after",
+          panel[0].phase === "before" &&
+            panel[8].phase === "after" &&
+            at(after) < at(panel[8]),
           "assistant package was not checked before and after reboot",
         );
+        const tests = installs.filter((e) => e.name === "PanelTests.apk");
+        fail(
+          tests.length === 1 &&
+            matches(tests[0].sha256, /^[0-9a-f]{64}$/) &&
+            at(stable) < at(tests[0]) &&
+            at(tests[0]) < at(panel[0]),
+          "missing, repeated or misplaced PanelTests.apk installation",
+        );
+        if (panelHashes)
+          fail(
+            installs.length === expectedApks.length &&
+              installs.every(
+                (e, i) =>
+                  e.name === expectedApks[i] &&
+                  e.sha256 === panelHashes.get(expectedApks[i]) &&
+                  (e.name === "LinkedTests.apk"
+                    ? at(panel.at(-1)!) < at(e) && at(e) < at(linked[0])
+                    : at(stable) < at(e) && at(e) < at(panel[0])),
+              ),
+            "panel APK installation order or checksum mismatch",
+          );
         for (const [step, cases] of Object.entries(panelCases)) {
           const e = panel.find((v) => v.step === step)!;
           fail(
@@ -646,6 +693,7 @@ function check(dir: string, options: Options, failures: string[]): Result {
     kind,
     integrated: !!options.integrated,
     receipt: !!receipt,
+    ...(panelHashes && { panelReceipt: true as const }),
     snapshot: summary.snapshot === true,
     restored: summary.restoreSnapshot === true,
     linked: !!summary.linked,
@@ -654,7 +702,7 @@ function check(dir: string, options: Options, failures: string[]): Result {
     provisionPersisted,
     boots,
     notChecked: extras.filter(
-      (name) => summary[name] && !(name === "panel" && options.integrated),
+      (name) => summary[name] && !(name === "panel" && checkPanel),
     ),
   };
 }
@@ -669,6 +717,7 @@ function main() {
         stock: { type: "boolean", default: false },
         integrated: { type: "boolean", default: false },
         checksums: { type: "string" },
+        "panel-checksums": { type: "string" },
         "require-restore": { type: "boolean" },
         "require-power": { type: "boolean" },
         "require-provision": { type: "boolean" },
@@ -678,19 +727,22 @@ function main() {
       positionals.length !== 1 ||
       !positionals[0] ||
       values.checksums === "" ||
+      values["panel-checksums"] === "" ||
+      (values["panel-checksums"] && !values.stock && !values.integrated) ||
       (values.integrated && !values.checksums) ||
       (values.stock && (values.integrated || values.checksums))
     )
       throw Error();
     result = checkEvidence(positionals[0], {
       ...values,
+      panelChecksums: values["panel-checksums"],
       requireRestore: values["require-restore"],
       requirePower: values["require-power"],
       requireProvision: values["require-provision"],
     });
   } catch {
     console.error(
-      "Use acceptance.ts RUN_DIR [--require-restore] [--require-power] [--require-provision] [--stock | --checksums FILE [--integrated]]",
+      "Use acceptance.ts RUN_DIR [--require-restore] [--require-power] [--require-provision] [--stock | --checksums FILE [--integrated]] [--panel-checksums FILE]",
     );
     process.exitCode = 2;
     return;

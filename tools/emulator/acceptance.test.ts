@@ -22,8 +22,12 @@ const secret = "private-value";
 const lineagePrint =
   "test/lineage_sdk_phone_x86_64/emu64x:17/id/1:userdebug/test-keys";
 
-function fixture(mode: "stock" | "lineage" | "integrated"): Run {
+function fixture(
+  mode: "stock" | "lineage" | "integrated",
+  withPanel = mode === "integrated",
+): Run {
   const stock = mode === "stock";
+  const source = stock ? "stock sideload" : "system image";
   const fingerprint = stock ? "test/sdk/emu:17/id/1:user/keys" : lineagePrint;
   const browser = stock ? "org.chromium.webview_shell" : "org.lineageos.jelly";
   const launcher = "com.android.launcher3";
@@ -50,7 +54,7 @@ function fixture(mode: "stock" | "lineage" | "integrated"): Run {
         selinux: "Enforcing",
       });
     };
-    const panel = mode === "integrated" && n === 2;
+    const panel = withPanel && n === 2;
     add("launch", { argv: [secret, "-wipe-data", "-no-snapshot-load"] });
     boot("boot", n * 2);
     add("home", { pkg: launcher });
@@ -62,8 +66,13 @@ function fixture(mode: "stock" | "lineage" | "integrated"): Run {
     add("system_server stable", { pid: "600" });
     add("crash buffer checked");
     if (panel) {
+      if (stock)
+        add("installed APK", {
+          name: "JesusAssistant.apk",
+          sha256: "1".repeat(64),
+        });
       add("installed APK", { name: "PanelTests.apk", sha256: "0".repeat(64) });
-      add("assistant location", { phase: "before", source: "system image" });
+      add("assistant location", { phase: "before", source });
       add("assistant role active", { mode: "panel" });
       for (const [from, pkg] of [
         ["home", launcher],
@@ -82,7 +91,7 @@ function fixture(mode: "stock" | "lineage" | "integrated"): Run {
     add("after-reboot", { pkg: launcher });
     add("crash buffer checked");
     if (panel) {
-      add("assistant location", { phase: "after", source: "system image" });
+      add("assistant location", { phase: "after", source });
       addPanel(
         "after reboot",
         "reboot,drafts,history,no_replay,paired,omitted",
@@ -120,7 +129,7 @@ function fixture(mode: "stock" | "lineage" | "integrated"): Run {
       images: stock
         ? {}
         : Object.fromEntries(names.map((v, i) => [v, String(i).repeat(64)])),
-      ...(mode === "integrated" && { panel: "/nonexistent/" + secret }),
+      ...(withPanel && { panel: "/nonexistent/" + secret }),
       timeout: 180,
       boots: 2,
       snapshot: true,
@@ -306,6 +315,9 @@ test("check provisioning once before Home on each cold boot, with optional reboo
     (run) => (run.summary.provision = secret),
   );
   rejects("stock", "invalid provisioning", provision);
+  rejects("integrated", "provisioning persistence", (run) =>
+    provision(run, false),
+  );
 });
 
 test("check power in the temporary panel role and preserve absent or explicit settings", () => {
@@ -703,6 +715,143 @@ test("require the built-in assistant and all panel evidence", () => {
     );
 });
 
+const panelRow = "0".repeat(64) + "  PanelTests.apk";
+const assistantRow = "1".repeat(64) + "  JesusAssistant.apk";
+const linkedRow = "2".repeat(64) + "  LinkedTests.apk";
+const stockRows = [panelRow, assistantRow];
+
+function checkPanel(run: Run, rows?: string[], options?: Options) {
+  const dir = save(run);
+  const panelChecksums = join(dir, secret);
+  if (rows) writeFileSync(panelChecksums, rows.join("\n") + "\n");
+  return checkEvidence(dir, {
+    ...(run.summary.image.kind === "stock"
+      ? { stock: true }
+      : { integrated: true, checksums: join(dir, "receipt") }),
+    ...(rows && { panelChecksums }),
+    ...options,
+  });
+}
+
+function expectRejected(result: ReturnType<typeof checkEvidence>) {
+  expect(result.ok).toBeFalse();
+  expect(JSON.stringify(result)).not.toContain(secret);
+}
+
+function insertBefore(run: Run, cold: number, before: string, event: Event) {
+  const events = run.cold[cold - 1];
+  const target = pick(run, cold, before);
+  events.splice(events.indexOf(target), 0, {
+    ...event,
+    elapsedMs: target.elapsedMs,
+  });
+}
+
+test("verify panel APKs only in explicit integrated or stock panel runs", () => {
+  const integrated = fixture("integrated");
+  expect(checkPanel(integrated, [panelRow])).toMatchObject({
+    ok: true,
+    integrated: true,
+    receipt: true,
+    panelReceipt: true,
+    notChecked: [],
+  });
+  expectRejected(checkPanel(integrated, [panelRow], { integrated: false }));
+  expectRejected(checkPanel(integrated, [panelRow], { checksums: undefined }));
+  insertBefore(integrated, 2, "assistant location", {
+    ...pick(integrated, 2, "installed APK"),
+    name: "Other.apk",
+  });
+  expectRejected(checkPanel(integrated, [panelRow]));
+  const stock = fixture("stock", true);
+  expect(checkPanel(stock)).toMatchObject({ ok: true, notChecked: ["panel"] });
+  expect(checkPanel(stock, stockRows)).toMatchObject({
+    ok: true,
+    integrated: false,
+    panelReceipt: true,
+    notChecked: [],
+  });
+  delete stock.summary.panel;
+  expectRejected(checkPanel(stock, stockRows));
+});
+
+test("require exactly the trusted bare APK names and matching digests", () => {
+  const run = fixture("integrated");
+  for (const rows of [
+    [],
+    [secret],
+    [panelRow.replace("  ", " ")],
+    [panelRow.replace("Panel", "./Panel")],
+    [panelRow.replace("Panel", "/" + secret + "/Panel")],
+    [panelRow.replace(/^0/, "a")],
+    [panelRow, panelRow],
+    [panelRow, assistantRow],
+    [panelRow, linkedRow],
+    [panelRow, panelRow.replace("PanelTests", secret)],
+  ])
+    expectRejected(checkPanel(run, rows));
+  for (const row of stockRows)
+    expectRejected(checkPanel(fixture("stock", true), [row]));
+});
+
+test("require one valid integrated panel install and no stray panel steps", () => {
+  rejects("integrated", "PanelTests.apk", (run) =>
+    drop(run, 2, "installed APK"),
+  );
+  for (const sha256 of [undefined, "A".repeat(64), "0".repeat(63)])
+    rejects("integrated", "PanelTests.apk", (run) => {
+      pick(run, 2, "installed APK").sha256 = sha256;
+    });
+  const stray = ["installed APK", "assistant location", "local panel share"];
+  for (const cold of [1, 2])
+    for (const step of stray)
+      rejects("integrated", `cold-${cold}: `, (run) =>
+        insertBefore(run, cold, "system_server stable", pick(run, 2, step)),
+      );
+  for (const before of ["system_server stable", "assistant role active"])
+    rejects("integrated", "PanelTests.apk", (run) => {
+      const install = pick(run, 2, "installed APK");
+      drop(run, 2, "installed APK");
+      insertBefore(run, 2, before, install);
+    });
+  rejects("integrated", "before and after reboot", (run) => {
+    const location = pick(run, 2, "assistant location", 1);
+    drop(run, 2, "assistant location", 1);
+    insertBefore(run, 2, "after-reboot", location);
+  });
+});
+
+test("check stock sideload order, source and full panel evidence", () => {
+  const reject = (change: (run: Run) => void) => {
+    const run = fixture("stock", true);
+    change(run);
+    expectRejected(checkPanel(run, stockRows));
+  };
+  for (const nth of [0, 1]) {
+    reject((run) => drop(run, 2, "installed APK", nth));
+    reject((run) => {
+      pick(run, 2, "installed APK", nth).sha256 = "f".repeat(64);
+    });
+    reject((run) => {
+      pick(run, 2, "assistant location", nth).source = "system image";
+    });
+  }
+  reject((run) => drop(run, 2, "assist key"));
+  reject((run) => (pick(run, 2, "local panel share").passed = [secret]));
+  reject((run) => {
+    const assistant = pick(run, 2, "installed APK");
+    drop(run, 2, "installed APK");
+    insertBefore(run, 2, "assistant location", assistant);
+  });
+  for (const cold of [1, 2])
+    reject((run) =>
+      insertBefore(run, cold, "passed", {
+        ...pick(run, 2, "installed APK"),
+        name: secret + ".apk",
+      }),
+    );
+});
+
 test("compare recorded image hashes with an explicit receipt", () => {
   const run = fixture("lineage");
   const dir = save(run);
@@ -764,6 +913,15 @@ test("report compact results and exit codes", () => {
   expect(good.code).toBe(0);
   expect(JSON.parse(good.out).ok).toBe(true);
   expect(good.out).not.toContain(secret);
+  const panel = save(fixture("stock", true));
+  const args = [panel, "--stock", "--panel-checksums", join(panel, secret)];
+  const missing = cli(...args);
+  expect(missing.code).toBe(1);
+  expect(missing.out + missing.err).not.toContain(secret);
+  writeFileSync(join(panel, secret), stockRows.join("\n") + "\n");
+  const verified = cli(...args);
+  expect(verified.code).toBe(0);
+  expect(JSON.parse(verified.out).panelReceipt).toBeTrue();
   const run = powered();
   provision(run);
   expect(cli(save(run), "--require-power", "--require-provision").code).toBe(0);
@@ -778,6 +936,8 @@ test("report compact results and exit codes", () => {
     [dir, dir],
     [dir, "--" + secret],
     [dir, "--stock", "--integrated"],
+    [dir, "--stock", "--panel-checksums"],
+    [dir, "--panel-checksums", secret],
   ]) {
     const result = cli(...args);
     expect(result.code).toBe(2);
@@ -786,15 +946,10 @@ test("report compact results and exit codes", () => {
   }
 });
 
-test("require three linked processes, one launch and one delivery after retry", () => {
-  const run = fixture("stock");
-  run.summary.linked = "/fixture";
-  const check = () => checkEvidence(save(run), { stock: true });
-  expect(check().ok).toBeFalse();
-  const events = run.cold[1];
-  const linked = {
+function linkedRequests(elapsedMs: number) {
+  return {
     step: "Linked requests",
-    elapsedMs: pick(run, 2, "after-reboot").elapsedMs,
+    elapsedMs,
     host: "loopback fixture",
     localNetwork: "implicit",
     pids: [267, 300, 352],
@@ -822,6 +977,39 @@ test("require three linked processes, one launch and one delivery after retry", 
       "read",
     ],
   };
+}
+
+test("verify LinkedTests only between panel selection and linked requests", () => {
+  const run = fixture("integrated");
+  run.summary.linked = "/fixture";
+  const selection = pick(run, 2, "local panel selection");
+  run.cold[1].splice(-2, 0, linkedRequests(selection.elapsedMs));
+  const install = {
+    step: "installed APK",
+    name: "LinkedTests.apk",
+    sha256: "2".repeat(64),
+    elapsedMs: selection.elapsedMs,
+  };
+  const rows = [linkedRow, panelRow];
+  expectRejected(checkPanel(run, rows));
+  for (const before of ["local panel selection", "passed"]) {
+    insertBefore(run, 2, before, install);
+    expectRejected(checkPanel(run, rows));
+    drop(run, 2, "installed APK", 1);
+  }
+  insertBefore(run, 2, "Linked requests", install);
+  expect(checkPanel(run, rows)).toMatchObject({ ok: true, linked: true });
+  expectRejected(checkPanel(run, [panelRow]));
+  expectRejected(checkPanel(run, [linkedRow.replace(/^2/, "a"), panelRow]));
+});
+
+test("require three linked processes, one launch and one delivery after retry", () => {
+  const run = fixture("stock");
+  run.summary.linked = "/fixture";
+  const check = () => checkEvidence(save(run), { stock: true });
+  expect(check().ok).toBeFalse();
+  const events = run.cold[1];
+  const linked = linkedRequests(pick(run, 2, "after-reboot").elapsedMs);
   events.splice(-2, 0, linked);
   expect(check()).toMatchObject({ ok: true, linked: true, notChecked: [] });
   for (const data of [
