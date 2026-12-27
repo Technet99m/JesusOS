@@ -91,6 +91,19 @@ public final class AssistActivity extends Activity {
         history = findViewById(R.id.history);
         scroll = findViewById(R.id.scroll);
         linked = new LinkedPanel(this, book, this::interactive);
+        if (LinkedOutbox.available(this)) {
+            View images = findViewById(R.id.visual_open);
+            images.setVisibility(View.VISIBLE);
+            images.setOnClickListener(
+                    view -> {
+                        if (interactive()
+                                && hasWindowFocus()
+                                && !linked.confirming()
+                                && book.state() != State.CONFIRM) {
+                            startActivity(new Intent(this, VisualActivity.class));
+                        }
+                    });
+        }
         findViewById(R.id.close).setOnClickListener(view -> finish());
         findViewById(R.id.new_thread).setOnClickListener(view -> createThread());
         threads.setOnClickListener(view -> chooseThread());

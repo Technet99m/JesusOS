@@ -48,6 +48,31 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <!-- Shows the assistant gesture screenshot. Needs history so a picker can return. -->
+        <activity
+            android:name=".VisualActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+        <!-- Disabled so the assistant role still opens AssistActivity. Enabled for tests. -->
+        <service
+            android:name=".JesusVoiceService"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/voice_interaction" />
+        </service>
+        <service
+            android:name=".JesusVoiceSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
         <!-- For adb shell on the userdebug emulator. LinkedProvider also checks the caller's UID. -->
         <provider
             android:name=".LinkedProvider"

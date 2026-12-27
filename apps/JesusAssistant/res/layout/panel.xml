@@ -26,6 +26,13 @@
             android:textColor="@color/ink"
             android:textSize="19sp" />
 
+        <Button
+            android:id="@+id/visual_open"
+            style="@style/Action"
+            android:filterTouchesWhenObscured="true"
+            android:text="@string/visual_open"
+            android:visibility="gone" />
+
         <ImageButton
             android:id="@+id/close"
             android:layout_width="48dp"
@@ -155,6 +162,14 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
+                <TextView
+                    android:id="@+id/linked_scope"
+                    style="@style/Note"
+                    android:autoLink="none"
+                    android:paddingHorizontal="4dp"
+                    android:saveEnabled="false"
+                    android:visibility="gone" />
+
                 <!-- Review buttons stay on the right and Confirm on the left, as below. -->
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -203,6 +218,14 @@
                         android:textIsSelectable="false"
                         android:textSize="15sp" />
 
+                    <TextView
+                        android:id="@+id/linked_disclosure"
+                        style="@style/Note"
+                        android:autoLink="none"
+                        android:paddingHorizontal="4dp"
+                        android:saveEnabled="false"
+                        android:textColor="@color/ink" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -225,6 +248,20 @@
                             android:text="@string/linked_cancel" />
                     </LinearLayout>
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/linked_earlier"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:autoLink="none"
+                    android:background="@drawable/field"
+                    android:lineSpacingExtra="3dp"
+                    android:padding="12dp"
+                    android:saveEnabled="false"
+                    android:textColor="@color/secondary"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/linked_status"
@@ -252,6 +289,14 @@
 
                 <TextView
                     android:id="@+id/linked_thread"
+                    style="@style/Note"
+                    android:autoLink="none"
+                    android:paddingHorizontal="4dp"
+                    android:saveEnabled="false"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/linked_followup_scope"
                     style="@style/Note"
                     android:autoLink="none"
                     android:paddingHorizontal="4dp"

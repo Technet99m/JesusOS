@@ -217,6 +217,7 @@ final class LinkedPanel {
                 && book.context() != null
                 && book.state() != State.CONFIRM
                 && (request == null
+                        // An unconfirmed request may have run, so this thread can't send another.
                         || (request.optString("status").equals(LinkedOutbox.FAILED)
                                 && !request.optString("quote").isEmpty()));
     }
@@ -237,12 +238,14 @@ final class LinkedPanel {
         if (pending != null) return;
         refresh();
         String instruction = (followUp ? followup : draft).getText().toString().trim();
-        if (instruction.isEmpty() || !(followUp ? canFollowUp() : canStart())) return;
+        if (!(followUp ? canFollowUp() : canStart())) return;
+        String quote = followUp ? "" : book.context().excerpt;
+        if (!LinkedOutbox.inScope(quote, instruction, followUp)) return;
         error = 0;
         pending =
                 new Consent(
                         book.currentId(),
-                        followUp ? "" : book.context().excerpt,
+                        quote,
                         instruction,
                         followUp ? request().optString("threadId") : "");
         section.postDelayed(expire, CONSENT_MS);
@@ -277,6 +280,8 @@ final class LinkedPanel {
                             .put("excerpt", book.context().excerpt)
                             .put("requestId", requestId.toString());
             if (request() != null) next.put("latest", request());
+            // The outbox drops this reply once it holds the follow-up.
+            if (!consent.threadId.isEmpty()) next.put("earlier", request().optString("reply"));
             if (storage.edit().putString(key, next.toString()).commit()
                     && LinkedOutbox.submit(
                             activity,
@@ -303,14 +308,41 @@ final class LinkedPanel {
         visible(R.id.local_actions, !confirming);
         visible(R.id.linked_consent, confirming);
         text(R.id.linked_request, confirming ? describe(pending) : "");
+        text(
+                R.id.linked_disclosure,
+                confirming
+                        ? activity.getString(
+                                pending.threadId.isEmpty()
+                                        ? R.string.linked_disclosure_new
+                                        : R.string.linked_disclosure_followup)
+                        : "");
 
         boolean start = linked && !confirming && canStart();
         visible(R.id.linked_review, start);
-        enable(R.id.linked_review, start && !book.draft().trim().isEmpty());
+        String quote = start ? book.context().excerpt : "";
+        enable(
+                R.id.linked_review,
+                start && LinkedOutbox.inScope(quote, book.draft().trim(), false));
+        String scope = "";
+        if (start) {
+            scope =
+                    LinkedOutbox.LAB_QUOTE.equals(quote)
+                            ? activity.getString(
+                                    R.string.linked_scope, LinkedOutbox.LAB_INSTRUCTION)
+                            : activity.getString(
+                                    R.string.linked_scope_quote, LinkedOutbox.LAB_QUOTE);
+        }
+        optional(R.id.linked_scope, scope);
 
         JSONObject request = linked && !confirming ? request() : null;
         String status = request == null ? "" : status(request);
         if (linked && !confirming && error != 0) status = activity.getString(error);
+        // Until the outbox holds the follow-up, the first reply is still the latest one.
+        String earlier =
+                request != null && sent(record, request) ? record.optString("earlier") : "";
+        optional(
+                R.id.linked_earlier,
+                earlier.isEmpty() ? "" : activity.getString(R.string.linked_earlier, earlier));
         optional(R.id.linked_status, status);
         String reply = request == null ? "" : request.optString("reply");
         optional(
@@ -328,8 +360,13 @@ final class LinkedPanel {
         boolean follow = request != null && canFollowUp();
         String text = follow ? record.optString("draft") : "";
         visible(followup, follow);
+        optional(
+                R.id.linked_followup_scope,
+                follow
+                        ? activity.getString(R.string.linked_scope, LinkedOutbox.LAB_FOLLOW_UP)
+                        : "");
         visible(R.id.linked_followup_review, follow);
-        enable(R.id.linked_followup_review, !text.trim().isEmpty());
+        enable(R.id.linked_followup_review, LinkedOutbox.inScope("", text.trim(), true));
         if (!text.contentEquals(followup.getText())) {
             rendering = true;
             followup.setText(text);
@@ -368,6 +405,9 @@ final class LinkedPanel {
                 break;
             case LinkedOutbox.FAILED:
                 label = R.string.linked_failed;
+                break;
+            case LinkedOutbox.UNCONFIRMED:
+                label = R.string.linked_unconfirmed;
                 break;
             default:
                 label = R.string.linked_unknown;

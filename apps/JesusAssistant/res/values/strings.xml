@@ -38,9 +38,13 @@
     <string name="share_discard">Discard</string>
     <string name="share_rejected">Select some text first, up to 16,384 characters of plain text.</string>
     <string name="linked_review">Review on render-farm</string>
+    <string name="linked_scope">This lab only sends its test text to render-farm. To continue, type exactly:\n%1$s</string>
+    <string name="linked_scope_quote">This lab only sends the quote “%1$s” to render-farm. This draft stays on this phone.</string>
     <string name="linked_consent_title">Send this to render-farm?</string>
     <string name="linked_consent_new">To: T3 Code / render-farm / JesusOS Lab\nNew thread\n\nQuote:\n%1$s\n\nInstruction:\n%2$s</string>
     <string name="linked_consent_followup">To: T3 Code / render-farm / JesusOS Lab\nSame thread: %1$s\n\nInstruction:\n%2$s</string>
+    <string name="linked_disclosure_new">The agent on render-farm runs with full access. It can run commands and change files there without asking you again.\n\nThe host adds a prompt before your text. It asks for plain text only, no tools, and a one-sentence question that includes the selected word. The prompt doesn’t limit the agent’s access.</string>
+    <string name="linked_disclosure_followup">The agent on render-farm runs with full access. It can run commands and change files there without asking you again.\n\nThe host adds a prompt before your text. It asks for plain text only, no tools, and a one-sentence reply. The prompt doesn’t limit the agent’s access.</string>
     <string name="linked_confirm">Confirm</string>
     <string name="linked_cancel">Cancel</string>
     <string name="linked_status">render-farm: %1$s\nInstruction: %2$s</string>
@@ -49,10 +53,13 @@
     <string name="linked_running">Running</string>
     <string name="linked_completed">Completed</string>
     <string name="linked_failed">Failed</string>
+    <string name="linked_unconfirmed">Not confirmed. This request may have run and won’t be sent again. Check T3 Code.</string>
     <string name="linked_unknown">Unknown status</string>
     <string name="linked_not_queued">Not sent. Another request may still be running. Review it to try again.</string>
+    <string name="linked_earlier">Earlier reply:\n%1$s</string>
     <string name="linked_reply">Reply:\n%1$s</string>
     <string name="linked_thread">Thread: %1$s\n%2$s</string>
     <string name="linked_followup_hint">Write one follow-up for this thread</string>
     <string name="linked_followup_review">Review follow-up</string>
+    <string name="visual_open">Image lab</string>
 </resources>

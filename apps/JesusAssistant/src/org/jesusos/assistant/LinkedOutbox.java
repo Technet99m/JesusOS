@@ -22,6 +22,13 @@ final class LinkedOutbox {
     static final int MAX_QUOTE = 4_096;
     static final int MAX_INSTRUCTION = 4_096;
     static final int MAX_REPLY = 16_384;
+
+    // The host's runtime has full access, so only this synthetic text may be sent. Keep it the same
+    // as approvedRequest() in tools/emulator/live-t3.ts.
+    static final String LAB_QUOTE = "Riverstone";
+    static final String LAB_INSTRUCTION = "follow up on this comment";
+    static final String LAB_FOLLOW_UP = "What was the selected word?";
+
     // Has to fit in one shell argument, which Linux limits to 128 KiB.
     private static final int MAX_UPDATE = 98_304;
 
@@ -30,6 +37,8 @@ final class LinkedOutbox {
     static final String RUNNING = "running";
     static final String COMPLETED = "completed";
     static final String FAILED = "failed";
+    // The host can't tell whether T3 Code ran the request, so it must not be sent again.
+    static final String UNCONFIRMED = "unconfirmed";
 
     private static final Pattern THREAD = Pattern.compile("[\\x21-\\x7e]{1,256}");
     private static final Pattern LINK = Pattern.compile("t3-thread://[\\x21-\\x7e]{1,2048}");
@@ -54,6 +63,13 @@ final class LinkedOutbox {
         return available(context) ? read(preferences(context)) : null;
     }
 
+    /** Whether this is exactly one of the two requests the lab may send. */
+    static boolean inScope(String quote, String instruction, boolean followUp) {
+        return followUp
+                ? quote.isEmpty() && LAB_FOLLOW_UP.equals(instruction)
+                : LAB_QUOTE.equals(quote) && LAB_INSTRUCTION.equals(instruction);
+    }
+
     /**
      * Queues text the user just approved. An empty threadId starts a thread. Otherwise it must name
      * the thread that just completed, which accepts one follow-up without a quote.
@@ -64,13 +80,15 @@ final class LinkedOutbox {
                 || threadId == null
                 || !validText(quote, MAX_QUOTE)
                 || !validText(instruction, MAX_INSTRUCTION)
-                || instruction.trim().isEmpty()) {
+                || !inScope(quote, instruction, !threadId.isEmpty())) {
             return false;
         }
         SharedPreferences preferences = preferences(context);
         JSONObject current = read(preferences);
         String state = current == null ? "" : current.optString("status");
-        if (current != null && !COMPLETED.equals(state) && !FAILED.equals(state)) return false;
+        if (current != null && !COMPLETED.equals(state) && !FAILED.equals(state)) {
+            return false;
+        }
 
         boolean followUp = !threadId.isEmpty();
         if (followUp
@@ -147,8 +165,12 @@ final class LinkedOutbox {
                     || !validText(reply, MAX_REPLY)) {
                 return false;
             }
-            // Only a request that failed before its thread was created has no thread.
-            if (threadId.isEmpty() && (!FAILED.equals(status) || !link.isEmpty())) return false;
+            // Without a thread, the request failed before one was created or its launch is unknown.
+            if (threadId.isEmpty()
+                    && (!(FAILED.equals(status) || UNCONFIRMED.equals(status))
+                            || !link.isEmpty())) {
+                return false;
+            }
             String knownThread = current.getString("threadId");
             if (!knownThread.isEmpty() && !knownThread.equals(threadId)) return false;
             String knownLink = current.getString("link");
@@ -156,6 +178,7 @@ final class LinkedOutbox {
                 if (!link.isEmpty() && !link.equals(knownLink)) return false;
                 link = knownLink;
             }
+            if (COMPLETED.equals(status) && !names(link, threadId)) return false;
             current.put("threadId", threadId)
                     .put("link", link)
                     .put("status", status)
@@ -167,8 +190,14 @@ final class LinkedOutbox {
     }
 
     private static boolean allowed(String from, String to) {
-        if (CLAIMED.equals(from)) return RUNNING.equals(to) || FAILED.equals(to);
-        return RUNNING.equals(from) && (COMPLETED.equals(to) || FAILED.equals(to));
+        boolean ended = FAILED.equals(to) || UNCONFIRMED.equals(to);
+        if (CLAIMED.equals(from)) return ended || RUNNING.equals(to);
+        return RUNNING.equals(from) && (ended || COMPLETED.equals(to));
+    }
+
+    /** Whether the link opens this thread. The host checks which environment it is in. */
+    private static boolean names(String link, String threadId) {
+        return link.matches("t3-thread://v2/[A-Za-z0-9_-]+/" + Pattern.quote(threadId));
     }
 
     private static JSONObject decode(String data) throws JSONException, CharacterCodingException {

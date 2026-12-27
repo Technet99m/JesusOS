@@ -20,6 +20,14 @@ esac
 sdk=${ANDROID_HOME:?Set ANDROID_HOME to an Android SDK with platform 35 and build-tools 35.0.0}
 tools="$sdk/build-tools/35.0.0"
 platform="$sdk/platforms/android-35/android.jar"
+if [[ "$app" == "$root/apps/JesusAssistant" ]]; then
+    # The built-in assistant declares Android 17 screen context capabilities.
+    platform=${JESUSOS_ANDROID_JAR:-"$sdk/platforms/android-37/android.jar"}
+    if [[ ! -f "$platform" ]]; then
+        echo "Install platform 37 or set JESUSOS_ANDROID_JAR to the Android 17 public android.jar" >&2
+        exit 1
+    fi
+fi
 mkdir -p "$out"
 work=$(mktemp -d "$out/$(basename "$app").XXXXXXXX")
 echo "Intermediate files: $work" >&2

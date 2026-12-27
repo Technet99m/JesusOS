@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="visual_title">Ask about an image</string>
+    <string name="visual_title_review">Send this to render-farm?</string>
+    <string name="visual_title_result">Image request</string>
+    <string name="visual_close">Close</string>
+    <string name="visual_empty">No image attached.\n\nPick a photo to preview it on this phone. Only the lab’s color test image can be sent.</string>
+    <string name="visual_opening">Opening image…</string>
+    <string name="visual_image_lab">Color test image to send, enlarged</string>
+    <string name="visual_image_local">Photo preview, only on this phone</string>
+    <string name="visual_caption_exact">This is the whole image that would be sent: 150 × 60 pixels, shown enlarged. The rest of the original is left out.</string>
+    <string name="visual_caption_local">This photo stays on this phone. It doesn’t contain the lab’s color test image, so it can’t be sent.</string>
+    <string name="visual_caption_sent">The image you approved.</string>
+    <string name="visual_remove">Remove image</string>
+    <string name="visual_source">Include source: %1$s</string>
+    <string name="visual_source_browser">Browser (org.lineageos.jelly)</string>
+    <string name="visual_source_picker">System photo picker</string>
+    <string name="visual_instruction_label">Instruction</string>
+    <string name="visual_instruction">Name the colors from left to right.</string>
+    <string name="visual_destination_label">To</string>
+    <string name="visual_destination">T3 Code / render-farm / JesusOS Lab</string>
+    <string name="visual_disclosure_access">The agent on render-farm runs with full access. It can run commands and change files there without asking you again.</string>
+    <string name="visual_disclosure_file">The image is saved to a private temporary file on render-farm, where the agent views it. The file is deleted after use.</string>
+    <string name="visual_disclosure_history">The AI provider and the thread history may keep the image after that.</string>
+    <string name="visual_pick">Pick photo</string>
+    <string name="visual_pick_other">Pick a different photo</string>
+    <string name="visual_text_only">Continue with text only</string>
+    <string name="visual_review">Review</string>
+    <string name="visual_confirm">Confirm</string>
+    <string name="visual_cancel">Cancel</string>
+    <string name="visual_queued">Queued</string>
+    <string name="visual_claimed">Received by render-farm</string>
+    <string name="visual_completed">Completed</string>
+    <string name="visual_unconfirmed">Not confirmed. This request may have run and won’t be sent again. Check T3 Code.</string>
+    <string name="visual_unknown">Unknown status</string>
+    <string name="visual_waiting">Closing this screen doesn’t cancel the request.</string>
+    <string name="visual_reply_label">Reply</string>
+    <string name="visual_link_label">Thread</string>
+    <string name="visual_removed">Image and source removed.</string>
+    <string name="visual_expired">The review expired. Nothing was sent.</string>
+    <string name="visual_interrupted">The review was interrupted. Nothing was sent. Review again to continue.</string>
+    <string name="visual_source_changed">The source choice changed. Review again to continue.</string>
+    <string name="visual_not_queued">Not sent. The assistant takes one image request until it restarts, and it may already have one. Close this screen and open it again without a screenshot to see it.</string>
+    <string name="visual_capture_rejected">The screenshot didn’t contain the lab’s color test image, so it was discarded.</string>
+    <string name="visual_photo_failed">Couldn’t open that photo. Try a different one.</string>
+    <string name="visual_no_picker">This phone doesn’t have a photo picker.</string>
+</resources>
