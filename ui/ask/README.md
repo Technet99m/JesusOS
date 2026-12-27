@@ -27,8 +27,10 @@ Add `--reverse` to take them out. All four modules are already in the product im
 After Meta+Space, Android may still have the previous editor focused while it collects
 screen context. For the unlocked owner on the default display, with the built-in assistant
 selected and overlay access allowed, the patch gives that keyboard's first typing event up
-to 500 ms to reach the prompt. InputDispatcher keeps the original pending event. It checks
-focus again at most every 10 ms. Waiting on a key can delay touch and other input too.
+to 500 ms to reach the prompt. When no window has focus during the transition, the total
+budget extends to one second to let a cold prompt draw. InputDispatcher keeps the
+original pending event and retries at 10 ms intervals or less. Waiting on a key
+can delay touch and other input too.
 
 Only an overlay titled `Agents reply` from the installed assistant UID qualifies. Keep this
 title in sync with `LiveReply`. If focus is slow, early characters can be lost. The policy

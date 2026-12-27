@@ -1,9 +1,9 @@
 diff --git a/services/core/java/com/android/server/input/AssistantKeyHandoff.java b/services/core/java/com/android/server/input/AssistantKeyHandoff.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..13de6f35767f2634cfc9eebdcbd19bf4984d293c
+index 0000000000000000000000000000000000000000..5643fc150de1aebd12b33a4daedba9dd18e200ef
 --- /dev/null
 +++ b/services/core/java/com/android/server/input/AssistantKeyHandoff.java
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,60 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -17,6 +17,8 @@ index 0000000000000000000000000000000000000000..13de6f35767f2634cfc9eebdcbd19bf4
 +final class AssistantKeyHandoff {
 +    // Delaying one key stalls the whole queue, including touch. Share one budget across all keys.
 +    static final long WAIT_MS = 500;
++    // During a cold launch the editor can already have lost focus while the prompt draws.
++    static final long DRAW_MS = 1000;
 +    // Cover slow assist data and field checks without blocking touch or navigation.
 +    static final long GUARD_MS = 5500;
 +    private static final long RETRY_MS = 10;
@@ -52,11 +54,11 @@ index 0000000000000000000000000000000000000000..13de6f35767f2634cfc9eebdcbd19bf4
 +    }
 +
 +    /** Zero resumes normal key policy. Negative consumes. Positive retries in ms. */
-+    long intercept(long now, boolean prompt, boolean submit) {
++    long intercept(long now, boolean noFocus, boolean prompt, boolean submit) {
 +        if (!mCancelled && prompt) return submit && mLostText ? DROP : 0;
 +        if (submit) return DROP;
 +        // Focus can transiently pass through another window as system dialogs close.
-+        long remaining = mStarted + WAIT_MS - now;
++        long remaining = mStarted + (noFocus ? DRAW_MS : WAIT_MS) - now;
 +        if (!mCancelled && remaining > 0) return Math.min(remaining, RETRY_MS);
 +        mLostText = true;
 +        return DROP;
@@ -93,7 +95,7 @@ index fae546b85a8a40253091fbc4d00062c887f93b20..e993b7dceceeca504c1e527cd8545b01
          public void handleKeyGestureInKeyGestureController(@NonNull KeyGestureEvent event) {
              mKeyGestureController.handleKeyGesture(event.getDeviceId(), event.getKeycodes(),
 diff --git a/services/core/java/com/android/server/input/KeyGestureController.java b/services/core/java/com/android/server/input/KeyGestureController.java
-index e195f1c2f6c0bd256cf0e199925b2213cd29d3f5..a32a85b042fcd0391a9154ebfc2b82414a1c48e4 100644
+index e195f1c2f6c0bd256cf0e199925b2213cd29d3f5..5b269dbd0da97d79821427f4b0ad9a0cb674e5a1 100644
 --- a/services/core/java/com/android/server/input/KeyGestureController.java
 +++ b/services/core/java/com/android/server/input/KeyGestureController.java
 @@ -644,6 +644,10 @@ final class KeyGestureController {
@@ -169,7 +171,7 @@ index e195f1c2f6c0bd256cf0e199925b2213cd29d3f5..a32a85b042fcd0391a9154ebfc2b8241
 +            }
 +            return KEY_INTERCEPT_RESULT_NOT_CONSUMED;
 +        }
-+        long result = keys.intercept(now, prompt, submit);
++        long result = keys.intercept(now, focus == null, prompt, submit);
 +        // If we lost a prefix, block submission by Enter until the guard expires.
 +        if (result == KEY_INTERCEPT_RESULT_NOT_CONSUMED && !keys.lostText()) {
 +            mAssistantKeys = null;
