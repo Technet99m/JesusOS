@@ -262,14 +262,21 @@ func TestPrepare(t *testing.T) {
 		t.Fatal(err)
 	}
 	settings := filepath.Join(d.base, "userdata/settings.json")
-	if b, _ := os.ReadFile(settings); string(b) != `{"enableProviderUpdateChecks":false}` {
+	if b, _ := os.ReadFile(settings); string(b) != `{"defaultRuntimeMode":"approval-required","enableProviderUpdateChecks":false}` {
 		t.Fatalf("%s", b)
 	}
-	os.WriteFile(settings, []byte("{}"), 0o600)
+	os.WriteFile(settings, []byte(`{"custom":{"enabled":true}}`), 0o600)
 	if err := d.prepare(home); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(settings); string(b) != "{}" {
+	if b, _ := os.ReadFile(settings); string(b) != `{"custom":{"enabled":true},"defaultRuntimeMode":"approval-required"}` {
+		t.Fatal("settings migration")
+	}
+	os.WriteFile(settings, []byte(`{"defaultRuntimeMode":"full-access"}`), 0o600)
+	if err := d.prepare(home); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(settings); string(b) != `{"defaultRuntimeMode":"full-access"}` {
 		t.Fatal("overwrote settings")
 	}
 	os.Chmod(d.work, 0o750)

@@ -137,17 +137,46 @@ func (d *daemon) prepare(home string) error {
 	// Keep existing settings, which may have been changed in T3. The rename means that
 	// a crash cannot leave a half-written file behind.
 	settings := filepath.Join(state, "settings.json")
-	if _, err := os.Lstat(settings); err == nil {
-		return nil
+	// The upstream default is full access. Seed an approval requirement once, including
+	// on images with the old minimal settings. An explicit user choice always wins.
+	values := map[string]json.RawMessage{"enableProviderUpdateChecks": json.RawMessage("false")}
+	if st, err := os.Lstat(settings); err == nil {
+		if !st.Mode().IsRegular() || st.Size() > 16<<20 {
+			return stage("settings refused")
+		}
+		data, err := os.ReadFile(settings)
+		values = nil
+		if err != nil || json.Unmarshal(data, &values) != nil || values == nil {
+			return stage("settings refused")
+		}
+		if _, set := values["defaultRuntimeMode"]; set {
+			return nil
+		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return stage("settings refused")
 	}
-	fresh := settings + ".jesusd"
-	if os.WriteFile(fresh, []byte(`{"enableProviderUpdateChecks":false}`), 0o600) != nil ||
-		os.Rename(fresh, settings) != nil {
+	values["defaultRuntimeMode"] = json.RawMessage(`"approval-required"`)
+	data, err := json.Marshal(values)
+	if err != nil || publish(settings, data) != nil {
 		return stage("settings refused")
 	}
 	return nil
+}
+
+// publish makes the completed file visible atomically within its private directory.
+func publish(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".jesusd-*")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if closed := f.Close(); err == nil {
+		err = closed
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }
 
 // private reports whether path is a real directory that only this UID can use.

@@ -15,6 +15,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -22,6 +23,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -58,18 +60,50 @@ type web struct {
 	issued  time.Time
 }
 
-func (d *daemon) startWeb() (*web, error) {
-	// Cookies ignore ports. A random loopback address keeps this one away from whatever
-	// listens on 127.0.0.1, such as a page that a thread links to.
-	var r [3]byte
+// IndexedDB and drafts belong to a web origin. Keep the origin across restarts,
+// but never persist the TLS key, pin or cookie. Don't move to another origin if
+// the address is occupied. Cookies ignore ports, so avoid the common 127.0.0.1.
+func (d *daemon) listenWeb() (net.Listener, error) {
+	file := filepath.Join(d.base, "web-address")
+	if st, err := os.Lstat(file); err == nil {
+		if !st.Mode().IsRegular() || st.Mode().Perm() != 0600 || st.Size() > 64 {
+			return nil, errLogin
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		addr, err := netip.ParseAddrPort(string(data))
+		if err != nil || !addr.Addr().Is4() || !addr.Addr().IsLoopback() || addr.Addr().As4()[1] == 0 || addr.Port() < 10000 || addr.Port() >= 30000 {
+			return nil, errLogin
+		}
+		return net.Listen("tcp4", addr.String())
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	var r [5]byte
 	rand.Read(r[:])
 	ip := net.IPv4(127, 1+r[0]%254, r[1], 1+r[2]%254)
-	cert, print, err := webCertificate(ip)
+	port := 10000 + (int(r[3])*256+int(r[4]))%20000
+	l, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: ip, Port: port})
 	if err != nil {
 		return nil, err
 	}
-	l, err := net.Listen("tcp4", net.JoinHostPort(ip.String(), "0"))
+	if err := publish(file, []byte(l.Addr().String())); err != nil {
+		l.Close()
+		return nil, err
+	}
+	return l, nil
+}
+
+func (d *daemon) startWeb() (*web, error) {
+	l, err := d.listenWeb()
 	if err != nil {
+		return nil, err
+	}
+	cert, print, err := webCertificate(l.Addr().(*net.TCPAddr).IP)
+	if err != nil {
+		l.Close()
 		return nil, err
 	}
 	w := &web{d: d, origin: "https://" + l.Addr().String(), cookie: secret(), certificate: print}

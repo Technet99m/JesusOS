@@ -38,7 +38,7 @@ public final class T3Activity extends Activity {
     private FrameLayout content;
     private TextView status;
     private WebView browser;
-    private String origin;
+    private String origin, certificate;
     private boolean connecting;
     private boolean refresh;
     private int generation;
@@ -98,9 +98,6 @@ public final class T3Activity extends Activity {
         worker.execute(
                 () -> {
                     try {
-                        // Make the same Projects workspace available to the CLI and the web client.
-                        if (origin == null)
-                            T3Runtime.call(getApplicationContext(), "list", null, null);
                         JSONObject reply =
                                 T3Runtime.call(getApplicationContext(), "web", null, null);
                         String address = reply.getString("url");
@@ -117,8 +114,10 @@ public final class T3Activity extends Activity {
                                 () -> {
                                     if (attempt != generation) return;
                                     connecting = false;
-                                    if (!reload && browser != null && address.equals(origin))
-                                        return;
+                                    if (!reload
+                                            && browser != null
+                                            && address.equals(origin)
+                                            && pin.equals(certificate)) return;
                                     open(address, pin, cookie);
                                 });
                     } catch (Exception ex) {
@@ -128,7 +127,11 @@ public final class T3Activity extends Activity {
                                         : R.string.t3_error_connect;
                         runOnUiThread(
                                 () -> {
-                                    if (attempt == generation) fail(message);
+                                    if (attempt != generation) return;
+                                    // A busy service can miss a background health check while
+                                    // the current page is still streaming a reply.
+                                    connecting = false;
+                                    if (reload || browser == null) fail(message);
                                 });
                     }
                 });
@@ -139,6 +142,7 @@ public final class T3Activity extends Activity {
         WebView page = new WebView(this);
         browser = page;
         origin = address;
+        certificate = pin;
         page.setSaveEnabled(false);
         page.setSaveFromParentEnabled(false);
         WebSettings settings = page.getSettings();

@@ -50,7 +50,7 @@ func TestImpostorGetsNoCredential(t *testing.T) {
 		rest, _ := io.ReadAll(c)
 		seen <- fmt.Sprint(req.URL.Path, req.Header, string(rest))
 	}()
-	d := &daemon{port: l.Addr().(*net.TCPAddr).Port, secret: secret()}
+	d := &daemon{base: scratch(t), port: l.Addr().(*net.TCPAddr).Port, secret: secret()}
 	w, err := d.startWeb()
 	if err != nil {
 		t.Fatal(err)
@@ -215,5 +215,43 @@ func TestRealWeb(t *testing.T) {
 	}
 	if list, err := d.auth(context.Background(), "list", "--json"); err != nil || strings.Contains(string(list), session) {
 		t.Error("the session outlived the gateway")
+	}
+}
+
+func TestWebOriginPersistsButCredentialsRotate(t *testing.T) {
+	d := &daemon{base: scratch(t)}
+	first, err := d.startWeb()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Wait for ServeTLS to register its listener before testing shutdown.
+	response, err := pinned(first.certificate).Get(first.origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if other, err := d.startWeb(); err == nil {
+		other.server.Close()
+		t.Fatal("changed a busy origin")
+	}
+	if err := first.server.Close(); err != nil {
+		t.Fatal(err)
+	}
+	next, err := d.startWeb()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.server.Close()
+	if first.origin != next.origin || first.certificate == next.certificate || first.cookie == next.cookie {
+		t.Fatal("unexpected restart state")
+	}
+	for _, address := range []string{"0.0.0.0:10001", "127.0.0.1:20000", "127.1.2.3:80", "[::1]:12222", "example.org:10200"} {
+		if err := publish(d.base+"/web-address", []byte(address)); err != nil {
+			t.Fatal(err)
+		}
+		if l, err := d.listenWeb(); err == nil {
+			l.Close()
+			t.Error("accepted unsafe address")
+		}
 	}
 }

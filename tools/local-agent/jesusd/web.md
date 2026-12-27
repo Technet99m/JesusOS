@@ -28,9 +28,11 @@ Any app can connect to loopback ports, or take one that became free. So jesusd p
 gateway before T3 and holds its port until it exits.
 
 - The gateway answers 403 without its cookie, with a foreign `Origin` or for another host.
-  Cookie, key, port and address are new for every start and exist only in memory.
+  The cookie, key and certificate rotate on every start. The private file
+  `t3/web-address` keeps the loopback origin stable for WebView storage. A
+  conflicting listener blocks the gateway until the next clean service start.
 - The pinned certificate stops an app that takes the port after jesusd died.
-- The random address in 127.0.0.0/8 keeps the cookie away from servers on 127.0.0.1.
+- The installation-specific random address in 127.0.0.0/8 keeps the cookie away from servers on 127.0.0.1.
 - T3's session comes from `t3 auth session issue` with T3's default scopes. jesusd adds it to
   each request, and only on connections where T3 has proved that it holds the readiness
   secret. It reaches neither the WebView nor a command line. It lasts 48 hours and jesusd

@@ -5,7 +5,9 @@ userdebug phone. Keep all payloads, test signatures and evidence outside Git.
 
 ## Integrated client
 
-The launcher entry and default assist gesture open T3 Code. Android init starts
+The launcher and default assist gesture open the unmodified T3 Code 0.1.18
+web client in Android WebView. This is an unofficial integration for a private
+emulator. It uses the same release as the on-phone server. Android init starts
 a dedicated service after first unlock. Only the owner profile is supported.
 The service runs as UID 5901 and keeps state in private, credential-encrypted
 storage under `/data/misc_ce/0/jesusos`. The app connects over a Unix socket.
@@ -13,8 +15,19 @@ The service checks its Android peer's UID and SELinux domain.
 The server and the CLI share a local base directory and the
 Projects workspace. The [bridge](t3bridge/README.md) verifies the loopback
 server before sending a session credential. Thread creation sends no model
-prompt. The [provider sign-in](jesusd/login.md) enables two dedicated requests on the phone.
-Linked environments and sending general chat messages from the thread list remain separate work.
+prompt. The [local gateway](jesusd/web.md) authenticates the WebView with a
+private session. The client handles the composer, streaming, history and
+environment settings. For linked servers, use HTTPS with a certificate
+trusted by Android. The WebView blocks cleartext LAN addresses and does
+not accept custom certificate exceptions for linked hosts. Tapping Reconnect reloads the local client. A running
+turn may outlive the view, so check its history before resending.
+
+New installations and old settings without a saved mode default to requiring
+approval. Explicit choices, existing drafts and existing threads can differ.
+The upstream UI can run commands as the runtime user. Check its access mode
+before sending and use a dedicated test account. The camera and lock screen
+actions have their own consent flows. Only use trusted projects on this
+development image.
 
 ### Private test device
 
@@ -23,11 +36,11 @@ emulator window private. Disable screen sharing, recording, snapshots and
 automation during sign-in. On this userdebug emulator, the instructions
 are visible in a mirror. The code is hidden until you explicitly tap
 **Show code on mirrors (test emulator)**. Do this only on a private display.
+Keep the emulator awake until the attempt completes.
 The userdebug image and its shared runtime UID are for
 development. Anyone who controls the emulator host can access guest data.
 
-1. Unlock Android at least once. Open **T3 Code**, then **Model provider** →
-   **Sign in to OpenAI** → **Start sign-in**. On another
+1. Unlock Android at least once. Open **T3 Code**, then **Sign in to OpenAI** → **Start sign-in**. On another
    trusted device, open the exact official address shown and enter the code
    there. Never put it in a message, a command or a test report. Wait for
    confirmation on the phone. Home and reopening T3 Code keep the attempt
@@ -67,7 +80,7 @@ restricted host adapter and synthetic inputs. The latter takes the lab
 directory described in the [controller tests](../../apps/PhoneAgent/README.md).
 Neither run establishes a signed-in guest result.
 
-The product build installs a read-only, reduced headless payload in
+The product build installs the pinned read-only server, web client and notices in
 `/product/bin/jos`. It replaces the pinned executable's ELF interpreter path
 with the bundled Debian loader, leaving the executable offsets intact.
 The product includes a service policy for this emulator. It leaves the Android
@@ -108,15 +121,15 @@ systemd-run --user --collect --wait --pipe --working-directory="$PWD" \
   --checksums "$run/images.sha256" --out "$evidence" --this-phone --jelly-selection "$driver"
 ```
 
-The test taps the real Home icon, checks for an empty local project, switches
-to Settings, holds Power and creates one uniquely named blank thread. It
-reopens that thread after an app force-stop, via Meta+Space and after reboot.
+The test taps the Home icon and checks for the signed-out web client. It
+repeats that check via Power from Settings, after an app force-stop, via
+Meta+Space and after reboot. It never signs in or submits a prompt.
 The test skips the Android setup wizard on fresh data. It does not set a role
 or supply a URL or account. To also exercise a service restart, append
 `--restart-runtime "$debugKit"` with the DebugSettingsTests APK directory.
 Only after the reboot check, this option temporarily enables guest root
 debugging, restarts the named init service, checks that both process IDs changed under UID 5901,
-restores the shell and switch and verifies the same thread from the app.
+restores the shell and switch and verifies the web client again.
 
 The second path stages the complete Linux userland on a disposable guest.
 It needs the separate Phone Use test kit (PhoneAgent.apk and phone-mcp built
