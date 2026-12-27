@@ -136,7 +136,7 @@ final class Observation {
     private int textLeft = MAX_TEXT;
     // Chat apps only. Separate from labels, so any text that can be entered can be read back.
     private int editableLeft = MAX_TEXT;
-    private boolean truncated;
+    private boolean truncated, missingNodes;
 
     /**
      * Reads the window in front.
@@ -484,6 +484,7 @@ final class Observation {
             return container;
         }
         if (nodes.size() >= MAX_NODES) {
+            missingNodes = true;
             truncated = true;
             return container;
         }
@@ -658,7 +659,7 @@ final class Observation {
 
     /** A single visible, writable plain text field. Ambiguous forms need the user. */
     int draftField() {
-        if (truncated || editableCount != 1) return -1;
+        if (missingNodes || editableCount != 1) return -1;
         int found = -1;
         for (int i = 0; i < nodes.size(); i++) {
             AccessibilityNodeInfo node = nodes.get(i);
@@ -699,19 +700,25 @@ final class Observation {
                     Integer.toString(taskId),
                     screen.optString("title"),
                     Integer.toString(nodes.get(index).hashCode()));
+            AccessibilityNodeInfo editor = nodes.get(index);
+            update(
+                    identity,
+                    text(editor.getViewIdResourceName()),
+                    text(editor.getClassName()),
+                    replacement == null ? content(editor) : replacement);
+            // A counter, accessory button or the number of rows above the keyboard can change.
+            // Bind to a stable conversation header, never merely to a toolbar or the input itself.
             boolean context = false;
             for (AccessibilityNodeInfo node : nodes) {
-                String value =
-                        node.isEditable() && replacement != null ? replacement : content(node);
-                String label = text(node.getContentDescription());
-                if (!node.isEditable() && (!value.isBlank() || !label.isBlank())) context = true;
-                update(
-                        identity,
-                        text(node.getViewIdResourceName()),
-                        text(node.getClassName()),
-                        value,
-                        label,
-                        hint(node));
+                if (node.isEditable()
+                        || node.isCheckable()
+                        || node.isClickable()
+                        || role(node).contains("button")) continue;
+                String id = text(node.getViewIdResourceName());
+                String title = content(node);
+                if (!Fields.conversation(node.isHeading(), id, title)) continue;
+                update(identity, id, title);
+                context = true;
             }
             return context ? identity.digest() : null;
         } catch (NoSuchAlgorithmException unavailable) {

@@ -44,7 +44,8 @@ public final class DraftInsertTests extends Instrumentation {
             String expected = "remembered";
             if ("protected".equals(phase) || "ambiguous".equals(phase) || "occupied".equals(phase))
                 expected = phase;
-            if ("search".equals(phase) || "unfocused".equals(phase)) expected = "ambiguous";
+            if ("controls".equals(phase) || "search".equals(phase) || "unfocused".equals(phase))
+                expected = "ambiguous";
             long start = SystemClock.elapsedRealtime();
             check("source", "rememberDraft", source, target, expected);
             report.putLong("snapshotMs", SystemClock.elapsedRealtime() - start);
@@ -63,6 +64,12 @@ public final class DraftInsertTests extends Instrumentation {
                 Thread.sleep(6000);
                 check("changed", "prepareDraft", id, target, "stale");
                 check("afterChange", "applyDraft", id, text, "stale");
+            } else if ("invalid".equals(phase)) {
+                check("ready", "prepareDraft", id, target, "ready");
+                Bundle invalid = new Bundle();
+                invalid.putString("text", "\u200c\u200d");
+                check("invisible", "applyDraft", id, invalid, "invalid");
+                check("consumed", "applyDraft", id, text, "stale");
             } else if ("takeover".equals(phase)) {
                 check("ready", "prepareDraft", id, target, "ready");
                 Bundle waiting = new Bundle();
@@ -70,7 +77,16 @@ public final class DraftInsertTests extends Instrumentation {
                 sendStatus(1, waiting);
                 Thread.sleep(5000);
                 check("afterTouch", "applyDraft", id, text, "stale");
-            } else if ("replace".equals(phase)) {
+            } else if ("replace".equals(phase)
+                    || "accessory".equals(phase)
+                    || "long".equals(phase)
+                    || "keyboard".equals(phase)) {
+                if ("keyboard".equals(phase)) {
+                    Bundle waiting = new Bundle();
+                    waiting.putString("phase", "keyboard");
+                    sendStatus(1, waiting);
+                    Thread.sleep(1500);
+                }
                 check("ready", "prepareDraft", id, target, "ready");
                 check("wrong", "applyDraft", UUID.randomUUID().toString(), text, "stale");
                 check("first", "applyDraft", id, text, "applied");

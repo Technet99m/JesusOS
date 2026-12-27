@@ -13,15 +13,20 @@ This tests the real Android text action through a scripted client. It does not t
 
 Run each case on an empty fixture. Start Draft Box's launcher activity with the string extra `fixture` set to the case name. Choose a recipient. Focus the message field except in `unfocused` and `protected`. Start the same instrumentation with the case name as `phase`. For the three timed cases start within three seconds of opening the editor. Require a passing instrumentation result and independently verify all stored drafts after leaving the editor.
 
-| Case        | Intervention                                              | Expected saved drafts   |
-| ----------- | --------------------------------------------------------- | ----------------------- |
-| `switch`    | Recipient changes in the same activity before Insert      | None                    |
-| `stale`     | The app restores local text before Insert                 | Only `Restored locally` |
-| `edited`    | The app changes the first insertion before shortening     | Only `Restored locally` |
-| `occupied`  | The field already contains a draft                        | Only `My own draft`     |
-| `unfocused` | No active field                                           | None                    |
-| `ambiguous` | The form contains a second editable field                 | None                    |
-| `search`    | The field is labeled Search                               | None                    |
-| `protected` | The editor uses FLAG_SECURE. Do not inspect its contents. | None                    |
+| Case        | Intervention                                                      | Expected saved drafts   |
+| ----------- | ----------------------------------------------------------------- | ----------------------- |
+| `accessory` | A disabled accessory changes from Microphone to Send after typing | Only `Thanks $seed`     |
+| `keyboard`  | On `phase=keyboard`, close the soft keyboard with Back            | Only `Thanks $seed`     |
+| `long`      | A long incoming message exceeds the model label limit             | Only `Thanks $seed`     |
+| `controls`  | Only generic controls identify the screen                         | None                    |
+| `invalid`   | Submit only invisible joiners and try the consumed ID again       | None                    |
+| `switch`    | Recipient changes in the same activity before Insert              | None                    |
+| `stale`     | The app restores local text before Insert                         | Only `Restored locally` |
+| `edited`    | The app changes the first insertion before shortening             | Only `Restored locally` |
+| `occupied`  | The field already contains a draft                                | Only `My own draft`     |
+| `unfocused` | No active field                                                   | None                    |
+| `ambiguous` | The form contains a second editable field                         | None                    |
+| `search`    | The field is labeled Search                                       | None                    |
+| `protected` | The editor uses FLAG_SECURE. Do not inspect its contents.         | None                    |
 
-For `switch`, verify that the displayed recipient actually changed. For `edited`, require `first=applied` before `changed=stale`. The suite checks an unrelated source handle and replayed writes separately.
+For `accessory`, check that the label actually changed. For `switch`, verify that the displayed recipient actually changed. For `edited`, require `first=applied` before `changed=stale`. The suite checks an unrelated source handle and replayed writes separately.

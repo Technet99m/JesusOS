@@ -2,8 +2,11 @@ package org.jesusos.draftbox;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -36,7 +39,35 @@ public final class ComposeActivity extends Activity {
                                 : recipient == Recipient.MAYA_REED ? R.string.reed : R.string.pike);
         message = findViewById(R.id.message);
         String fixture = getIntent().getStringExtra("fixture");
-        if ("search".equals(fixture)) {
+        if ("accessory".equals(fixture) || "controls".equals(fixture)) {
+            Button accessory = new Button(this);
+            accessory.setEnabled(false);
+            accessory.setText("Microphone");
+            ((ViewGroup) message.getParent()).addView(accessory);
+            message.addTextChangedListener(
+                    new TextWatcher() {
+                        @Override
+                        public void beforeTextChanged(
+                                CharSequence value, int start, int count, int after) {}
+
+                        @Override
+                        public void onTextChanged(
+                                CharSequence value, int start, int before, int count) {}
+
+                        @Override
+                        public void afterTextChanged(Editable value) {
+                            accessory.setText(value.length() == 0 ? "Microphone" : "Send");
+                        }
+                    });
+            if ("controls".equals(fixture)) {
+                this.<TextView>findViewById(R.id.to).setText("Back");
+                this.<TextView>findViewById(R.id.incoming).setText("");
+            }
+        } else if ("long".equals(fixture)) {
+            TextView incoming = findViewById(R.id.incoming);
+            incoming.setMaxLines(2);
+            incoming.setText((incoming.getText().toString() + " ").repeat(10));
+        } else if ("search".equals(fixture)) {
             message.setHint("Search");
         } else if ("protected".equals(fixture)) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);

@@ -1,6 +1,6 @@
 # Draft Box
 
-This disposable, test-only app gives Phone Use a messaging task with an outcome that can be checked. It lists three fictional people and saves one draft for each. It requests no permissions and has no Send button, network access or link to any other app. Keep it on a disposable emulator, outside the platform image, and use synthetic text only.
+This disposable, test-only app gives Phone Use a messaging task with an outcome that can be checked. It lists three fictional people and saves one draft for each. It requests no permissions and has no way to send a message, access the network or contact another app. The optional accessory test displays a disabled button labeled Send. Keep it on a disposable emulator, outside the platform image, and use synthetic text only.
 
 ## Build and check
 
@@ -66,3 +66,7 @@ Require `result=PASS` and `INSTRUMENTATION_CODE: -1` in the output. Do not rely 
 The verifier reads the saved files with its own code. It writes no drafts, opens no screen and never reports draft text. Android stops Draft Box before starting it, so run it only after the task has ended. This also means that only text already saved to storage can pass.
 
 It cannot tell who wrote a draft or which steps were taken. Check those in the Phone Use run.
+
+## Controller regression variants
+
+The [signed controller test](../PhoneAgentTests/DraftInsertTests/README.md) uses optional `fixture` extras to change this test app's UI. Normal launches omit the extra. The simulated accessory has no click action or transport, even when it reads Send.

@@ -60,12 +60,13 @@ final class DraftSession {
                 ? extras != null
                 : extras == null
                         || extras.size() != (source == null ? 1 : 2)
-                        || extras.getString(key) == null) return "invalid";
+                        || extras.getString(key) == null) return invalid(method, id);
         String value = cancel ? null : extras.getString(key);
         if (!cancel
                 && (value.isBlank()
                         || value.length() > (prepare ? 100 : 2000)
-                        || !Fields.input(value))) return "invalid";
+                        || !Fields.input(value)
+                        || !Fields.visible(value))) return invalid(method, id);
         CompletableFuture<String> result = new CompletableFuture<>();
         MAIN.post(
                 () -> {
@@ -98,6 +99,14 @@ final class DraftSession {
                         service.draft.end("unavailable");
                 });
         return prepare || cancel ? "unavailable" : "unverified";
+    }
+
+    private static String invalid(String method, String id) {
+        if ("applyDraft".equals(method)) {
+            // Consume an invalid edit too. Do not leave a writable, visible permit behind.
+            call("cancelDraft", id, null);
+        }
+        return "invalid";
     }
 
     private static void handle(
