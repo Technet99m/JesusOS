@@ -6,11 +6,11 @@ final class DevelopmentBuild {
 
     static boolean supported(
             String type, String product, String device, String brand, boolean builtIn) {
-        return "userdebug".equals(type)
-                && ("lineage_sdk_phone_x86_64".equals(product)
-                        || (builtIn
-                                && "lineage_instantnoodlep".equals(product)
-                                && "instantnoodlep".equals(device)
-                                && "OnePlus".equals(brand)));
+        if (!"userdebug".equals(type)) return false;
+        if ("lineage_sdk_phone_x86_64".equals(product)) return true;
+        if (!builtIn || !"OnePlus".equals(brand)) return false;
+        // Lineage can override both product properties in lineage_instantnoodlep.mk.
+        return ("lineage_instantnoodlep".equals(product) && "instantnoodlep".equals(device))
+                || ("OnePlus8Pro".equals(product) && "OnePlus8Pro".equals(device));
     }
 }

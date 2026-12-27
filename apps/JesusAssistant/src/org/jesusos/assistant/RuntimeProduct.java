@@ -10,10 +10,7 @@ final class RuntimeProduct {
     private RuntimeProduct() {}
 
     static boolean handset() {
-        return "userdebug".equals(Build.TYPE)
-                && "lineage_instantnoodlep".equals(Build.PRODUCT)
-                && "instantnoodlep".equals(Build.DEVICE)
-                && "OnePlus".equals(Build.BRAND);
+        return HandsetProduct.supported(Build.TYPE, Build.BRAND, Build.PRODUCT, Build.DEVICE);
     }
 
     static boolean owner(Context app) {

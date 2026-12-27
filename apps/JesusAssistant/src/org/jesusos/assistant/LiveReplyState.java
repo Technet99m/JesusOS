@@ -78,7 +78,7 @@ final class LiveReplyState {
     boolean seen = true;
 
     private Command command;
-    private boolean refused, stopped, stopping;
+    private boolean refused, stopped, stopping, repeated;
     private long seq = -1;
 
     LiveReplyState(String environmentId, String threadId) {
@@ -90,6 +90,7 @@ final class LiveReplyState {
     void sent(Command next) {
         // A refused question was never asked, so the corrected one takes its place.
         if (editable()) turns.remove(turns.size() - 1);
+        repeated = false;
         command = next;
         messageId = next.messageId;
         turns.add(new Turn(next.text));
@@ -108,6 +109,7 @@ final class LiveReplyState {
     /** The same command goes out once more, so the question isn't listed twice. */
     Command retry() {
         if (offer() != Offer.SEND_AGAIN) return null;
+        repeated = true;
         turns.get(turns.size() - 1).answer = "";
         begin();
         return command;
@@ -169,7 +171,8 @@ final class LiveReplyState {
         phase = next;
         reason = why;
         kind = what;
-        refused = rejected;
+        // Even a definitive refusal of a retry can't rule out delivery of the original.
+        refused = rejected && !repeated;
         // Reconnecting or a state change without text must not wipe what the user is reading.
         if (!text.isEmpty()) {
             turns.get(turns.size() - 1).answer = text;

@@ -146,7 +146,7 @@ final class SendToAgentRun {
                     s.optString("kind"),
                     refused)) return;
             if (state.ended()) {
-                unsent = refused;
+                unsent = state.editable();
                 if (!canRetry()) request = null;
             }
         }

@@ -259,7 +259,14 @@ func (d *daemon) configurePeer(ctx context.Context, r peerRequest) ([]peerProjec
 			return nil, err
 		}
 		if setRoute(s, route) != nil {
-			_ = api.revokeBridge(context.WithoutCancel(ctx), s.Grant)
+			if api.revokeBridge(context.WithoutCancel(ctx), s.Grant) != nil {
+				// The store failed. Keep the grant for another unlink in this process.
+				route.cancel()
+				h.mu.Lock()
+				h.state.Grant = s.Grant
+				h.state.Removing = true
+				h.mu.Unlock()
+			}
 			return nil, refused
 		}
 	case "unlink":
