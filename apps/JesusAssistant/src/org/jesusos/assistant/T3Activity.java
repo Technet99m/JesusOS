@@ -48,6 +48,7 @@ public final class T3Activity extends Activity {
         STARTING,
         FAILED,
         SIGNED_OUT,
+        MISSED,
         OPEN
     }
 
@@ -102,6 +103,8 @@ public final class T3Activity extends Activity {
     private SharedDraft pending;
     private boolean openConnections, useWithoutAccount;
     private boolean inserting;
+    // A named conversation was asked for, but its ticket is gone. Say so, not the last one.
+    private boolean missed;
 
     static void connections(Activity source) {
         quote(source, null);
@@ -121,7 +124,7 @@ public final class T3Activity extends Activity {
     }
 
     private static void offer(Context source, SharedDraft quote, String path) {
-        String action = UUID.randomUUID().toString();
+        String action = path == null ? UUID.randomUUID().toString() : ThreadHandoff.ticket();
         offeredPath = path;
         ticket = action;
         offered = quote;
@@ -140,8 +143,28 @@ public final class T3Activity extends Activity {
         source.startActivity(intent);
     }
 
-    private void handoff(Intent intent) {
-        if (ticket == null || !ticket.equals(intent.getAction())) return;
+    /** Covers the page without closing it, so a stale or foreign intent cannot lose a draft. */
+    private void miss(boolean next) {
+        if (missed == next) return;
+        missed = next;
+        if (missed) {
+            requestedPath = null;
+            openConnections = false;
+        } else cover = Cover.STARTING;
+        render();
+    }
+
+    /** Keeps Try again and restarts on the requested conversation, even if it never loaded. */
+    private void remember(String thread) {
+        preferences().edit().putString(LAST_THREAD, thread).apply();
+    }
+
+    private void handoff(Intent intent, boolean replayed) {
+        if (ticket == null || !ticket.equals(intent.getAction())) {
+            miss(ThreadHandoff.missed(intent.getAction(), replayed));
+            return;
+        }
+        miss(false);
         ticket = null;
         pending = offered;
         offered = null;
@@ -156,7 +179,7 @@ public final class T3Activity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        handoff(intent);
+        handoff(intent, false);
     }
 
     /** A single user gesture inserts plain text into the visible composer. Never submits. */
@@ -212,6 +235,7 @@ public final class T3Activity extends Activity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         if (requestedPath != null) state.putString("replyPath", requestedPath);
+        state.putBoolean("threadMissed", missed);
     }
 
     @Override
@@ -228,7 +252,10 @@ public final class T3Activity extends Activity {
             String restore = ChatRoute.thread("", state.getString("replyPath"));
             if (!restore.isEmpty()) requestedPath = restore;
         }
-        handoff(getIntent());
+        boolean history =
+                (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        handoff(getIntent(), state != null || history);
+        if (state != null && state.getBoolean("threadMissed")) miss(true);
         getOnBackInvokedDispatcher()
                 .registerOnBackInvokedCallback(
                         0,
@@ -247,7 +274,13 @@ public final class T3Activity extends Activity {
                         v ->
                                 startActivityForResult(
                                         new Intent(this, ProviderLoginActivity.class), 1));
-        findViewById(R.id.t3_reconnect).setOnClickListener(v -> connect(true));
+        findViewById(R.id.t3_reconnect)
+                .setOnClickListener(
+                        v -> {
+                            boolean reload = !missed;
+                            miss(false);
+                            connect(reload);
+                        });
         findViewById(R.id.t3_later)
                 .setOnClickListener(
                         v -> {
@@ -263,7 +296,8 @@ public final class T3Activity extends Activity {
 
     /** Shows the page, or the one thing that is in its way. */
     private void render() {
-        if (pageShown)
+        if (missed) cover = Cover.MISSED;
+        else if (pageShown)
             cover =
                     Boolean.FALSE.equals(signedIn)
                                     && !useWithoutAccount
@@ -284,13 +318,20 @@ public final class T3Activity extends Activity {
                 R.id.t3_cover_title,
                 signedOut
                         ? R.string.t3_sign_in_title
-                        : failed ? R.string.t3_error_title : R.string.t3_title);
+                        : missed
+                                ? R.string.thread_missed_title
+                                : failed ? R.string.t3_error_title : R.string.t3_title);
         text(
                 R.id.t3_status,
-                signedOut ? R.string.t3_sign_in_body : failed ? failure : R.string.t3_loading);
+                signedOut
+                        ? R.string.t3_sign_in_body
+                        : missed
+                                ? R.string.thread_missed_body
+                                : failed ? failure : R.string.t3_loading);
+        text(R.id.t3_reconnect, missed ? R.string.thread_missed_continue : R.string.t3_reconnect);
         findViewById(R.id.t3_provider_sign_in).setVisibility(signedOut ? View.VISIBLE : View.GONE);
         findViewById(R.id.t3_later).setVisibility(signedOut ? View.VISIBLE : View.GONE);
-        findViewById(R.id.t3_reconnect).setVisibility(failed ? View.VISIBLE : View.GONE);
+        findViewById(R.id.t3_reconnect).setVisibility(failed || missed ? View.VISIBLE : View.GONE);
         paint();
     }
 
@@ -374,7 +415,8 @@ public final class T3Activity extends Activity {
         boolean reload = refresh || completed != logins;
         logins = completed;
         refresh = false;
-        connect(reload);
+        // Avoid starting a new connection just to show the notice.
+        if (!missed || browser != null) connect(reload);
         paint();
         root.removeCallbacks(watch);
         root.postDelayed(watch, WATCH_MS);
@@ -448,6 +490,7 @@ public final class T3Activity extends Activity {
                                         // A pooled HTTPS connection may not prompt again. Keep the
                                         // verified decision for the next WebSocket handshake.
                                         if (requestedPath != null) {
+                                            remember(requestedPath);
                                             String target = address + requestedPath;
                                             requestedPath = null;
                                             load(browser, address, target, cookie, false);
@@ -501,6 +544,7 @@ public final class T3Activity extends Activity {
                         + (requestedPath != null
                                 ? requestedPath
                                 : connections ? ChatRoute.CONNECTIONS : path);
+        if (requestedPath != null) remember(requestedPath);
         requestedPath = null;
         openConnections = false;
         closePage();
@@ -643,7 +687,7 @@ public final class T3Activity extends Activity {
             if (page != browser) return;
             files.cancel();
             String thread = ChatRoute.thread(address, url);
-            if (!thread.isEmpty()) preferences().edit().putString(LAST_THREAD, thread).apply();
+            if (!thread.isEmpty()) remember(thread);
             else if (address.equals(url)) preferences().edit().remove(LAST_THREAD).apply();
         }
 
