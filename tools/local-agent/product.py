@@ -68,12 +68,24 @@ for package in ["@ff-labs", "@koromix", "@yuuang", "node-pty", "ffi-rs", "koffi"
         if src.is_file() and src.name.endswith((".js", ".cjs", ".mjs", ".json", ".node", ".so")):
             add(src, str(src.relative_to(binaries)))
 
+# Soong names intermediate outputs by basename, even with nested dsts.
+# Keep each package directory in its own module to avoid collisions.
+groups = {}
+for source, target in zip(sources, targets):
+    parent, name = os.path.split(target)
+    groups.setdefault(parent, []).append((source, name))
 with (out / "Android.bp").open("x") as bp:
-    bp.write('prebuilt_bin {\n    name: "JesusRuntime",\n    product_specific: true,\n')
-    bp.write('    relative_install_path: "jos",\n')
-    for prop, items in [("srcs", sources), ("dsts", targets)]:
-        bp.write(f"    {prop}: [\n")
-        for item in items:
-            bp.write("        " + json.dumps(item) + ",\n")
-        bp.write("    ],\n")
-    bp.write("}\n")
+    names = ["JesusRuntime"] + [f"JesusRuntimePart{i}" for i in range(1, len(groups))]
+    for module, (parent, files) in zip(names, groups.items()):
+        bp.write("prebuilt_bin {\n")
+        bp.write(f'    name: "{module}",\n    product_specific: true,\n')
+        directory = str(Path("jos") / parent)
+        bp.write(f'    relative_install_path: "{directory}",\n')
+        if not parent:
+            bp.write("    required: " + json.dumps(names[1:]) + ",\n")
+        for prop, items in zip(["srcs", "dsts"], zip(*files)):
+            bp.write(f"    {prop}: [\n")
+            for item in items:
+                bp.write("        " + json.dumps(item) + ",\n")
+            bp.write("    ],\n")
+        bp.write("}\n")

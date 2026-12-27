@@ -28,6 +28,16 @@ final class T3Runtime {
     private static final File DISCARD = new File("/dev/null");
     private static Process server;
     private static int port;
+    private static String readiness;
+
+    private static String secret() {
+        byte[] bytes = new byte[32];
+        new java.security.SecureRandom().nextBytes(bytes);
+        StringBuilder result = new StringBuilder(64);
+        for (byte b : bytes) result.append(Integer.toHexString((b & 255) | 256).substring(1));
+        return result.toString();
+    }
+
     private static final Object requests = new Object();
 
     private T3Runtime() {}
@@ -86,14 +96,37 @@ final class T3Runtime {
                         app,
                         BIN + "/t3",
                         "serve",
+                        "--mode",
+                        "web",
                         "--host",
                         "127.0.0.1",
                         "--port",
                         Integer.toString(port),
                         "--base-dir",
                         base,
-                        "--no-browser");
-        server = pb.redirectInput(DISCARD).redirectOutput(DISCARD).start();
+                        "--no-browser",
+                        "--bootstrap-fd",
+                        "0");
+        String unused = secret();
+        readiness = secret();
+        JSONObject boot =
+                new JSONObject()
+                        .put("mode", "desktop")
+                        .put("noBrowser", true)
+                        .put("port", port)
+                        .put("host", "127.0.0.1")
+                        .put("desktopBootstrapToken", unused)
+                        .put("desktopBootstrapSecret", unused)
+                        .put("desktopReadinessSecret", readiness)
+                        .put("tailscaleServeEnabled", false)
+                        .put("tailscaleServePort", 443);
+        server = pb.redirectOutput(DISCARD).start();
+        try (java.io.OutputStream in = server.getOutputStream()) {
+            in.write((boot.toString() + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            server.destroyForcibly();
+            throw e;
+        }
         Log.i("LocalRuntime", "started");
     }
 
@@ -131,7 +164,9 @@ final class T3Runtime {
     }
 
     private static JSONObject query(Context app, JSONObject request) throws Exception {
-        Process bridge = process(app, BIN + "/t3bridge").start();
+        ProcessBuilder client = process(app, BIN + "/t3bridge");
+        client.environment().put("T3_READINESS_SECRET", readiness);
+        Process bridge = client.start();
         try {
             try (java.io.OutputStream in = bridge.getOutputStream()) {
                 in.write((request.toString() + "\n").getBytes(StandardCharsets.UTF_8));
