@@ -850,8 +850,8 @@ public final class AgentService extends AccessibilityService {
             launched = app;
             launchedFrom = bound == null ? AppTasks.NONE : bound.taskId;
             bound = null;
-            previousRevision = null;
-            previousImage = null;
+            // Compare the result with the last observation. Opening a different window resets
+            // the retry budget, but relaunching an unchanged picker must still count.
             target = app;
             MainActivity start = owner;
             owner = null;

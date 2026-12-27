@@ -75,6 +75,24 @@ public final class AppTasksTest {
         for (int i = 100; i < 164; i++) tasks.opened(BROWSER, i);
         check(!tasks.owns(CONTACTS, 9) && tasks.owns(BROWSER, 163));
         check(tasks.front(CONTACTS, FILES, true, 9, 3) == AppTasks.Front.HANDOFF);
+        resumePhotoPicker();
         System.out.println("App task checks passed");
+    }
+
+    private static void resumePhotoPicker() {
+        String gallery = "org.lineageos.glimpse";
+        AppTasks tasks = new AppTasks();
+        tasks.opened(CONTACTS, 4);
+        tasks.handedOff(gallery, 4);
+        tasks.opened(FILES, 5);
+        check(tasks.front(CONTACTS, gallery, true, 4, 5) == AppTasks.Front.RESUMED);
+        // A Files dialog ended the run. A later request can still identify the unfinished
+        // Contacts photo picker. Merely opening Files did not establish it as that picker.
+        check(tasks.front(CONTACTS, gallery, true, 4, AppTasks.NONE) == AppTasks.Front.RESUMED);
+        check(tasks.front(CONTACTS, FILES, true, 4, AppTasks.NONE) == AppTasks.Front.HANDOFF);
+        check(tasks.front(FILES, gallery, true, 5, 4) == AppTasks.Front.HANDOFF);
+        check(tasks.front(CONTACTS, gallery, false, 4, 5) == AppTasks.Front.HANDOFF);
+        // A new service instance cannot inherit the old task association.
+        check(new AppTasks().front(CONTACTS, gallery, true, 4, 5) == AppTasks.Front.HANDOFF);
     }
 }
