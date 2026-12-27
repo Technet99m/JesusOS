@@ -83,12 +83,17 @@ func TestPeerCardRealServer(t *testing.T) {
 	a, b := fixtureDaemon(t), fixtureDaemon(t)
 	backend, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", b.port))
 	proxy := httputil.NewSingleHostReverseProxy(backend)
-	var down atomic.Bool
+	var down, expired atomic.Bool
 	slow := os.Getenv("JESUSD_SLOW_PEER") == "1"
+	draft := os.Getenv("JESUSD_DRAFT_PEER") == "1"
 	var dropped, recovered bool
 	tlsServer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if down.Load() {
 			panic(http.ErrAbortHandler)
+		}
+		if expired.Load() && r.URL.Path == "/api/orchestration/shell" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
 		}
 		r.Host = "example.com"
 		r.Header.Set("X-Forwarded-Proto", "https")
@@ -148,11 +153,15 @@ func TestPeerCardRealServer(t *testing.T) {
 			if m["environmentId"] != env {
 				t.Fatal("wrong machine")
 			}
-			if slow && !dropped && strings.Count(text, "LabPulse Studio ") >= 3 {
+			if !dropped && (slow && strings.Count(text, "LabPulse Studio ") >= 3 || draft && strings.Contains(text, "after lunch")) {
 				dropped = true
 				down.Store(true)
 				tlsServer.CloseClientConnections()
-				time.AfterFunc(8*time.Second, func() { down.Store(false) })
+				outage := 8 * time.Second
+				if draft {
+					outage = 13 * time.Second
+				}
+				time.AfterFunc(outage, func() { down.Store(false) })
 			}
 			if dropped && m["reason"] == "offline" {
 				recovered = true
@@ -167,6 +176,9 @@ func TestPeerCardRealServer(t *testing.T) {
 		}
 	}
 	r := testCard()
+	if draft {
+		r.Text = "Introduce the project"
+	}
 	r.EnvironmentID = env
 	r.RouteID = a.peers.state.RouteID
 	if slow {
@@ -182,18 +194,22 @@ func TestPeerCardRealServer(t *testing.T) {
 	}
 	// Reopen the persisted proxy and T3 server on a new runtime port.
 	// The Android process only retained the original prompt UUID.
-	a.stop()
-	a.peers.route.close()
-	a.peers = peerHub{}
-	if err := a.restorePeer(); err != nil {
-		t.Fatal(err)
+	restart := func() {
+		t.Helper()
+		a.stop()
+		a.peers.route.close()
+		a.peers = peerHub{}
+		if err := a.restorePeer(); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.start(); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.ready(context.Background()); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := a.start(); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.ready(context.Background()); err != nil {
-		t.Fatal(err)
-	}
+	restart()
 	reattach := cardRequest{EnvironmentID: env, ThreadID: first["threadId"].(string), MessageID: r.MessageID, Attach: true}
 	a.peers.dispatch.Lock()
 	snapshot := send(reattach, false)
@@ -208,7 +224,7 @@ func TestPeerCardRealServer(t *testing.T) {
 	r.ThreadID = first["threadId"].(string)
 	r.CommandID = "2a6b2022-2419-4ffc-8b83-110f673487f4"
 	r.MessageID = "9bb14e4c-10f1-430f-8889-fcdd03bc786e"
-	r.Text = "Make it shorter"
+	r.Text = "Describe the scene"
 	if send(r, true)["state"] != "interrupted" {
 		t.Fatal("interrupt failed")
 	}
@@ -222,7 +238,23 @@ func TestPeerCardRealServer(t *testing.T) {
 	r.ThreadID = ""
 	r.CommandID = "dbfc293a-b29c-497a-957c-d663890d75bc"
 	r.MessageID = "b1670fb9-3a9e-4a24-98b2-775a4d681697"
+	if draft {
+		r.Text = "Draft a reply to this"
+	}
+	began := time.Now()
 	image := send(r, false)
+	if draft {
+		if !dropped || !recovered || time.Since(began) < 90*time.Second || !strings.HasSuffix(fmt.Sprint(image["text"]), "See you soon!") {
+			t.Fatal("draft did not survive the outage")
+		}
+		t.Log("draft recovered after", time.Since(began))
+		restart()
+		replay := send(r, false)
+		if replay["turnId"] != image["turnId"] || replay["threadId"] != image["threadId"] || replay["text"] != image["text"] {
+			t.Fatal("draft replay changed the result")
+		}
+		r.Text = "Make it shorter"
+	}
 	if image["state"] != "complete" || image["threadId"] == first["threadId"] {
 		t.Fatal("new image thread failed")
 	}
@@ -235,8 +267,16 @@ func TestPeerCardRealServer(t *testing.T) {
 	r.Context = nil
 	r.CommandID = "1e3c3b32-b870-43dc-96f1-87ad6d1512e7"
 	r.MessageID = "d59a7da0-09a0-4e99-8bd4-d4f7367a3a2f"
-	if next := send(r, false); next["state"] != "complete" || next["threadId"] != image["threadId"] || next["turnId"] == image["turnId"] {
+	next := send(r, false)
+	if next["state"] != "complete" || next["threadId"] != image["threadId"] || next["turnId"] == image["turnId"] {
 		t.Fatal("same-thread continuation after file dispatch failed")
+	}
+	if draft {
+		if next["text"] != "Thanks, Maya! Friday works." {
+			t.Fatal("unexpected follow-up answer")
+		}
+		checkDraftTurns(t, b.home)
+		r.Text = "Review the notes"
 	}
 	r.CommandID = "b4b44da4-f25d-4f01-a582-1802c9527dc1"
 	r.MessageID = "c00bdcd8-288a-4bd1-aa4a-300e58e542c0"
@@ -250,6 +290,20 @@ func TestPeerCardRealServer(t *testing.T) {
 	if send(r, true)["state"] != "interrupted" {
 		t.Fatal("client interrupt failed")
 	}
+	expired.Store(true)
+	r.CommandID = "9d579b88-baf5-46a0-9869-99f836342860"
+	r.MessageID = "18abff45-015c-4ec5-9832-eec021b6fe62"
+	if failed := send(r, false); failed["accepted"] != false || a.peers.state.FileToken != "" {
+		t.Fatal("expired session wasn't cleared")
+	}
+	expired.Store(false)
+	if snapshot := send(cardRequest{Attach: true, EnvironmentID: env, ThreadID: r.ThreadID, TurnID: image["turnId"].(string)}, false); snapshot["text"] != image["text"] {
+		t.Fatal("expired files prevented read-only restore")
+	}
+	if failed := send(r, false); failed["accepted"] != false {
+		t.Fatal("file thread switched to the link")
+	}
+	act(peerRequest{Action: "attachments", EnvironmentID: env, PairingCode: pairCode(t, b)})
 	grant := a.peers.state.Grant
 	down.Store(true)
 	failed, cancelUnlink := context.WithCancel(context.Background())
@@ -394,4 +448,51 @@ func TestPeerUnlinkCancelsSettings(t *testing.T) {
 	if !d.peers.state.Removing || d.peers.state.Grant != "fixture" || life.Err() == nil {
 		t.Fatal("route active or grant lost after interrupted unlink")
 	}
+}
+
+// Inspect synthetic provider receipts separately from T3's replayed response.
+// No message contents, pairing codes or image bytes are recorded.
+func checkDraftTurns(t *testing.T, home string) {
+	t.Helper()
+	file, err := os.Open(filepath.Join(home, ".codex/fixture/turns.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	dec := json.NewDecoder(file)
+	var thread string
+	var turns int
+	for {
+		var row struct {
+			Thread                     string
+			Turn                       int
+			Draft, Image, App, Shorter bool
+		}
+		if err := dec.Decode(&row); err == io.EOF {
+			break
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if !row.Draft && !row.Shorter && row.Thread != thread {
+			continue
+		}
+		turns++
+		switch turns {
+		case 1:
+			if !row.Draft || row.Shorter || !row.Image || !row.App || row.Thread == "" || row.Turn != 1 {
+				t.Fatal("draft context missing")
+			}
+			thread = row.Thread
+		case 2:
+			if !row.Shorter || row.Draft || row.Image || row.Thread != thread || row.Turn != 2 {
+				t.Fatal("wrong follow-up")
+			}
+		default:
+			t.Fatal("duplicate provider turn")
+		}
+	}
+	if turns != 2 {
+		t.Fatalf("expected two provider turns, got %d", turns)
+	}
+	t.Log("app and image delivered once, continuation in same provider thread")
 }

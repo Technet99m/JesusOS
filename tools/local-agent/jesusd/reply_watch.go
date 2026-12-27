@@ -147,6 +147,9 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 				cmd["type"] = "queued-run.cancel"
 				delete(cmd, "holdQueue")
 			}
+			if t.fileThread && t.client == nil {
+				return refused
+			}
 			if t.client != nil {
 				go func() { result <- t.client.dispatch(ctx, cmd) }()
 			} else if t.peer {

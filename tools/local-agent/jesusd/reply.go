@@ -120,6 +120,7 @@ type replyTarget struct {
 	project           string
 	daemon            *daemon
 	client            *replyAPI
+	fileThread        bool
 }
 
 // This client can only open a thread from the phone's own project. Resolve

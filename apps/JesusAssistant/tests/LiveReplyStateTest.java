@@ -82,11 +82,20 @@ public final class LiveReplyStateTest {
         check(s.apply(1, "", "", "", "failed", "", false, "other", "", true) && s.editable());
         check(s.environmentId.equals("studio") && s.threadId.equals("t1"));
 
-        // Unknown delivery offers the same command. A refusal lets the user edit the question.
+        // Only the original submission can establish non-delivery. A retry that fails
+        // before reaching the service must keep the original command and question.
         s = asked("");
         check(snap(s, 1, "failed", "", "offline"));
         check(s.offer() == Offer.SEND_AGAIN && !s.editable());
         check(s.retry().commandId.equals("c1") && s.phase == Phase.SENDING && s.turns.size() == 1);
+        check(s.apply(1, "local", "", "", "failed", "", false, "other", "", true));
+        check(!s.editable() && s.offer() == Offer.SEND_AGAIN);
+        check(s.retry().messageId.equals("m1") && s.turns.size() == 1);
+        check(snap(s, 1, "complete", "Reply", ""));
+        s.sent(new Command("c3", "m3", "Follow-up"));
+        check(s.apply(1, "phone", "t1", "", "failed", "", false, "other", "", true));
+        check(s.editable() && s.offer() == Offer.NEW_CHAT);
+        s = asked("");
         check(s.apply(1, "local", "", "", "failed", "", false, "other", "", true));
         check(s.editable() && s.canReply() && s.offer() == Offer.NEW_CHAT);
         s.sent(new Command("c2", "m2", "Better question"));

@@ -76,10 +76,10 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 	fresh := r.ThreadID == ""
 	file := r.Context != nil && (len(r.Context.Picture) > 0 || r.Context.File != nil)
 	client := fresh && file || thread != nil && thread.Client
-	if client {
-		if s.FileToken == "" {
-			return refused
-		}
+	// Read through the link even when file access has expired. A missing
+	// client must never change the authority used for Stop or a follow-up.
+	t.fileThread = client
+	if client && s.FileToken != "" {
 		copy := *route.api
 		copy.token = s.FileToken
 		t.client = &copy
