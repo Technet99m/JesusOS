@@ -36,7 +36,13 @@ final class AskOutbox {
     static final String QUEUED = "queued";
     static final String CLAIMED = "claimed";
     static final String COMPLETED = "completed";
-    // Expired, failed, or never answered.
+    // Expired or failed before the host collected it, so nothing left the phone.
+    static final String UNSENT = "unsent";
+    // The host reported that there is no answer.
+    static final String FAILED = "failed";
+    // The user stopped waiting after the host collected it.
+    static final String STOPPED = "stopped";
+    // Collected, at least partly, but never answered.
     static final String UNCONFIRMED = "unconfirmed";
 
     private static final long QUEUED_MS = 30_000;
@@ -76,7 +82,12 @@ final class AskOutbox {
                 || image.getHeight() > MAX_EDGE
                 || !validText(source, MAX_SOURCE)
                 || !validText(question, MAX_QUESTION)
-                || question.trim().isEmpty()
+                || question.codePoints()
+                        .allMatch(
+                                c ->
+                                        Character.isWhitespace(c)
+                                                || Character.isSpaceChar(c)
+                                                || Character.getType(c) == Character.FORMAT)
                 || !validText(previousQuestion, MAX_QUESTION)
                 || !validText(previousAnswer, MAX_ANSWER)
                 || previousQuestion.isEmpty() != previousAnswer.isEmpty()) {
@@ -125,18 +136,45 @@ final class AskOutbox {
         return key.equals(id) ? answer : "";
     }
 
-    /** Drops the request unless the host already collected it. */
-    static synchronized void cancel(String id) {
-        if (!key.equals(id) || !QUEUED.equals(state)) return;
+    /** Whether a request is still queued or claimed, so another can't be submitted. */
+    static synchronized boolean busy() {
+        expire();
+        return active();
+    }
+
+    /** Drops a queued request. Returns false if it had already ended or the host collected it. */
+    static synchronized boolean cancel(String id) {
+        expire();
+        if (!key.equals(id) || !QUEUED.equals(state)) return false;
         payload = null;
-        // Not unconfirmed, because the host certainly never received it.
         state = "";
+        return true;
+    }
+
+    /**
+     * Stops waiting for a request the host collected. The host isn't told, and {@link #receive}
+     * ignores a late answer. Returns false if the request had already ended.
+     */
+    static synchronized boolean stop(String id) {
+        expire();
+        if (!key.equals(id) || !CLAIMED.equals(state)) return false;
+        state = STOPPED;
+        return true;
+    }
+
+    /** Forgets a request that has ended, with its answer. */
+    static synchronized void clear(String id) {
+        expire();
+        if (!key.equals(id) || active()) return;
+        key = "";
+        state = "";
+        answer = "";
     }
 
     /** The host's view: idle, queued once the request can be read, or claimed. */
     static synchronized String hostStatus(Context context) {
         expire();
-        if (QUEUED.equals(state) && !usable(context)) end();
+        if (active() && !usable(context)) end();
         if (CLAIMED.equals(state)) return CLAIMED;
         return QUEUED.equals(state) && payload != null ? QUEUED : IDLE;
     }
@@ -173,7 +211,10 @@ final class AskOutbox {
         if (key.equals(id) && CLAIMED.equals(state)) end();
     }
 
-    /** Applies the host's answer. An invalid one is ignored, and the claim keeps its deadline. */
+    /**
+     * Applies the host's answer. An empty one means the model failed. An invalid one, or one for
+     * another request, is ignored, and the claim keeps its deadline.
+     */
     static synchronized void receive(Context context, byte[] json) {
         expire();
         if (!CLAIMED.equals(state) || !usable(context)) return;
@@ -196,7 +237,7 @@ final class AskOutbox {
                 return;
             }
             if (((String) text).trim().isEmpty()) {
-                end();
+                state = FAILED;
             } else {
                 answer = (String) text;
                 state = COMPLETED;
@@ -287,9 +328,10 @@ final class AskOutbox {
         return QUEUED.equals(state) || CLAIMED.equals(state);
     }
 
+    /** Ends an active request without an answer. */
     private static void end() {
         payload = null;
-        state = UNCONFIRMED;
+        state = QUEUED.equals(state) ? UNSENT : UNCONFIRMED;
     }
 
     private static void expireAfter(long delay) {

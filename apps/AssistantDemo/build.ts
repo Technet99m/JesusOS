@@ -78,6 +78,11 @@ for (const name of [
     s = change(s, "AskActivity.class", "VisualActivity.class");
     s = change(
       s,
+      /        AgentPanel\.refresh\(this\);\n        if \(AgentMode\.available.+\n/,
+      "",
+    );
+    s = change(
+      s,
       "if (book.createDraft(incoming)) save();",
       "if (book.createDraft(incoming)) { book.edit(LinkedOutbox.LAB_INSTRUCTION); save(); }",
     );

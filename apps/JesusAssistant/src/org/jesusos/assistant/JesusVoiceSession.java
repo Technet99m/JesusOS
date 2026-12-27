@@ -115,19 +115,24 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         }
         // Android replaces the activity's intent with an empty one if its window is secure.
         Intent intent = content.getIntent();
-        if (intent == null
-                || intent.getComponent() == null
-                || !name.equals(intent.getComponent().getPackageName())) return false;
+        boolean custom = content.isAppProvidedIntent();
+        if (!custom
+                && (intent == null
+                        || intent.getComponent() == null
+                        || !name.equals(intent.getComponent().getPackageName()))) return false;
         long age = SystemClock.uptimeMillis() - structure.getAcquisitionStartTime();
-        return age >= 0 && age <= 2 * TIMEOUT_MS && openWindows(structure);
+        return age >= 0 && age <= 2 * TIMEOUT_MS && openWindows(structure, custom);
     }
 
     /** Whether every window is on the main display and none is marked secure. */
-    private static boolean openWindows(AssistStructure structure) {
+    private static boolean openWindows(AssistStructure structure, boolean custom) {
         int count = structure.getWindowNodeCount();
         for (int i = 0; i < count; i++) {
             AssistStructure.WindowNode window = structure.getWindowNodeAt(i);
             if (window.getDisplayId() != Display.DEFAULT_DISPLAY
+                    // A custom deep link replaces Android's secure-window signal. In
+                    // that case require actual view traversal, not an omitted tree.
+                    || (custom && window.getRootViewNode().getClassName() == null)
                     || window.getRootViewNode().isAssistBlocked()) return false;
         }
         return count > 0;
@@ -137,7 +142,13 @@ final class JesusVoiceSession extends VoiceInteractionSession {
     public void onHandleAssist(AssistState state) {
         if (!waiting) return;
         // A second answer means one of them belongs to another gesture.
-        if (confirmed || !matches(state)) {
+        boolean matched;
+        try {
+            matched = !confirmed && matches(state);
+        } catch (RuntimeException invalid) {
+            matched = false;
+        }
+        if (!matched) {
             ScreenCapture.stage = "activity";
             openPanel();
             return;
@@ -179,6 +190,12 @@ final class JesusVoiceSession extends VoiceInteractionSession {
     private void openPanel() {
         drop();
         if (ScreenCapture.unlocked(getContext())) {
+            if (ScreenCapture.optedIn(getContext()))
+                android.widget.Toast.makeText(
+                                getContext(),
+                                R.string.agent_capture_unavailable,
+                                android.widget.Toast.LENGTH_SHORT)
+                        .show();
             open(new Intent(Intent.ACTION_ASSIST).setClass(getContext(), AssistActivity.class));
         } else {
             hide();

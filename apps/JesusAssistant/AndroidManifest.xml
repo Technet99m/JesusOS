@@ -8,6 +8,7 @@
 
     <!-- Look up the label of the one foreground package supplied by Android. -->
     <queries>
+        <package android:name="org.jesusos.phoneagent" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -56,6 +57,30 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".AgentSetupActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/agent_title"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <!-- Android starts this system-only entry after device provisioning. -->
+        <activity-alias
+            android:name=".FirstBoot"
+            android:exported="true"
+            android:permission="android.permission.MANAGE_USERS"
+            android:targetActivity=".AgentSetupActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.UPGRADE_SETUP" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.SETUP_VERSION" android:value="jesus-agent-v1" />
+        </activity-alias>
+        <provider
+            android:name=".AgentProvider"
+            android:authorities="org.jesusos.assistant.mode"
+            android:exported="true"
+            android:grantUriPermissions="false" />
         <!-- Shows the assistant gesture screenshot. Needs history so a picker can return. -->
         <activity
             android:name=".AskActivity"

@@ -43,6 +43,47 @@
             android:tint="@color/ink" />
     </LinearLayout>
 
+    <LinearLayout
+        android:id="@+id/agent_controls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/agent_settings"
+            style="@style/Action"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:filterTouchesWhenObscured="true"
+            android:text="@string/agent_title" />
+
+        <Button
+            android:id="@+id/agent_report"
+            style="@style/Action"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:filterTouchesWhenObscured="true"
+            android:text="@string/agent_report" />
+
+        <Button
+            android:id="@+id/agent_phone"
+            style="@style/Action"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:filterTouchesWhenObscured="true"
+            android:text="@string/agent_phone" />
+
+        <Button
+            android:id="@+id/agent_panel_stop"
+            style="@style/Action"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:filterTouchesWhenObscured="true"
+            android:text="@string/ask_agent_stop" />
+
+    </LinearLayout>
+
     <ScrollView
         android:id="@+id/scroll"
         android:layout_width="match_parent"

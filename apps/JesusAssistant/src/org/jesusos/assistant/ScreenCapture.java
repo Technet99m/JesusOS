@@ -62,7 +62,7 @@ final class ScreenCapture {
         return takenSource;
     }
 
-    /** Takes ownership of a screenshot the session confirmed shows only this package. */
+    /** Takes ownership of a screenshot whose foreground package was confirmed. */
     static synchronized boolean put(Context source, Bitmap screenshot, String packageName) {
         clear();
         String name = describe(source, packageName);

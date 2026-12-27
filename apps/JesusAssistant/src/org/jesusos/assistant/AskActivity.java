@@ -43,6 +43,9 @@ import java.util.concurrent.Callable;
  * Asks one free question about one image. Nothing is sent before a separate review and approval,
  * which show everything that would leave the phone. Images stay in memory here, and leaving or
  * losing focus drops an unanswered approval.
+ *
+ * <p>While {@link AgentMode} is on, one tap on "Send once" replaces the review. Each tap still
+ * sends at most one request, and stopping the mode ends that request and closes this screen.
  */
 public final class AskActivity extends Activity {
     private static final int PICK = 1, ACCESS = 2;
@@ -52,6 +55,7 @@ public final class AskActivity extends Activity {
     // Long enough to read a previous answer in the review.
     private static final long CONSENT_MS = 120_000;
     private static final long REFRESH_MS = 1_000;
+    private static final String STOP_AGENT = "org.jesusos.assistant.STOP_AGENT";
 
     /** The last request, so reopening shows its answer. The image isn't kept. */
     private static Sent lastSent;
@@ -60,11 +64,14 @@ public final class AskActivity extends Activity {
     private static final class Shot {
         final Bitmap image;
         final String source;
+        // From the assistant gesture, so it can show more than the app itself.
+        final boolean screenshot;
         boolean includeSource = true;
 
-        Shot(Bitmap image, String source) {
+        Shot(Bitmap image, String source, boolean screenshot) {
             this.image = image;
             this.source = source;
+            this.screenshot = screenshot;
         }
     }
 
@@ -81,10 +88,13 @@ public final class AskActivity extends Activity {
 
     private static final class Sent {
         final String id, question;
+        // Sent without a review, so stopping agent mode ends it.
+        final boolean agent;
 
-        Sent(String id, String question) {
+        Sent(String id, String question, boolean agent) {
             this.id = id;
             this.question = question;
+            this.agent = agent;
         }
     }
 
@@ -128,6 +138,13 @@ public final class AskActivity extends Activity {
                     finish();
                 }
             };
+    private final BroadcastReceiver agentStopped =
+            new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    stopAgent();
+                }
+            };
     private ScrollView scroll;
     private ImageView image;
     private EditText question;
@@ -141,6 +158,8 @@ public final class AskActivity extends Activity {
     private Object opening;
     private int notice;
     private boolean resumed, registered;
+    // Whether the screen currently offers "Send once" instead of a review.
+    private boolean agentShown;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -157,6 +176,7 @@ public final class AskActivity extends Activity {
         }
         registerReceiver(
                 screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED);
+        registerReceiver(agentStopped, new IntentFilter(STOP_AGENT), RECEIVER_NOT_EXPORTED);
         registered = true;
         setContentView(R.layout.ask);
         fitSystemBars();
@@ -172,9 +192,13 @@ public final class AskActivity extends Activity {
         on(R.id.ask_review, this::review);
         on(R.id.ask_confirm, this::confirm);
         on(R.id.ask_cancel, this::cancel);
+        on(R.id.ask_stop, this::stopWaiting);
         on(R.id.ask_followup, this::followUp);
+        on(R.id.ask_clear, this::clearResult);
         on(R.id.ask_text_only, this::textOnly);
         findViewById(R.id.ask_close).setOnClickListener(view -> finish());
+        // Not limited by ready() or covered touches, because stopping is always safe.
+        findViewById(R.id.ask_agent_stop).setOnClickListener(view -> stopAgent());
         rejectCoveredTouches(source);
         rejectCoveredTouches(includePrevious);
         // Both are hidden during a review, so an approval can't outlive the choice it covered.
@@ -225,6 +249,7 @@ public final class AskActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (!isFinishing()) AgentPanel.phone(this);
         resumed = AssistActivity.unlocked(this);
         if (resumed) render();
     }
@@ -247,12 +272,48 @@ public final class AskActivity extends Activity {
     @Override
     protected void onDestroy() {
         opening = null;
-        if (registered) unregisterReceiver(screenOff);
+        if (registered) {
+            unregisterReceiver(screenOff);
+            unregisterReceiver(agentStopped);
+        }
         super.onDestroy();
     }
 
     private boolean ready() {
-        return resumed && hasWindowFocus() && AssistActivity.unlocked(this);
+        return resumed && !isFinishing() && hasWindowFocus() && AssistActivity.unlocked(this);
+    }
+
+    // Agent mode
+
+    private boolean agentActive() {
+        return AgentMode.available(this) && AgentMode.enabled(this);
+    }
+
+    /** Turns the mode off, ends its request and closes this screen. Safe to repeat. */
+    private void stopAgent() {
+        // Off before the broadcast arrives if AgentMode sent it, so this can't loop.
+        if (AgentMode.enabled(this)) AgentMode.disable(this);
+        endAgent();
+    }
+
+    private void endAgent() {
+        agentShown = false;
+        cancelAgentRequest();
+        finish();
+    }
+
+    /**
+     * Ends a waiting request sent in agent mode, even if no AskActivity is open. A reviewed request
+     * isn't affected. The host may still finish one it already received. Main thread only.
+     */
+    static void cancelAgentRequest() {
+        Sent last = lastSent;
+        if (last == null || !last.agent) return;
+        if (AskOutbox.cancel(last.id)) {
+            lastSent = null;
+        } else {
+            AskOutbox.stop(last.id);
+        }
     }
 
     private void on(int id, Runnable action) {
@@ -415,7 +476,7 @@ public final class AskActivity extends Activity {
                         : clip(
                                 rawSource.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+", " ").trim(),
                                 MAX_SOURCE);
-        open(() -> new Shot(outgoing(raw), label), R.string.ask_capture_failed);
+        open(() -> new Shot(outgoing(raw), label, true), R.string.ask_capture_failed);
     }
 
     /** Replaces the current image, off the main thread. On failure there is no image. */
@@ -470,7 +531,7 @@ public final class AskActivity extends Activity {
                                 decoder.setTargetSize(scaled(width, scale), scaled(height, scale));
                             }
                         });
-        return new Shot(outgoing(photo), label);
+        return new Shot(outgoing(photo), label, false);
     }
 
     /**
@@ -517,17 +578,48 @@ public final class AskActivity extends Activity {
 
     // Review
 
+    /** Opens the review. In agent mode the same button sends once instead. */
     private void review() {
         if (shot == null || pending != null || sent != null || opening != null) return;
+        // What the button said decides. If the mode has ended since, nothing is sent.
+        boolean agent = agentShown;
+        if (agent && !agentActive()) {
+            endAgent();
+            return;
+        }
+        // A new image can replace the screen of a request that is still waiting.
+        if (AskOutbox.busy()) {
+            notice = R.string.ask_busy;
+            render();
+            scrollToTop();
+            return;
+        }
         String asked = clip(question.getText().toString().trim(), MAX_QUESTION);
-        notice = asked.isEmpty() ? R.string.ask_question_missing : 0;
-        if (!asked.isEmpty()) {
-            pending = new Consent(shot, asked, previous);
+        boolean missing = blank(asked);
+        notice = missing ? R.string.ask_question_missing : 0;
+        if (!missing) {
+            Consent consent = new Consent(shot, asked, previous);
             getWindow().getInsetsController().hide(WindowInsets.Type.ime());
-            scroll.postDelayed(expire, CONSENT_MS);
+            if (agent) {
+                submit(consent, true);
+            } else {
+                pending = consent;
+                scroll.postDelayed(expire, CONSENT_MS);
+            }
         }
         render();
         scrollToTop();
+    }
+
+    /** Unlike trim(), also covers no-break, ideographic and invisible characters. */
+    private static boolean blank(String value) {
+        return value.codePoints()
+                .allMatch(
+                        c ->
+                                Character.isWhitespace(c)
+                                        || Character.isSpaceChar(c)
+                                        || Character.isISOControl(c)
+                                        || Character.getType(c) == Character.FORMAT);
     }
 
     /** Drops an unanswered approval and returns to the question. Nothing was queued. */
@@ -547,23 +639,27 @@ public final class AskActivity extends Activity {
         if (SystemClock.elapsedRealtime() >= consent.deadline) {
             notice = R.string.ask_expired;
         } else if (shot != null && shot.image == consent.image) {
-            String id =
-                    AskOutbox.submit(
-                            this,
-                            consent.image,
-                            consent.source,
-                            consent.question,
-                            consent.previousQuestion,
-                            consent.previousAnswer);
-            if (id == null) {
-                notice = R.string.ask_not_queued;
-            } else {
-                sent = new Sent(id, consent.question);
-                lastSent = sent;
-            }
+            submit(consent, false);
         }
         render();
         scrollToTop();
+    }
+
+    private void submit(Consent consent, boolean agent) {
+        String id =
+                AskOutbox.submit(
+                        this,
+                        consent.image,
+                        consent.source,
+                        consent.question,
+                        consent.previousQuestion,
+                        consent.previousAnswer);
+        if (id == null) {
+            notice = R.string.ask_not_queued;
+        } else {
+            sent = new Sent(id, consent.question, agent);
+            lastSent = sent;
+        }
     }
 
     /** Leaves the review, or drops a request render-farm hasn't received. */
@@ -572,17 +668,40 @@ public final class AskActivity extends Activity {
             cancelReview(0);
             return;
         }
-        if (sent == null || !status().equals("queued")) return;
-        AskOutbox.cancel(sent.id);
-        String status = status();
-        // The host can claim it first. Then it was sent, and this keeps showing it. A dropped
-        // request becomes unconfirmed, but this one was still queued just now.
-        if (!status.equals("claimed") && !status.equals("completed")) {
+        if (sent == null) return;
+        if (AskOutbox.cancel(sent.id)) {
             if (lastSent == sent) lastSent = null;
             sent = null;
             notice = R.string.ask_canceled;
+        } else {
+            // The host can claim it first. If it expired instead, the status says so.
+            notice = status().equals(AskOutbox.UNSENT) ? 0 : R.string.ask_cancel_late;
         }
         render();
+        scrollToTop();
+    }
+
+    /** Gives up on an answer. Only this phone knows, so the host may still finish. */
+    private void stopWaiting() {
+        if (sent == null) return;
+        // If this returns false, the request has just ended and its result is shown.
+        if (AskOutbox.stop(sent.id)) notice = 0;
+        render();
+        scrollToTop();
+    }
+
+    /** Drops an ended request from this phone, with its question, answer and image. */
+    private void clearResult() {
+        if (sent == null || waiting(status())) return;
+        AskOutbox.clear(sent.id);
+        if (lastSent == sent) lastSent = null;
+        sent = null;
+        shot = null;
+        previous = null;
+        question.setText("");
+        notice = R.string.ask_cleared;
+        render();
+        scrollToTop();
     }
 
     private void remove() {
@@ -634,8 +753,23 @@ public final class AskActivity extends Activity {
     }
 
     private void render() {
-        if (scroll == null) return;
+        if (scroll == null || isFinishing()) return;
         scroll.removeCallbacks(tick);
+        boolean agent = agentActive();
+        if (!agent) {
+            // The broadcast can be missed, for example during a rotation.
+            if (agentShown) {
+                endAgent();
+                return;
+            }
+            cancelAgentRequest();
+            // Canceled before render-farm received it, so there is no status left to show.
+            if (sent != null && sent.agent && status().isEmpty()) {
+                sent = null;
+                notice = R.string.ask_canceled;
+            }
+        }
+        agentShown = agent;
         boolean result = sent != null;
         boolean reviewing = pending != null;
         boolean busy = opening != null;
@@ -649,10 +783,16 @@ public final class AskActivity extends Activity {
                         result
                                 ? R.string.ask_title_result
                                 : reviewing ? R.string.ask_title_review : R.string.ask_title));
+        visible(R.id.ask_agent, agent);
         text(R.id.ask_notice, notice == 0 ? "" : getString(notice));
         visible(R.id.ask_notice, notice != 0);
         visible(R.id.ask_empty, !result && shot == null);
-        text(R.id.ask_empty, getString(busy ? R.string.ask_opening : R.string.ask_empty));
+        text(
+                R.id.ask_empty,
+                getString(
+                        busy
+                                ? R.string.ask_opening
+                                : agent ? R.string.ask_empty_agent : R.string.ask_empty));
 
         showImage();
         visible(R.id.ask_caption, shot != null);
@@ -664,6 +804,7 @@ public final class AskActivity extends Activity {
                                 result ? R.string.ask_caption_sent : R.string.ask_caption_exact,
                                 shot.image.getWidth(),
                                 shot.image.getHeight()));
+        visible(R.id.ask_screenshot_note, shot != null && shot.screenshot && !result);
         visible(R.id.ask_remove, shot != null && !result);
 
         visible(R.id.ask_question, composing && shot != null);
@@ -678,12 +819,12 @@ public final class AskActivity extends Activity {
         visible(R.id.ask_asked, reviewing || result);
         text(R.id.ask_asked_text, reviewing ? pending.question : result ? sent.question : "");
         visible(R.id.ask_consent, reviewing);
-        if (reviewing) showConsent();
+        showConsent();
         visible(R.id.ask_destination_box, shot != null && !result);
+        visible(R.id.ask_agent_note, agent && composing && shot != null);
 
         visible(R.id.ask_result, result);
-        if (result) showResult(status);
-        else scroll.setKeepScreenOn(false);
+        showResult(status);
 
         boolean queued = status.equals("queued");
         visible(R.id.ask_actions, reviewing || queued);
@@ -693,6 +834,17 @@ public final class AskActivity extends Activity {
                 R.id.ask_cancel,
                 getString(queued ? R.string.ask_cancel_request : R.string.ask_cancel));
 
+        boolean claimed = status.equals("claimed");
+        visible(R.id.ask_stop_note, claimed);
+        visible(R.id.ask_stop, claimed);
+
+        visible(R.id.ask_clear, result && !waiting);
+        text(
+                R.id.ask_clear,
+                getString(
+                        status.equals("completed")
+                                ? R.string.ask_clear
+                                : R.string.ask_clear_request));
         visible(R.id.ask_followup, result && !waiting && shot != null);
         text(
                 R.id.ask_followup,
@@ -704,6 +856,7 @@ public final class AskActivity extends Activity {
         visible(R.id.ask_enable, setup);
         visible(R.id.ask_access, setup && !result && canRequestAccess());
         visible(R.id.ask_opt_in, setup);
+        text(R.id.ask_opt_in, getString(agent ? R.string.ask_opt_in_agent : R.string.ask_opt_in));
         if (setup)
             text(
                     R.id.ask_enable,
@@ -714,9 +867,19 @@ public final class AskActivity extends Activity {
                 getString(shot == null && !result ? R.string.ask_pick : R.string.ask_pick_other));
         visible(R.id.ask_text_only, !reviewing);
         visible(R.id.ask_review, composing && shot != null);
+        text(R.id.ask_review, getString(agent ? R.string.ask_send_once : R.string.ask_review));
+        // Keeps its space while waiting, so a second tap on Send once can't cancel.
+        if (waiting && sent.agent) findViewById(R.id.ask_review).setVisibility(View.INVISIBLE);
     }
 
+    /** Fills in the review, or empties it so hidden views don't keep the text. */
     private void showConsent() {
+        if (pending == null) {
+            text(R.id.ask_source_text, "");
+            text(R.id.ask_previous_question, "");
+            text(R.id.ask_previous_answer, "");
+            return;
+        }
         text(
                 R.id.ask_source_text,
                 pending.source.isEmpty() ? getString(R.string.ask_source_omitted) : pending.source);
@@ -734,7 +897,14 @@ public final class AskActivity extends Activity {
         image.setImageDrawable(next == null ? null : new BitmapDrawable(getResources(), next));
     }
 
+    /** Shows the request's status and answer, or empties them so hidden views don't keep them. */
     private void showResult(String status) {
+        if (sent == null) {
+            text(R.id.ask_status, "");
+            text(R.id.ask_reply, "");
+            scroll.setKeepScreenOn(false);
+            return;
+        }
         int label;
         switch (status) {
             case "queued":
@@ -745,6 +915,15 @@ public final class AskActivity extends Activity {
                 break;
             case "completed":
                 label = R.string.ask_completed;
+                break;
+            case "unsent":
+                label = R.string.ask_unsent;
+                break;
+            case "failed":
+                label = R.string.ask_failed;
+                break;
+            case "stopped":
+                label = R.string.ask_stopped;
                 break;
             case "unconfirmed":
                 label = R.string.ask_unconfirmed;

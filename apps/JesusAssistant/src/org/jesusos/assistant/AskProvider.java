@@ -45,9 +45,29 @@ public final class AskProvider extends ContentProvider {
     public Bundle call(String method, String arg, Bundle extras) {
         // Android doesn't check a provider's read or write permission for call().
         Context context = requireShell();
-        if (!"status".equals(method)) throw new IllegalArgumentException("Unknown method");
         Bundle result = new Bundle();
-        result.putString("data", AskOutbox.hostStatus(context));
+        switch (method) {
+            case "status":
+                String status = AskOutbox.hostStatus(context);
+                result.putString("data", arg == null ? status : AskOutbox.status(arg));
+                break;
+            case "mode":
+                result.putString(
+                        "data",
+                        !AgentMode.supported(context)
+                                ? "unsupported"
+                                : !AgentMode.decided(context)
+                                        ? "undecided"
+                                        : !AgentMode.saved(context)
+                                                ? "off"
+                                                : AgentMode.ready(context) ? "ready" : "enabled");
+                break;
+            case "diagnostics":
+                result.putString("data", AgentDiagnostics.report(context));
+                break;
+            default:
+                throw new IllegalArgumentException("Unknown method");
+        }
         return result;
     }
 
