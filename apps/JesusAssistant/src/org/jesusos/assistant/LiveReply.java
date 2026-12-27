@@ -78,7 +78,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     // Phone Use accepts no more than this for one field.
     private static final int[] RETRY_MS = {1_000, 4_000, 10_000};
     private static final long RESTORE_MS = 6 * 60 * 60_000;
+    // After the first frame, or at the latest without one.
     private static final long COVERED_MS = 1000;
+    private static final long UNDRAWN_MS = 5000;
     private static final long STOP_MS = 20_000;
     private static final int MAX_DRAFT = 2000;
     private static final int MAX_NAME = 80;
@@ -126,6 +128,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private String inserted;
 
     private DraftPermit draft;
+    private Covered covered;
 
     /** The linked machine from the settings, or null. Only a new conversation can choose it. */
     private JSONObject peer;
@@ -255,7 +258,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         mode = Mode.COMPOSE;
         opening = true;
         render();
-        if (panel != null) main.postDelayed(new Covered(panel), COVERED_MS);
+        if (panel != null) new Covered(panel).watch();
     }
 
     /** Whether the first question of a conversation was refused, so there is no conversation. */
@@ -1177,8 +1180,26 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             this.prompt = prompt;
         }
 
+        /** Focus follows the first frame, which can take over a second in a new process. */
+        void watch() {
+            if (covered != null) main.removeCallbacks(covered);
+            covered = this;
+            prompt.getViewTreeObserver()
+                    .registerFrameCommitCallback(
+                            () ->
+                                    main.post(
+                                            () -> {
+                                                if (covered == this)
+                                                    main.postDelayed(this, COVERED_MS);
+                                            }));
+            main.postDelayed(this, UNDRAWN_MS);
+        }
+
         @Override
         public void run() {
+            main.removeCallbacks(this);
+            if (covered != this) return;
+            covered = null;
             if (panel != prompt || mode != Mode.COMPOSE || panel.hasWindowFocus()) return;
             if (state == null) {
                 dismiss();
