@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { fixturePassed } from "./fixtures";
 
 const cases =
-  "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,confirm_shade,approved_home,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock";
+  "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,confirm_shade,approved_home,approved_shade,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock";
 export async function testPhoneUse(
   dir: string,
   command: (args: string[], ms?: number) => Promise<string>,

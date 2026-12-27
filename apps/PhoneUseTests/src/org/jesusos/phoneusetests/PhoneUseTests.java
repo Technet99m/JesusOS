@@ -46,7 +46,7 @@ public final class PhoneUseTests extends Instrumentation {
     private static final long WAIT_MS = 10_000;
     private static final String PASSED =
             "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,"
-                    + "confirm_home,confirm_shade,approved_home,approved_stop,approved_back,"
+                    + "confirm_home,confirm_shade,approved_home,approved_shade,approved_stop,approved_back,"
                     + "notification_stop,draft,lock,confirm_lock,approved_lock";
 
     private static final String STOPPED = "You stopped Phone Use.";
@@ -110,6 +110,10 @@ public final class PhoneUseTests extends Instrumentation {
             leave("confirm_home", Moment.CONFIRM, AccessibilityService.GLOBAL_ACTION_HOME);
             confirmShade();
             leave("approved_home", Moment.APPROVED, AccessibilityService.GLOBAL_ACTION_HOME);
+            leave(
+                    "approved_shade",
+                    Moment.APPROVED,
+                    AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS);
             approvedStop();
             leave("approved_back", Moment.APPROVED, AccessibilityService.GLOBAL_ACTION_BACK);
             notificationStop();
@@ -122,7 +126,8 @@ public final class PhoneUseTests extends Instrumentation {
             result.putString("result", "FAIL");
             result.putString("failed", stage);
             closeShade();
-            result.putString("ended", ended());
+            // Opening the result screen would itself interrupt a pending confirmation.
+            result.putString("ended", "confirm_shade".equals(test) ? "unknown" : ended());
             cleanUp();
             finish(Activity.RESULT_CANCELED, result);
             return;
@@ -190,6 +195,7 @@ public final class PhoneUseTests extends Instrumentation {
     private void closeShade() {
         if (!shadeRequested) return;
         try {
+            SystemClock.sleep(1_000);
             ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
             waitUntil(() -> currentFocus().contains(" u0 ") && !shadeFocused());
             shadeRequested = false;
@@ -416,12 +422,19 @@ public final class PhoneUseTests extends Instrumentation {
         startSession("");
         String draft = reachAndReadDraft(moment);
         step("leave");
+        shadeRequested = action == AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS;
         require(ui.performGlobalAction(action));
+        if (shadeRequested) waitUntil(this::shadeFocused);
         step("stopped");
         waitUntil(() -> !hasStopNotification());
         SystemClock.sleep(SETTLE_MS);
-        if (action == AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) {
-            ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+        if (shadeRequested) {
+            require(shadeFocused());
+            require(
+                    ui.performGlobalAction(
+                            AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE));
+            waitUntil(() -> currentFocus().contains(" u0 " + LAB + "/"));
+            shadeRequested = false;
         }
         step("return");
         // Feedback Lab consumes the cancelling Back press and must keep the same form visible.
@@ -441,8 +454,10 @@ public final class PhoneUseTests extends Instrumentation {
         step("focus");
         settledControl(PHONE_USE, "confirm_deny", 250);
         // Includes the window's identity, so a replacement confirmation would not match.
+        String suffix = " u0 " + PHONE_USE + "/" + PHONE_USE + ".ConfirmActivity}";
+        waitUntil(() -> currentFocus().endsWith(suffix));
         String confirmation = currentFocus();
-        require(confirmation.endsWith(" u0 " + PHONE_USE + "/" + PHONE_USE + ".ConfirmActivity}"));
+        require(confirmation.endsWith(suffix));
         step("open");
         shadeRequested = true;
         require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS));
@@ -458,8 +473,19 @@ public final class PhoneUseTests extends Instrumentation {
                         AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE));
         waitUntil(() -> currentFocus().equals(confirmation));
         shadeRequested = false;
-        // Checks the exact text again, and that approval is offered again but not given.
-        confirm();
+        step("disarmed");
+        waitUntil(
+                () -> {
+                    AccessibilityNodeInfo root = focusedRoot(PHONE_USE);
+                    if (root == null) return false;
+                    AccessibilityNodeInfo button = findIn(root, PHONE_USE, "confirm_approve");
+                    if (button == null) return false;
+                    require(!button.isEnabled());
+                    return true;
+                });
+        step("rearmed");
+        require(await(PHONE_USE, "confirm_text", null).getText().toString().equals(TEXT));
+        await(PHONE_USE, "confirm_approve", null);
         step("answer");
         settledControl(PHONE_USE, "confirm_deny", 250);
         require(currentFocus().equals(confirmation));

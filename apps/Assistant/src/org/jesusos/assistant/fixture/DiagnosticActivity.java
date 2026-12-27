@@ -27,6 +27,7 @@ import java.time.Instant;
 
 /** Signature-protected review for TestTarget. Delivers only to a private process in this app. */
 public final class DiagnosticActivity extends Activity implements ServiceConnection {
+    private static final long ARM_MS = 700;
     private static final long REPLY_MS = 4_000;
     private DiagnosticReport report;
     private Button approve;
@@ -47,12 +48,16 @@ public final class DiagnosticActivity extends Activity implements ServiceConnect
     private final Messenger replies =
             new Messenger(new Handler(Looper.getMainLooper(), this::receive));
     private final Runnable timeout = this::timeOut;
+    private final Runnable arm = () -> approve.setEnabled(!decided && visible());
 
     @Override
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (approve != null)
-            approve.setEnabled(focused && !decided && !DiagnosticService.locked(this));
+        if (approve == null) return;
+        // A tap intended to dismiss the shade must not immediately approve the report.
+        handler.removeCallbacks(arm);
+        approve.setEnabled(false);
+        if (focused && !decided) handler.postDelayed(arm, ARM_MS);
     }
 
     @Override
@@ -130,6 +135,7 @@ public final class DiagnosticActivity extends Activity implements ServiceConnect
 
         approve.setOnClickListener(
                 view -> {
+                    if (decided || !approve.isEnabled() || !visible()) return;
                     decided = true;
                     approve.setEnabled(false);
                     include.setEnabled(false);
@@ -331,6 +337,7 @@ public final class DiagnosticActivity extends Activity implements ServiceConnect
 
     /** Drops the approval before closing, so nothing pending can still be sent. */
     private void cancel() {
+        handler.removeCallbacks(arm);
         if (report != null) report.cancel();
         request = null;
         awaitingReply = false;

@@ -47,11 +47,11 @@ Require exactly these result fields in either order, followed by the final code.
 
 ```text
 INSTRUMENTATION_RESULT: result=PASS
-INSTRUMENTATION_RESULT: passed=access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,confirm_shade,approved_home,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock
+INSTRUMENTATION_RESULT: passed=access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,confirm_shade,approved_home,approved_shade,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock
 INSTRUMENTATION_CODE: -1
 ```
 
-`confirm_shade` opens the notification shade over a pending confirmation. It verifies the shade has focus and the Stop notification is still present. After dismissing the shade, it requires the same confirmation window and the exact original text. It chooses Deny and verifies the original draft remains without a submission.
+`confirm_shade` opens the notification shade over a pending confirmation. It verifies the shade has focus and the Stop notification is still present. After dismissing the shade, it requires the same confirmation window and the exact original text. The runner observes the disabled approval button before it becomes available again. It chooses Deny and verifies the original draft remains without a submission. The separate `approved_shade` case opens the shade during the pause between approval and submission. The session must stop and the draft must remain unsent.
 
 The runner captures the draft before leaving the form and checks it on return and again after the input delay. `approved_back` presses Back once Feedback Lab regains focus after approval. The form must stay visible with the draft intact, a user cancellation and no submission. The test does not reopen Feedback Lab after Back.
 

@@ -172,6 +172,10 @@ public final class FixtureTests extends Instrumentation {
                                                 + "\nBuild "
                                                 + Build.FINGERPRINT)));
         expectChecked("diagnostic_build");
+        String notice = text("diagnostic_notice");
+        require(notice.startsWith("Local simulation only."));
+        String label = text("diagnostic_approve");
+        require(label.equals("Approve and send to simulation"));
         String review = awaitFocusedWindow(REVIEW_WINDOW);
         require(shell("pidof " + RECIPIENT).isEmpty());
         try {
@@ -190,14 +194,38 @@ public final class FixtureTests extends Instrumentation {
                             AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE));
             // The window token also proves that the review was not relaunched.
             require(awaitFocusedWindow(REVIEW_WINDOW).equals(review));
+            expectDisarmed();
         } catch (RuntimeException | AssertionError failure) {
             dismissShade();
             throw failure;
         }
         stage("shade_preview");
+        require(text("diagnostic_approve").equals(label));
+        require(text("diagnostic_notice").equals(notice));
         require(text("diagnostic_preview").equals(preview));
         expectChecked("diagnostic_build");
         require(shell("pidof " + RECIPIENT).isEmpty());
+    }
+
+    /** Observe the returning button before it is armed again, without pressing it. */
+    private void expectDisarmed() {
+        long deadline = SystemClock.elapsedRealtime() + WAIT_MS;
+        do {
+            require(!keyguard.isKeyguardLocked());
+            if (Build.VERSION.SDK_INT >= 34) ui.clearCache();
+            AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+            if (root != null && ASSISTANT.contentEquals(root.getPackageName())) {
+                List<AccessibilityNodeInfo> nodes =
+                        root.findAccessibilityNodeInfosByViewId(
+                                ASSISTANT + ":id/diagnostic_approve");
+                if (!nodes.isEmpty()) {
+                    require(nodes.size() == 1 && !nodes.get(0).isEnabled());
+                    return;
+                }
+            }
+            SystemClock.sleep(50);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError();
     }
 
     /** Best effort after a failure. The caller still reports the original failure and stage. */
@@ -222,7 +250,7 @@ public final class FixtureTests extends Instrumentation {
         throw new AssertionError();
     }
 
-    /** Reads the whole dump but keeps only the default display's focused window. */
+    /** Only the single-display, primary-user emulator is supported. */
     private String focusedWindow() {
         require(!keyguard.isKeyguardLocked());
         try (BufferedReader out =

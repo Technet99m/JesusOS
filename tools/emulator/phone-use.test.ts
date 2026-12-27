@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { testPhoneUse } from "./phone-use";
 
 const contract =
-  "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,confirm_shade,approved_home,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock";
+  "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,confirm_shade,approved_home,approved_shade,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock";
 const pass = [
   "INSTRUMENTATION_RESULT: passed=" + contract,
   "INSTRUMENTATION_RESULT: result=PASS",
@@ -52,6 +52,7 @@ test("Phone Use requires all interruptions and installs only missing test packag
   );
   for (const malformed of [
     pass.replace(",confirm_shade", ""),
+    pass.replace(",approved_shade", ""),
     "INSTRUMENTATION_RESULT: result=PASS\n" + pass,
     "INSTRUMENTATION_RESULT: passed=partial\n" + pass,
     "INSTRUMENTATION_ABORTED: private\n" + pass,
