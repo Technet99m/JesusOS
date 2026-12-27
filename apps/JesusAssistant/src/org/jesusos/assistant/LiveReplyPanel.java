@@ -8,6 +8,8 @@ import android.view.VelocityTracker;
 import android.view.ViewConfiguration;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 /** The floating card. Turns vertical drags into up and down, and limits the card's height. */
 public final class LiveReplyPanel extends LinearLayout {
@@ -28,6 +30,11 @@ public final class LiveReplyPanel extends LinearLayout {
     private float downX, downY;
     private boolean dragging;
     private VelocityTracker velocity;
+    private OnBackInvokedDispatcher backs;
+    private final OnBackInvokedCallback back =
+            () -> {
+                if (listener != null) listener.onBack();
+            };
 
     public LiveReplyPanel(Context context, AttributeSet attributes) {
         super(context, attributes);
@@ -50,13 +57,17 @@ public final class LiveReplyPanel extends LinearLayout {
     @Override
     protected void onMeasure(int width, int height) {
         int max = limit;
-        if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED)
-            max = Math.min(max, MeasureSpec.getSize(height));
         ScrollView scroll = findViewById(R.id.live_scroll);
         LayoutParams params = (LayoutParams) scroll.getLayoutParams();
         params.weight = 0;
         params.height = LayoutParams.WRAP_CONTENT;
         super.onMeasure(width, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        // In very large text the rest alone can be taller. It must not be cut off.
+        int rest = getMeasuredHeight();
+        if (scroll.getVisibility() != GONE) rest -= scroll.getMeasuredHeight();
+        max = Math.max(max, rest);
+        if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED)
+            max = Math.min(max, MeasureSpec.getSize(height));
         if (getMeasuredHeight() <= max && !fill) return;
         // Everything else keeps its height, and the text gets what is left.
         params.weight = 1;
@@ -133,9 +144,20 @@ public final class LiveReplyPanel extends LinearLayout {
 
     @Override
     protected void onDetachedFromWindow() {
+        if (backs != null) backs.unregisterOnBackInvokedCallback(back);
+        backs = null;
         super.onDetachedFromWindow();
         if (velocity != null) velocity.recycle();
         velocity = null;
+    }
+
+    /** Android 13 and later deliver Back here and not as a key. The keyboard still closes first. */
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        backs = findOnBackInvokedDispatcher();
+        if (backs != null)
+            backs.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
     }
 
     @Override
