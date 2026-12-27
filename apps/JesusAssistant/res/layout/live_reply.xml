@@ -171,20 +171,21 @@
             android:padding="1dp"
             android:scaleType="centerCrop" />
 
-        <TextView
-            android:id="@+id/live_picture_note"
-            style="@style/JosText.Label"
-            android:layout_width="0dp"
-            android:layout_marginStart="@dimen/jos_space_3"
-            android:layout_weight="1"
-            android:fontFamily="sans-serif" />
-
+        <!-- Keep removal next to the preview, clear of the floating accessibility shortcut. -->
         <ImageButton
             android:id="@+id/live_picture_remove"
             style="@style/JosIconButton"
             android:contentDescription="@string/live_picture_remove"
             android:src="@drawable/jos_ic_close"
             android:tint="@color/jos_text_muted" />
+
+        <TextView
+            android:id="@+id/live_picture_note"
+            style="@style/JosText.Label"
+            android:layout_width="0dp"
+            android:layout_marginEnd="@dimen/jos_space_3"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif" />
     </LinearLayout>
 
     <TextView
