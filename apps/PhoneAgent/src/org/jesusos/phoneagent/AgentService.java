@@ -448,6 +448,7 @@ public final class AgentService extends AccessibilityService {
         private long clickAt;
         private boolean inputConfirmed;
         private int steps, failures;
+        private final ProgressGuard retries = new ProgressGuard();
         private Observation bound;
         // The last app opened with launch, and the task that was in front before.
         private String launched;
@@ -660,6 +661,16 @@ public final class AgentService extends AccessibilityService {
                                                 AgentService.this,
                                                 png -> {
                                                     if (!live()) return;
+                                                    if (bound != null
+                                                            && (screen.windowId != bound.windowId
+                                                                    || !screen.packageName.equals(
+                                                                            bound.packageName))) {
+                                                        end(
+                                                                "stale",
+                                                                "The original window is no longer"
+                                                                        + " in front.");
+                                                        return;
+                                                    }
                                                     if (png == null)
                                                         retry(
                                                                 callback,
@@ -700,6 +711,10 @@ public final class AgentService extends AccessibilityService {
                     return;
                 }
                 failures = changed ? 0 : failures + 1;
+                if (interactive && retries.exhausted(last, changed)) {
+                    end("stuck", "The screen isn't responding consistently. Please take over.");
+                    return;
+                }
                 if (!interactive && failures >= 2) {
                     end("stuck", "No progress after two attempts.");
                     return;
@@ -765,8 +780,8 @@ public final class AgentService extends AccessibilityService {
                 return;
             }
             if (interactive && "wait".equals(action) && decision.length() == 1) {
+                // Waiting never dispatched input. It must not authorize an app handoff.
                 last = action;
-                bound = null;
                 settle();
                 return;
             }
@@ -833,8 +848,8 @@ public final class AgentService extends AccessibilityService {
             launched = app;
             launchedFrom = bound == null ? AppTasks.NONE : bound.taskId;
             bound = null;
-            previousRevision = null;
-            previousImage = null;
+            // Compare the result with the last observation. Opening a different window resets
+            // the retry budget, but relaunching an unchanged picker must still count.
             target = app;
             MainActivity start = owner;
             owner = null;
