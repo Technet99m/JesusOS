@@ -1,0 +1,82 @@
+# Running an agent on the emulator
+
+There are two separate paths. Both target the checked x86_64 LineageOS 24.0
+userdebug phone. Keep all payloads, test signatures and evidence outside Git.
+
+## Integrated client
+
+The launcher entry and default assist gesture open T3 Code. Android init starts
+a dedicated service after first unlock. Only the owner profile is supported.
+The service runs as UID 5901 and keeps state in private, credential-encrypted
+storage under `/data/misc_ce/0/jesusos`. The app connects over a Unix socket.
+The service checks its Android peer's UID and SELinux domain.
+The server and the CLI share a local base directory and the
+Projects workspace. The [bridge](t3bridge/README.md) verifies the loopback
+server before sending a session credential. Thread creation sends no model
+prompt. Linked environments, provider sign-in and sending chat messages are
+separate work.
+
+The product build installs a read-only, reduced headless payload in
+`/product/bin/jos`. It replaces the pinned executable's ELF interpreter path
+with the bundled Debian loader, leaving the executable offsets intact.
+The product includes a service policy for this emulator. It leaves the Android
+app syscall filter intact and copies no accounts. Keep the test kit below out of the image.
+
+## Disposable Linux verification
+
+Use a private Linux amd64 workspace with Go 1.25, GCC with static glibc,
+Python 3.11+, GNU tar, dpkg-deb, curl, readelf, Git and Bun. Building the
+Debian file tree needs the ability to assign numeric owners. Use an empty
+private directory on a Linux filesystem. The [release pins](ARTIFACTS.md)
+and the Debian closure are inputs to the local build.
+
+```sh
+export JESUSOS_LOCAL=/root/dev/JesusOS-local
+umask 077
+mkdir -p "$JESUSOS_LOCAL"
+bash tools/local-agent/rootfs.sh build
+bash tools/local-agent/artifacts.sh fetch
+bash tools/local-agent/rootfs.sh verify "$JESUSOS_LOCAL/bin/t3"
+```
+
+Keep JESUSOS_LOCAL exported for both [product staging and verification](../platform/product.md).
+After building, use the image receipt, product output and emulator PATH from
+the [phone instructions](../../README.md#build-and-test-the-phone).
+Build JellySelectionTests separately. The launcher test never writes role or
+shortcut settings, signs in, or supplies a desktop URL.
+
+```sh
+bun tools/emulator/smoke.ts --kind lineage --boots 1 --provision --checksums "$run/images.sha256" --out "$evidence" --this-phone --jelly-selection "$driver"
+```
+
+The second path stages the complete Linux userland on a disposable guest.
+It needs the separate Phone Use test kit (PhoneAgent.apk and phone-mcp built
+for the emulator UID 5901) and DebugSettingsTests.apk. Use a fresh output path.
+
+```sh
+bash tools/local-agent/stage.sh "$phoneKit" "$debugKit" "$JESUSOS_LOCAL/kit"
+bun tools/emulator/smoke.ts --kind lineage --boots 1 --provision --checksums "$run/images.sha256" --out "$evidence" --local-agent "$JESUSOS_LOCAL/kit"
+```
+
+The test enables rooted debugging through Settings and temporarily enables
+the test accessibility controller. A root helper makes private mounts and
+a chroot, closes extra descriptors, disables core dumps, sets no-new-privileges
+and drops to UID/GID 5901 with only the inet group and no capabilities.
+The emulator kernel rejected a new PID namespace, so the helper uses a
+read-only bind of Android procfs in that case. This inherits the debug
+bridge's SELinux domain. It is **only a compatibility test**. The launcher
+never uses this helper. Root debugging and accessibility settings are
+restored, then the emulator exits. Do not put real accounts in the test.
+
+- The signed-out probe creates two Codex threads in separate workspaces,
+  persists marker items, restarts, reads and resumes them, and calls the
+  Android phone status tool before and after restart.
+- The offline check uses a scripted Responses API on guest loopback. Real
+  Codex requests a tool, reads its result, streams a reply, handles an
+  interruption and resumes. This demonstrates transport and lifecycle only.
+- The headless T3 test checks loopback binding, refusal without authentication,
+  project add/list/remove and orderly shutdown. It never starts a model turn.
+
+A separate [session adapter](session/README.md) speaks to the private
+on-phone conversation screen. It is not a T3 thread or a sign-in flow.
+No signed-in cloud turn is implied by these tests.

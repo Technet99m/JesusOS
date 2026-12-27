@@ -11,7 +11,7 @@ import shutil
 import struct
 import sys
 
-root, out = map(Path, sys.argv[1:])
+root, out, helpers = map(Path, sys.argv[1:])
 out.mkdir(mode=0o700)
 sources, targets = [], []
 
@@ -59,7 +59,7 @@ for name in ["ld-linux-x86-64.so.2", "libdl.so.2", "libm.so.6", "libstdc++.so.6"
         raise ValueError(name)
     add(src, "ld.so" if name.startswith("ld-") else name)
 add(binaries / "lib/libatomic.so.1", "libatomic.so.1")
-add(root / "t3bridge", "t3bridge")
+
 for package in ["@ff-labs", "@koromix", "@yuuang", "node-pty", "ffi-rs", "koffi", "undici"]:
     module = binaries / "node_modules" / package
     if not module.is_dir() or module.is_symlink():
@@ -67,6 +67,18 @@ for package in ["@ff-labs", "@koromix", "@yuuang", "node-pty", "ffi-rs", "koffi"
     for src in sorted(module.rglob("*")):
         if src.is_file() and src.name.endswith((".js", ".cjs", ".mjs", ".json", ".node", ".so")):
             add(src, str(src.relative_to(binaries)))
+
+# Check the installed bytes, including all native libraries and JS dependencies.
+pins = Path(__file__).with_name("product.sha256").read_text().splitlines()
+actual = []
+for target, source in sorted(zip(targets, sources)):
+    with (out / source).open("rb") as f:
+        actual.append(hashlib.file_digest(f, "sha256").hexdigest() + "  " + target)
+if actual != pins:
+    raise ValueError("Unexpected product dependency or content")
+
+for name in ("jesusd", "t3bridge"):
+    add(helpers / name, name)
 
 # Soong names intermediate outputs by basename, even with nested dsts.
 # Keep each package directory in its own module to avoid collisions.
@@ -82,6 +94,7 @@ with (out / "Android.bp").open("x") as bp:
         directory = str(Path("jos") / parent)
         bp.write(f'    relative_install_path: "{directory}",\n')
         if not parent:
+            bp.write('    init_rc: ["jesusd.rc"],\n')
             bp.write("    required: " + json.dumps(names[1:]) + ",\n")
         for prop, items in zip(["srcs", "dsts"], zip(*files)):
             bp.write(f"    {prop}: [\n")

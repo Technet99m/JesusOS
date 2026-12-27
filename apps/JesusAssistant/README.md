@@ -1,6 +1,6 @@
 # JesusOS Assistant
 
-This Android app opens a compact local thread panel through the launcher or Android’s assistant role. It declares no uses-permission entries. Launcher and assist intents never supply a prompt, screen content or tool approval. Text enters from another app only through the [share and selection preview](#share-text).
+The launcher exposes the assistant panel and T3 Code. On the integrated phone image the app contacts a separate service over a local socket. The client requests no network or boot permissions. T3 Code uses a separate local project and does not import older panel drafts. The default voice gesture opens T3 Code until screen capture is enabled. Launcher and assist intents never supply a prompt, screen content or tool approval. Text enters from another app only through the [share and selection preview](#share-text).
 
 - **This phone** keeps up to 32 independent local threads in the current Android user's private app data. Each holds an editable instruction, an optional read-only quote and up to 64 clock results. Backup is disabled. Deleting a thread removes it from the saved state.
 - **Save offline** keeps the draft when there is no model. Retry rechecks the local request. Only the exact command `/time` can run locally. Sending to the lab requires a separate review.

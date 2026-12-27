@@ -147,10 +147,26 @@ fi
 
 if [[ -n ${JESUSOS_LOCAL:-} ]]; then
   [[ $action == apply || $action == verify ]] || fail "Unexpected action"
-  python3 -IB "$manifest/tools/local-agent/product.py" "$JESUSOS_LOCAL" "$stage/runtime"
+  (
+    mkdir -p "$JESUSOS_LOCAL"/{cache,gopath,tmp,tools-home}
+    export GOCACHE=$JESUSOS_LOCAL/cache GOPATH=$JESUSOS_LOCAL/gopath TMPDIR=$JESUSOS_LOCAL/tmp HOME=$JESUSOS_LOCAL/tools-home
+    export GOTOOLCHAIN=local GOENV=off GOPROXY=off GOTELEMETRY=off CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+    for helper in t3bridge jesusd; do
+      (cd "$manifest/tools/local-agent/$helper" && go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$run/$helper" .)
+    done
+  )
+  python3 -IB "$manifest/tools/local-agent/product.py" "$JESUSOS_LOCAL" "$stage/runtime" "$run"
+  install -m 600 "$manifest/tools/platform/jesusd.rc" "$stage/runtime/jesusd.rc"
+  mkdir -m 700 "$stage/runtime-policy"
+  for input in "$manifest/tools/platform/runtime-policy/"*; do
+    [[ -f $input && ! -L $input ]] || fail "Expected regular runtime policy file"
+    [[ $input != *.md ]] || continue
+    install -m 600 "$input" "$stage/runtime-policy/"
+  done
   cat >>"$stage/product.mk" <<'MAKE'
 ifeq ($(TARGET_PRODUCT)-$(TARGET_BUILD_VARIANT),lineage_sdk_phone_x86_64-userdebug)
 PRODUCT_PACKAGES += JesusRuntime
+PRODUCT_PRIVATE_SEPOLICY_DIRS += vendor/extra/runtime-policy
 endif
 MAKE
 fi
