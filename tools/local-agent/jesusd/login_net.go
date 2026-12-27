@@ -57,6 +57,10 @@ func startRelay(ctx context.Context, dial func(context.Context, string) (net.Con
 			if err != nil {
 				return
 			}
+			if ctx.Err() != nil {
+				c.Close()
+				return
+			}
 			select {
 			case slots <- struct{}{}:
 				go func() {
@@ -91,6 +95,9 @@ func relay(ctx context.Context, c net.Conn, want string, dial func(context.Conte
 	if subtle.ConstantTimeCompare([]byte(header.Get("Proxy-Authorization")), []byte(want)) != 1 ||
 		!connect || !tls || !relayHosts[host] {
 		io.WriteString(c, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+		return
+	}
+	if ctx.Err() != nil {
 		return
 	}
 	up, err := dial(ctx, host)
