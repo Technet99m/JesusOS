@@ -122,7 +122,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     /** Where the last question with a subject was asked. Drafts only go there. */
     private LiveReplySource source = LiveReplySource.NONE;
 
-    private boolean drafted;
+    /** The field that already holds an answer from this card, or null. */
+    private String inserted;
+
     private DraftPermit draft;
 
     /** The linked machine from the settings, or null. Only a new conversation can choose it. */
@@ -453,9 +455,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         if (draft != null) draft.cancel();
         draft = null;
         // Only now, so that a prompt the user closes again leaves the last answer where it belongs.
-        LiveReplySource last = source;
         source = source.next(about == null ? null : about.from);
-        if (source != last) drafted = false;
         state.sent(command);
         mode = Mode.CARD;
         changed();
@@ -610,6 +610,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     // Putting the answer into the app it was asked over
 
+    /** The field of the last question, if it was asked over this app. */
+    String field(String name) {
+        return source.name.equals(name) ? source.field : null;
+    }
+
     private boolean canInsert() {
         return state != null
                 && state.phase == LiveReplyState.Phase.DONE
@@ -668,7 +673,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private void inserted(int result) {
         draft = null;
         note = result;
-        if (result == R.string.live_inserted) drafted = true;
+        if (result == R.string.live_inserted) inserted = source.field;
         raise();
         changed();
     }
@@ -1045,7 +1050,6 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         sentAbout = null;
         read = false;
         source = LiveReplySource.NONE;
-        drafted = false;
         note = 0;
     }
 
@@ -1556,7 +1560,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             default:
                 if (note == R.string.live_insert_stale) return R.string.live_copy;
                 if (!canInsert()) return 0;
-                return drafted ? R.string.live_insert_again : R.string.live_insert;
+                return source.field != null && source.field.equals(inserted)
+                        ? R.string.live_insert_again
+                        : R.string.live_insert;
         }
     }
 
