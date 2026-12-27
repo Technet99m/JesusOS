@@ -1050,6 +1050,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         sentAbout = null;
         read = false;
         source = LiveReplySource.NONE;
+        inserted = null;
         note = 0;
     }
 

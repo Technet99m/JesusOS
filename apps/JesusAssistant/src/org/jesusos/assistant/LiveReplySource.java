@@ -1,15 +1,15 @@
 package org.jesusos.assistant;
 
 /**
- * The app a question was asked over, and the empty text field that was in use there. An answer can
- * only be put into that field, so every new question must say where it was asked.
+ * The app a question was asked over and its verified draft field, if any. An answer can only be put
+ * into that field, so every new question must say where it was asked.
  */
 final class LiveReplySource {
     static final LiveReplySource NONE = new LiveReplySource("", "", null);
 
     final String name, label;
 
-    /** What {@link DraftPermit#remember} returned, or null if there was no empty field. */
+    /** A handle to an empty field or our own unchanged draft. Null otherwise. */
     final String field;
 
     LiveReplySource(String name, String label, String field) {
