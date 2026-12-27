@@ -68,7 +68,21 @@ for package in ["@ff-labs", "@koromix", "@yuuang", "node-pty", "ffi-rs", "koffi"
         if src.is_file() and src.name.endswith((".js", ".cjs", ".mjs", ".json", ".node", ".so")):
             add(src, str(src.relative_to(binaries)))
 
-# Check the installed bytes, including all native libraries and JS dependencies.
+add(Path(__file__).with_name("T3-LICENSE"), "T3-LICENSE")
+
+# T3 serves the web client from "client" beside its executable. Keep every file:
+# .vite/manifest.json selects immutable caching, and the notices must ship too.
+client = binaries / "client"
+if not client.is_dir() or client.is_symlink():
+    raise ValueError("client")
+for src in sorted(client.rglob("*")):
+    if src.is_symlink() or not (src.is_dir() or src.is_file()):
+        raise ValueError(str(src.relative_to(binaries)))
+    if src.is_file():
+        add(src, str(src.relative_to(binaries)))
+
+# Check the installed bytes, including all native libraries, JS dependencies and
+# the web client.
 pins = Path(__file__).with_name("product.sha256").read_text().splitlines()
 actual = []
 for target, source in sorted(zip(targets, sources)):
