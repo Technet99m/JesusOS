@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="camera_ask_title">Ask about this photo</string>
+    <string name="camera_ask_close">Close</string>
+    <string name="camera_ask_image">Photo to send</string>
+    <string name="camera_ask_question_label">Question</string>
+    <string name="camera_ask_question_hint">Ask a question about this photo</string>
+    <string name="camera_ask_followup_hint">Ask a follow-up</string>
+    <string name="camera_ask_question_missing">Write a question first.</string>
+    <string name="camera_ask_answer_label">Answer</string>
+    <string name="camera_ask_include">Send the question and answer above too.</string>
+    <string name="camera_ask_note">The provider may keep what you send. The photo isn’t saved on this phone.</string>
+    <string name="camera_ask_destination_phone">This phone · Sends this frame and question to your model provider</string>
+    <string name="camera_ask_destination_agent">Agent testing mode · Sends this frame and question to the test host and model provider</string>
+    <string name="camera_ask_destination_changed">Not sent. The destination has changed. Check it above “Send”, then try again.</string>
+    <string name="camera_ask_send">Send</string>
+    <string name="camera_ask_refresh">New photo</string>
+    <string name="camera_ask_waiting">Waiting for an answer…</string>
+    <string name="camera_ask_cancel">Cancel</string>
+    <string name="camera_ask_stopped">Stopped waiting. The photo and question may already have been sent.</string>
+    <string name="camera_ask_not_sent">Couldn’t send this. Try again.</string>
+    <string name="camera_ask_no_answer">No answer. The photo and question may already have been sent.</string>
+    <string name="camera_ask_session_ended">The earlier question and answer are no longer available. You can ask a new question.</string>
+</resources>

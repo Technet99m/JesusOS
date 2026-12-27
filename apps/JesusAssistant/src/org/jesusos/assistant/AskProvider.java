@@ -62,6 +62,17 @@ public final class AskProvider extends ContentProvider {
                                                 ? "off"
                                                 : AgentMode.ready(context) ? "ready" : "enabled");
                 break;
+            case "preflight":
+                if (!AskOutbox.usable(context) || !AgentMode.supported(context))
+                    throw new SecurityException();
+                try {
+                    org.json.JSONObject checks = T3Runtime.call(context, "preflight", "", "");
+                    for (String key : new String[] {"runtime", "auth", "model"})
+                        result.putBoolean(key, checks.getBoolean(key));
+                } catch (Exception ignored) {
+                    throw new IllegalStateException("Connectivity check unavailable");
+                }
+                break;
             case "diagnostics":
                 result.putString("data", AgentDiagnostics.report(context));
                 break;

@@ -19,8 +19,8 @@
     <string name="t3_resume_last">Resume · last opened</string>
 
     <!-- Provider -->
-    <string name="t3_signed_out">Signed out</string>
-    <string name="t3_signed_out_note">You can create and open threads, but you can’t sign in to an AI provider or send messages here yet.</string>
+    <string name="t3_signed_out">Model provider</string>
+    <string name="t3_signed_out_note">Local threads work without an account. Sign in separately for camera questions. Sending messages from this view is still unavailable.</string>
 
     <!-- New thread -->
     <string name="t3_new">New thread</string>

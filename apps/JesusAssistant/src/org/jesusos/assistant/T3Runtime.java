@@ -57,7 +57,7 @@ final class T3Runtime {
         throw new TimeoutException();
     }
 
-    private static JSONObject read(InputStream stream) throws Exception {
+    static JSONObject read(InputStream stream) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         for (int n; (n = stream.read(buffer)) != -1; ) {
