@@ -14,6 +14,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -487,7 +488,7 @@ public final class PanelTests extends Instrumentation {
         autoRotate = system(Settings.System.ACCELEROMETER_ROTATION);
         userRotation = system(Settings.System.USER_ROTATION);
         caller();
-        turn(UiAutomation.ROTATION_FREEZE_0);
+        turn(UiAutomation.ROTATION_FREEZE_0, false);
 
         String[] interruptions = {"shade", "home", "rotate", "lock"};
         String button = "Review";
@@ -575,11 +576,12 @@ public final class PanelTests extends Instrumentation {
             stage = name + "_background";
             waitUntil(() -> backgrounded(name.startsWith("pending_")));
         } else if ("rotate".equals(how)) {
-            turn(UiAutomation.ROTATION_FREEZE_90);
+            boolean panel = name.startsWith("pending_");
+            turn(UiAutomation.ROTATION_FREEZE_90, panel);
             stage = name + "_landscape";
             checkReturn.run();
             stage = name + "_return";
-            turn(UiAutomation.ROTATION_FREEZE_0);
+            turn(UiAutomation.ROTATION_FREEZE_0, panel);
         } else if ("shade".equals(how)) {
             shade(name.startsWith("pending_"));
             checkReturn.run();
@@ -615,7 +617,7 @@ public final class PanelTests extends Instrumentation {
     }
 
     /** The freeze constants match the display's own rotation constants. */
-    private void turn(int rotation) {
+    private void turn(int rotation, boolean panel) {
         Display display =
                 getTargetContext()
                         .getSystemService(DisplayManager.class)
@@ -626,6 +628,22 @@ public final class PanelTests extends Instrumentation {
         boolean landscape = rotation == UiAutomation.ROTATION_FREEZE_90;
         waitUntil(() -> display.getRotation() == rotation && landscape(display) == landscape);
         SystemClock.sleep(SETTLE_MS);
+        if (panel) {
+            // A relaunch can preserve the window ID. The panel is centered horizontally in
+            // both orientations. Reject the previous layout even if its text already matches.
+            Point size = new Point();
+            display.getRealSize(size);
+            waitUntil(
+                    () -> {
+                        AccessibilityNodeInfo root = root();
+                        if (!ours(root)) return false;
+                        Rect bounds = new Rect();
+                        root.getBoundsInScreen(bounds);
+                        int center = bounds.centerX();
+                        return !bounds.isEmpty()
+                                && Math.abs(center - size.x / 2) < Math.abs(center - size.y / 2);
+                    });
+        }
     }
 
     private static boolean landscape(Display display) {
@@ -1180,11 +1198,13 @@ public final class PanelTests extends Instrumentation {
     private void absent(String id, String anchor) {
         long until = Math.min(deadline, SystemClock.elapsedRealtime() + ANCHOR_WAIT_MS);
         require(matchedWindow >= 0);
+        boolean sawRoot = false;
         do {
             AccessibilityNodeInfo root = root();
             if (root != null) {
                 require(ours(root));
                 require(root.getWindowId() == matchedWindow);
+                sawRoot = true;
                 require(root.findAccessibilityNodeInfosByViewId(APP + ":id/" + id).isEmpty());
                 if (!root.findAccessibilityNodeInfosByViewId(APP + ":id/" + anchor).isEmpty()) {
                     // Check again now that the window is reporting its nodes.
@@ -1194,6 +1214,8 @@ public final class PanelTests extends Instrumentation {
             }
             SystemClock.sleep(100);
         } while (SystemClock.elapsedRealtime() < until);
+        // Keep separate failure lines for a missing window and a missing anchor.
+        require(sawRoot);
         throw new AssertionError();
     }
 
