@@ -54,6 +54,9 @@ final class GuestEndpoint implements AutoCloseable {
     }
 
     private byte[] respond(JSONObject request) throws JSONException, InterruptedException {
+        // These check access themselves, so a request can still be cancelled once access is off.
+        byte[] consent = InteractiveConsent.handle(context, request);
+        if (consent != null) return consent;
         if (!Access.enabled(context)) return Decisions.state("disabled");
         byte[] result = Decisions.exchange(request);
         return Access.enabled(context) ? result : Decisions.state("disabled");
@@ -82,6 +85,7 @@ final class GuestEndpoint implements AutoCloseable {
 
     @Override
     public synchronized void close() {
+        InteractiveConsent.close();
         worker.interrupt();
         if (listener != null) {
             try {

@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">Phone Use</string>
-    <string name="description">Operate Calculator and test apps during a task you start. Send their controls and window images to the connected model. In Settings, only turn on dark theme and share limited controls without images. Touch the screen or press Stop to take over.</string>
+    <string name="description">Open apps, read the screen, enter text and make changes for a task you approve. The model receives app controls and may receive window images. In Settings, only turn on dark theme and share limited controls without images. Touch the screen or press Stop to take over.</string>
 </resources>

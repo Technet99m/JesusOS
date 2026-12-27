@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -40,7 +41,7 @@ func connect(t *testing.T, answer exchanger) *client {
 	input, in := io.Pipe()
 	output, out := io.Pipe()
 	c.in, c.out = in, bufio.NewReader(output)
-	s := &server{wait: maxWait, out: out, exchange: func(request json.RawMessage) (json.RawMessage, error) {
+	s := &server{wait: maxWait, out: out, exchange: func(_ context.Context, request json.RawMessage, _ string) (json.RawMessage, error) {
 		c.sent = append(c.sent, string(request))
 		return answer(request)
 	}}
@@ -392,7 +393,9 @@ func TestCancelledCallGetsNoResponse(t *testing.T) {
 
 func TestLastLineWithoutNewlineIsAnswered(t *testing.T) {
 	var out strings.Builder
-	s := &server{wait: maxWait, out: &out, exchange: always(opened)}
+	s := &server{wait: maxWait, out: &out, exchange: func(context.Context, json.RawMessage, string) (json.RawMessage, error) {
+		return json.RawMessage(opened), nil
+	}}
 	s.serve(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"phone_observe"}}`))
 	if !strings.Contains(out.String(), pixel) {
 		t.Error(out.String())

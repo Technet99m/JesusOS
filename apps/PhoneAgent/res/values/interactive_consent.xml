@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <color name="consent_scrim">#99000000</color>
+    <string name="consent_title">Let the agent use this phone?</string>
+    <string name="consent_request_label">The agent\'s exact request</string>
+    <string name="consent_scope_label">What it can use and see</string>
+    <string name="consent_scope">Apps: %1$s.\n\nThe connected model receives this request, the controls and text in the app it opens, and images of that app\'s window. Use test data only.\n\nThis covers one task of up to five minutes. Touch the screen or press Stop to take over.</string>
+    <string name="consent_scope_theme">Settings, only to turn on dark theme.\n\nThe connected model receives this request and a limited set of Settings controls, without images.\n\nThis covers one task of up to five minutes. Touch the screen or press Stop to take over.</string>
+    <string name="consent_more">Scroll to the end to turn on Start.</string>
+    <string name="consent_decline">Decline</string>
+    <string name="consent_start">Start</string>
+</resources>

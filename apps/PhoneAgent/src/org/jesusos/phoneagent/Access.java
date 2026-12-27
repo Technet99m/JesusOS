@@ -2,6 +2,7 @@ package org.jesusos.phoneagent;
 
 import android.app.KeyguardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -20,6 +21,8 @@ final class Access {
     static final String PARCEL = "org.jesusos.testparcel";
     static final String CALCULATOR = "com.android.calculator2";
     static final String ASSISTANT = "org.jesusos.assistant";
+    private static final Map<String, String> FIXTURES =
+            Map.of(CALCULATOR, "Calculator", PRACTICE, "Phone Practice", PARCEL, "Test Parcel");
 
     private static native boolean runtimePeer(int fd, boolean allowDebug);
 
@@ -86,27 +89,47 @@ final class Access {
         }
     }
 
-    // No open-ended package, intent or URI from the model. Only local, offline test surfaces.
+    /** The built-in product app. The lab variant and a sideloaded app keep the fixture list. */
+    static boolean builtIn(Context context) {
+        int flags = context.getApplicationInfo().flags;
+        return "userdebug".equals(Build.TYPE)
+                && (flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                && (flags & ApplicationInfo.FLAG_TEST_ONLY) == 0;
+    }
+
+    /** Apps a task may open. No open-ended package, intent or URI from the model. */
     static Map<String, String> apps(Context context) {
-        PackageManager pm = context.getPackageManager();
+        if (builtIn(context)) return AppCatalog.list(context);
         Map<String, String> apps = new LinkedHashMap<>();
         for (String name : new String[] {CALCULATOR, PRACTICE, PARCEL}) {
-            try {
-                PackageInfo pkg = pm.getPackageInfo(name, PackageManager.GET_PERMISSIONS);
-                int flags = pkg.applicationInfo.flags;
-                if (pm.getLaunchIntentForPackage(name) == null) continue;
-                if (name.equals(CALCULATOR)) {
-                    if ((flags & ApplicationInfo.FLAG_SYSTEM) != 0) apps.put(name, "Calculator");
-                } else if ((flags & ApplicationInfo.FLAG_TEST_ONLY) != 0
-                        && pkg.requestedPermissions == null
-                        && "com.android.shell"
-                                .equals(pm.getInstallSourceInfo(name).getInitiatingPackageName())) {
-                    apps.put(name, name.equals(PRACTICE) ? "Phone Practice" : "Test Parcel");
-                }
-            } catch (PackageManager.NameNotFoundException ignored) {
-                // Optional on a fresh image.
-            }
+            if (fixture(context, name)) apps.put(name, FIXTURES.get(name));
         }
         return apps;
+    }
+
+    /** Rechecks one app without loading the whole list. Null if a task may not open it. */
+    static Intent launch(Context context, String name) {
+        if (name == null) return null;
+        if (builtIn(context)) return AppCatalog.launch(context, name);
+        return fixture(context, name)
+                ? context.getPackageManager().getLaunchIntentForPackage(name)
+                : null;
+    }
+
+    private static boolean fixture(Context context, String name) {
+        if (!FIXTURES.containsKey(name)) return false;
+        PackageManager pm = context.getPackageManager();
+        try {
+            PackageInfo pkg = pm.getPackageInfo(name, PackageManager.GET_PERMISSIONS);
+            int flags = pkg.applicationInfo.flags;
+            if (pm.getLaunchIntentForPackage(name) == null) return false;
+            if (name.equals(CALCULATOR)) return (flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+            return (flags & ApplicationInfo.FLAG_TEST_ONLY) != 0
+                    && pkg.requestedPermissions == null
+                    && "com.android.shell"
+                            .equals(pm.getInstallSourceInfo(name).getInitiatingPackageName());
+        } catch (PackageManager.NameNotFoundException optional) {
+            return false;
+        }
     }
 }

@@ -90,7 +90,7 @@ func (s *service) handle(conn *net.UnixConn) {
 		send(conn, failure(errRequest))
 		return
 	}
-	if operation == "login" || operation == "vision" || operation == "preflight" || operation == "phone" {
+	if operation == "login" || operation == "vision" || operation == "preflight" || operation == "phone" || operation == "manual" {
 		defer conn.Close()
 		_ = conn.SetReadDeadline(time.Time{})
 		handleProvider(conn, operation, line)
@@ -156,7 +156,7 @@ func readRequest(r io.Reader) (string, []byte, bool) {
 	if len(buf) > maxRequest || req.Question != "" || req.Frame != nil {
 		return "", nil, false
 	}
-	if req.Operation == "phone" && req.Title == "" && taskID.MatchString(req.ThreadID) {
+	if (req.Operation == "phone" || req.Operation == "manual") && req.Title == "" && taskID.MatchString(req.ThreadID) {
 		return req.Operation, buf, true
 	}
 	if req.Operation == "login" && bytes.Equal(buf, []byte(`{"operation":"login"}`+"\n")) {

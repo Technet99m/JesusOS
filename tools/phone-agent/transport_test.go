@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"net"
 	"os"
@@ -36,7 +37,7 @@ func TestUnixPeerAndFraming(t *testing.T) {
 				uid++
 			}
 			data := json.RawMessage(`{"op":"status"}`)
-			reply, err := query(addr, uid, data, grant)
+			reply, err := query(context.Background(), addr, uid, data, grant)
 			l.Close()
 			line := <-received
 			want := string(data)

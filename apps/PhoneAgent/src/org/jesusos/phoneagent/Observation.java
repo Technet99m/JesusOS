@@ -14,7 +14,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.text.InputType;
 import android.util.Base64;
 import android.view.Display;
 import android.view.WindowManager;
@@ -34,7 +33,6 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -52,7 +50,7 @@ import org.json.JSONObject;
  * {"package", "title", "rotation": 0-3, "size": [width, height], "keyboard": bool,
  *  "truncated": bool,
  *  "nodes": [{"id", "in": ID of the nearest listed container, "role", "text", "label", "hint",
- *    "error", "value", "state": [checked|unchecked|selected|focused|disabled|editable],
+ *    "error", "value", "input", "state": [checked|unchecked|selected|focused|disabled|editable],
  *    "actions": [tap|longPress|type|scrollDown|scrollUp],
  *    "box": [left, top, right, bottom], 0..1000 across {@link #bounds}, like the screenshot}]}
  * </pre>
@@ -72,12 +70,6 @@ final class Observation {
             AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST
                     | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE;
     private static final String[] ACTIONS = {"tap", "longPress", "type", "scrollDown", "scrollUp"};
-    private static final Pattern CREDENTIAL =
-            Pattern.compile(
-                    "passw|passcode|passphrase|\\b(pass|pin|otp|2fa|cvv|cvc)\\b"
-                            + "|one time code|(verification|security|recovery|login|sms) code"
-                            + "|(card|account|social security) (number|no)\\b|\\bssn\\b"
-                            + "|(seed|recovery) phrase|(api|secret|private|recovery) key");
 
     final int windowId;
 
@@ -277,7 +269,7 @@ final class Observation {
             throws JSONException {
         String text = node.isShowingHintText() ? "" : text(node.getText());
         String label = text(node.getContentDescription());
-        String hint = text(node.getHintText());
+        String hint = hint(node);
         String error = text(node.getError());
         String value = value(node);
         JSONArray actions = new JSONArray();
@@ -319,6 +311,7 @@ final class Observation {
         put(json, "hint", hint);
         put(json, "error", error);
         put(json, "value", value);
+        if (node.isEditable()) json.put("input", Fields.kind(node.getInputType()));
         if (state.length() > 0) json.put("state", state);
         if (actions.length() > 0) json.put("actions", actions);
         json.put(
@@ -358,7 +351,7 @@ final class Observation {
             int max = target.getMaxTextLength();
             if (text == null
                     || text.length() > (max > 0 ? Math.min(max, MAX_INPUT) : MAX_INPUT)
-                    || !text.equals(clean(text))
+                    || !text.equals(Fields.clean(text))
                     || (text.indexOf('\n') >= 0 && !target.isMultiLine())) {
                 return null;
             }
@@ -398,6 +391,17 @@ final class Observation {
             if ((packageName + ":id/" + field).equals(node.getViewIdResourceName())
                     && !node.isShowingHintText()
                     && value.contentEquals(text(node.getText()))) return true;
+        }
+        return false;
+    }
+
+    /** Whether an editable field holds this text, apart from phone or number formatting. */
+    boolean entered(String value) {
+        for (AccessibilityNodeInfo node : nodes) {
+            if (node.isEditable()
+                    && !node.isShowingHintText()
+                    && Fields.entered(value, text(node.getText()), node.getInputType()))
+                return true;
         }
         return false;
     }
@@ -581,37 +585,29 @@ final class Observation {
     private static boolean isSensitive(AccessibilityNodeInfo node) {
         if (node.isPassword() || node.isAccessibilityDataSensitive()) return true;
         if (!node.isEditable()) return false;
-        int type = node.getInputType();
-        int variation = type & InputType.TYPE_MASK_VARIATION;
-        switch (type & InputType.TYPE_MASK_CLASS) {
-            case InputType.TYPE_CLASS_TEXT:
-                if (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
-                        || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                        || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) {
-                    return true;
-                }
-                break;
-            case InputType.TYPE_CLASS_NUMBER:
-                if (variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) return true;
-                break;
-            default:
-                break;
-        }
-        AccessibilityNodeInfo label = node.getLabeledBy();
+        if (Fields.password(node.getInputType())) return true;
         String id = text(node.getViewIdResourceName());
-        String names =
-                String.join(
-                        " . ",
-                        id.substring(id.indexOf('/') + 1),
-                        text(node.getHintText()),
-                        text(node.getContentDescription()),
-                        label == null ? "" : text(label.getText()));
-        // Splits names such as loginPin and card_number into words.
-        String words =
-                names.replaceAll("([a-z])([A-Z])", "$1 $2")
-                        .replaceAll("[_\\s-]+", " ")
-                        .toLowerCase(Locale.ROOT);
-        return CREDENTIAL.matcher(words).find();
+        return Fields.credential(
+                id.substring(id.indexOf('/') + 1),
+                text(node.getHintText()),
+                text(node.getContentDescription()),
+                labelledBy(node));
+    }
+
+    private static String labelledBy(AccessibilityNodeInfo node) {
+        AccessibilityNodeInfo label = node.getLabeledBy();
+        return label == null ? "" : text(label.getText());
+    }
+
+    /** What an input field is for. Apps often name it only through a label or view ID. */
+    private static String hint(AccessibilityNodeInfo node) {
+        if (!node.isEditable()) return text(node.getHintText());
+        return Fields.hint(
+                text(node.getHintText()),
+                text(node.getContentDescription()),
+                labelledBy(node),
+                text(node.getViewIdResourceName()),
+                node.getInputType());
     }
 
     /** Everything about one node that must not change before acting on it. */
@@ -624,7 +620,8 @@ final class Observation {
                                 text(node.getViewIdResourceName()),
                                 text(node.getText()),
                                 text(node.getContentDescription()),
-                                text(node.getHintText()),
+                                hint(node),
+                                node.getInputType(),
                                 text(node.getError()),
                                 value(node),
                                 position(node).flattenToString(),
@@ -679,7 +676,7 @@ final class Observation {
     }
 
     private void put(JSONObject json, String key, String value) throws JSONException {
-        String clean = clean(value).trim();
+        String clean = Fields.clean(value).trim();
         int end = Math.min(clean.length(), Math.min(MAX_FIELD, textLeft));
         if (end < clean.length()) {
             truncated = true;
@@ -688,21 +685,5 @@ final class Observation {
         if (end == 0) return;
         textLeft -= end;
         json.put(key, clean.substring(0, end));
-    }
-
-    /** Drops control characters, invisible direction marks and broken surrogate pairs. */
-    private static String clean(String value) {
-        StringBuilder out = new StringBuilder(value.length());
-        value.codePoints()
-                .filter(
-                        c ->
-                                c == '\n'
-                                        || c == '\t'
-                                        || c == 0x200d // Joins emoji and some scripts.
-                                        || !(Character.isISOControl(c)
-                                                || Character.getType(c) == Character.FORMAT
-                                                || Character.getType(c) == Character.SURROGATE))
-                .forEach(out::appendCodePoint);
-        return out.toString();
     }
 }
