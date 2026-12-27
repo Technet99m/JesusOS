@@ -33,9 +33,15 @@ if (($#)); then
   sum() { (cd "$work/platform" && find . -type f -not -path '*/.git/*' | sort | xargs sha256sum); }
   before=$(sum)
   "$ui/apply.sh" apply "$work/platform" >/dev/null
-  if "$ui/apply.sh" apply "$work/platform" >/dev/null 2>&1; then echo "applied twice" >&2; exit 1; fi
+  if "$ui/apply.sh" apply "$work/platform" >/dev/null 2>&1; then
+    echo "applied twice" >&2
+    exit 1
+  fi
   "$ui/apply.sh" check "$work/platform"
   "$ui/apply.sh" revert "$work/platform" >/dev/null
-  [[ $(sum) == "$before" && ! -e $work/platform/vendor/jesus ]] || { echo "revert left changes" >&2; exit 1; }
+  [[ $(sum) == "$before" && ! -e $work/platform/vendor/jesus ]] || {
+    echo "revert left changes" >&2
+    exit 1
+  }
   echo "apply and revert round-trip"
 fi

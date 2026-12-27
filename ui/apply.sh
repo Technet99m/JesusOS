@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Install the JesusOS look into a synced platform tree, or take it out again.
 set -euo pipefail
-(($# == 2)) && [[ $1 == check || $1 == apply || $1 == revert ]] || {
+if (($# != 2)) || [[ $1 != check && $1 != apply && $1 != revert ]]; then
   echo "Usage: ui/apply.sh check|apply|revert PLATFORM_DIRECTORY" >&2
   exit 2
-}
+fi
 here=$(cd "$(dirname "$0")" && pwd) platform=$(realpath -e -- "$2")
 projects=(frameworks/base packages/overlays/Lineage packages/apps/ThemePicker
   packages/apps/Launcher3 packages/apps/Settings vendor/lineage)
@@ -23,8 +23,10 @@ files() { # Product files, as "source<TAB>path under vendor/jesus"
 # Look at every project before touching any, so a conflict never leaves half a theme.
 failed=0
 for project in "${projects[@]}"; do
-  if try apply "$project"; then state=absent
-  elif try revert "$project"; then state=applied
+  if try apply "$project"; then
+    state=absent
+  elif try revert "$project"; then
+    state=applied
   else state=conflict; fi
   printf '%-28s %s\n' "$project" "$state"
   case $1:$state in
@@ -32,10 +34,16 @@ for project in "${projects[@]}"; do
   esac
 done
 [[ $1 == check ]] && exit "$failed"
-((failed == 0)) || { echo "Nothing was changed." >&2; exit 1; }
+((failed == 0)) || {
+  echo "Nothing was changed." >&2
+  exit 1
+}
 
 if [[ $1 == apply ]]; then
-  [[ ! -e $target ]] || { echo "$target already exists. Nothing was changed." >&2; exit 1; }
+  [[ ! -e $target ]] || {
+    echo "$target already exists. Nothing was changed." >&2
+    exit 1
+  }
   for project in "${projects[@]}"; do
     git -C "$platform/$project" apply "$here/patches/${project//\//_}.patch"
   done
