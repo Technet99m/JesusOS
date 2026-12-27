@@ -253,6 +253,18 @@ export async function runPhoneTests(
       throw Error(name + " failed");
     record("Phone UI", { phase: name });
   }
+  // The offline probe runs under the userdebug su domain. Updating a
+  // preinstalled controller leaves its system-app identity intact, so it
+  // would reject that peer. Check before installing or enabling debugging.
+  await checkLineageShell(command, boot);
+  const installed = await command([
+    "shell",
+    "pm list packages -s --user 0 org.jesusos.phoneagent",
+  ]);
+  if (installed.split(/\r?\n/).includes("package:org.jesusos.phoneagent"))
+    throw Error(
+      "Offline and Parcel checks need an image without preinstalled Phone Use",
+    );
   if (!tests.length) await install("PhonePractice");
   await install("PhoneAgentTests");
   await withDebugSettings(dir, boot, command, record, async () => {

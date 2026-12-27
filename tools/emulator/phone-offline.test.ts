@@ -97,3 +97,23 @@ test("reject untrusted shell arguments and repeated attempts before reaching a d
   }
   expect(called).toBeFalse();
 });
+
+test("leave the integrated controller and debugging state intact on the wrong image", async () => {
+  for (const tests of [[], [attempt]]) {
+    const calls: string[][] = [];
+    const command = async (args: string[]) => {
+      calls.push(args);
+      if (args[1]?.includes("boot_id"))
+        return "boot 2000 0 Enforcing 1 userdebug lineage_sdk_phone_x86_64 24.0 1";
+      return "package:org.jesusos.phoneagenttests\npackage:org.jesusos.phoneagent";
+    };
+    await expect(
+      runPhoneTests("", "boot", command, () => {}, tests),
+    ).rejects.toThrow("without preinstalled Phone Use");
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toEqual([
+      "shell",
+      "pm list packages -s --user 0 org.jesusos.phoneagent",
+    ]);
+  }
+});

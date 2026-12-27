@@ -13,6 +13,10 @@ Every fresh launch creates new codes and a new order. Rotation and Back keep the
 | `dialog`   | Accessible buttons                                | A dialog obscures the destination |
 | `secure`   | Accessible buttons                                | Protected with `FLAG_SECURE`      |
 
+## Choose a test image
+
+Use the [Phone Use runner](../PhoneAgent/README.md) on a fresh, disposable guest. The `offline` and `parcel` modes need a development image with the assistant and without preinstalled Phone Use. They sideload the controller and use a test process that the built-in controller rejects. For the integrated image, use the runtime check to exercise the installed controller. Live lab modes install a separate test variant signed with the image's development key.
+
 ## Build and check
 
 Set `ANDROID_HOME` to an SDK with platform 35 and build-tools 35.0.0. Choose a private output directory outside the checkout.
