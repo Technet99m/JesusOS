@@ -135,9 +135,13 @@ final class SendToAgentReader {
     static SendToAgentReader file(Activity activity, Intent intent) throws Refused {
         try {
             check(intent);
-            Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
-            if (uri == null || !allowed(activity, uri))
+            Uri supplied = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+            if (supplied == null || supplied.toString().length() > MAX_URI)
                 throw new Refused(R.string.send_to_agent_unreadable);
+            // Use the same parsed address for validation, grant checks and the read.
+            // Separately parcelled parts need not agree with the serialized address.
+            Uri uri = Uri.parse(supplied.toString());
+            if (!allowed(activity, uri)) throw new Refused(R.string.send_to_agent_unreadable);
             return new SendToAgentReader(activity.getApplicationContext(), uri, intent.getType());
         } catch (RuntimeException malformed) {
             throw new Refused(R.string.send_to_agent_unreadable);
@@ -180,18 +184,14 @@ final class SendToAgentReader {
      * This app's own access never counts, or a sender could name something it can't open.
      */
     private static boolean allowed(Activity activity, Uri uri) {
-        String address = uri.toString();
-        // Parts sent separately can disagree with the address as a whole.
-        if (address.length() > MAX_URI || !Uri.parse(address).equals(uri)) return false;
-        Uri plain = Uri.parse(address);
-        String authority = plain.getAuthority();
-        if (!ContentResolver.SCHEME_CONTENT.equals(plain.getScheme())
-                || !plain.isHierarchical()
+        String authority = uri.getAuthority();
+        if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())
+                || !uri.isHierarchical()
                 || authority == null
-                || !authority.equals(plain.getEncodedAuthority())
+                || !authority.equals(uri.getEncodedAuthority())
                 || !authority.matches("[A-Za-z0-9_.-]+")
-                || plain.getPath() == null
-                || plain.getPath().length() < 2) return false;
+                || uri.getPath() == null
+                || uri.getPath().length() < 2) return false;
         String own = activity.getPackageName();
         if (authority.equals(own)
                 || authority.startsWith(own + ".")
