@@ -2,15 +2,18 @@
 
 JesusOS is an independent Android project based on [LineageOS 24.0](https://github.com/LineageOS/android/tree/lineage-24.0) (Android 17). Development starts in the **x86_64 Android Emulator**. The OnePlus 8 Pro (`instantnoodlep`) is the first physical target.
 
-Hold a button in the browser and say **“Follow up on this comment.”** The main agent should identify the comment, start a thread on **This phone** or a linked machine and show progress without taking you away from the page.
+The goal is a touch-first Android phone for everyday use and a Linux workspace for its owner and their agents. T3 Code should be on the first Home screen and in the app list, connected to **This phone** at first unlock. Long-press Power from any app to open the same conversation. Choose a linked project explicitly when the work belongs on a computer.
 
-The [MVP plan](PLAN.md) pairs system-wide voice and text invocation with three capabilities.
+The [MVP plan](PLAN.md) has two acceptance paths.
 
-- [Built-in T3 Code](PLAN.md#1-t3-code) for starting and continuing threads locally or on linked machines. Phone-hosted threads use remote model inference and work without a connected computer.
-- [Diagnostic sharing](PLAN.md#2-diagnostic-sharing) for sending selected, redacted logs directly to a development agent on the render farm.
-- [Phone Use](PLAN.md#3-phone-use) for seeing and operating the phone UI under user control.
+1. **Daily driver and T3 hub.** Send selected context to a new or existing thread, open a terminal in the same private project, and let the agent operate the phone with a temporary grant. Local threads and tools must work without a paired computer. A model turn can still require internet access and provider sign-in.
+2. **App integration testing.** A PC development thread sends a build and test request. The phone runs the test and returns scoped evidence to that thread. After a fix, the same task records a second build and a verified rerun without manual forwarding.
 
-**Status** — Both the unmodified phone and the image with the built-in assistant passed [two clean boots](tools/emulator/README.md) with test provisioning, Home, Settings, a local page in Jelly, reboot and snapshot restore. On the integrated image, the panel opened from Home, Settings and Jelly after assigning the assistant role. In a separate [live T3 lab](tools/emulator/live-t3.md), the built-in assistant sent a selected synthetic comment to a real thread through the authenticated host CLI and displayed both the model reply and a same-thread follow-up. A second live trial identified the random color order in an approved crop of an Android assistant screenshot from Jelly. The lab accepts only fixed synthetic requests. General linked access, phone-hosted inference sessions, speech input and full device control remain open. All three workflows must pass in the integrated emulator before hardware testing.
+**Working.** Both the baseline and assistant images passed [two clean boots](tools/emulator/README.md), Home, Settings, Jelly, reboot and snapshot restore with test provisioning. The role-assigned assistant opened from Home, Settings and Jelly.
+
+**Experimental.** The [live linked lab](tools/emulator/live-t3.md) delivered synthetic context and a follow-up through an authenticated host. The emulator work also exercises local Linux processes and phone tools. A host-driven test or a scripted model response proves only the steps it actually runs.
+
+**Planned acceptance.** Verify automatic local T3 provisioning and shortcut continuity across reboot, authenticated cloud turns from the phone, a shared terminal, and the complete two-way app test on the integrated image before hardware work.
 
 ## Working with the source
 
@@ -61,7 +64,7 @@ bun "$manifest/tools/emulator/smoke.ts" --kind lineage --out "$evidence" --check
 
 `--provision` skips first-run setup on disposable emulator data. See the [smoke test guide](tools/emulator/README.md) for the exact checks, reset, diagnostics and separate stock SDK mode. For app tests, build the [three fixture APKs](apps/FixtureTests/README.md) into one private directory and add `--fixtures "$out"` to the smoke command. The APKs are installed after the last reboot. They stay out of the system image.
 
-After the baseline passes, [stage the local assistant](tools/platform/product.md), rebuild and use the `--panel` checks. The unprivileged system app keeps drafts on this phone and supports a one-time local clock request. It has no model or remote connection. The panel also lets you preview explicitly shared text before creating a new thread with a read-only quote and a separate instruction field.
+After the baseline passes, [stage the local assistant](tools/platform/product.md), rebuild and use the `--panel` checks. The unprivileged system app keeps drafts on this phone and supports a one-time local clock request. The panel also lets you preview explicitly shared text before creating a new thread with a read-only quote and a separate instruction field.
 
 The following optional suites stay outside the product image. Use a fresh emulator for each suite and keep all generated files private.
 

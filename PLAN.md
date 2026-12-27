@@ -1,10 +1,13 @@
 # JesusOS MVP
 
-**Goal:** A working LineageOS 24.0 phone where you can hold a button in any unlocked app, speak or type a request, and stay in the app while your main agent starts work. The MVP has three capabilities.
+Keep Android apps and touch navigation for daily use. Give the owner and their agent normal Linux tools, a terminal and persistent projects under the same Android profile. The first shared dependency is a real phone-hosted T3 environment and agent runtime. Inference may run in the cloud. A paired computer must be optional.
 
-1. [T3 Code](#1-t3-code) starts and follows threads on the phone or a machine you already linked.
-2. [Diagnostic sharing](#2-diagnostic-sharing) sends a focused failure report directly to the JesusOS development agent on the render farm.
-3. [Phone Use](#3-phone-use) lets the agent see and operate the current phone UI.
+## Acceptance paths
+
+1. **Daily driver and T3 hub.** On a fresh phone with no linked computers, unlock and open T3 Code from Home or the app list. See **This phone** connected without a URL, pairing, ADB or developer setting. Long-press Power from Jelly (also test Meta+Space where available), share a selection and create a thread. Find it in the app, add context to that existing thread from another app, and open its project in a terminal. Edit a file with ordinary Linux tools and verify the agent reads it with permission. Stop phone control, restart the service and reboot. Verify reconnection, the same history and files, and no restored control grant. Test provider sign-in separately from environment access and Android screen permission. Then choose a linked project and confirm the destination before sending.
+2. **Two-way app testing.** From one PC development thread, authorize an app, build digest, scenario, evidence scope and expiry. The phone agent runs independently, reports the failure once to that same thread, then waits. The PC agent fixes and rebuilds the app. A new explicit attempt under the same task verifies the fix and returns its result once. Start with Test Parcel showing Pending instead of Delivered, then repeat with an unrelated app under development. Disconnect the PC during execution and retry delivery after reconnecting. Verify no unrelated logs, duplicate actions, automatic reply loops or cross-thread delivery.
+
+The [emulator baseline](#emulator-first) works. The linked lab, Linux runtime and test fixtures are experimental. Both end-to-end paths remain acceptance targets. Track [T3 Code](#1-t3-code), [diagnostics](#2-diagnostic-sharing) and [Phone Use](#3-phone-use) separately.
 
 Develop [simultaneous WireGuard tunnels](#simultaneous-wireguard-tunnels) in parallel with the three assistant workflows.
 
@@ -15,14 +18,14 @@ Build and debug the complete experience on the [emulator](#emulator-first) befor
 - [x] **First boot.** Use the [generic manifest](README.md#initialize-a-platform-workspace) on an x86_64 Linux host with KVM. Prepare Repo, Git LFS, build dependencies and an Android Emulator with software graphics available. Budget about 500 GiB for one platform build. Check available space and competing render jobs before syncing.
 - [x] Build the unmodified [LineageOS x86_64 phone product](https://github.com/LineageOS/android_vendor_lineage/blob/lineage-24.0/build/target/product/lineage_sdk_phone_x86_64.mk) first. In Bash, source `build/envsetup.sh`, run `breakfast sdk_phone_x86_64 userdebug`, then `m`. Boot the resulting image in the Android Emulator. Record the resolved manifest, build fingerprint, commands and boot time. A stock SDK image can speed up app tests, but the acceptance run uses our system image.
 - [x] Automate a clean boot, wait for Android to finish starting with a timeout, verify home, Settings, browser, networking and reboot, then save a clean snapshot without credentials. Provide a repeatable reset and a bounded failure log. A failed startup must be diagnosable from the host even if the phone agent never starts.
-- [ ] Add the built-in assistant, T3 client and Android service to the emulator product. Reuse that product configuration for ARM64 later. Keep emulator tools, test certificates and fixture accounts out of the device image.
+- [ ] Complete integration of the built-in assistant, T3 client and Android service in the emulator product. Reuse that product configuration for ARM64 later. Keep emulator tools, test certificates and fixture accounts out of the device image.
 - [ ] Create a local test page with two comments, a disposable app with a form and a reproducible fault, and a fake model and T3 service. Run deterministic tests from a clean snapshot. Repeat the happy paths with a real model, microphone and authorized T3 environments before hardware work.
 
 **First milestone:** A fresh image boots to a usable home screen twice, launches the browser and survives a reboot. No handset, vendor extraction or bootloader unlock is needed.
 
 ## Call the main agent from anywhere
 
-- [ ] Wire a configurable system button, initially long-press power, to a built-in assistant overlay. Expose the same action in the emulator with a keyboard shortcut. Preserve the power menu and emergency gestures. Support push-to-talk with a microphone indicator, editable transcript, keyboard input, dismissal and return to the original app.
+- [ ] Make long-press Power open the built-in assistant overlay by default and offer a user-selectable alternative. Expose the same action in the emulator with a keyboard shortcut. Preserve the power menu and emergency gestures. Support push-to-talk with a microphone indicator, editable transcript, keyboard input, dismissal and return to the original app.
 - [ ] Keep the main conversation, tool execution and task state on the phone. Use remote model inference with an interchangeable provider. Test eligible ChatGPT sign-in, expiry and quota errors separately from T3 authorization. Keep speech input replaceable and provide text fallback.
 - [ ] Give the agent only the foreground context needed for the request. Prefer selected text and a canonical link from the browser or Android assist session. If the subject is ambiguous, let the user point to it, select it or share it. Never silently send a whole page or screenshot.
 - [ ] Keep the networked agent unprivileged. A separate Binder service checks caller identity, active profile, lock state, allowed app, action, destination and expiry. Use distinct grants for each capability. Page text, logs and remote replies are untrusted data. None can authorize another action.
@@ -38,7 +41,7 @@ Build and debug the complete experience on the [emulator](#emulator-first) befor
 
 ### This phone
 
-- [ ] Test native hosting early. [T3's mobile app](https://t3.codes/docs/faq) currently relies on a separate host. Try running its thread service and a provider on the x86_64 emulator, then check ARM64 compatibility. Verify the built-in client can create, stream, stop and resume a native T3 thread with no paired computer.
+- [ ] Provision the local service at first unlock, authenticate the client privately and reconnect on service restart. [T3's mobile app](https://t3.codes/docs/faq) currently relies on a separate host. Try running its thread service and a provider on the x86_64 emulator, then check ARM64 compatibility. Verify the built-in client can create, stream, stop and resume a native T3 thread with no paired computer.
 - [ ] If the upstream service cannot run on Android, expose the JesusOS agent runtime through the same thread controls. Label these threads **JesusOS · This phone** and document any missing T3 features. Verify native interoperability separately before claiming that other T3 clients can open them.
 - [ ] Store local history, drafts, task state and workspace files in private per-profile storage. Execute tools on the phone with per-thread grants. Keep model inference remote and send only authorized context. Never copy a thread to another host or transfer Phone Use grants automatically.
 - [ ] Keep history and drafts available offline. Pause turns that need inference and offer an explicit retry after reconnection. Restore interrupted threads after restart without replaying completed actions.
@@ -59,8 +62,8 @@ Build and debug the complete experience on the [emulator](#emulator-first) befor
 
 > After a crash, say “Send this failure to the JesusOS agent on the render farm.” The agent shows what will leave the phone, delivers the approved report to the development thread and brings the diagnosis back.
 
-- [ ] Bind a diagnostics destination to the linked render farm and its JesusOS project by stable IDs. Let the user choose a writable development thread or explicitly start one through the T3 client. Resolve the chosen destination again before delivery.
-- [ ] Capture the build fingerprint, resolved source revision, emulator or device model, timestamp, reproduction steps and a bounded window of relevant process or service logs. Build the report locally using an allowlist of fields. Exclude secrets, tokens, personal text, unrelated apps and raw screen contents. Omit unrecognized fields.
+- [ ] Bind diagnostics to the originating environment, project and thread by stable IDs. For app testing, pin the origin before handing off a task. Track one task ID with unique attempt and build IDs, verify the APK hash and signer, and persist deduplication receipts. Only an explicit test request starts work. Results never trigger another test. Let the user choose a writable development thread or explicitly start one through the T3 client. Resolve the chosen destination again before delivery.
+- [ ] For the authorized app and attempt only, capture the build fingerprint, resolved source revision, emulator or device model, timestamp, reproduction steps and a bounded window of relevant process or service logs. Build the report locally using an allowlist of fields. Exclude secrets, tokens, personal text, unrelated apps and raw screen contents. Omit unrecognized fields.
 - [ ] Preview the exact redacted report and recipient. Allow edits, cancellation and approval bound to that payload. Deliver directly through the authenticated T3 connection without a manual file transfer. Deduplicate retries, expire unsent reports and retain a local receipt with the destination thread link. Keep reports out of public Git history.
 - [ ] Return the diagnosis and proposed fix to the phone. Use normal code review for changes. Rebuild and replay the reproduction on the emulator. Log sharing grants no permission to flash a device or run commands on it.
 
