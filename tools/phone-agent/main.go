@@ -500,7 +500,7 @@ func (s *server) handle(line []byte) {
 		}
 		begin := "Complete the user's Phone Use request with phone_observe, then phone_act one step at a time. "
 		if s.interactive {
-			begin = "These tools use the apps on the user's Android phone. When the user asks for something on their phone or in a phone app, call phone_start with the task, then phone_act one step at a time. The user approves each task on the phone. "
+			begin = chatInstructions()
 		}
 		s.send(id, object{
 			"protocolVersion": wanted,

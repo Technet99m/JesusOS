@@ -61,7 +61,11 @@ public final class MainActivity extends Activity {
     }
 
     private void openAssistant() {
-        Intent setup = getPackageManager().getLaunchIntentForPackage(Access.ASSISTANT);
+        Intent setup =
+                new Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(Access.ASSISTANT);
+        if (setup.resolveActivity(getPackageManager()) == null) {
+            setup = getPackageManager().getLaunchIntentForPackage(Access.ASSISTANT);
+        }
         if (setup == null) {
             status.setText("The JesusOS assistant is not installed on this phone.");
             return;
@@ -100,14 +104,13 @@ public final class MainActivity extends Activity {
                                 + " · Settings (dark theme only)");
         start.setText(
                 !ready
-                        ? "Open assistant"
+                        ? "Open Agents settings"
                         : connected ? "Start" : "Enable Phone Use in Accessibility");
         start.setEnabled(!running);
         request.setEnabled(!running);
         status.setText(
                 !ready
-                        ? "In the assistant, open Agent mode and turn on Agent testing mode. Then"
-                                + " come back here."
+                        ? "In Agents settings, turn on Phone access. Then come back here."
                         : !connected
                                 ? "In Accessibility, choose Phone Use and turn on the service, then"
                                         + " come back here."

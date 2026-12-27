@@ -11,7 +11,7 @@ The [MVP plan](PLAN.md) has two acceptance paths.
 
 **Working.** Both the baseline and assistant images passed [two clean boots](tools/emulator/README.md), Home, Settings, Jelly, reboot and snapshot restore with test provisioning. The role-assigned assistant opened from Home, Settings and Jelly.
 
-**Local T3 on x86_64.** The [on-device T3 service](tools/local-agent/README.md) starts after owner unlock. The first Home screen and app list open the upstream T3 Code 0.1.18 web client in Android WebView. The local server and client ship together. A network-isolated test guest sent a message through the composer and received a scripted provider reply. This is an unofficial development integration for a private emulator.
+**Local T3 on x86_64.** The [on-device T3 service](tools/local-agent/README.md) starts after owner unlock. Open **Agents** to use the upstream T3 Code 0.1.18 web client in Android WebView. Ask questions or request [a phone action](apps/PhoneAgent/README.md) in the same local conversation. Long-press the icon for setup and diagnostics. The local server and client ship together. A network-isolated test guest sent a message through the composer and received a scripted provider reply. This is an unofficial development integration for a private emulator.
 
 **Experimental.** The [live linked lab](tools/emulator/live-t3.md) delivered synthetic context and a follow-up through an authenticated host. The emulator work also exercises local Linux processes and phone tools. A host-driven test or a scripted model response proves only the steps it actually runs.
 

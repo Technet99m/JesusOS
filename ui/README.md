@@ -6,7 +6,7 @@ The phone uses Rosé Pine colours, JetBrains Mono, thin borders, small corners a
 | ---------------- | -------------------------------------------------------------------------------------------- |
 | `patches/`       | One patch per platform project, for changes that resources cannot make                       |
 | `vendor/`        | Installed as `vendor/jesus`: font, resource overlays, wallpaper, boot animation, home widget |
-| `home/`          | T3 Code on the first home screen, without the theme. See its [README](home/README.md)        |
+| `home/`          | Agents on the first home screen, without the theme. See its [README](home/README.md)         |
 | `design/`        | Shared colours, styles and components for JesusOS apps. See its [README](design/README.md)   |
 | `tools/Art.java` | Draws the wallpaper and boot animation                                                       |
 | `tests/run.sh`   | Palette contrast and patch checks                                                            |
@@ -34,9 +34,9 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
   Bordered modules behind the clock and system icons, and borders on tiles and notifications.
 - **Launcher3:** one-column app list with a prompt, numbered workspaces, a bordered dock, themed
   icons by default. Covers the 4 by 5 and 5 by 5 grids.
-- **Home layout:** an overlay with the summary widget, T3 Code and Agents on the first screen.
-  `vendor/jesus` is inherited before `vendor/extra`, so it should replace the plain layout in
-  [home](home/README.md). Confirm that in the first combined build.
+- **Home layout:** an overlay with the summary widget and Agents on the first screen.
+  `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
+  [home](home/README.md).
 - **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours.
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
 
@@ -53,12 +53,22 @@ Nothing is reset. What changes depends on what the user chose before:
 | Home screen icons and widgets                                         | Kept. The new layout is only used on first boot                                             |
 
 To opt in to the rest: **Wallpaper & style** → the Rosé Pine preset for colours, and touch and hold
-the home screen → **Widgets** → **System summary**. Agents and T3 Code are in the app list.
+the home screen → **Widgets** → **System summary**. The previous T3 shortcut opens Agents. Long-press it for Settings.
 
-## Status
+## Verification
 
-The patches have not been compiled or booted yet. Check these in the first build:
+On the LineageOS 24.0 x86_64 phone, cold boot a copy of a stopped profile with the previous
+assistant installed. Keep the original data and keys. Check the previous workspace and open
+**Agents** from the app list. Reopen a previous T3 conversation and check both sides of a turn.
+Check Settings, Quick Settings and the lock screen, then switch between light and dark mode.
 
-- The Quick Settings clock sat too far right in some runs of the preview, and not in others.
-- Workspace numbers may fade out like the dots they replace.
-- Right-to-left layout, TalkBack, and font scale at 200%.
+On the built-in wallpaper with normal contrast and no user-selected palette, check Rosé Pine
+in the Android resource table. These commands should print `#ffc4a7e7` and `#ff191724` respectively.
+
+```sh
+adb -s "$serial" shell cmd overlay lookup android android:color/system_primary_dark
+adb -s "$serial" shell cmd overlay lookup android android:color/system_surface_dark
+```
+
+Test a separate, fresh profile to check the initial workspace. Keep right-to-left layouts,
+TalkBack, larger font sizes and other launcher grids in the manual test plan.

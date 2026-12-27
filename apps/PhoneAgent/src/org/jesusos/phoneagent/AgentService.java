@@ -19,9 +19,11 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.Button;
@@ -51,14 +53,14 @@ public final class AgentService extends AccessibilityService {
         switch (state) {
             case "done":
             case "home":
-                summary = "Task complete. Open Phone Use to see the result.";
+                summary = "Task complete.";
                 break;
             case "touch":
             case "stopped":
                 summary = "Stopped. You have control.";
                 break;
             default:
-                summary = "Task incomplete. Open Phone Use for details.";
+                summary = "Task incomplete.";
         }
     }
 
@@ -73,11 +75,15 @@ public final class AgentService extends AccessibilityService {
     private Run active;
     private GuestEndpoint endpoint;
     private View bar;
+    private String returnFrom;
     private final BroadcastReceiver screenOff =
             new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context context, Intent intent) {
-                    if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) stop();
+                    if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                        stop();
+                        dismiss();
+                    }
                 }
             };
 
@@ -209,7 +215,10 @@ public final class AgentService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN) stop();
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (active == null) dismiss();
+            else stop();
+        }
         return false;
     }
 
@@ -223,7 +232,11 @@ public final class AgentService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         Run run = active;
-        if (run == null || event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
+        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
+        if (run == null) {
+            if (returnFrom != null && !focused(returnFrom)) dismiss();
+            return;
+        }
         if (run.interactive && run.target == null && !assistantFocused()) {
             // Focus is briefly nowhere while the approval closes.
             main.postDelayed(run::requireAssistant, 300);
@@ -239,17 +252,54 @@ public final class AgentService extends AccessibilityService {
     }
 
     private boolean assistantFocused() {
+        return focused(Access.ASSISTANT);
+    }
+
+    private boolean focused(String app) {
         for (AccessibilityWindowInfo window : getWindows()) {
             if (!window.isFocused()) continue;
             if (!window.isActive() || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION)
                 return false;
             AccessibilityNodeInfo root = window.getRoot();
-            return root != null && Access.ASSISTANT.equals(root.getPackageName());
+            return root != null && app.equals(root.getPackageName());
         }
         return false;
     }
 
+    // The model has no action for this. Only a fresh tap on the finished bar may
+    // bring the existing task forward. Never accept a destination or task data.
+    private void offerChat(View finished, String app) {
+        if (!focused(app) || !Access.enabled(this)) return;
+        returnFrom = app;
+        Button chat = finished.findViewById(R.id.chat);
+        chat.setEnabled(false);
+        chat.setVisibility(View.VISIBLE);
+        chat.postDelayed(() -> chat.setEnabled(true), 800);
+        chat.setOnClickListener(
+                v -> {
+                    if (active != null || bar != finished || !app.equals(returnFrom)) return;
+                    boolean allowed = Access.enabled(this) && focused(app);
+                    dismiss();
+                    if (!allowed) return;
+                    try {
+                        startActivity(
+                                new Intent(Intent.ACTION_MAIN)
+                                        .setClassName(
+                                                Access.ASSISTANT, Access.ASSISTANT + ".T3Activity")
+                                        .addCategory(Intent.CATEGORY_LAUNCHER)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (RuntimeException unavailable) {
+                        android.widget.Toast.makeText(
+                                        this,
+                                        "Could not open the conversation.",
+                                        android.widget.Toast.LENGTH_SHORT)
+                                .show();
+                    }
+                });
+    }
+
     private void dismiss() {
+        returnFrom = null;
         if (bar != null) {
             try {
                 getSystemService(WindowManager.class).removeViewImmediate(bar);
@@ -354,7 +404,8 @@ public final class AgentService extends AccessibilityService {
                             if (ownClick) clickAt = 0;
                             if (active == this && !ownClick && !(gesture && e.getDeviceId() == -1))
                                 end("touch", "You have control.");
-                            else if (active == null) dismiss();
+                            else if (active == null
+                                    && e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) dismiss();
                         }
                         return false;
                     });
@@ -369,7 +420,15 @@ public final class AgentService extends AccessibilityService {
                                     | LayoutParams.FLAG_KEEP_SCREEN_ON
                                     | LayoutParams.FLAG_SECURE,
                             PixelFormat.TRANSLUCENT);
+            // A tap at the navigation edge can also start the Recents gesture,
+            // bringing the previous task straight back over the chat.
+            p.setFitInsetsTypes(
+                    WindowInsets.Type.systemBars()
+                            | WindowInsets.Type.displayCutout()
+                            | WindowInsets.Type.mandatorySystemGestures());
             p.gravity = Gravity.BOTTOM;
+            // A hidden gesture bar can report zero insets while Recents still listens.
+            p.y = Math.round(32 * getResources().getDisplayMetrics().density);
             p.setTitle("Phone Use");
             getSystemService(WindowManager.class).addView(bar, p);
             main.postDelayed(() -> end("timeout", "Time limit reached."), 300000);
@@ -417,16 +476,25 @@ public final class AgentService extends AccessibilityService {
             finishResult(state, message);
             if (owner != null) owner.refresh();
             owner = null;
-            progress.setText(message);
+            // Keep app data out of the overlay once control has returned to the user.
+            progress.setText(interactive && "done".equals(state) ? "Task complete" : message);
             stop.setOnTouchListener(null);
             stop.setText("Close");
             stop.setOnClickListener(v -> dismiss());
             View finished = bar;
+            if (interactive && target != null && !"touch".equals(state) && !"home".equals(state))
+                offerChat(finished, target);
+            int timeout =
+                    getSystemService(AccessibilityManager.class)
+                            .getRecommendedTimeoutMillis(
+                                    returnFrom == null ? 9000 : 15000,
+                                    AccessibilityManager.FLAG_CONTENT_TEXT
+                                            | AccessibilityManager.FLAG_CONTENT_CONTROLS);
             main.postDelayed(
                     () -> {
                         if (bar == finished) dismiss();
                     },
-                    9000);
+                    timeout);
         }
 
         private void read(BiConsumer<Observation, String> callback) {

@@ -106,7 +106,7 @@ final class ManualRun {
     private static String message(String state) {
         switch (state) {
             case "signed_out":
-                return "Open T3 Code and sign in, then start again.";
+                return "Open Agents and sign in, then start again.";
             case "busy":
                 return "The agent is busy. Try again when the current request finishes.";
             case "timeout":
@@ -114,7 +114,7 @@ final class ManualRun {
             case "unsupported":
                 return "This action isn’t supported. Try a simpler task in one app.";
             case "unavailable":
-                return "The agent isn’t ready. Open T3 Code to check it, then start again.";
+                return "The agent isn’t ready. Open Agents to check it, then start again.";
             case "finished":
                 return "The agent ended without confirming the result. Check the screen.";
             case "invalid":

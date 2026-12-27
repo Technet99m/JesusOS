@@ -2,10 +2,13 @@
 
 Phone Use lets a model operate approved apps through Android accessibility. The [Feedback Lab demo](../PhoneUse/README.md) remains a separate regression fixture.
 
-On the custom userdebug emulator, sign in once in **T3 Code**, enable **Agent testing mode** in the assistant, open **Phone Use** and enable its accessibility service. Use the unlocked English test image with synthetic data only. Both entry points use the on-device runtime.
+Open **Agents** on the unlocked English userdebug phone. Sign in once with a test account. Ask questions and request actions in the same local T3 conversation. The model decides when it needs the phone. Use synthetic data only.
 
-- In **Phone Use**, type a request and tap **Start**. An isolated model session sees eligible app names, then text and controls from the app it opens. No desktop relay is required. If sign-in is missing, open T3 Code and sign in before retrying.
-- In a local **T3 Code** thread, ask “Open Clock” or [try adding a test contact](../ContactVerificationTests/README.md). Check the exact request and app in the on-phone prompt. If the name is ambiguous, choose one app. Scroll through the scope and tap **Start** within 30 seconds. A request can also come from a background thread. Only approve a task you just requested. The requesting conversation can retain app text and window images. **Decline** gives the model no observation.
+For tasks in apps, long-press **Agents**, open **Settings** → **Phone access** and review the warning. Turn it on and enable **Phone Use** in Android Accessibility settings. These permissions are independent of sign-in.
+
+- Ask “Open Clock” or [try adding a test contact](../ContactVerificationTests/README.md). Check the exact request and app in the on-phone prompt. If the name is ambiguous, choose one app. Scroll through the scope and tap **Start** within 30 seconds. A request can also come from a background thread. Only approve a task you just requested. The requesting conversation can retain app text and window images. **Decline** gives the model no observation.
+- Tap **Stop** to end a run. After a task finishes or stops in the selected app, **Back to chat** brings the open conversation forward. It cannot switch threads. If Android closed the client or the gateway changed, reopen the conversation from history.
+- For isolated development tests only, launch `org.jesusos.phoneagent/.MainActivity` explicitly. Its **Start** button runs a separate session with the same on-device sign-in. No desktop relay is required.
 
 The controller discovers up to 200 launcher apps. It excludes protected packages such as credential providers, installers and the launcher. The lab variant keeps its short fixture list. Android permission dialogs, unexpected windows and private fields stop automation. Handle any first-run setup yourself and check for partial changes before asking again. Sending, account operations, purchases and deletion are unsupported. Label checks are best effort, not a security boundary. Never use personal data or accounts in target apps.
 

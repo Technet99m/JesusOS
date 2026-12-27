@@ -5,7 +5,7 @@ userdebug phone. Keep all payloads, test signatures and evidence outside Git.
 
 ## Integrated client
 
-The launcher and default assist gesture open the unmodified T3 Code 0.1.18
+The **Agents** icon and default assist gesture open the unmodified T3 Code 0.1.18
 web client in Android WebView. This is an unofficial integration for a private
 emulator. It uses the same release as the on-phone server. Android init starts
 a dedicated service after first unlock. Only the owner profile is supported.
@@ -19,16 +19,23 @@ prompt. The [local gateway](jesusd/web.md) authenticates the WebView with a
 private session. The client handles the composer, streaming, history and
 environment settings. For linked servers, use HTTPS with a certificate
 trusted by Android. The WebView blocks cleartext LAN addresses and does
-not accept custom certificate exceptions for linked hosts. Tapping Reconnect
-reloads the current local page when the gateway address and certificate
-are unchanged. A running turn may outlive the view, so check its history
-before resending.
+not accept custom certificate exceptions for linked hosts. Reopening Agents
+preserves the current page while the client is alive and the gateway address
+and certificate are unchanged. A running turn may outlive the view, so check
+its history before resending.
+
+The sign-in prompt uses a local indicator of a saved account. The service
+checks file metadata only. A saved sign-in can still expire or be revoked.
 
 If the provider reports **workspace routing discovery failed** just after
 boot, wait for Android to get online, then tap **Refresh Codex provider status**
-in the provider banner. That checks the provider again. The native reconnect
-button in the top bar reconnects the web client to the local server. Neither
-action requires clearing app data or signing in again.
+in the provider banner. That checks the provider again. If the local service cannot
+start, use **Try again**. Long-press **Agents** and open **Settings** to
+check the connection or manage sign-in. Keep app data intact.
+
+The service offers the JesusOS theme in light and dark when there is no
+previous theme collection, appearance or theme preference. It leaves
+existing choices alone and does not keep resetting the client theme.
 
 New installations and old settings without a saved mode default to requiring
 approval. Explicit choices, existing drafts and existing threads can differ.
@@ -73,31 +80,34 @@ Keep the emulator awake until the attempt completes.
 The userdebug image and its shared runtime UID are for
 development. Anyone who controls the emulator host can access guest data.
 
-1. Unlock Android at least once. Open **T3 Code**, then **Sign in to OpenAI** → **Start sign-in**.
+1. Unlock Android at least once. Open **Agents**, then **Sign in** → **Start sign-in**.
    On another trusted device, open the exact official address shown and enter the code
    there. Never put it in a message, a command or a test report. Wait for
-   confirmation on the phone. Home and reopening T3 Code keep the attempt
+   confirmation on the phone. Home and reopening Agents keep the attempt
    alive while the app process runs. Returning hides the code from mirrors
    again. Back, Close, Cancel, a locked device or process death stop the
    attempt. Use **Try again** to request a new code after a failure. A new
    sign-in can replace a revoked session.
-2. For a camera question leave **Agent mode** off. Open the regular unlocked
+2. For a camera question leave **Phone access** off. Open the regular unlocked
    Camera, tap **Ask**, review the image, type the question and tap **Send**.
+   For camera tests use the emulator's virtual cameras, for example
+   `-camera-front emulated -camera-back virtualscene`. With both cameras
+   disabled, Aperture can exit during CameraX initialization.
    **New photo** takes another frame for a follow-up. The app never saves
-   the image to the gallery. With Agent mode on, the camera uses the separate
+   the image to the gallery. With Phone access on, the camera uses the separate
    host test relay shown on the screen. No automatic fallback occurs.
-3. For the Settings test, set a PIN and turn dark theme off. Open **JesusOS
-   Assistant** → **Agent mode**, read the warning, enable it, then enable
+3. For the Settings test, set a PIN and turn dark theme off. Long-press **Agents**
+   and open **Settings** → **Phone access**, read the warning, enable it, then enable
    **Phone Use** in Android Accessibility settings. Use the English UI. Lock
    and wake the device. Hold **Ask the agent** at bottom left, type “Turn on
    dark theme”, tap **Ask**, and unlock normally. Leave the phone untouched
    while the agent navigates Settings. Stop or take over to interrupt it.
    Only this specific setting is supported. Verify the switch in Display.
-4. With both toggles enabled, try “Open Clock” from **Phone Use** → **Start**
-   or a local T3 chat. In chat, check which app and request you are approving.
+4. With both toggles enabled, try “Open Clock” in a local T3 chat.
+   Check which app and request you are approving.
    Keep T3 in front until the app opens. See [Phone Use](../../apps/PhoneAgent)
    for screen sharing, task limits and a disposable Contacts check.
-5. After testing, disable Phone Use and Agent mode separately. Turning them
+5. After testing, disable Phone Use and Phone access separately. Turning them
    off does not revoke the provider sign-in or undo an applied change.
 
 The installed controller checks the task grant and the runtime's Unix socket
