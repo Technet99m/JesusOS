@@ -1,0 +1,18 @@
+package org.jesusos.assistant;
+
+import java.util.regex.Pattern;
+
+/** Only the local client can name a conversation. No hosts, credentials or query strings. */
+final class ChatRoute {
+    static final String CONNECTIONS = "settings/connections";
+    private static final String ID = "[a-zA-Z0-9_-][a-zA-Z0-9_:-]{0,255}";
+    private static final Pattern THREAD = Pattern.compile("(?!settings/|pair/)" + ID + "/" + ID);
+
+    static String thread(String origin, String url) {
+        if (url == null || !url.startsWith(origin)) return "";
+        String path = url.substring(origin.length());
+        return THREAD.matcher(path).matches() ? path : "";
+    }
+
+    private ChatRoute() {}
+}

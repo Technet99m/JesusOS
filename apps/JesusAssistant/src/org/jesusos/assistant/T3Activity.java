@@ -26,7 +26,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.io.ByteArrayInputStream;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
@@ -87,6 +89,103 @@ public final class T3Activity extends Activity {
     private boolean refresh;
     private int generation;
 
+    private static final String LAST_THREAD = "last_thread";
+    private final ChatFiles files = new ChatFiles();
+
+    // This activity is exported. Intents can only redeem one in-process handoff. Never
+    // accept a host, code, quote, thread URL or script from an external caller.
+    private static String ticket;
+    private static SharedDraft offered;
+    private SharedDraft pending;
+    private boolean openConnections, useWithoutAccount;
+    private boolean inserting;
+
+    static void connections(Activity source) {
+        quote(source, null);
+    }
+
+    static void quote(Activity source, SharedDraft quote) {
+        String action = UUID.randomUUID().toString();
+        ticket = action;
+        offered = quote;
+        new android.os.Handler(source.getMainLooper())
+                .postDelayed(
+                        () -> {
+                            if (action.equals(ticket)) {
+                                ticket = null;
+                                offered = null;
+                            }
+                        },
+                        SharedDraft.HANDOFF_MS);
+        source.startActivity(new Intent(source, T3Activity.class).setAction(action));
+    }
+
+    private void handoff(Intent intent) {
+        if (ticket == null || !ticket.equals(intent.getAction())) return;
+        ticket = null;
+        pending = offered;
+        offered = null;
+        openConnections = pending == null;
+        useWithoutAccount = true;
+        // onResume refreshes the origin, certificate and cookie before following the route.
+        render();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handoff(intent);
+    }
+
+    /** A single user gesture inserts plain text into the visible composer. Never submits. */
+    private void insert() {
+        WebView page = browser;
+        if (page == null
+                || !resumed
+                || !hasWindowFocus()
+                || inserting
+                || pending == null
+                || cover != Cover.OPEN
+                || !AssistActivity.unlocked(this)) return;
+        String url = page.getUrl();
+        if (ChatRoute.thread(origin, url).isEmpty()) {
+            Toast.makeText(this, R.string.quote_retry, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        SharedDraft quote = pending;
+        inserting = true;
+        String script =
+                "(()=>{if(location.href!=="
+                        + JSONObject.quote(url)
+                        + "||document.hidden)return false;"
+                        + "const fields=[...document.querySelectorAll('[data-testid=composer-editor][contenteditable=true]')].filter(e=>e.getClientRects().length);"
+                        + "const e=fields.find(el=>el.contains(document.activeElement))||(fields.length===1&&fields[0]);if(!e)return false;"
+                        + "if([...document.querySelectorAll('[role=dialog]')].some(d=>d.getClientRects().length&&!d.contains(e)))return false;"
+                        + "e.focus();if(!e.contains(document.activeElement))return false;"
+                        + "const s=getSelection();s.selectAllChildren(e);s.collapseToEnd();"
+                        + "return document.execCommand('insertText', false, (e.innerText.trim()?'\\n\\n':'')+"
+                        + JSONObject.quote(quote.text + "\n\n")
+                        + ")})()";
+        page.evaluateJavascript(
+                script,
+                value -> {
+                    inserting = false;
+                    if (page != browser || pending != quote) return;
+                    boolean added = "true".equals(value);
+                    if (added) clearQuote();
+                    Toast.makeText(
+                                    this,
+                                    added ? R.string.quote_added : R.string.quote_retry,
+                                    Toast.LENGTH_SHORT)
+                            .show();
+                });
+    }
+
+    private void clearQuote() {
+        pending = null;
+        findViewById(R.id.quote_bar).setVisibility(View.GONE);
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -95,6 +194,9 @@ public final class T3Activity extends Activity {
         root = findViewById(R.id.t3_root);
         content = findViewById(R.id.t3_content);
         bindCover();
+        findViewById(R.id.quote_insert).setOnClickListener(v -> insert());
+        findViewById(R.id.quote_discard).setOnClickListener(v -> clearQuote());
+        handoff(getIntent());
         getOnBackInvokedDispatcher()
                 .registerOnBackInvokedCallback(
                         0,
@@ -131,11 +233,15 @@ public final class T3Activity extends Activity {
     private void render() {
         if (pageShown)
             cover =
-                    Boolean.FALSE.equals(signedIn) && !preferences().getBoolean(LATER, false)
+                    Boolean.FALSE.equals(signedIn)
+                                    && !useWithoutAccount
+                                    && !preferences().getBoolean(LATER, false)
                             ? Cover.SIGNED_OUT
                             : Cover.OPEN;
         boolean open = cover == Cover.OPEN, signedOut = cover == Cover.SIGNED_OUT;
         boolean failed = cover == Cover.FAILED;
+        findViewById(R.id.quote_bar)
+                .setVisibility(open && pending != null ? View.VISIBLE : View.GONE);
         View view = findViewById(R.id.t3_cover);
         view.setVisibility(open ? View.GONE : View.VISIBLE);
         content.setImportantForAccessibility(
@@ -214,6 +320,7 @@ public final class T3Activity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (files.result(request, result, data)) return;
         if (request == 1 && result == RESULT_OK) refresh = true;
     }
 
@@ -244,6 +351,7 @@ public final class T3Activity extends Activity {
     @Override
     protected void onPause() {
         resumed = false;
+        clearQuote();
         root.removeCallbacks(watch);
         super.onPause();
     }
@@ -296,8 +404,10 @@ public final class T3Activity extends Activity {
                                     if (attempt != generation) return;
                                     connecting = false;
                                     if (account != null) signedIn = account;
-                                    if (Boolean.TRUE.equals(account))
+                                    if (Boolean.TRUE.equals(account)) {
+                                        useWithoutAccount = false;
                                         preferences().edit().remove(LATER).apply();
+                                    }
                                     boolean requested = reload || refresh;
                                     refresh = false;
                                     if (browser != null
@@ -305,7 +415,15 @@ public final class T3Activity extends Activity {
                                             && pin.equals(certificate)) {
                                         // A pooled HTTPS connection may not prompt again. Keep the
                                         // verified decision for the next WebSocket handshake.
-                                        if (requested)
+                                        if (openConnections) {
+                                            openConnections = false;
+                                            load(
+                                                    browser,
+                                                    address,
+                                                    address + ChatRoute.CONNECTIONS,
+                                                    cookie,
+                                                    false);
+                                        } else if (requested)
                                             load(browser, address, address, cookie, true);
                                         else
                                             CookieManager.getInstance()
@@ -337,7 +455,12 @@ public final class T3Activity extends Activity {
     private void open(String address, String pin, String cookie) {
         // After a restart of the service, return to the same conversation.
         String current = browser == null ? null : browser.getUrl();
-        String start = current != null && current.startsWith(address) ? current : address;
+        String path = ChatRoute.thread(address, current);
+        if (current == null)
+            path = ChatRoute.thread(address, address + preferences().getString(LAST_THREAD, ""));
+        boolean connections = openConnections || (address + ChatRoute.CONNECTIONS).equals(current);
+        String start = address + (connections ? ChatRoute.CONNECTIONS : path);
+        openConnections = false;
         closePage();
         WebView page = new WebView(this);
         browser = page;
@@ -360,6 +483,20 @@ public final class T3Activity extends Activity {
         page.setWebChromeClient(
                 new WebChromeClient() {
                     @Override
+                    public boolean onShowFileChooser(
+                            WebView view,
+                            android.webkit.ValueCallback<Uri[]> callback,
+                            FileChooserParams params) {
+                        if (view != browser
+                                || cover != Cover.OPEN
+                                || !resumed
+                                || !hasWindowFocus()
+                                || view.getUrl() == null
+                                || !view.getUrl().startsWith(origin)) return false;
+                        return files.open(T3Activity.this, callback, params);
+                    }
+
+                    @Override
                     public boolean onConsoleMessage(ConsoleMessage line) {
                         return true;
                     }
@@ -380,6 +517,7 @@ public final class T3Activity extends Activity {
                                 fail(R.string.t3_error_blocked);
                                 return;
                             }
+                            files.cancel();
                             String current = page.getUrl();
                             if (reload && current != null && current.startsWith(address))
                                 page.reload();
@@ -459,6 +597,15 @@ public final class T3Activity extends Activity {
         }
 
         @Override
+        public void doUpdateVisitedHistory(WebView page, String url, boolean reload) {
+            if (page != browser) return;
+            files.cancel();
+            String thread = ChatRoute.thread(address, url);
+            if (!thread.isEmpty()) preferences().edit().putString(LAST_THREAD, thread).apply();
+            else if (address.equals(url)) preferences().edit().remove(LAST_THREAD).apply();
+        }
+
+        @Override
         public void onPageCommitVisible(WebView page, String url) {
             if (page != browser) return;
             pageShown = true;
@@ -468,7 +615,10 @@ public final class T3Activity extends Activity {
 
         @Override
         public boolean onRenderProcessGone(WebView page, RenderProcessGoneDetail detail) {
-            if (page == browser) fail(R.string.t3_error_connect);
+            if (page == browser) {
+                if (detail.didCrash()) preferences().edit().remove(LAST_THREAD).apply();
+                fail(R.string.t3_error_connect);
+            }
             return true;
         }
     }
@@ -484,6 +634,8 @@ public final class T3Activity extends Activity {
     private void closePage() {
         pageShown = false;
         if (browser == null) return;
+        files.cancel();
+        inserting = false;
         WebView old = browser;
         browser = null;
         if (owner == this) {

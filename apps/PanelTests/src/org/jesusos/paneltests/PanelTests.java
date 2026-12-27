@@ -368,7 +368,7 @@ public final class PanelTests extends Instrumentation {
                         && (APP + ".ShareActivity").equals(targets.get(0).activityInfo.name)
                         && targets.get(0).activityInfo.exported
                         && targets.get(0).activityInfo.permission == null
-                        && "New local draft".contentEquals(targets.get(0).loadLabel(packages)));
+                        && "Use in Agents".contentEquals(targets.get(0).loadLabel(packages)));
         for (String type : new String[] {"image/png", "text/html", null}) {
             require(
                     packages.queryIntentActivities(

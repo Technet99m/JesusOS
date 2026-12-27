@@ -31,7 +31,7 @@ import java.util.function.Predicate;
 public final class SelectionMenuTests extends Instrumentation {
     private static final String SELF = "org.jesusos.selectionmenutests";
     private static final String APP = "org.jesusos.assistant";
-    private static final String LABEL = "New local draft";
+    private static final String LABEL = "Use in Agents";
     private static final String CHOSEN = "Chosen words";
     private static final String PREVIEW = "Shared text:\n> " + CHOSEN;
     // SystemUI renders the menu inside this app's popup window when the system toolbar is enabled.

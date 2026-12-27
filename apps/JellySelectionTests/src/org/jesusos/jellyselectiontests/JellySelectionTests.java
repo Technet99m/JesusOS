@@ -46,7 +46,7 @@ public final class JellySelectionTests extends Instrumentation {
     private static final String SELF = "org.jesusos.jellyselectiontests";
     private static final String JELLY = "org.lineageos.jelly";
     private static final String APP = "org.jesusos.assistant";
-    private static final String LABEL = "New local draft";
+    private static final String LABEL = "Use in Agents";
     private static final String FIRST = "Riverstone";
     private static final String SECOND = "Amberleaf";
     private static final String QUOTED = "Shared text:\n> ";

@@ -7,11 +7,24 @@ A cover replaces the conversation only while it starts, if it can’t start (**T
 Settings are in Android’s **Settings → Agents**, under **Settings** when you touch and hold the Agents icon, and behind **Additional settings in the app** in App info:
 
 - **Account:** whether the phone is signed in. Opens sign-in.
+- **Linked machines** opens T3’s environment list and pairing form.
 - **Phone access:** a guided setup for the assistant role, screen access and [Phone Use](../PhoneAgent/README.md).
 - **Connection:** tap to test the phone’s service, the sign-in server and the model server.
 - **Saved drafts** and **Diagnostics:** the offline text panel, and a report while phone access is on.
 
 The assistant gesture opens the conversation. If Android provided a picture of the app on screen, it opens a question about that picture instead.
+
+## Connect another machine
+
+1. Open **Settings → Agents → Linked machines**. Android 17 may ask for local network access. Allow it for nearby machines. Public HTTPS hosts work without it.
+2. In **Environments**, choose **Add environment**. Enter a T3 host reachable from the phone and a fresh pairing code issued there, or paste its pairing URL. Use HTTPS with a certificate trusted by Android. A reverse proxy must support WebSocket upgrades and preserve the host and HTTPS scheme. A desktop loopback address points back to the phone.
+3. Wait for **Connected**. Close Settings and open the sidebar. Select a thread by its machine and project, or choose a project for a new thread. Review the permission mode and destination before sending. **This phone** still runs locally.
+4. To include selected text, choose **Use in Agents** from Android’s selection or Share menu. Check the preview, then tap **Use in T3 chat**. Open the intended thread, tap the message box and choose **Insert quote**. Check and edit the draft, then send. Leaving Agents before insertion discards the offer. The client may save the draft after insertion.
+5. To attach a file, use the composer’s attachment menu and choose **Files**. Check the machine first. Selecting a file can upload it immediately, before the message is sent. Android grants read access to the chosen documents. The app requests no storage permission or persistent grant.
+
+Pair each machine directly with this client. The **Link** control under **Linked environments** lets agents drive another server. That separate relationship does not sign the phone in. Never move desktop cookies or tokens to the phone. To remove access, revoke the phone’s session on the remote host.
+
+T3 streams replies directly in the conversation. On restart, Agents reopens the last conversation by its local route. It never resends the last message. If sending was interrupted, check the thread before retrying.
 
 ## Questions about a picture
 
@@ -31,7 +44,7 @@ content call --uri content://org.jesusos.assistant.ask --user 0 --method disconn
 - The question names the host before anything is sent. With phone access off, the host also needs a separate review. The camera uses the host only with phone access on.
 - The destination is fixed when the picture opens, including for follow-ups. If it changes, nothing more can be sent from that screen, and a new picture doesn’t keep the draft or the earlier answer.
 
-On the integrated phone image the app contacts a separate service over a local socket. The app requests network access for the [upstream web client](../../tools/local-agent/jesusd/web.md) and no boot permission. The WebView runs the bundled T3 Code release through a pinned local HTTPS gateway. There is no JavaScript bridge to Android, file access or support for arbitrary launcher URLs. T3 Code uses a separate local project and does not import older panel drafts. The default voice gesture opens T3 Code until screen capture is enabled. Launcher and assist intents never supply a prompt, screen content or tool approval. Text enters from another app only through the [share and selection preview](#share-text).
+On the integrated phone image the app contacts a separate service over a local socket. The app requests network access for the [upstream web client](../../tools/local-agent/jesusd/web.md) and no boot permission. The WebView runs the bundled T3 Code release through a pinned local HTTPS gateway. There is no JavaScript bridge to Android, unrestricted file access or support for arbitrary launcher URLs. T3 Code uses a separate local project and does not import older panel drafts. The default voice gesture opens T3 Code until screen capture is enabled. Launcher and assist intents never supply a prompt, screen content or tool approval. Text enters from another app only through the [share and selection preview](#share-text).
 
 - **This phone** keeps up to 32 independent local threads in the current Android user's private app data. Each holds an editable instruction, an optional read-only quote and up to 64 clock results. Backup is disabled. Deleting a thread removes it from the saved state.
 - **Save offline** keeps the draft when there is no model. Retry rechecks the local request. Only the exact command `/time` can run locally. Sending to the lab requires a separate review.
@@ -49,15 +62,15 @@ The review enlarges the exact 150 × 60 pixel crop without color interpolation. 
 
 ## Share text
 
-Select a comment in a browser, tap **Share** and choose **New local draft**. In apps that show Android's text selection actions, you can also select text and choose **New local draft** from the selection menu. The preview shows the exact quote. If a link follows the text, clear **Include source link** to leave it out. **Create draft** opens a new thread with that quote above a blank instruction field. Write your own follow-up and choose **Save offline**. The quote and any notices about shortened text or changed links stay with the thread through edits, stops, retries and reboots. Delete the thread to remove it. **Discard**, leaving, locking or rotating the phone drops it. An open preview closes when its window loses focus, including when the notification shade opens. Existing threads and drafts stay as they are.
+Select a comment in a browser, tap **Share** and choose **Use in Agents**. In apps that show Android's text selection actions, you can also select text and choose **Use in Agents** from the selection menu. The preview shows the exact quote. If a link follows the text, clear **Include source link** to leave it out. **Create draft** opens a new thread with that quote above a blank instruction field. Write your own follow-up and choose **Save offline**. The quote and any notices about shortened text or changed links stay with the thread through edits, stops, retries and reboots. Delete the thread to remove it. **Discard**, leaving, locking or rotating the phone drops it. An open preview closes when its window loses focus, including when the notification shade opens. Existing threads and drafts stay as they are.
 
 - `ShareActivity` accepts only `ACTION_SEND` and `ACTION_PROCESS_TEXT` with type `text/plain` on an unlocked phone. It reads only `EXTRA_TEXT` for a share and only `EXTRA_PROCESS_TEXT` for a selection, and never falls back to the other. Subjects, streams, `ClipData` and URIs are ignored and never opened. If a sender attaches a URI grant, Android ties it to the preview's lifetime.
 - The system package declares `android:forceQueryable` so Android editors can discover it even when their apps do not declare a package query. This makes the installed package visible to all apps. It grants no access to drafts. The menu depends on the editor. Use **Share** if the editor does not offer selection actions.
 - A selection never changes the source text. The calling app always gets `RESULT_CANCELED` without data, even after **Create draft**. The read-only flag is ignored.
-- The assistant never interprets the quote or its source as a request. Even when the quote says `/time`, the clock requires typing `/time` separately and approving it. Control, bidirectional and most invisible characters are removed, and repeated blank space is collapsed.
+- The offline panel never interprets the quote or its source as a request. In T3, the model sees the edited message, including the quote. Even when the quote says `/time`, the clock requires typing `/time` separately and approving it. Control, bidirectional and most invisible characters are removed, and repeated blank space is collapsed.
 - The excerpt is limited to 2,000 UTF-16 units and 40 lines, with a visible notice when shortened. Input over 16,384 units, or a link without any text, is rejected.
 - A link at the end becomes the source. Links keep only the `https` host, port and path. Links with credentials, other `scheme://` addresses, non-ASCII characters or more than 1,024 characters are removed. Dropping a query can change which page opens, so the preview says when links changed.
-- **Include source link** appears only when a sanitized source is kept, and starts checked. Changing it updates the preview at once and pauses **Create draft** for half a second, to reduce accidental taps while the preview resizes. Only the quote on screen is handed over and saved. Links inside the excerpt and the notices about shortened text or changed links stay either way.
+- **Include source link** appears only when a sanitized source is kept, and starts checked. Changing it updates the preview at once and pauses both confirmation buttons for half a second, to reduce accidental taps while the preview resizes. Only the quote on screen is handed over and saved. Links inside the excerpt and the notices about shortened text or changed links stay either way.
 - The unconfirmed text is never written to storage. A confirmed quote passes to the panel in memory and expires after 10 seconds. If Android stops the app in between, share again.
 
 Older saved drafts remain editable exactly as stored. The app never infers that a legacy draft came from another app based on its wording. The next save replaces the old preference snapshot. A v1-only build cannot read the new v2 format.
@@ -78,10 +91,22 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,GatewayPin}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,GatewayPin}.java tests/*.java
+java -cp "$classes" org.jesusos.assistant.ChatRouteTest
 java -cp "$classes" org.jesusos.assistant.GatewayPinTest
 java -cp "$classes" org.jesusos.assistant.EntryPointTest
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
 java -cp "$classes" org.jesusos.assistant.SharedDraftTest
 java -cp "$classes" org.jesusos.assistant.LabPixelsTest
 ```
+
+For the Android document picker tests, run `tests/files/check.sh "$ANDROID_JAR" "$ANDROID_ALL_JAR" "$PRIVATE_OUTPUT"` with the Android 37 SDK jar, Robolectric’s Android 13 android-all jar and a private directory outside Git.
+
+### Linked chat smoke test
+
+Use an isolated T3 server, a throwaway project with a streaming test provider and a disposable phone. Keep codes, pairing URLs, tokens and request headers out of screenshots and logs.
+
+1. Retain a local conversation, pair the server, then check both names in the sidebar.
+2. Open an existing remote thread. Add a selection and a question. Confirm the server has no new message until Send, then check both pieces of text arrived together. Look for at least two different partial replies growing in place before completion.
+3. Send one follow-up. Close the app process partway through the reply. Reopen Agents and verify the same conversation returns without pairing. Check the server has exactly two prompts and two finished replies.
+4. Start a new supervised thread in the same remote project. Send a distinct selection there. Confirm it has one exchange and the retained local conversation is unchanged.

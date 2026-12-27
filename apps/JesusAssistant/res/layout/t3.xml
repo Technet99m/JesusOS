@@ -9,11 +9,40 @@
     android:importantForAutofill="noExcludeDescendants"
     android:importantForContentCapture="noExcludeDescendants">
 
-    <!-- Holds only the web page. Phone Use checks that the page is its direct child. -->
-    <FrameLayout
-        android:id="@+id/t3_content"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+        <LinearLayout
+            android:id="@+id/quote_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="12dp"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+            <TextView
+                style="@style/JosText.Note"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="@string/quote_hint" />
+            <Button
+                android:id="@+id/quote_insert"
+                style="@style/Action.Primary"
+                android:filterTouchesWhenObscured="true"
+                android:text="@string/quote_insert" />
+            <Button
+                android:id="@+id/quote_discard"
+                style="@style/Action"
+                android:text="@string/share_discard" />
+        </LinearLayout>
+        <!-- Holds only the web page. Phone Use checks that the page is its direct child. -->
+        <FrameLayout
+            android:id="@+id/t3_content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
 
     <include layout="@layout/t3_cover" />
 </FrameLayout>

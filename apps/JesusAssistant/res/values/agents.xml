@@ -33,4 +33,12 @@
     <string name="agents_advanced">Advanced</string>
     <string name="agents_drafts">Saved drafts</string>
     <string name="agents_drafts_note">Text you shared or wrote offline</string>
+    <string name="agents_machines">Linked machines</string>
+    <string name="agents_machines_note">Add a T3 environment with its HTTPS address and pairing code, or manage connections</string>
+    <string name="agents_lan_off">Local network access is off. To reach nearby machines, allow it in App info.</string>
+    <string name="share_chat">Use in T3 chat</string>
+    <string name="quote_hint">Open a chat and tap its message box</string>
+    <string name="quote_insert">Insert quote</string>
+    <string name="quote_added">Quote added. Check the destination and message before sending.</string>
+    <string name="quote_retry">Open the message box in a conversation first.</string>
 </resources>

@@ -22,7 +22,7 @@ path serves the comments. There are no links, inputs, scripts or remote assets.
 
 The driver waits for the marker and both comments in the visible WebView.
 It long-presses **Riverstone** at the center of its current text bounds and
-looks for **New local draft** in the selection toolbar or its overflow menu.
+looks for **Use in Agents** in the selection toolbar or its overflow menu.
 The assistant must show exactly that word as quoted text, without a changed
 link or truncation warning. The driver chooses **Discard** and waits for Jelly
 to return. It taps plain text to clear any old selection and repeats the

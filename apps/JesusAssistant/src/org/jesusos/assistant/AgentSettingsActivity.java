@@ -46,6 +46,9 @@ public final class AgentSettingsActivity extends Activity {
 
         row(R.id.agents_account, R.drawable.agents_ic_account, R.string.agents_account);
         on(R.id.agents_account, () -> open(ProviderLoginActivity.class));
+        row(R.id.agents_machines, R.drawable.agents_ic_connection, R.string.agents_machines);
+        note(R.id.agents_machines, getString(R.string.agents_machines_note));
+        on(R.id.agents_machines, this::machines);
         row(R.id.agents_access, R.drawable.agents_ic_phone, R.string.agent_title);
         note(R.id.agents_access, getString(R.string.agents_access_note));
         on(R.id.agents_access, () -> AgentMode.launch(this));
@@ -84,6 +87,36 @@ public final class AgentSettingsActivity extends Activity {
         worker.shutdownNow();
         checker.shutdownNow();
         super.onDestroy();
+    }
+
+    private static final int NETWORK = 3;
+    private static final String LAN = "android.permission.ACCESS_LOCAL_NETWORK";
+
+    private void machines() {
+        if (android.os.Build.VERSION.SDK_INT >= 37
+                && checkSelfPermission(LAN)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try {
+                getPackageManager().getPermissionInfo(LAN, 0);
+                requestPermissions(new String[] {LAN}, NETWORK);
+                return;
+            } catch (android.content.pm.PackageManager.NameNotFoundException unsupported) {
+                // The local network permission is optional on some system builds.
+            }
+        }
+        T3Activity.connections(this);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        // Public HTTPS environments are still usable without LAN access.
+        if (request != NETWORK || results.length == 0) return;
+        if (results[0] != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            android.widget.Toast.makeText(
+                            this, R.string.agents_lan_off, android.widget.Toast.LENGTH_LONG)
+                    .show();
+        T3Activity.connections(this);
     }
 
     private void refresh() {
