@@ -6,7 +6,10 @@ out=$(realpath -e "${1:?private APK directory required}")
 app=$(cd "$(dirname "$0")/.." && pwd -P)
 root=$(cd "$app/../.." && pwd -P)
 case "$out/" in
-    "$root/"*) echo 'Choose a private output directory outside the checkout' >&2; exit 2 ;;
+"$root/"*)
+    echo 'Choose a private output directory outside the checkout' >&2
+    exit 2
+    ;;
 esac
 stage=$(mktemp -d "$out/phone-lab.XXXXXXXX")/PhoneAgentLab
 mkdir "$stage"
