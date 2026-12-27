@@ -63,18 +63,25 @@ index 0000000000000000000000000000000000000000..ab36cb7ff27da9a82140b8a32349dd25
 +        android:strokeLineCap="square"
 +        android:strokeWidth="2.5" />
 +</vector>
-diff --git a/res/layout/all_apps_icon.xml b/res/layout/all_apps_icon.xml
-index 069954c56b874478dded309a9693bfbb494e1e57..3f9c4edaac649deef333736f0fe61920b93bcb56 100644
---- a/res/layout/all_apps_icon.xml
-+++ b/res/layout/all_apps_icon.xml
-@@ -17,5 +17,6 @@
-     style="@style/BaseIcon.AllApps"
-     android:id="@+id/icon"
-     launcher:iconDisplay="all_apps"
--    launcher:centerVertically="true" />
+diff --git a/res/layout/all_apps_row.xml b/res/layout/all_apps_row.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..8aeaa065593e1b21e765f5f583474acf84f8d1fa
+--- /dev/null
++++ b/res/layout/all_apps_row.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- An app in a one-column app list: icon first, name beside it. -->
++<com.android.launcher3.BubbleTextView xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:launcher="http://schemas.android.com/apk/res-auto"
++    style="@style/BaseIcon.AllApps"
++    android:id="@+id/icon"
 +    android:gravity="center_vertical|start"
++    launcher:iconDisplay="all_apps"
 +    launcher:layoutHorizontal="true" />
- 
 diff --git a/res/layout/page_indicator_dots_with_arrows.xml b/res/layout/page_indicator_dots_with_arrows.xml
 index e4f3b4f243e0a02266bc7a98473e765e71729514..4dfc6f9c03f30752169f506a97cd280f82c32dba 100644
 --- a/res/layout/page_indicator_dots_with_arrows.xml
@@ -292,6 +299,19 @@ index e0082ae727b7371824bc2ffb2e89988d6f42f045..a9a2a761b8b2393f075a98109470da50
              launcher:startAlignTaskbar="true"
              launcher:startAlignTaskbarLandscape="true"
              launcher:canBeDefault="true" />
+diff --git a/res/xml/launcher_preferences.xml b/res/xml/launcher_preferences.xml
+index 3ef77952145555bb6aa2dd445ffb1251904c8c20..8ad9f45f2a2a77bf9faee33bf4dee4d594c2e70f 100644
+--- a/res/xml/launcher_preferences.xml
++++ b/res/xml/launcher_preferences.xml
+@@ -70,7 +70,7 @@
+         android:key="pref_allapps_themed_icons"
+         android:title="@string/pref_themed_icons_title"
+         android:summary="@string/pref_themed_icons_summary"
+-        android:defaultValue="false"
++        android:defaultValue="true"
+         android:persistent="true" />
+ 
+     <androidx.preference.PreferenceScreen
 diff --git a/src/com/android/launcher3/BubbleTextView.java b/src/com/android/launcher3/BubbleTextView.java
 index 0def97e9863834537f026be4eff8198c9056fba4..796604b08c3a4319af310b6caffa20e388a65d1c 100644
 --- a/src/com/android/launcher3/BubbleTextView.java
@@ -336,6 +356,20 @@ index c624c3530d337025fae12fc942798af8a22c9d20..d084354fe9cdd186b61a7bcdab7c375b
          @JvmField val DRAWER_OPEN_KEYBOARD = backedUpItem("pref_drawer_open_keyboard", false)
          @JvmField val SHOW_DESKTOP_LABELS = backedUpItem("pref_desktop_show_labels", true)
          @JvmField val SHOW_DRAWER_LABELS = backedUpItem("pref_drawer_show_labels", true)
+diff --git a/src/com/android/launcher3/allapps/BaseAllAppsAdapter.java b/src/com/android/launcher3/allapps/BaseAllAppsAdapter.java
+index d2e844951cfa92c207aef5388524c1396f019e58..259427b384216956d97bbea144c11b968478f7e4 100644
+--- a/src/com/android/launcher3/allapps/BaseAllAppsAdapter.java
++++ b/src/com/android/launcher3/allapps/BaseAllAppsAdapter.java
+@@ -368,6 +368,9 @@ public abstract class BaseAllAppsAdapter
+             layout = twoLines
+                     ? R.layout.all_apps_icon_workspace_twoline
+                     : R.layout.all_apps_icon_workspace;
++        } else if (mActivityContext.getDeviceProfile().getAllAppsProfile()
++                .getNumShownAllAppsColumns() == 1) {
++            layout = R.layout.all_apps_row;
+         } else {
+             layout = twoLines ? R.layout.all_apps_icon_twoline : R.layout.all_apps_icon;
+         }
 diff --git a/src/com/android/launcher3/graphics/ThemeManager.kt b/src/com/android/launcher3/graphics/ThemeManager.kt
 index 5ed1a6315c5cc7b3f355e459f036c3c90bbf6918..9ee5099d350e072810b014cd18ad98387777bf3b 100644
 --- a/src/com/android/launcher3/graphics/ThemeManager.kt
@@ -363,7 +397,7 @@ index 3f8f102fda59c06bf880ba28a1c5cdd8d9b2ab44..488eb646bd1c6a9756a6c8c461b305d2
          @VisibleForTesting val LEGACY_MONO_THEME_ICON = backedUpItem("themed_icons", false)
  
 diff --git a/src/com/android/launcher3/pageindicators/PageIndicatorDots.java b/src/com/android/launcher3/pageindicators/PageIndicatorDots.java
-index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..fb3a0ad021d562583a697c7d544015ccdf8cfcfd 100644
+index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..4667f9134591529065e2ae97845374581a32f5c2 100644
 --- a/src/com/android/launcher3/pageindicators/PageIndicatorDots.java
 +++ b/src/com/android/launcher3/pageindicators/PageIndicatorDots.java
 @@ -25,6 +25,7 @@ import android.animation.ObjectAnimator;
@@ -391,12 +425,20 @@ index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..fb3a0ad021d562583a697c7d544015cc
 +
 +        TypedArray a = context.obtainStyledAttributes(attrs, R.styleable.PageIndicatorDots);
 +        mNumbers = a.getBoolean(R.styleable.PageIndicatorDots_numbered, false)
-+                ? new WorkspaceNumbers(context, mPaginationPaint.getColor()) : null;
++                ? new WorkspaceNumbers(context) : null;
 +        a.recycle();
      }
  
      @Override
-@@ -418,6 +427,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+@@ -236,6 +245,7 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+     @Override
+     public void setPaintColor(int color) {
+         mPaginationPaint.setColor(color);
++        invalidate();
+     }
+ 
+     private void hideAfterDelay() {
+@@ -418,6 +428,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
  
      @Override
      protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -409,13 +451,13 @@ index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..fb3a0ad021d562583a697c7d544015cc
          // Add extra spacing of mDotRadius on all sides so than entry animation could be run
          int width = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY ?
                  MeasureSpec.getSize(widthMeasureSpec) :
-@@ -440,6 +455,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+@@ -440,6 +456,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
              return;
          }
  
 +        if (mNumbers != null) {
 +            mNumbers.draw(canvas, getWidth(), getHeight(), mNumPages, mCurrentPosition, mIsRtl,
-+                    mPaginationPaint.getAlpha() / 255f);
++                    mPaginationPaint.getColor());
 +            return;
 +        }
 +
@@ -424,10 +466,10 @@ index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..fb3a0ad021d562583a697c7d544015cc
          float y = getHeight() / 2;
 diff --git a/src/com/android/launcher3/pageindicators/WorkspaceNumbers.java b/src/com/android/launcher3/pageindicators/WorkspaceNumbers.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..d8e0e32d4edd739cdf6c2706397884457a538e95
+index 0000000000000000000000000000000000000000..40079230714f09a0c339b064c1d866cb6a64e1e4
 --- /dev/null
 +++ b/src/com/android/launcher3/pageindicators/WorkspaceNumbers.java
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,83 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -437,6 +479,7 @@ index 0000000000000000000000000000000000000000..d8e0e32d4edd739cdf6c270639788445
 +import android.content.Context;
 +import android.content.res.Resources;
 +import android.graphics.Canvas;
++import android.graphics.Color;
 +import android.graphics.Paint;
 +import android.graphics.Typeface;
 +
@@ -455,17 +498,15 @@ index 0000000000000000000000000000000000000000..d8e0e32d4edd739cdf6c270639788445
 +    private final float mGap;
 +    private final float mRadius;
 +
-+    WorkspaceNumbers(Context context, int color) {
++    WorkspaceNumbers(Context context) {
 +        Resources res = context.getResources();
 +        mCellWidth = res.getDimension(R.dimen.workspace_number_width);
 +        mCellHeight = res.getDimension(R.dimen.workspace_number_height);
 +        mGap = res.getDimension(R.dimen.workspace_number_gap);
 +        mRadius = res.getDimension(R.dimen.workspace_number_radius);
-+        mText.setColor(color);
 +        mText.setTextAlign(Paint.Align.CENTER);
 +        mText.setTextSize(res.getDimension(R.dimen.workspace_number_text_size));
 +        mText.setTypeface(Typeface.create("variable-label-medium-emphasized", Typeface.NORMAL));
-+        mBox.setColor(color);
 +        mBox.setStrokeWidth(res.getDisplayMetrics().density);
 +    }
 +
@@ -477,8 +518,12 @@ index 0000000000000000000000000000000000000000..d8e0e32d4edd739cdf6c270639788445
 +        return (int) Math.ceil(mCellHeight);
 +    }
 +
++    /** Draws in the given colour, whose alpha fades everything. */
 +    void draw(Canvas canvas, int width, int height, int pages, float position, boolean rtl,
-+            float alpha) {
++            int color) {
++        final float alpha = Color.alpha(color) / 255f;
++        mText.setColor(color);
++        mBox.setColor(color);
 +        // Shrink the step rather than overflow when there are many pages.
 +        float step = mCellWidth + mGap;
 +        if (pages > 1) step = Math.min(step, (width - mCellWidth) / (pages - 1));

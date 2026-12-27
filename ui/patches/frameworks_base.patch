@@ -332,10 +332,9 @@ index 0000000000000000000000000000000000000000..2df3ad5a571779823ad0382e1bde6baf
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java b/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
-index ea7a1925d5efbce0894d77a9795e7cd6021fa254..8c489e7d242ebeb4932ecc3c1b62fa6b4bc42602 100644
 --- a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
 +++ b/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
-@@ -53,6 +53,7 @@ import android.database.ContentObserver;
+@@ -53,6 +53,7 @@
  import android.graphics.Color;
  import android.net.Uri;
  import android.os.Handler;
@@ -343,7 +342,7 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..8c489e7d242ebeb4932ecc3c1b62fa6b
  import android.os.UserHandle;
  import android.os.UserManager;
  import android.provider.Settings;
-@@ -65,6 +66,7 @@ import android.util.SparseArray;
+@@ -65,6 +66,7 @@
  import android.util.SparseIntArray;
  
  import androidx.annotation.NonNull;
@@ -351,7 +350,7 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..8c489e7d242ebeb4932ecc3c1b62fa6b
  import androidx.annotation.VisibleForTesting;
  
  import com.android.systemui.CoreStartable;
-@@ -100,6 +102,7 @@ import lineageos.providers.LineageSettings;
+@@ -100,6 +102,7 @@
  import org.json.JSONException;
  import org.json.JSONObject;
  
@@ -359,7 +358,7 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..8c489e7d242ebeb4932ecc3c1b62fa6b
  import java.io.PrintWriter;
  import java.util.ArrayList;
  import java.util.Arrays;
-@@ -156,6 +159,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+@@ -156,6 +159,8 @@
      protected ColorScheme mColorScheme;
      // If fabricated overlays were already created for the current theme.
      private boolean mNeedsOverlayCreation;
@@ -368,7 +367,7 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..8c489e7d242ebeb4932ecc3c1b62fa6b
      // Dominant color extracted from wallpaper, NOT the color used on the overlay
      protected int mMainWallpaperColor = Color.TRANSPARENT;
      // UI contrast as reported by UiModeManager
-@@ -655,8 +660,11 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+@@ -655,8 +660,11 @@
  
      private void reevaluateSystemTheme(boolean forceReload) {
          final WallpaperColors currentColors = mCurrentColors.get(mUserTracker.getUserId());
@@ -381,11 +380,10 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..8c489e7d242ebeb4932ecc3c1b62fa6b
              mainColor = Color.TRANSPARENT;
          } else {
              mainColor = getNeutralColor(currentColors);
-@@ -680,6 +688,28 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
-         updateThemeOverlays(forceReload);
+@@ -681,6 +689,28 @@
      }
  
-+    /**
+     /**
 +     * Returns the product's own seed colour while its built-in wallpaper is showing, or null once
 +     * the user has picked a wallpaper. An upgraded phone never sees the first-boot default, and the
 +     * colours extracted from the image only come close to it. Presets still win over this.
@@ -407,10 +405,11 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..8c489e7d242ebeb4932ecc3c1b62fa6b
 +        }
 +    }
 +
-     /**
++    /**
       * Return the main theme color from a given {@link WallpaperColors} instance.
       */
-@@ -709,6 +739,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+     protected int getNeutralColor(@NonNull WallpaperColors wallpaperColors) {
+@@ -709,6 +739,7 @@
      }
  
      private void createOverlays(int color) {
@@ -418,7 +417,7 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..8c489e7d242ebeb4932ecc3c1b62fa6b
          mDarkColorScheme = new ColorScheme(color, true /* isDark */, mThemeStyle, mContrast);
          mLightColorScheme = new ColorScheme(color, false /* isDark */, mThemeStyle, mContrast);
          mColorScheme = isNightMode() ? mDarkColorScheme : mLightColorScheme;
-@@ -734,12 +765,18 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+@@ -734,10 +765,16 @@
              String prefix = "android:color/system_" + p.first;
  
              overlay.setResourceValue(prefix + "_light", TYPE_INT_COLOR_ARGB8,
@@ -428,18 +427,16 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..8c489e7d242ebeb4932ecc3c1b62fa6b
 -                    p.second.getArgb(mDarkColorScheme.getMaterialScheme()), null);
 +                    resolveColor(p.first, p.second, true /* dark */), null);
          });
-     }
- 
++    }
++
 +    private int resolveColor(String name, DynamicColor color, boolean dark) {
 +        final int generated = color.getArgb(
 +                (dark ? mDarkColorScheme : mLightColorScheme).getMaterialScheme());
 +        return mNamedPalette == null ? generated : mNamedPalette.resolve(name, dark, generated);
-+    }
-+
+     }
+ 
      /**
-      * Checks if the color scheme in mColorScheme matches the current system palettes.
-      *
-@@ -764,15 +801,13 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+@@ -764,15 +801,13 @@
                      && res.getColor(android.R.color.system_neutral2_500, theme)
                      == mColorScheme.getNeutral2().getS500()
                      && res.getColor(android.R.color.system_outline_variant_dark, theme)
@@ -459,3 +456,22 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..8c489e7d242ebeb4932ecc3c1b62fa6b
                      && res.getColor(android.R.color.system_primary_fixed, theme)
                      == dynamicColors.primaryFixed().getArgb(
                      mLightColorScheme.getMaterialScheme()))) {
+@@ -793,6 +828,18 @@
+         if (!TextUtils.isEmpty(overlayPackageJson)) {
+             try {
+                 JSONObject object = new JSONObject(overlayPackageJson);
++                // Old hardware defaults have no picker timestamp or colour index. For
++                // that exact preset only, keep the overlays just computed from the
++                // built-in wallpaper. Do not write back to the user's settings.
++                if (COLOR_SOURCE_PRESET.equals(object.optString(OVERLAY_COLOR_SOURCE))
++                        && "63A3AD".equalsIgnoreCase(object.optString(OVERLAY_CATEGORY_SYSTEM_PALETTE))
++                        && "63A3AD".equalsIgnoreCase(object.optString(OVERLAY_CATEGORY_ACCENT_COLOR))
++                        && "TONAL_SPOT".equals(object.optString(OVERLAY_CATEGORY_THEME_STYLE))
++                        && !object.has(OVERLAY_COLOR_INDEX) && !object.has(TIMESTAMP_FIELD)
++                        && getBuiltInWallpaperSeed() != null) {
++                    object.remove(OVERLAY_CATEGORY_SYSTEM_PALETTE);
++                    object.remove(OVERLAY_CATEGORY_ACCENT_COLOR);
++                }
+                 for (String category : ThemeOverlayApplier.THEME_CATEGORIES) {
+                     if (object.has(category)) {
+                         OverlayIdentifier identifier =
