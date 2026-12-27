@@ -53,7 +53,7 @@ final class DraftSession {
         boolean remember = "rememberDraft".equals(method);
         boolean prepare = "prepareDraft".equals(method) || remember;
         String key = prepare ? "package" : "text";
-        String source = prepare && !remember && extras != null ? extras.getString("source") : null;
+        String source = prepare && extras != null ? extras.getString("source") : null;
         if (prepare && !remember && source == null) return "invalid";
         if (cancel
                 ? extras != null
@@ -126,7 +126,7 @@ final class DraftSession {
             if (current != null || AgentService.running()) result.complete("busy");
             else if (!permitted(service, value)) result.complete("disabled");
             else {
-                DraftSession session = new DraftSession(service, id, value, null, true, result);
+                DraftSession session = new DraftSession(service, id, value, source, true, result);
                 service.draft = session;
                 session.read(session::remember);
             }
@@ -168,8 +168,15 @@ final class DraftSession {
     private void remember(Observation screen) {
         byte[] identity = screen.draftIdentity();
         if (identity == null) end("ambiguous");
-        else if (!screen.draftMatches("")) end("occupied");
-        else {
+        else if (!screen.draftMatches("")) {
+            // Only a verified write can advance an empty source to this exact occupied field.
+            // Return the old handle without creating an alias or renewing its lifetime.
+            boolean same =
+                    source != null
+                            && service.draftSources.matches(
+                                    source, identity, SystemClock.elapsedRealtime());
+            end(same ? "same" : "occupied");
+        } else {
             service.draftSources.add(id, identity, SystemClock.elapsedRealtime());
             MAIN.postDelayed(
                     () -> service.draftSources.expire(SystemClock.elapsedRealtime()),
