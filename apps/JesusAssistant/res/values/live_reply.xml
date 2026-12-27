@@ -25,8 +25,8 @@
     <string name="live_stop_unclear">Stopping wasn’t confirmed. The agent may still be working.</string>
     <string name="live_check_status">Check status</string>
     <string name="live_no_text">Done. There’s no written reply.</string>
-    <string name="live_signed_out">You’re signed out, so your question wasn’t answered.</string>
-    <string name="live_limit">Your account has reached its limit. Try again later.</string>
+    <string name="live_signed_out">Sign in to check your conversation.</string>
+    <string name="live_limit">Updates timed out. Check the chat to see if the agent finished.</string>
     <string name="live_not_confirmed">Your question may have arrived. Use Send again to retry the same request.</string>
     <string name="live_check_before_asking">Your question may have arrived. Check the chat before asking again.</string>
     <string name="live_refused">Your question wasn’t accepted. You can change it, or ask it in a new chat.</string>

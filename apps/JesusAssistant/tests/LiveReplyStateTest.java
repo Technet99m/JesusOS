@@ -61,7 +61,7 @@ public final class LiveReplyStateTest {
         s.stopLost();
         check(s.stopUnclear() && !s.live() && s.offer() == Offer.CHECK_STATUS && !s.canReply());
         check(!s.reconnecting && !snap(s, 1, "failed", "", "stop_refused"));
-        check(s.stopUnclear() && s.named());
+        check(s.stopUnclear() && s.named() && !s.settled());
         check(!snap(s, 2, "working", "Half a", ""));
         check(snap(s, 3, "interrupted", "", "stopped") && s.phase == Phase.STOPPED);
         s.stop();
@@ -157,10 +157,20 @@ public final class LiveReplyStateTest {
         check(!s.canReply() && s.offer() == Offer.SEND_AGAIN);
         s = asked("t1");
         snap(s, 1, "failed", "", "limit");
-        check(s.offer() == Offer.NONE);
+        // The watcher has a time limit. The provider may still be answering.
+        check(!s.canReply() && !s.settled() && s.offer() == Offer.CHECK_STATUS);
+        check(s.checkStatus() && !s.settled());
+        check(snap(s, 1, "complete", "Done", "") && s.settled() && s.canReply());
+
+        // Losing permission on a retry cannot settle the original message.
         s = asked("t1");
-        snap(s, 1, "failed", "", "signed_out");
-        check(s.offer() == Offer.SIGN_IN);
+        check(snap(s, 1, "failed", "", "offline"));
+        check(s.retry() != null);
+        check(s.apply(1, "phone", "t1", "", "failed", "", false, "signed_out", "", true));
+        check(s.offer() == Offer.SIGN_IN && !s.canReply() && !s.settled());
+        s = asked("t1");
+        check(s.apply(1, "phone", "t1", "", "failed", "", false, "signed_out", "", true));
+        check(s.offer() == Offer.SIGN_IN && s.editable() && s.settled());
 
         // Approvals and questions are answered in the chat. A message sent from the card would only
         // wait behind them, so the card takes none until the run goes on and ends.
