@@ -141,7 +141,7 @@ func generalAct() object {
 - launch: app. Open or switch to an app at any step. A package name from apps. Required while screen is null.
 - tap, longPress, scrollDown, scrollUp: node. The node's actions must include the action. Prefer these over coordinates. scrollDown reveals later items.
 - type: node, text. Replaces the content of the field with text, up to 2000 characters. Empty text clears it. No tap is needed first. To change only part of a longer text, use select and insert instead.
-- select: node, start, end. Select the text from start up to but not including end, in UTF-16 units from 0, so most emoji count as 2 or more. Equal values only place the cursor. start must not be after end.
+- select: node, start, end. Select the text from start up to but not including end, in UTF-16 units from 0, so most emoji count as 2 or more. Equal values only place the cursor. start must not be after end. textTruncated means part of the field is omitted. Hidden controls appear as U+FFFD per UTF-16 unit. Avoid replacing text you cannot see.
 - insert: node, text. Replace the selected text, or insert at the cursor, up to 2000 characters. Empty text deletes the selected text. Enter longer text in several parts.
 - imeEnter: node. Press the keyboard's Enter, Search, Go or Send on the focused text field. The node's actions must include it. It may submit or send what was typed.
 - tapAt, longPressAt: x, y. For an item visible in the image that has no usable node.
@@ -151,7 +151,7 @@ func generalAct() object {
 - home: no fields. Goes to Home and ends the run, so use launch to change apps.
 - done: evidence. Only once the task is visibly complete. A short summary, up to 500 characters, of the result you actually observed. Ends the run.
 - stop: no fields. End without completing the task.
-Coordinates are integers in 0..1000 across the whole image from its top left, so take them from the latest image. If last is changed, the previous action was skipped because the screen changed. Review the new screen before deciding what to do. The Stop control belongs to the user; never touch or cover it. unchanged means the last action had no visible effect, so try another way instead of repeating it. An action Android does not allow ends the run. If you call this tool from code, output both the text and the image of each result, and look at them before you choose the next action. ` + generalRules + " " + untrusted + " " + endings(true),
+Coordinates are integers in 0..1000 across the whole image from its top left, so take them from the latest image. If last is changed, the previous action was skipped because the screen changed. Review the new screen before deciding what to do. If last is covered, the gesture was skipped. Avoid gray areas and use a listed node or scroll. The Stop control belongs to the user; never touch or cover it. unchanged means the last action had no visible effect, so try another way instead of repeating it. An action Android does not allow ends the run. If you call this tool from code, output both the text and the image of each result, and look at them before you choose the next action. ` + generalRules + " " + untrusted + " " + endings(true),
 		// Flat, because some clients drop or reject unions in tool schemas.
 		"inputSchema": schema(object{
 			"id":       object{"type": "string", "format": "uuid", "description": "The id of the latest observation. Each id works once."},

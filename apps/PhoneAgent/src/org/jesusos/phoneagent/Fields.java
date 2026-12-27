@@ -136,6 +136,37 @@ final class Fields {
                 && (end == value.length() || !Character.isLowSurrogate(value.charAt(end)));
     }
 
+    /**
+     * The start of an editable text, with every UTF-16 offset unchanged. Spaces, line breaks and
+     * script joiners stay. Each unit of a hidden character that {@link #clean} would drop becomes
+     * U+FFFD.
+     */
+    static String editable(String value, int limit) {
+        int end = Math.min(value.length(), Math.max(0, limit));
+        if (end > 0
+                && end < value.length()
+                && Character.isHighSurrogate(value.charAt(end - 1))
+                && Character.isLowSurrogate(value.charAt(end))) end--;
+        StringBuilder out = new StringBuilder(end);
+        for (int i = 0; i < end; ) {
+            int c = value.codePointAt(i);
+            int size = Character.charCount(c);
+            int type = Character.getType(c);
+            boolean joiner = c == 0x200c || c == 0x200d;
+            boolean hidden =
+                    c != '\n'
+                            && c != '\t'
+                            && !joiner
+                            && (type == Character.CONTROL
+                                    || type == Character.FORMAT
+                                    || type == Character.SURROGATE);
+            if (hidden) for (int unit = 0; unit < size; unit++) out.append('\ufffd');
+            else out.appendCodePoint(c);
+            i += size;
+        }
+        return out.toString();
+    }
+
     /** Drops control characters, invisible direction marks and broken surrogate pairs. */
     static String clean(String value) {
         StringBuilder out = new StringBuilder(value.length());

@@ -224,6 +224,12 @@ public final class AgentService extends AccessibilityService {
     @Override
     public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
+        // An interactive display change invalidates pending input. The next decision
+        // must still match the focused window, rotation, bounds and visible controls.
+        if (active != null && active.interactive) {
+            active.displayChanged = true;
+            return;
+        }
         if (active != null && !active.expectedNightChange(config))
             active.end("configuration", "Display changed. Stopped.");
     }
@@ -327,6 +333,7 @@ public final class AgentService extends AccessibilityService {
         private boolean inputConfirmed;
         private int steps, failures;
         private Observation bound;
+        private boolean displayChanged;
         private TextView progress;
         private Button stop;
 
@@ -498,7 +505,7 @@ public final class AgentService extends AccessibilityService {
         }
 
         private void read(BiConsumer<Observation, String> callback) {
-            read(callback, 0);
+            read(callback, interactive ? SystemClock.elapsedRealtime() + 2000 : 0);
         }
 
         /**
@@ -593,6 +600,7 @@ public final class AgentService extends AccessibilityService {
                 return;
             }
             bound = screen;
+            displayChanged = false;
             previousRevision = screen == null ? null : screen.revision;
             previousImage = png;
             if (screen != null)
@@ -640,6 +648,7 @@ public final class AgentService extends AccessibilityService {
             }
             if (interactive && "wait".equals(action) && decision.length() == 1) {
                 last = action;
+                bound = null;
                 settle();
                 return;
             }
@@ -653,8 +662,12 @@ public final class AgentService extends AccessibilityService {
                             end("stale", "Screen changed. No further actions.");
                             return;
                         }
-                        if ((!result && !now.revision.equals(bound.revision))
-                                || (isGesture(action) && !png.equals(previousImage))) {
+                        if (displayChanged
+                                || (!result && !now.revision.equals(bound.revision))
+                                || (isGesture(action)
+                                        && !png.equals(previousImage)
+                                        && (!interactive
+                                                || !now.matchesGesture(bound, decision)))) {
                             if (interactive) {
                                 // Dynamic sites change during inference. Show the new state without
                                 // ever applying the stale action to it.
@@ -894,6 +907,11 @@ public final class AgentService extends AccessibilityService {
         private void commit(
                 Observation now, String action, int nodeForCommit, BooleanSupplier commit) {
             if (!live()) return;
+            if (interactive && (commit == null || displayChanged)) {
+                last = "changed";
+                next();
+                return;
+            }
             if (commit == null || !now.focused()) {
                 end("stale", "Screen changed. No further actions.");
                 return;
@@ -961,6 +979,11 @@ public final class AgentService extends AccessibilityService {
             int x = point(d, "x", b.left, b.width()), y = point(d, "y", b.top, b.height());
             int x2 = swipe ? point(d, "x2", b.left, b.width()) : x;
             int y2 = swipe ? point(d, "y2", b.top, b.height()) : y;
+            if (interactive && now.covered(x, y, x2, y2)) {
+                last = "covered";
+                next();
+                return;
+            }
             if (!now.focused() || now.covered(x, y, x2, y2)) {
                 end("covered", "Move the obstruction and retry.");
                 return;

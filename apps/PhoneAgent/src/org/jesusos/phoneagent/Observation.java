@@ -1,6 +1,7 @@
 package org.jesusos.phoneagent;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -52,7 +53,8 @@ import org.json.JSONObject;
  * {"package", "title", "rotation": 0-3, "size": [width, height], "keyboard": bool,
  *  "truncated": bool,
  *  "nodes": [{"id", "in": ID of the nearest listed container, "role", "text", "label", "hint",
- *    "error", "value", "input", "state": [checked|unchecked|selected|focused|disabled|editable],
+ *    "error", "value", "input", "length", "selection": [start, end], "multiline": bool,
+ *    "textTruncated": bool, "state": [checked|unchecked|selected|focused|disabled|editable],
  *    "actions": [tap|longPress|type|scrollDown|scrollUp],
  *    "box": [left, top, right, bottom], 0..1000 across {@link #bounds}, like the screenshot}]}
  * </pre>
@@ -76,6 +78,13 @@ final class Observation {
     };
 
     final int windowId;
+    private GestureFrame frame;
+
+    boolean matchesGesture(Observation other, JSONObject action) {
+        int x = action.optInt("x", -1), y = action.optInt("y", -1);
+        return frame != null
+                && frame.matches(other.frame, x, y, action.optInt("x2", x), action.optInt("y2", y));
+    }
 
     /** SHA-256 of the window, its rotation and every visible node, including text cut below. */
     final String revision;
@@ -119,6 +128,8 @@ final class Observation {
     private final long deadline = SystemClock.elapsedRealtime() + READ_MS;
     private int visited;
     private int textLeft = MAX_TEXT;
+    // Chat apps only. Separate from labels, so any text that can be entered can be read back.
+    private int editableLeft = MAX_TEXT;
     private boolean truncated;
 
     /**
@@ -224,7 +235,12 @@ final class Observation {
         add(packageName, text(target.getTitle()), bounds.flattenToString());
         add(windowId + " " + rotation + " " + full.flattenToString() + " " + keyboard);
         visit(root, -1, 0, new Rect(bounds));
-        require(chatApps != null || nodes.size() > 0, "The app window has no readable content");
+        // A Files dialog may hide its entire tree. Never infer whether it grants
+        // directory access from a screenshot alone.
+        require(
+                (chatApps != null && !"com.android.documentsui".equals(packageName))
+                        || !nodes.isEmpty(),
+                "The app window has no readable content");
 
         screen =
                 new JSONObject()
@@ -248,6 +264,24 @@ final class Observation {
         AccessibilityNodeInfo root = window.getRoot();
         String owner = root == null ? "" : text(root.getPackageName());
         switch (window.getType()) {
+            case AccessibilityWindowInfo.TYPE_APPLICATION:
+                // Selection handles, floating toolbars and suggestions are child windows.
+                // Never read their contents or dispatch a gesture through them. Some handles
+                // have no accessibility tree, so require Android's parent link in every case.
+                AccessibilityWindowInfo parent = window.getParent();
+                require(
+                        chatApps != null
+                                && parent != null
+                                && parent.getId() == windowId
+                                && !window.isActive()
+                                && !window.isFocused()
+                                && !window.isInPictureInPictureMode()
+                                && window.getDisplayId() == Display.DEFAULT_DISPLAY
+                                && (root == null || owner.equals(packageName)),
+                        "Another window covers the app");
+                bars.op(region, Region.Op.UNION);
+                add("child", area.flattenToString());
+                return false;
             case AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY:
                 if (!owner.equals(service.getPackageName()))
                     throw new Blocked("overlay", "Dismiss the other overlay and retry.");
@@ -316,6 +350,22 @@ final class Observation {
         return index >= 0 && index < nodes.size() && hiddenCenter(nodes.get(index));
     }
 
+    // DocumentsUI reuses the same positive button for grants, Save, Rename and New folder.
+    // Match its own localized resources, and leave ambiguous buttons to the user.
+    private boolean directoryGrant(CharSequence label) {
+        if (label == null || label.length() == 0) return true;
+        try {
+            Resources res = service.getPackageManager().getResourcesForApplication(packageName);
+            for (String name : new String[] {"open_tree_button", "allow"}) {
+                int id = res.getIdentifier(name, "string", packageName);
+                if (id == 0 || res.getString(id).equalsIgnoreCase(label.toString())) return true;
+            }
+            return false;
+        } catch (PackageManager.NameNotFoundException | Resources.NotFoundException e) {
+            return true;
+        }
+    }
+
     private void visit(AccessibilityNodeInfo node, int container, int depth, Rect clip)
             throws JSONException {
         require(++visited <= MAX_VISITED && depth <= MAX_DEPTH, "The screen is too complex");
@@ -328,7 +378,8 @@ final class Observation {
         // Android's directory grant button can confer persistent access to an entire tree.
         if ("com.android.documentsui".equals(packageName)
                 && "android:id/button1".equals(node.getViewIdResourceName())
-                && node.isVisibleToUser())
+                && node.isVisibleToUser()
+                && directoryGrant(node.getText()))
             throw new Blocked("permission", "Review file access on the phone.");
         require(!isSensitive(node), "The screen has a password or other private field");
 
@@ -404,7 +455,8 @@ final class Observation {
         JSONObject json = new JSONObject().put("id", id);
         if (container >= 0) json.put("in", container);
         json.put("role", role(node));
-        put(json, "text", text);
+        if (chatApps != null && node.isEditable()) putEditable(json, text);
+        else put(json, "text", text);
         if (!label.equals(text)) put(json, "label", label);
         put(json, "hint", hint);
         put(json, "error", error);
@@ -413,12 +465,10 @@ final class Observation {
             json.put("input", Fields.kind(node.getInputType()));
             if (chatApps != null) {
                 json.put("length", text.length());
-                if (node.getTextSelectionStart() >= 0)
-                    json.put(
-                            "selection",
-                            new JSONArray()
-                                    .put(node.getTextSelectionStart())
-                                    .put(node.getTextSelectionEnd()));
+                // Dragging a selection backwards can report its end first.
+                int from = Math.min(node.getTextSelectionStart(), node.getTextSelectionEnd());
+                int to = Math.max(node.getTextSelectionStart(), node.getTextSelectionEnd());
+                if (from >= 0) json.put("selection", new JSONArray().put(from).put(to));
                 if (node.isMultiLine()) json.put("multiline", true);
             }
         }
@@ -462,8 +512,10 @@ final class Observation {
             if (id == 0) return null;
             Bundle arguments = new Bundle();
             if (action.equals("select")) {
-                String current = target.isShowingHintText() ? "" : text(target.getText());
-                if (!Fields.range(current, start, end)) return null;
+                if (!Fields.range(content(target), start, end)) return null;
+                // Android reports failure when asked for the selection it already has.
+                if (target.getTextSelectionStart() == start && target.getTextSelectionEnd() == end)
+                    return () -> true;
                 arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start);
                 arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end);
                 return () -> target.performAction(id, arguments);
@@ -471,10 +523,13 @@ final class Observation {
             if (!action.equals("type") && !action.equals("insert"))
                 return () -> target.performAction(id);
             if (text == null || text.length() > MAX_INPUT || !Fields.input(text)) return null;
+            String current = content(target);
+            int cursor = -1;
             if (action.equals("insert")) {
-                String current = target.isShowingHintText() ? "" : text(target.getText());
-                int left = target.getTextSelectionStart(), right = target.getTextSelectionEnd();
+                int from = target.getTextSelectionStart(), to = target.getTextSelectionEnd();
+                int left = Math.min(from, to), right = Math.max(from, to);
                 if (!Fields.range(current, left, right)) return null;
+                cursor = left + text.length();
                 text = current.substring(0, left) + text + current.substring(right);
             }
             int max = target.getMaxTextLength();
@@ -483,9 +538,53 @@ final class Observation {
                     || (text.indexOf('\n') >= 0 && !target.isMultiLine())) return null;
             arguments.putCharSequence(
                     AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
-            return () -> target.performAction(id, arguments);
+            if (cursor < 0) return () -> target.performAction(id, arguments);
+            String result = text;
+            int after = cursor;
+            return () -> {
+                if (!target.performAction(id, arguments)) return false;
+                // The edit is done. A failure here must not look like a failed edit, or it could
+                // be repeated. The next observation shows where the cursor really is.
+                try {
+                    moveCursor(target, current, result, after);
+                } catch (RuntimeException ignored) {
+                    // The text was still entered.
+                }
+                return true;
+            };
         } catch (JSONException | NoSuchAlgorithmException | RuntimeException e) {
             return null;
+        }
+    }
+
+    /** Setting text moves the cursor to the end, so put it back after the inserted part. */
+    private static void moveCursor(
+            AccessibilityNodeInfo node, String before, String result, int cursor) {
+        if (!node.refresh() || isSensitive(node)) return;
+        String now = content(node);
+        // Web views apply actions in order but later. Any other text was reformatted by the app.
+        if (!now.equals(result) && !now.equals(before)) return;
+        if (now.equals(result)
+                && node.getTextSelectionStart() == cursor
+                && node.getTextSelectionEnd() == cursor) return;
+        Bundle arguments = new Bundle();
+        arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor);
+        arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor);
+        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, arguments);
+    }
+
+    private static String content(AccessibilityNodeInfo node) {
+        return node.isShowingHintText() ? "" : text(node.getText());
+    }
+
+    /** Keeps every offset valid for select. Only the end of a very long text is left out. */
+    private void putEditable(JSONObject json, String value) throws JSONException {
+        String shown = Fields.editable(value, editableLeft);
+        editableLeft -= shown.length();
+        if (!shown.isEmpty()) json.put("text", shown);
+        if (shown.length() < value.length()) {
+            truncated = true;
+            json.put("textTruncated", true);
         }
     }
 
@@ -619,6 +718,17 @@ final class Observation {
         if (image == null) return null;
         int width = image.getWidth();
         int height = image.getHeight();
+        // Android adds equal surface insets on all four sides of elevated dialogs.
+        // Window screenshots include this shadow. Accessibility coordinates exclude it.
+        int margin = width - bounds.width();
+        if (chatApps != null
+                && margin > 0
+                && margin == height - bounds.height()
+                && margin % 2 == 0) {
+            width = bounds.width();
+            height = bounds.height();
+            image = Bitmap.createBitmap(image, margin / 2, margin / 2, width, height);
+        }
         // A different shape means the pixels don't line up with the node positions.
         if (Math.abs((double) width * bounds.height() / bounds.width() - height) > 2) return null;
         double scale = Math.min(1, (double) MAX_IMAGE_SIDE / Math.max(width, height));
@@ -647,6 +757,11 @@ final class Observation {
         Paint gray = new Paint();
         gray.setColor(Color.GRAY);
         canvas.drawPath(bars.getBoundaryPath(), gray);
+        if (chatApps != null) {
+            canvas.drawPath(overlay.getBoundaryPath(), gray);
+            flat.getPixels(pixels, 0, width, 0, 0, width, height);
+            frame = new GestureFrame(width, height, pixels);
+        }
         flat.setHasAlpha(false);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         if (!flat.compress(Bitmap.CompressFormat.PNG, 100, out)) return null;
