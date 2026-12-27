@@ -1,5 +1,5 @@
 import { frames } from "./camera-scene";
-import { bridge, withImageHost } from "./ask-screen";
+import { bridge, mode, withImageHost } from "./ask-screen";
 import { checkLineageShell } from "./identity";
 import type { RecordStep } from "./live-t3";
 
@@ -90,7 +90,8 @@ export async function testCamera(
   // Sends the question, answers it, and checks that answer on the phone.
   let previous = "";
   let frameHash = "";
-  async function ask(expected: string) {
+  async function ask(expected: string, renew: () => Promise<void>) {
+    await renew();
     await phase("camera_send");
     await expectStatus("queued");
     const answer = (
@@ -138,7 +139,13 @@ export async function testCamera(
       if (!(await granted(permission)))
         throw Error("Camera permission unavailable");
     }
-    await withImageHost(command, boot, async () => {
+    await withImageHost(command, boot, async (connect) => {
+      const renew = async () => {
+        await connect();
+        if ((await mode(command)) !== "ready")
+          throw Error("Camera test requires phone access");
+      };
+      await renew();
       await sh(
         `am start -W --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${camera}/.CameraLauncher`,
         30000,
@@ -146,25 +153,29 @@ export async function testCamera(
 
       await inspect?.();
       // Closing without sending must not queue anything.
+      await renew();
       await phase("camera_open");
       await phase("camera_close");
       await expectStatus("idle");
 
       // Cancelling must withdraw a request that no model has received.
+      await renew();
       await phase("camera_open");
+      await renew();
       await phase("camera_send");
       await expectStatus("queued");
       await phase("camera_cancel");
       await expectStatus("idle");
       record("Camera request cancelled", { outbox: "idle" });
 
-      const first = await ask(frames[0].number);
+      const first = await ask(frames[0].number, renew);
       record("Camera answer matched", { photo: 1 });
       await changeFrame();
+      await renew();
       await phase("camera_refresh", first);
       // Refreshing alone must not send the new photo.
       await expectStatus("idle");
-      await ask(frames[1].number);
+      await ask(frames[1].number, renew);
       record("Camera answer matched", { photo: 2 });
       await phase("camera_close");
 

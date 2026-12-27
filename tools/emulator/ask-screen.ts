@@ -148,13 +148,21 @@ export async function withImageHost(
     if (result !== "Result: Bundle[{data=" + method + "ed}]")
       throw Error("Image host " + method + " failed");
   };
+  let completed = false;
   try {
     await set("connect");
     await run(() => set("connect"));
+    completed = true;
   } finally {
     // Also close a grant whose connect reply was lost. If the guest is
     // unreachable the registration expires in the app.
-    await set("disconnect");
+    // SIGINT also stops the private adb server and the disposable guest.
+    // Preserve the original error if teardown has already started.
+    try {
+      await set("disconnect");
+    } catch (error) {
+      if (completed) throw error;
+    }
   }
 }
 
@@ -407,7 +415,8 @@ export async function askScreen(
     return exerciseScreen(boot, command, record, picker, fast, host);
   }
   return withImageHost(command, boot, async (renew) => {
-    if (dir) return exerciseScreen(boot, command, record, picker, fast, host);
+    if (dir)
+      return exerciseScreen(boot, command, record, picker, fast, host, renew);
     let refresh = performance.now() + 240000;
     // No instrumentation, assistant assignment or screen capture by the host.
     record("Image questions enabled", { minutes: 30 });
@@ -451,6 +460,7 @@ async function exerciseScreen(
   picker: boolean,
   fast: boolean,
   host: ReturnType<typeof bridge>,
+  renew?: () => Promise<void>,
 ) {
   const shell = (line: string) => command(["shell", line], 12000);
   const phase = phases(command, record);
@@ -511,6 +521,8 @@ async function exerciseScreen(
       await phase("ask_access");
     } else if ((await mode(command)) !== "ready")
       throw Error("Expected enabled agent mode");
+    if (!renew) throw Error("Image host required");
+    await renew();
     const code = String(randomInt(10000, 100000));
     await shell(
       "am start -S -W --user 0 -n " +
@@ -556,6 +568,9 @@ async function exerciseScreen(
     let image = "",
       previous = "";
     for (const turn of [0, 1]) {
+      await renew();
+      if (fast && (await mode(command)) !== "ready")
+        throw Error("Phone access changed");
       await phase(
         fast
           ? turn

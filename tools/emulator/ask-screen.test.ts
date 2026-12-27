@@ -501,3 +501,20 @@ test("an unconfirmed image host cannot run the lab", async () => {
   expect(ran).toBeFalse();
   expect(g.calls.join()).toContain("--method disconnect");
 });
+
+test("loss of the guest at disconnect preserves a lab failure and fails a successful lab", async () => {
+  const g = guest({ integrated: true });
+  const interrupted = async (args: string[]) => {
+    if (args.join(" ").endsWith("--method disconnect"))
+      throw Error("guest gone");
+    return g.command(args);
+  };
+  await expect(
+    withImageHost(interrupted, "test", async () => {
+      throw Error("question stopped");
+    }),
+  ).rejects.toThrow("question stopped");
+  await expect(
+    withImageHost(interrupted, "test", async () => {}),
+  ).rejects.toThrow("guest gone");
+});
