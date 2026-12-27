@@ -21,6 +21,12 @@
     <instrumentation
         android:name=".T3Tests"
         android:targetPackage="org.jesusos.jellyselectiontests" />
+    <instrumentation
+        android:name=".LockTests"
+        android:targetPackage="org.jesusos.jellyselectiontests" />
+    <instrumentation
+        android:name=".CameraTests"
+        android:targetPackage="org.jesusos.jellyselectiontests" />
     <application
         android:allowBackup="false"
         android:label="Parcel Inbox"

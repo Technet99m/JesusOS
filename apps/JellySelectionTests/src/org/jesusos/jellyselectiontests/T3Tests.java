@@ -161,6 +161,15 @@ public final class T3Tests extends Instrumentation {
 
     private void ready() {
         awaitList();
+        // Verify a reachable entry point only. Never enter a sign-in screen in a smoke run.
+        stage = "provider_entry";
+        AccessibilityNodeInfo provider = node("t3_provider_sign_in");
+        require(
+                provider != null
+                        && provider.isEnabled()
+                        && provider.isClickable()
+                        && provider.isVisibleToUser()
+                        && "Sign in to OpenAI".equals(text(provider)));
         stage = "not_empty";
         require(has("t3_threads_empty", NO_THREADS));
         do {

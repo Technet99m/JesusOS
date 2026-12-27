@@ -41,6 +41,46 @@ seconds for the launcher without changing setup a second time. Omit the option t
 in place of the launcher fails the Home check. A provisioned result does not
 test the first-run wizard.
 
+## Check the installed provider, lock screen and camera
+
+Use a fresh disposable guest for each check. Start with the integrated
+[phone product](../platform/product.md), the [platform patches](../../ui/ask/README.md)
+and a matching checksum receipt. Build the test driver with
+`bash apps/JellySelectionTests/build.sh "$driver"`. Keep the driver and the
+[lab controller](../../apps/PhoneAgent/README.md#build-and-validate) outside
+the image. Never run these checks on a signed-in or persistent AVD.
+
+```bash
+base=(bun tools/emulator/smoke.ts --kind lineage --provision --boots 1
+  --checksums "$run/images.sha256" --out "$evidence" --jelly-selection "$driver")
+"${base[@]}" --phone-runtime
+```
+
+This checks provider DNS and TLS, runs the pinned CLI and verifies that the
+installed controller rejects an unknown grant. It temporarily enables the
+accessibility service, restores its previous settings and starts no login.
+
+The next two commands require separate authorization for live calls through
+the [restricted host adapter](ask-model.ts). Use only synthetic inputs.
+
+```bash
+"${base[@]}" --lock-task "$lab"
+"${base[@]}" --camera-ask
+```
+
+- The lock test updates the controller with a matching test-only APK from
+  `$lab`, which must also contain `PhoneAgentTests.apk`. It uses a temporary
+  PIN, checks cancellation, a wrong PIN and an unrelated unlock, then issues
+  one request and completes normal Android authentication. After unlock the
+  model operates Settings through Phone Use. The test checks the theme and
+  restores the original mode through the UI. It does not capture the keypad.
+- The camera test uses the virtual room with two random wall posters. It
+  checks that closing or cancelling leaves no request, both answers read the
+  current number, and no photo or video appears in the gallery. The model
+  receives a frame only on Send. The camera test disables emulator audio.
+- These two runs exercise a host model. For a private provider test on the
+  installed client follow the [manual instructions](../local-agent/README.md#private-test-device).
+
 ## Test a stock SDK image separately
 
 From this checkout, point `--image` at an installed Android SDK system image.
