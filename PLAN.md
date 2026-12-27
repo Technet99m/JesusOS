@@ -100,3 +100,9 @@ Start hardware work only after the custom emulator image passes the invocation a
 - [ ] Verify boot, calls, data, Wi-Fi, camera, microphone, audio, USB, display, suspend and charging. Replay the same three scenarios on hardware with SELinux enforcing. Focus on power-button behavior, voice quality, battery use, background execution and recovery from network loss. Turn each reproducible software defect into an emulator regression test.
 
 **MVP complete:** The OnePlus remains a usable phone after reboot. From any unlocked app, the user can summon the main agent, start and continue threads on the phone or a linked machine, share a scoped failure report with the farm and control the phone with a visible stop action.
+
+## Future personal interaction agent
+
+Explore a default assistant for everyday conversation and Phone Use. Hermes Agent is one candidate for inspiration. The implementation is open. Delegate project work to local or linked T3 and Codex threads.
+
+Keep three things separate. A preference records a choice learned from repetition or an explicit correction. A skill is a reusable procedure. Neither grants permission to act. Let the owner inspect, edit and forget both. For example, “Call Alex” could use Alex’s preferred WhatsApp channel. “Use cellular this time” overrides that choice once. If WhatsApp is unavailable, ask before changing channels.
