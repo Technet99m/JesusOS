@@ -165,6 +165,12 @@ if [[ -n ${JESUSOS_LOCAL:-} ]]; then
     mkdir -p -- "$(dirname "$stage/overlay-home/$layout")"
     install -m 600 "$input" "$stage/overlay-home/$layout"
   done
+  layout=packages/apps/Aperture/app/src/main/res/values/jesusos_camera.xml
+  input=$manifest/ui/ask/overlay/$layout
+  [[ -f $input && $(realpath -e "$input") == "$input" && $(stat -c %h "$input") == 1 ]] ||
+    fail "Expected the emulator camera overlay"
+  mkdir -p -- "$(dirname "$stage/overlay-home/$layout")"
+  install -m 600 "$input" "$stage/overlay-home/$layout"
   install -m 600 "$manifest/tools/platform/jesusd.rc" "$stage/runtime/jesusd.rc"
   mkdir -m 700 "$stage/runtime-policy"
   for input in "$manifest/tools/platform/runtime-policy/"*; do

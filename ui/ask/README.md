@@ -36,6 +36,11 @@ every other shortcut.
 
 ## Camera
 
+The integrated x86_64 phone stages an Aperture resource overlay from `overlay/`.
+Goldfish assigns virtual-scene cameras IDs starting at 10. Aperture normally
+hides cameras other than 0 and 1, which can leave only the emulated front
+camera available. The overlay allows the virtual rear camera on this product.
+
 An **Ask** button in the regular camera. View `org.lineageos.aperture:id/askButton`, description "Ask
 the agent about this view".
 
