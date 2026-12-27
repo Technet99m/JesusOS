@@ -1,5 +1,5 @@
 import { frames } from "./camera-scene";
-import { bridge } from "./ask-screen";
+import { bridge, withImageHost } from "./ask-screen";
 import { checkLineageShell } from "./identity";
 import type { RecordStep } from "./live-t3";
 
@@ -138,38 +138,40 @@ export async function testCamera(
       if (!(await granted(permission)))
         throw Error("Camera permission unavailable");
     }
-    await sh(
-      `am start -W --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${camera}/.CameraLauncher`,
-      30000,
-    );
+    await withImageHost(command, boot, async () => {
+      await sh(
+        `am start -W --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${camera}/.CameraLauncher`,
+        30000,
+      );
 
-    await inspect?.();
-    // Closing without sending must not queue anything.
-    await phase("camera_open");
-    await phase("camera_close");
-    await expectStatus("idle");
+      await inspect?.();
+      // Closing without sending must not queue anything.
+      await phase("camera_open");
+      await phase("camera_close");
+      await expectStatus("idle");
 
-    // Cancelling must withdraw a request that no model has received.
-    await phase("camera_open");
-    await phase("camera_send");
-    await expectStatus("queued");
-    await phase("camera_cancel");
-    await expectStatus("idle");
-    record("Camera request cancelled", { outbox: "idle" });
+      // Cancelling must withdraw a request that no model has received.
+      await phase("camera_open");
+      await phase("camera_send");
+      await expectStatus("queued");
+      await phase("camera_cancel");
+      await expectStatus("idle");
+      record("Camera request cancelled", { outbox: "idle" });
 
-    const first = await ask(frames[0].number);
-    record("Camera answer matched", { photo: 1 });
-    await changeFrame();
-    await phase("camera_refresh", first);
-    // Refreshing alone must not send the new photo.
-    await expectStatus("idle");
-    await ask(frames[1].number);
-    record("Camera answer matched", { photo: 2 });
-    await phase("camera_close");
+      const first = await ask(frames[0].number);
+      record("Camera answer matched", { photo: 1 });
+      await changeFrame();
+      await phase("camera_refresh", first);
+      // Refreshing alone must not send the new photo.
+      await expectStatus("idle");
+      await ask(frames[1].number);
+      record("Camera answer matched", { photo: 2 });
+      await phase("camera_close");
 
-    if ((await gallery()) !== before) throw Error("The camera saved a file");
-    await checkLineageShell(command, boot);
-    record("Camera questions passed", { photos: 2, gallery: "unchanged" });
+      if ((await gallery()) !== before) throw Error("The camera saved a file");
+      await checkLineageShell(command, boot);
+      record("Camera questions passed", { photos: 2, gallery: "unchanged" });
+    });
     failed = false;
   } finally {
     try {

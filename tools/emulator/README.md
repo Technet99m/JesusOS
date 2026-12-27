@@ -78,6 +78,9 @@ the [restricted host adapter](ask-model.ts). Use only synthetic inputs.
   checks that closing or cancelling leaves no request, both answers read the
   current number, and no photo or video appears in the gallery. The model
   receives a frame only on Send. The camera test disables emulator audio.
+  The camera and screen labs explicitly register the test host before opening
+  the question and disconnect on exit. The registration expires after ten
+  minutes without renewal. Reading status or running preflight cannot enable it.
 - These two runs exercise a host model. For a private provider test on the
   installed client follow the [manual instructions](../local-agent/README.md#private-test-device).
 

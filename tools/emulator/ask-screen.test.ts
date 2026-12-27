@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { askScreen, bridge, checkAfterReboot, setupAgent } from "./ask-screen";
+import {
+  askScreen,
+  bridge,
+  checkAfterReboot,
+  setupAgent,
+  withImageHost,
+} from "./ask-screen";
 import type { AskRequest } from "./ask-model";
 
 const sample: AskRequest = {
@@ -172,6 +178,10 @@ function guest(options: {
     if (line.includes("--method mode"))
       return "Result: Bundle[{data=" + s.mode + "}]";
     if (line.includes("--method status")) return "Result: Bundle[{data=idle}]";
+    if (line.endsWith("--method connect"))
+      return "Result: Bundle[{data=connected}]";
+    if (line.endsWith("--method disconnect"))
+      return "Result: Bundle[{data=disconnected}]";
     if (line === "pidof com.android.systemui") return "521";
     if (line === "input keyevent KEYCODE_HOME") return "";
     if (line.includes("--method diagnostics"))
@@ -346,6 +356,7 @@ test.concurrent(
       await askScreen("/apk", "test", g.command, g.record, true);
       expect(g.changes()).toEqual([]);
       expect(g.events.at(-1)?.[0]).toBe("Photo removed");
+      expect(g.calls.join()).not.toContain("--method connect");
     }
   },
 );
@@ -456,4 +467,37 @@ test("after reboot revoke phone access in Agents settings and return to chat", a
     "Stopped after reboot",
     { diagnostics: false, outbox: "idle" },
   ]);
+});
+
+test("the image lab renews only on request and disconnects on failure", async () => {
+  const g = guest({ integrated: true });
+  await expect(
+    withImageHost(g.command, "test", async (renew) => {
+      await renew();
+      throw Error("cancel");
+    }),
+  ).rejects.toThrow("cancel");
+  expect(
+    g.calls
+      .filter((line) => line.includes("--method "))
+      .map((line) => line.split(" ").at(-1)),
+  ).toEqual(["connect", "connect", "disconnect"]);
+});
+
+test("an unconfirmed image host cannot run the lab", async () => {
+  const g = guest({ integrated: true });
+  let ran = false;
+  const lost = async (args: string[]) => {
+    const answer = await g.command(args);
+    return args.join(" ").endsWith("--method connect")
+      ? "Result: Bundle[{}]"
+      : answer;
+  };
+  await expect(
+    withImageHost(lost, "test", async () => {
+      ran = true;
+    }),
+  ).rejects.toThrow("Image host connect failed");
+  expect(ran).toBeFalse();
+  expect(g.calls.join()).toContain("--method disconnect");
 });

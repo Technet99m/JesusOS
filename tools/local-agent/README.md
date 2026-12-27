@@ -33,9 +33,11 @@ in the provider banner. That checks the provider again. If the local service can
 start, use **Try again**. Long-press **Agents** and open **Settings** to
 check the connection or manage sign-in. Keep app data intact.
 
-The service offers the JesusOS theme in light and dark when there is no
-previous theme collection, appearance or theme preference. It leaves
-existing choices alone and does not keep resetting the client theme.
+The service offers the JesusOS theme in light and dark when the server
+has no theme collection or saved theme or appearance preference. It preserves
+explicit server choices. The upstream client applies a new server default
+once. If you previously chose a colour scheme only in the web client, you
+may need to reselect it after upgrading.
 
 New installations and old settings without a saved mode default to requiring
 approval. Explicit choices, existing drafts and existing threads can differ.
@@ -88,14 +90,15 @@ development. Anyone who controls the emulator host can access guest data.
    again. Back, Close, Cancel, a locked device or process death stop the
    attempt. Use **Try again** to request a new code after a failure. A new
    sign-in can replace a revoked session.
-2. For a camera question leave **Phone access** off. Open the regular unlocked
+2. For a camera question, open the regular unlocked
    Camera, tap **Ask**, review the image, type the question and tap **Send**.
    For camera tests use the emulator's virtual cameras, for example
    `-camera-front emulated -camera-back virtualscene`. With both cameras
    disabled, Aperture can exit during CameraX initialization.
    **New photo** takes another frame for a follow-up. The app never saves
-   the image to the gallery. With Phone access on, the camera uses the separate
-   host test relay shown on the screen. No automatic fallback occurs.
+   the image to the gallery. On a normal phone the destination is your model
+   provider. Only an explicitly connected image lab can use the host relay.
+   Check the destination before sending. A change requires a new decision.
 3. For the Settings test, set a PIN and turn dark theme off. Long-press **Agents**
    and open **Settings** → **Phone access**, read the warning, enable it, then enable
    **Phone Use** in Android Accessibility settings. Use the English UI. Lock

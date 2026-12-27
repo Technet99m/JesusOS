@@ -132,6 +132,32 @@ async function agentState(sh: Shell) {
   };
 }
 
+// Register only for the explicit image lab. Ordinary health checks, the photo
+// picker and phone actions must never select a destination for a picture.
+export async function withImageHost(
+  command: Command,
+  boot: string,
+  run: (renew: () => Promise<void>) => Promise<void>,
+) {
+  const set = async (method: "connect" | "disconnect") => {
+    await checkLineageShell(command, boot);
+    const result = await command(
+      ["shell", "content call --uri " + uri + " --user 0 --method " + method],
+      8000,
+    );
+    if (result !== "Result: Bundle[{data=" + method + "ed}]")
+      throw Error("Image host " + method + " failed");
+  };
+  try {
+    await set("connect");
+    await run(() => set("connect"));
+  } finally {
+    // Also close a grant whose connect reply was lost. If the guest is
+    // unreachable the registration expires in the app.
+    await set("disconnect");
+  }
+}
+
 export function bridge(command: Command, boot: string, model = answer) {
   const guard = () => checkLineageShell(command, boot);
   async function status(id?: string) {
@@ -377,13 +403,22 @@ export async function askScreen(
   if ((await host.status()) !== "idle")
     throw Error("Expected unused built-in assistant");
   await checkBuiltIn(shell);
-  if (!dir) {
+  if (picker) {
+    return exerciseScreen(boot, command, record, picker, fast, host);
+  }
+  return withImageHost(command, boot, async (renew) => {
+    if (dir) return exerciseScreen(boot, command, record, picker, fast, host);
+    let refresh = performance.now() + 240000;
     // No instrumentation, assistant assignment or screen capture by the host.
     record("Image questions enabled", { minutes: 30 });
     const until = performance.now() + 1800000;
     let failures = 0;
     while (performance.now() < until) {
       try {
+        if (performance.now() >= refresh) {
+          await renew();
+          refresh = performance.now() + 240000;
+        }
         if ((await host.status()) === "queued") {
           try {
             await host.deliver();
@@ -406,8 +441,18 @@ export async function askScreen(
       }
       await Bun.sleep(1500);
     }
-    return;
-  }
+  });
+}
+
+async function exerciseScreen(
+  boot: string,
+  command: Command,
+  record: RecordStep,
+  picker: boolean,
+  fast: boolean,
+  host: ReturnType<typeof bridge>,
+) {
+  const shell = (line: string) => command(["shell", line], 12000);
   const phase = phases(command, record);
   const open = () =>
     shell(
