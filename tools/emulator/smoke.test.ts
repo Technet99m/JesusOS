@@ -50,6 +50,8 @@ async function invoke(mode: string, ...options: string[]) {
     "invalid-debug",
     "invalid-interrupt",
     "invalid-jelly-selection",
+    "invalid-live-t3",
+    "invalid-photo-picker",
     "invalid-profile-users",
     "invalid-wg-users",
   ].includes(mode);
@@ -369,3 +371,37 @@ for (const flag of [
     ])
       await invoke("invalid-" + flag, ...args);
   });
+
+test("live model calls need an explicit pinned project and a dedicated run", async () => {
+  for (const args of [
+    ["--manual-t3"],
+    ["--visual-t3"],
+    ["--live-t3", "bad"],
+    [
+      "--live-t3",
+      "mcp:11111111-1111-1111-1111-111111111111",
+      "--jelly-selection",
+      "DIR",
+      "--boots",
+      "1",
+      "--provision",
+      "--checksums",
+      "DIR",
+    ],
+  ])
+    await invoke("invalid-live-t3", ...args);
+  await invoke("invalid-photo-picker", "--photo-picker");
+  await invoke(
+    "invalid-photo-picker",
+    "--photo-picker",
+    "--live-t3",
+    "bad",
+    "--jelly-selection",
+    "DIR",
+    "--boots",
+    "1",
+    "--provision",
+    "--checksums",
+    "DIR",
+  );
+});

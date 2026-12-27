@@ -15,7 +15,7 @@ out=$(mktemp -d ../panel-test.XXXXXXXX)
 apps/Assistant/build.sh "$out" apps/PanelTests
 ```
 
-For a separate stock SDK run, also build the panel with
+For a separate stock SDK run, install platform 37 for the assistant resources or point `JESUSOS_ANDROID_JAR` at the platform tree’s `prebuilts/sdk/37.0/public/android.jar`. Build the panel with
 `apps/Assistant/build.sh "$out" apps/JesusAssistant`. The Lineage run requires
 the panel in the system image. Add `--panel "$out"` to the corresponding smoke
 command. The runner checks the install location and system Assist invocation,

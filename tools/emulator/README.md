@@ -5,6 +5,8 @@ Emulator and Android SDK Platform-Tools. Put the `emulator` and `adb` binaries
 on `PATH`. Use a private directory outside this checkout for all evidence.
 Allow several GiB per cold boot and additional space for a snapshot.
 
+For deliberate, separately authorized model calls, see the [live T3 lab](live-t3.md). Ordinary runs use no model capacity.
+
 ## Test the built image
 
 After building the [phone target](../../PLAN.md#emulator-first), run this in the

@@ -4,9 +4,15 @@
     android:versionCode="1"
     android:versionName="1.0">
     <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="35" />
-    <!-- Never add queries, permissions or exported components. The test only uses UiAutomation. -->
+    <!-- Never add queries, permissions or exported components. The tests only use UiAutomation. -->
     <instrumentation
         android:name=".JellySelectionTests"
+        android:targetPackage="org.jesusos.jellyselectiontests" />
+    <instrumentation
+        android:name=".VisualTests"
+        android:targetPackage="org.jesusos.jellyselectiontests" />
+    <instrumentation
+        android:name=".PickerTests"
         android:targetPackage="org.jesusos.jellyselectiontests" />
     <application
         android:allowBackup="false"

@@ -53,8 +53,7 @@ checks that the panel still shows the same offline draft.
 
 The build script runs the handoff tests on the JVM and stages the linked client
 with the driver. The driver has no network permission. This checks compatibility
-between the saved draft and the linked client using a simulated host. The system app still saves the draft locally and
-does not dispatch linked requests.
+between the saved draft and the linked client using a simulated host. This default test keeps the draft local.
 
 | Host event             | Arguments                                       | Ordered checks                                                                                                                                      |
 | ---------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,3 +70,16 @@ storage. The host verifies a new boot ID. The guest checks the same marker
 suffix in the restored instruction. This covers English
 single-word selection only. It does not exercise drag handles, live sites,
 posting, a model provider or a remote thread.
+
+## Explicit live runs
+
+The [live runner](../../tools/emulator/live-t3.md) replaces the default phases.
+It uses real model capacity. `live_start` reviews the selected word, cancels once and confirms.
+`live_next` checks the first response and sends a separately approved question.
+`live_done` checks that both answers and the original thread reference are present.
+
+The visual phases enable gesture capture in the app, review and cancel the crop,
+then review and approve it. The host verifies an idle outbox after cancellation.
+Only after approval does the host claim the image and start the real thread.
+The last phase hashes the displayed answer and link together for comparison.
+These are automated interactions with the approval UI. The driver never receives the expected color order.

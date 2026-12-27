@@ -46,6 +46,9 @@ function config() {
       "selection-menu": { type: "string" },
       "jelly-selection": { type: "string" },
       "live-t3": { type: "string" },
+      "photo-picker": { type: "boolean", default: false },
+      "visual-t3": { type: "boolean", default: false },
+      "manual-t3": { type: "boolean", default: false },
       "wg-manager": { type: "string" },
       wireguard: { type: "string" },
       "wg-users": { type: "boolean", default: false },
@@ -133,14 +136,34 @@ function config() {
     "JellySelectionTests.apk",
   );
   const liveT3 = v["live-t3"];
+  const picker = v["photo-picker"];
+  if (picker && (!jellySelection || liveT3 !== undefined))
+    throw Error(
+      "Use --photo-picker with --jelly-selection DIR and no live T3 connection",
+    );
+  const manual = v["manual-t3"];
+  const visual = v["visual-t3"];
+  if ((manual || visual) && !liveT3)
+    throw Error("These options require --live-t3");
+  if (
+    manual &&
+    (!dedicatedBoot ||
+      selected.length ||
+      v.wireguard !== undefined ||
+      v["debug-settings"] !== undefined ||
+      !/^:[0-9]+(?:[.][0-9]+)?$/.test(process.env.DISPLAY ?? ""))
+  )
+    throw Error(
+      "Manual T3 needs an isolated local X display and one clean checksummed, provisioned Lineage boot without test suites",
+    );
   if (
     liveT3 !== undefined &&
-    (!jellySelection ||
+    ((!jellySelection && !manual) ||
       process.env.JESUSOS_LAB_PROJECT !== liveT3 ||
       !/^mcp:[0-9a-f-]{36}$/.test(liveT3))
   )
     throw Error(
-      "Use --live-t3 PROJECT_ID only with the isolated Jelly selection test",
+      "Use --live-t3 PROJECT_ID with an isolated Jelly test or --manual-t3",
     );
   if (v.checksums && image.kind !== "lineage")
     throw Error("--checksums requires a Lineage image");
@@ -252,6 +275,9 @@ function config() {
     selectionMenu,
     jellySelection,
     liveT3,
+    picker,
+    manual,
+    visual,
     debugSettings,
     wireguard: v.wireguard && realpathSync(v.wireguard),
     wgUsers: v["wg-users"],
@@ -283,7 +309,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     "-wipe-data",
     "-no-snapshot-load",
     "-no-snapshot-save",
-    "-no-window",
+    ...(c.manual ? [] : ["-no-window"]),
     "-no-audio",
     "-no-boot-anim",
     "-no-metrics",
@@ -350,7 +376,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       ]);
       if (code !== 0 || out.truncated) {
         if (
-          c.jellySelection &&
+          (c.jellySelection || c.manual) &&
           args[0] === "shell" &&
           (args[1]?.startsWith("am instrument ") ||
             args[1]?.startsWith("content call "))
@@ -547,7 +573,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       focused = focus.match(/\bu\d+\s+([\w.]+)\//)?.[1] ?? "";
       if (focused === pkg && settling) {
         record(name, { pkg });
-        await screenshot(name);
+        if (!c.liveT3 && !c.picker) await screenshot(name);
         return true;
       }
       settling = focused === pkg;
@@ -568,10 +594,14 @@ async function run(c: Config, cold: number, ids: Set<string>) {
   const marker = "ThreadCheck" + crypto.randomUUID().slice(-12);
   async function network(bootId: string) {
     const nonce = crypto.randomUUID();
-    const jelly = c.jellySelection
-      ? await import("./jelly-selection")
+    const jelly =
+      c.jellySelection || c.liveT3
+        ? await import("./jelly-selection")
+        : undefined;
+    const visual = c.visual
+      ? (await import("./visual-t3")).challenge()
       : undefined;
-    const page = jelly?.jellyPage(marker);
+    const page = visual?.page ?? jelly?.jellyPage(marker);
     const browserPath = "/" + crypto.randomUUID();
     let networkSeen = false;
     let browserSeen = false;
@@ -645,7 +675,27 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         record("browser fixture", { requested: browserSeen });
         if (!browserSeen && c.image.kind === "lineage")
           throw Error("Browser did not request the local fixture");
-        if (jelly && c.jellySelection) {
+        if (c.picker && c.jellySelection) {
+          const { testVisualT3 } = await import("./visual-t3");
+          await testVisualT3(
+            c.jellySelection,
+            undefined,
+            bootId,
+            command,
+            record,
+            [],
+          );
+        } else if (visual && c.liveT3) {
+          const { testVisualT3 } = await import("./visual-t3");
+          await testVisualT3(
+            c.jellySelection,
+            c.liveT3,
+            bootId,
+            command,
+            record,
+            visual.order,
+          );
+        } else if (jelly) {
           if (c.liveT3) {
             const { testLiveT3 } = await import("./live-t3");
             await testLiveT3(
@@ -656,7 +706,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
               command,
               record,
             );
-          } else
+          } else if (c.jellySelection)
             await jelly.testJellySelection(
               c.jellySelection,
               marker,
@@ -672,7 +722,14 @@ async function run(c: Config, cold: number, ids: Set<string>) {
   }
 
   try {
-    emulator = service(env, argv, join(home, "emulator.log"));
+    const display = c.manual
+      ? {
+          ...env,
+          DISPLAY: process.env.DISPLAY,
+          XAUTHORITY: process.env.XAUTHORITY,
+        }
+      : env;
+    emulator = service(display, argv, join(home, "emulator.log"));
     const id = await boot();
     const pid = await shell("pidof system_server");
     let persistAfter = 0;
@@ -791,7 +848,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       await Bun.sleep(8000);
       await crashCheck();
     }
-    if (c.jellySelection && !c.liveT3) {
+    if (c.jellySelection && !c.liveT3 && !c.picker) {
       const { testJellySelection } = await import("./jelly-selection");
       await testJellySelection(
         c.jellySelection,
@@ -918,7 +975,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       );
       log(join(home, "failure.log"), logs);
       // A failed Jelly phase may have stopped on the assistant's private draft.
-      if (!c.jellySelection) await screenshot("failure");
+      if (!c.jellySelection && !c.liveT3) await screenshot("failure");
     } catch {
       /* Host logs still cover failures before adbd is accessible. */
     }

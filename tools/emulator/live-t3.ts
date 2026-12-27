@@ -1,9 +1,11 @@
 import { join } from "node:path";
 import { checkLineageShell } from "./identity";
-import { T3Cli, T3CliError, runCli } from "./live-t3-cli";
+import { T3Cli, T3CliError } from "./live-t3-cli";
 
-type Command = (args: string[], ms?: number) => Promise<string>;
-type RecordStep = (step: string, data: object) => void;
+import { reserveLab } from "./live-t3-lab";
+
+export type Command = (args: string[], ms?: number) => Promise<string>;
+export type RecordStep = (step: string, data: object) => void;
 type Client = Pick<T3Cli, "launch" | "send" | "read">;
 type Request = {
   id: string;
@@ -54,10 +56,16 @@ function prompt(request: Request) {
   ].join("\n");
 }
 
-async function relay(
+export async function relay(
   command: Command,
   boot: string,
-  method: "claim" | "update",
+  method:
+    | "claim"
+    | "update"
+    | "visual_claim"
+    | "visual_update"
+    | "visual_stage"
+    | "visual_status",
   update?: object,
 ) {
   await checkLineageShell(command, boot);
@@ -79,12 +87,13 @@ async function relay(
   const data = /^Result: Bundle\[\{data=([a-zA-Z0-9_-]+)\}\]$/.exec(
     result,
   )?.[1];
-  if (!data || (method === "update" && data !== "ok"))
+  if (!data || (method.endsWith("update") && data !== "ok"))
     throw Error("Assistant relay rejected " + method);
   return data;
 }
 
 async function deliver(
+  environment: string,
   cli: Client,
   request: Request,
   command: Command,
@@ -113,13 +122,7 @@ async function deliver(
       if (status === "completed" && reply.trim()) {
         if (!reply.includes("Riverstone") || reply.length > 1500)
           throw Error("Unexpected live reply");
-        if (
-          link !==
-          "t3-thread://v2/" +
-            process.env.JESUSOS_LAB_ENVIRONMENT +
-            "/" +
-            threadId
-        )
+        if (link !== "t3-thread://v2/" + environment + "/" + threadId)
           throw Error("Wrong environment or thread link");
         await update("completed", reply, link);
         record("T3 completed", {
@@ -142,24 +145,25 @@ async function deliver(
     }
     throw Error("T3 run deadline");
   } catch (error) {
-    await update("failed").catch(() => {});
+    await update("unconfirmed").catch(() => {});
     if (error instanceof T3CliError) throw error;
     throw Error(
       "Live T3 turn " +
         turn +
-        " failed. Check the isolated project before repeating.",
+        " unconfirmed. Inspect the isolated project. Do not resend.",
     );
   }
 }
 
 export async function testLiveT3(
-  dir: string,
+  dir: string | undefined,
   project: string,
   marker: string,
   boot: string,
   command: Command,
   record: RecordStep,
-  cli: Client = new T3Cli(project, provider, model),
+  client?: Client,
+  preflight: typeof reserveLab = reserveLab,
 ) {
   if (!/^ThreadCheck[0-9a-f]{12}$/.test(marker))
     throw Error("Invalid browser marker");
@@ -174,13 +178,19 @@ export async function testLiveT3(
     )
       throw Error("Unexpected system package");
   }
-  const installed = await command(
-    ["install", "-t", "--user", "0", join(dir, "JellySelectionTests.apk")],
-    60000,
-  );
-  if (installed.split(/\r?\n/).at(-1) !== "Success")
-    throw Error("Live UI driver install failed");
+  if (dir) {
+    const installed = await command(
+      ["install", "-t", "--user", "0", join(dir, "JellySelectionTests.apk")],
+      60000,
+    );
+    if (installed.split(/\r?\n/).at(-1) !== "Success")
+      throw Error("Live UI driver install failed");
+  }
   async function phase(name: string) {
+    if (!dir) {
+      record("T3 manual", { phase: name });
+      return;
+    }
     const result = await command(
       [
         "shell",
@@ -220,22 +230,33 @@ export async function testLiveT3(
     record("T3 phone", { phase: name });
   }
 
-  const name = await runCli(["t3", "environment", "name"], "", 10000);
-  if (
-    name.code !== 0 ||
-    name.stdout.trim() !== "render-farm" ||
-    project !== process.env.JESUSOS_LAB_PROJECT ||
-    !process.env.JESUSOS_LAB_ENVIRONMENT
-  )
-    throw Error("Expected the configured render-farm lab");
-  await phase("live_start");
-  const first = approvedRequest(await relay(command, boot, "claim"), "");
-  const threadId = await deliver(cli, first, command, boot, record);
-  await phase("live_next");
-  const second = approvedRequest(await relay(command, boot, "claim"), threadId);
-  if (second.id === first.id) throw Error("Reused approval");
-  await deliver(cli, second, command, boot, record);
-  await phase("live_done");
+  async function claim() {
+    const end = performance.now() + 180000;
+    do {
+      const data = await relay(command, boot, "claim");
+      if (data !== "none" || dir) return data;
+      await Bun.sleep(2000);
+    } while (performance.now() < end);
+    throw Error("No approval within three minutes");
+  }
 
-  record("T3 linked conversation", { threadId, turns: 2 });
+  const lab = await preflight(project);
+  await phase("live_start");
+  const cli = client ?? new T3Cli(project, provider, model);
+  const first = approvedRequest(await claim(), "");
+  const threadId = await deliver(
+    lab.environmentId,
+    cli,
+    first,
+    command,
+    boot,
+    record,
+  );
+  await phase("live_next");
+  const second = approvedRequest(await claim(), threadId);
+  if (second.id === first.id) throw Error("Reused approval");
+  await deliver(lab.environmentId, cli, second, command, boot, record);
+  await phase("live_done");
+  record("T3 linked conversation", { threadId, turns: 2, automated: !!dir });
+  if (!dir) await Bun.sleep(30000);
 }

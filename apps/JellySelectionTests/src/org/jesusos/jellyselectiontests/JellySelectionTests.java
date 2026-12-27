@@ -70,7 +70,7 @@ public final class JellySelectionTests extends Instrumentation {
     private static final String LIVE_QUESTION = "What was the selected word?";
     private static final String LIVE_DESTINATION = "To: T3 Code / render-farm / JesusOS Lab\n";
     private static final Pattern LIVE_THREAD =
-            Pattern.compile("Thread: ([\\x21-\\x7e]{1,256})(?:\nt3-thread://[\\x21-\\x7e]+)?");
+            Pattern.compile("Thread: ([\\x21-\\x7e]{1,256})\nt3-thread://v2/[0-9a-f-]{36}/\\1");
     private static final int TAP_MS = 50;
     private static final int LONG_PRESS_MS = 900;
 
@@ -237,6 +237,8 @@ public final class JellySelectionTests extends Instrumentation {
         require(!thread.isEmpty());
         openLivePanel();
         require(awaitReply(LIVE_QUESTION).equals(thread));
+        reveal("linked_earlier");
+        require(text(anyAppNode("linked_earlier")).toString().contains(FIRST));
     }
 
     /** Private to this test app. Holds only the thread reference, never a reply. */
@@ -311,6 +313,8 @@ public final class JellySelectionTests extends Instrumentation {
         await(6_000, () -> has("linked_request", request));
         settle();
         reveal("linked_request");
+        reveal("linked_disclosure");
+        require(text(anyAppNode("linked_disclosure")).toString().contains("full access"));
         require(has("linked_request", request));
     }
 
