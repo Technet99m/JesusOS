@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { testPhoneUse } from "./phone-use";
 
 const contract =
-  "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,approved_home,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock";
+  "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,confirm_shade,approved_home,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock";
 const pass = [
   "INSTRUMENTATION_RESULT: passed=" + contract,
   "INSTRUMENTATION_RESULT: result=PASS",
@@ -50,6 +50,16 @@ test("Phone Use requires all interruptions and installs only missing test packag
   await expect(run(true)).rejects.toThrow(
     /^Phone Use test failed at confirm_lock_keyguard \(last result left\)$/,
   );
+  for (const malformed of [
+    pass.replace(",confirm_shade", ""),
+    "INSTRUMENTATION_RESULT: result=PASS\n" + pass,
+    "INSTRUMENTATION_RESULT: passed=partial\n" + pass,
+    "INSTRUMENTATION_ABORTED: private\n" + pass,
+    "INSTRUMENTATION_CODE: 0\n" + pass,
+  ]) {
+    result = malformed;
+    await expect(run(true)).rejects.toThrow("unknown stage");
+  }
   result = "INSTRUMENTATION_RESULT: result=FAIL\n" + pass;
   await expect(run(true)).rejects.toThrow("unknown stage");
   expect(events).toEqual(["Phone Use fixture"]);

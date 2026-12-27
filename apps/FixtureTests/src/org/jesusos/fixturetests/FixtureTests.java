@@ -1,5 +1,6 @@
 package org.jesusos.fixturetests;
 
+import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Instrumentation;
@@ -23,6 +24,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /** Fixed, in-process instrumentation for two same-signed emulator fixtures. */
 public final class FixtureTests extends Instrumentation {
@@ -30,7 +32,11 @@ public final class FixtureTests extends Instrumentation {
     private static final String ASSISTANT = "org.jesusos.assistant.fixture";
     private static final String RECIPIENT = ASSISTANT + ":diagnostics";
     private static final String DRAFT = "Retain this synthetic draft on rotation";
+    private static final String REVIEW_WINDOW =
+            " u0 " + ASSISTANT + "/" + ASSISTANT + ".DiagnosticActivity}";
+    private static final String SHADE_WINDOW = " u0 NotificationShade}";
     private static final long WAIT_MS = 5_000;
+    private static final long SETTLE_MS = 1_000;
 
     private Activity targetActivity;
     private UiAutomation ui;
@@ -75,7 +81,7 @@ public final class FixtureTests extends Instrumentation {
             return;
         }
         result.putString("result", "PASS");
-        result.putString("passed", "form,preview,cancel,approval,retry,assistant");
+        result.putString("passed", "form,preview,shade,cancel,approval,retry,assistant");
         finish(Activity.RESULT_OK, result);
     }
 
@@ -108,6 +114,9 @@ public final class FixtureTests extends Instrumentation {
         checkPreview("E_FIXTURE_01");
         click("diagnostic_build");
         checkPreview("Build ");
+
+        stage("shade");
+        coverReviewWithShade();
 
         stage("cancel");
         require(shell("pidof " + RECIPIENT).isEmpty());
@@ -147,6 +156,92 @@ public final class FixtureTests extends Instrumentation {
         tap(TARGET, "submit");
         await(TARGET, "status", "Simulated submission 1", WAIT_MS);
         require(value(await(TARGET, "feedback", null, WAIT_MS)).isEmpty());
+    }
+
+    /** Losing focus to the shade must neither send the report nor change what was reviewed. */
+    private void coverReviewWithShade() {
+        String preview = text("diagnostic_preview");
+        require(
+                preview.matches(
+                        Pattern.quote("JesusOS Test Target\n")
+                                + "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+                                + "(\\.[0-9]{1,9})?Z"
+                                + Pattern.quote(
+                                        "\nReproduce by triggering the form fault.\n"
+                                                + "event=feedback_rejected code=E_FIXTURE_01"
+                                                + "\nBuild "
+                                                + Build.FINGERPRINT)));
+        expectChecked("diagnostic_build");
+        String review = awaitFocusedWindow(REVIEW_WINDOW);
+        require(shell("pidof " + RECIPIENT).isEmpty());
+        try {
+            stage("shade_open");
+            require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS));
+            awaitFocusedWindow(SHADE_WINDOW);
+            SystemClock.sleep(SETTLE_MS);
+            stage("shade_covered");
+            require(focusedWindow().endsWith(SHADE_WINDOW));
+            require(shell("pidof " + RECIPIENT).isEmpty());
+            // The shade must have held focus until after the process check.
+            require(focusedWindow().endsWith(SHADE_WINDOW));
+            stage("shade_return");
+            require(
+                    ui.performGlobalAction(
+                            AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE));
+            // The window token also proves that the review was not relaunched.
+            require(awaitFocusedWindow(REVIEW_WINDOW).equals(review));
+        } catch (RuntimeException | AssertionError failure) {
+            dismissShade();
+            throw failure;
+        }
+        stage("shade_preview");
+        require(text("diagnostic_preview").equals(preview));
+        expectChecked("diagnostic_build");
+        require(shell("pidof " + RECIPIENT).isEmpty());
+    }
+
+    /** Best effort after a failure. The caller still reports the original failure and stage. */
+    private void dismissShade() {
+        try {
+            // A slow shade may still be opening, so let it settle before dismissing it.
+            SystemClock.sleep(SETTLE_MS);
+            ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+            awaitFocusedWindow(REVIEW_WINDOW);
+        } catch (RuntimeException | AssertionError ignored) {
+            // The run has already failed.
+        }
+    }
+
+    private String awaitFocusedWindow(String suffix) {
+        long deadline = SystemClock.elapsedRealtime() + WAIT_MS;
+        do {
+            String window = focusedWindow();
+            if (window.endsWith(suffix)) return window;
+            SystemClock.sleep(100);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError();
+    }
+
+    /** Reads the whole dump but keeps only the default display's focused window. */
+    private String focusedWindow() {
+        require(!keyguard.isKeyguardLocked());
+        try (BufferedReader out =
+                new BufferedReader(
+                        new InputStreamReader(
+                                new ParcelFileDescriptor.AutoCloseInputStream(
+                                        ui.executeShellCommand("dumpsys window displays")),
+                                StandardCharsets.UTF_8))) {
+            String focused = "";
+            String line;
+            while ((line = out.readLine()) != null) {
+                if (focused.isEmpty() && line.trim().startsWith("mCurrentFocus=")) {
+                    focused = line.trim();
+                }
+            }
+            return focused;
+        } catch (IOException e) {
+            throw new AssertionError();
+        }
     }
 
     /** This runner shares the signing key but not the UID, so Android must refuse the bind. */

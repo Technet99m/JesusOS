@@ -46,8 +46,8 @@ public final class PhoneUseTests extends Instrumentation {
     private static final long WAIT_MS = 10_000;
     private static final String PASSED =
             "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,"
-                    + "confirm_home,approved_home,approved_stop,approved_back,notification_stop,draft,"
-                    + "lock,confirm_lock,approved_lock";
+                    + "confirm_home,confirm_shade,approved_home,approved_stop,approved_back,"
+                    + "notification_stop,draft,lock,confirm_lock,approved_lock";
 
     private static final String STOPPED = "You stopped Phone Use.";
     private static final String DENIED = "You did not approve";
@@ -84,6 +84,7 @@ public final class PhoneUseTests extends Instrumentation {
     private String stage = "setup";
     private String lockDisabled;
     private String stayOn;
+    private boolean shadeRequested;
 
     @Override
     public void onCreate(Bundle arguments) {
@@ -107,6 +108,7 @@ public final class PhoneUseTests extends Instrumentation {
             leave("home", Moment.FORM, AccessibilityService.GLOBAL_ACTION_HOME);
             leave("shade", Moment.FORM, AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS);
             leave("confirm_home", Moment.CONFIRM, AccessibilityService.GLOBAL_ACTION_HOME);
+            confirmShade();
             leave("approved_home", Moment.APPROVED, AccessibilityService.GLOBAL_ACTION_HOME);
             approvedStop();
             leave("approved_back", Moment.APPROVED, AccessibilityService.GLOBAL_ACTION_BACK);
@@ -119,6 +121,7 @@ public final class PhoneUseTests extends Instrumentation {
             // No UI text or exception details in the host's result stream.
             result.putString("result", "FAIL");
             result.putString("failed", stage);
+            closeShade();
             result.putString("ended", ended());
             cleanUp();
             finish(Activity.RESULT_CANCELED, result);
@@ -167,6 +170,7 @@ public final class PhoneUseTests extends Instrumentation {
 
     private void cleanUp() {
         if (ui == null) return;
+        closeShade();
         try {
             ui.setRotation(UiAutomation.ROTATION_UNFREEZE);
             if (lockDisabled != null) shell("locksettings set-disabled " + lockDisabled);
@@ -179,6 +183,18 @@ public final class PhoneUseTests extends Instrumentation {
             }
         } catch (RuntimeException | AssertionError e) {
             // The emulator is disposable, and the result matters more.
+        }
+    }
+
+    /** Best effort after a failure. Does nothing unless this test left the shade open. */
+    private void closeShade() {
+        if (!shadeRequested) return;
+        try {
+            ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+            waitUntil(() -> currentFocus().contains(" u0 ") && !shadeFocused());
+            shadeRequested = false;
+        } catch (RuntimeException | AssertionError e) {
+            // The test has already failed, and that result matters more.
         }
     }
 
@@ -415,6 +431,57 @@ public final class PhoneUseTests extends Instrumentation {
                 action == AccessibilityService.GLOBAL_ACTION_BACK
                         ? STOPPED
                         : "Feedback Lab was no longer in front.");
+    }
+
+    /** The shade covers an unanswered confirmation without answering, replacing or ending it. */
+    private void confirmShade() {
+        test("confirm_shade");
+        startSession("");
+        confirm();
+        step("focus");
+        settledControl(PHONE_USE, "confirm_deny", 250);
+        // Includes the window's identity, so a replacement confirmation would not match.
+        String confirmation = currentFocus();
+        require(confirmation.endsWith(" u0 " + PHONE_USE + "/" + PHONE_USE + ".ConfirmActivity}"));
+        step("open");
+        shadeRequested = true;
+        require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS));
+        waitUntil(this::shadeFocused);
+        SystemClock.sleep(SETTLE_MS);
+        step("covered");
+        require(shadeFocused());
+        require(hasStopNotification());
+        require(shadeFocused());
+        step("dismiss");
+        require(
+                ui.performGlobalAction(
+                        AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE));
+        waitUntil(() -> currentFocus().equals(confirmation));
+        shadeRequested = false;
+        // Checks the exact text again, and that approval is offered again but not given.
+        confirm();
+        step("answer");
+        settledControl(PHONE_USE, "confirm_deny", 250);
+        require(currentFocus().equals(confirmation));
+        click(PHONE_USE, "confirm_deny");
+        step("stopped");
+        waitUntil(() -> !hasStopNotification());
+        expectNoMoreInput(TEXT);
+        expectResult(DENIED);
+    }
+
+    private boolean shadeFocused() {
+        return currentFocus().endsWith(" u0 NotificationShade}");
+    }
+
+    /** The focused window as the system names it, or nothing while locked. Never reported. */
+    private String currentFocus() {
+        if (keyguard.isKeyguardLocked()) return "";
+        for (String line : shell("dumpsys window displays").split("\n")) {
+            String focus = line.trim();
+            if (focus.startsWith("mCurrentFocus=")) return focus;
+        }
+        return "";
     }
 
     private void draft() {

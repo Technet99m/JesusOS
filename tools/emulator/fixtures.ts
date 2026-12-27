@@ -1,6 +1,18 @@
 import { join, resolve } from "node:path";
 
-const cases = "form,preview,cancel,approval,retry,assistant";
+const cases = "form,preview,shade,cancel,approval,retry,assistant";
+
+// These two fixture runners emit only the case list, result and final code.
+// A second bundle or an earlier abort must not be masked by a later success.
+export function fixturePassed(lines: string[], expected: string) {
+  const records = lines.filter((line) => line.startsWith("INSTRUMENTATION_"));
+  return (
+    records.length === 3 &&
+    lines.at(-1) === "INSTRUMENTATION_CODE: -1" &&
+    records.includes("INSTRUMENTATION_RESULT: result=PASS") &&
+    records.includes("INSTRUMENTATION_RESULT: passed=" + expected)
+  );
+}
 
 // Called only after verifying the disposable emulator's identity and reboot.
 export async function testFixtures(
@@ -25,19 +37,14 @@ export async function testFixtures(
   );
   // Never echo arbitrary instrumentation output, even when tests fail.
   const lines = output.split(/\r?\n/);
-  if (
-    !lines.includes("INSTRUMENTATION_RESULT: result=PASS") ||
-    !lines.includes("INSTRUMENTATION_RESULT: passed=" + cases) ||
-    lines.at(-1) !== "INSTRUMENTATION_CODE: -1" ||
-    lines.some(
-      (line) =>
-        line.startsWith("INSTRUMENTATION_FAILED") ||
-        line.includes("result=FAIL"),
-    )
-  ) {
+  if (!fixturePassed(lines, cases)) {
     const stage = [
       ...cases.split(","),
       "setup",
+      "shade_open",
+      "shade_covered",
+      "shade_return",
+      "shade_preview",
       "approval_button",
       "approval_receipt",
       "approval_close",

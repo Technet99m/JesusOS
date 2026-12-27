@@ -33,9 +33,23 @@ test("requires complete fixture results and omits private output on failure", as
     expect(events).toHaveLength(0);
     result = [
       "INSTRUMENTATION_RESULT: result=PASS",
-      "INSTRUMENTATION_RESULT: passed=form,preview,cancel,approval,retry,assistant",
+      "INSTRUMENTATION_RESULT: passed=form,preview,shade,cancel,approval,retry,assistant",
       "INSTRUMENTATION_CODE: -1",
     ].join("\n");
+    const pass = result;
+    for (const malformed of [
+      pass.replace(",shade", ""),
+      "INSTRUMENTATION_RESULT: result=PASS\n" + pass,
+      "INSTRUMENTATION_RESULT: failed=private\n" + pass,
+      "INSTRUMENTATION_CODE: 0\n" + pass,
+      "INSTRUMENTATION_ABORTED: private\n" + pass,
+    ]) {
+      result = malformed;
+      await expect(invoke()).rejects.toThrow(
+        /^Fixture instrumentation failed at unknown stage$/,
+      );
+    }
+    result = pass;
     await invoke();
     expect(events).toEqual(["fixture tests"]);
     expect(

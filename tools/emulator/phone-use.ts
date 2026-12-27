@@ -1,6 +1,8 @@
 import { join } from "node:path";
+import { fixturePassed } from "./fixtures";
+
 const cases =
-  "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,approved_home,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock";
+  "access,complete,deny,back,stop,takeover,rotation,half_turn,home,shade,confirm_home,confirm_shade,approved_home,approved_stop,approved_back,notification_stop,draft,lock,confirm_lock,approved_lock";
 export async function testPhoneUse(
   dir: string,
   command: (args: string[], ms?: number) => Promise<string>,
@@ -23,16 +25,7 @@ export async function testPhoneUse(
     420000,
   );
   const lines = result.split(/\r?\n/);
-  if (
-    !lines.includes("INSTRUMENTATION_RESULT: result=PASS") ||
-    !lines.includes("INSTRUMENTATION_RESULT: passed=" + cases) ||
-    lines.some(
-      (line) =>
-        line.startsWith("INSTRUMENTATION_FAILED") ||
-        line === "INSTRUMENTATION_RESULT: result=FAIL",
-    ) ||
-    lines.at(-1) !== "INSTRUMENTATION_CODE: -1"
-  ) {
+  if (!fixturePassed(lines, cases)) {
     const stage = result.match(
       /^INSTRUMENTATION_RESULT: failed=([a-z_]{1,40})\r?$/m,
     )?.[1];
