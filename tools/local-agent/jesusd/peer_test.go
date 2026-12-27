@@ -153,7 +153,9 @@ func TestPeerCardRealServer(t *testing.T) {
 			if m["environmentId"] != env {
 				t.Fatal("wrong machine")
 			}
-			if !dropped && (slow && strings.Count(text, "LabPulse Studio ") >= 3 || draft && strings.Contains(text, "after lunch")) {
+			// Interrupt after three streamed paragraphs, independently of the fixture wording.
+			draftReady := draft && r.Text == "Draft a reply to this" && strings.Count(text, "\n\n") >= 3
+			if !dropped && (slow && strings.Count(text, "LabPulse Studio ") >= 3 || draftReady) {
 				dropped = true
 				down.Store(true)
 				tlsServer.CloseClientConnections()
@@ -272,7 +274,7 @@ func TestPeerCardRealServer(t *testing.T) {
 		t.Fatal("same-thread continuation after file dispatch failed")
 	}
 	if draft {
-		if next["text"] != "Thanks, Maya! Friday works." {
+		if next["text"] != "Thanks, Maya! Thursday works." {
 			t.Fatal("unexpected follow-up answer")
 		}
 		checkDraftTurns(t, b.home)

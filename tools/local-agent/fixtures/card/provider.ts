@@ -175,10 +175,10 @@ async function answer(
   const parts = draft
     ? [
         "Thanks for checking, Maya.",
-        "Friday works well for me.",
-        "I can come by after lunch.",
+        "Thursday evening works well for me.",
+        "I can come by after dinner.",
         "I'll bring my notes, too.",
-        "We can look at the plan together.",
+        "We can compare our favorite chapters.",
         "I'd like to hear what you think.",
         "If your schedule changes, just let me know.",
         "I'm happy to find another time.",
@@ -186,7 +186,7 @@ async function answer(
         "See you soon!",
       ]
     : journey && /make it shorter/i.test(prompt)
-      ? ["Thanks, Maya! Friday works."]
+      ? ["Thanks, Maya! Thursday works."]
       : slow
         ? Array.from({ length: 33 }, (_, i) => `LabPulse Studio ${i + 1}.`)
         : n === 1
