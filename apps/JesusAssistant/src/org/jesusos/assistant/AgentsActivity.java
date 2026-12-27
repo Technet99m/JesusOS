@@ -8,6 +8,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
@@ -48,6 +49,7 @@ public final class AgentsActivity extends Activity {
     private Boolean service;
     private JSONObject checked;
     private boolean checkFailed;
+    private CancellationSignal probe;
     // The result the user dismissed. Phone Use keeps repeating it until the next task.
     private String dismissed = "";
     private Next next = Next.NONE;
@@ -104,6 +106,11 @@ public final class AgentsActivity extends Activity {
     @Override
     protected void onPause() {
         resumed = false;
+        if (probe != null) {
+            probe.cancel();
+            probe = null;
+            checking = false;
+        }
         root.removeCallbacks(tick);
         super.onPause();
     }
@@ -194,7 +201,7 @@ public final class AgentsActivity extends Activity {
         else if (signingIn) now = Next.FINISH_SIGN_IN;
         else if (supported && !ready) now = Next.SET_UP;
         else if (service != null && !service) now = Next.RETRY_SERVICE;
-        else if (phone != null && !phone.outcome.isEmpty() && !phone.outcome.equals(dismissed))
+        else if (phone != null && !phone.outcome.isEmpty() && !phone.resultId.equals(dismissed))
             now = Next.READ_RESULT;
         else now = Next.NONE;
         renderNext(now, on);
@@ -271,7 +278,7 @@ public final class AgentsActivity extends Activity {
     }
 
     private void dismiss() {
-        if (phone != null) dismissed = phone.outcome;
+        if (phone != null) dismissed = phone.resultId;
         render();
     }
 
@@ -282,11 +289,15 @@ public final class AgentsActivity extends Activity {
         checked = null;
         checkFailed = false;
         render();
+        CancellationSignal current = new CancellationSignal();
+        probe = current;
         checker.execute(
                 () -> {
-                    JSONObject reply = AgentsStatus.check();
+                    JSONObject reply = AgentsStatus.check(current);
                     runOnUiThread(
                             () -> {
+                                if (probe != current) return;
+                                probe = null;
                                 checking = false;
                                 checked = reply;
                                 checkFailed = reply == null;

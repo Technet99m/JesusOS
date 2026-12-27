@@ -42,6 +42,32 @@ import org.json.JSONObject;
 public final class AgentService extends AccessibilityService {
     private static AgentService service;
     private static String result = "";
+    // Separate from any task grant. Never surface another app's text in the launcher.
+    private static String resultId = "", summary = "";
+
+    private static void finishResult(String state, String message) {
+        result = message;
+        resultId = UUID.randomUUID().toString();
+        switch (state) {
+            case "done":
+            case "home":
+                summary = "Task complete. Open Phone Use to see the result.";
+                break;
+            case "touch":
+            case "stopped":
+                summary = "Stopped. You have control.";
+                break;
+            default:
+                summary = "Task incomplete. Open Phone Use for details.";
+        }
+    }
+
+    static String overview(android.os.Bundle reply) {
+        reply.putString("resultId", resultId);
+        reply.putString("outcome", summary);
+        return running() ? "running" : "idle";
+    }
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService reader = Executors.newSingleThreadExecutor();
     private Run active;
@@ -139,7 +165,7 @@ public final class AgentService extends AccessibilityService {
             active = null;
             if (run.manualId != null) ManualRun.cancel(run.manualId);
             Decisions.clear("unavailable");
-            result = "Could not show Phone Use controls.";
+            finishResult("unavailable", "Could not show Phone Use controls.");
             dismiss();
         }
         if (owner != null) owner.refresh();
@@ -388,7 +414,7 @@ public final class AgentService extends AccessibilityService {
                                 : ("stopped".equals(state) || "touch".equals(state)
                                         ? "cancelled"
                                         : "failed"));
-            result = message;
+            finishResult(state, message);
             if (owner != null) owner.refresh();
             owner = null;
             progress.setText(message);

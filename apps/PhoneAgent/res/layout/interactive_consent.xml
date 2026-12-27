@@ -10,7 +10,7 @@
     android:importantForAutofill="noExcludeDescendants" android:importantForContentCapture="noExcludeDescendants">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_gravity="bottom" android:orientation="vertical"
-        android:background="@drawable/jos_active_bar" android:padding="@dimen/jos_space_4">
+        android:background="@drawable/consent_sheet" android:padding="@dimen/jos_space_4">
         <TextView style="@style/JosText.Title" android:text="@string/consent_title" />
         <ScrollView android:id="@+id/consent_scroll" android:layout_width="match_parent"
             android:layout_height="0dp" android:layout_weight="1"

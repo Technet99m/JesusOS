@@ -46,7 +46,6 @@ public final class ProviderLoginActivity extends Activity {
         } else if (state.getBoolean(ACTIVE)) {
             session.interrupted();
         }
-        session.screen = this;
         setContentView(R.layout.provider_login);
         fitSystemBars();
 
@@ -95,6 +94,8 @@ public final class ProviderLoginActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        // T3 and Agents can each have a sign-in screen in their task.
+        session.screen = this;
         session.endIfLocked();
         render();
     }
@@ -103,7 +104,8 @@ public final class ProviderLoginActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
-        if (session.screen == this) session.seen();
+        session.screen = this;
+        session.seen();
     }
 
     @Override

@@ -20,6 +20,8 @@ prebuilt_font {
 
 android_app {
     name: "JesusFetch",
+    // The shared design directory contributes new resources alongside the widget.
+    aaptflags: ["--auto-add-overlay"],
     manifest: "fetch/AndroidManifest.xml",
     srcs: ["fetch/src/**/*.java"],
     resource_dirs: [

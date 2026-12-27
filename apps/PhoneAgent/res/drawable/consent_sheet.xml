@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/jos_surface" />
+    <stroke android:width="@dimen/jos_border" android:color="@color/jos_accent" />
+    <corners android:radius="@dimen/jos_radius_overlay" />
+</shape>

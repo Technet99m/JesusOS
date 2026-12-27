@@ -13,19 +13,20 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:paddingHorizontal="@dimen/jos_space_2">
+        android:paddingStart="@dimen/jos_space_4"
+        android:paddingEnd="@dimen/jos_space_1">
 
         <TextView
             android:id="@+id/t3_heading"
-            style="@style/JosText.Label"
+            style="@style/JosText.Title"
             android:layout_width="0dp"
             android:layout_weight="1"
-            android:text="@string/t3_this_phone" />
+            android:text="@string/t3_this_phone"
+            android:textSize="16sp" />
 
         <Button
             android:id="@+id/t3_provider_sign_in"
-            style="@style/JosButton.Secondary"
-            android:layout_width="wrap_content"
+            style="@style/JosButton"
             android:text="@string/provider_login_title" />
 
         <ImageButton
@@ -37,6 +38,11 @@
             android:src="@drawable/t3_refresh"
             android:tint="@color/jos_text" />
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/jos_border"
+        android:background="@color/jos_border" />
 
     <FrameLayout
         android:id="@+id/t3_content"

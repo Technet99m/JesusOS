@@ -10,6 +10,7 @@ import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.view.accessibility.AccessibilityManager;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -31,13 +32,15 @@ final class AgentsStatus {
         final boolean installed, on, running;
 
         /** Phone Use's own words about the last task, or empty. */
-        final String outcome;
+        final String outcome, resultId;
 
-        private Phone(boolean installed, boolean on, boolean running, String outcome) {
+        private Phone(
+                boolean installed, boolean on, boolean running, String outcome, String resultId) {
             this.installed = installed;
             this.on = on;
             this.running = running;
             this.outcome = outcome;
+            this.resultId = resultId;
         }
     }
 
@@ -47,7 +50,7 @@ final class AgentsStatus {
         if (!AgentProvider.trusted(context)
                 || context.getPackageManager()
                                 .resolveService(new Intent().setComponent(PHONE_USE), 0)
-                        == null) return new Phone(false, false, false, "");
+                        == null) return new Phone(false, false, false, "", "");
         boolean on = false;
         for (AccessibilityServiceInfo service :
                 context.getSystemService(AccessibilityManager.class)
@@ -55,7 +58,7 @@ final class AgentsStatus {
                                 AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
             on |= PHONE_USE.flattenToShortString().equals(service.getId());
         }
-        if (!on) return new Phone(true, false, false, "");
+        if (!on) return new Phone(true, false, false, "", "");
         Bundle task = null;
         ProviderInfo provider =
                 context.getPackageManager().resolveContentProvider(TASKS.getAuthority(), 0);
@@ -67,12 +70,13 @@ final class AgentsStatus {
             }
         }
         return task == null
-                ? new Phone(true, true, false, "")
+                ? new Phone(true, true, false, "", "")
                 : new Phone(
                         true,
                         true,
                         "running".equals(task.getString("state")),
-                        task.getString("outcome", ""));
+                        task.getString("outcome", ""),
+                        task.getString("resultId", ""));
     }
 
     /** Whether the on-phone agent service accepts connections. Sends no request. */
@@ -88,8 +92,17 @@ final class AgentsStatus {
      * Asks the service to test itself and its two servers. Not {@link T3Runtime#call}, which would
      * make T3 Code wait for this. Null if the service did not answer.
      */
-    static JSONObject check() {
+    static JSONObject check(CancellationSignal signal) {
+        if (signal.isCanceled()) return null;
         try (LocalSocket socket = connect()) {
+            signal.setOnCancelListener(
+                    () -> {
+                        try {
+                            socket.shutdownOutput();
+                        } catch (IOException ignored) {
+                        }
+                    });
+            if (signal.isCanceled()) return null;
             socket.setSoTimeout(CHECK_MS);
             JSONObject request =
                     new JSONObject()
@@ -101,6 +114,8 @@ final class AgentsStatus {
             return reply.has("runtime") && reply.has("auth") && reply.has("model") ? reply : null;
         } catch (Exception unavailable) {
             return null;
+        } finally {
+            signal.setOnCancelListener(null);
         }
     }
 
