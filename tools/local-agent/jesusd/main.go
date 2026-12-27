@@ -194,7 +194,7 @@ func secret() string {
 
 func (d *daemon) env() []string {
 	return []string{"HOME=" + d.home, "TMPDIR=" + d.tmp, "PATH=" + binDir + ":/system/bin",
-		"LD_LIBRARY_PATH=" + binDir, "T3CODE_TELEMETRY_ENABLED=false", "DO_NOT_TRACK=1", "LANG=C.UTF-8"}
+		"SHELL=/system/bin/sh", "LD_LIBRARY_PATH=" + binDir, "T3CODE_TELEMETRY_ENABLED=false", "DO_NOT_TRACK=1", "LANG=C.UTF-8"}
 }
 
 // start launches T3 as t3bridge/README.md specifies. Call it from the main thread.
