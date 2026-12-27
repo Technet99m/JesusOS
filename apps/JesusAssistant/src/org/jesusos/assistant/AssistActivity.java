@@ -44,6 +44,7 @@ public final class AssistActivity extends Activity {
     private TextView status, history, quote;
     private ScrollView scroll;
     private AlertDialog deletion;
+    private LinkedPanel linked;
     private final Runnable saveDraft = this::save;
     private final Runnable expire = this::stopRequest;
     private final BroadcastReceiver screenOff =
@@ -89,6 +90,7 @@ public final class AssistActivity extends Activity {
         status = findViewById(R.id.status);
         history = findViewById(R.id.history);
         scroll = findViewById(R.id.scroll);
+        linked = new LinkedPanel(this, book, this::interactive);
         findViewById(R.id.close).setOnClickListener(view -> finish());
         findViewById(R.id.new_thread).setOnClickListener(view -> createThread());
         threads.setOnClickListener(view -> chooseThread());
@@ -116,6 +118,7 @@ public final class AssistActivity extends Activity {
                         book.edit(text.toString());
                         draft.removeCallbacks(saveDraft);
                         draft.postDelayed(saveDraft, 200);
+                        linked.clearError();
                         controls();
                     }
                 });
@@ -171,6 +174,7 @@ public final class AssistActivity extends Activity {
             book.stop();
             update();
         }
+        if (!hasFocus && linked != null) linked.cancel();
     }
 
     @Override
@@ -178,6 +182,7 @@ public final class AssistActivity extends Activity {
         resumed = false;
         if (book != null) {
             if (deletion != null) deletion.dismiss();
+            linked.pause();
             if (book.state() == State.CONFIRM) book.stop();
             clearApproval();
             save();
@@ -217,6 +222,7 @@ public final class AssistActivity extends Activity {
     private void chooseThread() {
         if (!interactive()) return;
         if (book.state() == State.CONFIRM) stopRequest();
+        linked.cancel();
         PopupMenu menu = new PopupMenu(this, threads);
         for (int id : book.ids()) {
             menu.getMenu()
@@ -260,7 +266,10 @@ public final class AssistActivity extends Activity {
     }
 
     private void submit() {
-        if (!interactive() || !hasWindowFocus() || book.state() == State.CONFIRM) return;
+        if (!interactive()
+                || !hasWindowFocus()
+                || linked.confirming()
+                || book.state() == State.CONFIRM) return;
         boolean retryOffline = book.state() == State.OFFLINE;
         Object token = book.submit();
         if (token != null) {
@@ -319,6 +328,8 @@ public final class AssistActivity extends Activity {
             draft.setText(book.draft());
             draft.setSelection(draft.length());
         }
+        linked.clearError();
+        linked.refresh();
         controls();
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
     }
@@ -349,5 +360,6 @@ public final class AssistActivity extends Activity {
         send.setAlpha(send.isEnabled() ? 1f : 0.5f);
         send.setText(
                 state != State.DRAFT ? R.string.retry : clock ? R.string.review : R.string.save);
+        linked.show();
     }
 }
