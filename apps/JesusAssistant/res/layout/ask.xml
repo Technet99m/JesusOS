@@ -63,13 +63,6 @@
                 android:text="@string/ask_agent_stop" />
         </LinearLayout>
 
-        <!-- On its own row and at the other side, so it can't squeeze Stop or be hit instead. -->
-        <Button
-            android:id="@+id/agent_phone"
-            style="@style/JosButton"
-            android:layout_gravity="start"
-            android:filterTouchesWhenObscured="true"
-            android:text="@string/agent_phone" />
     </LinearLayout>
 
     <ScrollView

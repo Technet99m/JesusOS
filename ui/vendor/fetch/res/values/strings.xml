@@ -7,12 +7,9 @@
     <string name="app_name">System summary</string>
     <string name="widget_description">Clock and system summary</string>
     <string name="os">os</string>
-    <string name="os_value">JesusOS (Android %1$s)</string>
+    <string name="os_value">JesusOS</string>
     <string name="host">host</string>
     <string name="kernel">kernel</string>
     <string name="uptime">uptime</string>
-    <string name="packages">pkgs</string>
-    <string name="disk">disk</string>
-    <string name="disk_value">%1$.1f / %2$.0f GiB</string>
     <string name="date_format" translatable="false">EEE d MMM</string>
 </resources>

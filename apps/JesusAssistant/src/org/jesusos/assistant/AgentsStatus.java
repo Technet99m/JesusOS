@@ -5,11 +5,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
-import android.content.pm.ProviderInfo;
 import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
-import android.net.Uri;
-import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.view.accessibility.AccessibilityManager;
 import java.io.IOException;
@@ -17,66 +14,35 @@ import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 /**
- * What {@link AgentsActivity} shows. Everything here is asked for when it is needed and nothing is
- * guessed. The runtime does not report whether an account is signed in, so neither does this.
+ * What the Agents app and its settings know about this phone. Everything here is asked for when it
+ * is needed, and an unknown answer stays unknown.
  */
 final class AgentsStatus {
     private static final int RUNTIME = 5901;
     private static final int CHECK_MS = 40_000;
-    private static final Uri TASKS = Uri.parse("content://org.jesusos.phoneagent.tasks");
+    private static final int ACCOUNT_MS = 4_000;
     private static final ComponentName PHONE_USE =
             new ComponentName(AgentProvider.CONTROLLER, AgentProvider.CONTROLLER + ".AgentService");
 
-    /** Phone Use's current task. */
-    static final class Phone {
-        final boolean installed, on, running;
-
-        /** Phone Use's own words about the last task, or empty. */
-        final String outcome, resultId;
-
-        private Phone(
-                boolean installed, boolean on, boolean running, String outcome, String resultId) {
-            this.installed = installed;
-            this.on = on;
-            this.running = running;
-            this.outcome = outcome;
-            this.resultId = resultId;
-        }
-    }
-
     private AgentsStatus() {}
 
-    static Phone phone(Context context) {
-        if (!AgentProvider.trusted(context)
-                || context.getPackageManager()
+    /** Whether this image's own Phone Use is there to turn on. */
+    static boolean phoneUseInstalled(Context context) {
+        return AgentProvider.trusted(context)
+                && context.getPackageManager()
                                 .resolveService(new Intent().setComponent(PHONE_USE), 0)
-                        == null) return new Phone(false, false, false, "", "");
-        boolean on = false;
+                        != null;
+    }
+
+    /** Whether the user turned Phone Use on in Accessibility settings. */
+    static boolean phoneUseOn(Context context) {
         for (AccessibilityServiceInfo service :
                 context.getSystemService(AccessibilityManager.class)
                         .getEnabledAccessibilityServiceList(
                                 AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
-            on |= PHONE_USE.flattenToShortString().equals(service.getId());
+            if (PHONE_USE.flattenToShortString().equals(service.getId())) return true;
         }
-        if (!on) return new Phone(true, false, false, "", "");
-        Bundle task = null;
-        ProviderInfo provider =
-                context.getPackageManager().resolveContentProvider(TASKS.getAuthority(), 0);
-        if (provider != null && AgentProvider.CONTROLLER.equals(provider.packageName)) {
-            try {
-                task = context.getContentResolver().call(TASKS, "overview", null, null);
-            } catch (RuntimeException restarting) {
-                // Asked again shortly.
-            }
-        }
-        return task == null
-                ? new Phone(true, true, false, "", "")
-                : new Phone(
-                        true,
-                        true,
-                        "running".equals(task.getString("state")),
-                        task.getString("outcome", ""),
-                        task.getString("resultId", ""));
+        return false;
     }
 
     /** Whether the on-phone agent service accepts connections. Sends no request. */
@@ -119,10 +85,21 @@ final class AgentsStatus {
         }
     }
 
-    /** Stops a phone task and leaves agent mode on. */
-    static void stopPhone(Context context) {
-        context.sendBroadcast(
-                new Intent(AgentMode.ACTION_STOP).setPackage(AgentProvider.CONTROLLER));
+    /** Whether an account is saved on this phone. Null if the service did not say. Any thread. */
+    static Boolean signedIn() {
+        try (LocalSocket socket = connect()) {
+            socket.setSoTimeout(ACCOUNT_MS);
+            JSONObject request =
+                    new JSONObject()
+                            .put("operation", "account")
+                            .put("threadId", "")
+                            .put("title", "");
+            socket.getOutputStream().write((request + "\n").getBytes(StandardCharsets.UTF_8));
+            Object reply = T3Runtime.read(socket.getInputStream()).opt("signedIn");
+            return reply instanceof Boolean ? (Boolean) reply : null;
+        } catch (Exception unavailable) {
+            return null;
+        }
     }
 
     static boolean systemApp(Context context) {

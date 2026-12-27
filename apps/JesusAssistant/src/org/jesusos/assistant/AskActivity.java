@@ -249,7 +249,6 @@ public final class AskActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!isFinishing()) AgentPanel.phone(this);
         resumed = AssistActivity.unlocked(this);
         if (resumed) render();
     }

@@ -101,6 +101,7 @@ final class ProviderLoginSession {
     private Call call;
     private Reply shown;
     private boolean done;
+    private int completed;
     private int notice;
     // It ended while its screen wasn't in front.
     private boolean unseen;
@@ -140,6 +141,11 @@ final class ProviderLoginSession {
     /** The address and code, or null. */
     Reply shown() {
         return shown;
+    }
+
+    /** How many sign-ins succeeded in this process. */
+    int completed() {
+        return completed;
     }
 
     boolean done() {
@@ -226,6 +232,7 @@ final class ProviderLoginSession {
     private void onEnd(Call from, boolean signedIn, int problem) {
         if (from != call) return;
         done = signedIn;
+        if (signedIn) completed++;
         end(problem);
     }
 

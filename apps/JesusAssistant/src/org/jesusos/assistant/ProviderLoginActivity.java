@@ -32,6 +32,11 @@ public final class ProviderLoginActivity extends Activity {
         return ProviderLoginSession.get().pending();
     }
 
+    /** Changes with every successful sign-in, whoever opened this screen. Main thread only. */
+    static int completed() {
+        return ProviderLoginSession.get().completed();
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);

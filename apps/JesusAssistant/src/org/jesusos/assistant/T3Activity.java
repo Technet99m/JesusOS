@@ -2,11 +2,14 @@ package org.jesusos.assistant;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -26,16 +29,59 @@ import android.widget.TextView;
 import java.io.ByteArrayInputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**
- * Opens the unmodified web client shipped with the phone's T3 server. Launch intents carry no
- * authority: only the signed socket peer chooses the origin, session and TLS certificate.
+ * The Agents app: the unmodified web client shipped with the phone's T3 server, full screen. A
+ * cover takes its place while it starts, if it can't start, and while nobody is signed in. Launch
+ * intents carry no authority: only the signed socket peer chooses the origin, session and TLS
+ * certificate.
  */
 public final class T3Activity extends Activity {
+    /** What the cover says. OPEN means there is no cover. */
+    private enum Cover {
+        STARTING,
+        FAILED,
+        SIGNED_OUT,
+        OPEN
+    }
+
+    private static final String LATER = "sign_in_later";
+    // The page's own background as "red,green,blue", in any CSS color format.
+    private static final String BACKGROUND =
+            "(()=>{const c=document.createElement('canvas').getContext('2d');"
+                    + "c.fillStyle=getComputedStyle(document.documentElement).backgroundColor;"
+                    + "c.fillRect(0,0,1,1);"
+                    + "return [...c.getImageData(0,0,1,1).data].slice(0,3).join()})()";
+    // The client applies its saved theme shortly after its first frame.
+    private static final int[] PAINT_MS = {0, 600, 2_000, 5_000};
+
+    // The screen whose page uses the session cookie and the accepted certificate, which all pages
+    // share. Android can destroy an older screen after a newer one has opened its page, and the
+    // older one must not end that session. Main thread only.
+    private static T3Activity owner;
+
+    // The service can restart under an open page, with a new certificate. Only a new answer from the
+    // signed socket peer replaces the pin.
+    private static final long WATCH_MS = 30_000;
+    private static final long RECOVER_MS = 3_000;
+    private static final int MAX_RELOADS = 3;
+
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private FrameLayout content;
-    private TextView status;
+    private final Runnable paint = this::paint;
+    private final Runnable watch = this::watch;
+    private FrameLayout root, content;
+    private Cover cover = Cover.STARTING;
+    private int failure = R.string.t3_error_connect;
+    private boolean pageShown;
+    // The last known answer, or null if the phone's service never said.
+    private Boolean signedIn;
+    private int logins = ProviderLoginActivity.completed();
+    private boolean resumed;
+    private long recovered = -RECOVER_MS;
+    private int reloads;
     private WebView browser;
     private String origin, certificate;
     private boolean connecting;
@@ -47,22 +93,125 @@ public final class T3Activity extends Activity {
         super.onCreate(state);
         setRecentsScreenshotEnabled(false);
         setContentView(R.layout.t3);
+        root = findViewById(R.id.t3_root);
         content = findViewById(R.id.t3_content);
-        status = findViewById(R.id.t3_status);
+        bindCover();
+        getOnBackInvokedDispatcher()
+                .registerOnBackInvokedCallback(
+                        0,
+                        () -> {
+                            if (browser != null && browser.canGoBack()) browser.goBack();
+                            // Keeps the conversation and any draft, like Android's own Back.
+                            else if (!moveTaskToBack(true)) finish();
+                        });
+        fitSystemBars();
+        systemBars(getColor(R.color.jos_surface));
+    }
+
+    private void bindCover() {
         findViewById(R.id.t3_provider_sign_in)
                 .setOnClickListener(
                         v ->
                                 startActivityForResult(
                                         new Intent(this, ProviderLoginActivity.class), 1));
         findViewById(R.id.t3_reconnect).setOnClickListener(v -> connect(true));
-        getOnBackInvokedDispatcher()
-                .registerOnBackInvokedCallback(
-                        0,
-                        () -> {
-                            if (browser != null && browser.canGoBack()) browser.goBack();
-                            else finish();
+        findViewById(R.id.t3_later)
+                .setOnClickListener(
+                        v -> {
+                            preferences().edit().putBoolean(LATER, true).apply();
+                            render();
                         });
-        fitSystemBars();
+        render();
+    }
+
+    private SharedPreferences preferences() {
+        return getSharedPreferences("agents", MODE_PRIVATE);
+    }
+
+    /** Shows the page, or the one thing that is in its way. */
+    private void render() {
+        if (pageShown)
+            cover =
+                    Boolean.FALSE.equals(signedIn) && !preferences().getBoolean(LATER, false)
+                            ? Cover.SIGNED_OUT
+                            : Cover.OPEN;
+        boolean open = cover == Cover.OPEN, signedOut = cover == Cover.SIGNED_OUT;
+        boolean failed = cover == Cover.FAILED;
+        View view = findViewById(R.id.t3_cover);
+        view.setVisibility(open ? View.GONE : View.VISIBLE);
+        content.setImportantForAccessibility(
+                open
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                        : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        text(
+                R.id.t3_cover_title,
+                signedOut
+                        ? R.string.t3_sign_in_title
+                        : failed ? R.string.t3_error_title : R.string.t3_title);
+        text(
+                R.id.t3_status,
+                signedOut
+                        ? R.string.t3_sign_in_body
+                        : failed ? failure : R.string.t3_loading);
+        findViewById(R.id.t3_provider_sign_in).setVisibility(signedOut ? View.VISIBLE : View.GONE);
+        findViewById(R.id.t3_later).setVisibility(signedOut ? View.VISIBLE : View.GONE);
+        findViewById(R.id.t3_reconnect).setVisibility(failed ? View.VISIBLE : View.GONE);
+        paint();
+    }
+
+    /** Skips unchanged text, which a screen reader would announce again. */
+    private void text(int id, int value) {
+        TextView view = findViewById(id);
+        String next = getString(value);
+        if (!next.contentEquals(view.getText())) view.setText(next);
+    }
+
+    /** Extends the page's background behind the system bars, so it reads as one app. */
+    private void paint() {
+        WebView page = browser;
+        if (cover != Cover.OPEN || page == null) {
+            systemBars(getColor(R.color.jos_surface));
+            return;
+        }
+        page.evaluateJavascript(
+                BACKGROUND,
+                value -> {
+                    if (page != browser || cover != Cover.OPEN) return;
+                    Matcher rgb =
+                            Pattern.compile("\"(\\d{1,3}),(\\d{1,3}),(\\d{1,3})\"")
+                                    .matcher(value == null ? "" : value);
+                    if (rgb.matches())
+                        systemBars(
+                                Color.rgb(
+                                        Integer.parseInt(rgb.group(1)),
+                                        Integer.parseInt(rgb.group(2)),
+                                        Integer.parseInt(rgb.group(3))));
+                });
+    }
+
+    private void paintSoon() {
+        root.removeCallbacks(paint);
+        for (int delay : PAINT_MS) root.postDelayed(paint, delay);
+    }
+
+    private void systemBars(int background) {
+        root.setBackgroundColor(background);
+        int light =
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow()
+                .getInsetsController()
+                .setSystemBarsAppearance(Color.luminance(background) > 0.4 ? light : 0, light);
+    }
+
+    /** The page follows the new theme itself. Reloading it would drop a half-written message. */
+    @Override
+    public void onConfigurationChanged(Configuration next) {
+        super.onConfigurationChanged(next);
+        root.removeView(findViewById(R.id.t3_cover));
+        getLayoutInflater().inflate(R.layout.t3_cover, root);
+        bindCover();
+        paintSoon();
     }
 
     @Override
@@ -82,8 +231,39 @@ public final class T3Activity extends Activity {
                             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
             return;
         }
-        boolean reload = refresh;
+        resumed = true;
+        reloads = 0;
+        // A sign-in can also finish in a screen that this one didn't open.
+        int completed = ProviderLoginActivity.completed();
+        boolean reload = refresh || completed != logins;
+        logins = completed;
         refresh = false;
+        connect(reload);
+        paint();
+        root.removeCallbacks(watch);
+        root.postDelayed(watch, WATCH_MS);
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        root.removeCallbacks(watch);
+        super.onPause();
+    }
+
+    /** Notices a restarted service even if the page's own requests don't fail visibly. */
+    private void watch() {
+        if (!resumed) return;
+        if (browser != null) connect(false);
+        root.postDelayed(watch, WATCH_MS);
+    }
+
+    /** The page could not reach the service. Asks for its current address, pin and cookie. */
+    private void recover(boolean reload) {
+        long now = SystemClock.elapsedRealtime();
+        if (!resumed || browser == null || now - recovered < RECOVER_MS) return;
+        if (reload && ++reloads > MAX_RELOADS) return;
+        recovered = now;
         connect(reload);
     }
 
@@ -95,8 +275,8 @@ public final class T3Activity extends Activity {
         connecting = true;
         int attempt = ++generation;
         if (browser == null) {
-            status.setText(R.string.t3_loading);
-            status.setVisibility(View.VISIBLE);
+            cover = Cover.STARTING;
+            render();
         }
         worker.execute(
                 () -> {
@@ -113,10 +293,14 @@ public final class T3Activity extends Activity {
                                 || !cookie.matches(
                                         "__Host-jesusd=[a-f0-9]{64}; Path=/; Secure; HttpOnly; SameSite=Strict"))
                             throw new SecurityException();
+                        Boolean account = AgentsStatus.signedIn();
                         runOnUiThread(
                                 () -> {
                                     if (attempt != generation) return;
                                     connecting = false;
+                                    if (account != null) signedIn = account;
+                                    if (Boolean.TRUE.equals(account))
+                                        preferences().edit().remove(LATER).apply();
                                     boolean requested = reload || refresh;
                                     refresh = false;
                                     if (browser != null
@@ -124,7 +308,11 @@ public final class T3Activity extends Activity {
                                             && pin.equals(certificate)) {
                                         // A pooled HTTPS connection may not prompt again. Keep the
                                         // verified decision for the next WebSocket handshake.
-                                        if (requested) load(browser, address, cookie, true);
+                                        if (requested) load(browser, address, address, cookie, true);
+                                        else
+                                            CookieManager.getInstance()
+                                                    .setCookie(address, cookie, null);
+                                        render();
                                         return;
                                     }
                                     open(address, pin, cookie);
@@ -149,9 +337,13 @@ public final class T3Activity extends Activity {
     }
 
     private void open(String address, String pin, String cookie) {
+        // After a restart of the service, return to the same conversation.
+        String current = browser == null ? null : browser.getUrl();
+        String start = current != null && current.startsWith(address) ? current : address;
         closePage();
         WebView page = new WebView(this);
         browser = page;
+        owner = this;
         origin = address;
         certificate = pin;
         page.setSaveEnabled(false);
@@ -176,10 +368,11 @@ public final class T3Activity extends Activity {
                 });
         page.setWebViewClient(new Client(address, pin));
         content.addView(page, new FrameLayout.LayoutParams(-1, -1));
-        load(page, address, cookie, false);
+        load(page, address, start, cookie, false);
     }
 
-    private void load(WebView page, String address, String cookie, boolean reload) {
+    private void load(
+            WebView page, String address, String start, String cookie, boolean reload) {
         CookieManager.getInstance()
                 .setCookie(
                         address,
@@ -193,7 +386,7 @@ public final class T3Activity extends Activity {
                             String current = page.getUrl();
                             if (reload && current != null && current.startsWith(address))
                                 page.reload();
-                            else page.loadUrl(address);
+                            else page.loadUrl(start);
                         });
     }
 
@@ -244,23 +437,36 @@ public final class T3Activity extends Activity {
                 // A missing or malformed certificate is never trusted.
             }
             handler.cancel();
+            if (page == browser) recover(false);
         }
 
         @Override
         public void onReceivedError(
                 WebView page, WebResourceRequest request, WebResourceError error) {
-            if (request.isForMainFrame() && page == browser) fail(R.string.t3_error_connect);
+            if (page != browser) return;
+            if (request.isForMainFrame()) fail(R.string.t3_error_connect);
+            else if (local(request.getUrl())) recover(false);
         }
 
         @Override
         public void onReceivedHttpError(
                 WebView page, WebResourceRequest request, WebResourceResponse response) {
-            if (request.isForMainFrame() && page == browser) fail(R.string.t3_error_connect);
+            if (page != browser) return;
+            if (request.isForMainFrame()) fail(R.string.t3_error_connect);
+            else if (!local(request.getUrl())) return;
+            // The gateway marks every answer it passes on. An unmarked 403 means that it refused
+            // this page's cookie.
+            else if (response.getStatusCode() == 403
+                    && !response.getResponseHeaders().containsKey("Referrer-Policy")) recover(true);
+            else if (response.getStatusCode() == 502) recover(false);
         }
 
         @Override
         public void onPageCommitVisible(WebView page, String url) {
-            if (page == browser) status.setVisibility(View.GONE);
+            if (page != browser) return;
+            pageShown = true;
+            render();
+            paintSoon();
         }
 
         @Override
@@ -273,28 +479,35 @@ public final class T3Activity extends Activity {
     private void fail(int message) {
         connecting = false;
         closePage();
-        status.setText(message);
-        status.setVisibility(View.VISIBLE);
+        failure = message;
+        cover = Cover.FAILED;
+        render();
     }
 
     private void closePage() {
+        pageShown = false;
         if (browser == null) return;
         WebView old = browser;
         browser = null;
-        CookieManager.getInstance()
-                .setCookie(
-                        origin,
-                        "__Host-jesusd=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0",
-                        null);
+        if (owner == this) {
+            owner = null;
+            CookieManager.getInstance()
+                    .setCookie(
+                            origin,
+                            "__Host-jesusd=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0",
+                            null);
+            old.clearSslPreferences();
+        }
         origin = null;
         content.removeView(old);
-        old.clearSslPreferences();
         old.destroy();
     }
 
     @Override
     protected void onDestroy() {
         generation++;
+        root.removeCallbacks(paint);
+        root.removeCallbacks(watch);
         worker.shutdownNow();
         closePage();
         super.onDestroy();
@@ -302,24 +515,15 @@ public final class T3Activity extends Activity {
 
     private void fitSystemBars() {
         getWindow().setDecorFitsSystemWindows(false);
-        findViewById(R.id.t3_root)
-                .setOnApplyWindowInsetsListener(
-                        (view, insets) -> {
-                            Insets bars =
-                                    insets.getInsets(
-                                            WindowInsets.Type.systemBars()
-                                                    | WindowInsets.Type.displayCutout()
-                                                    | WindowInsets.Type.ime());
-                            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                            return WindowInsets.CONSUMED;
-                        });
-        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        int light =
-                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        getWindow()
-                .getInsetsController()
-                .setSystemBarsAppearance(
-                        night == Configuration.UI_MODE_NIGHT_YES ? 0 : light, light);
+        root.setOnApplyWindowInsetsListener(
+                (view, insets) -> {
+                    Insets bars =
+                            insets.getInsets(
+                                    WindowInsets.Type.systemBars()
+                                            | WindowInsets.Type.displayCutout()
+                                            | WindowInsets.Type.ime());
+                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                    return WindowInsets.CONSUMED;
+                });
     }
 }

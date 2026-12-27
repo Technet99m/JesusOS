@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="t3_title">T3 Code</string>
-    <string name="t3_this_phone">This phone</string>
-    <string name="t3_reconnect">Reconnect to T3 Code</string>
-    <string name="t3_loading">Connecting to T3 Code on this phone…</string>
-    <string name="t3_error_connect">Couldn’t open T3 Code on this phone. Tap Reconnect to try again.</string>
-    <string name="t3_error_blocked">Couldn’t verify the local T3 Code service. No page was opened.</string>
+    <string name="t3_title">Agents</string>
+    <string name="t3_loading">Starting…</string>
+    <string name="t3_sign_in_title">Sign in to start</string>
+    <string name="t3_sign_in_body">Agents on this phone work through your OpenAI account.</string>
+    <string name="t3_sign_in">Sign in</string>
+    <string name="t3_later">Not now</string>
+    <string name="t3_error_title">Agents didn’t start</string>
+    <string name="t3_error_connect">The service on this phone isn’t answering. It can take a minute after the phone starts.</string>
+    <string name="t3_error_blocked">The service on this phone didn’t pass a security check, so nothing was opened.</string>
+    <string name="t3_reconnect">Try again</string>
+    <string name="t3_settings">Settings</string>
 </resources>

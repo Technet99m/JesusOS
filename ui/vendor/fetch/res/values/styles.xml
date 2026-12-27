@@ -5,9 +5,6 @@
 -->
 <resources>
     <color name="swatch_tertiary">@android:color/system_tertiary_light</color>
-    <!-- The clock sits on the wallpaper, so it follows the wallpaper and not the dark theme -->
-    <color name="on_dark_wallpaper">@android:color/system_on_surface_dark</color>
-    <color name="on_light_wallpaper">@android:color/system_on_surface_light</color>
 
     <style name="Key">
         <item name="android:layout_width">60dp</item>

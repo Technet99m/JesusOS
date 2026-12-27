@@ -11,121 +11,30 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="@dimen/jos_space_4"
-        android:paddingTop="@dimen/jos_space_6"
         android:paddingBottom="@dimen/jos_space_6">
+
+        <ImageButton
+            android:id="@+id/agents_back"
+            style="@style/JosIconButton"
+            android:layout_marginStart="@dimen/jos_space_1"
+            android:layout_marginTop="@dimen/jos_space_1"
+            android:contentDescription="@string/agents_back"
+            android:src="@drawable/agents_ic_back" />
 
         <TextView
             android:id="@+id/agents_heading"
             style="@style/JosText.Title"
+            android:layout_marginTop="@dimen/jos_space_6"
+            android:paddingHorizontal="@dimen/jos_space_6"
             android:text="@string/agents_title"
-            android:textSize="28sp" />
-
-        <TextView
-            style="@style/JosText.Label"
-            android:text="@string/agents_where" />
-
-        <!-- The one thing that needs the user. Absent when nothing does. -->
-        <LinearLayout
-            android:id="@+id/agents_next"
-            style="@style/JosCard"
-            android:layout_marginTop="@dimen/jos_space_4"
-            android:background="@drawable/agents_next"
-            android:padding="@dimen/jos_space_4"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical">
-
-                <ImageView
-                    android:id="@+id/agents_next_icon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter"
-                    android:tint="@color/jos_accent" />
-
-                <TextView
-                    android:id="@+id/agents_next_title"
-                    style="@style/JosText.Title"
-                    android:layout_marginStart="@dimen/jos_space_3"
-                    android:accessibilityLiveRegion="polite"
-                    android:textSize="16sp" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/agents_next_body"
-                style="@style/JosText.Note"
-                android:layout_marginTop="@dimen/jos_space_2" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/jos_space_3"
-                android:gravity="end">
-
-                <Button
-                    android:id="@+id/agents_next_dismiss"
-                    style="@style/JosButton"
-                    android:layout_marginEnd="@dimen/jos_space_2"
-                    android:text="@string/agents_dismiss"
-                    android:visibility="gone" />
-
-                <Button
-                    android:id="@+id/agents_next_action"
-                    style="@style/JosButton.Primary" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <TextView
-            style="@style/JosText.Label"
-            android:layout_marginTop="@dimen/jos_space_6"
-            android:accessibilityHeading="true"
-            android:text="@string/agents_ask" />
+            android:textSize="32sp" />
 
         <LinearLayout
-            style="@style/JosCard"
-            android:layout_marginTop="@dimen/jos_space_2"
-            android:clipToOutline="true"
-            android:divider="@drawable/agents_divider"
-            android:padding="@dimen/jos_border"
-            android:showDividers="middle">
+            style="@style/AgentsGroup"
+            android:layout_marginTop="@dimen/jos_space_6">
 
             <include
-                android:id="@+id/agents_new"
-                layout="@layout/agents_row" />
-
-            <include
-                android:id="@+id/agents_picture"
-                layout="@layout/agents_row" />
-
-            <include
-                android:id="@+id/agents_camera"
-                layout="@layout/agents_row" />
-
-            <include
-                android:id="@+id/agents_phone"
-                layout="@layout/agents_row" />
-        </LinearLayout>
-
-        <TextView
-            style="@style/JosText.Label"
-            android:layout_marginTop="@dimen/jos_space_6"
-            android:accessibilityHeading="true"
-            android:text="@string/agents_status" />
-
-        <LinearLayout
-            style="@style/JosCard"
-            android:layout_marginTop="@dimen/jos_space_2"
-            android:clipToOutline="true"
-            android:divider="@drawable/agents_divider"
-            android:padding="@dimen/jos_border"
-            android:showDividers="middle">
-
-            <include
-                android:id="@+id/agents_mode"
+                android:id="@+id/agents_account"
                 layout="@layout/agents_row" />
 
             <include
@@ -135,34 +44,26 @@
             <include
                 android:id="@+id/agents_service"
                 layout="@layout/agents_row" />
-
-            <include
-                android:id="@+id/agents_account"
-                layout="@layout/agents_row" />
         </LinearLayout>
 
         <TextView
             style="@style/JosText.Label"
             android:layout_marginTop="@dimen/jos_space_6"
             android:accessibilityHeading="true"
-            android:text="@string/agents_more" />
+            android:paddingHorizontal="@dimen/jos_space_6"
+            android:text="@string/agents_advanced" />
 
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/jos_space_2"
-            android:orientation="horizontal">
+            style="@style/AgentsGroup"
+            android:layout_marginTop="@dimen/jos_space_2">
 
-            <Button
+            <include
                 android:id="@+id/agents_drafts"
-                style="@style/JosButton.Secondary"
-                android:text="@string/agents_drafts" />
+                layout="@layout/agents_row" />
 
-            <Button
+            <include
                 android:id="@+id/agents_diagnostics"
-                style="@style/JosButton.Secondary"
-                android:layout_marginStart="@dimen/jos_space_2"
-                android:text="@string/agent_report"
+                layout="@layout/agents_row"
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>

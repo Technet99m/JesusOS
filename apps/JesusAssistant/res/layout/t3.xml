@@ -1,62 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The conversation fills the screen. The cover shows only when there is nothing to talk to yet. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/t3_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/jos_surface"
     android:forceDarkAllowed="false"
     android:importantForAutofill="noExcludeDescendants"
-    android:importantForContentCapture="noExcludeDescendants"
-    android:orientation="vertical">
+    android:importantForContentCapture="noExcludeDescendants">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:paddingStart="@dimen/jos_space_4"
-        android:paddingEnd="@dimen/jos_space_1">
-
-        <TextView
-            android:id="@+id/t3_heading"
-            style="@style/JosText.Title"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:text="@string/t3_this_phone"
-            android:textSize="16sp" />
-
-        <Button
-            android:id="@+id/t3_provider_sign_in"
-            style="@style/JosButton"
-            android:text="@string/provider_login_title" />
-
-        <ImageButton
-            android:id="@+id/t3_reconnect"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/t3_reconnect"
-            android:src="@drawable/t3_refresh"
-            android:tint="@color/jos_text" />
-    </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/jos_border"
-        android:background="@color/jos_border" />
-
+    <!-- Holds only the web page. Phone Use checks that the page is its direct child. -->
     <FrameLayout
         android:id="@+id/t3_content"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="match_parent" />
 
-        <TextView
-            android:id="@+id/t3_status"
-            style="@style/JosText.Prose"
-            android:layout_gravity="center"
-            android:accessibilityLiveRegion="polite"
-            android:gravity="center"
-            android:padding="@dimen/jos_space_4"
-            android:text="@string/t3_loading" />
-    </FrameLayout>
-</LinearLayout>
+    <include layout="@layout/t3_cover" />
+</FrameLayout>

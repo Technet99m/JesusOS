@@ -21,7 +21,8 @@
             android:layout_width="0dp"
             android:layout_weight="1"
             android:paddingVertical="@dimen/jos_space_2"
-            android:text="@string/agent_title" />
+            android:text="@string/agent_title"
+            android:textSize="24sp" />
 
         <ImageButton
             android:id="@+id/agent_close"
@@ -79,15 +80,6 @@
                     style="@style/JosText.Note"
                     android:layout_marginTop="@dimen/jos_space_2"
                     android:text="@string/agent_phone_note" />
-
-                <Button
-                    android:id="@+id/agent_phone_settings"
-                    style="@style/JosButton.Secondary"
-                    android:layout_width="match_parent"
-                    android:layout_marginTop="@dimen/jos_space_2"
-                    android:filterTouchesWhenObscured="true"
-                    android:paddingVertical="@dimen/jos_space_2"
-                    android:text="@string/agent_phone_settings" />
             </LinearLayout>
 
             <TextView
@@ -153,6 +145,16 @@
             android:filterTouchesWhenObscured="true"
             android:paddingVertical="@dimen/jos_space_2"
             android:text="@string/agent_access"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/agent_phone_settings"
+            style="@style/JosButton.Primary"
+            android:layout_width="match_parent"
+            android:layout_marginTop="@dimen/jos_space_2"
+            android:filterTouchesWhenObscured="true"
+            android:paddingVertical="@dimen/jos_space_2"
+            android:text="@string/agent_phone_settings"
             android:visibility="gone" />
 
         <Button

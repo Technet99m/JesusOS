@@ -78,7 +78,7 @@ for (const name of [
     s = change(s, "AskActivity.class", "VisualActivity.class");
     s = change(
       s,
-      /        AgentPanel\.refresh\(this\);\n        if \(AgentMode\.available.+\n/,
+      /        if \(AgentMode\.available.+\n/,
       "",
     );
     s = change(

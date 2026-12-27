@@ -36,97 +36,14 @@
             android:tint="@color/ink" />
     </LinearLayout>
 
-    <!-- Two to a row, so no label breaks inside a word. A row with nothing to show takes no space. -->
-    <LinearLayout
+    <Button
+        android:id="@+id/visual_open"
+        style="@style/JosButton.Secondary"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/jos_space_2">
-
-        <Button
-            android:id="@+id/visual_open"
-            style="@style/JosButton.Secondary"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:filterTouchesWhenObscured="true"
-            android:paddingHorizontal="@dimen/jos_space_1"
-            android:text="@string/visual_open"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/local_agent_open"
-            style="@style/JosButton.Secondary"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="@dimen/jos_space_2"
-            android:layout_weight="1"
-            android:filterTouchesWhenObscured="true"
-            android:paddingHorizontal="@dimen/jos_space_1"
-            android:text="@string/local_agent_title"
-            android:visibility="gone" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/agent_controls"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="@dimen/jos_space_2">
-
-            <Button
-                android:id="@+id/agent_settings"
-                style="@style/JosButton.Secondary"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:filterTouchesWhenObscured="true"
-                android:paddingHorizontal="@dimen/jos_space_1"
-                android:text="@string/agent_title" />
-
-            <Button
-                android:id="@+id/agent_phone"
-                style="@style/JosButton.Secondary"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="@dimen/jos_space_2"
-                android:layout_weight="1"
-                android:filterTouchesWhenObscured="true"
-                android:paddingHorizontal="@dimen/jos_space_1"
-                android:text="@string/agent_phone" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="@dimen/jos_space_2">
-
-            <Button
-                android:id="@+id/agent_report"
-                style="@style/JosButton.Secondary"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:filterTouchesWhenObscured="true"
-                android:paddingHorizontal="@dimen/jos_space_1"
-                android:text="@string/agent_report" />
-
-            <Button
-                android:id="@+id/agent_panel_stop"
-                style="@style/JosButton.Danger"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="@dimen/jos_space_2"
-                android:layout_weight="1"
-                android:filterTouchesWhenObscured="true"
-                android:paddingHorizontal="@dimen/jos_space_1"
-                android:text="@string/ask_agent_stop" />
-        </LinearLayout>
-    </LinearLayout>
+        android:layout_marginBottom="@dimen/jos_space_2"
+        android:filterTouchesWhenObscured="true"
+        android:text="@string/visual_open"
+        android:visibility="gone" />
 
     <ScrollView
         android:id="@+id/scroll"

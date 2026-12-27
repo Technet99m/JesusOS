@@ -68,7 +68,7 @@
         launcher:spanX="4"
         launcher:spanY="3" />
 
-    <!-- T3 Code: inner position on the row above the dock. Skipped if the app is not installed. -->
+    <!-- Agents: inner position on the row above the dock. Skipped if the app is not installed. -->
     <favorite
         launcher:packageName="org.jesusos.assistant"
         launcher:className="org.jesusos.assistant.T3Activity"
@@ -76,13 +76,6 @@
         launcher:x="1"
         launcher:y="-1" />
 
-    <!-- Agents, next to T3 Code -->
-    <favorite
-        launcher:packageName="org.jesusos.assistant"
-        launcher:className="org.jesusos.assistant.AgentsActivity"
-        launcher:screen="0"
-        launcher:x="2"
-        launcher:y="-1" />
 
     <!-- Screen 1 -->
     <appwidget

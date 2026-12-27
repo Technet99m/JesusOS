@@ -1,8 +1,17 @@
 # JesusOS Assistant
 
-Open **Agents** in the app list for local T3 conversations, picture and camera questions, [Phone Use](../PhoneAgent/README.md), account access and agent setup. **Offline drafts** opens the assistant panel. T3 Code also has a separate launcher entry.
+Open **Agents** and ask. It is the real T3 conversation, full screen, and the agent decides by itself when a request needs the phone. There are no modes to pick and no separate form for phone tasks.
 
-Agents shows local service availability and the latest task status. It runs the connection check only when tapped. Dismissing a status hides that result only. Detailed task text stays out of the status card.
+A cover replaces the conversation only while it starts, if it can’t start (**Try again**), or when nobody is signed in (**Sign in**, **Not now**). If the service restarts, the app reconnects and returns to the same conversation. It accepts a new certificate only from the signed service on the phone.
+
+Settings are in Android’s **Settings → Agents**, under **Settings** when you touch and hold the Agents icon, and behind **Additional settings in the app** in App info:
+
+- **Account:** whether the phone is signed in. Opens sign-in.
+- **Phone access:** a guided setup for the assistant role, screen access and [Phone Use](../PhoneAgent/README.md).
+- **Connection:** tap to test the phone’s service, the sign-in server and the model server.
+- **Saved drafts** and **Diagnostics:** the offline text panel, and a report while phone access is on.
+
+The assistant gesture opens the conversation. If Android provided a picture of the app on screen, it opens a question about that picture instead.
 
 On the integrated phone image the app contacts a separate service over a local socket. The app requests network access for the [upstream web client](../../tools/local-agent/jesusd/web.md) and no boot permission. The WebView runs the bundled T3 Code release through a pinned local HTTPS gateway. There is no JavaScript bridge to Android, file access or support for arbitrary launcher URLs. T3 Code uses a separate local project and does not import older panel drafts. The default voice gesture opens T3 Code until screen capture is enabled. Launcher and assist intents never supply a prompt, screen content or tool approval. Text enters from another app only through the [share and selection preview](#share-text).
 

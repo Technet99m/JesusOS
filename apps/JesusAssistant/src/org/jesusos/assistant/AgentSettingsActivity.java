@@ -1,0 +1,249 @@
+package org.jesusos.assistant;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.Insets;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.ImageView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
+
+/**
+ * Settings for the Agents app, opened from Android's Settings, the app icon and App info. It starts
+ * no request and shows only what Android and the phone's service just reported.
+ */
+public final class AgentSettingsActivity extends Activity {
+    private static final long REFRESH_MS = 3_000;
+
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService checker = Executors.newSingleThreadExecutor();
+    private final Runnable tick = this::refresh;
+    private View root;
+    private boolean resumed, refreshing, checking;
+    // Null until the first answer, or while the service doesn't say.
+    private Boolean service, signedIn;
+    private JSONObject checked;
+    private boolean checkFailed;
+    private CancellationSignal probe;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(R.layout.agents);
+        root = findViewById(R.id.agents_root);
+        fitSystemBars();
+
+        row(R.id.agents_account, R.drawable.agents_ic_account, R.string.agents_account);
+        on(R.id.agents_account, () -> open(ProviderLoginActivity.class));
+        row(R.id.agents_access, R.drawable.agents_ic_phone, R.string.agent_title);
+        note(R.id.agents_access, getString(R.string.agents_access_note));
+        on(R.id.agents_access, () -> AgentMode.launch(this));
+        row(R.id.agents_service, R.drawable.agents_ic_connection, R.string.agents_service);
+        on(R.id.agents_service, this::check);
+        row(R.id.agents_drafts, R.drawable.agents_ic_drafts, R.string.agents_drafts);
+        note(R.id.agents_drafts, getString(R.string.agents_drafts_note));
+        on(R.id.agents_drafts, () -> open(AssistActivity.class));
+        row(R.id.agents_diagnostics, R.drawable.agents_ic_diagnostics, R.string.agent_report);
+        on(R.id.agents_diagnostics, this::diagnostics);
+        on(R.id.agents_back, this::finish);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        render();
+        refresh();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        if (probe != null) {
+            probe.cancel();
+            probe = null;
+            checking = false;
+        }
+        root.removeCallbacks(tick);
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        worker.shutdownNow();
+        checker.shutdownNow();
+        super.onDestroy();
+    }
+
+    private void refresh() {
+        root.removeCallbacks(tick);
+        if (!resumed || refreshing) return;
+        refreshing = true;
+        worker.execute(
+                () -> {
+                    boolean runs =
+                            AgentsStatus.systemApp(getApplicationContext())
+                                    && AgentsStatus.serviceRuns();
+                    Boolean account = runs ? AgentsStatus.signedIn() : null;
+                    runOnUiThread(
+                            () -> {
+                                refreshing = false;
+                                service = runs;
+                                signedIn = account;
+                                if (!resumed) return;
+                                render();
+                                root.postDelayed(tick, REFRESH_MS);
+                            });
+                });
+    }
+
+    private void render() {
+        if (ProviderLoginActivity.pending())
+            state(R.id.agents_account, R.string.agents_waiting, R.color.jos_info);
+        else if (signedIn == null)
+            state(R.id.agents_account, R.string.agents_manage, R.color.jos_text_muted);
+        else if (signedIn)
+            state(R.id.agents_account, R.string.agents_signed_in, R.color.jos_accent);
+        else state(R.id.agents_account, R.string.agents_signed_out, R.color.jos_text_muted);
+
+        boolean supported = AgentMode.supported(this);
+        boolean on = AgentMode.saved(this);
+        boolean complete =
+                on
+                        && AgentMode.ready(this)
+                        && (AgentsStatus.phoneUseOn(this) || !AgentsStatus.phoneUseInstalled(this));
+        state(
+                R.id.agents_access,
+                !supported
+                        ? R.string.agents_unsupported
+                        : complete
+                                ? R.string.agents_on
+                                : on ? R.string.agents_unfinished : R.string.agents_off,
+                complete ? R.color.jos_accent : R.color.jos_text_muted);
+        findViewById(R.id.agents_access).setEnabled(supported);
+
+        state(
+                R.id.agents_service,
+                checking || service == null
+                        ? R.string.agents_checking
+                        : service ? R.string.agents_running : R.string.agents_no_answer,
+                service != null && !service ? R.color.jos_error : R.color.jos_text_muted);
+        note(R.id.agents_service, checkResult());
+        findViewById(R.id.agents_diagnostics).setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    /** The service tests itself, the sign-in server and the model server. Takes a few seconds. */
+    private void check() {
+        if (checking) return;
+        checking = true;
+        checked = null;
+        checkFailed = false;
+        render();
+        CancellationSignal current = new CancellationSignal();
+        probe = current;
+        checker.execute(
+                () -> {
+                    JSONObject reply = AgentsStatus.check(current);
+                    runOnUiThread(
+                            () -> {
+                                if (probe != current) return;
+                                probe = null;
+                                checking = false;
+                                checked = reply;
+                                checkFailed = reply == null;
+                                if (resumed) render();
+                            });
+                });
+    }
+
+    private String checkResult() {
+        if (checking) return getString(R.string.agents_check_running);
+        if (checkFailed) return getString(R.string.agents_check_failed);
+        if (checked == null) return getString(R.string.agents_check_hint);
+        List<String> silent = new ArrayList<>();
+        if (!checked.optBoolean("runtime")) silent.add(getString(R.string.agents_check_runtime));
+        if (!checked.optBoolean("auth")) silent.add(getString(R.string.agents_check_auth));
+        if (!checked.optBoolean("model")) silent.add(getString(R.string.agents_check_model));
+        return silent.isEmpty()
+                ? getString(R.string.agents_check_passed)
+                : getString(R.string.agents_check_silent, String.join(", ", silent));
+    }
+
+    private void diagnostics() {
+        String text = AgentDiagnostics.report(this);
+        if (text.isEmpty()) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.agent_report)
+                .setMessage(text)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private void open(Class<? extends Activity> screen) {
+        startActivity(new Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    }
+
+    private void on(int id, Runnable action) {
+        findViewById(id)
+                .setOnClickListener(
+                        view -> {
+                            if (resumed && hasWindowFocus()) action.run();
+                        });
+    }
+
+    private void row(int id, int icon, int title) {
+        View row = findViewById(id);
+        ((ImageView) row.findViewById(R.id.row_icon)).setImageResource(icon);
+        ((TextView) row.findViewById(R.id.row_title)).setText(title);
+    }
+
+    private void state(int id, int value, int color) {
+        TextView view = findViewById(id).findViewById(R.id.row_state);
+        view.setVisibility(View.VISIBLE);
+        text(view, getString(value));
+        view.setTextColor(ColorStateList.valueOf(getColor(color)));
+    }
+
+    private void note(int id, String value) {
+        TextView view = findViewById(id).findViewById(R.id.row_note);
+        view.setVisibility(View.VISIBLE);
+        text(view, value);
+    }
+
+    /** Skips unchanged text, which a screen reader would announce on every refresh. */
+    private static void text(TextView view, String value) {
+        if (!value.contentEquals(view.getText())) view.setText(value);
+    }
+
+    private void fitSystemBars() {
+        getWindow().setDecorFitsSystemWindows(false);
+        root.setOnApplyWindowInsetsListener(
+                (view, insets) -> {
+                    Insets bars =
+                            insets.getInsets(
+                                    WindowInsets.Type.systemBars()
+                                            | WindowInsets.Type.displayCutout());
+                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                    return WindowInsets.CONSUMED;
+                });
+        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        int light =
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow()
+                .getInsetsController()
+                .setSystemBarsAppearance(
+                        night == Configuration.UI_MODE_NIGHT_YES ? 0 : light, light);
+    }
+}
