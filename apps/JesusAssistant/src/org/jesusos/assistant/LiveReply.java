@@ -708,7 +708,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
      */
     private boolean lost(JSONObject s, boolean refused) {
         if (!"failed".equals(s.optString("state"))) {
-            lost = 0;
+            if (!state.stopping()) lost = 0;
             return false;
         }
         if (!"other".equals(s.optString("reason"))

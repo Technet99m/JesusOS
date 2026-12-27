@@ -63,8 +63,14 @@ func (w *replyWriter) watch(ctx context.Context, stop <-chan struct{}) {
 		if err == nil || ctx.Err() != nil {
 			return
 		}
-		if err == refused {
-			w.emit(map[string]any{"state": "failed", "reason": "other"})
+		if err == refused || err == unauthorized {
+			reason := "other"
+			if stopping {
+				// The original message may already be running. A refused
+				// interrupt is neither a dropped stream nor an unsent request.
+				reason = "stop_refused"
+			}
+			w.emit(map[string]any{"state": "failed", "reason": reason})
 			return
 		}
 		if err == renewPeer {
@@ -145,6 +151,7 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 			cmd := map[string]any{"type": "run.interrupt", "commandId": relatedID(run, "interrupt"), "threadId": r.ThreadID, "runId": run, "holdQueue": true}
 			if p.runs[run].Status == "queued" {
 				cmd["type"] = "queued-run.cancel"
+				cmd["commandId"] = relatedID(run, "cancel-queued")
 				delete(cmd, "holdQueue")
 			}
 			if t.fileThread && t.client == nil {
@@ -188,8 +195,11 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 			*stopping = true
 			stop = nil
 		case err := <-interrupt:
+			if err == unauthorized && t.client != nil {
+				return t.expireFiles(t.client.token)
+			}
 			if err != nil && err != runEnded {
-				if err == refused {
+				if err == refused || err == unauthorized {
 					return err
 				}
 				return disconnected
@@ -234,7 +244,11 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 					}
 					// Count consecutive failures, not the number of reconnections
 					// during an otherwise healthy long-running conversation.
-					*attempts = 0
+					// A snapshot proves the subscription works, not that the
+					// pending interrupt reached the remote machine.
+					if !*stopping {
+						*attempts = 0
+					}
 					if t.peer && renew == nil && !sent {
 						renew = time.After(5 * time.Second)
 					}
