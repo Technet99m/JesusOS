@@ -132,6 +132,8 @@ async function agentState(sh: Shell) {
   };
 }
 
+class ImageHostRefused extends Error {}
+
 // Register only for the explicit image lab. Ordinary health checks, the photo
 // picker and phone actions must never select a destination for a picture.
 export async function withImageHost(
@@ -145,6 +147,8 @@ export async function withImageHost(
       ["shell", "content call --uri " + uri + " --user 0 --method " + method],
       8000,
     );
+    if (method === "connect" && result === "Result: Bundle[{data=refused}]")
+      throw new ImageHostRefused("Phone unavailable for image questions");
     if (result !== "Result: Bundle[{data=" + method + "ed}]")
       throw Error("Image host " + method + " failed");
   };
@@ -446,7 +450,10 @@ export async function askScreen(
         }
         failures = 0;
       } catch (e) {
-        if (!(e instanceof AdbFailure) || ++failures > 2) throw e;
+        // A locked guest refuses renewal. Skip delivery, keep the deadline
+        // and try again on the next pass. Scripted sends must still fail.
+        if (e instanceof ImageHostRefused) failures = 0;
+        else if (!(e instanceof AdbFailure) || ++failures > 2) throw e;
       }
       await Bun.sleep(1500);
     }

@@ -546,3 +546,23 @@ test("losing phone access after taking a lab photo prevents the automated send",
   expect(phases).toEqual(["camera_open", "camera_close", "camera_open"]);
   expect(g.calls.join()).toContain("--method disconnect");
 });
+
+test("a locked guest refuses scripted renewal without a fallback delivery", async () => {
+  const g = guest({ integrated: true });
+  let connected = false;
+  const command = async (args: string[]) => {
+    const reply = await g.command(args);
+    if (args.join(" ").endsWith("--method connect")) {
+      if (connected) return "Result: Bundle[{data=refused}]";
+      connected = true;
+    }
+    return reply;
+  };
+  await expect(
+    withImageHost(command, "test", async (renew) => {
+      await renew();
+      throw Error("unexpected send");
+    }),
+  ).rejects.toThrow("Phone unavailable for image questions");
+  expect(g.calls.at(-1)).toContain("--method disconnect");
+});
