@@ -92,8 +92,7 @@ final class ManualRun {
                 return "unavailable";
             // A stable client would make Android kill this process if the assistant died.
             try (ContentProviderClient client =
-                    context.getContentResolver()
-                            .acquireUnstableContentProviderClient(AUTHORITY)) {
+                    context.getContentResolver().acquireUnstableContentProviderClient(AUTHORITY)) {
                 if (client == null) return "unavailable";
                 Bundle reply = client.call(method, id, null);
                 return reply == null ? "failed" : reply.getString("state", "failed");

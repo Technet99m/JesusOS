@@ -93,11 +93,15 @@ development. Anyone who controls the emulator host can access guest data.
    dark theme”, tap **Ask**, and unlock normally. Leave the phone untouched
    while the agent navigates Settings. Stop or take over to interrupt it.
    Only this specific setting is supported. Verify the switch in Display.
-4. After testing, disable Phone Use and Agent mode separately. Turning them
+4. With both toggles enabled, try “Open Clock” from **Phone Use** → **Start**
+   or a local T3 chat. In chat, check which app and request you are approving.
+   Keep T3 in front until the app opens. See [Phone Use](../../apps/PhoneAgent)
+   for screen sharing, task limits and a disposable Contacts check.
+5. After testing, disable Phone Use and Agent mode separately. Turning them
    off does not revoke the provider sign-in or undo an applied change.
 
 The installed controller checks the task grant and the runtime's Unix socket
-credentials and SELinux label. The task UUID is passed as a process argument.
+credentials and SELinux label. The launcher supplies the task UUID over a private pipe.
 Processes sharing the runtime UID and domain are inside the trust boundary.
 The system app has no host decision provider. A disposable lab APK changes
 that for the host-backed Settings test only.

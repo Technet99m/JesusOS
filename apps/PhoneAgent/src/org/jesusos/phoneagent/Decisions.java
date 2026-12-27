@@ -17,12 +17,14 @@ final class Decisions {
     private static Decision pending;
     private static String state = "idle";
 
-    private static final class Decision {
+    static final class Decision {
         final String id = UUID.randomUUID().toString();
         final Consumer<JSONObject> receive;
         long deadline = SystemClock.elapsedRealtime() + 60000;
         final byte[] data;
         final Runnable expire = () -> finish(this, null);
+        private int holds;
+        private Runnable heldFinish;
 
         Decision(JSONObject payload, Consumer<JSONObject> receive) throws JSONException {
             this.receive = receive;
@@ -54,9 +56,42 @@ final class Decisions {
     private static void finish(Decision decision, JSONObject action) {
         synchronized (Decisions.class) {
             if (pending != decision) return;
+            if (decision.holds > 0) {
+                if (decision.heldFinish == null)
+                    decision.heldFinish = () -> finish(decision, action);
+                return;
+            }
             clear("working");
         }
         decision.receive.accept(SystemClock.elapsedRealtime() >= decision.deadline ? null : action);
+    }
+
+    /**
+     * Keeps the current decision of this task from running while a cancellation is on its way to
+     * the main thread. Ending the task drops the decision and wakes next(). Returns null if there
+     * is nothing to hold.
+     */
+    static synchronized Decision hold(Object id) {
+        if (pending == null || taskId == null || !taskId.equals(id)) return null;
+        pending.holds++;
+        return pending;
+    }
+
+    /**
+     * Call once per hold, after the cancellation was posted, so that this runs behind it. If the
+     * task did not end, for example because the ID was not cancellable, the decision runs now.
+     */
+    static void release(Decision decision) {
+        main.post(
+                () -> {
+                    Runnable finish;
+                    synchronized (Decisions.class) {
+                        if (--decision.holds > 0) return;
+                        finish = decision.heldFinish;
+                        decision.heldFinish = null;
+                    }
+                    if (finish != null) finish.run();
+                });
     }
 
     // Keep the grant through the terminal result, replacing it only on a fresh start.

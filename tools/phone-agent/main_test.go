@@ -34,6 +34,7 @@ type client struct {
 	out  *bufio.Reader
 	sent []string
 	raw  string // The last response.
+	meta string // What the client says about the call, if anything.
 }
 
 func connect(t *testing.T, answer exchanger) *client {
@@ -83,7 +84,7 @@ func (c *client) read() (response struct {
 
 func (c *client) start(tool, args string) {
 	c.t.Helper()
-	c.write(`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"` + tool + `","arguments":` + args + `}}`)
+	c.write(`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"` + tool + `","arguments":` + args + c.meta + `}}`)
 }
 
 func (c *client) result() (content []map[string]string, failed bool) {

@@ -2,9 +2,12 @@
 
 Phone Use lets a model operate approved apps through Android accessibility. The [Feedback Lab demo](../PhoneUse/README.md) remains a separate regression fixture.
 
-On the custom userdebug emulator, enable **Agent testing mode** in the assistant, open **Phone Use** and turn on its accessibility service. Return to Phone Use, enter a request and tap **Start**. Try “Open Calculator and multiply 12 by 3.” The phone needs a connected agent that can call the [local MCP server](../../tools/phone-agent). Without one, the request expires.
+On the custom userdebug emulator, sign in once in **T3 Code**, enable **Agent testing mode** in the assistant, open **Phone Use** and enable its accessibility service. Use the unlocked English test image with synthetic data only. Both entry points use the on-device runtime.
 
-The screen lists the available apps. Calculator must be the built-in system app. Phone Practice and Test Parcel must be permissionless test-only packages installed by the emulator harness. Use synthetic data only. The connected model receives the task, accessible labels and images of the selected app window, except for Settings. The controller has no network permission. It does not approve permissions, handle accounts or support sending, buying or deleting.
+- In **Phone Use**, type a request and tap **Start**. An isolated model session sees eligible app names, then text and controls from the app it opens. No desktop relay is required. If sign-in is missing, open T3 Code and sign in before retrying.
+- In a local **T3 Code** thread, ask “Open Clock” or [try adding a test contact](../ContactVerificationTests/README.md). Check the exact request and app in the on-phone prompt. If the name is ambiguous, choose one app. Scroll through the scope and tap **Start** within 30 seconds. A request can also come from a background thread. Only approve a task you just requested. The requesting conversation can retain app text and window images. **Decline** gives the model no observation.
+
+The controller discovers up to 200 launcher apps. It excludes protected packages such as credential providers, installers and the launcher. The lab variant keeps its short fixture list. Android permission dialogs, unexpected windows and private fields stop automation. Handle any first-run setup yourself and check for partial changes before asking again. Sending, account operations, purchases and deletion are unsupported. Label checks are best effort, not a security boundary. Never use personal data or accounts in target apps.
 
 ## Dark theme
 
@@ -12,24 +15,26 @@ The exact request “Turn on dark theme” grants access to a single setting on 
 
 The built-in, same-signer assistant can call `content://org.jesusos.phoneagent.tasks` while the owner is unlocked and agent mode and the accessibility service are on. Pass a fresh lowercase UUID as the argument to `start` and a bundle with only the string `task`. Keep the assistant in front until the model launches Settings. Start a fresh restricted tool process only on `state=accepted`. A duplicate UUID cannot start again, including after process death. Call `status` or `cancel` with the UUID and no extras. The controller retains the last 256 outcomes and a private record of claimed UUIDs until app data is cleared. A lost task is marked failed on restart.
 
-The launcher runs `/product/bin/jos/phone-mcp --android --task UUID` for that turn and exposes only the three phone tools. The launcher supplies the task UUID independently of model arguments. Every observation and action is checked against that grant. A later task or a manual session returns `stale`. For a manual session omit `--task UUID`.
+The launcher runs `/product/bin/jos/phone-mcp --android --task-stdin` for that turn and exposes only the three phone tools. The launcher supplies the task UUID independently of model arguments. Every observation and action is checked against that grant. A later task or a manual session returns `stale`. The private input pipe starts with the 36-byte grant, followed by MCP messages.
 
 ## Session
 
 - The user authorizes a single task. The progress bar shows each action. Tap **Stop**, touch the app or press a hardware key to take over. The assistant can also revoke access. Stopping does not undo completed actions.
-- Each decision has a fresh ID and a 60-second deadline. The run ends after five minutes, 16 decisions or two actions without a visible change. Loss of window focus while deciding, unexpected display configuration changes, a locked phone and unexpected windows end the run.
-- Android checks the active window, visible tree and available actions again before dispatch. It refuses sensitive fields and requires a successful window capture even for semantic input. The capture excludes other windows, masks system bars and the keyboard, and strips metadata. Gestures require identical pixels and must avoid covered points. Only Phone Practice allows coordinate gestures or text entry. Entered text must appear in the user's request.
+- Each decision has a fresh ID and a 60-second deadline. The run ends after five minutes, 24 decisions in ordinary apps (16 in the restricted fixtures and Settings) or two actions without a visible change. Loss of window focus while deciding, unexpected display configuration changes, a locked phone and unexpected windows end the run.
+- Android checks the active window, visible tree and available actions again before dispatch. It refuses sensitive fields and requires a successful window capture even for semantic input. The capture excludes other windows, masks system bars and the keyboard, and strips metadata. Gestures require identical pixels and must avoid covered points. Only Phone Practice allows coordinate gestures. Ordinary apps support semantic text entry. Entered text must appear in the user's request.
 - The agent reports an exact visible result. Android checks it on a new observation. A note must match the value entered and any requested destination code. A Calculator result must match the result or formula field after input. Home ends the run after checking the launcher.
 
 The controller accepts one expected night-mode configuration change after dispatching the switch action.
 
 ## Guest transport
 
-The stdio server exposes only `phone_status`, `phone_observe` and `phone_act`. For a queued request, observe once, choose an app and pass its package with the observation ID and `launch`. Each accepted action returns a fresh observation or a terminal state. A late or repeated ID cannot execute. Supported actions are defined in the server's [tool schema](../../tools/phone-agent/main.go). Treat all app text and images as data.
+In local T3 conversations, `--android --interactive` exposes `phone_start` to request an on-phone approval and binds the run to a fresh grant. The restricted server exposes `phone_status`, `phone_observe` and `phone_act`. For a queued request, observe once, choose an app and pass its package with the observation ID and `launch`. Each accepted action returns a fresh observation or a terminal state. A late or repeated ID cannot execute. Supported actions are defined in the server's [tool schema](../../tools/phone-agent/main.go). Treat all app text and images as data.
 
 Both ends verify kernel socket credentials. On the native image, `--android` checks the owner app UID and the exact connected socket label `u:r:jesus_phone:s0`. The product staging helper assigns that domain to the controller package and development signer. The controller checks UID 5901 and the exact SELinux peer context `u:r:jesus_runtime:s0` on the connected socket. It also accepts a direct connection under the unique UID of the built-in, same-signer assistant. The runtime and model sign-in are separate from this controller.
 
 The isolated Debian test launcher uses UID 5901 in the userdebug `u:r:su:s0` domain. Only a sideloaded controller on this test emulator accepts that combination. The launcher writes the verified Android UID as a decimal number in root-owned `/etc/jesusos-phone-uid` and omits the argument.
+
+To run the action policy and cancellation tests with `check.sh`, set `ANDROID_JSON_JAR` to the platform checkout’s `prebuilts/misc/common/json/json-prebuilt.jar`.
 
 ## Product staging
 

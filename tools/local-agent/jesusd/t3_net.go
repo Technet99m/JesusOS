@@ -39,7 +39,7 @@ func codexArgs() string {
 	// checks every action against its grant. A second, desktop-style prompt
 	// for each tap would require leaving the app under control. This setting
 	// applies only to the built-in phone server, never to shell commands.
-	args += ` -c 'mcp_servers.phone={command="/product/bin/jos/phone-mcp",args=["--android","--interactive"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
+	args += ` -c 'mcp_servers.phone={command="/product/bin/jos/phone-mcp",args=["--android","--interactive"],env_vars=["CODEX_HOME"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
 	for _, name := range proxyNames {
 		args += " -c 'shell_environment_policy.set." + name + "=\"\"'"
 	}

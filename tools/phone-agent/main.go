@@ -200,7 +200,7 @@ func requestFrom(tool string, raw json.RawMessage) (request json.RawMessage, com
 	if tool == "phone_start" {
 		task, ok := taskText(args["task"])
 		if !valid || !ok || len(args) != 1 {
-			return nil, "phone_start takes exactly one field, task: one line of 1 to 500 characters."
+			return nil, "phone_start takes exactly one field, task: one line of 1 to 500 plain characters."
 		}
 		request, _ = encode(object{"op": "start", "task": task})
 		return request, ""
@@ -294,6 +294,7 @@ func resultFrom(raw json.RawMessage) (object, error) {
 
 type call struct {
 	id        string
+	turn      turn
 	cancelled bool
 	cancel    context.CancelFunc
 }
@@ -311,10 +312,13 @@ type server struct {
 	interactive bool
 	grant       string // From the launcher, or in interactive mode from newGrant.
 	open        bool   // This process started the run of grant and has not seen it end.
+	turn        turn   // The chat turn that started the run.
+	unwatch     context.CancelFunc
+	home        string // Codex's home, which shows when a turn ends.
 	workers     sync.WaitGroup
 	closing     sync.Once
 
-	mu      sync.Mutex // Guards out, current and closed. Whoever is current owns grant and open.
+	mu      sync.Mutex // Guards out, current and closed. Whoever is current owns grant, open, turn and unwatch.
 	closed  bool
 	current *call // The phone does one thing at a time, so there is no queue.
 	calls   sync.WaitGroup
@@ -364,14 +368,14 @@ func (s *server) attempt(ctx context.Context, request json.RawMessage) (result o
 }
 
 // call answers a tool call later, so that a cancellation can still be read.
-func (s *server) call(id json.RawMessage, tool string, args json.RawMessage) {
+func (s *server) call(id json.RawMessage, tool string, args, meta json.RawMessage) {
 	request, complaint := requestFrom(tool, args)
 	// Outside interactive mode an exchange always runs to its own end.
 	ctx, cancel := context.Background(), context.CancelFunc(func() {})
 	if s.interactive {
 		ctx, cancel = context.WithTimeout(ctx, s.wait)
 	}
-	mine := &call{id: string(id), cancel: cancel}
+	mine := &call{id: string(id), turn: turnOf(meta), cancel: cancel}
 	if complaint == "" {
 		s.mu.Lock()
 		if s.current != nil || s.closed {
@@ -391,7 +395,7 @@ func (s *server) call(id json.RawMessage, tool string, args json.RawMessage) {
 	go func() {
 		defer s.workers.Done()
 		defer cancel()
-		result := s.perform(ctx, tool, request)
+		result := s.perform(ctx, mine.turn, tool, request)
 		// After a timeout this stays busy until the exchange really ends.
 		s.mu.Lock()
 		if ctx.Err() != nil {
@@ -515,7 +519,7 @@ func (s *server) handle(line []byte) {
 			s.send(id, nil, &rpcError{-32602, "Unknown tool"})
 			return
 		}
-		s.call(id, name, params["arguments"])
+		s.call(id, name, params["arguments"], params["_meta"])
 	default:
 		s.send(id, nil, &rpcError{-32601, "Method not found"})
 	}
@@ -558,8 +562,25 @@ func launchMode(args []string) (rest []string, taskID string, interactive bool) 
 	return args, "", false
 }
 
+// The built-in runtime sends the fixed-length grant down the private MCP
+// pipe before initialize. Never publish an active grant in process arguments.
+func readGrant(r io.Reader) string {
+	var id [36]byte
+	if _, err := io.ReadFull(r, id[:]); err != nil || !uuid.Match(id[:]) {
+		return ""
+	}
+	return string(id[:])
+}
+
 func main() {
 	args, taskID, interactive := launchMode(os.Args[1:])
+	if slices.Equal(args, []string{"--android", "--task-stdin"}) {
+		taskID = readGrant(os.Stdin)
+		if taskID == "" {
+			os.Exit(2)
+		}
+		args = args[:1]
+	}
 	uid, err := controllerUID(args)
 	if err != nil {
 		os.Exit(2)
@@ -568,7 +589,7 @@ func main() {
 		exchange: func(ctx context.Context, request json.RawMessage, grant string) (json.RawMessage, error) {
 			return query(ctx, endpoint, uid, request, grant)
 		},
-		wait: maxWait, out: os.Stdout, interactive: interactive, grant: taskID,
+		wait: maxWait, out: os.Stdout, interactive: interactive, grant: taskID, home: codexHome(),
 	}
 	if interactive {
 		// Clients may signal instead of closing stdin. A lost reader on stdout counts too.

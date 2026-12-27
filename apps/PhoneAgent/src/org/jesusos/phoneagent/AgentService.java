@@ -82,22 +82,19 @@ public final class AgentService extends AccessibilityService {
     static void start(MainActivity owner, String task) {
         if (running() || !connected() || !owner.hasWindowFocus() || !Access.enabled(owner)) return;
         // The test variants bring their own model. The built-in controller asks the assistant.
-        int flags = owner.getApplicationInfo().flags;
-        boolean builtIn =
-                (flags & ApplicationInfo.FLAG_SYSTEM) != 0
-                        && (flags & ApplicationInfo.FLAG_TEST_ONLY) == 0;
-        service.begin(owner, task, builtIn ? UUID.randomUUID().toString() : null, false);
+        String id = Access.builtIn(owner) ? UUID.randomUUID().toString() : null;
+        service.begin(owner, task, id, null);
     }
 
     static void startTheme(String id) {
-        service.begin(null, ThemeScope.ENABLE, id, false);
+        service.begin(null, ThemeScope.ENABLE, id, null);
     }
 
     /**
      * Starts a task the user has just approved on this phone, with the assistant still in front.
      * Call on the main thread with a fresh UUID. Returns whether the task started.
      */
-    static boolean startInteractive(String id, String task) {
+    static boolean startInteractive(String id, String task, String app) {
         if (Looper.myLooper() != Looper.getMainLooper()
                 || running()
                 || !connected()
@@ -107,7 +104,8 @@ public final class AgentService extends AccessibilityService {
                 || task.length() > 2000
                 || !Access.enabled(service)
                 || !service.assistantFocused()) return false;
-        service.begin(null, task, id, true);
+        if (app == null) return false;
+        service.begin(null, task, id, app);
         return running() && id.equals(service.active.requestId);
     }
 
@@ -129,9 +127,9 @@ public final class AgentService extends AccessibilityService {
         }
     }
 
-    private void begin(MainActivity owner, String task, String id, boolean interactive) {
+    private void begin(MainActivity owner, String task, String id, String approvedApp) {
         dismiss();
-        Run run = new Run(owner, task, id, interactive);
+        Run run = new Run(owner, task, id, approvedApp);
         active = run;
         Decisions.begin(id);
         try {
@@ -139,6 +137,7 @@ public final class AgentService extends AccessibilityService {
             if (run.manualId != null) ManualRun.start(this, run.manualId, run.theme);
         } catch (RuntimeException unavailable) {
             active = null;
+            if (run.manualId != null) ManualRun.cancel(run.manualId);
             Decisions.clear("unavailable");
             result = "Could not show Phone Use controls.";
             dismiss();
@@ -216,8 +215,7 @@ public final class AgentService extends AccessibilityService {
     private boolean assistantFocused() {
         for (AccessibilityWindowInfo window : getWindows()) {
             if (!window.isFocused()) continue;
-            if (!window.isActive()
-                    || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION)
+            if (!window.isActive() || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION)
                 return false;
             AccessibilityNodeInfo root = window.getRoot();
             return root != null && Access.ASSISTANT.equals(root.getPackageName());
@@ -240,7 +238,7 @@ public final class AgentService extends AccessibilityService {
         private final long deadline = SystemClock.elapsedRealtime() + 300000;
         private final String task;
         private final Map<String, String> apps;
-        // A manual run is not in the assistant's task log.
+        // Only a task the assistant started through TaskProvider is in its log.
         private final String requestId, manualId;
         private final boolean theme, desired, interactive;
         private final GeneralTask general;
@@ -257,15 +255,22 @@ public final class AgentService extends AccessibilityService {
         private TextView progress;
         private Button stop;
 
-        Run(MainActivity owner, String task, String id, boolean interactive) {
+        Run(MainActivity owner, String task, String id, String approvedApp) {
             requestId = owner == null ? id : null;
             manualId = owner == null ? null : id;
-            this.interactive = interactive;
+            interactive = approvedApp != null;
             general = new GeneralTask(task);
             desired = ThemeScope.ENABLE.equals(task);
             boolean lab = (getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0;
             theme = desired || (lab && ThemeScope.RESTORE.equals(task));
-            apps = theme ? Map.of(ThemeScope.PACKAGE, "Settings") : Access.apps(AgentService.this);
+            Map<String, String> available =
+                    theme ? Map.of(ThemeScope.PACKAGE, "Settings") : Access.apps(AgentService.this);
+            apps =
+                    !interactive
+                            ? available
+                            : available.containsKey(approvedApp)
+                                    ? Map.of(approvedApp, available.get(approvedApp))
+                                    : Map.of();
             this.owner = owner;
             this.task = task;
         }
@@ -374,8 +379,7 @@ public final class AgentService extends AccessibilityService {
             previousImage = null;
             Decisions.clear(state);
             if (manualId != null) ManualRun.cancel(manualId);
-            // Ignores an ID the assistant never logged.
-            if (requestId != null)
+            if (requestId != null && !interactive)
                 TaskProvider.finish(
                         AgentService.this,
                         requestId,
@@ -403,9 +407,23 @@ public final class AgentService extends AccessibilityService {
             read(callback, 0);
         }
 
-        /** Reads after an action. An ordinary app may still be opening or showing a toast. */
+        /**
+         * Reads after an action. An ordinary app may still be opening, saving or showing a toast,
+         * so wait until two reads agree, or take the latest if the screen never rests.
+         */
         private void next() {
-            read(this::ask, ordinary() ? SystemClock.elapsedRealtime() + 6000 : 0);
+            if (ordinary()) settled(null, SystemClock.elapsedRealtime() + 6000);
+            else read(this::ask);
+        }
+
+        private void settled(String revision, long until) {
+            read(
+                    (now, png) -> {
+                        if (now.revision.equals(revision) || SystemClock.elapsedRealtime() >= until)
+                            ask(now, png);
+                        else main.postDelayed(() -> settled(now.revision, until), 500);
+                    },
+                    until);
         }
 
         // Only reading is retried, never an action.
@@ -449,9 +467,7 @@ public final class AgentService extends AccessibilityService {
                 boolean changed =
                         !screen.revision.equals(previousRevision) || !png.equals(previousImage);
                 if ("type".equals(last)
-                        && !(ordinary()
-                                ? screen.entered(typed)
-                                : visible(screen, typed, true))) {
+                        && !(ordinary() ? screen.entered(typed) : visible(screen, typed, true))) {
                     end("unverified", "Could not verify the text.");
                     return;
                 }
@@ -504,9 +520,7 @@ public final class AgentService extends AccessibilityService {
             }
             if (target == null) {
                 String app = decision.optString("app");
-                if (!"launch".equals(action)
-                        || decision.length() != 2
-                        || !apps.containsKey(app)) {
+                if (!"launch".equals(action) || decision.length() != 2 || !apps.containsKey(app)) {
                     invalid();
                     return;
                 }
@@ -541,8 +555,11 @@ public final class AgentService extends AccessibilityService {
             }
             read(
                     (now, png) -> {
+                        // A result is checked on this fresh read, so a running clock may differ.
+                        boolean result = ordinary() && "done".equals(action);
                         if (bound == null
-                                || !now.revision.equals(bound.revision)
+                                || now.windowId != bound.windowId
+                                || (!result && !now.revision.equals(bound.revision))
                                 || (isGesture(action) && !png.equals(previousImage))) {
                             end("stale", "Screen changed. No further actions.");
                             return;

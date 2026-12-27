@@ -30,15 +30,45 @@ public final class TaskTextTest {
 
         for (String label :
                 new String[] {
-                    "Send", "Delete", "Delete Mobile Phone", "Call Mobile (555) 010-1234", "Pay",
-                    "Buy now", "$4.99", "Allow", "Sign in", "Log in with Google", "Share contact",
-                    "Add account", "SUBMIT", "Uninstall", "Discard", "Make video call", "Confirm"
+                    "Send",
+                    "Delete",
+                    "Delete Mobile Phone",
+                    "Call Mobile (555) 010-1234",
+                    "Pay",
+                    "Buy now",
+                    "$4.99",
+                    "Allow",
+                    "Sign in",
+                    "Log in with Google",
+                    "Share contact",
+                    "Add account",
+                    "SUBMIT",
+                    "Uninstall",
+                    "Discard",
+                    "Don’t delete, send",
+                    "Make video call",
+                    "Confirm",
+                    "Forward",
+                    "Merge",
+                    "Yes",
+                    "Click here to send this message to Ana now",
+                    "Join",
+                    "Invite",
+                    "Upload"
                 }) check(TaskText.userOnly(label), label);
         for (String label :
                 new String[] {
-                    "Create new contact", "Save", "More fields", "Jane Doe", "Sort order",
-                    "Call history", "Clear search", "Next", "Add contact photo", "Alarm",
-                    "A long article about how people send letters to each other"
+                    "Create new contact",
+                    "Save",
+                    "More fields",
+                    "Jane Doe",
+                    "Sort order",
+                    "Call history",
+                    "Clear search",
+                    "Don’t allow",
+                    "Next",
+                    "Add contact photo",
+                    "Alarm"
                 }) check(!TaskText.userOnly(label), label);
         check(TaskText.number("(555) 010-1234") && !TaskText.number("7"));
         check(TaskText.privateField("User name") && !TaskText.privateField("Nickname"));
@@ -46,6 +76,15 @@ public final class TaskTextTest {
 
         check(TaskText.savesContact(ADD) && !TaskText.savesContact("Open Contacts"));
         check(TaskText.changes(ADD) && !TaskText.changes("Open Contacts"));
+        check(!TaskText.savesContact("Show the number of my new contact"));
+        var apps = java.util.Map.of("a", "Contacts", "b", "Clock");
+        check("a".equals(TaskText.namedApp("Add a new contact", apps)));
+        check("b".equals(TaskText.namedApp("Open CLOCK", apps)));
+        check(TaskText.namedApp("Open clockwork", apps) == null);
+        check(TaskText.namedApp("Check Clock and Contacts", apps) == null);
+        check(
+                TaskText.namedApp("Open Clock", java.util.Map.of("a", "Clock", "b", "Clock"))
+                        == null);
         System.out.println("Task text checks passed");
     }
 

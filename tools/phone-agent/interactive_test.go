@@ -80,11 +80,16 @@ func newPhone() *phone {
 
 // chat connects an interactive server and returns a function that closes it.
 func chat(t *testing.T, p *phone) (*client, func()) {
-	c := &client{t: t}
+	home, _ := codexTurn(t)
+	return chatIn(t, p, home)
+}
+
+func chatIn(t *testing.T, p *phone, home string) (*client, func()) {
+	c := &client{t: t, meta: metaOf(turnID)}
 	input, in := io.Pipe()
 	output, out := io.Pipe()
 	c.in, c.out = in, bufio.NewReader(output)
-	s := &server{wait: maxWait, out: out, interactive: true, exchange: p.exchange}
+	s := &server{wait: maxWait, out: out, interactive: true, exchange: p.exchange, home: home}
 	go func() {
 		s.serve(input)
 		out.Close()
@@ -174,7 +179,7 @@ func TestNothingIsSentUnboundBeforeStart(t *testing.T) {
 	}
 	for _, args := range []string{
 		`null`, `{}`, `[]`, `"PRIVATE"`, `{"task":""}`, `{"task":" "}`, `{"task":5}`, `{"task":null}`,
-		`{"task":"PRIVATE","taskId":"` + firstID + `"}`, `{"task":"PRIVATE\nPRIVATE"}`, `{"task":"PRIVATE\u202e"}`,
+		`{"task":"PRIVATE","taskId":"` + firstID + `"}`, `{"task":"PRIVATE\nPRIVATE"}`, `{"task":"PRIVATE\u202e"}`, `{"task":"PRIVATE\u200d"}`,
 		`{"task":"` + strings.Repeat("x", 501) + `"}`, `{"task":"` + strings.Repeat("😀", 251) + `"}`,
 	} {
 		c.start("phone_start", args)
@@ -190,6 +195,9 @@ func TestNothingIsSentUnboundBeforeStart(t *testing.T) {
 		if _, ok := taskText(task); !ok {
 			t.Errorf("refused %.20s", task)
 		}
+	}
+	if task, ok := taskText("  Call\u00a0 Ana   now\n"); !ok || task != "Call Ana now" {
+		t.Errorf("not normalized: %q", task)
 	}
 }
 
@@ -228,8 +236,39 @@ func TestRefusedStarts(t *testing.T) {
 		}
 
 		p := newPhone()
-		p.replies["observe"] = []string{""}
+		p.replies["start"] = []string{"invalid"}
 		c, hangUp := chat(t, p)
+		c.start("phone_start", startArgs)
+		if _, failed := c.result(); !failed || !strings.Contains(c.raw, "Nothing was started") {
+			t.Error(c.raw)
+		}
+		hangUp()
+		if p.sent() != "start" {
+			t.Error(p.sent())
+		}
+
+		// Just after the approval the first observation may not be ready.
+		p = newPhone()
+		p.replies["observe"] = []string{"working", "working", launching}
+		c, _ = chat(t, p)
+		c.start("phone_start", startArgs)
+		if content, failed := c.result(); failed || content[0]["text"] != launching {
+			t.Error(c.raw)
+		}
+		p = newPhone()
+		p.replies["observe"] = []string{"working"}
+		c, hangUp = chat(t, p)
+		began := time.Now()
+		c.start("phone_start", startArgs)
+		c.state("unavailable")
+		hangUp()
+		if time.Since(began) != 2*pollEvery+firstWait || strings.Count(p.sent(), "cancel") != 1 {
+			t.Errorf("%s after %s", p.sent(), time.Since(began))
+		}
+
+		p = newPhone()
+		p.replies["observe"] = []string{""}
+		c, hangUp = chat(t, p)
 		c.start("phone_start", startArgs)
 		c.state("unavailable")
 		hangUp()
@@ -461,5 +500,17 @@ func TestQueryStopsWithItsContext(t *testing.T) {
 	began := time.Now()
 	if _, err := query(ctx, addr, uint32(os.Getuid()), json.RawMessage(`{"op":"approval"}`), firstID); err == nil || time.Since(began) > 5*time.Second {
 		t.Errorf("%v after %s", err, time.Since(began))
+	}
+}
+
+func TestPrivateGrant(t *testing.T) {
+	stream := strings.NewReader(firstID + "{}")
+	if got := readGrant(stream); got != firstID || stream.Len() != 2 {
+		t.Fatal("grant framing")
+	}
+	for _, bad := range []string{"", firstID[:35], strings.Repeat("!", 36)} {
+		if readGrant(strings.NewReader(bad)) != "" {
+			t.Error("accepted invalid grant")
+		}
 	}
 }

@@ -105,8 +105,7 @@ final class GeneralTask {
         // A container always comes before its parts.
         for (int i = id; nodes != null && i < nodes.length(); i++) {
             JSONObject node = nodes.optJSONObject(i);
-            if (i != id
-                    && (!parts.contains(node.optInt("in", -1)) || has(node, "actions", "tap")))
+            if (i != id && (!parts.contains(node.optInt("in", -1)) || has(node, "actions", "tap")))
                 continue;
             parts.add(i);
             for (String key : new String[] {"text", "label", "hint"}) {

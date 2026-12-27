@@ -90,7 +90,7 @@ public final class MainActivity extends Activity {
         scope.setText(
                 Access.builtIn(this)
                         ? "Phone Use can open your apps, enter text and change data on this phone."
-                                + " Text and images from the apps it opens go to the connected"
+                                + " Text and controls from the app it opens go to the connected"
                                 + " model.\n\nPassword fields and protected screens stop the task."
                                 + " In Settings, it can only turn on dark theme. Each task ends"
                                 + " after five minutes or a set number of steps. Press Stop or"

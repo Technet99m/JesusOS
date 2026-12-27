@@ -8,7 +8,8 @@
     <string name="consent_title">Let the agent use this phone?</string>
     <string name="consent_request_label">The agent\'s exact request</string>
     <string name="consent_scope_label">What it can use and see</string>
-    <string name="consent_scope">Apps: %1$s.\n\nThe connected model receives this request, the controls and text in the app it opens, and images of that app\'s window. Use test data only.\n\nThis covers one task of up to five minutes. Touch the screen or press Stop to take over.</string>
+    <string name="consent_choose">Choose one app below</string>
+    <string name="consent_scope">%1$s.\n\nThe connected model receives this request, the controls and text in the app it opens, and images of that app\'s window. Results may stay in the requesting T3 conversation, even if another chat is visible. Use test data only.\n\nThis covers one task of up to five minutes. Touch the screen or press Stop to take over.</string>
     <string name="consent_scope_theme">Settings, only to turn on dark theme.\n\nThe connected model receives this request and a limited set of Settings controls, without images.\n\nThis covers one task of up to five minutes. Touch the screen or press Stop to take over.</string>
     <string name="consent_more">Scroll to the end to turn on Start.</string>
     <string name="consent_decline">Decline</string>

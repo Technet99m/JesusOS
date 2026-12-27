@@ -3,6 +3,7 @@ package org.jesusos.phoneagent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,7 +18,7 @@ final class TaskText {
     // Steps that reach other people, spend money, give access or lose data stay with the user.
     private static final Pattern USER_ONLY =
             Pattern.compile(
-                    "\\b(send|resend|reply|share|post|publish|submit|dial|answer|donate"
+                    "\\b(send|resend|reply|share|forward|upload|invite|join|follow|archive|merge|ok|yes|post|publish|submit|dial|answer|donate"
                             + "|call(?! (log|history|settings))"
                             + "|delete|remove|discard|erase|uninstall|trash|reset|wipe|unlink"
                             + "|pay|buy|purchase|subscribe|checkout|check out|transfer"
@@ -31,17 +32,19 @@ final class TaskText {
                             + "|empty|format (sd|card|storage|drive))\\b"
                             + "|[$€£¥₹]\\s?[0-9]",
                     FLAGS);
+    private static final Pattern REFUSAL =
+            Pattern.compile(
+                    "(don[’']t|do not|never) (allow|accept|agree|sign in|share|send)", FLAGS);
     // Part of signing in. Fields already covers passwords, codes and card numbers.
-    private static final Pattern PRIVATE_FIELD =
-            Pattern.compile("\\buser ?(name|id)\\b", FLAGS);
+    private static final Pattern PRIVATE_FIELD = Pattern.compile("\\buser ?(name|id)\\b", FLAGS);
     private static final Pattern SAVE = Pattern.compile("(save|done|create|update)", FLAGS);
     private static final Pattern CHANGE =
             Pattern.compile(
-                    "\\b(create|add|save|store|new|make|set|change|edit|update|rename|write|type"
+                    "\\b(create|add|save|store|make|set|change|edit|update|rename|write|type"
                             + "|enter|record|note|put|turn|start a|play|search|calculate)\\b",
                     FLAGS);
     private static final Pattern KEEP =
-            Pattern.compile("\\b(create|add|save|store|new|make)\\b", FLAGS);
+            Pattern.compile("\\b(create|add|save|store|make)\\b", FLAGS);
     private static final Pattern CONTACT =
             Pattern.compile("\\b(contacts?|phone number|address book)\\b", FLAGS);
 
@@ -76,11 +79,29 @@ final class TaskText {
         return found;
     }
 
-    /** A long text is app content, unless it starts like a command. */
+    /** Suggest a single app by whole label. Ambiguous requests require an explicit choice. */
+    static String namedApp(String task, Map<String, String> apps) {
+        String found = null;
+        for (Map.Entry<String, String> entry : apps.entrySet()) {
+            String label = entry.getValue();
+            String term =
+                    label.length() > 3 && label.endsWith("s")
+                            ? Pattern.quote(label.substring(0, label.length() - 1)) + "s?"
+                            : Pattern.quote(label);
+            if (!Pattern.compile("(?<![\\p{L}\\p{N}])" + term + "(?![\\p{L}\\p{N}])", FLAGS)
+                    .matcher(task)
+                    .find()) continue;
+            if (found != null) return null;
+            found = entry.getKey();
+        }
+        return found;
+    }
+
+    /** Search the full control label, including long confirmation buttons. */
     static boolean userOnly(String label) {
         String plain = label.trim().replaceAll("[\\s\\u00a0_]+", " ");
-        Matcher match = USER_ONLY.matcher(plain);
-        return plain.split(" ").length <= 6 ? match.find() : match.lookingAt();
+        if (REFUSAL.matcher(plain).matches()) return false;
+        return USER_ONLY.matcher(plain).find();
     }
 
     /** A bare number outside a field usually starts a call. */
@@ -129,7 +150,8 @@ final class TaskText {
             int end = at + value.length();
             if ((at == 0 || !joined(text.codePointBefore(at), value.codePointAt(0)))
                     && (end == text.length()
-                            || !joined(value.codePointBefore(value.length()), text.codePointAt(end))))
+                            || !joined(
+                                    value.codePointBefore(value.length()), text.codePointAt(end))))
                 return true;
         }
         return false;

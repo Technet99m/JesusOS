@@ -14,9 +14,12 @@ import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -56,6 +59,7 @@ final class InteractiveConsent {
         final long shown = SystemClock.elapsedRealtime();
         long polled = shown;
         View view;
+        String app;
 
         Prompt(String id, String task, AgentService service) {
             this.id = id;
@@ -155,7 +159,7 @@ final class InteractiveConsent {
         AgentService service = AgentService.instance();
         if (service == null) return "unavailable";
         if (!assistantInFront(service)) return "stale";
-        String apps = String.join(", ", Access.apps(context).values());
+        Map<String, String> apps = Access.apps(context);
         if (apps.isEmpty() && !ThemeScope.ENABLE.equals(task)) return "unavailable";
         // Shares TaskProvider's record of claimed IDs. One ID can ask once, even after a restart.
         SharedPreferences claimed = context.getSharedPreferences("tasks", Context.MODE_PRIVATE);
@@ -202,17 +206,39 @@ final class InteractiveConsent {
         if (prompt != null) finish(prompt, "stale");
     }
 
-    private static void show(Prompt p, String apps) {
+    private static void show(Prompt p, Map<String, String> apps) {
         View view = LayoutInflater.from(p.service).inflate(R.layout.interactive_consent, null);
         p.view = view;
         // The window covers the assistant, so a missed tap cannot reach the page behind it.
         view.setOnTouchListener((v, event) -> true);
         ((TextView) view.findViewById(R.id.consent_request)).setText(p.task);
-        ((TextView) view.findViewById(R.id.consent_scope))
-                .setText(
-                        ThemeScope.ENABLE.equals(p.task)
-                                ? p.service.getString(R.string.consent_scope_theme)
-                                : p.service.getString(R.string.consent_scope, apps));
+        TextView scope = view.findViewById(R.id.consent_scope);
+        RadioGroup choices = view.findViewById(R.id.consent_apps);
+        if (ThemeScope.ENABLE.equals(p.task)) {
+            p.app = ThemeScope.PACKAGE;
+            scope.setText(R.string.consent_scope_theme);
+        } else {
+            p.app = TaskText.namedApp(p.task, apps);
+            if (p.app != null) {
+                scope.setText(
+                        p.service.getString(
+                                R.string.consent_scope, apps.get(p.app) + " (" + p.app + ")"));
+            } else {
+                scope.setText(
+                        p.service.getString(
+                                R.string.consent_scope,
+                                p.service.getString(R.string.consent_choose)));
+                choices.setVisibility(View.VISIBLE);
+                for (Map.Entry<String, String> app : apps.entrySet()) {
+                    RadioButton option = new RadioButton(p.service);
+                    option.setId(View.generateViewId());
+                    option.setText(app.getValue() + " (" + app.getKey() + ")");
+                    option.setTag(app.getKey());
+                    option.setFilterTouchesWhenObscured(true);
+                    choices.addView(option);
+                }
+            }
+        }
         View start = view.findViewById(R.id.consent_start);
         View scroll = view.findViewById(R.id.consent_scroll);
         View more = view.findViewById(R.id.consent_more);
@@ -222,9 +248,18 @@ final class InteractiveConsent {
                     if (prompt != p || start.isEnabled()) return;
                     boolean unread = !scroll.isLaidOut() || scroll.canScrollVertically(1);
                     more.setVisibility(unread ? View.VISIBLE : View.GONE);
-                    if (!unread && SystemClock.elapsedRealtime() - p.shown >= GUARD_MS)
+                    if (p.app != null
+                            && !unread
+                            && SystemClock.elapsedRealtime() - p.shown >= GUARD_MS)
                         start.setEnabled(true);
                 };
+        choices.setOnCheckedChangeListener(
+                (group, selected) -> {
+                    View option = group.findViewById(selected);
+                    p.app = option == null ? null : (String) option.getTag();
+                    start.setEnabled(false);
+                    enable.run();
+                });
         start.setEnabled(false);
         start.setOnClickListener(v -> accept(p));
         view.findViewById(R.id.consent_decline).setOnClickListener(v -> finish(p, "declined"));
@@ -263,7 +298,7 @@ final class InteractiveConsent {
         }
         finish(p, "unavailable");
         try {
-            if (AgentService.startInteractive(p.id, p.task)) lastState = "queued";
+            if (AgentService.startInteractive(p.id, p.task, p.app)) lastState = "queued";
             else if (AgentService.running()) lastState = "busy";
         } catch (RuntimeException failed) {
             Log.e("PhoneUse", "Could not start the approved task");
