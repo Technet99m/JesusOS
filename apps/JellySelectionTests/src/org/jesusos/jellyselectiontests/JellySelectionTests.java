@@ -14,6 +14,7 @@ import android.graphics.Rect;
 import android.graphics.Region;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.LocaleList;
 import android.os.SystemClock;
 import android.os.UserManager;
 import android.view.InputDevice;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import org.jesusos.assistant.fixture.linked.JellyHandoff;
 
 /**
  * Selects two comments on a page the host opened in Jelly and offers each to the assistant from the
@@ -144,6 +146,19 @@ public final class JellySelectionTests extends Instrumentation {
         selectThread(BLANK_THREAD, DRAFT_THREAD);
         awaitSaved();
         passed.add(stage);
+
+        // Only the known synthetic pair from this run can enter the in-memory fixture.
+        stage = "simulated_link";
+        guard();
+        require(APP.equals(activePackage()));
+        AccessibilityNodeInfo context = appNode("quoted_context");
+        AccessibilityNodeInfo draft = appNode("draft");
+        require(shows(context, QUOTED + FIRST) && readOnly(context));
+        require(shows(draft, instruction()) && draft.isEditable());
+        require(context.getWindowId() == draft.getWindowId());
+        JellyHandoff.verify(text(context).toString(), text(draft).toString(), marker);
+        awaitSaved();
+        passed.add(stage);
     }
 
     private void setUp() throws Exception {
@@ -162,7 +177,7 @@ public final class JellySelectionTests extends Instrumentation {
         users = self.getSystemService(UserManager.class);
         lock = self.getSystemService(KeyguardManager.class);
         guard();
-        var locales = self.getResources().getConfiguration().getLocales();
+        LocaleList locales = self.getResources().getConfiguration().getLocales();
         require("en".equals(locales.get(0).getLanguage()));
         ui = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
         AccessibilityServiceInfo service = ui.getServiceInfo();

@@ -11,7 +11,7 @@ From the manifest checkout, run
 
 ```sh
 out=$(mktemp -d ../jelly-selection.XXXXXXXX)
-apps/Assistant/build.sh "$out" apps/JellySelectionTests
+apps/JellySelectionTests/build.sh "$out"
 bun tools/emulator/smoke.ts --kind lineage --provision --boots 1 \
   --checksums "$run/images.sha256" --jelly-selection "$out" --out "$out/evidence"
 ```
@@ -43,10 +43,23 @@ The thread menu must list only Threads 1 and 2. Thread 1 must be blank with no
 quote. The driver then returns to Thread 2 and checks the pair again. It
 never chooses **Retry**.
 
+The test APK then checks the restored fields against the exact synthetic
+comment and instruction for this run. It passes only this pair to the
+[linked client](../Assistant/LINKED.md) in the test process. An in-memory
+host accepts the launch and drops its reply. The client reloads the request
+from a snapshot, looks up the same request ID and follows up in the recovered
+thread. The test checks the destination, message contents and counts, then
+checks that the panel still shows the same offline draft.
+
+The build script runs the handoff tests on the JVM and stages the linked client
+with the driver. The driver has no network permission. This checks compatibility
+between the saved draft and the linked client using a simulated host. The system app still saves the draft locally and
+does not dispatch linked requests.
+
 | Host event             | Arguments                                       | Ordered checks                                                                                                                                      |
 | ---------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Jelly selection`      | `-e marker ThreadCheck<12 hex> -e phase select` | `page,first_menu,first_preview,first_discard,second_menu,second_preview,second_discard,returned,draft_menu,draft_preview,draft_confirm,instruction` |
-| `Jelly draft restored` | `-e marker <same> -e phase reopen`              | `restored,isolated`                                                                                                                                 |
+| `Jelly draft restored` | `-e marker <same> -e phase reopen`              | `restored,isolated,simulated_link`                                                                                                                  |
 
 Instrumentation must return code `-1` and `result=PASS`. A failure reports
 `setup` or one of that phase's checks, with a source line. The guest checks a

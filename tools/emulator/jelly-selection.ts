@@ -4,7 +4,7 @@ const driver = "org.jesusos.jellyselectiontests";
 const cases = {
   select:
     "page,first_menu,first_preview,first_discard,second_menu,second_preview,second_discard,returned,draft_menu,draft_preview,draft_confirm,instruction",
-  reopen: "restored,isolated",
+  reopen: "restored,isolated,simulated_link",
 };
 
 function checkMarker(marker: string) {

@@ -4,7 +4,7 @@ import { jellyPage, testJellySelection } from "./jelly-selection";
 const marker = "ThreadCheck01ab2345cdef";
 const steps =
   "page,first_menu,first_preview,first_discard,second_menu,second_preview,second_discard,returned,draft_menu,draft_preview,draft_confirm,instruction";
-const restored = "restored,isolated";
+const restored = "restored,isolated,simulated_link";
 const driverPath =
   "package:/data/app/~~abc-12_3==/org.jesusos.jellyselectiontests-def_456==/base.apk";
 const pass = [
@@ -132,7 +132,10 @@ test("reopen with the installed user 0 driver after reboot", async () => {
     ],
   ]);
   expect(events).toEqual([
-    ["Jelly draft restored", { passed: ["restored", "isolated"] }],
+    [
+      "Jelly draft restored",
+      { passed: ["restored", "isolated", "simulated_link"] },
+    ],
   ]);
 });
 
@@ -201,7 +204,8 @@ test("reject evidence from the wrong phase and incomplete reboot checks", async 
     ["reopen", pass],
     ["reopen", fail],
     ["reopen", reopen.replace(",isolated", "")],
-    ["reopen", reopen.replace(restored, "isolated,restored")],
+    ["reopen", reopen.replace(",simulated_link", "")],
+    ["reopen", reopen.replace(restored, "isolated,restored,simulated_link")],
     ["reopen", "INSTRUMENTATION_RESULT: result=PASS\n" + reopen],
   ] as const) {
     const { run, events } = fixture(output);
