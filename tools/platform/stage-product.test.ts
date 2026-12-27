@@ -278,3 +278,22 @@ test("rejects handset manifests, missing hooks, fixture modules and unsafe evide
   expect(run("apply").exitCode).not.toBe(0);
   expect(existsSync(staged)).toBe(false);
 });
+
+test("ARM64 requires an explicit matching OnePlus manifest and only selects its userdebug build", () => {
+  const target = "lineage_instantnoodlep";
+  file(join(cwd, "device/oneplus/instantnoodlep", target + ".mk"));
+  const stage = (arch: string) =>
+    run("apply", evidence, ["env", "JESUSOS_ARCH=" + arch]);
+  expect(stage("arm64").exitCode).not.toBe(0);
+  file(
+    join(cwd, ".repo/manifest.xml"),
+    '<manifest><include name="instantnoodlep.xml"/></manifest>',
+  );
+  expect(stage("arm").exitCode).not.toBe(0);
+  expect(stage("x86_64").exitCode).not.toBe(0);
+  expect(stage("arm64").exitCode).toBe(0);
+  const mk = readFileSync(join(staged, "product.mk"), "utf8");
+  expect(mk).toContain("ifeq ($(TARGET_PRODUCT),lineage_instantnoodlep)");
+  expect(mk).toContain("ifeq ($(TARGET_BUILD_VARIANT),userdebug)");
+  expect(mk).not.toContain("lineage_sdk_phone_x86_64");
+});
