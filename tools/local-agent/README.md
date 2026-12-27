@@ -20,15 +20,21 @@ Linked environments and sending general chat messages from the thread list remai
 
 Use an owner-only, persistent x86_64 test AVD and a test account. Keep the
 emulator window private. Disable screen sharing, recording, snapshots and
-automation during sign-in. A mirror may be blank because Android protects
-the sign-in window. The userdebug image and its shared runtime UID are for
+automation during sign-in. On this userdebug emulator, the instructions
+are visible in a mirror. The code is hidden until you explicitly tap
+**Show code on mirrors (test emulator)**. Do this only on a private display.
+The userdebug image and its shared runtime UID are for
 development. Anyone who controls the emulator host can access guest data.
 
 1. Unlock Android at least once. Open **T3 Code**, then **Model provider** →
-   **Sign in to OpenAI** → **Start sign-in**. Leave that screen open. On another
+   **Sign in to OpenAI** → **Start sign-in**. On another
    trusted device, open the exact official address shown and enter the code
    there. Never put it in a message, a command or a test report. Wait for
-   confirmation on the phone. A new sign-in can replace a revoked session.
+   confirmation on the phone. Home and reopening T3 Code keep the attempt
+   alive while the app process runs. Returning hides the code from mirrors
+   again. Back, Close, Cancel, a locked device or process death stop the
+   attempt. Use **Try again** to request a new code after a failure. A new
+   sign-in can replace a revoked session.
 2. For a camera question leave **Agent mode** off. Open the regular unlocked
    Camera, tap **Ask**, review the image, type the question and tap **Send**.
    **New photo** takes another frame for a follow-up. The app never saves

@@ -133,6 +133,18 @@ public final class T3Activity extends Activity {
         if (session.composing) compose();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // singleTask clears the sign-in screen on launcher re-entry. onResume follows both
+        // onCreate and onNewIntent, so only one replacement is needed.
+        if (ProviderLoginActivity.pending()) {
+            startActivity(
+                    new Intent(this, ProviderLoginActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        }
+    }
+
     private void providerButton(View parent) {
         parent.findViewById(R.id.t3_provider_sign_in)
                 .setOnClickListener(
@@ -142,6 +154,7 @@ public final class T3Activity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        if (ProviderLoginActivity.pending()) return;
         // Picks up threads made elsewhere. Leaves an open thread and running work alone.
         if (!session.busy() && session.open == null && !session.composing) {
             session.start(Op.LIST, null, null);

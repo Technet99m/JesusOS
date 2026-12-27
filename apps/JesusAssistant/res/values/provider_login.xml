@@ -16,9 +16,15 @@
 
     <!-- Steps -->
     <string name="provider_login_step_open">1. In a browser on another device, type this address:</string>
-    <string name="provider_login_step_code">2. Sign in to your OpenAI account, then enter this code:</string>
+    <string name="provider_login_step_code">2. Sign in to your OpenAI account only there, then enter this code:</string>
     <string name="provider_login_step_wait">3. Approve the sign-in there, then check this screen. It updates by itself.</string>
-    <string name="provider_login_warning">Don’t share this code. Anyone who approves it connects their account to this phone. Locking the phone or closing this screen cancels the sign-in.</string>
+    <string name="provider_login_warning">Don’t share this code. Anyone who approves it connects their account to this phone. It works for about 15 minutes. You can switch apps and come back. Locking the phone, going back or closing this screen cancels the sign-in.</string>
+
+    <!-- Mirrors. Test emulator only. -->
+    <string name="provider_login_mirror_hidden">Is the code box black? You’re watching this emulator through a mirror, and codes are hidden there. You can show it on this test emulator.</string>
+    <string name="provider_login_mirror_shown">Anyone who can see a mirror, recording or screenshot of this emulator can now read the code.</string>
+    <string name="provider_login_reveal">Show code on mirrors (test emulator)</string>
+    <string name="provider_login_hide">Hide code from mirrors</string>
 
     <!-- Status -->
     <string name="provider_login_idle">Sign-in hasn’t started.</string>
@@ -29,6 +35,7 @@
     <!-- Ended without a confirmed sign-in -->
     <string name="provider_login_cancelled">Sign-in cancelled. If you already approved it, this phone may be signed in. Trying again requests a new code.</string>
     <string name="provider_login_locked">Sign-in stopped because the phone was locked or its display turned off. Try again for a new code.</string>
+    <string name="provider_login_interrupted">Sign-in stopped because Android closed T3 Code in the background. If you already approved it, this phone may be signed in. Try again for a new code.</string>
     <string name="provider_login_timeout">Sign-in took too long, so it was stopped. Try again for a new code.</string>
     <string name="provider_login_refused">Sign-in wasn’t completed. The code may have expired or been declined. Try again for a new code.</string>
     <string name="provider_login_missing">Couldn’t connect to T3 Code on this phone, so sign-in didn’t start. It may still be starting. Wait a moment, then try again.</string>
