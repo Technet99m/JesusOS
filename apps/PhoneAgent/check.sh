@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Check the compiled SDK-only product and optional test variant. No guest access.
+set -euo pipefail
+umask 077
+here=$(cd "$(dirname "$0")" && pwd -P)
+tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/35.0.0"
+for apk in "${1:?PhoneAgent.apk required}" "${2:-}"; do
+    if [[ -z $apk ]]; then continue; fi
+    "$tools/apksigner" verify "$apk"
+    manifest=$("$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml)
+    grep -Fq 'org.jesusos.phoneagent' <<<"$manifest"
+    grep -Fq 'org.jesusos.phoneagent.tasks' <<<"$manifest"
+    grep -Fq 'android.permission.BIND_ACCESSIBILITY_SERVICE' <<<"$manifest"
+    if grep -q 'uses-permission' <<<"$manifest"; then
+        echo 'Phone Use must not request network or privileged permissions' >&2
+        exit 1
+    fi
+    if [[ $apk == "$1" ]]; then
+        jar tf "$apk" | grep -Fx 'lib/x86_64/libjesus_phone_peer.so' >/dev/null
+        if grep -Eq 'DecisionProvider|android.permission.DUMP|testOnly' <<<"$manifest"; then
+            echo 'Lab bridge found in product' >&2
+            exit 1
+        fi
+    else
+        grep -Fq 'DecisionProvider' <<<"$manifest"
+        grep -Fq 'android.permission.DUMP' <<<"$manifest"
+        grep -Fq 'testOnly' <<<"$manifest"
+    fi
+done
+work=$(mktemp -d "$(dirname "$1")/peer-check.XXXXXXXX")
+jdk=${JAVA_HOME:-$(dirname "$(dirname "$(realpath "$(command -v javac)")")")}
+cc -Wall -Wextra -Werror -I"$jdk/include" -I"$jdk/include/linux" \
+    "$here/tests/peer_test.c" -o "$work/peer-test"
+"$work/peer-test"
+javac --release 11 -Xlint:all -Werror -d "$work" \
+    "$here/src/org/jesusos/phoneagent/TaskLog.java" "$here/tests/TaskLogTest.java"
+java -cp "$work" org.jesusos.phoneagent.TaskLogTest
+echo 'Phone Use package and socket checks passed'

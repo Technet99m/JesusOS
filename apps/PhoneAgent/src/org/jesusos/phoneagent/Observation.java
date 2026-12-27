@@ -1,0 +1,708 @@
+package org.jesusos.phoneagent;
+
+import android.accessibilityservice.AccessibilityService;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.Region;
+import android.hardware.HardwareBuffer;
+import android.hardware.display.DisplayManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.text.InputType;
+import android.util.Base64;
+import android.view.Display;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
+import android.view.accessibility.AccessibilityNodeInfo.RangeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * One bounded snapshot of the only app window in front.
+ *
+ * <p>The service needs canRetrieveWindowContent, canTakeScreenshot, flagRetrieveInteractiveWindows,
+ * flagReportViewIds and flagIncludeNotImportantViews. {@link #read} and {@link #prepare} block on
+ * other processes, so call them off the main thread.
+ *
+ * <p>{@link #screen} for the model. Empty fields are omitted, and all text is untrusted app data:
+ *
+ * <pre>
+ * {"package", "title", "rotation": 0-3, "size": [width, height], "keyboard": bool,
+ *  "truncated": bool,
+ *  "nodes": [{"id", "in": ID of the nearest listed container, "role", "text", "label", "hint",
+ *    "error", "value", "state": [checked|unchecked|selected|focused|disabled|editable],
+ *    "actions": [tap|longPress|type|scrollDown|scrollUp],
+ *    "box": [left, top, right, bottom], 0..1000 across {@link #bounds}, like the screenshot}]}
+ * </pre>
+ */
+final class Observation {
+    private static final int MAX_VISITED = 2_000;
+    private static final int MAX_DEPTH = 100;
+    private static final int MAX_NODES = 200;
+    private static final int MAX_FIELD = 300;
+    private static final int MAX_TEXT = 20_000;
+    private static final int MAX_INPUT = 2_000;
+    private static final int MAX_IMAGE_SIDE = 1024;
+    private static final long READ_MS = 3_000;
+    private static final long CAPTURE_MS = 10_000;
+    private static final long RETRY_MS = 400; // Android allows one per window every 333 ms.
+    private static final int PREFETCH =
+            AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST
+                    | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE;
+    private static final String[] ACTIONS = {"tap", "longPress", "type", "scrollDown", "scrollUp"};
+    private static final Pattern CREDENTIAL =
+            Pattern.compile(
+                    "passw|passcode|passphrase|\\b(pass|pin|otp|2fa|cvv|cvc)\\b"
+                            + "|one time code|(verification|security|recovery|login|sms) code"
+                            + "|(card|account|social security) (number|no)\\b|\\bssn\\b"
+                            + "|(seed|recovery) phrase|(api|secret|private|recovery) key");
+
+    final int windowId;
+
+    /** SHA-256 of the window, its rotation and every visible node, including text cut below. */
+    final String revision;
+
+    final JSONObject screen;
+
+    /** The whole app window in screen pixels, also where system bars or the keyboard cover it. */
+    final Rect bounds;
+
+    final int rotation;
+
+    private final AccessibilityService service;
+    private final String packageName;
+
+    /** System bars and the keyboard. Nodes below them are left out. */
+    private final Region bars = new Region();
+
+    /** This service's own overlay. It moves independently, so it is not part of the revision. */
+    private final Region overlay = new Region();
+
+    // Listed nodes by ID, and what each looked like.
+    private final List<AccessibilityNodeInfo> nodes = new ArrayList<>();
+    private final List<String> prints = new ArrayList<>();
+
+    private final MessageDigest digest;
+    private final JSONArray list = new JSONArray();
+    private final long deadline = SystemClock.elapsedRealtime() + READ_MS;
+    private int visited;
+    private int textLeft = MAX_TEXT;
+    private boolean truncated;
+
+    /**
+     * Reads the window in front.
+     *
+     * @throws IllegalStateException if it isn't safe to use. The message has no text from the app.
+     */
+    static Observation read(AccessibilityService service, String expectedPackage) {
+        try {
+            return new Observation(service, expectedPackage);
+        } catch (JSONException | NoSuchAlgorithmException | RuntimeException e) {
+            if (e.getClass() == IllegalStateException.class) throw (IllegalStateException) e;
+            throw new IllegalStateException("Could not read the screen");
+        }
+    }
+
+    private Observation(AccessibilityService service, String expectedPackage)
+            throws JSONException, NoSuchAlgorithmException {
+        require(
+                expectedPackage != null
+                        && !expectedPackage.isEmpty()
+                        && !expectedPackage.equals(service.getPackageName()),
+                "Not an allowed app");
+        this.service = service;
+        packageName = expectedPackage;
+        digest = MessageDigest.getInstance("SHA-256");
+        service.clearCache(); // Otherwise a missed event could return an old screen.
+
+        List<AccessibilityWindowInfo> windows = service.getWindows();
+        AccessibilityWindowInfo target = null;
+        for (AccessibilityWindowInfo window : windows) {
+            if (!window.isFocused()) continue;
+            require(target == null, "More than one window has focus");
+            target = window;
+        }
+        require(
+                target != null
+                        && target.isActive()
+                        && target.getType() == AccessibilityWindowInfo.TYPE_APPLICATION
+                        && target.getDisplayId() == Display.DEFAULT_DISPLAY
+                        && !target.isInPictureInPictureMode(),
+                "No single app window is in front");
+        AccessibilityNodeInfo root = target.getRoot(PREFETCH);
+        require(root != null, "The app window has no readable content");
+        require(expectedPackage.contentEquals(text(root.getPackageName())), "Another app is open");
+
+        windowId = target.getId();
+        // The window's own region is where it takes touches: for a dialog, the whole screen.
+        bounds = position(root);
+        Display display =
+                service.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
+        rotation = display.getRotation();
+        Rect full =
+                service.getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
+        // Leaves room for a letterboxed cutout. Dialogs, popups and split screen are smaller.
+        require(
+                !bounds.isEmpty()
+                        && full.contains(bounds)
+                        && bounds.width() >= full.width() * 0.9
+                        && bounds.height() >= full.height() * 0.9,
+                "A dialog or partial window is open");
+
+        boolean keyboard = false;
+        for (AccessibilityWindowInfo window : windows) {
+            if (window.getId() != windowId) keyboard |= classify(window, full);
+        }
+
+        add(expectedPackage, text(target.getTitle()), bounds.flattenToString());
+        add(windowId + " " + rotation + " " + full.flattenToString() + " " + keyboard);
+        visit(root, -1, 0, new Rect(bounds));
+        require(nodes.size() > 0, "The app window has no readable content");
+
+        screen =
+                new JSONObject()
+                        .put("package", expectedPackage)
+                        .put("rotation", rotation)
+                        .put("size", new JSONArray().put(bounds.width()).put(bounds.height()))
+                        .put("keyboard", keyboard);
+        if (!ThemeScope.PACKAGE.equals(packageName)) put(screen, "title", text(target.getTitle()));
+        screen.put("truncated", truncated).put("nodes", list);
+        StringBuilder hex = new StringBuilder();
+        for (byte b : digest.digest()) hex.append(String.format(Locale.ROOT, "%02x", b));
+        revision = hex.toString();
+    }
+
+    /** Accepts another window or throws. Returns whether it is the keyboard. */
+    private boolean classify(AccessibilityWindowInfo window, Rect full) {
+        Region region = new Region();
+        window.getRegionInScreen(region);
+        Rect area = region.getBounds();
+        if (!Rect.intersects(area, bounds)) return false;
+        AccessibilityNodeInfo root = window.getRoot();
+        String owner = root == null ? "" : text(root.getPackageName());
+        switch (window.getType()) {
+            case AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY:
+                require(owner.equals(service.getPackageName()), "Another overlay is open");
+                overlay.op(region, Region.Op.UNION);
+                return false;
+            case AccessibilityWindowInfo.TYPE_INPUT_METHOD:
+                String selected =
+                        Settings.Secure.getString(
+                                service.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+                require(
+                        !owner.isEmpty() && text(selected).startsWith(owner + "/"),
+                        "An unexpected keyboard is open");
+                bars.op(region, Region.Op.UNION);
+                return true;
+            case AccessibilityWindowInfo.TYPE_SYSTEM:
+                // Status and navigation bars only. A heads-up notification also starts at the top
+                // edge but is narrower. With gestures, the navigation bar is just its buttons.
+                boolean wide = area.left <= full.left && area.right >= full.right;
+                boolean tall = area.top <= full.top && area.bottom >= full.bottom;
+                boolean top = wide && area.bottom <= full.top + full.height() * 0.15;
+                boolean bottom = area.top >= full.bottom - full.height() * 0.15;
+                boolean side =
+                        tall
+                                && area.width() <= full.width() * 0.15
+                                && (area.left <= full.left || area.right >= full.right);
+                require(
+                        owner.equals("com.android.systemui") && (top || bottom || side),
+                        "A system window covers the app");
+                bars.op(region, Region.Op.UNION);
+                return false;
+            default:
+                throw new IllegalStateException("Another window covers the app");
+        }
+    }
+
+    private void visit(AccessibilityNodeInfo node, int container, int depth, Rect clip)
+            throws JSONException {
+        require(++visited <= MAX_VISITED && depth <= MAX_DEPTH, "The screen is too complex");
+        require(SystemClock.elapsedRealtime() < deadline, "Reading the screen took too long");
+        CharSequence owner = node.getPackageName();
+        require(
+                owner == null || packageName.contentEquals(owner),
+                "The window has content from another app");
+        // Also applies to fields scrolled out of view.
+        require(!isSensitive(node), "The screen has a password or other private field");
+
+        Rect box = position(node);
+        boolean shows = node.isVisibleToUser() && box.intersect(clip);
+        if (shows) {
+            Region left = new Region(box);
+            left.op(bars, Region.Op.DIFFERENCE);
+            shows = !left.isEmpty();
+            box = left.getBounds();
+        }
+        if (shows) {
+            String print = print(node);
+            add(print, box.flattenToString());
+            container = emit(node, print, container, box);
+            if (node.isScrollable()) clip = new Rect(box);
+        }
+        int count = node.getChildCount();
+        for (int i = 0; i < count; i++) {
+            AccessibilityNodeInfo child = node.getChild(i, PREFETCH);
+            // A missing child could be a private field, so don't guess.
+            require(child != null, "The screen is changing");
+            visit(child, container, depth + 1, clip);
+        }
+        add("end"); // Two different trees can't produce the same sequence.
+    }
+
+    /** Lists a node if it is useful to the model. Returns the container for its children. */
+    private int emit(AccessibilityNodeInfo node, String print, int container, Rect box)
+            throws JSONException {
+        String text = node.isShowingHintText() ? "" : text(node.getText());
+        String label = text(node.getContentDescription());
+        String hint = text(node.getHintText());
+        String error = text(node.getError());
+        String value = value(node);
+        JSONArray actions = new JSONArray();
+        for (String action : ACTIONS) {
+            if (actionId(node, action) != 0) actions.put(action);
+        }
+        if (ThemeScope.PACKAGE.equals(packageName)) {
+            JSONObject view = ThemeScope.describe(node, actions);
+            if (view == null) return container;
+            require(nodes.size() < MAX_NODES, "Settings list too long");
+            int index = nodes.size();
+            list.put(view.put("id", index));
+            nodes.add(node);
+            prints.add(print);
+            return index;
+        }
+        JSONArray state = new JSONArray();
+        if (node.isCheckable()) state.put(node.isChecked() ? "checked" : "unchecked");
+        if (node.isSelected()) state.put("selected");
+        if (node.isFocused()) state.put("focused");
+        if (!node.isEnabled()) state.put("disabled");
+        if (node.isEditable()) state.put("editable");
+        if ((text + label + hint + error + value).isEmpty()
+                && actions.length() == 0
+                && !node.isCheckable()
+                && !node.isEditable()) {
+            return container;
+        }
+        if (nodes.size() >= MAX_NODES) {
+            truncated = true;
+            return container;
+        }
+        int id = nodes.size();
+        JSONObject json = new JSONObject().put("id", id);
+        if (container >= 0) json.put("in", container);
+        json.put("role", role(node));
+        put(json, "text", text);
+        if (!label.equals(text)) put(json, "label", label);
+        put(json, "hint", hint);
+        put(json, "error", error);
+        put(json, "value", value);
+        if (state.length() > 0) json.put("state", state);
+        if (actions.length() > 0) json.put("actions", actions);
+        json.put(
+                "box",
+                new JSONArray()
+                        .put((box.left - bounds.left) * 1000 / bounds.width())
+                        .put((box.top - bounds.top) * 1000 / bounds.height())
+                        .put(ceil((box.right - bounds.left) * 1000, bounds.width()))
+                        .put(ceil((box.bottom - bounds.top) * 1000, bounds.height())));
+        list.put(json);
+        nodes.add(node);
+        prints.add(print);
+        return id;
+    }
+
+    // The final synchronous call is posted to the main queue only after
+    // expensive traversal and refresh. A queued Stop wins over a pending input.
+    BooleanSupplier prepare(String action, int node, String text) {
+        try {
+            Observation now = new Observation(service, packageName);
+            if (!now.revision.equals(revision) || node < 0 || node >= now.nodes.size()) {
+                return null;
+            }
+            if (ThemeScope.PACKAGE.equals(packageName)
+                    && !control(node).toString().equals(now.control(node).toString())) return null;
+            AccessibilityNodeInfo target = now.nodes.get(node);
+            // The rest of the window was read after this node.
+            if (!target.refresh()
+                    || !target.isVisibleToUser()
+                    || isSensitive(target)
+                    || !print(target).equals(now.prints.get(node))) {
+                return null;
+            }
+            int id = actionId(target, action);
+            if (id == 0) return null;
+            if (!action.equals("type")) return () -> target.performAction(id);
+            int max = target.getMaxTextLength();
+            if (text == null
+                    || text.length() > (max > 0 ? Math.min(max, MAX_INPUT) : MAX_INPUT)
+                    || !text.equals(clean(text))
+                    || (text.indexOf('\n') >= 0 && !target.isMultiLine())) {
+                return null;
+            }
+            Bundle arguments = new Bundle();
+            arguments.putCharSequence(
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+            return () -> target.performAction(id, arguments);
+        } catch (JSONException | NoSuchAlgorithmException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    JSONObject control(int id) {
+        return list.optJSONObject(id);
+    }
+
+    boolean themeVisible(boolean desired) {
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject item = control(i);
+            if ("switch".equals(item.optString("role"))
+                    && (desired ? "checked" : "unchecked")
+                            .equals(item.optJSONArray("state").optString(0))) return true;
+        }
+        return false;
+    }
+
+    boolean focused() {
+        for (AccessibilityWindowInfo window : service.getWindows()) {
+            if (window.isFocused()) return window.getId() == windowId && window.isActive();
+        }
+        return false;
+    }
+
+    boolean shows(String field, String value) {
+        if (value.isEmpty()) return false;
+        for (AccessibilityNodeInfo node : nodes) {
+            if ((packageName + ":id/" + field).equals(node.getViewIdResourceName())
+                    && !node.isShowingHintText()
+                    && value.contentEquals(text(node.getText()))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether a touch at this screen position would miss the app: outside its window, or on a
+     * system bar, the keyboard or this service's overlay.
+     */
+    boolean covered(int x, int y) {
+        return !bounds.contains(x, y) || bars.contains(x, y) || overlay.contains(x, y);
+    }
+
+    /**
+     * Takes a screenshot of this window only. System bars and the keyboard are painted gray because
+     * the window's own pixels below them can't be touched.
+     *
+     * @param callback called once on the main thread with a base64 PNG, or null if the window is
+     *     protected, no longer has this {@link #revision} or can't be captured
+     */
+    void capture(AccessibilityService service, Consumer<String> callback) {
+        Handler main = new Handler(Looper.getMainLooper());
+        AtomicBoolean done = new AtomicBoolean();
+        Consumer<String> once =
+                png -> {
+                    if (done.compareAndSet(false, true)) callback.accept(png);
+                };
+        // Android sends no result if the app never answers.
+        main.postDelayed(() -> once.accept(null), CAPTURE_MS);
+        main.post(() -> capture(service, main, png -> main.post(() -> once.accept(png)), true));
+    }
+
+    private void capture(
+            AccessibilityService service, Handler main, Consumer<String> result, boolean retry) {
+        try {
+            service.takeScreenshotOfWindow(
+                    windowId,
+                    command -> new Thread(command, "observation-capture").start(),
+                    new AccessibilityService.TakeScreenshotCallback() {
+                        @Override
+                        public void onSuccess(AccessibilityService.ScreenshotResult screenshot) {
+                            String png = null;
+                            try {
+                                png = encode(screenshot);
+                                // The image must match the nodes the model gets.
+                                if (png != null
+                                        && !read(service, packageName).revision.equals(revision)) {
+                                    png = null;
+                                }
+                            } catch (RuntimeException | OutOfMemoryError e) {
+                                png = null;
+                            }
+                            result.accept(png);
+                        }
+
+                        @Override
+                        public void onFailure(int error) {
+                            if (retry
+                                    && error
+                                            == AccessibilityService
+                                                    .ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+                                main.postDelayed(
+                                        () -> capture(service, main, result, false), RETRY_MS);
+                            } else {
+                                result.accept(null);
+                            }
+                        }
+                    });
+        } catch (RuntimeException e) {
+            result.accept(null);
+        }
+    }
+
+    private String encode(AccessibilityService.ScreenshotResult screenshot) {
+        Bitmap image;
+        try (HardwareBuffer buffer = screenshot.getHardwareBuffer()) {
+            if ((buffer.getUsage() & HardwareBuffer.USAGE_PROTECTED_CONTENT) != 0) return null;
+            Bitmap hardware = Bitmap.wrapHardwareBuffer(buffer, screenshot.getColorSpace());
+            if (hardware == null) return null;
+            image = hardware.copy(Bitmap.Config.ARGB_8888, false);
+            hardware.recycle();
+        }
+        if (image == null) return null;
+        int width = image.getWidth();
+        int height = image.getHeight();
+        // A different shape means the pixels don't line up with the node positions.
+        if (Math.abs((double) width * bounds.height() / bounds.width() - height) > 2) return null;
+        double scale = Math.min(1, (double) MAX_IMAGE_SIDE / Math.max(width, height));
+        width = Math.max(1, (int) Math.round(width * scale));
+        height = Math.max(1, (int) Math.round(height * scale));
+        // Halving first keeps small text readable. A single large step skips pixels.
+        while (image.getWidth() >= width * 2 && image.getHeight() >= height * 2) {
+            image =
+                    Bitmap.createScaledBitmap(
+                            image, image.getWidth() / 2, image.getHeight() / 2, true);
+        }
+        // This bitmap is sRGB, so the PNG needs no color profile.
+        Bitmap flat = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(flat);
+        canvas.drawColor(Color.BLACK);
+        canvas.drawBitmap(
+                image, null, new Rect(0, 0, width, height), new Paint(Paint.FILTER_BITMAP_FLAG));
+        // Android blacks out protected layers inside an unprotected window.
+        int[] pixels = new int[width * height];
+        flat.getPixels(pixels, 0, width, 0, 0, width, height);
+        int first = pixels[0];
+        if (Arrays.stream(pixels).allMatch(pixel -> pixel == first)) return null;
+
+        canvas.scale((float) width / bounds.width(), (float) height / bounds.height());
+        canvas.translate(-bounds.left, -bounds.top);
+        Paint gray = new Paint();
+        gray.setColor(Color.GRAY);
+        canvas.drawPath(bars.getBoundaryPath(), gray);
+        flat.setHasAlpha(false);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        if (!flat.compress(Bitmap.CompressFormat.PNG, 100, out)) return null;
+        return Base64.encodeToString(withoutMetadata(out.toByteArray()), Base64.NO_WRAP);
+    }
+
+    /** Keeps the signature and the chunks needed to decode the pixels. */
+    private static byte[] withoutMetadata(byte[] png) {
+        ByteBuffer in = ByteBuffer.wrap(png);
+        ByteArrayOutputStream out = new ByteArrayOutputStream(png.length);
+        out.write(png, 0, 8);
+        for (int at = 8; at < png.length; ) {
+            // Length, type, data, and checksum. A lowercase first letter means optional.
+            int size = Math.addExact(in.getInt(at), 12);
+            if (size < 12 || size > png.length - at) {
+                throw new IllegalArgumentException("Malformed PNG");
+            }
+            if ((in.getInt(at + 4) & 0x20000000) == 0) out.write(png, at, size);
+            at += size;
+        }
+        return out.toByteArray();
+    }
+
+    /** Returns the accessibility action for one of {@link #ACTIONS}, or 0 if not available. */
+    private static int actionId(AccessibilityNodeInfo node, String action) {
+        if (!node.isEnabled()) return 0;
+        switch (action) {
+            case "tap":
+                return available(node, AccessibilityAction.ACTION_CLICK);
+            case "longPress":
+                return available(node, AccessibilityAction.ACTION_LONG_CLICK);
+            case "type":
+                return node.isEditable() ? available(node, AccessibilityAction.ACTION_SET_TEXT) : 0;
+            case "scrollDown":
+                return scroll(
+                        node,
+                        AccessibilityAction.ACTION_SCROLL_DOWN,
+                        AccessibilityAction.ACTION_SCROLL_FORWARD);
+            case "scrollUp":
+                return scroll(
+                        node,
+                        AccessibilityAction.ACTION_SCROLL_UP,
+                        AccessibilityAction.ACTION_SCROLL_BACKWARD);
+            default:
+                return 0;
+        }
+    }
+
+    private static int scroll(
+            AccessibilityNodeInfo node, AccessibilityAction exact, AccessibilityAction generic) {
+        int id = available(node, exact);
+        if (id != 0) return id;
+        // The generic actions also move sliders and turn pages sideways.
+        String role = role(node);
+        if (node.getRangeInfo() != null
+                || role.contains("pager")
+                || role.contains("horizontal")
+                || available(node, AccessibilityAction.ACTION_SCROLL_LEFT) != 0
+                || available(node, AccessibilityAction.ACTION_SCROLL_RIGHT) != 0) {
+            return 0;
+        }
+        return available(node, generic);
+    }
+
+    private static int available(AccessibilityNodeInfo node, AccessibilityAction action) {
+        return node.getActionList().contains(action) ? action.getId() : 0;
+    }
+
+    private static boolean isSensitive(AccessibilityNodeInfo node) {
+        if (node.isPassword() || node.isAccessibilityDataSensitive()) return true;
+        if (!node.isEditable()) return false;
+        int type = node.getInputType();
+        int variation = type & InputType.TYPE_MASK_VARIATION;
+        switch (type & InputType.TYPE_MASK_CLASS) {
+            case InputType.TYPE_CLASS_TEXT:
+                if (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
+                        || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                        || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) {
+                    return true;
+                }
+                break;
+            case InputType.TYPE_CLASS_NUMBER:
+                if (variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) return true;
+                break;
+            default:
+                break;
+        }
+        AccessibilityNodeInfo label = node.getLabeledBy();
+        String id = text(node.getViewIdResourceName());
+        String names =
+                String.join(
+                        " . ",
+                        id.substring(id.indexOf('/') + 1),
+                        text(node.getHintText()),
+                        text(node.getContentDescription()),
+                        label == null ? "" : text(label.getText()));
+        // Splits names such as loginPin and card_number into words.
+        String words =
+                names.replaceAll("([a-z])([A-Z])", "$1 $2")
+                        .replaceAll("[_\\s-]+", " ")
+                        .toLowerCase(Locale.ROOT);
+        return CREDENTIAL.matcher(words).find();
+    }
+
+    /** Everything about one node that must not change before acting on it. */
+    private static String print(AccessibilityNodeInfo node) {
+        StringBuilder actions = new StringBuilder();
+        for (String action : ACTIONS) actions.append(actionId(node, action)).append(' ');
+        return new JSONArray(
+                        Arrays.asList(
+                                text(node.getClassName()),
+                                text(node.getViewIdResourceName()),
+                                text(node.getText()),
+                                text(node.getContentDescription()),
+                                text(node.getHintText()),
+                                text(node.getError()),
+                                value(node),
+                                position(node).flattenToString(),
+                                actions.toString(),
+                                node.isShowingHintText(),
+                                node.isCheckable(),
+                                node.isChecked(),
+                                node.isSelected(),
+                                node.isFocused(),
+                                node.isEnabled(),
+                                node.isEditable()))
+                .toString();
+    }
+
+    private static Rect position(AccessibilityNodeInfo node) {
+        Rect result = new Rect();
+        node.getBoundsInScreen(result);
+        return result;
+    }
+
+    private static String value(AccessibilityNodeInfo node) {
+        String state = text(node.getStateDescription());
+        RangeInfo range = node.getRangeInfo();
+        if (!state.isEmpty() || range == null) return state;
+        return range.getCurrent() + " of " + range.getMin() + " to " + range.getMax();
+    }
+
+    private static String role(AccessibilityNodeInfo node) {
+        String name = text(node.getClassName());
+        name = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        return name.matches("[a-z0-9_$]{1,40}") ? name : "view";
+    }
+
+    private static String text(CharSequence value) {
+        return value == null ? "" : value.toString();
+    }
+
+    private static int ceil(int value, int divisor) {
+        return (value + divisor - 1) / divisor;
+    }
+
+    private static void require(boolean ok, String reason) {
+        if (!ok) throw new IllegalStateException(reason);
+    }
+
+    private void add(String... values) {
+        for (String value : values) {
+            byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+            digest.update(ByteBuffer.allocate(4).putInt(bytes.length).array());
+            digest.update(bytes);
+        }
+    }
+
+    private void put(JSONObject json, String key, String value) throws JSONException {
+        String clean = clean(value).trim();
+        int end = Math.min(clean.length(), Math.min(MAX_FIELD, textLeft));
+        if (end < clean.length()) {
+            truncated = true;
+            if (end > 0 && Character.isHighSurrogate(clean.charAt(end - 1))) end--;
+        }
+        if (end == 0) return;
+        textLeft -= end;
+        json.put(key, clean.substring(0, end));
+    }
+
+    /** Drops control characters, invisible direction marks and broken surrogate pairs. */
+    private static String clean(String value) {
+        StringBuilder out = new StringBuilder(value.length());
+        value.codePoints()
+                .filter(
+                        c ->
+                                c == '\n'
+                                        || c == '\t'
+                                        || c == 0x200d // Joins emoji and some scripts.
+                                        || !(Character.isISOControl(c)
+                                                || Character.getType(c) == Character.FORMAT
+                                                || Character.getType(c) == Character.SURROGATE))
+                .forEach(out::appendCodePoint);
+        return out.toString();
+    }
+}
