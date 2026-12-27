@@ -156,12 +156,14 @@ if [[ -n ${JESUSOS_LOCAL:-} ]]; then
     done
   )
   python3 -IB "$manifest/tools/local-agent/product.py" "$JESUSOS_LOCAL" "$stage/runtime" "$run"
-  layout=packages/apps/Launcher3/res/xml/default_workspace_5x5.xml
-  input=$manifest/ui/home/overlay/$layout
-  [[ -f $input && $(realpath -e "$input") == "$input" && $(stat -c %h "$input") == 1 ]] ||
-    fail "Expected the phone launcher layout"
-  mkdir -p -- "$(dirname "$stage/overlay-home/$layout")"
-  install -m 600 "$input" "$stage/overlay-home/$layout"
+  for grid in 4x5 5x5; do
+    layout=packages/apps/Launcher3/res/xml/default_workspace_${grid}.xml
+    input=$manifest/ui/home/overlay/$layout
+    [[ -f $input && $(realpath -e "$input") == "$input" && $(stat -c %h "$input") == 1 ]] ||
+      fail "Expected the phone launcher layout"
+    mkdir -p -- "$(dirname "$stage/overlay-home/$layout")"
+    install -m 600 "$input" "$stage/overlay-home/$layout"
+  done
   install -m 600 "$manifest/tools/platform/jesusd.rc" "$stage/runtime/jesusd.rc"
   mkdir -m 700 "$stage/runtime-policy"
   for input in "$manifest/tools/platform/runtime-policy/"*; do
