@@ -75,9 +75,9 @@ Otherwise it returns only {state} and nothing was done:
 - declined: the user said no.
 - timeout: nobody answered.
 - busy: the phone is already running or approving another task.
-- disabled: Phone Use is off or the phone is locked. Ask the user to unlock it and check Phone Use.
-- stale: T3 was not in front on the phone, or the request is no longer valid. T3 must stay open on the phone until an app is launched.
-- unavailable: the phone could not be reached.
+- disabled: Phone Use is off or the phone is locked. Ask the user to unlock it and check Phone access in Settings → Agents.
+- stale: Agents was not in front on the phone, or the request expired. Keep Agents open on the phone until an app launches.
+- unavailable: the phone could not be reached. If this is the first request, suggest checking Settings → Agents → Phone access and the Phone Use service in Android Accessibility settings. Never try to enable these yourself.
 Tell the user which it was. Do not ask again unless they want you to. One task runs at a time; start another only after the last has ended. ` + report + " " + untrusted + " " + rules,
 		"inputSchema": schema(object{
 			"task": text(maxTask, "What the user asked for, as one self-contained line that they will see and approve. Name the app if known. Include word for word any text to be entered, such as a name or number, because only text from the task can be typed. Do not add anything the user did not ask for."),

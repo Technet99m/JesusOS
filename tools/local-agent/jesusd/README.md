@@ -43,6 +43,10 @@ jesusd never repeats a request, and drops one whose client left before it starte
 a `new` that ends in any other error or without an answer, `list` before trying again.
 
 The same clients can open [T3's own web UI](web.md) in a WebView.
+For the sign-in screen, `{"operation":"account","threadId":"","title":""}` returns
+`{"signedIn":true}` or `{"signedIn":false}` based on the presence of a private
+account file. This does not open the file, contact a server or authorize a turn.
+An error leaves the account state unknown.
 
 ## Provider and phone requests
 
