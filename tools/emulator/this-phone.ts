@@ -1,5 +1,4 @@
 import { requireRuntime } from "./runtime-identity";
-import { randomInt } from "node:crypto";
 import { join } from "node:path";
 import { checkLineageShell } from "./identity";
 import type { RecordStep } from "./live-t3";
@@ -26,7 +25,6 @@ export async function thisPhone(
   restartKit?: string,
 ) {
   const sh = (line: string, ms = 10000) => command(["shell", line], ms);
-  const title = "Parcel" + randomInt(10000000, 100000000);
   async function check(id: string) {
     await checkLineageShell(command, id);
     const role = await sh(
@@ -56,8 +54,6 @@ export async function thisPhone(
       await sh(
         "am instrument -w -r --user 0 -e phase " +
           name +
-          " -e title " +
-          title +
           " " +
           driver +
           "/.T3Tests",
@@ -76,7 +72,7 @@ export async function thisPhone(
         .join("\n")
         .match(/^INSTRUMENTATION_RESULT: failed=([a-z_]{1,32})$/m)?.[1];
       throw Error(
-        "Local thread UI failed at " +
+        "Web client UI failed at " +
           name +
           " (" +
           (issue ?? "unknown") +
@@ -161,33 +157,33 @@ export async function thisPhone(
       throw Error("Missing first boot defaults");
     await sh("am start -W --user 0 -a android.settings.SETTINGS", 20000);
     await sh("input keyevent --duration 1000 KEYCODE_POWER");
-    await phase("t3_create");
+    await phase("t3_ready");
     await requireRuntime(sh, record);
     await diagnostics();
     await sh("am force-stop --user 0 " + app);
     await sh("am start -W --user 0 " + launch, 20000);
-    await phase("t3_verify");
-    record("Local thread after restart", {});
+    await phase("t3_ready");
+    record("Web client after restart", {});
     await sh("am start -W --user 0 -a android.settings.SETTINGS", 20000);
     await sh("input keyboard keycombination KEYCODE_META_LEFT KEYCODE_SPACE");
-    await phase("t3_verify");
-    record("Local thread via Meta+Space", {});
+    await phase("t3_ready");
+    record("Web client via Meta+Space", {});
     const next = await reboot();
     if (Object.values(await check(next)).includes(false))
       throw Error("Lost defaults after reboot");
     await diagnostics();
     await sh("input keyevent --duration 1000 KEYCODE_POWER");
-    await phase("t3_verify");
+    await phase("t3_ready");
     await requireRuntime(sh, record);
-    record("Local thread after reboot", {});
+    record("Web client after reboot", {});
     if (restartKit) {
       const { restartRuntime } = await import("./runtime-restart");
       await restartRuntime(restartKit, next, command, record);
       await checkLineageShell(command, next);
       await sh("am start -W --user 0 " + launch, 20000);
-      await phase("t3_verify");
+      await phase("t3_ready");
       await requireRuntime(sh, record);
-      record("Local thread after service restart", {});
+      record("Web client after service restart", {});
     }
     if (homeError) throw homeError;
   } finally {
