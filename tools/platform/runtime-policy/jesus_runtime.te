@@ -26,6 +26,8 @@ allow jesus_runtime self:process execmem;
 # Credential-encrypted state, workspaces and Unix sockets under them.
 allow jesus_runtime jesus_runtime_data_file:dir create_dir_perms;
 allow jesus_runtime jesus_runtime_data_file:{ file lnk_file sock_file } create_file_perms;
+# T3 atomically publishes private state with link(2) inside this one data type.
+allow jesus_runtime jesus_runtime_data_file:file link;
 
 allow jesus_runtime proc_meminfo:file r_file_perms;
 

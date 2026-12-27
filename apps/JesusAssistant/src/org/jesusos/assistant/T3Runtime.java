@@ -34,7 +34,7 @@ final class T3Runtime {
                 new JSONObject().put("operation", op).put("threadId", thread).put("title", title);
         byte[] line = (request.toString() + "\n").getBytes(StandardCharsets.UTF_8);
         if (line.length > 16384) throw new IllegalArgumentException();
-        long end = SystemClock.elapsedRealtime() + 16000;
+        long end = SystemClock.elapsedRealtime() + 105000;
         do {
             try (LocalSocket socket = new LocalSocket()) {
                 try {
@@ -45,7 +45,9 @@ final class T3Runtime {
                     continue;
                 }
                 if (socket.getPeerCredentials().getUid() != OWNER) throw new SecurityException();
-                socket.setSoTimeout(30000);
+                // A queued create may still commit. Wait through the bridge deadline and never
+                // replay it.
+                socket.setSoTimeout(op.equals("new") ? 210000 : 30000);
                 socket.getOutputStream().write(line);
                 JSONObject reply = read(socket.getInputStream());
                 if (reply.has("error")) throw new IOException();
