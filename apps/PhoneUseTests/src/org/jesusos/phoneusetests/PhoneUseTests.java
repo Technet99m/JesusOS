@@ -451,7 +451,7 @@ public final class PhoneUseTests extends Instrumentation {
         test("confirm_shade");
         startSession("");
         confirm();
-        step("focus");
+        step("covering");
         settledControl(PHONE_USE, "confirm_deny", 250);
         // Includes the window's identity, so a replacement confirmation would not match.
         String suffix = " u0 " + PHONE_USE + "/" + PHONE_USE + ".ConfirmActivity}";
