@@ -160,7 +160,8 @@ if [[ -n ${JESUSOS_LOCAL:-} ]]; then
   input=$manifest/ui/home/overlay/$layout
   [[ -f $input && $(realpath -e "$input") == "$input" && $(stat -c %h "$input") == 1 ]] ||
     fail "Expected the phone launcher layout"
-  install -D -m 600 "$input" "$stage/overlay-home/$layout"
+  mkdir -p -- "$(dirname "$stage/overlay-home/$layout")"
+  install -m 600 "$input" "$stage/overlay-home/$layout"
   install -m 600 "$manifest/tools/platform/jesusd.rc" "$stage/runtime/jesusd.rc"
   mkdir -m 700 "$stage/runtime-policy"
   for input in "$manifest/tools/platform/runtime-policy/"*; do
