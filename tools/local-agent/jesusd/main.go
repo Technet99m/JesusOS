@@ -45,6 +45,8 @@ func (s stage) Error() string { return string(s) }
 
 // daemon is one T3 server together with what its bridge calls need.
 type daemon struct {
+	peers                 peerHub
+	channels              peerChannels
 	t3, bridge            string
 	home, base, tmp, work string
 	port                  int
@@ -82,7 +84,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
-	d := &daemon{t3: binDir + "/t3", bridge: binDir + "/t3bridge"}
+	d := &daemon{channels: make(peerChannels), t3: binDir + "/t3", bridge: binDir + "/t3bridge"}
 	if err := d.prepare(dataDir); err != nil {
 		return err
 	}
@@ -90,6 +92,10 @@ func run() error {
 	if a := phoneAccount(); d.openNetwork(ctx, a.certs, a.dial) != nil {
 		os.Stderr.WriteString("jesusd: no provider network\n")
 	}
+	if err := d.restorePeer(); err != nil {
+		return stage("peer listener unavailable")
+	}
+	defer func() { d.peers.route.close() }()
 	if err := d.start(); err != nil {
 		return err
 	}
@@ -110,6 +116,9 @@ func run() error {
 	}
 	failed := make(chan struct{})
 	s := newService(trusted, d.operations(w))
+	s.stream = d.streamReply
+	s.peer = d.peerCommand
+	s.channels = d.channels
 	go func() { s.serve(l); close(failed) }()
 	select {
 	case <-ctx.Done():
