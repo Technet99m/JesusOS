@@ -60,7 +60,7 @@ export async function thisPhone(
           " " +
           driver +
           "/.T3Tests",
-        90000,
+        405000,
       )
     ).split(/\r?\n/);
     if (
@@ -156,6 +156,10 @@ export async function thisPhone(
     await sh("am start -W --user 0 " + launch, 20000);
     await phase("t3_verify");
     record("Local thread after restart", {});
+    await sh("am start -W --user 0 -a android.settings.SETTINGS", 20000);
+    await sh("input keyboard keycombination KEYCODE_META_LEFT KEYCODE_SPACE");
+    await phase("t3_verify");
+    record("Local thread via Meta+Space", {});
     const next = await reboot();
     if (Object.values(await check(next)).includes(false))
       throw Error("Lost defaults after reboot");

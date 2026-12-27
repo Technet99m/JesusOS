@@ -49,6 +49,16 @@ shortcut settings, signs in, or supplies a desktop URL.
 bun tools/emulator/smoke.ts --kind lineage --boots 1 --provision --checksums "$run/images.sha256" --out "$evidence" --this-phone --jelly-selection "$driver"
 ```
 
+The test taps the real Home icon, checks for an empty local project, switches
+to Settings, holds Power and creates one uniquely named blank thread. It
+reopens that thread after an app force-stop, via Meta+Space and after reboot.
+The test skips the Android setup wizard on fresh data. It does not set a role
+or supply a URL or account. To also exercise a service restart, append
+`--restart-runtime "$debugKit"` with the DebugSettingsTests APK directory.
+Only after the reboot check, this option temporarily enables guest root
+debugging, restarts the named init service, checks the changed PID and UID,
+restores the shell and switch and verifies the same thread from the app.
+
 The second path stages the complete Linux userland on a disposable guest.
 It needs the separate Phone Use test kit (PhoneAgent.apk and phone-mcp built
 for the emulator UID 5901) and DebugSettingsTests.apk. Use a fresh output path.

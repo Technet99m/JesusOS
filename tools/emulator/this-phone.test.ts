@@ -39,7 +39,7 @@ function fixture(failure = "") {
       );
     }
     if (
-      /^(am start |am force-stop |input keyevent --duration 1000 KEYCODE_POWER$)/.test(
+      /^(am start |am force-stop |input keyevent --duration 1000 KEYCODE_POWER$|input keyboard keycombination KEYCODE_META_LEFT KEYCODE_SPACE$)/.test(
         line,
       )
     ) {
@@ -68,6 +68,7 @@ test("one thread through Home, Power, app restart and reboot without provisionin
   expect(ctx.phases).toEqual([
     "t3_home",
     "t3_create",
+    "t3_verify",
     "t3_verify",
     "t3_verify",
   ]);

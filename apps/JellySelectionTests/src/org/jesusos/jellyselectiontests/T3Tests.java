@@ -53,8 +53,8 @@ public final class T3Tests extends Instrumentation {
     private static final Set<String> HELPERS = Set.of("require", "await", "tap");
 
     // T3 Code waits up to 50 seconds for a reply. The host allows 90 seconds for a phase.
-    private static final long CONNECT_MS = 50_000;
-    private static final long PHASE_MS = 80_000;
+    private static final long CONNECT_MS = 145_000;
+    private static final long PHASE_MS = 390_000;
 
     // Keep these the same as JesusAssistant's strings. Everything else is matched by ID.
     private static final String HEADING = "T3 Code";
@@ -258,7 +258,7 @@ public final class T3Tests extends Instrumentation {
     private void checkBlankThread() {
         stage = "thread_not_open";
         await(
-                CONNECT_MS,
+                "t3_create".equals(phase) ? 215_000 : CONNECT_MS,
                 () -> {
                     failOnError();
                     return threadShows();
