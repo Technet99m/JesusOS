@@ -45,12 +45,42 @@ public final class LiveReplyStateTest {
         check(s.threadId.equals("t1") && s.turnId.isEmpty() && s.answer().isEmpty());
         check(s.apply(1, "phone", "t1", "r2", "working", "Hi", false, "", "", false));
 
-        // Stop is final. The late ending may still bring text.
+        // Stop counts once the agent's machine confirms it. The ending may still bring text.
         s.stop();
-        check(s.phase == Phase.STOPPED && !s.live() && s.offer() == Offer.NONE);
-        check(!s.apply(2, "phone", "t1", "r2", "complete", "Hi all", false, "", "", false));
+        check(s.stopping() && s.live() && !s.canReply() && s.offer() == Offer.NONE);
         check(s.apply(2, "phone", "t1", "r2", "interrupted", "Hi a", false, "stopped", "", false));
-        check(s.answer().equals("Hi a"));
+        check(s.phase == Phase.STOPPED && !s.stopping() && !s.live() && s.answer().equals("Hi a"));
+        check(!s.apply(3, "phone", "t1", "r2", "complete", "Hi all", false, "", "", false));
+
+        // Without an answer to Stop, the card doesn't claim one. A late answer still counts.
+        s = asked("t1");
+        snap(s, 1, "working", "Half", "");
+        s.stop();
+        s.reconnect();
+        check(s.stopping() && s.live());
+        s.stopLost();
+        check(s.stopUnclear() && !s.live() && s.offer() == Offer.OPEN_CHAT && s.canReply());
+        check(!snap(s, 1, "working", "Half a", ""));
+        check(snap(s, 1, "interrupted", "", "stopped") && s.phase == Phase.STOPPED);
+        s.stop();
+        check(s.phase == Phase.STOPPED && !s.stopping());
+
+        // Stop before anything was sent needs no answer.
+        s = asked("");
+        s.stop();
+        s.unsent();
+        check(s.phase == Phase.STOPPED && !s.live());
+
+        // A question that never left can be changed, and so can one refused without any ID.
+        s = asked("");
+        s.refuse();
+        check(s.editable() && s.canReply() && !s.live());
+        s = new LiveReplyState("studio", "t1");
+        s.sent(new Command("c1", "m1", "Question"));
+        check(!s.local && !s.apply(1, "", "", "", "working", "x", false, "", "", false));
+        check(!s.apply(1, "local", "t1", "", "working", "x", false, "", "", false));
+        check(s.apply(1, "", "", "", "failed", "", false, "other", "", true) && s.editable());
+        check(s.environmentId.equals("studio") && s.threadId.equals("t1"));
 
         // Unknown delivery offers the same command. A refusal lets the user edit the question.
         s = asked("");
@@ -58,7 +88,7 @@ public final class LiveReplyStateTest {
         check(s.offer() == Offer.SEND_AGAIN && !s.editable());
         check(s.retry().commandId.equals("c1") && s.phase == Phase.SENDING && s.turns.size() == 1);
         check(s.apply(1, "local", "", "", "failed", "", false, "other", "", true));
-        check(s.editable() && s.canReply());
+        check(s.editable() && s.canReply() && s.offer() == Offer.NEW_CHAT);
         s.sent(new Command("c2", "m2", "Better question"));
         check(s.turns.size() == 1 && s.question().equals("Better question") && !s.editable());
 
@@ -81,7 +111,8 @@ public final class LiveReplyStateTest {
         check(s.apply(1, "phone", "t1", "r1", "waiting", "", false, "", "user_step", false));
         check(s.offer() == Offer.CONTINUE);
         s.stop();
-        check(s.phase == Phase.STOPPED && s.offer() == Offer.NONE);
+        check(s.stopping() && s.offer() == Offer.NONE);
+        check(snap(s, 2, "interrupted", "", "stopped") && s.offer() == Offer.NONE);
 
         // Watching a run that began elsewhere.
         s = new LiveReplyState("phone", "t1");

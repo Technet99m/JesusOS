@@ -58,7 +58,9 @@ final class LiveReplyText {
             if (level > 0 && level < bare.length() && bare.charAt(level) == ' ') {
                 inline(bare.substring(level + 1).trim(), out);
                 add(Style.HEADING, start, out.length());
-            } else if (bare.length() > 2 && "-*+".indexOf(bare.charAt(0)) >= 0 && bare.charAt(1) == ' ') {
+            } else if (bare.length() > 2
+                    && "-*+".indexOf(bare.charAt(0)) >= 0
+                    && bare.charAt(1) == ' ') {
                 int depth = Math.min(2, (line.length() - line.stripLeading().length()) / 2);
                 out.append("  ".repeat(depth)).append("• ");
                 inline(bare.substring(2).trim(), out);

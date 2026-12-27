@@ -15,6 +15,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -53,9 +54,13 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import java.util.UUID;
+
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * One agent conversation shown over whatever app is open. It is a prompt, then a card with the
@@ -73,8 +78,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     // Phone Use accepts no more than this for one field.
     private static final int[] RETRY_MS = {1_000, 4_000, 10_000};
     private static final long RESTORE_MS = 6 * 60 * 60_000;
-    private static final long COVERED_MS = 700;
+    private static final long COVERED_MS = 1000;
+    private static final long STOP_MS = 20_000;
     private static final int MAX_DRAFT = 2000;
+    private static final int MAX_NAME = 80;
 
     private enum Mode {
         /** Only the chip. */
@@ -88,8 +95,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private static final class Subject {
         final String label, name;
         final boolean photo;
+
         /** Names the empty text field that had focus, or null. Only Phone Use can read it. */
         final String field;
+
         Bitmap picture;
 
         Subject(String label, String name, String field, Bitmap picture, boolean photo) {
@@ -110,20 +119,33 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private LiveReplyState state;
     private ReplyStream stream;
     private JSONObject request;
+
+    /** What the last question was about. Its picture is in the request. */
+    private Subject sentAbout;
+
     private Subject subject;
+
     /** Where the first question was asked, and its text field. Drafts only go there. */
     private String source = "", sourceLabel = "";
+
     private String sourceField;
     private boolean drafted;
     private DraftPermit draft;
+
     /** The linked machine from the settings, or null. Only a new conversation can choose it. */
     private JSONObject peer;
+
     private boolean remote;
     private int note;
     private Mode mode = Mode.FOLDED, before = Mode.FOLDED;
-    private boolean locked, chatOpen, listening;
+    private boolean locked, listening;
+
+    /** This app's own screens that are open. A card over them would block their buttons. */
+    private final Set<Activity> screens = new HashSet<>();
+
     private String written = "";
     private long endedAt;
+
     /** Failed attempts to follow the current run again since its last snapshot. */
     private int lost;
 
@@ -136,6 +158,12 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private TextView growing;
     private WindowManager.LayoutParams params;
     private boolean serviceOn, typing;
+
+    /** The service, while Android runs it. */
+    private ReplyService service;
+
+    private final Runnable unconfirmed = this::stopLost;
+
     /** What Android was last told about this conversation. */
     private String told = "";
 
@@ -155,6 +183,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         voice = new LiveReplyVoice(app, this::heard);
         locked = locked();
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_USER_PRESENT);
         app.registerReceiver(
                 new BroadcastReceiver() {
@@ -196,21 +225,85 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
      * {@code field} is what {@link DraftPermit#remember} returned before this window appeared.
      */
     void compose(Bitmap picture, String label, String name, String field, boolean photo) {
-        if (locked()) return;
+        // In this app's own screens, the chat itself is the place to ask.
+        boolean here = !photo && !screens.isEmpty();
+        if (locked() || here) {
+            if (picture != null) picture.recycle();
+            if (here && !locked()) start(new Intent(app, T3Activity.class));
+            return;
+        }
         locked = false;
         dropPicture();
-        subject = new Subject(label, name, field, photo ? picture : withoutCard(picture), photo);
+        Bitmap readable = readable(picture);
+        subject = new Subject(label, name, field, photo ? readable : withoutCard(readable), photo);
         if (state != null && !live() && SystemClock.elapsedRealtime() - endedAt > KEEP_MS) forget();
-        peer = state == null ? PeerSettings.selected(app) : null;
         remote = false;
+        peer = PeerSettings.selected(app);
+        if (unasked()) startOver();
+        else if (unlinked()) forget();
         before = Mode.FOLDED;
         mode = Mode.COMPOSE;
         render();
+        if (panel != null) main.postDelayed(new Covered(panel), COVERED_MS);
+    }
+
+    /** Whether the first question of a conversation was refused, so there is no conversation. */
+    private boolean unasked() {
+        return state != null && state.editable() && state.threadId.isEmpty();
+    }
+
+    /** Whether a finished conversation is on a machine or link that isn't the current one. */
+    private boolean unlinked() {
+        if (state == null || state.live() || state.local) return false;
+        return peer == null
+                || !state.environmentId.equals(peer.optString("environmentId"))
+                || !state.route.isEmpty() && !state.route.equals(peer.optString("routeId"));
+    }
+
+    /** The user can then choose the machine again. */
+    private void startOver() {
+        remote = !state.local && peer != null;
+        forget();
+    }
+
+    /** Whether the question goes to a linked machine. */
+    private boolean away() {
+        return state == null ? remote : !state.local;
     }
 
     /** Whether the picture can go along. Not every linked machine accepts one. */
     private boolean pictureAllowed() {
-        return !remote || peer.optBoolean("attachments");
+        return !away()
+                || peer != null
+                        && peer.optBoolean("attachments")
+                        && (state == null
+                                || state.environmentId.equals(peer.optString("environmentId")));
+    }
+
+    /**
+     * Reads the link again just before sending. Returns false if it no longer is what the user saw,
+     * and shows how it is now. Nothing was sent then.
+     */
+    private boolean sameMachine() {
+        if (!away()) return true;
+        JSONObject shown = peer;
+        boolean picture = subject != null && subject.picture != null && pictureAllowed();
+        peer = PeerSettings.selected(app);
+        boolean same =
+                state != null
+                        || shown != null
+                                && peer != null
+                                && shown.optString("routeId").equals(peer.optString("routeId"));
+        if (state == null && peer == null) remote = false;
+        return same && (!picture || away() && pictureAllowed());
+    }
+
+    /** Android may hand out a picture that only the graphics processor can read. */
+    private static Bitmap readable(Bitmap picture) {
+        if (picture == null || picture.getConfig() != Bitmap.Config.HARDWARE) return picture;
+        Bitmap copy = picture.copy(Bitmap.Config.ARGB_8888, false);
+        picture.recycle();
+        return copy;
     }
 
     /** Android takes the picture with this card in it. It covers the bottom, so cut there. */
@@ -232,37 +325,53 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     /** Follows a run that was started in Agents, when the user leaves it. Shows only the chip. */
     void follow(String environment, String thread, String turn) {
-        if (thread.isEmpty()) return;
+        follow(environment, thread, turn, "", true);
+    }
+
+    /** {@code message} names the run if T3 hasn't given it a turn yet. */
+    void follow(String environment, String thread, String turn, String message, boolean local) {
+        if (environment.isEmpty() || thread.isEmpty()) return;
         if (state != null && live() && thread.equals(state.threadId)) return;
+        if (draft != null) draft.cancel();
+        draft = null;
+        listen(false);
         closeStream();
+        dropPicture();
+        subject = null;
+        forget();
         state = new LiveReplyState(environment, thread);
+        state.local = local;
         state.attached(turn);
-        request = null;
-        source = sourceLabel = "";
-        sourceField = null;
-        drafted = false;
+        state.messageId = message;
         mode = Mode.FOLDED;
         attach();
     }
 
     /**
      * After an update, a restart or a crash. Follows the last run again, or gets the end of it, and
-     * the user can go on in the same conversation. The question itself was never saved.
+     * the user can go on in the same conversation. The question itself was never saved. A reply the
+     * user has already seen only comes back if they ask for it.
      */
-    void restore() {
+    void restore(boolean asked) {
         if (state != null) return;
         SharedPreferences saved = saved();
+        String environment = saved.getString("environment", "");
         String thread = saved.getString("thread", "");
         long age = System.currentTimeMillis() - saved.getLong("at", 0);
-        if (thread.isEmpty() || age < 0 || age > RESTORE_MS) return;
-        state = new LiveReplyState(saved.getString("environment", ""), thread);
+        if (environment.isEmpty() || thread.isEmpty() || age < 0 || age > RESTORE_MS) return;
+        if (!asked && saved.getBoolean("over", false)) return;
+        state = new LiveReplyState(environment, thread);
         state.local = saved.getBoolean("local", true);
+        state.machine = saved.getString("machine", "");
+        state.route = saved.getString("route", "");
         state.attached(saved.getString("turn", ""));
         state.messageId = saved.getString("message", "");
+        state.reconnect();
         attach();
     }
 
     private void attach() {
+        closeStream();
         try {
             stream = new ReplyStream(app, this::onSnapshot);
             JSONObject run =
@@ -273,6 +382,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             if (!state.turnId.isEmpty()) run.put("turnId", state.turnId);
             if (!state.messageId.isEmpty()) run.put("messageId", state.messageId);
             stream.attach(run);
+            // The last connection may have ended before Stop got through.
+            if (state.stopping()) stream.cancel();
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
@@ -285,12 +396,25 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         String text = written.trim();
         if (text.isEmpty() || state != null && !state.canReply()) return;
         listen(false);
+        if (!sameMachine()) {
+            note = R.string.live_machine_changed;
+            render();
+            return;
+        }
+        // Nothing late from the previous run may reach the new question.
+        closeStream();
+        main.removeCallbacks(unconfirmed);
+        lost = 0;
         if (!pictureAllowed()) dropPicture();
+        String route = state == null && remote ? peer.optString("routeId") : null;
         if (state == null) {
             state =
                     new LiveReplyState(
                             remote ? peer.optString("environmentId") : LiveReplyState.LOCAL, "");
-            if (remote) state.machine = peer.optString("label");
+            if (remote) {
+                state.machine = peer.optString("label");
+                state.route = route;
+            }
         }
         peer = null;
         remote = false;
@@ -301,8 +425,12 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         subject = null;
         written = "";
         note = 0;
-        // Another question over the same app keeps the field the conversation began with.
-        if (about != null && !about.name.isEmpty() && !about.name.equals(source)) {
+        // Another question over the same app keeps the field the conversation began with, unless
+        // the
+        // user is in another empty one now.
+        if (about != null
+                && !about.name.isEmpty()
+                && (!about.name.equals(source) || about.field != null)) {
             source = about.name;
             sourceLabel = about.label;
             sourceField = about.field;
@@ -314,38 +442,86 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         LiveReplyState asked = state;
         new Thread(
                         () -> {
-                            JSONObject out = request(asked, command, about);
-                            main.post(
-                                    () -> {
-                                        if (state != asked || !asked.running()) return;
-                                        request = out;
-                                        dispatch();
-                                    });
+                            JSONObject out;
+                            try {
+                                out = request(asked, command, about, route);
+                            } catch (RuntimeException unreadable) {
+                                out = null;
+                            }
+                            JSONObject ready = out;
+                            main.post(() -> ready(asked, command, about, ready));
                         },
                         "live-reply")
                 .start();
     }
 
+    private void ready(
+            LiveReplyState asked, LiveReplyState.Command command, Subject about, JSONObject out) {
+        if (state != asked || !command.messageId.equals(asked.messageId) || !asked.running())
+            return;
+        sentAbout = about;
+        request = out;
+        if (asked.stopping()) {
+            asked.unsent();
+            ended();
+        } else if (out == null) {
+            // Nothing was sent, not even without its picture.
+            asked.refuse();
+            correct();
+        } else {
+            dispatch();
+            return;
+        }
+        changed();
+    }
+
+    /** A refused question goes back into the field, together with its picture. */
+    private void correct() {
+        written = state.question();
+        before = Mode.CARD;
+        ended();
+        Subject about = sentAbout;
+        JSONObject context = request == null ? null : request.optJSONObject("context");
+        String jpeg = context == null ? "" : context.optString("picture");
+        if (about == null || jpeg.isEmpty()) return;
+        byte[] data = Base64.decode(jpeg, Base64.NO_WRAP);
+        subject =
+                new Subject(
+                        about.label,
+                        about.name,
+                        about.field,
+                        BitmapFactory.decodeByteArray(data, 0, data.length),
+                        about.photo);
+    }
+
+    private void ended() {
+        endedAt = SystemClock.elapsedRealtime();
+        main.removeCallbacks(unconfirmed);
+    }
+
     private static JSONObject request(
-            LiveReplyState state, LiveReplyState.Command command, Subject about) {
+            LiveReplyState state, LiveReplyState.Command command, Subject about, String route) {
         try {
             JSONObject out =
                     new JSONObject()
                             .put("environmentId", state.environmentId)
                             .put("threadId", state.threadId)
+                            .put("routeId", route)
                             .put("commandId", command.commandId)
                             .put("messageId", command.messageId)
                             .put("text", command.text);
             if (about == null) return out;
-            JSONObject context =
-                    new JSONObject().put("app", about.label).put("package", about.name);
+            JSONObject context = new JSONObject();
+            if (!about.label.isEmpty()) context.put("app", about.label);
+            if (!about.name.isEmpty()) context.put("package", about.name);
             if (about.picture != null) {
                 byte[] jpeg = AskActivity.jpeg(about.picture);
                 about.picture.recycle();
-                if (jpeg != null)
-                    context.put("picture", Base64.encodeToString(jpeg, Base64.NO_WRAP));
+                // The user was told that it goes along, so it never stays behind silently.
+                if (jpeg == null) throw new IllegalStateException();
+                context.put("picture", Base64.encodeToString(jpeg, Base64.NO_WRAP));
             }
-            return out.put("context", context);
+            return context.length() == 0 ? out : out.put("context", context);
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
@@ -368,6 +544,13 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             case OPEN_CHAT:
                 openChat();
                 return;
+            case NEW_CHAT:
+                peer = PeerSettings.selected(app);
+                startOver();
+                before = Mode.FOLDED;
+                mode = Mode.COMPOSE;
+                render();
+                return;
             case SIGN_IN:
                 fold();
                 start(new Intent(app, ProviderLoginActivity.class));
@@ -389,10 +572,18 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             inserted(R.string.live_insert_stopped);
             return;
         }
-        if (state == null || state.ended()) return;
-        if (stream != null) stream.cancel();
+        if (state == null || !state.live() || state.stopping()) return;
         state.stop();
-        endedAt = SystemClock.elapsedRealtime();
+        if (stream != null) stream.cancel();
+        main.postDelayed(unconfirmed, STOP_MS);
+        changed();
+    }
+
+    /** The agent's machine never confirmed Stop. */
+    private void stopLost() {
+        if (state == null || !state.stopping()) return;
+        state.stopLost();
+        ended();
         changed();
     }
 
@@ -402,8 +593,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         return state != null
                 && state.phase == LiveReplyState.Phase.DONE
                 && sourceField != null
-                && !state.answer().isEmpty()
+                // Nor again after an uncertain result, which could change it twice.
                 && note != R.string.live_inserted
+                && note != R.string.live_insert_unclear
+                && note != R.string.live_insert_stopped
+                && !LiveReplyText.draft(state.answer()).isBlank()
                 && LiveReplyText.draft(state.answer()).length() <= MAX_DRAFT;
     }
 
@@ -437,8 +631,13 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         draft = null;
         note = result;
         if (result == R.string.live_inserted) drafted = true;
-        mode = Mode.CARD;
+        raise();
         changed();
+    }
+
+    /** Shows the card again, but never lets one wait to jump up over something else later. */
+    private void raise() {
+        mode = locked || !screens.isEmpty() ? Mode.FOLDED : Mode.CARD;
     }
 
     // Snapshots
@@ -446,26 +645,39 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private void onSnapshot(JSONObject s) {
         if (state == null) return;
         boolean was = state.live();
-        if (lost(s)) return;
+        boolean refused = s.has("accepted") && !s.optBoolean("accepted", true);
+        if (lost(s, refused)) return;
+        if (state.stopping() && !refused && "failed".equals(s.optString("state"))) {
+            stopLost();
+            return;
+        }
         if (!state.apply(
                 s.optLong("seq"),
-                s.optString("environmentId"),
-                s.optString("threadId"),
-                s.optString("turnId"),
-                s.optString("state"),
-                s.optString("text"),
+                string(s, "environmentId"),
+                string(s, "threadId"),
+                string(s, "turnId"),
+                string(s, "state"),
+                string(s, "text"),
                 s.optBoolean("truncated"),
-                s.optString("reason"),
-                s.optString("kind"),
-                s.has("accepted") && !s.optBoolean("accepted", true))) return;
-        if (!s.optString("title").isEmpty()) state.title = s.optString("title");
-        if (!s.optString("environment").isEmpty()) state.machine = s.optString("environment");
-        if (was && !state.live()) endedAt = SystemClock.elapsedRealtime();
-        if (state.editable()) {
-            written = state.question();
-            before = Mode.CARD;
-        }
+                string(s, "reason"),
+                string(s, "kind"),
+                refused)) return;
+        String title = name(s, "title"), machine = name(s, "environment");
+        if (!title.isEmpty()) state.title = title;
+        if (!machine.isEmpty()) state.machine = machine;
+        if (was && !state.live()) ended();
+        if (state.editable()) correct();
         changed();
+    }
+
+    private static String string(JSONObject from, String key) {
+        return from.isNull(key) ? "" : from.optString(key);
+    }
+
+    /** A name from another machine, without anything that could disguise it. */
+    private static String name(JSONObject from, String key) {
+        String name = string(from, key).replaceAll("[\\p{Cc}\\p{Cf}]", " ").trim();
+        return name.length() <= MAX_NAME ? name : name.substring(0, MAX_NAME) + "…";
     }
 
     /**
@@ -473,13 +685,13 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
      * service restarts. That looks like a failure, so look at the run again before saying so. This
      * only watches. It never sends the question again.
      */
-    private boolean lost(JSONObject s) {
+    private boolean lost(JSONObject s, boolean refused) {
         if (!"failed".equals(s.optString("state"))) {
             lost = 0;
             return false;
         }
         if (!"other".equals(s.optString("reason"))
-                || s.has("accepted")
+                || refused
                 || !state.live()
                 || state.threadId.isEmpty()
                 || lost >= RETRY_MS.length) return false;
@@ -499,12 +711,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     @Override
     public void onPhoneUse(boolean active, String ended) {
-        if (!active && "stopped".equals(ended) && state != null) {
-            // Stop on the Phone Use bar ends the whole request.
-            if (stream != null && state.live()) stream.cancel();
-            state.stop();
-        }
-        if (!active && mode == Mode.FOLDED && state != null && !state.running()) mode = Mode.CARD;
+        // Stop on the Phone Use bar ends the whole request.
+        if (!active && "stopped".equals(ended) && draft == null) stop();
+        if (!active && mode == Mode.FOLDED && state != null && !state.running()) raise();
         changed();
         if (!active && panel != null) phone.shown();
     }
@@ -513,6 +722,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     void show() {
         if (state == null) return;
+        locked = locked();
         mode = Mode.CARD;
         changed();
     }
@@ -529,20 +739,24 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         if (draft != null) draft.cancel();
         draft = null;
         closeStream();
+        main.removeCallbacks(unconfirmed);
         forget();
         dropPicture();
+        subject = null;
         written = "";
         mode = Mode.FOLDED;
         changed();
     }
 
     void openChat() {
-        if (state == null) return;
-        ReplyStream opener = stream;
-        if (opener == null) return;
-        opener.openChat(app);
-        if (state.live()) fold();
-        else dismiss();
+        if (state == null || locked()) return;
+        boolean named =
+                !state.threadId.isEmpty() && !LiveReplyState.LOCAL.equals(state.environmentId);
+        if (named) T3Activity.openThread(app, state.environmentId, state.threadId);
+        else start(new Intent(app, T3Activity.class));
+        // Without a conversation to return to, this card is all there is.
+        if (named && !state.live()) dismiss();
+        else fold();
     }
 
     @Override
@@ -578,6 +792,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     private void write() {
         before = mode;
+        peer = PeerSettings.selected(app);
+        if (unasked()) {
+            startOver();
+            before = Mode.FOLDED;
+        }
         mode = Mode.COMPOSE;
         render();
     }
@@ -616,6 +835,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     }
 
     private void changed() {
+        // First, because an ended run no longer hides the card for Phone Use.
+        phone.watch(live());
         render();
         // Text arrives up to ten times a second. Only the card needs to know about that.
         String now =
@@ -631,6 +852,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                                 state.reason,
                                 "" + state.reconnecting,
                                 "" + state.seen,
+                                "" + state.stopping(),
                                 "" + (draft != null));
         if (now.equals(told)) return;
         told = now;
@@ -640,6 +862,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                     .putLong("at", System.currentTimeMillis())
                     .putString("environment", state.environmentId)
                     .putBoolean("local", state.local)
+                    .putString("machine", state.machine)
+                    .putString("route", state.route)
+                    .putBoolean("over", state.ended() && state.seen)
                     .putString("thread", state.threadId)
                     .putString("turn", state.turnId)
                     .putString("message", state.messageId)
@@ -647,7 +872,6 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         } else {
             saved().edit().clear().apply();
         }
-        phone.watch(live());
         NotificationManager notes = app.getSystemService(NotificationManager.class);
         if (live() && !serviceOn) {
             serviceOn = true;
@@ -660,27 +884,38 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         }
         if (state == null && draft == null) {
             notes.cancel(NOTIFICATION);
-            if (serviceOn) app.stopService(new Intent(app, ReplyService.class));
-            serviceOn = false;
         } else {
             channel(notes);
             notes.notify(NOTIFICATION, notification());
-            if (!live() && serviceOn) {
-                // Starting it again lets it settle itself and leave the notification behind.
-                app.startService(new Intent(app, ReplyService.class).setAction("settle"));
-            }
         }
+        settle();
     }
 
-    /** Called by the service. Leaves the foreground once there is nothing left to wait for. */
-    void settle(ReplyService service) {
-        if (live()) return;
+    /** The service has started. */
+    void serve(ReplyService started) {
+        service = started;
+        serviceOn = true;
+        settle();
+    }
+
+    void left(ReplyService ended) {
+        if (service != ended) return;
+        service = null;
         serviceOn = false;
-        service.stopForeground(
+    }
+
+    /** Leaves the foreground once there is nothing left to wait for. */
+    private void settle() {
+        // Android is still starting it otherwise, and it settles then.
+        if (live() || service == null) return;
+        ReplyService over = service;
+        service = null;
+        serviceOn = false;
+        over.stopForeground(
                 state == null
                         ? android.app.Service.STOP_FOREGROUND_REMOVE
                         : android.app.Service.STOP_FOREGROUND_DETACH);
-        service.stopSelf();
+        over.stopSelf();
     }
 
     private void channel(NotificationManager notes) {
@@ -721,6 +956,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 default:
                     if (state.reconnecting) line = R.string.live_reconnecting;
             }
+            if (state.stopping()) line = R.string.live_stopping;
         }
         // Never any reply text, so nothing private reaches the lock screen or other listeners.
         Notification.Builder out =
@@ -739,7 +975,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                         .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                         .setRequestPromotedOngoing(true);
         if (chip != 0) out.setShortCriticalText(app.getString(chip));
-        if (live()) out.addAction(button(R.string.live_stop, ReplyService.STOP, 3));
+        if (state != null && state.stopping()) {
+            // It is on its way.
+        } else if (live()) out.addAction(button(R.string.live_stop, ReplyService.STOP, 3));
         else out.addAction(button(R.string.live_dismiss, ReplyService.DISMISS, 2));
         out.addAction(button(R.string.live_open_chat, ReplyService.CHAT, 4));
         return out.build();
@@ -765,6 +1003,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private void forget() {
         state = null;
         request = null;
+        sentAbout = null;
         source = sourceLabel = "";
         sourceField = null;
         drafted = false;
@@ -777,6 +1016,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     }
 
     private void dropPicture() {
+        if (panel != null) ((ImageView) panel.findViewById(R.id.live_picture)).setImageBitmap(null);
         if (subject != null && subject.picture != null) {
             subject.picture.recycle();
             subject.picture = null;
@@ -798,18 +1038,26 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             listen(false);
             dropPicture();
             subject = null;
+            if (draft != null) {
+                draft.cancel();
+                draft = null;
+                note = R.string.live_insert_stopped;
+                changed();
+            }
             // It waits in the status bar, and never opens by itself over what comes next.
             if (mode != Mode.FOLDED) mode = Mode.FOLDED;
         }
         render();
     }
 
-    /** Whether Agents is on screen. It shows the same conversation better than a card would. */
+    /** Agents shows the same conversation better than a card would, so there the card folds. */
     private final class Chat implements Application.ActivityLifecycleCallbacks {
         private void seen(Activity activity, boolean open) {
-            if (!(activity instanceof T3Activity) || chatOpen == open) return;
-            chatOpen = open;
-            if (open && mode != Mode.FOLDED) mode = Mode.FOLDED;
+            // The camera hands its photo to the card and closes.
+            if (activity instanceof CameraAskActivity) return;
+            if (open) screens.add(activity);
+            else screens.remove(activity);
+            if (open && activity instanceof T3Activity) mode = Mode.FOLDED;
             render();
         }
 
@@ -844,7 +1092,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private boolean wanted() {
         return mode != Mode.FOLDED
                 && !locked
-                && !chatOpen
+                && screens.isEmpty()
                 && draft == null
                 && !phone.active()
                 && (state != null || mode == Mode.COMPOSE);
@@ -855,10 +1103,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             remove();
             return;
         }
-        if (panel == null) {
-            if (!add()) return;
-            if (mode == Mode.COMPOSE) main.postDelayed(new Covered(panel), COVERED_MS);
-        }
+        if (panel == null && !add()) return;
         if (state != null && !state.running()) state.seen = true;
         draw();
     }
@@ -1043,7 +1288,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         on(
                 R.id.live_machine,
                 v -> {
+                    if (state != null || peer == null) return;
                     remote = !remote;
+                    note = 0;
                     draw();
                 });
         on(R.id.live_mic, v -> listen(!listening));
@@ -1059,7 +1306,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         field.addTextChangedListener(
                 new TextWatcher() {
                     @Override
-                    public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                    public void beforeTextChanged(
+                            CharSequence s, int start, int count, int after) {}
 
                     @Override
                     public void onTextChanged(CharSequence s, int start, int before, int count) {}
@@ -1142,30 +1390,27 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         window.getSystemService(WindowManager.class)
                 .updateViewLayout((View) panel.getParent(), params);
         panel.setAccessibilityPaneTitle(
-                app.getString(compose && state == null ? R.string.live_pane_ask : R.string.live_pane));
+                app.getString(
+                        compose && state == null ? R.string.live_pane_ask : R.string.live_pane));
 
         visible(R.id.live_header, sheet);
         if (sheet) {
-            String machine =
-                    state.local || state.machine.isEmpty()
-                            ? app.getString(R.string.live_on_phone)
-                            : state.machine;
+            String machine = machine();
             // T3 names a thread only after its first answer.
             boolean named = !state.title.isEmpty() && !state.title.equals("New thread");
             text(R.id.live_name, named ? state.title + " · " + machine : machine);
         }
         body(sheet, compose);
 
-        LiveReplyState.Offer offer =
-                state == null ? LiveReplyState.Offer.NONE : state.offer();
-        boolean waiting = offer == LiveReplyState.Offer.CONTINUE
-                || offer == LiveReplyState.Offer.OPEN_CHAT;
+        LiveReplyState.Offer offer = state == null ? LiveReplyState.Offer.NONE : state.offer();
+        boolean waiting =
+                offer == LiveReplyState.Offer.CONTINUE || offer == LiveReplyState.Offer.OPEN_CHAT;
         panel.setActivated(waiting && !compose);
         status(compose);
 
         visible(R.id.live_actions, !compose);
         boolean running = state != null && state.running();
-        visible(R.id.live_stop, running);
+        visible(R.id.live_stop, running && !state.stopping());
         visible(R.id.live_chat, !sheet);
         visible(R.id.live_close, !sheet && !running);
         View reply = panel.findViewById(R.id.live_reply);
@@ -1186,22 +1431,22 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             text(
                     R.id.live_picture_note,
                     !pictureAllowed()
-                            ? app.getString(R.string.live_picture_stays, peer.optString("label"))
+                            ? app.getString(
+                                    R.string.live_picture_stays,
+                                    state == null ? peer.optString("label") : machine())
                             : app.getString(
                                     subject.photo
                                             ? R.string.live_photo_note
                                             : R.string.live_picture_note));
         }
-        visible(R.id.live_machine, compose && peer != null);
-        if (peer != null) {
-            String project = peer.optString("project");
-            String name = peer.optString("label");
-            text(
-                    R.id.live_machine,
-                    !remote
-                            ? app.getString(R.string.live_on_phone)
-                            : project.isEmpty() ? name : name + " · " + project);
-        }
+        // A new conversation can choose. A follow-up stays where the conversation is.
+        boolean choice = state == null && peer != null;
+        visible(R.id.live_machine, compose && (choice || away()));
+        TextView machine = panel.findViewById(R.id.live_machine);
+        machine.setClickable(choice);
+        machine.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                0, 0, choice ? R.drawable.live_ic_switch : 0, 0);
+        text(R.id.live_machine, machine());
         if (!compose) return;
         visible(R.id.live_mic, voice.available());
         panel.findViewById(R.id.live_mic).setActivated(listening);
@@ -1211,6 +1456,16 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         panel.findViewById(R.id.live_send).setEnabled(!written.trim().isEmpty());
         if (panel.hasWindowFocus()) keyboard();
         else field.requestFocus();
+    }
+
+    private String machine() {
+        if (!away()) return app.getString(R.string.live_on_phone);
+        if (state != null)
+            return state.machine.isEmpty()
+                    ? app.getString(R.string.live_other_machine)
+                    : state.machine;
+        String name = peer.optString("label"), project = peer.optString("project");
+        return project.isEmpty() || project.equals(name) ? name : name + " · " + project;
     }
 
     private int label(LiveReplyState.Offer offer) {
@@ -1223,6 +1478,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 return R.string.live_sign_in;
             case SEND_AGAIN:
                 return R.string.live_send_again;
+            case NEW_CHAT:
+                return R.string.live_new_chat;
             default:
                 if (!canInsert()) return 0;
                 return drafted ? R.string.live_insert_again : R.string.live_insert;
@@ -1233,6 +1490,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         int line = 0;
         if (compose) {
             if (listening) line = R.string.live_listening;
+        } else if (state.stopping()) {
+            line = R.string.live_stopping;
         } else if (state.reconnecting) {
             line = R.string.live_reconnecting;
         } else if (state.phase == LiveReplyState.Phase.SENDING) {
@@ -1242,8 +1501,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         }
         String said = line == 0 ? "" : app.getString(line);
         if (line == 0 && note != 0) {
-            said =
-                    app.getString(note, sourceLabel);
+            said = app.getString(note, sourceLabel);
         }
         visible(R.id.live_status, !said.isEmpty());
         TextView view = panel.findViewById(R.id.live_status);
@@ -1268,6 +1526,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             case DONE:
                 return state.answer().isEmpty() ? R.string.live_no_text : 0;
             case FAILED:
+                if (state.stopUnclear()) return R.string.live_stop_unclear;
                 if ("signed_out".equals(state.reason)) return R.string.live_signed_out;
                 if ("limit".equals(state.reason)) return R.string.live_limit;
                 if (state.editable()) return R.string.live_refused;
@@ -1377,8 +1636,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             // The button takes room from the text, so count again with it in place.
             panel.post(() -> more(answer));
         }
-        String said =
-                window.getResources().getQuantityString(R.plurals.live_more, hidden, hidden);
+        String said = window.getResources().getQuantityString(R.plurals.live_more, hidden, hidden);
         if (!said.contentEquals(more.getText())) more.setText(said);
     }
 

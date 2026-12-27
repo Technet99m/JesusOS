@@ -108,9 +108,9 @@ public final class LiveReplyPanel extends LinearLayout {
                 if (dragging && listener != null) {
                     if (dy > 0 && (far || speed > fling)) {
                         listener.onDragDown();
-                        return true;
-                    }
-                    if (dy < 0 && (far || speed < -fling)) listener.onDragUp();
+                        // It may have closed the card, or only made it shorter.
+                        if (listener == null) return true;
+                    } else if (dy < 0 && (far || speed < -fling)) listener.onDragUp();
                 }
                 animate().translationY(0).setDuration(120);
                 return true;

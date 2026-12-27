@@ -8,6 +8,7 @@
     <string name="live_pane">Agents reply</string>
     <string name="live_pane_ask">Ask your agent</string>
     <string name="live_sending">Sending</string>
+    <string name="live_stopping">Stopping</string>
     <string name="live_working">Working</string>
     <string name="live_reconnecting">Reconnecting</string>
     <string name="live_your_turn">Your turn</string>
@@ -18,11 +19,12 @@
     <string name="live_approval">Your agent needs your approval. Check it in the chat.</string>
     <string name="live_waiting">Your agent needs an answer.</string>
     <string name="live_stopped">You stopped this. Anything already changed stays as it is.</string>
+    <string name="live_stop_unclear">Stopping wasn’t confirmed. Check the chat to see if it’s still running.</string>
     <string name="live_no_text">Done. There’s no written reply.</string>
     <string name="live_signed_out">You’re signed out, so your question wasn’t answered.</string>
     <string name="live_limit">Your account has reached its limit. Try again later.</string>
     <string name="live_not_confirmed">There’s no confirmation that your question arrived. Sending it again won’t ask it twice.</string>
-    <string name="live_refused">Your question wasn’t accepted. You can change it and send it again.</string>
+    <string name="live_refused">Your question wasn’t accepted. You can change it, or ask it in a new chat.</string>
     <string name="live_offline">You’re offline. Sending again won’t ask it twice.</string>
     <string name="live_broken">The reply stopped early. Open the chat to see what was done.</string>
     <plurals name="live_more">
@@ -40,6 +42,7 @@
     <string name="live_insert_refused">This couldn’t be added to %s. Nothing was changed.</string>
     <string name="live_insert_unclear">Check the draft in %s. It may not have been added. Nothing was sent.</string>
     <string name="live_insert_stopped">Stopped. Check the draft in %s.</string>
+    <string name="live_new_chat">New chat</string>
     <string name="live_send_again">Send again</string>
     <string name="live_send">Send</string>
     <string name="live_stop">Stop</string>
@@ -55,6 +58,8 @@
     <string name="live_picture_note">Sends this picture of the screen to your agent and its model provider.</string>
     <string name="live_picture_stays">This picture stays on the phone. %s can’t receive pictures yet.</string>
     <string name="live_on_phone">This phone</string>
+    <string name="live_other_machine">Linked machine</string>
+    <string name="live_machine_changed">The linked project has changed. Check where this goes, then send it.</string>
     <string name="live_change_machine">Change where this runs</string>
     <string name="live_camera">Camera</string>
     <string name="live_photo_note">Sends this photo to your agent and its model provider.</string>
@@ -64,5 +69,4 @@
     <!-- Sent as the user’s message when they tap Continue. -->
     <string name="live_continue_message">I’ve done that. Continue from the screen that’s open now.</string>
     <string name="live_channel">Replies</string>
-    <string name="live_tile">Ask agent</string>
 </resources>

@@ -15,8 +15,8 @@ import android.os.UserHandle;
 import android.service.voice.VoiceInteractionSession;
 import android.view.Display;
 import android.widget.Toast;
+
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Receives the one screenshot Android takes for an assistant gesture, before any assistant window
@@ -43,6 +43,11 @@ final class JesusVoiceSession extends VoiceInteractionSession {
     private boolean confirmed;
     private ComponentName expected;
     private Bitmap screenshot;
+
+    /** Opens the prompt, once Phone Use answered or took too long. Null once that is settled. */
+    private Runnable asking;
+
+    private Bitmap picture;
 
     JesusVoiceSession(Context context) {
         super(context);
@@ -199,19 +204,30 @@ final class JesusVoiceSession extends VoiceInteractionSession {
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
             return;
         }
-        Bitmap picture = ScreenCapture.take();
+        Bitmap taken = ScreenCapture.take();
         String label = ScreenCapture.source().replace(" (" + name + ")", "");
-        // Phone Use looks for an empty text field now, before the prompt takes the focus from it.
-        boolean[] shown = new boolean[1];
-        Consumer<String> show =
-                field -> {
-                    if (shown[0]) return;
-                    shown[0] = true;
+        String[] field = new String[1];
+        Runnable show =
+                () -> {
+                    asking = null;
+                    picture = null;
                     hide();
-                    LiveReply.get(getContext()).compose(picture, label, name, field, false);
+                    LiveReply.get(getContext()).compose(taken, label, name, field[0], false);
                 };
-        handler.postDelayed(() -> show.accept(null), FIELD_MS);
-        DraftPermit.remember(getContext(), name, show);
+        asking = show;
+        picture = taken;
+        handler.postDelayed(show, FIELD_MS);
+        // Phone Use looks for an empty text field now, before the prompt takes the focus from it.
+        DraftPermit.remember(
+                getContext(),
+                name,
+                found -> {
+                    // Another gesture, the lock screen or the timeout came first.
+                    if (asking != show) return;
+                    handler.removeCallbacks(show);
+                    field[0] = found;
+                    show.run();
+                });
     }
 
     /** The gesture asked about a screen that could not be read. Says so, then opens the chat. */
@@ -247,6 +263,10 @@ final class JesusVoiceSession extends VoiceInteractionSession {
 
     private void drop() {
         handler.removeCallbacks(timeout);
+        if (asking != null) handler.removeCallbacks(asking);
+        asking = null;
+        if (picture != null) picture.recycle();
+        picture = null;
         waiting = false;
         confirmed = false;
         expected = null;

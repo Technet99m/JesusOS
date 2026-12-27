@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+
 import java.util.ArrayList;
 
 /** Speech to text through whatever recognizer the phone has. The user still taps Send. */
@@ -46,8 +47,7 @@ final class LiveReplyVoice implements RecognitionListener {
     }
 
     private void tell(Bundle results, boolean last) {
-        ArrayList<String> texts =
-                results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        ArrayList<String> texts = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         String text = texts == null || texts.isEmpty() ? "" : texts.get(0);
         if (last) stop();
         if (!text.isEmpty()) listener.heard(text, last);

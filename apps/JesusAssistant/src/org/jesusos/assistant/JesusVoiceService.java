@@ -12,6 +12,6 @@ public final class JesusVoiceService extends VoiceInteractionService {
     @Override
     public void onReady() {
         super.onReady();
-        LiveReply.get(this).restore();
+        LiveReply.get(this).restore(false);
     }
 }

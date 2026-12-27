@@ -26,6 +26,7 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
 import java.util.Arrays;
 import java.util.function.Consumer;
 
@@ -145,8 +146,7 @@ public final class CameraAskActivity extends Activity {
             Bitmap photo = bitmap;
             bitmap = null;
             jpeg = null;
-            LiveReply.get(this)
-                    .compose(photo, getString(R.string.live_camera), CAMERA, null, true);
+            LiveReply.get(this).compose(photo, getString(R.string.live_camera), CAMERA, null, true);
             finish();
             return;
         }

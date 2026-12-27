@@ -31,7 +31,9 @@ final class LiveReplyState {
         OPEN_CHAT,
         SIGN_IN,
         /** Repeats the same command, which T3 accepts at most once. */
-        SEND_AGAIN
+        SEND_AGAIN,
+        /** Asks a refused question in a new conversation. Repeating it would be refused again. */
+        NEW_CHAT
     }
 
     static final class Turn {
@@ -58,19 +60,24 @@ final class LiveReplyState {
     static final String LOCAL = "local";
 
     private static final int MAX_TURNS = 20;
+    private static final String UNCLEAR = "stop_unclear";
 
     final List<Turn> turns = new ArrayList<>();
     String environmentId, threadId, turnId = "", messageId = "", title = "", machine = "";
     Phase phase = Phase.IDLE;
     String reason = "", kind = "";
+    /** The link to the other machine this conversation began with, if that is known. */
+    String route = "";
     boolean truncated, reconnecting;
+
     /** Whether it runs on this phone. The ID alone doesn't say so once T3 has replaced it. */
     boolean local;
+
     /** Whether the user has seen the current outcome. */
     boolean seen = true;
 
     private Command command;
-    private boolean refused, stopped;
+    private boolean refused, stopped, stopping;
     private long seq = -1;
 
     LiveReplyState(String environmentId, String threadId) {
@@ -114,7 +121,7 @@ final class LiveReplyState {
     private void begin() {
         phase = Phase.SENDING;
         turnId = reason = kind = "";
-        truncated = reconnecting = refused = stopped = false;
+        truncated = reconnecting = refused = stopped = stopping = false;
         seen = true;
         seq = -1;
     }
@@ -137,16 +144,19 @@ final class LiveReplyState {
         if (phase == Phase.IDLE || number <= seq) return false;
         // "local" is a request for this phone. T3 answers with the phone's own ID, unless it never
         // got that far.
+        // A question that couldn't even be read is refused without naming any.
         if (!environmentId.equals(environment)
                 && !environmentId.equals(LOCAL)
-                && !environment.equals(LOCAL)) return false;
+                && !(local && environment.equals(LOCAL))
+                && !(environment.isEmpty() && rejected && phase == Phase.SENDING)) return false;
         // A new conversation gets its ID with the first snapshot. It never changes after that.
         if (!threadId.isEmpty() && !thread.isEmpty() && !threadId.equals(thread)) return false;
         if (!turnId.isEmpty() && !turn.isEmpty() && !turnId.equals(turn)) return false;
         Phase next = phase(state);
         if (next == null) return false;
-        // An ended run stays ended, whatever arrives late.
-        if (ended() && next != phase) return false;
+        // An ended run stays ended, whatever arrives late. Only a missing answer to Stop can
+        // still come.
+        if (ended() && next != phase && !(stopUnclear() && terminal(next))) return false;
         seq = number;
         if (!environment.isEmpty() && !environment.equals(LOCAL)) environmentId = environment;
         if (threadId.isEmpty()) threadId = thread;
@@ -154,6 +164,7 @@ final class LiveReplyState {
         reconnecting = "offline".equals(why) && next != Phase.FAILED;
         if (next != phase && (next == Phase.WAITING || terminal(next))) seen = false;
         if (next == Phase.STOPPED) stopped = true;
+        if (terminal(next)) stopping = false;
         phase = next;
         reason = why;
         kind = what;
@@ -166,10 +177,43 @@ final class LiveReplyState {
         return true;
     }
 
-    /** The user pressed Stop, here or on the Phone Use bar. Nothing in this run may go on. */
+    /**
+     * The user pressed Stop, here or on the Phone Use bar. Nothing is offered any more, but it only
+     * counts as stopped once the agent's machine says so.
+     */
     void stop() {
-        stopped = true;
-        if (running() || phase == Phase.WAITING) phase = Phase.STOPPED;
+        if (!live()) return;
+        stopped = stopping = true;
+    }
+
+    boolean stopping() {
+        return stopping;
+    }
+
+    /** Stop came before anything was sent. */
+    void unsent() {
+        stopping = false;
+        phase = Phase.STOPPED;
+    }
+
+    /** Nobody confirmed Stop, so don't claim it. */
+    void stopLost() {
+        if (!stopping) return;
+        stopping = false;
+        seen = false;
+        phase = Phase.FAILED;
+        reason = UNCLEAR;
+    }
+
+    boolean stopUnclear() {
+        return phase == Phase.FAILED && UNCLEAR.equals(reason);
+    }
+
+    /** The question could not be put together, so it surely never left. */
+    void refuse() {
+        phase = Phase.FAILED;
+        reason = "other";
+        refused = true;
     }
 
     private static Phase phase(String state) {
@@ -221,12 +265,15 @@ final class LiveReplyState {
     }
 
     Offer offer() {
+        if (stopping) return Offer.NONE;
+        if (stopUnclear()) return Offer.OPEN_CHAT;
         if (phase == Phase.WAITING) {
             if ("approval".equals(kind)) return Offer.OPEN_CHAT;
             return "user_step".equals(kind) && !stopped ? Offer.CONTINUE : Offer.OPEN_CHAT;
         }
         if (phase != Phase.FAILED || stopped) return Offer.NONE;
         if ("signed_out".equals(reason)) return Offer.SIGN_IN;
+        if (refused) return Offer.NEW_CHAT;
         // After an answer has started, the request surely arrived.
         return command != null && answer().isEmpty() && !"limit".equals(reason)
                 ? Offer.SEND_AGAIN
@@ -235,6 +282,6 @@ final class LiveReplyState {
 
     /** Whether the user may write here now. T3 runs one request per conversation at a time. */
     boolean canReply() {
-        return !running() && !threadId.isEmpty() || editable();
+        return !running() && !stopping && !threadId.isEmpty() || editable();
     }
 }

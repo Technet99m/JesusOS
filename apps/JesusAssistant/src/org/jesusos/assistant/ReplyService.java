@@ -21,20 +21,27 @@ public final class ReplyService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int id) {
         LiveReply reply = LiveReply.get(this);
-        // Android starts it again without an intent if the app was killed during a run.
-        if (intent == null) reply.restore();
+        String action = intent == null ? null : intent.getAction();
+        // The app may have been killed since. Android then starts this again without an intent, or
+        // the user taps the notification that stayed behind.
+        if (!DISMISS.equals(action)) reply.restore(true);
         // Android requires this for every start, even if the reply is already over.
         startForeground(
                 LiveReply.NOTIFICATION,
                 reply.notification(),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        String action = intent == null ? null : intent.getAction();
         if (SHOW.equals(action)) reply.show();
         else if (STOP.equals(action)) reply.stop();
         else if (CHAT.equals(action)) reply.openChat();
         else if (DISMISS.equals(action)) reply.dismiss();
-        reply.settle(this);
+        reply.serve(this);
         return reply.live() ? START_STICKY : START_NOT_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        LiveReply.get(this).left(this);
+        super.onDestroy();
     }
 
     @Override
