@@ -44,4 +44,7 @@
     <string name="visual_capture_rejected">The screenshot didn’t contain the lab’s color test image, so it was discarded.</string>
     <string name="visual_photo_failed">Couldn’t open that photo. Try a different one.</string>
     <string name="visual_no_picker">This phone doesn’t have a photo picker.</string>
+    <string name="visual_opt_in">When enabled and chosen as the system assistant, this lab receives a screenshot and app identity from Android on each assistant gesture. Only a recognized color panel from Browser can enter review. Other screenshots are discarded. Select the assistant again after changing this setting.</string>
+    <string name="visual_enable">Enable gesture screenshots</string>
+    <string name="visual_disable">Disable gesture screenshots</string>
 </resources>

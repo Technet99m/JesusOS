@@ -300,6 +300,17 @@
                     android:visibility="gone" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/visual_opt_in"
+                style="@style/Note"
+                android:text="@string/visual_opt_in" />
+
+            <Button
+                android:id="@+id/visual_enable"
+                style="@style/Action"
+                android:layout_width="match_parent"
+                android:filterTouchesWhenObscured="true" />
+
             <Button
                 android:id="@+id/visual_pick"
                 style="@style/Action"

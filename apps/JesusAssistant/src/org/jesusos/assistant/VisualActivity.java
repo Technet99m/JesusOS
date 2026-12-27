@@ -3,9 +3,11 @@ package org.jesusos.assistant;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.ColorSpace;
@@ -126,6 +128,7 @@ public final class VisualActivity extends Activity {
         scroll = findViewById(R.id.visual_scroll);
         image = findViewById(R.id.visual_image);
         source = findViewById(R.id.visual_source);
+        on(R.id.visual_enable, this::toggleScreenshots);
         on(R.id.visual_pick, this::pick);
         on(R.id.visual_remove, this::remove);
         on(R.id.visual_review, this::review);
@@ -241,6 +244,30 @@ public final class VisualActivity extends Activity {
                 .getInsetsController()
                 .setSystemBarsAppearance(
                         night == Configuration.UI_MODE_NIGHT_YES ? 0 : light, light);
+    }
+
+    private boolean screenshotsEnabled() {
+        return getPackageManager()
+                        .getComponentEnabledSetting(
+                                new ComponentName(this, JesusVoiceService.class))
+                == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+    }
+
+    private void toggleScreenshots() {
+        if (shot != null
+                || opening != null
+                || pending != null
+                || request != null
+                || !ScreenCapture.allowed(this)) return;
+        ScreenCapture.clear();
+        getPackageManager()
+                .setComponentEnabledSetting(
+                        new ComponentName(this, JesusVoiceService.class),
+                        screenshotsEnabled()
+                                ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+                                : PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP);
+        render();
     }
 
     // Opening an image
@@ -483,6 +510,16 @@ public final class VisualActivity extends Activity {
         visible(R.id.visual_result, result);
         if (result) showResult();
 
+        boolean setup = composing && shot == null && ScreenCapture.allowed(this);
+        visible(R.id.visual_enable, setup);
+        visible(R.id.visual_opt_in, setup);
+        if (setup)
+            text(
+                    R.id.visual_enable,
+                    getString(
+                            screenshotsEnabled()
+                                    ? R.string.visual_disable
+                                    : R.string.visual_enable));
         visible(R.id.visual_pick, composing);
         text(
                 R.id.visual_pick,
