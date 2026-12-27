@@ -18,21 +18,35 @@ import java.util.function.Consumer;
 final class DraftPermit {
     private static final Uri TASKS = Uri.parse("content://org.jesusos.phoneagent.tasks");
     private final Context app;
+    private final String token;
     private final String id = UUID.randomUUID().toString();
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean started, ready, cancelled;
 
-    DraftPermit(Context context) {
+    /** Before the prompt covers the source. Keep only this opaque handle with the conversation. */
+    static void remember(Context context, String packageName, Consumer<String> callback) {
+        DraftPermit source = new DraftPermit(context, null);
+        Bundle args = new Bundle();
+        args.putString("package", packageName);
+        source.request(
+                "rememberDraft",
+                args,
+                state -> callback.accept("remembered".equals(state) ? source.id : null));
+    }
+
+    DraftPermit(Context context, String token) {
+        this.token = token;
         app = context.getApplicationContext();
     }
 
     void prepare(String packageName, Consumer<String> result) {
-        if (started || cancelled) {
+        if (started || cancelled || token == null) {
             result.accept("stale");
             return;
         }
         started = true;
         Bundle args = new Bundle();
+        args.putString("source", token);
         args.putString("package", packageName);
         request(
                 "prepareDraft",
@@ -72,7 +86,8 @@ final class DraftPermit {
                             String state = call(method, args);
                             main.post(
                                     () -> {
-                                        if (!cancelled) result.accept(state);
+                                        if (!cancelled || "applyDraft".equals(method))
+                                            result.accept(state);
                                     });
                         },
                         "draft-permit")
