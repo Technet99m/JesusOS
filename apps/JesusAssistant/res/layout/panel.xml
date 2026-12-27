@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/surface"
+    android:background="@drawable/jos_overlay"
     android:filterTouchesWhenObscured="true"
     android:importantForAutofill="noExcludeDescendants"
     android:importantForContentCapture="noExcludeDescendants"
@@ -21,7 +21,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:accessibilityHeading="true"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="variable-title-large-emphasized"
             android:text="@string/location"
             android:textColor="@color/ink"
             android:textSize="19sp" />
@@ -39,9 +39,17 @@
             android:layout_height="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/close"
-            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            android:src="@drawable/jos_ic_close"
             android:tint="@color/ink" />
     </LinearLayout>
+
+    <Button
+        android:id="@+id/local_agent_open"
+        style="@style/Action"
+        android:layout_width="match_parent"
+        android:filterTouchesWhenObscured="true"
+        android:text="@string/local_agent_title"
+        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/agent_controls"
@@ -76,7 +84,7 @@
 
         <Button
             android:id="@+id/agent_panel_stop"
-            style="@style/Action"
+            style="@style/JosButton.Danger"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:filterTouchesWhenObscured="true"
@@ -141,7 +149,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:autoLink="none"
-                    android:background="@drawable/field"
+                    android:background="@drawable/jos_field"
                     android:clickable="false"
                     android:lineSpacingExtra="3dp"
                     android:linksClickable="false"
@@ -172,7 +180,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:background="@drawable/field"
+                    android:background="@drawable/jos_field"
                     android:gravity="start|top"
                     android:hint="@string/draft_hint"
                     android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
@@ -251,7 +259,7 @@
                         android:layout_marginBottom="8dp"
                         android:accessibilityLiveRegion="polite"
                         android:autoLink="none"
-                        android:background="@drawable/field"
+                        android:background="@drawable/jos_field"
                         android:lineSpacingExtra="3dp"
                         android:padding="12dp"
                         android:saveEnabled="false"
@@ -296,7 +304,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:autoLink="none"
-                    android:background="@drawable/field"
+                    android:background="@drawable/jos_field"
                     android:lineSpacingExtra="3dp"
                     android:padding="12dp"
                     android:saveEnabled="false"
@@ -320,7 +328,7 @@
                     android:layout_marginBottom="8dp"
                     android:accessibilityLiveRegion="polite"
                     android:autoLink="none"
-                    android:background="@drawable/field"
+                    android:background="@drawable/jos_field"
                     android:lineSpacingExtra="3dp"
                     android:padding="12dp"
                     android:saveEnabled="false"
@@ -348,7 +356,7 @@
                     android:id="@+id/linked_followup"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/field"
+                    android:background="@drawable/jos_field"
                     android:gravity="start|top"
                     android:hint="@string/linked_followup_hint"
                     android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"

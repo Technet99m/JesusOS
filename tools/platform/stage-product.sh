@@ -132,6 +132,29 @@ for dir in src res; do
   done
 done
 
+if [[ -d $manifest/tools/platform/shortcut ]]; then
+  shortcut=$manifest/tools/platform/shortcut
+  for path in Android.bp AndroidManifest.xml product.mk res/values/config.xml; do
+    [[ -f $shortcut/$path && $(realpath -e -- "$shortcut/$path") == "$shortcut/$path" &&
+    $(stat -c %h -- "$shortcut/$path") == 1 ]] || fail "Expected a regular shortcut input"
+    mkdir -p -- "$(dirname "$stage/shortcut/$path")"
+    install -m 600 -- "$shortcut/$path" "$stage/shortcut/$path"
+  done
+  cat >>"$stage/product.mk" <<'MAKE'
+$(call inherit-product, vendor/extra/shortcut/product.mk)
+MAKE
+fi
+
+if [[ -n ${JESUSOS_LOCAL:-} ]]; then
+  [[ $action == apply || $action == verify ]] || fail "Unexpected action"
+  python3 -IB "$manifest/tools/local-agent/product.py" "$JESUSOS_LOCAL" "$stage/runtime"
+  cat >>"$stage/product.mk" <<'MAKE'
+ifeq ($(TARGET_PRODUCT)-$(TARGET_BUILD_VARIANT),lineage_sdk_phone_x86_64-userdebug)
+PRODUCT_PACKAGES += JesusRuntime
+endif
+MAKE
+fi
+
 python3 -IB - "$module" <<'PY'
 from pathlib import Path
 import re, sys

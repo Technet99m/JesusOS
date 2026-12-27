@@ -80,7 +80,6 @@ final class AgentMode {
                 stored = preferences(context).edit().putBoolean(ENABLED, false).commit();
                 if (supported(context)) {
                     stored &= gestures(context, false);
-                    service(context, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
                 }
             } else {
                 stored = false;
@@ -88,6 +87,7 @@ final class AgentMode {
         } finally {
             ScreenCapture.clear();
             AskActivity.cancelAgentRequest();
+            LocalAgentActivity.stopRuntime();
             context.sendBroadcast(new Intent(ACTION_STOP).setPackage(AgentProvider.CONTROLLER));
             context.sendBroadcast(new Intent(ACTION_STOP).setPackage(context.getPackageName()));
         }
@@ -102,7 +102,12 @@ final class AgentMode {
             disable(context);
             return false;
         }
-        service(context, PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
+        ComponentName service = new ComponentName(context, JesusVoiceService.class);
+        context.getPackageManager()
+                .setComponentEnabledSetting(
+                        service,
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP);
         return true;
     }
 
@@ -140,18 +145,10 @@ final class AgentMode {
                 .commit();
     }
 
-    private static void service(Context context, int state) {
-        if (decided(context)) {
-            context.getPackageManager()
-                    .setComponentEnabledSetting(
-                            new ComponentName(context, context.getPackageName() + ".FirstBoot"),
-                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                            PackageManager.DONT_KILL_APP);
-        }
-        ComponentName service = new ComponentName(context, JesusVoiceService.class);
-        PackageManager packages = context.getPackageManager();
-        if (packages.getComponentEnabledSetting(service) != state) {
-            packages.setComponentEnabledSetting(service, state, PackageManager.DONT_KILL_APP);
-        }
+    static void stop(Context context) {
+        if (!disable(context))
+            android.widget.Toast.makeText(
+                            context, R.string.agent_off_failed, android.widget.Toast.LENGTH_LONG)
+                    .show();
     }
 }

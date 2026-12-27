@@ -61,8 +61,12 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         boolean settled = now - lastRequest >= TIMEOUT_MS;
         if ((flags & CONTEXT) != 0) lastRequest = now;
         ComponentName visible = onlyActivity(args);
-        if ((flags & SHOW_SOURCE_ASSIST_GESTURE) == 0) {
+        if (!ScreenCapture.unlocked(getContext())) {
             hide();
+        } else if (!ScreenCapture.optedIn(getContext())) {
+            open(new Intent(getContext(), T3Activity.class));
+        } else if ((flags & SHOW_SOURCE_ASSIST_GESTURE) == 0) {
+            openPanel();
         } else if ((flags & CONTEXT) == CONTEXT
                 && settled
                 && eligible(visible)

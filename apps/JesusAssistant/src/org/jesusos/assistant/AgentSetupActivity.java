@@ -36,9 +36,10 @@ public final class AgentSetupActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (!AgentMode.supported(this)
-                || ("android.intent.action.UPGRADE_SETUP".equals(getIntent().getAction())
-                        && AgentMode.decided(this))) {
+        boolean wizard =
+                "org.lineageos.settings.device.SUW_SETTINGS".equals(getIntent().getAction());
+        if (wizard) setResult(RESULT_OK);
+        if (!AgentMode.supported(this) || (state == null && wizard && AgentMode.decided(this))) {
             finish();
             return;
         }
@@ -51,6 +52,9 @@ public final class AgentSetupActivity extends Activity {
         // Turning it off works even if something covers the button.
         findViewById(R.id.agent_off).setOnClickListener(view -> turnOff());
         findViewById(R.id.agent_close).setOnClickListener(view -> finish());
+        getOnBackInvokedDispatcher()
+                .registerOnBackInvokedCallback(
+                        android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::finish);
         if (state != null) {
             settingUp = state.getBoolean("settingUp");
             askedAssistant = state.getBoolean("askedAssistant");
@@ -126,6 +130,12 @@ public final class AgentSetupActivity extends Activity {
         settingUp = AgentMode.enable(this);
         notice = settingUp ? 0 : R.string.agent_save_failed;
         render();
+    }
+
+    @Override
+    public void finish() {
+        if (root != null && !AgentMode.decided(this)) AgentMode.stop(this);
+        super.finish();
     }
 
     private void turnOff() {

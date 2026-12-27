@@ -292,7 +292,7 @@ public final class AskActivity extends Activity {
     /** Turns the mode off, ends its request and closes this screen. Safe to repeat. */
     private void stopAgent() {
         // Off before the broadcast arrives if AgentMode sent it, so this can't loop.
-        if (AgentMode.enabled(this)) AgentMode.disable(this);
+        if (AgentMode.enabled(this)) AgentMode.stop(this);
         endAgent();
     }
 
@@ -362,10 +362,11 @@ public final class AskActivity extends Activity {
     }
 
     private boolean screenshotsEnabled() {
-        return getPackageManager()
-                        .getComponentEnabledSetting(
-                                new ComponentName(this, JesusVoiceService.class))
-                == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        return ScreenCapture.optedIn(this)
+                && getPackageManager()
+                                .getComponentEnabledSetting(
+                                        new ComponentName(this, JesusVoiceService.class))
+                        == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
     }
 
     private void toggleScreenshots() {
@@ -380,13 +381,14 @@ public final class AskActivity extends Activity {
                 .putBoolean("gestures", enable)
                 .commit()) return;
         notice = 0;
-        getPackageManager()
-                .setComponentEnabledSetting(
-                        new ComponentName(this, JesusVoiceService.class),
-                        !enable
-                                ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-                                : PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                        PackageManager.DONT_KILL_APP);
+        // Leave the selected voice service bound. It falls back to the text panel
+        // without keeping an image when gestures are off.
+        if (enable)
+            getPackageManager()
+                    .setComponentEnabledSetting(
+                            new ComponentName(this, JesusVoiceService.class),
+                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                            PackageManager.DONT_KILL_APP);
         render();
     }
 

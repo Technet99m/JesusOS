@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/surface"
+    android:background="@drawable/jos_overlay"
     android:fadeScrollbars="false"
     android:saveEnabled="false">
 
@@ -19,7 +19,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:accessibilityHeading="true"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="variable-title-large-emphasized"
             android:text="@string/share_title"
             android:textColor="@color/ink"
             android:textSize="19sp" />
@@ -29,7 +29,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginVertical="12dp"
-            android:background="@drawable/field"
+            android:background="@drawable/jos_field"
             android:padding="14dp"
             android:saveEnabled="false"
             android:textColor="@color/ink"

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default holder of the assistant role. Must be a preinstalled app. -->
+    <string name="config_defaultAssistant" translatable="false">org.jesusos.assistant</string>
+
+    <!-- Long-press Power: 5 is the assistant. LineageOS uses 1, the power menu. -->
+    <integer name="config_longPressOnPowerBehavior">5</integer>
+
+    <!-- Power + Volume Up: 2 is the power menu. LineageOS uses 1, mute. Keep this together with
+         the setting above, or no hardware key opens the power menu. -->
+    <integer name="config_keyChordPowerVolumeUp">2</integer>
+</resources>

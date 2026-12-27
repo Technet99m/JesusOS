@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="icon">#00695E</color>
-    <style name="SystemDialog" parent="@android:style/Theme.Material.Light.Dialog.NoActionBar" />
-    <color name="surface">#FAFCFC</color>
-    <color name="field">#EDF3F3</color>
-    <color name="ink">#102B32</color>
-    <color name="secondary">#486167</color>
-    <color name="accent">#00695E</color>
-    <color name="on_accent">#FFFFFF</color>
+    <color name="surface">@color/jos_surface</color>
+    <color name="field">@color/jos_field</color>
+    <color name="ink">@color/jos_text</color>
+    <color name="secondary">@color/jos_text_muted</color>
+    <color name="accent">@color/jos_accent</color>
+    <color name="on_accent">@color/jos_on_accent</color>
 </resources>
