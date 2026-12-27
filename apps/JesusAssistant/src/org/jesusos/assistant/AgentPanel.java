@@ -12,12 +12,24 @@ final class AgentPanel {
     private AgentPanel() {}
 
     static void refresh(Activity activity) {
+        View local = activity.findViewById(R.id.local_agent_open);
+        local.setVisibility(View.GONE);
         if (!AgentMode.available(activity)) {
             activity.findViewById(R.id.agent_controls).setVisibility(View.GONE);
             return;
         }
         activity.findViewById(R.id.agent_controls).setVisibility(View.VISIBLE);
         boolean active = AgentMode.enabled(activity);
+        if (active) {
+            local.setVisibility(View.VISIBLE);
+            local.setOnClickListener(
+                    v -> {
+                        if (AgentMode.enabled(activity))
+                            activity.startActivity(
+                                    new Intent(activity, LocalAgentActivity.class)
+                                            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                    });
+        }
         Button mode = activity.findViewById(R.id.agent_settings);
         mode.setText(active ? R.string.agent_on : R.string.agent_title);
         mode.setOnClickListener(v -> AgentMode.launch(activity));
@@ -25,7 +37,7 @@ final class AgentPanel {
         stop.setVisibility(active ? View.VISIBLE : View.GONE);
         stop.setOnClickListener(
                 v -> {
-                    AgentMode.disable(activity);
+                    AgentMode.stop(activity);
                     refresh(activity);
                 });
         View report = activity.findViewById(R.id.agent_report);

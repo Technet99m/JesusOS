@@ -132,6 +132,54 @@ for dir in src res; do
   done
 done
 
+if [[ -d $manifest/tools/platform/shortcut ]]; then
+  shortcut=$manifest/tools/platform/shortcut
+  for path in Android.bp AndroidManifest.xml product.mk res/values/config.xml; do
+    [[ -f $shortcut/$path && $(realpath -e -- "$shortcut/$path") == "$shortcut/$path" &&
+    $(stat -c %h -- "$shortcut/$path") == 1 ]] || fail "Expected a regular shortcut input"
+    mkdir -p -- "$(dirname "$stage/shortcut/$path")"
+    install -m 600 -- "$shortcut/$path" "$stage/shortcut/$path"
+  done
+  cat >>"$stage/product.mk" <<'MAKE'
+$(call inherit-product, vendor/extra/shortcut/product.mk)
+MAKE
+fi
+
+if [[ -n ${JESUSOS_LOCAL:-} ]]; then
+  [[ $action == apply || $action == verify ]] || fail "Unexpected action"
+  (
+    mkdir -p "$JESUSOS_LOCAL"/{cache,gopath,tmp,tools-home}
+    export GOCACHE=$JESUSOS_LOCAL/cache GOPATH=$JESUSOS_LOCAL/gopath TMPDIR=$JESUSOS_LOCAL/tmp HOME=$JESUSOS_LOCAL/tools-home
+    export GOTOOLCHAIN=local GOENV=off GOPROXY=off GOTELEMETRY=off CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+    for helper in t3bridge jesusd; do
+      (cd "$manifest/tools/local-agent/$helper" && go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$run/$helper" .)
+    done
+  )
+  python3 -IB "$manifest/tools/local-agent/product.py" "$JESUSOS_LOCAL" "$stage/runtime" "$run"
+  for grid in 4x5 5x5; do
+    layout=packages/apps/Launcher3/res/xml/default_workspace_${grid}.xml
+    input=$manifest/ui/home/overlay/$layout
+    [[ -f $input && $(realpath -e "$input") == "$input" && $(stat -c %h "$input") == 1 ]] ||
+      fail "Expected the phone launcher layout"
+    mkdir -p -- "$(dirname "$stage/overlay-home/$layout")"
+    install -m 600 "$input" "$stage/overlay-home/$layout"
+  done
+  install -m 600 "$manifest/tools/platform/jesusd.rc" "$stage/runtime/jesusd.rc"
+  mkdir -m 700 "$stage/runtime-policy"
+  for input in "$manifest/tools/platform/runtime-policy/"*; do
+    [[ -f $input && ! -L $input ]] || fail "Expected regular runtime policy file"
+    [[ $input != *.md ]] || continue
+    install -m 600 "$input" "$stage/runtime-policy/"
+  done
+  cat >>"$stage/product.mk" <<'MAKE'
+ifeq ($(TARGET_PRODUCT)-$(TARGET_BUILD_VARIANT),lineage_sdk_phone_x86_64-userdebug)
+PRODUCT_PACKAGES += JesusRuntime
+PRODUCT_PACKAGE_OVERLAYS += vendor/extra/overlay-home
+PRODUCT_PRIVATE_SEPOLICY_DIRS += vendor/extra/runtime-policy
+endif
+MAKE
+fi
+
 python3 -IB - "$module" <<'PY'
 from pathlib import Path
 import re, sys

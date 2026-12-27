@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <dimen name="jos_space_1">4dp</dimen>
+    <dimen name="jos_space_2">8dp</dimen>
+    <dimen name="jos_space_3">12dp</dimen>
+    <dimen name="jos_space_4">16dp</dimen>
+    <dimen name="jos_space_6">24dp</dimen>
+
+    <dimen name="jos_radius_overlay">16dp</dimen>
+    <dimen name="jos_radius">10dp</dimen>
+    <dimen name="jos_radius_chip">6dp</dimen>
+    <dimen name="jos_border">1dp</dimen>
+    <dimen name="jos_border_focus">2dp</dimen>
+    <dimen name="jos_touch">48dp</dimen>
+</resources>

@@ -1,0 +1,76 @@
+package org.jesusos.assistant;
+
+import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.net.LocalSocket;
+import android.net.LocalSocketAddress;
+import android.os.Build;
+import android.os.SystemClock;
+import android.os.UserManager;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeoutException;
+import org.json.JSONObject;
+
+/** The Android client has no network permission, environment secret or provider credentials. */
+final class T3Runtime {
+    private static final int OWNER = 5901;
+    private static final LocalSocketAddress SERVICE =
+            new LocalSocketAddress("org.jesusos.t3.v1", LocalSocketAddress.Namespace.ABSTRACT);
+
+    private T3Runtime() {}
+
+    static synchronized JSONObject call(Context app, String op, String thread, String title)
+            throws Exception {
+        if (!"lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
+                || !"userdebug".equals(Build.TYPE)
+                || (app.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0
+                || !app.getSystemService(UserManager.class).isSystemUser()
+                || !app.getSystemService(UserManager.class).isUserUnlocked())
+            throw new SecurityException();
+        JSONObject request =
+                new JSONObject().put("operation", op).put("threadId", thread).put("title", title);
+        byte[] line = (request.toString() + "\n").getBytes(StandardCharsets.UTF_8);
+        if (line.length > 16384) throw new IllegalArgumentException();
+        long end = SystemClock.elapsedRealtime() + 105000;
+        do {
+            try (LocalSocket socket = new LocalSocket()) {
+                try {
+                    socket.connect(SERVICE);
+                } catch (IOException starting) {
+                    if (!op.equals("list")) throw starting;
+                    Thread.sleep(400);
+                    continue;
+                }
+                if (socket.getPeerCredentials().getUid() != OWNER) throw new SecurityException();
+                // A queued create may still commit. Wait through the bridge deadline and never
+                // replay it.
+                socket.setSoTimeout(op.equals("new") ? 210000 : 30000);
+                socket.getOutputStream().write(line);
+                JSONObject reply = read(socket.getInputStream());
+                if (reply.has("error")) throw new IOException();
+                return reply;
+            }
+        } while (SystemClock.elapsedRealtime() < end);
+        throw new TimeoutException();
+    }
+
+    private static JSONObject read(InputStream stream) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        for (int n; (n = stream.read(buffer)) != -1; ) {
+            if (out.size() + n > 4194304) throw new IOException();
+            for (int i = 0; i < n; i++) {
+                if (buffer[i] == '\n') {
+                    if (i != n - 1) throw new IOException();
+                    out.write(buffer, 0, i);
+                    return new JSONObject(out.toString("UTF-8"));
+                }
+            }
+            out.write(buffer, 0, n);
+        }
+        throw new IOException();
+    }
+}

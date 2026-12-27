@@ -340,7 +340,10 @@ export async function infer(
               stage = "approval check";
               if (beforeSend) await Promise.race([beforeSend(), ended]);
               // Let a signal that has already arrived reach its handler first.
-              await Bun.sleep(0);
+              // Bun.sleep(0) may resume before the signal queue is serviced.
+              await new Promise<void>((resolve) =>
+                setImmediate(() => setTimeout(resolve, 10)),
+              );
               checkCancelled();
               stage = "answer";
               await send(content);

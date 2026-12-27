@@ -1,0 +1,17 @@
+# The emulator runtime is for the owner only. init restarts a failed service.
+service jesus-runtime /product/bin/jos/jesusd
+    class late_start
+    user 5901
+    group 5901 inet
+    capabilities
+    disabled
+    restart_period 8
+    setenv HOME /data/misc_ce/0/jesusos
+
+on property:sys.user.0.ce_available=true && property:sys.boot_completed=1
+    mkdir /data/misc_ce/0/jesusos 0700 5901 5901
+    restorecon /data/misc_ce/0/jesusos
+    start jesus-runtime
+
+on property:sys.user.0.ce_available=false
+    stop jesus-runtime

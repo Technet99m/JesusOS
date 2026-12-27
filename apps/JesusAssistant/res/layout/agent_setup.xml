@@ -3,7 +3,7 @@
     android:id="@+id/agent_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/surface"
+    android:background="@color/jos_surface"
     android:forceDarkAllowed="false"
     android:orientation="vertical">
 
@@ -12,29 +12,22 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:minHeight="56dp"
-        android:paddingStart="20dp"
-        android:paddingEnd="8dp">
+        android:paddingStart="@dimen/jos_space_4"
+        android:paddingEnd="@dimen/jos_space_1">
 
         <TextView
             android:id="@+id/agent_title"
+            style="@style/JosText.Title"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:accessibilityHeading="true"
-            android:fontFamily="sans-serif-medium"
-            android:paddingVertical="8dp"
-            android:text="@string/agent_title"
-            android:textColor="@color/ink"
-            android:textSize="20sp" />
+            android:paddingVertical="@dimen/jos_space_2"
+            android:text="@string/agent_title" />
 
         <ImageButton
             android:id="@+id/agent_close"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            style="@style/JosIconButton"
             android:contentDescription="@string/agent_close"
-            android:src="@android:drawable/ic_menu_close_clear_cancel"
-            android:tint="@color/ink" />
+            android:src="@drawable/jos_ic_close" />
     </LinearLayout>
 
     <ScrollView
@@ -48,40 +41,37 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="12dp">
+            android:paddingHorizontal="@dimen/jos_space_4"
+            android:paddingTop="@dimen/jos_space_1"
+            android:paddingBottom="@dimen/jos_space_3">
 
             <TextView
-                style="@style/Note"
-                android:paddingBottom="12dp"
-                android:text="@string/agent_intro"
-                android:textColor="@color/ink"
-                android:textSize="18sp" />
+                style="@style/JosText.Prose"
+                android:text="@string/agent_intro" />
+
+            <LinearLayout
+                style="@style/JosCard"
+                android:layout_marginTop="@dimen/jos_space_3">
+
+                <TextView
+                    style="@style/JosText.Prose"
+                    android:text="@string/agent_sent" />
+
+                <TextView
+                    style="@style/JosText.Prose"
+                    android:layout_marginTop="@dimen/jos_space_3"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/agent_test_only" />
+            </LinearLayout>
 
             <TextView
-                style="@style/Note"
-                android:paddingBottom="12dp"
-                android:text="@string/agent_sent"
-                android:textColor="@color/ink"
-                android:textSize="16sp" />
-
-            <TextView
-                style="@style/Note"
-                android:layout_marginBottom="12dp"
-                android:background="@drawable/field"
-                android:fontFamily="sans-serif-medium"
-                android:padding="14dp"
-                android:text="@string/agent_test_only"
-                android:textColor="@color/ink"
-                android:textSize="16sp" />
-
-            <TextView
-                style="@style/Note"
+                style="@style/JosText.Note"
+                android:layout_marginTop="@dimen/jos_space_3"
                 android:text="@string/agent_steps" />
 
             <TextView
-                style="@style/Note"
+                style="@style/JosText.Note"
+                android:layout_marginTop="@dimen/jos_space_2"
                 android:text="@string/agent_off_note" />
         </LinearLayout>
     </ScrollView>
@@ -91,51 +81,60 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingVertical="12dp">
+        android:paddingHorizontal="@dimen/jos_space_4"
+        android:paddingVertical="@dimen/jos_space_3">
 
         <TextView
             android:id="@+id/agent_status"
-            style="@style/Note"
-            android:accessibilityLiveRegion="polite"
-            android:textColor="@color/ink"
-            android:textSize="15sp" />
+            style="@style/JosText"
+            android:accessibilityLiveRegion="polite" />
 
         <TextView
             android:id="@+id/agent_notice"
-            style="@style/Note"
+            style="@style/JosText.Prose"
+            android:layout_marginTop="@dimen/jos_space_2"
             android:accessibilityLiveRegion="polite"
-            android:textColor="@color/ink"
+            android:background="@drawable/jos_card_error"
+            android:padding="@dimen/jos_space_3"
+            android:textSize="14sp"
             android:visibility="gone" />
 
         <Button
             android:id="@+id/agent_enable"
-            style="@style/Action.Primary"
+            style="@style/JosButton.Primary"
             android:layout_width="match_parent"
+            android:layout_marginTop="@dimen/jos_space_2"
             android:filterTouchesWhenObscured="true"
+            android:paddingVertical="@dimen/jos_space_2"
             android:text="@string/agent_enable"
             android:visibility="gone" />
 
         <Button
             android:id="@+id/agent_assistant"
-            style="@style/Action.Primary"
+            style="@style/JosButton.Primary"
             android:layout_width="match_parent"
+            android:layout_marginTop="@dimen/jos_space_2"
             android:filterTouchesWhenObscured="true"
+            android:paddingVertical="@dimen/jos_space_2"
             android:text="@string/agent_assistant"
             android:visibility="gone" />
 
         <Button
             android:id="@+id/agent_access"
-            style="@style/Action.Primary"
+            style="@style/JosButton.Primary"
             android:layout_width="match_parent"
+            android:layout_marginTop="@dimen/jos_space_2"
             android:filterTouchesWhenObscured="true"
+            android:paddingVertical="@dimen/jos_space_2"
             android:text="@string/agent_access"
             android:visibility="gone" />
 
         <Button
             android:id="@+id/agent_off"
-            style="@style/Action"
+            style="@style/JosButton.Secondary"
             android:layout_width="match_parent"
+            android:layout_marginTop="@dimen/jos_space_2"
+            android:paddingVertical="@dimen/jos_space_2"
             android:text="@string/agent_keep_off" />
     </LinearLayout>
 </LinearLayout>

@@ -1,0 +1,251 @@
+// Command jesusd runs the genuine T3 Code server on this phone and lets the JesusOS
+// assistant list, create and open threads through t3bridge.
+//
+// Android init starts it after the first unlock under its own UID and SELinux domain.
+// It logs only fixed words: never output of T3, credentials or user content.
+// See README.md for the contract.
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"syscall"
+	"time"
+)
+
+const (
+	runtimeID  = 5901 // UID and GID
+	binDir     = "/product/bin/jos"
+	dataDir    = "/data/misc_ce/0/jesusos"
+	socketName = "@org.jesusos.t3.v1"
+
+	startTime = 90 * time.Second
+	stopTime  = 10 * time.Second
+	// The bridge stops itself after 120 seconds and then still revokes its session.
+	bridgeTime  = 150 * time.Second
+	bridgeGrace = 20 * time.Second
+)
+
+// stage is a fixed failure. Underlying errors are dropped, because they could quote
+// private paths or text.
+type stage string
+
+func (s stage) Error() string { return string(s) }
+
+// daemon is one T3 server together with what its bridge calls need.
+type daemon struct {
+	t3, bridge            string
+	home, base, tmp, work string
+	port                  int
+	secret                string
+	server                *exec.Cmd
+	exited                chan struct{} // closed when the server is gone
+}
+
+func main() {
+	// Pdeathsig follows the thread that started the child, and the main thread lives
+	// as long as the process.
+	runtime.LockOSThread()
+	if err := run(); err != nil {
+		os.Stderr.WriteString("jesusd: " + err.Error() + "\n")
+		// init records the exit status even when stderr is unavailable.
+		for i, reason := range []stage{"wrong identity", "cannot disable core dumps", "data directory refused", "settings refused", "no port", "cannot start server", "server not ready", "socket unavailable", "server exited", "socket failed"} {
+			if err == reason {
+				os.Exit(10 + i)
+			}
+		}
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	if len(os.Args) != 1 || os.Getuid() != runtimeID || os.Geteuid() != runtimeID ||
+		os.Getgid() != runtimeID || os.Getegid() != runtimeID {
+		return stage("wrong identity")
+	}
+	syscall.Umask(0o077)
+	// T3 and the bridge hold secrets in memory; children inherit this.
+	if syscall.Setrlimit(syscall.RLIMIT_CORE, &syscall.Rlimit{}) != nil {
+		return stage("cannot disable core dumps")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+
+	d := &daemon{t3: binDir + "/t3", bridge: binDir + "/t3bridge"}
+	if err := d.prepare(dataDir); err != nil {
+		return err
+	}
+	if err := d.start(); err != nil {
+		return err
+	}
+	defer d.stop()
+	if err := d.ready(ctx); err != nil {
+		return err
+	}
+	l, err := net.Listen("unix", socketName)
+	if err != nil {
+		return stage("socket unavailable")
+	}
+	failed := make(chan struct{})
+	s := newService(trusted, d.call)
+	go func() { s.serve(l); close(failed) }()
+	select {
+	case <-ctx.Done():
+		return nil
+	case <-d.exited:
+		return stage("server exited")
+	case <-failed:
+		return stage("socket failed")
+	}
+}
+
+// prepare creates the private directories and, once, T3's settings.
+func (d *daemon) prepare(home string) error {
+	if !private(home) {
+		return stage("data directory refused")
+	}
+	d.home = home
+	d.base, d.tmp, d.work = filepath.Join(home, "t3"), filepath.Join(home, "tmp"), filepath.Join(home, "Projects")
+	state := filepath.Join(d.base, "userdata")
+	for _, dir := range []string{d.base, d.tmp, d.work, state} {
+		if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, os.ErrExist) || !private(dir) {
+			return stage("data directory refused")
+		}
+	}
+	// Keep existing settings, which may have been changed in T3. The rename means that
+	// a crash cannot leave a half-written file behind.
+	settings := filepath.Join(state, "settings.json")
+	if _, err := os.Lstat(settings); err == nil {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return stage("settings refused")
+	}
+	fresh := settings + ".jesusd"
+	if os.WriteFile(fresh, []byte(`{"enableProviderUpdateChecks":false}`), 0o600) != nil ||
+		os.Rename(fresh, settings) != nil {
+		return stage("settings refused")
+	}
+	return nil
+}
+
+// private reports whether path is a real directory that only this UID can use.
+func private(path string) bool {
+	st, err := os.Lstat(path)
+	return err == nil && st.IsDir() && st.Mode().Perm() == 0o700 &&
+		int(st.Sys().(*syscall.Stat_t).Uid) == os.Getuid()
+}
+
+func secret() string {
+	var b [32]byte
+	rand.Read(b[:]) // never fails: Go stops the program instead
+	return hex.EncodeToString(b[:])
+}
+
+func (d *daemon) env() []string {
+	return []string{"HOME=" + d.home, "TMPDIR=" + d.tmp, "PATH=" + binDir + ":/system/bin",
+		"LD_LIBRARY_PATH=" + binDir, "T3CODE_TELEMETRY_ENABLED=false", "DO_NOT_TRACK=1", "LANG=C.UTF-8"}
+}
+
+// start launches T3 as t3bridge/README.md specifies. Call it from the main thread.
+func (d *daemon) start() error {
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return stage("no port")
+	}
+	// Another program may take the port before T3 does. Then T3 fails or the bridge
+	// refuses the impostor, and init starts us again.
+	d.port = l.Addr().(*net.TCPAddr).Port
+	l.Close()
+
+	d.secret = secret()
+	unused := secret()
+	boot, err := json.Marshal(map[string]any{"mode": "desktop", "noBrowser": true, "port": d.port,
+		"host": "127.0.0.1", "desktopBootstrapToken": unused, "desktopBootstrapSecret": unused,
+		"desktopReadinessSecret": d.secret, "tailscaleServeEnabled": false, "tailscaleServePort": 443})
+	if err != nil {
+		return stage("cannot start server")
+	}
+	d.server = exec.Command(d.t3, "serve", "--mode", "web", "--host", "127.0.0.1", "--port", strconv.Itoa(d.port),
+		"--base-dir", d.base, "--no-browser", "--bootstrap-fd", "0")
+	d.server.Env, d.server.Dir = d.env(), d.work
+	d.server.Stdin = bytes.NewReader(append(boot, '\n'))
+	// Stdout and stderr stay nil, which is /dev/null: serve prints pairing details.
+	d.server.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	if d.server.Start() != nil {
+		return stage("cannot start server")
+	}
+	d.exited = make(chan struct{})
+	go func() { d.server.Wait(); close(d.exited) }()
+	return nil
+}
+
+func (d *daemon) stop() {
+	d.server.Process.Signal(syscall.SIGTERM)
+	select {
+	case <-d.exited:
+	case <-time.After(stopTime):
+		d.server.Process.Kill()
+		<-d.exited
+	}
+}
+
+// ready waits for T3. The first list that succeeds also creates the "This phone" project.
+func (d *daemon) ready(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, startTime)
+	defer cancel()
+	go func() {
+		select {
+		case <-d.exited:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	for ctx.Err() == nil {
+		reply := d.call(ctx, "list", []byte(`{"operation":"list"}`+"\n"))
+		var r struct{ Error code }
+		if json.Unmarshal(reply, &r) == nil && r.Error == "" {
+			return nil
+		}
+		// Only a server that is still starting is worth another try.
+		if ctx.Err() == nil && r.Error != errUnavailable {
+			return stage("server refused: " + string(r.Error))
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+	return stage("server not ready")
+}
+
+// call runs the bridge exactly once and returns one line. It never tries again: the
+// first attempt may have created a thread.
+func (d *daemon) call(ctx context.Context, operation string, line []byte) []byte {
+	ctx, cancel := context.WithTimeout(ctx, bridgeTime)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, d.bridge)
+	cmd.Env = append(d.env(), "T3_BIN="+d.t3, "T3_BASE_DIR="+d.base, "T3_WORK="+d.work,
+		"T3_PORT="+strconv.Itoa(d.port), "T3_READINESS_SECRET="+d.secret)
+	cmd.Dir = d.work
+	cmd.Stdin = bytes.NewReader(line)
+	out := &capped{}
+	cmd.Stdout = out
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = bridgeGrace
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	runtime.LockOSThread()
+	err := cmd.Run()
+	runtime.UnlockOSThread()
+	return reply(operation, out, err == nil)
+}
