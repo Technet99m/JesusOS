@@ -66,9 +66,10 @@ bun tools/emulator/smoke.ts --kind lineage --boots 1 --provision \
   “What was the selected word?” to that thread without repeating the quote.
 - **Image** adds `--visual-t3` to the command. The driver opts in to gesture
   screenshots, temporarily assigns the assistant role and grants the Android
-  screen context request if needed. The Android assist
-  gesture over Jelly supplies a screenshot. The phone extracts its five-color
-  panel and shows only the outgoing pixels enlarged. The test cancels review, checks the outbox, then confirms a new review.
+  screen context request if needed. The Android assist gesture over Jelly
+  supplies a screenshot. The phone extracts its five-color panel and shows
+  only the outgoing pixels enlarged. The test cancels review, checks the
+  outbox, then confirms a new review.
   The host checks the source and all pixels, compares the model's response with
   the randomly chosen order, and checks the displayed answer and thread link
   by digest. The role is removed on exit. The guest is disposable.
@@ -88,6 +89,23 @@ one synthetic image into MediaStore on a fresh emulator and uses the system
 picker to select it. It removes the source, cancels the review, removes the
 image and checks for an empty outbox. It never launches a model or presses
 Confirm and deletes only its own MediaStore item.
+
+## Verify a visual result
+
+Check the private event record for the empty outbox after cancellation,
+the accepted thread, a matching result, the phone's `visual_done` phase
+and role restoration. Open the recorded thread and verify that the viewer
+read the temporary file. The question provides the source label and package.
+Only the image supplies the random order.
+
+Two SHA-256 values let you check the response without retaining a screenshot.
+
+- For `pixelsSha256`, expand the five reported colors into solid 30 × 60
+  bars. Hash the 150 × 60 RGB bytes in row order, without alpha or headers.
+  Each channel is either 0 or 255.
+- For `displaySha256`, hash the UTF-8 reply with outer whitespace trimmed,
+  one newline and the exact `t3-thread://` link. The phone independently
+  reads both fields from the result screen and checks that digest.
 
 ## Data handling
 
