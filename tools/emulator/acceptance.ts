@@ -497,14 +497,18 @@ function check(dir: string, options: Options, failures: string[]): Result {
         "t3_thread_launch",
         "t3_thread_list",
         "t3_thread_send",
+        "t3_thread_send",
         "t3_thread_read",
       ];
       const stages = [
         "links",
         "projects",
         "lost",
+        "restore",
         "reconcile",
-        "followup",
+        "followup_lost",
+        "restore_followup",
+        "retry",
         "read",
       ];
       fail(
@@ -514,10 +518,12 @@ function check(dir: string, options: Options, failures: string[]): Result {
           call.host === "loopback fixture" &&
           matches(call.localNetwork, /^(implicit|absent)$/) &&
           Array.isArray(call.pids) &&
-          call.pids.length === 2 &&
-          call.pids[0] !== call.pids[1] &&
+          call.pids.length === 3 &&
+          new Set(call.pids).size === 3 &&
           call.pids.every((pid) => count(pid) && pid > 0 && pid <= 9999999) &&
           call.restored === "UNCERTAIN" &&
+          call.followupRestored === "UNCERTAIN" &&
+          call.deliveries === 1 &&
           JSON.stringify(call.methods) === JSON.stringify(methods) &&
           JSON.stringify(call.passed) === JSON.stringify(stages),
         "invalid linked recovery",

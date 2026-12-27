@@ -47,13 +47,19 @@ public final class LinkedTests extends Instrumentation {
                 scenario.launch();
                 result.putString("passed", Scenario.LAUNCHED);
             } else {
-                require("recover".equals(phase));
+                require("recover".equals(phase) || "retry".equals(phase));
                 int previous = Integer.parseInt(arguments.getString("previous"));
                 require(previous > 0 && previous != pid);
                 scenario = new Scenario(endpoint, TestAccess.store(preferences));
-                scenario.recover();
-                require(preferences.edit().clear().commit());
-                result.putString("passed", Scenario.RECOVERED);
+                if ("recover".equals(phase)) {
+                    scenario.recover();
+                    // The uncertain follow-up stays on disk for the retry phase.
+                    result.putString("passed", Scenario.RECOVERED);
+                } else {
+                    scenario.retry();
+                    require(preferences.edit().clear().commit());
+                    result.putString("passed", Scenario.RETRIED);
+                }
             }
             result.putString("phase", phase);
             result.putInt("pid", pid);

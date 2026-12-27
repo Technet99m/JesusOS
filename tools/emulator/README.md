@@ -137,8 +137,11 @@ two reboots, four different boot IDs, one image identity, enforcing SELinux,
 Home, Settings, a browser request, a stable system server and crash checks.
 The checker verifies any requested save or restore. Pass `--require-restore`
 to reject runs without a verified rewind. When the run includes `--linked`,
-the checker requires two distinct process IDs, the saved uncertain state
-and exactly one launch among six ordered requests on the loopback fixture.
+the checker requires three distinct process IDs and two saved uncertain
+states. Seven ordered calls include one launch and two identical follow-up
+attempts. Only the first send creates a message on the synthetic host. This
+checks the client's recovery under simulated deduplication. Live T3 delivery
+guarantees remain unverified.
 `--integrated` requires `--checksums` and checks for the system assistant before and after reboot, the role and return checks,
 local thread persistence, share consent and a separate selected-text preview that returns no data to its caller. Use the checker from the matching source revision for older evidence. Stock requires the WebView shell
 and cannot satisfy either Lineage check.

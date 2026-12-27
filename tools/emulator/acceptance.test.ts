@@ -704,44 +704,74 @@ test("report compact results and exit codes", () => {
   }
 });
 
-test("require recovery by a different process and a single linked launch", () => {
+test("require three linked processes, one launch and one delivery after retry", () => {
   const run = fixture("stock");
   run.summary.linked = "/fixture";
   const check = () => checkEvidence(save(run), { stock: true });
   expect(check().ok).toBeFalse();
   const events = run.cold[1];
-  const linked: Event = {
+  const linked = {
     step: "Linked requests",
     elapsedMs: pick(run, 2, "after-reboot").elapsedMs,
     host: "loopback fixture",
     localNetwork: "implicit",
-    pids: [267, 300],
+    pids: [267, 300, 352],
     restored: "UNCERTAIN",
+    followupRestored: "UNCERTAIN",
+    deliveries: 1,
     methods: [
       "t3_environment_links",
       "t3_project_list",
       "t3_thread_launch",
       "t3_thread_list",
       "t3_thread_send",
+      "t3_thread_send",
       "t3_thread_read",
     ],
-    passed: ["links", "projects", "lost", "reconcile", "followup", "read"],
+    passed: [
+      "links",
+      "projects",
+      "lost",
+      "restore",
+      "reconcile",
+      "followup_lost",
+      "restore_followup",
+      "retry",
+      "read",
+    ],
   };
   events.splice(-2, 0, linked);
   expect(check()).toMatchObject({ ok: true, linked: true, notChecked: [] });
   for (const data of [
     { host: "other" },
-    { pids: [1, 1] },
-    { pids: [1, 0] },
+    { pids: undefined },
+    { pids: [1, 2] },
+    { pids: [1, 2, 3, 4] },
+    { pids: [1, 1, 2] },
+    { pids: [1, 2, 1] },
+    { pids: [1, 2, 2] },
+    { pids: [1, 2, 0] },
+    { pids: [1, 2, 3.5] },
     { restored: "SENDING" },
-    { passed: [] },
+    { followupRestored: undefined },
+    { followupRestored: "SENDING" },
+    { deliveries: undefined },
+    { deliveries: "1" },
+    { deliveries: 0 },
+    { deliveries: 2 },
+    ...linked.passed.map((missing) => ({
+      passed: linked.passed.filter((stage) => stage !== missing),
+    })),
+    { passed: [...linked.passed].reverse() },
+    { methods: linked.methods.filter((_, i) => i !== 5) },
+    { methods: [...linked.methods, "t3_thread_send"] },
     { methods: [...linked.methods, "t3_thread_launch"] },
   ]) {
     events.splice(-3, 1, { ...linked, ...data });
-    expect(check().ok).toBeFalse();
+    expect(check().ok, JSON.stringify(data)).toBeFalse();
   }
   events.splice(-3, 1, linked, linked);
   expect(check().ok).toBeFalse();
-  events.splice(-2, 1);
+  events.splice(-3, 2);
   expect(check().ok).toBeFalse();
 });

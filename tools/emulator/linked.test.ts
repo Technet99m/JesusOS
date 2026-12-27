@@ -48,15 +48,18 @@ test("bind only the nonce path, never forward extra context or credentials", asy
   }
 });
 
-function report(phase: "launch" | "recover") {
-  const first = phase === "launch";
+function report(phase: "launch" | "recover" | "retry") {
+  const info = {
+    launch: [123, "links,projects,lost"],
+    recover: [456, "restore,reconcile,followup_lost"],
+    retry: [789, "restore_followup,retry,read"],
+  }[phase];
   return [
     "INSTRUMENTATION_RESULT: local_network=implicit",
     "INSTRUMENTATION_RESULT: result=PASS",
     "INSTRUMENTATION_RESULT: phase=" + phase,
-    "INSTRUMENTATION_RESULT: pid=" + (first ? 123 : 456),
-    "INSTRUMENTATION_RESULT: passed=" +
-      (first ? "links,projects,lost" : "restore,reconcile,followup,read"),
+    "INSTRUMENTATION_RESULT: pid=" + info[0],
+    "INSTRUMENTATION_RESULT: passed=" + info[1],
     "INSTRUMENTATION_CODE: -1",
   ].join("\n");
 }
@@ -112,24 +115,54 @@ async function loseReply(url: string) {
   return first;
 }
 
+const thread = { environmentId: "lab", threadId: "thread" };
+const followUp = {
+  ...thread,
+  clientRequestId: "req2",
+  message: 'Reply with "Fixture complete" only',
+};
+
 async function recover(url: string) {
-  const thread = { environmentId: "lab", threadId: "thread" };
   expect((await call(url, 4, "t3_thread_list", launch)).status).toBe(200);
-  expect(
-    (
-      await call(url, 5, "t3_thread_send", {
-        ...thread,
-        clientRequestId: "req2",
-        message: 'Reply with "Fixture complete" only',
-      })
-    ).status,
-  ).toBe(200);
-  expect((await call(url, 6, "t3_thread_read", thread)).status).toBe(200);
+  expect((await call(url, 5, "t3_thread_send", followUp)).status).toBe(503);
+}
+async function retry(url: string) {
+  const receipt = await call(url, 6, "t3_thread_send", followUp);
+  expect(receipt.status).toBe(200);
+  expect(await receipt.json()).toMatchObject({
+    id: 6,
+    result: { structuredContent: { threadId: "thread", delivery: "started" } },
+  });
+  const read = await call(url, 7, "t3_thread_read", thread);
+  expect(read.status).toBe(200);
+  expect(await read.json()).toEqual({
+    jsonrpc: "2.0",
+    id: 7,
+    result: {
+      isError: false,
+      structuredContent: {
+        items: [
+          {
+            type: "message",
+            createdBy: "agent",
+            textTruncated: false,
+            text: "Fixture complete",
+          },
+        ],
+      },
+    },
+  });
 }
 
-function guest(recovery = report("recover"), stopOutput = "") {
+function guest(
+  recovery = report("recover"),
+  stopOutput = "",
+  final = report("retry"),
+  secondStop = "",
+) {
   let url = "";
-  let stopped = false;
+  let stops = 0;
+  let runs = 0;
   return async (args: string[], ms?: number) => {
     if (args[0] === "install") {
       expect(args).toEqual([
@@ -145,16 +178,17 @@ function guest(recovery = report("recover"), stopOutput = "") {
     if (args[1] === "am force-stop --user 0 org.jesusos.linkedtests") {
       expect(ms).toBe(10000);
       expect(url).not.toBe("");
-      expect(stopped).toBe(false);
-      stopped = true;
-      return stopOutput;
+      expect(stops + 1).toBe(runs);
+      return ++stops === 1 ? stopOutput : secondStop;
     }
     expect(ms).toBe(90000);
     const match =
-      /^am instrument -w -r --user 0 -e phase (launch|recover) -e port (\d+) -e nonce ([a-f0-9]{32})( -e previous 123)? org\.jesusos\.linkedtests\/\.LinkedTests$/.exec(
+      /^am instrument -w -r --user 0 -e phase (launch|recover|retry) -e port (\d+) -e nonce ([a-f0-9]{32})( -e previous (?:123|456))? org\.jesusos\.linkedtests\/\.LinkedTests$/.exec(
         args[1],
       );
     if (!match) throw Error("unexpected command");
+    expect(stops).toBe(runs);
+    expect(match[1]).toBe(["launch", "recover", "retry"][runs++]);
     const target = address(Number(match[2]), match[3]);
     if (match[1] === "launch") {
       expect(url).toBe("");
@@ -163,15 +197,19 @@ function guest(recovery = report("recover"), stopOutput = "") {
       await loseReply(url);
       return report("launch");
     }
-    expect(stopped).toBe(true);
     expect(target).toBe(url);
+    if (match[1] === "retry") {
+      expect(match[4]).toBe(" -e previous 456");
+      await retry(url);
+      return final;
+    }
     expect(match[4]).toBe(" -e previous 123");
     await recover(url);
     return recovery;
   };
 }
 
-test("lose one launch reply and recover exactly one thread in another process", async () => {
+test("recover one launch and one follow-up delivery across three processes", async () => {
   const events: object[] = [];
   await testLinked("/fixture", guest(), (step, event) =>
     events.push({ step, ...event }),
@@ -181,7 +219,9 @@ test("lose one launch reply and recover exactly one thread in another process", 
       step: "Linked requests",
       host: "loopback fixture",
       localNetwork: "implicit",
-      pids: [123, 456],
+      pids: [123, 456, 789],
+      followupRestored: "UNCERTAIN",
+      deliveries: 1,
       restored: "UNCERTAIN",
       methods: [
         "t3_environment_links",
@@ -189,9 +229,20 @@ test("lose one launch reply and recover exactly one thread in another process", 
         "t3_thread_launch",
         "t3_thread_list",
         "t3_thread_send",
+        "t3_thread_send",
         "t3_thread_read",
       ],
-      passed: ["links", "projects", "lost", "reconcile", "followup", "read"],
+      passed: [
+        "links",
+        "projects",
+        "lost",
+        "restore",
+        "reconcile",
+        "followup_lost",
+        "restore_followup",
+        "retry",
+        "read",
+      ],
     },
   ]);
 });
@@ -200,6 +251,11 @@ test("reject a failed stop or inconsistent recovery evidence despite correct tra
   const pass = report("recover");
   for (const command of [
     guest(pass, "Error"),
+    guest(pass, "", report("retry"), "Error"),
+    guest(pass, "", report("retry").replace("789", "123")),
+    guest(pass, "", report("retry").replace("789", "456")),
+    guest(pass, "", report("retry").replace("implicit", "absent")),
+    guest(pass, "", report("retry").replace("restore_followup,", "")),
     guest(pass.replace("456", "123")),
     guest(pass.replace("implicit", "absent")),
     guest(pass.replace("restore,", "")),
@@ -261,10 +317,74 @@ test("unexpected calls on the fixture path invalidate an otherwise complete run"
       await loseReply(url);
       host.beginRecovery();
       await recover(url);
+      host.beginRetry();
+      await retry(url);
       expect((await extra(url)).status).toBe(400);
-      expect(() => host.verify()).toThrow("after 6 accepted requests");
+      expect(() => host.verify()).toThrow("after 7 accepted requests");
     } finally {
       await host.stop();
     }
+  }
+});
+
+test("reject follow-up retry before process replacement or with changed arguments", async () => {
+  for (const change of [
+    null,
+    { clientRequestId: "req3" },
+    { environmentId: "other" },
+    { threadId: "other" },
+    { message: "extra" },
+    { projectId: "project" },
+  ]) {
+    const host = linkedHost();
+    try {
+      const url = address(host.port, host.nonce);
+      await loseReply(url);
+      host.beginRecovery();
+      await recover(url);
+      if (change) host.beginRetry();
+      expect(
+        (await call(url, 6, "t3_thread_send", { ...followUp, ...change }))
+          .status,
+      ).toBe(400);
+      expect(() => host.verify()).toThrow("after 5 accepted requests");
+      expect(() => host.beginRetry()).toThrow();
+    } finally {
+      await host.stop();
+    }
+  }
+});
+
+test("a passing instrumentation report cannot replace follow-up traffic", async () => {
+  for (const lastCall of [4, 5, 6]) {
+    const command = guest();
+    const events: object[] = [];
+    let stops = 0;
+    await expect(
+      testLinked(
+        "/fixture",
+        async (args, ms) => {
+          if (args[1].startsWith("am force-stop")) stops++;
+          const phase = lastCall === 4 ? "recover" : "retry";
+          if (!args[1].includes(" -e phase " + phase + " "))
+            return command(args, ms);
+          const match = / -e port (\d+) -e nonce ([a-f0-9]{32}) /.exec(args[1]);
+          if (!match) throw Error("no host");
+          const url = address(Number(match[1]), match[2]);
+          if (lastCall === 4)
+            expect((await call(url, 4, "t3_thread_list", launch)).status).toBe(
+              200,
+            );
+          if (lastCall === 6)
+            expect(
+              (await call(url, 6, "t3_thread_send", followUp)).status,
+            ).toBe(200);
+          return report(phase);
+        },
+        (_, data) => events.push(data),
+      ),
+    ).rejects.toThrow("after " + lastCall + " accepted requests");
+    expect(stops).toBe(lastCall === 4 ? 1 : 2);
+    expect(events).toEqual([]);
   }
 });

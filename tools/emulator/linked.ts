@@ -13,6 +13,13 @@ const selection =
 const source = "https://example.invalid/item?id=42";
 const followUp = 'Reply with "Fixture complete" only';
 
+const send = {
+  environmentId: "lab",
+  threadId: thread.threadId,
+  clientRequestId: "req2",
+  message: followUp,
+};
+
 // This server has no upstream. Enforce the whole argument set at each step so
 // a second launch, extra context, or a destination inferred from a quote fails.
 const steps = [
@@ -61,26 +68,9 @@ const steps = [
       currentThreadId: null,
     },
   ],
-  [
-    "t3_thread_send",
-    {
-      environmentId: "lab",
-      threadId: "thread",
-      clientRequestId: "req2",
-      message: followUp,
-    },
-    {
-      threadId: "thread",
-      link: thread.link,
-      status: "running",
-      delivery: "started",
-    },
-  ],
-  [
-    "t3_thread_read",
-    { environmentId: "lab", threadId: "thread" },
-    { items: [{ type: "message", text: "Fixture complete" }] },
-  ],
+  ["t3_thread_send", send, null],
+  ["t3_thread_send", send, null],
+  ["t3_thread_read", { environmentId: "lab", threadId: thread.threadId }, null],
 ] as const;
 
 export function linkedHost() {
@@ -88,7 +78,26 @@ export function linkedHost() {
   const path = "/fixture/" + nonce;
   let count = 0;
   let invalid = false;
-  let recovering = false;
+  let limit = 3;
+  // The fixture owns one synthetic session. Only its first accepted send
+  // commits a message. A repeat returns the stored receipt.
+  const deliveries = new Map<
+    string,
+    {
+      receipt: {
+        threadId: string;
+        link: string;
+        status: string;
+        delivery: string;
+      };
+      reply: {
+        type: string;
+        createdBy: string;
+        textTruncated: boolean;
+        text: string;
+      };
+    }
+  >();
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -113,14 +122,12 @@ export function linkedHost() {
         )
       )
         return reject();
+      // Gate at arrival, before a slow request body can cross a process boundary.
+      if (count >= limit) return reject();
+      const index = count;
       const body = await request.json().catch(() => null);
       const step = steps[count];
-      if (
-        (!recovering && count >= 3) ||
-        !step ||
-        !body ||
-        body.id !== count + 1
-      )
+      if (index !== count || !step || !body || body.id !== count + 1)
         return reject();
       const [name, args, response] = step;
       if (
@@ -133,12 +140,40 @@ export function linkedHost() {
       )
         return reject();
       count++;
-      // Commit the single launch, then deliberately withhold its receipt.
-      if (!response) return new Response(null, { status: 503 });
+      if (name === "t3_thread_launch")
+        return new Response(null, { status: 503 });
+      let content: object | null = response;
+      if (name === "t3_thread_send") {
+        const id = args.clientRequestId;
+        const committed = deliveries.get(id);
+        if (!committed) {
+          deliveries.set(id, {
+            receipt: {
+              threadId: args.threadId,
+              link: thread.link,
+              status: "running",
+              delivery: "started",
+            },
+            reply: {
+              type: "message",
+              createdBy: "agent",
+              textTruncated: false,
+              text: "Fixture complete",
+            },
+          });
+          return new Response(null, { status: 503 });
+        }
+        content = committed.receipt;
+      }
+      if (name === "t3_thread_read")
+        content = {
+          items: Array.from(deliveries.values(), (entry) => entry.reply),
+        };
+      if (!content) return reject();
       return Response.json({
         jsonrpc: "2.0",
         id: body.id,
-        result: { isError: false, structuredContent: response },
+        result: { isError: false, structuredContent: content },
       });
     },
   });
@@ -153,7 +188,11 @@ export function linkedHost() {
     );
   }
   function verifyLaunch() {
-    if (recovering || invalid || count !== 3) throw unexpected();
+    if (limit !== 3 || invalid || count !== 3) throw unexpected();
+  }
+  function verifyFollowUp() {
+    if (limit !== 5 || invalid || count !== 5 || deliveries.size !== 1)
+      throw unexpected();
   }
   return {
     port,
@@ -164,20 +203,31 @@ export function linkedHost() {
     verifyLaunch,
     beginRecovery() {
       verifyLaunch();
-      recovering = true;
+      limit = 5;
+    },
+    verifyFollowUp,
+    beginRetry() {
+      verifyFollowUp();
+      limit = steps.length;
     },
     verify() {
-      if (invalid || count !== steps.length) throw unexpected();
-      return steps.map((step) => step[0]);
+      if (invalid || count !== steps.length || deliveries.size !== 1)
+        throw unexpected();
+      return {
+        methods: steps.map((step) => step[0]),
+        deliveries: deliveries.size,
+      };
     },
   };
 }
 
 const launchSteps = ["links", "projects", "lost"];
-const recoverySteps = ["reconcile", "followup", "read"];
+const recoverySteps = ["restore", "reconcile", "followup_lost"];
+const retrySteps = ["restore_followup", "retry", "read"];
 const phases = {
   launch: launchSteps.join(","),
-  recover: ["restore", ...recoverySteps].join(","),
+  recover: recoverySteps.join(","),
+  retry: retrySteps.join(","),
 };
 
 function parsePhase(output: string, phase: keyof typeof phases) {
@@ -248,32 +298,45 @@ export async function testLinked(
     );
     return parsePhase(output, phase);
   }
-  let launch, recover;
-  try {
-    launch = await run("launch");
-    host.verifyLaunch();
-    // Only the self-instrumenting test APK on unlocked user 0 can reach this step.
+  async function stopFixture() {
     const stopped = await command(
       ["shell", "am force-stop --user 0 org.jesusos.linkedtests"],
       10000,
     );
     if (stopped.trim()) throw Error("Linked fixture force-stop failed");
+  }
+  let launch, recover, retry;
+  try {
+    launch = await run("launch");
+    host.verifyLaunch();
+    await stopFixture();
     host.beginRecovery();
     recover = await run("recover", launch.pid);
+    if (
+      launch.pid === recover.pid ||
+      launch.localNetwork !== recover.localNetwork
+    )
+      throw Error("Linked fixture process or permissions mismatch");
+    host.verifyFollowUp();
+    await stopFixture();
+    host.beginRetry();
+    retry = await run("retry", recover.pid);
   } finally {
     await host.stop();
   }
   if (
-    launch.pid === recover.pid ||
-    launch.localNetwork !== recover.localNetwork
+    retry.pid === launch.pid ||
+    retry.pid === recover.pid ||
+    launch.localNetwork !== retry.localNetwork
   )
     throw Error("Linked fixture process or permissions mismatch");
   record("Linked requests", {
     host: "loopback fixture",
     localNetwork: launch.localNetwork,
-    pids: [launch.pid, recover.pid],
+    pids: [launch.pid, recover.pid, retry.pid],
     restored: "UNCERTAIN",
-    methods: host.verify(),
-    passed: [...launchSteps, ...recoverySteps],
+    followupRestored: "UNCERTAIN",
+    ...host.verify(),
+    passed: [...launchSteps, ...recoverySteps, ...retrySteps],
   });
 }
