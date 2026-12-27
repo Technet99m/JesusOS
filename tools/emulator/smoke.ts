@@ -39,6 +39,8 @@ function config() {
       snapshot: { type: "boolean", default: false },
       fixtures: { type: "string" },
       panel: { type: "string" },
+      interrupt: { type: "string" },
+      "profile-users": { type: "string" },
       power: { type: "boolean", default: false },
       linked: { type: "string" },
       "selection-menu": { type: "string" },
@@ -71,6 +73,44 @@ function config() {
       "Use --out DIR with --kind stock --image SDK_IMAGE_DIR or --kind lineage with ANDROID_PRODUCT_OUT set",
     );
   const image = imageInfo(v.kind, source);
+  // Each of these tests must start with an untouched, single-user guest.
+  function isolatedSuite(flag: "interrupt" | "profile-users", apk: string) {
+    if (v[flag] === undefined) return;
+    const dir = v[flag] && realpathSync(v[flag]);
+    if (
+      !dir ||
+      image.kind !== "lineage" ||
+      boots !== 1 ||
+      !v.provision ||
+      !v.checksums ||
+      v.snapshot ||
+      v["restore-snapshot"] ||
+      v.power ||
+      v["assist-role"] ||
+      [
+        v.panel,
+        v.fixtures,
+        v.linked,
+        v.wireguard,
+        v["phone-use"],
+        v["debug-settings"],
+        v["selection-menu"],
+        v["wg-manager"],
+        v[flag === "interrupt" ? "profile-users" : "interrupt"],
+      ].some((option) => option !== undefined) ||
+      !existsSync(join(dir, apk))
+    )
+      throw Error(
+        "Use --" +
+          flag +
+          " DIR with " +
+          apk +
+          " alone on a single checksummed, provisioned Lineage boot",
+      );
+    return dir;
+  }
+  const interrupt = isolatedSuite("interrupt", "PanelTests.apk");
+  const profileUsers = isolatedSuite("profile-users", "ProfileTests.apk");
   if (v.checksums && image.kind !== "lineage")
     throw Error("--checksums requires a Lineage image");
   const fixtures = v.fixtures && realpathSync(v.fixtures);
@@ -171,6 +211,8 @@ function config() {
     checksums: v.checksums && realpathSync(v.checksums),
     fixtures,
     panel: v.panel && realpathSync(v.panel),
+    interrupt,
+    profileUsers,
     power: v.power,
     phoneUse,
     manager,
@@ -657,7 +699,8 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     }
     await crashCheck();
     const rebootedPid = await shell("pidof system_server");
-    if (panel) {
+    const postRebootPanel = panel || c.interrupt;
+    if (postRebootPanel) {
       // On Lineage the test-key warning can interrupt the first popup just
       // after unlock. Let it expire normally, without dismissing any alert.
       if (c.image.kind === "lineage") {
@@ -666,12 +709,16 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       }
       const { testPanel } = await import("./panel");
       await testPanel(
-        panel,
+        postRebootPanel,
         c.image.kind === "lineage",
-        "after",
+        c.interrupt ? "interrupt" : "after",
         command,
         record,
       );
+    }
+    if (c.profileUsers) {
+      const { testProfileUsers } = await import("./profile-users");
+      await testProfileUsers(c.profileUsers, rebooted, command, record);
     }
     if (c.fixtures && cold === c.boots) {
       const { testFixtures } = await import("./fixtures");
@@ -715,7 +762,8 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     }
     if (
       cold === c.boots &&
-      (panel ||
+      (postRebootPanel ||
+        c.profileUsers ||
         c.fixtures ||
         c.phoneUse ||
         c.linked ||

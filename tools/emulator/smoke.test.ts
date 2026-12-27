@@ -15,7 +15,8 @@ const port = 5668;
 async function invoke(mode: string, ...options: string[]) {
   const dir = mkdtempSync(join(tmpdir(), "jesusos-test-"));
   const out = join(dir, "results");
-  const stock = mode === "stock";
+  const stock = mode === "stock" || options.includes("STOCK");
+  options = options.filter((arg) => arg !== "STOCK");
   const image = join(dir, "system-images/android-37.0/default/x86_64");
   mkdirSync(image, { recursive: true });
   writeFileSync(join(image, "system.img"), "");
@@ -45,10 +46,15 @@ async function invoke(mode: string, ...options: string[]) {
       { mode: 0o700 },
     );
   }
-  const invalid = mode === "invalid-debug";
+  const invalid = [
+    "invalid-debug",
+    "invalid-interrupt",
+    "invalid-profile-users",
+  ].includes(mode);
   if (invalid) {
     for (const file of [
       "DebugSettingsTests.apk",
+      "PanelTests.apk",
       "peers",
       "probe",
       "ProbeApp.apk",
@@ -91,7 +97,9 @@ async function invoke(mode: string, ...options: string[]) {
   ]);
   if (invalid) {
     expect(code).not.toBe(0);
-    expect(err).toContain("--debug-settings");
+    expect(err).toContain(
+      mode === "invalid-debug" ? "--debug-settings" : "--" + mode.slice(8),
+    );
     expect(existsSync(out)).toBeFalse();
     return {
       code,
@@ -281,3 +289,37 @@ test("never disable the wizard during a setup transition", async () => {
   expect(commands).not.toContain("disable-user");
   expect(commands).not.toContain("settings put");
 }, 25000);
+
+for (const flag of ["interrupt", "profile-users"])
+  test("require dedicated Lineage guest for --" + flag, async () => {
+    const probe = ["--" + flag, "DIR"];
+    const suite = [
+      ...probe,
+      "--boots",
+      "1",
+      "--provision",
+      "--checksums",
+      "DIR",
+    ];
+    for (const args of [
+      ["--" + flag, ""],
+      [...probe, "--boots", "1", "--provision"],
+      [...probe, "--boots", "1", "--checksums", "DIR"],
+      [...probe, "--provision", "--checksums", "DIR"],
+      [...suite, "--restore-snapshot"],
+      [...suite, "--snapshot"],
+      [...suite, "--panel", "DIR"],
+      [...suite, "STOCK"],
+      [...suite, "--power"],
+      [...suite, "--assist-role"],
+      [...suite, "--fixtures", "DIR"],
+      [...suite, "--phone-use", "DIR"],
+      [...suite, "--wg-manager", "DIR"],
+      [...probe, "--boots", "2", "--provision", "--checksums", "DIR"],
+      ...(flag === "interrupt" ? [[...suite, "--profile-users", "DIR"]] : []),
+      [...suite, "--linked", "DIR"],
+      [...suite, "--selection-menu", "DIR"],
+      [...suite, "--wireguard", "DIR", "--debug-settings", "DIR"],
+    ])
+      await invoke("invalid-" + flag, ...args);
+  });

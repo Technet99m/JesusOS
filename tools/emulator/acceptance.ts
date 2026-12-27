@@ -100,6 +100,8 @@ const extras = [
   "phoneUse",
   "manager",
   "selectionMenu",
+  "interrupt",
+  "profileUsers",
   "wireguard",
 ];
 

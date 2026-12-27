@@ -41,7 +41,7 @@ portable=()
 for source in "$java"/*.java; do
     case "${source##*/}" in
         # These need Android and run only on a device.
-        ProfileTests.java | ProfileStore.java | StoreChecks.java) ;;
+        ProfileTests.java | IsolationTests.java | ProfileStore.java | StoreChecks.java) ;;
         *) portable+=("$source") ;;
     esac
 done
@@ -59,6 +59,10 @@ if grep -q '^uses-permission' <<<"$info"; then
     exit 1
 fi
 manifest=$("$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml)
-grep -Eq ':name\([^)]+\)="org\.jesusos\.wireguard\.ProfileTests"' <<<"$manifest"
-grep -Eq ':targetPackage\([^)]+\)="org\.jesusos\.profiletests"' <<<"$manifest"
+for runner in ProfileTests IsolationTests; do
+    grep -Eq ":name\([^)]+\)=\"org\.jesusos\.wireguard\.$runner\"" <<<"$manifest"
+done
+# Both runners, and nothing else, must target this package.
+[[ $(grep -Ec 'E: instrumentation ' <<<"$manifest") == 2 ]]
+[[ $(grep -Ec ':targetPackage\([^)]+\)="org\.jesusos\.profiletests"' <<<"$manifest") == 2 ]]
 echo "Profile test APK checks passed"

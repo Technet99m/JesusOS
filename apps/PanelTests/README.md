@@ -32,8 +32,8 @@ then runs these phases in order on the same guest.
    two invalid shares, and tests discard, leaving for the home screen and one
    confirmed draft. The first three threads must stay
    unchanged. A pass reports
-   `passed=resolve,reject,discard,leave,confirm,isolated`. Locking, rotation,
-   Recents and the browser's own share menu need separate device checks.
+   `passed=resolve,reject,discard,leave,confirm,isolated`. Recents and the
+   browser's own share menu need separate device checks.
 4. **Selection** (`-e phase selection`) must follow Share. A test activity
    offers styled text with `ACTION_PROCESS_TEXT` through a real
    `startActivityForResult` call. The test checks the target, rejects a missing,
@@ -42,6 +42,31 @@ then runs these phases in order on the same guest.
    and the first four threads must stay unchanged. A pass reports
    `passed=resolve,reject,discard,leave,confirm,result,isolated`. The [editor test](../SelectionMenuTests/)
    checks the system selection menu separately.
+
+**Interrupt** (`-e phase interrupt`) runs alone on another fresh Lineage
+emulator, with no earlier phase and nothing saved in the panel. It leaves a
+clock request awaiting approval, then interrupts it with Home, a turn to
+landscape and the lock screen. Each time the test first requires that the
+launcher, the new orientation or the screen-off lock was reached, all before
+the approval could expire. The panel must then show the request stopped, with
+no approval button and no history. The turn is checked while still in
+landscape, because turning back interrupts the panel again. After Home the
+test checks the focused launcher twice. Before opening anything else it
+requires a paused or stopped panel, or the absence of a live share preview.
+It does not test a temporary loss of focus to the notification shade.
+
+The same three interruptions then hit a share preview and a selection preview.
+Each preview must close without creating a draft, each selection call must
+return one `RESULT_CANCELED` without data, and thread 1 must remain the only
+thread. The test never taps **Run once** or **Create draft**. A pass reports
+`passed=home,rotate,lock,share,selection,isolated`.
+
+Use `--boots 1 --provision --checksums FILE --interrupt "$out"` on the integrated
+image. This test refuses a device with a credential. It temporarily enables
+swipe lock if needed. It checks that the screen wakes, the keyguard closes
+and the original rotation and swipe lock settings return. Failures report
+the stage, a source line when available, and restoration status. A killed process
+can prevent cleanup. Always discard the disposable guest after this check.
 
 The test keeps the boot count and synthetic clock result in its own private
 preferences until the first two phases succeed. It reports fixed phase, case and failure

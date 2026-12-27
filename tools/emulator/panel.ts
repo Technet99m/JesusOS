@@ -8,7 +8,7 @@ const pkg = "org.jesusos.assistant";
 export async function testPanel(
   dir: string,
   lineage: boolean,
-  phase: "before" | "after",
+  phase: "before" | "after" | "interrupt",
   command: Command,
   record: RecordStep,
   power = false,
@@ -20,7 +20,9 @@ export async function testPanel(
     );
     if (!/^Success$/m.test(result)) throw Error(name + " installation failed");
   }
-  if (phase === "before") {
+  if (phase === "interrupt" && (!lineage || power))
+    throw Error("Interruptions require the built-in panel alone");
+  if (phase !== "after") {
     if (!lineage) await install("JesusAssistant");
     await install("PanelTests");
   }
@@ -36,9 +38,7 @@ export async function testPanel(
   });
   if (phase === "before") await testAssistRole(command, record, "panel", power);
   const checks =
-    phase === "before"
-      ? (["before"] as const)
-      : (["after", "share", "selection"] as const);
+    phase === "after" ? (["after", "share", "selection"] as const) : [phase];
   for (const stage of checks) {
     const output = await command(
       [
@@ -47,7 +47,7 @@ export async function testPanel(
           stage +
           " org.jesusos.paneltests/.PanelTests",
       ],
-      120000,
+      stage === "interrupt" ? 150000 : 120000,
     );
     panelResult(output, stage, record);
   }
@@ -55,7 +55,7 @@ export async function testPanel(
 
 export function panelResult(
   output: string,
-  phase: "before" | "after" | "share" | "selection",
+  phase: "before" | "after" | "share" | "selection" | "interrupt",
   record: RecordStep,
 ) {
   const cases = {
@@ -63,9 +63,10 @@ export function panelResult(
     after: "reboot,drafts,history,no_replay",
     share: "resolve,reject,discard,leave,confirm,isolated",
     selection: "resolve,reject,discard,leave,confirm,result,isolated",
+    interrupt: "home,rotate,lock,share,selection,isolated",
   }[phase];
   const label =
-    phase === "share" || phase === "selection" ? phase : phase + " reboot";
+    phase === "before" || phase === "after" ? phase + " reboot" : phase;
   const lines = output.split(/\r?\n/);
   const prefix = "INSTRUMENTATION_RESULT: ";
   if (
@@ -80,14 +81,29 @@ export function panelResult(
       .some((line) => line.startsWith("INSTRUMENTATION_CODE:")) ||
     lines.some(
       (v) =>
-        v.startsWith("INSTRUMENTATION_FAILED") ||
+        /^INSTRUMENTATION_(FAILED|ABORTED)/.test(v) ||
+        v.startsWith(prefix + "restored=") ||
         v.startsWith(prefix + "failed="),
     )
   ) {
     const stage = output.match(
       /^INSTRUMENTATION_RESULT: failed=([a-z_]{1,35})\r?$/m,
     )?.[1];
-    throw Error("Panel " + label + " failed at " + (stage ?? "unknown stage"));
+    const line = output.match(
+      /^INSTRUMENTATION_RESULT: line=([0-9]{1,5})\r?$/m,
+    )?.[1];
+    throw Error(
+      "Panel " +
+        label +
+        " failed at " +
+        (stage ?? "unknown stage") +
+        (line ? " line " + line : "") +
+        (phase === "interrupt"
+          ? lines.includes(prefix + "restored=true")
+            ? " (restored)"
+            : " (restoration unconfirmed)"
+          : ""),
+    );
   }
   record("local panel " + label, { passed: cases.split(",") });
 }

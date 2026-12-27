@@ -7,9 +7,14 @@
     <!-- Profile import needs the platform's XDH provider, added in API 33. -->
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35" />
 
-    <!-- The runner shares the library's Java package to reach its package-private test hooks. -->
+    <!-- The runners share the library's Java package to reach its package-private test hooks. -->
     <instrumentation
         android:name="org.jesusos.wireguard.ProfileTests"
+        android:targetPackage="org.jesusos.profiletests" />
+
+    <!-- Runs one phase per invocation, as the owner or a secondary user. -->
+    <instrumentation
+        android:name="org.jesusos.wireguard.IsolationTests"
         android:targetPackage="org.jesusos.profiletests" />
 
     <application

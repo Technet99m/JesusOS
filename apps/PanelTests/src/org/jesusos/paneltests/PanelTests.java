@@ -13,14 +13,23 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Point;
+import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.SpannableString;
 import android.text.style.UnderlineSpan;
+import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * UI-only acceptance checks on a fresh, unlocked, English Android emulator, across a real reboot.
@@ -39,11 +48,21 @@ public final class PanelTests extends Instrumentation {
             "Saved on this phone. No model is connected. This request hasn’t run.";
     private static final String STOPPED = "Stopped. Your draft is saved on this phone.";
 
+    /** Shorter than the panel's 30 second approval limit, so expiry can't pass as a stop. */
+    private static final long EXPIRY_MARGIN_MS = 25_000;
+
+    private static final long SETTLE_MS = 1_000;
+
     private UiAutomation ui;
     private KeyguardManager keyguard;
     private String phase;
     private String stage = "setup";
     private long deadline;
+    private int autoRotate;
+    private int userRotation;
+    private boolean turned;
+    private boolean screenChanged;
+    private boolean restoreDisabledLock;
 
     @Override
     public void onCreate(Bundle arguments) {
@@ -56,12 +75,15 @@ public final class PanelTests extends Instrumentation {
     public void onStart() {
         Bundle result = new Bundle();
         try {
-            deadline = SystemClock.elapsedRealtime() + 60_000;
+            // The host allows two minutes, which leaves time to restore the screen.
+            deadline =
+                    SystemClock.elapsedRealtime() + ("interrupt".equals(phase) ? 100_000 : 60_000);
             require(
                     "before".equals(phase)
                             || "after".equals(phase)
                             || "share".equals(phase)
-                            || "selection".equals(phase));
+                            || "selection".equals(phase)
+                            || "interrupt".equals(phase));
             result.putString("phase", phase);
             Context self = getTargetContext();
             require("org.jesusos.paneltests".equals(self.getPackageName()));
@@ -106,6 +128,11 @@ public final class PanelTests extends Instrumentation {
             } else if ("selection".equals(phase)) {
                 selection();
                 result.putString("passed", "resolve,reject,discard,leave,confirm,result,isolated");
+            } else if ("interrupt".equals(phase)) {
+                interrupt();
+                stage = "restore";
+                require(restore());
+                result.putString("passed", "home,rotate,lock,share,selection,isolated");
             } else {
                 after(marker.getString("history", ""));
                 stage = "clear_marker";
@@ -113,9 +140,20 @@ public final class PanelTests extends Instrumentation {
                 result.putString("passed", "reboot,drafts,history,no_replay");
             }
         } catch (RuntimeException | AssertionError | PackageManager.NameNotFoundException failure) {
+            if ("interrupt".equals(phase))
+                result.putString("restored", Boolean.toString(restore()));
             // Keep UI contents, clock readings and exception details out of the result stream.
             result.putString("result", "FAIL");
             result.putString("failed", stage);
+            for (StackTraceElement frame : failure.getStackTrace()) {
+                if (!PanelTests.class.getName().equals(frame.getClassName())) continue;
+                String method = frame.getMethodName();
+                if (method.equals("require")
+                        || method.equals("await")
+                        || method.equals("waitUntil")) continue;
+                result.putInt("line", frame.getLineNumber());
+                break;
+            }
             finish(Activity.RESULT_CANCELED, result);
             return;
         }
@@ -350,6 +388,287 @@ public final class PanelTests extends Instrumentation {
         require(SelectionActivity.RESULTS.isEmpty());
     }
 
+    /** Needs an empty panel. Every request and preview is interrupted, never approved. */
+    private void interrupt() {
+        stage = "fresh";
+        blankThread(1);
+        onlyThread();
+        blankThread(1);
+        // This uncredentialed emulator can start with swipe lock disabled.
+        stage = "setup_lock";
+        require(!keyguard.isDeviceSecure());
+        String disabled = shell("locksettings get-disabled").trim();
+        require("false".equals(disabled) || "true".equals(disabled));
+        if ("true".equals(disabled)) {
+            restoreDisabledLock = true;
+            shell("locksettings set-disabled false");
+            require("false".equals(shell("locksettings get-disabled").trim()));
+        }
+        tap("time", "/time");
+        await("draft", "/time");
+        tap("close", null);
+
+        stage = "portrait";
+        autoRotate = system(Settings.System.ACCELEROMETER_ROTATION);
+        userRotation = system(Settings.System.USER_ROTATION);
+        caller();
+        turn(UiAutomation.ROTATION_FREEZE_0);
+
+        String button = "Review";
+        for (String how : new String[] {"home", "rotate", "lock"}) {
+            interruptRequest(how, button);
+            button = "Retry";
+        }
+        stage = "pending_isolated";
+        original();
+        for (String how : new String[] {"home", "rotate", "lock"}) interruptShare(how);
+        for (String how : new String[] {"home", "rotate", "lock"}) interruptSelection(how);
+        stage = "interrupt_isolated";
+        original();
+        require(SelectionActivity.RESULTS.isEmpty());
+    }
+
+    private void interruptRequest(String how, String button) {
+        stage = "pending_" + how;
+        // The launcher can hold the display upright, so keep a full-screen activity behind.
+        caller();
+        stage = "pending_" + how + "_open";
+        openPanel();
+        await("draft", "/time");
+        stage = "pending_" + how + "_review";
+        long asked = SystemClock.elapsedRealtime();
+        review(1, button);
+        stage = "pending_" + how + "_leave";
+        interruptWith(
+                how,
+                () -> {
+                    // The status can be scrolled out of view on the short landscape screen.
+                    waitUntil(() -> shows("status", STOPPED) && shows("draft", "/time"));
+                    absent("approve");
+                    absent("history");
+                });
+        stage = "pending_" + how + "_stopped";
+        // After rotation the panel must come back by itself.
+        if (!"rotate".equals(how)) openPanel();
+        await("threads", "Thread 1");
+        stopped("/time");
+        require(SystemClock.elapsedRealtime() - asked < EXPIRY_MARGIN_MS);
+        tap("close", null);
+    }
+
+    private void interruptShare(String how) {
+        stage = "share_" + how;
+        caller();
+        send(SHARED);
+        await("share_text", DRAFT);
+        interruptWith(how, this::previewGone);
+        stage = "share_" + how + "_unchanged";
+        if ("lock".equals(how)) previewGone();
+        original();
+    }
+
+    private void interruptSelection(String how) {
+        stage = "selection_" + how;
+        preview();
+        interruptWith(
+                how,
+                () -> {
+                    canceled();
+                    previewGone();
+                });
+        stage = "selection_" + how + "_unchanged";
+        if (!"rotate".equals(how)) {
+            if ("lock".equals(how)) previewGone();
+            // A stopped caller gets its result when it returns to the front.
+            caller();
+            canceled();
+        }
+        original();
+    }
+
+    /** Runs the landscape checks before turning back, since that is a second interruption. */
+    private void interruptWith(String how, Runnable landscape) {
+        String name = stage;
+        if ("home".equals(how)) {
+            home();
+            // Do this before another intent can pause the panel or finish the preview.
+            stage = name + "_background";
+            waitUntil(() -> backgrounded(name.startsWith("pending_")));
+        } else if ("rotate".equals(how)) {
+            turn(UiAutomation.ROTATION_FREEZE_90);
+            stage = name + "_landscape";
+            landscape.run();
+            stage = name + "_return";
+            turn(UiAutomation.ROTATION_FREEZE_0);
+        } else {
+            lock(name);
+        }
+    }
+
+    /** The freeze constants match the display's own rotation constants. */
+    private void turn(int rotation) {
+        Display display =
+                getTargetContext()
+                        .getSystemService(DisplayManager.class)
+                        .getDisplay(Display.DEFAULT_DISPLAY);
+        turned = true;
+        require(ui.setRotation(rotation));
+        // Rotation alone could change without the display area following it.
+        boolean landscape = rotation == UiAutomation.ROTATION_FREEZE_90;
+        waitUntil(() -> display.getRotation() == rotation && landscape(display) == landscape);
+        SystemClock.sleep(SETTLE_MS);
+    }
+
+    private static boolean landscape(Display display) {
+        Point size = new Point();
+        display.getRealSize(size);
+        return size.x > size.y;
+    }
+
+    private void lock(String name) {
+        PowerManager power = getTargetContext().getSystemService(PowerManager.class);
+        require(power.isInteractive() && !keyguard.isKeyguardLocked());
+        stage = name + "_sleep";
+        screenChanged = true;
+        if (!ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)) {
+            shell("input keyevent KEYCODE_SLEEP");
+        }
+        waitUntil(() -> !power.isInteractive());
+        stage = name + "_keyguard";
+        waitUntil(keyguard::isKeyguardLocked);
+        SystemClock.sleep(SETTLE_MS);
+        require(!power.isInteractive() && keyguard.isKeyguardLocked());
+        stage = name + "_unlock";
+        unlock();
+    }
+
+    /** Only dismisses a lock screen without a credential. */
+    private void unlock() {
+        PowerManager power = getTargetContext().getSystemService(PowerManager.class);
+        require(!keyguard.isDeviceSecure());
+        shell("input keyevent KEYCODE_WAKEUP");
+        waitUntil(power::isInteractive);
+        shell("wm dismiss-keyguard");
+        waitUntil(() -> !keyguard.isKeyguardLocked());
+        SystemClock.sleep(SETTLE_MS);
+        require(power.isInteractive() && !keyguard.isKeyguardLocked());
+        screenChanged = false;
+    }
+
+    /** Returns the screen and rotation to how the interrupt phase found them. */
+    private boolean restore() {
+        if (ui == null) return true;
+        boolean restored = true;
+        deadline = SystemClock.elapsedRealtime() + 15_000;
+        if (turned) {
+            try {
+                require(ui.setRotation(userRotation));
+                if (autoRotate == 1) require(ui.setRotation(UiAutomation.ROTATION_UNFREEZE));
+                waitUntil(
+                        () ->
+                                system(Settings.System.ACCELEROMETER_ROTATION) == autoRotate
+                                        && system(Settings.System.USER_ROTATION) == userRotation);
+                turned = false;
+            } catch (RuntimeException | AssertionError failure) {
+                restored = false;
+            }
+        }
+        if (screenChanged) {
+            try {
+                unlock();
+            } catch (RuntimeException | AssertionError failure) {
+                restored = false;
+            }
+        }
+        if (restoreDisabledLock) {
+            try {
+                require(!keyguard.isDeviceSecure());
+                shell("locksettings set-disabled true");
+                require("true".equals(shell("locksettings get-disabled").trim()));
+                restoreDisabledLock = false;
+            } catch (RuntimeException | AssertionError failure) {
+                restored = false;
+            }
+        }
+        return restored;
+    }
+
+    private int system(String name) {
+        return Settings.System.getInt(getTargetContext().getContentResolver(), name, 0);
+    }
+
+    private String shell(String command) {
+        try (InputStream output =
+                new ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command))) {
+            int limit = 2 * 1024 * 1024;
+            byte[] data = output.readNBytes(limit + 1);
+            require(data.length <= limit);
+            return new String(data, StandardCharsets.UTF_8);
+        } catch (IOException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private void waitUntil(BooleanSupplier condition) {
+        long until = Math.min(deadline, SystemClock.elapsedRealtime() + 8_000);
+        while (!condition.getAsBoolean()) {
+            require(SystemClock.elapsedRealtime() < until);
+            SystemClock.sleep(100);
+        }
+    }
+
+    /** Matches without requiring the node to be scrolled into view. */
+    private boolean shows(String id, String expected) {
+        AccessibilityNodeInfo root = root();
+        if (!ours(root)) return false;
+        for (AccessibilityNodeInfo node :
+                root.findAccessibilityNodeInfosByViewId(APP + ":id/" + id)) {
+            if (ours(node) && value(node).equals(expected)) return true;
+        }
+        return false;
+    }
+
+    private void previewGone() {
+        waitUntil(
+                () -> {
+                    AccessibilityNodeInfo root = root();
+                    return root != null
+                            && (!ours(root)
+                                    || root.findAccessibilityNodeInfosByViewId(
+                                                    APP + ":id/share_text")
+                                            .isEmpty());
+                });
+        noPreview();
+    }
+
+    /** The stopped request is still the only thread. */
+    private void original() {
+        openPanel();
+        await("threads", "Thread 1");
+        stopped("/time");
+        onlyThread();
+        stopped("/time");
+        tap("close", null);
+    }
+
+    /** Reads the whole thread menu, then selects the only entry again to close it. */
+    private void onlyThread() {
+        tap("threads", "Thread 1");
+        // The last row exists only in the menu, unlike the label on the button that opens it.
+        await(null, "Delete this thread");
+        AccessibilityNodeInfo menu = root();
+        require(ours(menu));
+        AccessibilityNodeInfo only = null;
+        for (AccessibilityNodeInfo node : menu.findAccessibilityNodeInfosByText("Thread")) {
+            if (!value(node).startsWith("Thread ")) continue;
+            require(value(node).equals("Thread 1") && (only == null || only.equals(node)));
+            only = node;
+        }
+        require(only != null);
+        click(row(only));
+        await("threads", "Thread 1");
+    }
+
     /** Only the action's own text extra may count. Everything set here must be ignored. */
     private static Intent offer(String action) {
         Intent intent =
@@ -382,6 +701,8 @@ public final class PanelTests extends Instrumentation {
 
     /** Starts the calling activity, or returns its existing task to the front. */
     private SelectionActivity caller() {
+        SelectionActivity current = SelectionActivity.focused;
+        if (current != null) return current;
         getTargetContext()
                 .startActivity(
                         new Intent(getTargetContext(), SelectionActivity.class)
@@ -419,15 +740,38 @@ public final class PanelTests extends Instrumentation {
 
     private void home() {
         require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME));
-        // Home is asynchronous. Wait for the launcher before starting anything else.
-        long until = SystemClock.elapsedRealtime() + 6_000;
-        while (true) {
-            AccessibilityNodeInfo window = root();
-            if (window != null && "com.android.launcher3".contentEquals(window.getPackageName()))
-                break;
-            require(SystemClock.elapsedRealtime() < until);
-            SystemClock.sleep(100);
+        // The active accessibility root can lag behind window focus after Home.
+        // Require the user-0 launcher in two separate window manager observations.
+        waitUntil(this::launcherFocused);
+        SystemClock.sleep(250);
+        require(launcherFocused());
+    }
+
+    private boolean launcherFocused() {
+        // UiAutomation passes command arguments directly, without a shell pipeline.
+        if (keyguard.isKeyguardLocked()) return false;
+        for (String line : shell("dumpsys window displays").split("\n")) {
+            if (line.trim().startsWith("mCurrentFocus=")) {
+                return line.contains(" u0 com.android.launcher3/");
+            }
         }
+        return false;
+    }
+
+    private boolean backgrounded(boolean pending) {
+        String dump = shell("dumpsys activity -a activities");
+        if (!dump.contains("mActivityComponent=com.android.launcher3/")
+                || dump.contains("mActivityComponent=" + APP + "/.ShareActivity")) return false;
+        if (!pending) return true;
+        boolean panel = false;
+        for (String line : dump.split("\n")) {
+            line = line.trim();
+            if (line.startsWith("mActivityComponent="))
+                panel = line.equals("mActivityComponent=" + APP + "/.AssistActivity");
+            if (panel && line.startsWith("state="))
+                return line.startsWith("state=PAUSED ") || line.startsWith("state=STOPPED ");
+        }
+        return false;
     }
 
     private void send(String text) {
@@ -535,13 +879,16 @@ public final class PanelTests extends Instrumentation {
         // The popup's dynamic framework rows have no application IDs. Match an exact label
         // and only ascend within this app to its clickable list item.
         String label = "Thread " + id;
-        AccessibilityNodeInfo row = await(null, label);
-        while (!row.isClickable()) {
-            row = row.getParent();
-            require(ours(row));
-        }
-        click(row);
+        click(row(await(null, label)));
         await("threads", label);
+    }
+
+    private static AccessibilityNodeInfo row(AccessibilityNodeInfo node) {
+        while (!node.isClickable()) {
+            node = node.getParent();
+            require(ours(node));
+        }
+        return node;
     }
 
     private void enter(String text) {

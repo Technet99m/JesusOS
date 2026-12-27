@@ -35,3 +35,22 @@ export async function verifyImages(dir: string, receipt?: string) {
   }
   return result;
 }
+
+// Check the same kernel instance, authenticated shell, user and policy on both sides.
+export async function checkLineageShell(
+  command: (args: string[], ms?: number) => Promise<string>,
+  boot: string,
+) {
+  const result = await command(
+    [
+      "shell",
+      "cat /proc/sys/kernel/random/boot_id && id -u && am get-current-user && getenforce && getprop ro.adb.secure && getprop ro.build.type && getprop ro.product.name && getprop ro.lineage.build.version && getprop ro.boot.qemu",
+    ],
+    5000,
+  );
+  if (
+    result.split(/\s+/).join(" ") !==
+    boot + " 2000 0 Enforcing 1 userdebug lineage_sdk_phone_x86_64 24.0 1"
+  )
+    throw Error("Unexpected debug guest or bridge");
+}
