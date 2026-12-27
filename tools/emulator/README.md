@@ -28,8 +28,8 @@ checks the product name, Android API 37, LineageOS 24.0, userdebug, x86_64,
 emulator flag and enforcing SELinux on every boot.
 
 `--provision` is an explicit test shortcut for this disposable Lineage image. It
-stops Setup Wizard before changing its handlers, checks the process has exited,
-sets the two setup-complete flags and disables the package
+waits for the Welcome activity to hold focus, disables the wizard package
+and sets the two setup-complete flags
 for user 0. It allows at least 12 seconds for the package state to persist before
 a snapshot or reboot and confirms it remains disabled after reboot. If Home
 initially resolves to the wizard after reboot, the runner waits up to ten

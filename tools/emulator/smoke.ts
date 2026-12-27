@@ -552,21 +552,35 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     if (c.provision) {
       // The wizard may still be advancing between steps at boot_completed.
       // Disabling its NEXT handler mid-transition can crash the active step.
-      await shell("am force-stop --user 0 org.lineageos.setupwizard");
-      const exitDeadline = performance.now() + 5000;
-      while (await shell("pidof org.lineageos.setupwizard || true", 2000)) {
-        if (performance.now() >= exitDeadline)
-          throw Error("Setup Wizard is still running");
-        await Bun.sleep(250);
+      // Force-stopping HOME alone lets Android immediately relaunch it.
+      await shell("input keyevent KEYCODE_WAKEUP");
+      await shell("wm dismiss-keyguard");
+      const until = performance.now() + 12000;
+      let stable = false;
+      for (;;) {
+        const focus = await shell(
+          "dumpsys window | grep -m 1 mCurrentFocus || true",
+          3000,
+        );
+        const welcome =
+          /\bu0 org\.lineageos\.setupwizard\/(?:org\.lineageos\.setupwizard)?\.WelcomeActivity\b/.test(
+            focus,
+          );
+        if (stable && welcome) break;
+        if (performance.now() >= until)
+          throw Error("Setup Wizard did not settle at Welcome");
+        stable = welcome;
+        await Bun.sleep(500);
       }
-      await shell("settings put global device_provisioned 1");
-      await shell("settings put secure user_setup_complete 1");
+      record("setup wizard ready");
       // Android only permits the shell to disable whole non-test packages.
       const status = await shell(
         "pm disable-user --user 0 org.lineageos.setupwizard",
       );
       if (!status.includes("disabled-user"))
         throw Error("Test provisioning failed");
+      await shell("settings put global device_provisioned 1");
+      await shell("settings put secure user_setup_complete 1");
       record("test provisioning");
       // PackageManager schedules the per-user write with a ten-second delay.
       // Give it time to persist before freezing RAM or restarting Android.

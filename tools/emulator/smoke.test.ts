@@ -128,7 +128,7 @@ test("two separate Lineage wipes, reboot each, retain bounded evidence", async (
       ".emulator_console_auth_token",
     ])
       expect(existsSync(join(r.run, cold, path))).toBeFalse();
-    const stop = "shell am force-stop --user 0 org.lineageos.setupwizard";
+    const stop = "shell pm disable-user --user 0 org.lineageos.setupwizard";
     expect(commands.split(stop)).toHaveLength(2);
     expect(commands.indexOf(stop)).toBeLessThan(
       commands.indexOf("settings put global device_provisioned 1"),
@@ -273,11 +273,11 @@ test("reject mixed, unverified or ambiguous Lineage debug requests before launch
     await invoke("invalid-debug", ...args);
 });
 
-test("never disable the wizard while a setup step is still running", async () => {
+test("never disable the wizard during a setup transition", async () => {
   const r = await invoke("busy-wizard", "--boots", "1", "--provision");
   expect(r.code).not.toBe(0);
-  expect(r.summary.error).toContain("Setup Wizard is still running");
+  expect(r.summary.error).toContain("Setup Wizard did not settle at Welcome");
   const commands = r.read("cold-1/commands.log");
   expect(commands).not.toContain("disable-user");
   expect(commands).not.toContain("settings put");
-}, 15000);
+}, 25000);
