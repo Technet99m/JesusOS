@@ -2,6 +2,7 @@ package org.jesusos.phoneagent;
 
 public final class DraftSourcesTest {
     public static void main(String[] args) {
+        secondGesture();
         DraftSources sources = new DraftSources();
         byte[] a = {1}, b = {2}, answer = {3};
         sources.add("original", a, 20);
@@ -36,6 +37,26 @@ public final class DraftSourcesTest {
         check(!sources.matches("conversation", answer, started + 362_001));
         check(sources.matches("conversation", shorter, started + 899_999));
         check(!sources.valid("conversation", started + 900_000));
+    }
+
+    private static void secondGesture() {
+        DraftSources sources = new DraftSources();
+        byte[] chatA = {1}, chatB = {2}, firstB = {3}, shorterB = {4}, editedB = {5};
+        sources.add("first", chatA, 0);
+        sources.add("second", chatB, 1);
+        // Opening B does not redirect a delayed response from A, even in the same app.
+        check(!sources.matches("first", chatB, 2));
+        check(!sources.matches("second", chatA, 3));
+        check(sources.matches("second", chatB, 4));
+        sources.advance("second", firstB);
+        check(!sources.matches("first", firstB, 5));
+        check(!sources.matches("second", editedB, 6));
+        check(sources.matches("second", firstB, 7));
+        sources.advance("second", shorterB);
+        check(!sources.matches("second", firstB, 8));
+        check(sources.matches("second", shorterB, 9));
+        check(sources.matches("first", chatA, 10));
+        check(!sources.matches("second", chatA, 11));
     }
 
     private static void check(boolean value) {

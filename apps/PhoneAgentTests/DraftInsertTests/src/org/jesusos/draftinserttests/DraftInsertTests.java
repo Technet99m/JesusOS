@@ -78,10 +78,24 @@ public final class DraftInsertTests extends Instrumentation {
                 Thread.sleep(5000);
                 check("afterTouch", "applyDraft", id, text, "stale");
             } else if ("replace".equals(phase)
+                    || "recapture".equals(phase)
                     || "delayed".equals(phase)
                     || "accessory".equals(phase)
                     || "long".equals(phase)
                     || "keyboard".equals(phase)) {
+                if ("recapture".equals(phase)) {
+                    // The switch fixture changes the recipient but reuses the same Android editor.
+                    Thread.sleep(6000);
+                    Bundle second = new Bundle();
+                    second.putString("package", "org.jesusos.draftbox");
+                    String nextSource = UUID.randomUUID().toString();
+                    check("recaptured", "rememberDraft", nextSource, second, "remembered");
+                    check("late", "prepareDraft", id, target, "stale");
+                    check("lateWrite", "applyDraft", id, text, "stale");
+                    target.putString("source", nextSource);
+                    id = UUID.randomUUID().toString();
+                    text.putString("text", "New question for the second chat " + seed);
+                }
                 if ("delayed".equals(phase)) {
                     // The source outlives a long reply. This is idle time, not a streaming test.
                     Thread.sleep(330_000);

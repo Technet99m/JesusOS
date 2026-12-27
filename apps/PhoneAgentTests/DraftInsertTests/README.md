@@ -34,3 +34,9 @@ For `accessory`, check that the label actually changed. For `switch`, verify tha
 ### Long response and permit expiry
 
 Run `fixture=delayed` with `phase=delayed`, a fresh seed and a runner timeout of at least 400 seconds. The client waits 330 seconds after recording the source before the first insertion. It also leaves a prepared request unused for 32 seconds. Require `firstDelayMs` of at least 330000, `expired=stale`, `expiredReplay=duplicate`, `short=applied` and the normal success markers. Inspect **Text actions 0** before and **Text actions 2** after, then verify the one saved shorter draft. This exercises a long idle interval and a real Android permit timeout. Streaming and reconnect need a separate integration run.
+
+### Second gesture in another conversation
+
+Launch with `fixture=switch` and start `phase=recapture` on the original empty editor within three seconds. The fixture changes the addressee without changing the activity or editable node. The client captures the second empty field with a new handle, then attempts the delayed first answer with the original handle. Require `recaptured=remembered`, `late=stale` and `lateWrite=stale`. A new question using the second handle must report `first=applied`, `short=applied` and `duplicate=stale`.
+
+Check the actual heading after the switch. Maya Reyes becomes Maya Reed. Maya Reed or Jonah Pike becomes Maya Reyes. Use the **new** recipient ID in the independent storage check and require exactly one `Thanks $seed` draft. The original conversation must have none. This case exercises controller handles. The card must still keep each answer with the handle captured for its own question.
