@@ -199,7 +199,14 @@ public final class VisualTests extends Instrumentation {
     }
 
     private void awaitPreview() {
-        await(15_000, this::previewShows);
+        await(10_000, () -> APP.equals(activePackage()) && has("visual_title", PREVIEW_TITLE));
+        await(8_000, () -> node("visual_review") != null || node("visual_notice") != null);
+        require(node("visual_notice") == null);
+        require(node("visual_image") != null);
+        require(has("visual_source", SOURCE));
+        require(has("visual_instruction", INSTRUCTION));
+        require(node("visual_source").isChecked());
+        await(5_000, this::previewShows);
         settle();
         reveal("visual_image");
         checkImage();

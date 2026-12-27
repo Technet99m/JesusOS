@@ -40,8 +40,8 @@ export function challenge() {
   }
   // No answer in the title, accessible text, URL, asset names or thread.
   const page = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Palette</title><body style="background:white;margin:0">
-  <div aria-hidden="true" style="display:flex;margin:90px auto;width:300px;height:120px">${order.map((hex) => `<div style="width:60px;background:#${hex}"></div>`).join("")}</div></body></html>`;
+  <meta name="color-scheme" content="only light"><title>Palette</title><body style="background:#ffffff;margin:0;color-scheme:only light;forced-color-adjust:none">
+  <div aria-hidden="true" style="display:flex;margin:90px auto;width:200px;height:80px;border:12px solid white">${order.map((hex) => `<div style="width:40px;background:#${hex}"></div>`).join("")}</div></body></html>`;
   return { page, order };
 }
 

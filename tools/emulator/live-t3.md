@@ -65,9 +65,10 @@ bun tools/emulator/smoke.ts --kind lineage --boots 1 --provision \
   The assistant shows the answer and thread reference. A new approval sends
   “What was the selected word?” to that thread without repeating the quote.
 - **Image** adds `--visual-t3` to the command. The driver opts in to gesture
-  screenshots and temporarily assigns the assistant role. The Android assist
+  screenshots, temporarily assigns the assistant role and grants the Android
+  screen context request if needed. The Android assist
   gesture over Jelly supplies a screenshot. The phone extracts its five-color
-  panel. The test cancels review, checks the outbox, then confirms a new review.
+  panel and shows only the outgoing pixels enlarged. The test cancels review, checks the outbox, then confirms a new review.
   The host checks the source and all pixels, compares the model's response with
   the randomly chosen order, and checks the displayed answer and thread link
   by digest. The role is removed on exit. The guest is disposable.
