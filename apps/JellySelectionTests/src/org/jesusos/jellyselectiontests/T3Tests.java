@@ -1,5 +1,6 @@
 package org.jesusos.jellyselectiontests;
 
+import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Instrumentation;
@@ -27,14 +28,15 @@ import java.util.function.BooleanSupplier;
  * Checks that T3 Code on this phone shows the web client's new-thread composer, signed out.
  *
  * <ul>
- *   <li>{@code t3_home} opens T3 Code from its Home icon, then checks the composer before and after
- *       reconnect.
+ *   <li>{@code t3_home} opens Agents from Home, skips sign-in and checks the composer before and
+ *       after returning Home and reopening the app.
  *   <li>{@code t3_ready} checks the composer after the host opened T3 Code.
  * </ul>
  *
- * <p>Only the Home icon and native reconnect button are pressed. The test never types or presses
- * web controls, so it can't sign in, create a thread or send a message. A failure reports only the
- * line and one of the fixed codes assigned to {@link #stage}, never any text from the screen.
+ * <p>Only Home, the Agents icon and the native Not now button are pressed. The test never types or
+ * presses web controls, so it can't sign in, create a thread or send a message. A failure reports
+ * only the line and one of the fixed codes assigned to {@link #stage}, never any text from the
+ * screen.
  */
 public final class T3Tests extends Instrumentation {
     private static final String SELF = "org.jesusos.jellyselectiontests";
@@ -51,14 +53,14 @@ public final class T3Tests extends Instrumentation {
     private static final long PHASE_MS = 390_000;
 
     // Keep these the same as JesusAssistant's strings.
-    private static final String APP_NAME = "T3 Code";
+    private static final String APP_NAME = "Agents";
     private static final String THIS_PHONE = "This phone";
-    private static final String SIGN_IN = "Sign in to OpenAI";
+    private static final String SIGN_IN = "Sign in";
 
     /** The start of each error message, then its code. */
     private static final String[][] ERRORS = {
-        {"Couldn\u2019t open T3 Code on this phone.", "error_connect"},
-        {"Couldn\u2019t verify the local T3 Code service.", "error_blocked"},
+        {"The service on this phone isn\u2019t answering.", "error_connect"},
+        {"The service on this phone didn\u2019t pass a security check.", "error_blocked"},
     };
 
     // Text of the pinned web client. The placeholder and the settings button show only while no
@@ -91,10 +93,17 @@ public final class T3Tests extends Instrumentation {
         try {
             deadline = SystemClock.elapsedRealtime() + PHASE_MS;
             setUp();
-            if ("t3_home".equals(phase)) fromHome();
+            if ("t3_home".equals(phase)) {
+                fromHome();
+                skipSignIn();
+            }
             ready(CONNECT_MS, 2);
             if ("t3_home".equals(phase)) {
-                reconnect();
+                guard();
+                stage = "return_home";
+                require(APP.equals(activePackage()));
+                require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME));
+                fromHome();
                 // The upstream reconnect banner is suppressed for the first two seconds.
                 ready(30_000, 6);
             }
@@ -153,18 +162,27 @@ public final class T3Tests extends Instrumentation {
         throw new AssertionError();
     }
 
-    /** Check the rendered composer. The WebView may keep the same accessibility nodes. */
-    private void reconnect() {
-        stage = "reconnect";
-        AccessibilityNodeInfo reconnect = node("t3_reconnect");
+    /** On a fresh image require the native sign-in offer, then leave the account untouched. */
+    private void skipSignIn() {
+        stage = "sign_in_cover";
+        await(
+                CONNECT_MS,
+                () -> {
+                    if (!APP.equals(activePackage()) || node("t3_cover") == null) return false;
+                    failOnError();
+                    return button(node("t3_later"));
+                });
+        AccessibilityNodeInfo signIn = node("t3_provider_sign_in");
+        require(button(signIn) && SIGN_IN.equals(text(signIn)));
+        AccessibilityNodeInfo later = node("t3_later");
         guard();
         require(
                 APP.equals(activePackage())
-                        && button(reconnect)
-                        && isId(reconnect, "t3_reconnect"));
-        require(reconnect.performAction(AccessibilityNodeInfo.ACTION_CLICK));
-        // Let the local navigation start before looking for a stable new document.
-        SystemClock.sleep(3_000);
+                        && button(later)
+                        && later.refresh()
+                        && isId(later, "t3_later")
+                        && "Not now".equals(text(later)));
+        require(later.performAction(AccessibilityNodeInfo.ACTION_CLICK));
     }
 
     private void ready(long timeoutMs, int seconds) {
@@ -179,18 +197,16 @@ public final class T3Tests extends Instrumentation {
         }
     }
 
-    /** Checks the native bar, then the page itself. Sets {@link #stage} to what is missing. */
+    /**
+     * Checks that the cover is gone, then checks the page itself. Sets {@link #stage} to what is
+     * missing.
+     */
     private boolean composerShows() {
         stage = "not_open";
         if (!APP.equals(activePackage()) || node("t3_root") == null) return false;
         failOnError();
         stage = "not_connected";
-        if (node("t3_status") != null) return false;
-        stage = "native_bar";
-        if (!THIS_PHONE.equals(text(node("t3_heading")))
-                || !button(node("t3_reconnect"))
-                || !button(node("t3_provider_sign_in"))
-                || !SIGN_IN.equals(text(node("t3_provider_sign_in")))) return false;
+        if (node("t3_cover") != null || node("t3_status") != null) return false;
 
         stage = "web_missing";
         AccessibilityNodeInfo content = node("t3_content");

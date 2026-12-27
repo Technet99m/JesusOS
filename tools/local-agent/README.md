@@ -172,9 +172,8 @@ systemd-run --user --collect --wait --pipe --working-directory="$PWD" \
   --checksums "$run/images.sha256" --out "$evidence" --this-phone --jelly-selection "$driver"
 ```
 
-The test taps the Home icon and checks for the signed-out web client before
-and after tapping the native reconnect button. It
-repeats that check via Power from Settings, after an app force-stop, via
+The test opens Agents from Home, taps **Not now** on the sign-in screen and
+checks the signed-out composer before and after reopening the app. It repeats that check via Power from Settings, after an app force-stop, via
 Meta+Space and after reboot. It never signs in or submits a prompt.
 The test skips the Android setup wizard on fresh data. It does not set a role
 or supply a URL or account. To also exercise a service restart, append
