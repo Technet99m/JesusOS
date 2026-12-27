@@ -168,14 +168,19 @@ function config() {
   if (agent !== undefined) {
     if (
       !jellySelection ||
-      !["semantic", "visual", "calculator", "offline", "parcel"].includes(
-        agent,
-      ) ||
+      ![
+        "semantic",
+        "visual",
+        "calculator",
+        "theme",
+        "offline",
+        "parcel",
+      ].includes(agent) ||
       v["ask-screen"] ||
       v["agent-mode"]
     )
       throw Error(
-        "Use --phone-agent semantic|visual|calculator|offline|parcel with --jelly-selection DIR",
+        "Use --phone-agent semantic|visual|calculator|theme|offline|parcel with --jelly-selection DIR",
       );
     const files =
       agent === "offline" || agent === "parcel"
@@ -191,7 +196,7 @@ function config() {
       "PhoneAgentTests.apk",
       ...(agent === "parcel"
         ? ["failing.apk", "fixed.apk"]
-        : agent === "calculator"
+        : agent === "calculator" || agent === "theme"
           ? []
           : ["PhonePractice.apk"]),
     );
@@ -937,8 +942,14 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         await crashCheck();
       }
     }
-    await launch("settings", "-a android.settings.SETTINGS");
-    await network(id);
+    if (c.agent === "theme" && c.jellySelection) {
+      // Leave Settings unopened. The first launch must come from the model.
+      const { testDarkTheme } = await import("./phone-agent");
+      await testDarkTheme(c.jellySelection, id, command, record);
+    } else {
+      await launch("settings", "-a android.settings.SETTINGS");
+      await network(id);
+    }
     if (!/^\d+$/.test(pid) || pid !== (await shell("pidof system_server")))
       throw Error("system_server restarted");
     record("system_server stable", { pid });

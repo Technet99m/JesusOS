@@ -17,6 +17,9 @@
     <instrumentation
         android:name=".ParcelTests"
         android:targetPackage="org.jesusos.phoneagenttests" />
+    <instrumentation
+        android:name=".ThemeTests"
+        android:targetPackage="org.jesusos.phoneagenttests" />
     <!-- Only writes the seed. Needs the same signature as Phone Practice. -->
     <instrumentation
         android:name=".PracticeSetup"

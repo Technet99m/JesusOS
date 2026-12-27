@@ -134,3 +134,83 @@ test("a stop during handshake or inference prevents dispatch", async () => {
     expect(writes).toEqual([]);
   }
 });
+
+const settings = "com.android.settings";
+const theme = {
+  ...start,
+  task: "Turn on dark theme",
+  apps: { [settings]: "Settings" },
+};
+
+test("authorize Settings only for an exact, isolated, text-only theme request", () => {
+  for (const task of [theme.task, "Turn off dark theme"]) {
+    const grant = observation(JSON.stringify({ ...theme, task }));
+    expect(grant.content).toHaveLength(1);
+    const open = { action: "launch", app: settings };
+    expect(decision(JSON.stringify(open), grant)).toEqual(open);
+  }
+  for (const bad of [
+    { ...theme, task: theme.task + " and change accounts" },
+    { ...theme, apps: { ...theme.apps, ...start.apps } },
+    {
+      ...theme,
+      step: 2,
+      last: "launch",
+      screen: { package: settings, nodes: [] },
+      png: content.png,
+    },
+  ])
+    expect(() => observation(JSON.stringify(bad))).toThrow();
+});
+
+test("verify the visible Settings switch and reject an unnecessary toggle", () => {
+  function view(checked: boolean, label = "Dark theme") {
+    return observation(
+      JSON.stringify({
+        ...theme,
+        step: 3,
+        last: "tap",
+        screen: {
+          package: settings,
+          nodes: [
+            {
+              id: 0,
+              role: "switch",
+              label,
+              state: [checked ? "checked" : "unchecked"],
+              actions: ["tap"],
+            },
+            { id: 1, role: "button", label: "Display", actions: ["tap"] },
+            { id: 2, role: "button", label: "Accounts", actions: ["tap"] },
+            { id: 3, role: "list", actions: ["scrollDown"] },
+          ],
+        },
+      }),
+    );
+  }
+  const tap = { action: "tap", node: 0 };
+  const done = { action: "done", evidence: "Dark theme" };
+  for (const action of [
+    tap,
+    { ...tap, node: 1 },
+    { action: "scrollDown", node: 3 },
+    { action: "stop" },
+  ])
+    expect(decision(JSON.stringify(action), view(false))).toEqual(action);
+  expect(decision(JSON.stringify(done), view(true))).toEqual(done);
+  expect(() => decision(JSON.stringify(done), view(false))).toThrow();
+  expect(() =>
+    decision(JSON.stringify(tap), view(false, "Something else")),
+  ).toThrow();
+  for (const action of [
+    tap,
+    { ...tap, node: 2 },
+    { ...done, evidence: "Display" },
+    { action: "back" },
+    { action: "home" },
+    { action: "tapAt", x: 100, y: 120 },
+    { action: "type", node: 0, text: "theme" },
+    { action: "longPress", node: 0 },
+  ])
+    expect(() => decision(JSON.stringify(action), view(true))).toThrow();
+});

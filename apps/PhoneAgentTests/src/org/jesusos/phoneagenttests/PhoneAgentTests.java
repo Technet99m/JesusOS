@@ -48,10 +48,10 @@ public class PhoneAgentTests extends Instrumentation {
     static final long STABLE_MS = 2_000;
 
     /** How long the agent has to end once the user has stopped it or taken over. */
-    private static final long END_MS = 5_000;
+    static final long END_MS = 5_000;
 
     /** Longer than a model reply that was already on its way is likely to take. */
-    private static final long QUIET_MS = 10_000;
+    static final long QUIET_MS = 10_000;
 
     /** Keep in sync with Destinations.FIRST_TARGET_ROW in Phone Practice. */
     private static final int FIRST_TARGET_ROW = 14;
@@ -64,7 +64,7 @@ public class PhoneAgentTests extends Instrumentation {
     private String target;
     private String note;
     private long timeoutMs;
-    private UiAutomation ui;
+    UiAutomation ui;
 
     @Override
     public void onCreate(Bundle arguments) {
@@ -391,7 +391,7 @@ public class PhoneAgentTests extends Instrumentation {
     }
 
     /** The agent may hide its control for a moment, for example while it captures the screen. */
-    private void awaitEnd(long limitMs) {
+    void awaitEnd(long limitMs) {
         stage = "end";
         long deadline = SystemClock.elapsedRealtime() + limitMs;
         long gone = -1;
@@ -541,7 +541,7 @@ public class PhoneAgentTests extends Instrumentation {
         return fields.size() == 1 ? fields.get(0) : null;
     }
 
-    private AccessibilityNodeInfo control(String label) {
+    AccessibilityNodeInfo control(String label) {
         for (AccessibilityNodeInfo node :
                 agentNodes(
                         node ->
@@ -558,7 +558,7 @@ public class PhoneAgentTests extends Instrumentation {
         return null;
     }
 
-    private void press(String label) {
+    void press(String label) {
         AccessibilityNodeInfo control = control(label);
         require(control != null);
         require(control.performAction(AccessibilityNodeInfo.ACTION_CLICK));
@@ -609,7 +609,7 @@ public class PhoneAgentTests extends Instrumentation {
         throw new AssertionError();
     }
 
-    private AccessibilityNodeInfo rootAt(int x, int y) {
+    AccessibilityNodeInfo rootAt(int x, int y) {
         Region region = new Region();
         // Android lists the windows from front to back.
         for (AccessibilityWindowInfo window : windows()) {
@@ -619,7 +619,7 @@ public class PhoneAgentTests extends Instrumentation {
         return null;
     }
 
-    private void touch(int x, int y) {
+    void touch(int x, int y) {
         long down = SystemClock.uptimeMillis();
         for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
             MotionEvent event =
@@ -646,7 +646,7 @@ public class PhoneAgentTests extends Instrumentation {
         return ui.getWindows();
     }
 
-    private static List<AccessibilityNodeInfo> walk(
+    static List<AccessibilityNodeInfo> walk(
             AccessibilityNodeInfo node, Predicate<AccessibilityNodeInfo> wanted) {
         List<AccessibilityNodeInfo> found = new ArrayList<>();
         if (node == null) return found;
@@ -657,11 +657,11 @@ public class PhoneAgentTests extends Instrumentation {
         return found;
     }
 
-    private static boolean belongsTo(String app, AccessibilityNodeInfo root) {
+    static boolean belongsTo(String app, AccessibilityNodeInfo root) {
         return root != null && app.contentEquals(string(root.getPackageName()));
     }
 
-    private static Rect bounds(AccessibilityNodeInfo node) {
+    static Rect bounds(AccessibilityNodeInfo node) {
         Rect bounds = new Rect();
         node.getBoundsInScreen(bounds);
         return bounds;
@@ -672,11 +672,11 @@ public class PhoneAgentTests extends Instrumentation {
         return node == null || node.isShowingHintText() ? "" : string(node.getText());
     }
 
-    private static String string(CharSequence value) {
+    static String string(CharSequence value) {
         return value == null ? "" : value.toString();
     }
 
-    private static void await(long limitMs, BooleanSupplier condition) {
+    static void await(long limitMs, BooleanSupplier condition) {
         long deadline = SystemClock.elapsedRealtime() + limitMs;
         while (!condition.getAsBoolean()) {
             require(SystemClock.elapsedRealtime() < deadline);

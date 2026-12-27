@@ -59,6 +59,29 @@ If the timeout ends without a match, `verify` brings Phone Practice to the front
 
 The `calculator_start` phase supplies fresh operands to the user request. The independent `calculator_verify` phase computes their product and checks the built-in Calculator's result field for two seconds. Neither phase enters digits or launches Calculator.
 
+## Dark theme
+
+`ThemeTests` asks for a real settings change on an unlocked phone. It never opens Settings or writes the theme itself. It takes a single `phase` argument.
+
+```bash
+am instrument -w -r --user 0 -e phase theme_start org.jesusos.phoneagenttests/.ThemeTests
+```
+
+| Phase            | Passes when                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `theme_denied`   | Android rejects the test app as an unauthorized caller. The theme stays light.                                                                                |
+| `theme_lock`     | Locking a disposable guest during a request stops the run and leaves the theme unchanged. Run this last.                                                      |
+| `theme_start`    | The agent accepted the request “Turn on dark theme”.                                                                                                          |
+| `theme_restore`  | The agent accepted the request “Turn off dark theme”. Follow it with `theme_off` once the agent has finished.                                                 |
+| `theme_off`      | Android reports a light theme within 10 seconds, and it stays for two seconds.                                                                                |
+| `theme_on`       | The same for the dark theme.                                                                                                                                  |
+| `theme_stop`     | After a click on **Stop**, the agent ends, the theme stays light and Settings neither opens nor changes for 10 seconds.                                       |
+| `theme_takeover` | The same after a real touch on a label or blank space in Settings, outside the overlay and anything that responds to touch. The touch itself must do nothing. |
+
+Run `theme_stop` or `theme_takeover` right after `theme_start`, in place of `theme_on`. Both need a light theme. `theme_takeover` waits up to 30 seconds for a Settings screen that has stopped moving. If it fails at `plain_text`, no safe point was found and nothing was touched. An agent action that lands between the last check and the touch also fails the phase, so hold the next decision while it runs if you can.
+
+`theme_off` and `theme_on` compare the current configuration with `UiModeManager` and don't use accessibility. A schedule or Battery Saver matches neither. LineageOS starts with the dark theme on, so a fresh guest may need `theme_restore` first.
+
 ## Parcel fixtures
 
 Use two same-signer, permissionless, test-only APKs of `org.jesusos.testparcel`, version names `failing` and `fixed`. Each starts with a button labelled **Track** (ID `track`) and a **Ready** status (ID `status`). The first build should show **Pending** after a tap. Its replacement should show **Delivered**.
