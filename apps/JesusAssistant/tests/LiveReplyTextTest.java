@@ -34,7 +34,9 @@ public final class LiveReplyTextTest {
             shown(part = part.substring(0, part.length() - 1));
 
         check("Yes, ten works.", LiveReplyText.draft("Yes, **ten** works."));
-        check("Hi *Maya*", LiveReplyText.draft("Here you go:\n\n```text\nHi *Maya*\n```\nShorter?"));
+        check(
+                "Hi *Maya*",
+                LiveReplyText.draft("Here you go:\n\n```text\nHi *Maya*\n```\nShorter?"));
         check("a\nb", LiveReplyText.draft("```\na\n```\n```\nb\n```"));
         check("Nothing", LiveReplyText.draft("```\n\n```\nNothing"));
         System.out.println("Live reply text checks passed");

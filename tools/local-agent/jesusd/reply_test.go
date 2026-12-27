@@ -1,0 +1,177 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"image"
+	"image/jpeg"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func cardLine(t *testing.T, r cardRequest) []byte {
+	t.Helper()
+	data, err := json.Marshal(map[string]any{"operation": "reply", "reply": r})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(data, '\n')
+}
+func testCard() cardRequest {
+	return cardRequest{EnvironmentID: "local", CommandID: "ee777b34-240b-4c04-9064-03a9396e5ac5", MessageID: "a1ba936b-a99a-44de-97fa-a1ca13f19059", Text: "Draft a reply to this"}
+}
+func testPicture(t *testing.T) []byte {
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, image.NewRGBA(image.Rect(0, 0, 24, 24)), nil); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+func TestCardRequest(t *testing.T) {
+	r := testCard()
+	if _, ok := parseReply(cardLine(t, r)); !ok {
+		t.Fatal("valid request")
+	}
+	r.Context = &replyContext{App: "Draft Box", Picture: testPicture(t)}
+	if _, ok := parseReply(cardLine(t, r)); !ok {
+		t.Fatal("photo")
+	}
+	for _, bad := range []func(*cardRequest){
+		func(r *cardRequest) { r.Text = " " }, func(r *cardRequest) { r.CommandID = "x" }, func(r *cardRequest) { r.MessageID = "" }, func(r *cardRequest) { r.ThreadID = "../threads" }, func(r *cardRequest) { r.EnvironmentID = "https://machine" }, func(r *cardRequest) { r.Attach = true }, func(r *cardRequest) { r.Context = &replyContext{Picture: []byte("bad")} },
+	} {
+		c := r
+		bad(&c)
+		if _, ok := parseReply(cardLine(t, c)); ok {
+			t.Error("accepted invalid card")
+		}
+	}
+}
+
+// Run with an isolated T3 0.1.18 and a disposable streaming provider only.
+// No provider configuration or login is imported from the host.
+func TestCardRealServer(t *testing.T) {
+	provider := os.Getenv("JESUSD_REPLY_FIXTURE")
+	if provider == "" {
+		t.Skip("needs JESUSD_REPLY_FIXTURE")
+	}
+	if ifs, err := net.Interfaces(); err != nil || len(ifs) != 1 || ifs[0].Flags&net.FlagLoopback == 0 {
+		t.Fatal("loopback-only namespace required")
+	}
+	d := &daemon{t3: os.Getenv("JESUSD_T3"), bridge: os.Getenv("JESUSD_BRIDGE")}
+	if err := d.prepare(scratch(t)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := json.Marshal(map[string]any{"enableProviderUpdateChecks": false, "defaultRuntimeMode": "approval-required", "providers": map[string]any{"codex": map[string]string{"binaryPath": provider}}})
+	if err := publish(filepath.Join(d.base, "userdata/settings.json"), cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.start(); err != nil {
+		t.Fatal(err)
+	}
+	defer d.stop()
+	if err := d.ready(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	s := newService(anyone, d.call)
+	s.stream = d.streamReply
+	dial := listen(t, s)
+	run := func(r cardRequest, stop bool) map[string]any {
+		c := dial()
+		defer c.Close()
+		c.SetDeadline(time.Now().Add(7 * time.Minute))
+		if _, err := c.Write(cardLine(t, r)); err != nil {
+			t.Fatal(err)
+		}
+		dec := json.NewDecoder(c)
+		var prior float64
+		for {
+			var m map[string]any
+			if err := dec.Decode(&m); err != nil {
+				t.Fatal(err)
+			}
+			seq, ok := m["seq"].(float64)
+			if !ok || seq <= prior {
+				t.Fatalf("invalid sequence, error=%v", m["error"])
+			}
+			prior = seq
+			text, _ := m["text"].(string)
+			t.Logf("seq %.0f state %v bytes %d reason %v accepted %v", seq, m["state"], len(text), m["reason"], m["accepted"])
+			if terminalReply(m) {
+				if m["state"] == "failed" {
+					t.Fatal("reply failed")
+				}
+				return m
+			}
+			if stop && len(text) > 0 {
+				if _, err := io.WriteString(c, "{\"operation\":\"cancel\"}\n"); err != nil {
+					t.Fatal(err)
+				}
+				stop = false
+			}
+		}
+	}
+	r := testCard()
+	r.Context = &replyContext{App: "Draft Box", Picture: testPicture(t)}
+	slow := os.Getenv("JESUSD_SLOW") == "1"
+	if slow {
+		r.Text = "SlowStudio906"
+	}
+	start := time.Now()
+	first := run(r, false)
+	if slow && (time.Since(start) < 5*time.Minute || strings.Count(first["text"].(string), "LabPulse Studio ") != 33 || first["seq"].(float64) < 33) {
+		t.Fatal("incomplete slow stream")
+	}
+	if first["state"] != "complete" || first["text"] == "" {
+		t.Fatal("missing reply")
+	}
+	again := run(r, false)
+	if again["turnId"] != first["turnId"] || again["threadId"] != first["threadId"] || again["text"] != first["text"] {
+		t.Fatal("dispatch replay changed result")
+	}
+	r.ThreadID = first["threadId"].(string)
+	attached := run(cardRequest{Attach: true, EnvironmentID: "local", ThreadID: r.ThreadID, TurnID: first["turnId"].(string)}, false)
+	if attached["text"] != first["text"] {
+		t.Fatal("attach changed result")
+	}
+	r.Text = "Make it shorter"
+	r.Context = nil
+	r.CommandID = strings.Replace(r.CommandID, "ee", "aa", 1)
+	r.MessageID = strings.Replace(r.MessageID, "a1", "b1", 1)
+	next := run(r, true)
+	if next["turnId"] == first["turnId"] || next["state"] != "interrupted" {
+		t.Fatal("wrong run interrupted")
+	}
+}
+
+func TestCardSharedFile(t *testing.T) {
+	r := testCard()
+	valid := replyFile{"notes.txt", "text/plain", []byte("What time on Friday?")}
+	r.Context = &replyContext{File: &valid}
+	if _, ok := parseReply(cardLine(t, r)); !ok {
+		t.Fatal("text attachment refused")
+	}
+	for _, f := range []replyFile{
+		{"../notes.txt", "text/plain", valid.Data},
+		{"notes\u202Etxt", "text/plain", valid.Data},
+		{"file.pdf", "application/pdf", valid.Data},
+		{"test.png", "image/png", testPicture(t)},
+		{"test.jpg", "image/jpeg", valid.Data},
+		{"notes", "text/plain", []byte{0, 1}},
+		{"huge", "text/plain", bytes.Repeat([]byte("x"), (256<<10)+1)},
+	} {
+		r.Context.File = &f
+		if _, ok := parseReply(cardLine(t, r)); ok {
+			t.Errorf("invalid %q accepted", f.Name)
+		}
+	}
+	r.Context = &replyContext{Picture: testPicture(t), File: &valid}
+	if _, ok := parseReply(cardLine(t, r)); ok {
+		t.Fatal("multiple files accepted")
+	}
+}

@@ -1,6 +1,7 @@
 # Phone Use on a development phone
 
 Phone Use lets a model operate supported apps through Android accessibility. The [Feedback Lab demo](../PhoneUse/README.md) remains a separate regression fixture.
+The controller accepts the LineageOS x86_64 development emulator. It also recognizes a built-in, non-test controller on the OnePlus 8 Pro development target (`lineage_instantnoodlep`, device `instantnoodlep`, brand `OnePlus`). Both require a userdebug build, an unlocked primary user and explicit Phone access. This does not enable release builds or relax the emulator-only lab connection.
 
 Open **Agents** on the unlocked English userdebug phone. Sign in once with a test account. Ask questions and request actions in the same local T3 conversation. The model decides when it needs the phone. Use synthetic data only.
 
@@ -89,3 +90,17 @@ bun tools/emulator/smoke.ts --kind lineage --checksums "$checksums" --out "$evid
 | `parcel`     | A guest MCP client taps Track in two builds. An independent Android driver checks the installed APK digest and stable visible status. Supply the [Parcel fixtures](../PhoneAgentTests/README.md) as `failing.apk` and `fixed.apk`.                             |
 
 Only the first four modes use the lab APK. Its shell-only provider transports observations and replies to the restricted host model adapter. It is absent from the product APK. The model cannot call host tools or issue shell commands. The two offline modes use the product APK. The harness temporarily enables rooted debugging on the verified disposable guest for staging and restores it afterward. All task actions run through the same Android service.
+
+## Inserting an answer from the card
+
+The signed assistant can request one text replacement after the user taps **Insert**. The card must leave the screen first. Focus an empty message field before opening the assistant. Phone Use shows a Stop bar while inserting. A second tap for a shorter reply creates a fresh request. It may replace only an unchanged draft written during this conversation. It never clicks a button, presses Enter or sends a message.
+
+- Before the prompt covers the app, `rememberDraft` checks the unlocked window, the surrounding content and the focused field. It refuses existing text, search boxes, subject fields and forms with more than one editable node. Only an opaque handle goes to the assistant. The matching fingerprint stays in memory for 15 minutes and is lost on process death or lock. It grants no action.
+- `prepareDraft` takes a new UUID, the source handle and the foreground package. The original app, window, conversation heading or recipient and field must match. A screen with only generic controls cannot identify a conversation. Keyboard insets, a counter or a changing accessory button do not identify it either. It binds the current window, screen revision and field for up to 30 seconds. Reusing a claimed ID fails, including after restart.
+- `applyDraft` takes that ID and the displayed text. A fresh Android window capture must succeed and the original field and revision must still match. Phone Use issues at most one accessibility text replacement, then reads the field again. Only exact readback produces `applied` and updates the fingerprint for the next turn. An `unverified` result may have changed the field. Check the app before trying again.
+- `cancelDraft`, touch, a key press, display changes, locking or revoking access prevent pending edits. A completed edit is not undone.
+- The existing app exclusions, locked and protected window checks apply. The provider accepts calls only from the signed, built-in assistant. It returns a state without the field, window image or answer. The general chat task still requires the assistant in front.
+
+For regular Phone Use tasks, the assistant can observe `content://org.jesusos.phoneagent.tasks/active` and call `overview` after a change. Once the result is visible in the card, `shown` with that exact result ID dismisses the finished bar. It cannot dismiss an active task.
+
+See [the isolated insertion test](../PhoneAgentTests/DraftInsertTests/README.md) for a controller-only check.

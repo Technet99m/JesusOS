@@ -15,7 +15,6 @@ import android.os.UserHandle;
 import android.service.voice.VoiceInteractionSession;
 import android.view.Display;
 import android.widget.Toast;
-
 import java.util.List;
 
 /**

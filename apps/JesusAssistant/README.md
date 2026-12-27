@@ -32,6 +32,16 @@ The microphone appears only if the phone has a speech recognizer. The current im
 
 Without permission to draw over apps, the gesture opens Agents. It also opens the older picture question while a test host is connected.
 
+## Link an agent to a project
+
+1. On the other machine, create a new pairing code in T3. In **Settings → Agents → Link an agent**, enter its HTTPS address and code. Android may request local network access. Review the scope and choose **Allow and link**.
+2. Pick one project. Open the shortcut over an app and choose the machine before asking a question. A new conversation starts on **This phone** unless you select the other machine. Follow-ups stay in the chosen thread.
+3. For a screenshot or document, enable **Pictures and files** with a second, fresh code from the same machine. The client session can read and operate threads across that server. The phone limits its use to your chosen project and the conversations it opens. A chat started with a file uses this client to continue and stop that chat.
+4. In another app, use **Share → Ask agent** for text or one file. Review the preview and the destination, enter a request and tap **Send**. A file must have a temporary read grant and be a JPEG, PNG, PDF or plain text file of at most 256 KiB. Very large images and messages that exceed the encoded request limit are refused. A PDF preview shows its name and size only. The separate **Use in Agents** text option still prepares a quote.
+5. To disconnect, use **Link an agent → Disconnect**. This stops new requests from this phone. It cannot recall a message or undo work on the other machine. Check **Settings → Connections** there and remove any remaining access, including **Phone attachments**.
+
+A T3 agent link and a WebView sign-in are separate. To browse a remote thread in the full client, also pair that client below. The [transport notes](../../tools/local-agent/jesusd/replies.md) explain the limits, recovery and isolated tests.
+
 ## Connect another machine
 
 1. Open **Settings → Agents → Linked machines**. Android 17 may ask for local network access. Allow it for nearby machines. Public HTTPS hosts work without it.
@@ -109,13 +119,14 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,GatewayPin,LiveReplyText,LiveReplyState}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplyState}.java tests/*.java
 java -cp "$classes" org.jesusos.assistant.ChatRouteTest
 java -cp "$classes" org.jesusos.assistant.GatewayPinTest
 java -cp "$classes" org.jesusos.assistant.LiveReplyTextTest
 java -cp "$classes" org.jesusos.assistant.LiveReplyStateTest
 java -cp "$classes" org.jesusos.assistant.EntryPointTest
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
+java -cp "$classes" org.jesusos.assistant.SendToAgentInputTest
 java -cp "$classes" org.jesusos.assistant.SharedDraftTest
 java -cp "$classes" org.jesusos.assistant.LabPixelsTest
 ```

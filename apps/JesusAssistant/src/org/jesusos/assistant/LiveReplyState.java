@@ -68,6 +68,7 @@ final class LiveReplyState {
     String reason = "", kind = "";
     /** The link to the other machine this conversation began with, if that is known. */
     String route = "";
+
     boolean truncated, reconnecting;
 
     /** Whether it runs on this phone. The ID alone doesn't say so once T3 has replaced it. */

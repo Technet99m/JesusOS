@@ -65,6 +65,13 @@ public final class TaskProvider extends ContentProvider {
     private String handle(Context context, String method, String id, Bundle extras) {
         if (id == null || !ID.matcher(id).matches()) return "invalid";
         switch (method) {
+            case "shown":
+                return extras == null ? known(onMain(() -> AgentService.shown(id))) : "invalid";
+            case "rememberDraft":
+            case "prepareDraft":
+            case "applyDraft":
+            case "cancelDraft":
+                return DraftSession.call(method, id, extras);
             case "start":
                 if (extras == null || extras.size() != 1 || !TASK.equals(extras.getString("task")))
                     return "invalid";

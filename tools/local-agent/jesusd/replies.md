@@ -1,0 +1,75 @@
+# Native replies on the phone
+
+The [assistant](../../../apps/JesusAssistant/README.md) opens a dedicated Android
+local socket for each live answer. Reading the stream does not require an
+active WebView and does not wait for the bridge's serial command queue.
+The app and service verify each other's identity. Keep the runtime on the
+private userdebug product. All processes with the runtime UID share access to
+the runtime's files, including its link and client credentials.
+
+## Delivery
+
+- Each submission has a command UUID and a message UUID. Creation has a
+  separate deterministic ID. A follow-up names the conversation. A new
+  remote conversation must also match the current project selection ID.
+- Local replies subscribe to the thread on the phone's server. Peer replies
+  use the phone server's linked subscription. A peer stream renews after
+  five seconds of observations to limit stale access after revocation. It
+  takes a fresh snapshot because the local event cursor does not apply
+  there. The first snapshot is allowed to take longer than five seconds.
+- The phone projects the selected run and sends complete, numbered
+  replacements. Detaching closes the stream. Reattaching uses the original
+  prompt or turn, without dispatching a message. An explicit stop targets
+  the observed run. A missing acknowledgement is not proof of failure.
+  Inspect the thread before sending again.
+- The runtime remembers at most 200 peer thread IDs and 128 mappings from
+  phone prompts to T3's own prompt and run IDs. No screenshot, text, file
+  or pairing code goes in this index. T3 itself stores conversations and
+  attachments in the chosen environment.
+
+## What the permissions cover
+
+T3 0.1.18 supports an approval-required link. The phone's service uses a
+separate local MCP grant to list projects, launch and continue conversations
+and stop a specific run. This grant can cover the local machine and its linked
+machines. The service restricts the card to one selected project and its own
+threads. A remote approval still needs review in T3.
+
+T3 rejects linked launches with attachments. A second pairing code can give
+the phone a direct client session with read and operate access on that same
+server. The service checks the link and project before upload. It rechecks
+the thread, project, approval-required mode and default interaction mode
+before dispatch. The check and dispatch are separate server operations.
+Avoid changing permissions concurrently. A thread created through the file
+client continues through it. A failed request never falls back to a more
+powerful session. Without the file permission the phone cannot send files
+to that server.
+
+Android enforces LAN access on the app that opens the TCP socket. While
+settings, the client or a reply need the connection, the app offers Unix
+channels for the selected host and port. The runtime verifies TLS over each
+channel. An optional [private CA](../../platform/trust.md) applies only to
+that host. The app does not install a system CA or grant the runtime UID
+general LAN access. The local T3 server uses a loopback relay for the link.
+The relay limits endpoint paths, refuses redirects and checks environment
+identity. It does not supply credentials for callers.
+
+## Recovery and tests
+
+After an expired grant, disconnect and link again with fresh codes. Unlink
+disables the route before requesting cleanup. If cleanup fails, retry it.
+The phone keeps the local grant for that retry. Removing the link forgets
+the file session on this phone. To revoke it on the other machine, remove
+**Phone attachments** in T3 Settings under Connections. If the file session
+is rejected with HTTP 401, reopen link settings and use a new code.
+A link's loopback address must stay reserved while T3 knows about it. The
+runtime refuses to start if it cannot reserve the address. Do not delete
+the state file while T3 still has the link. Resolve a port conflict before
+restarting. Never copy a paired data directory onto another person's device.
+
+Use the [Linux fixture](../fixtures/card/README.md) for real T3 servers with
+a scripted provider and no external network. The slow peer trial cuts a
+connection while an answer is streaming. It checks offline status, recovery,
+the final 33 paragraphs, reattachment after restarting T3, replay, cancellation,
+file delivery and disconnection. These are transport tests. They do not assess
+model judgment, Android permissions or the on-screen result.

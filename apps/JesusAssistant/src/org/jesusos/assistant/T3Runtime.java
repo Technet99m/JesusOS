@@ -1,12 +1,9 @@
 package org.jesusos.assistant;
 
 import android.content.Context;
-import android.content.pm.ApplicationInfo;
 import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
-import android.os.Build;
 import android.os.SystemClock;
-import android.os.UserManager;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,12 +21,7 @@ final class T3Runtime {
 
     static synchronized JSONObject call(Context app, String op, String thread, String title)
             throws Exception {
-        if (!"lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
-                || !"userdebug".equals(Build.TYPE)
-                || (app.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0
-                || !app.getSystemService(UserManager.class).isSystemUser()
-                || !app.getSystemService(UserManager.class).isUserUnlocked())
-            throw new SecurityException();
+        if (!RuntimeProduct.owner(app)) throw new SecurityException();
         JSONObject request =
                 new JSONObject().put("operation", op).put("threadId", thread).put("title", title);
         byte[] line = (request.toString() + "\n").getBytes(StandardCharsets.UTF_8);

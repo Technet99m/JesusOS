@@ -4,7 +4,8 @@
 SHA-256, and stages them in `/root/dev/JesusOS-local/bin`. `artifacts.sh check`
 only re-hashes the staged executables. It runs neither program, uses no npm
 installer, and never replaces or deletes a staged file. `JESUSOS_LOCAL` overrides
-the parent directory.
+the parent directory. `JESUSOS_ARCH=arm64` selects the [arm64](#arm64) builds instead.
+Everything before that section describes x86_64, the default.
 
 ## Pins
 
@@ -53,10 +54,36 @@ Vulkan transcription backend also wants `libvulkan.so.1`.
 
 ## arm64
 
-Both releases publish arm64 Linux builds. These are published digests only; the
-archives were not downloaded, inspected or run.
+Both releases publish arm64 Linux builds of the same versions. Give them their own
+`JESUSOS_LOCAL`; the scripts refuse to mix architectures in one directory.
+
+```sh
+export JESUSOS_ARCH=arm64 JESUSOS_LOCAL=/path/to/private/arm64
+bash tools/local-agent/artifacts.sh fetch
+bash tools/local-agent/arm64-glibc.sh fetch
+python3 -IB tools/local-agent/product_test.py NEW_DIRECTORY
+```
 
 | Archive                                           | SHA-256                                                            |
 | ------------------------------------------------- | ------------------------------------------------------------------ |
 | `t3-0.1.18-linux-arm64.tar.gz`                    | `2ca70437fa3e5ab01db0c9f97a8d4a8e9cd5f774815522816536f1ba6ed09bb5` |
 | `codex-package-aarch64-unknown-linux-musl.tar.gz` | `bb96fb69894e0047233cb116a231cb14048c48245dd3a78cc4133925e5c580d8` |
+
+The T3 hash matches the release's unsigned `SHA256SUMS`. The Codex signature verifies
+with the same limits as for x86_64: the certificate names `rust-release.yml` at
+`rust-v0.180.0`, but its chain and log entry were not verified.
+
+`arm64-glibc.sh` replaces `rootfs.sh` here. It stages only the nine Debian 13 libraries
+that `product.py` ships, in `base/usr/lib/aarch64-linux-gnu`, not a root filesystem.
+Its pins (glibc 2.41-12+deb13u6 and GCC 14.2.0-19, as on x86_64) come from the Debian
+snapshot of 2026-12-25. `arm64-glibc.sh lock` prints them again after checking the
+release signatures with `gpgv` and the package lists against those releases.
+
+`product.py` checks the result against `product.arm64.sha256`, and requires the three
+helpers to be arm64 ELF files. The inventory has the same 1295 files as x86_64 apart from
+nine whose paths name the architecture. The highest symbol versions required are the same or
+lower: glibc 2.30 and GLIBCXX 3.4.22 among the installed files. `t3-resource-monitor` is not
+installed on either architecture.
+
+The arm64 checks are static: hashes, ELF headers, needed libraries and symbol versions.
+None of these files has been run on an arm64 device.

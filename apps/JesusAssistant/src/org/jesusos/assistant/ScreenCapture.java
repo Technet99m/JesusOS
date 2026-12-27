@@ -159,9 +159,9 @@ final class ScreenCapture {
         return manager != null && manager.canReadScreenContext();
     }
 
-    /** Whether this is the unlocked userdebug emulator with no other profile. */
+    /** Whether this is the unlocked development product with no other profile. */
     static boolean allowed(Context context) {
-        return LinkedOutbox.available(context)
+        return RuntimeProduct.owner(context)
                 && context.getSystemService(UserManager.class).getUserProfiles().size() == 1
                 && unlocked(context);
     }

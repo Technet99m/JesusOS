@@ -54,13 +54,11 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * One agent conversation shown over whatever app is open. It is a prompt, then a card with the

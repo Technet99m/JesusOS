@@ -5,8 +5,8 @@ userdebug phone. Keep all payloads, test signatures and evidence outside Git.
 
 ## Integrated client
 
-The **Agents** icon and default assist gesture open the unmodified T3 Code 0.1.18
-web client in Android WebView. This is an unofficial integration for a private
+The **Agents** icon opens the unmodified T3 Code 0.1.18 web client in Android WebView.
+The assist gesture uses a [native reply stream](jesusd/replies.md) over the current app. This is an unofficial integration for a private
 emulator. It uses the same release as the on-phone server. Android init starts
 a dedicated service after first unlock. Only the owner profile is supported.
 The service runs as UID 5901 and keeps state in private, credential-encrypted

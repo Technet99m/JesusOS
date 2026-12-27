@@ -5,14 +5,12 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.ApplicationInfo;
 import android.net.Credentials;
 import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.UserManager;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -249,13 +247,7 @@ final class ProviderLoginSession {
 
     /** The same limits as T3Runtime, and the phone must not be locked. */
     private static boolean allowed(Context context) {
-        UserManager users = context.getSystemService(UserManager.class);
-        return "lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
-                && "userdebug".equals(Build.TYPE)
-                && (context.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0
-                && users.isSystemUser()
-                && users.isUserUnlocked()
-                && !locked(context);
+        return RuntimeProduct.owner(context) && !locked(context);
     }
 
     static boolean locked(Context context) {
