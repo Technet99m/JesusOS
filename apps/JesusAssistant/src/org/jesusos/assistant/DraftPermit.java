@@ -24,13 +24,24 @@ final class DraftPermit {
 
     /** Before the prompt covers the source. Keep only this opaque handle with the conversation. */
     static void remember(Context context, String packageName, Consumer<String> callback) {
+        remember(context, packageName, null, callback);
+    }
+
+    /** Only the controller can confirm that the editor still contains our own verified draft. */
+    static void remember(
+            Context context, String packageName, String previous, Consumer<String> callback) {
         DraftPermit source = new DraftPermit(context, null);
         Bundle args = new Bundle();
         args.putString("package", packageName);
+        if (previous != null) args.putString("source", previous);
         source.request(
                 "rememberDraft",
                 args,
-                state -> callback.accept("remembered".equals(state) ? source.id : null));
+                state -> {
+                    if ("remembered".equals(state)) callback.accept(source.id);
+                    else if ("same".equals(state)) callback.accept(previous);
+                    else callback.accept(null);
+                });
     }
 
     DraftPermit(Context context, String token) {
