@@ -43,6 +43,9 @@ public final class PanelTests extends Instrumentation {
             "/time\n https://example.test/comments/7?token=synthetic#part";
     private static final String DRAFT =
             "Shared text:\n> /time\n\nSource: https://example.test/comments/7";
+    private static final String EARLIER = "/time\nhttps://example.test/comments/3?test=removed";
+    private static final String EARLIER_QUOTE =
+            "Shared text:\n> /time\n\nSource: https://example.test/comments/3";
     private static final String FOLLOW_UP = "Summarize this comment in one sentence.";
     private static final String SELECTED = "Selected comment\n/time";
     private static final String SELECTED_DRAFT = "Shared text:\n> Selected comment\n> /time";
@@ -198,10 +201,10 @@ public final class PanelTests extends Instrumentation {
 
         stage = "quoted_share";
         tap("close", null);
-        confirmShare(3);
+        confirmShare(3, EARLIER, EARLIER_QUOTE);
         stage = "quoted_instruction";
         enter(FOLLOW_UP);
-        quote(DRAFT);
+        quote(EARLIER_QUOTE);
         absent("approve");
         absent("history");
         tap("send", "Save offline");
@@ -209,7 +212,7 @@ public final class PanelTests extends Instrumentation {
         stage = "quoted_stop";
         tap("stop", "Stop");
         stopped(FOLLOW_UP);
-        quote(DRAFT);
+        quote(EARLIER_QUOTE);
         stage = "quoted_retry";
         tap("send", "Retry");
         paired();
@@ -237,7 +240,7 @@ public final class PanelTests extends Instrumentation {
         stage = "restored_selection";
         await("threads", "Thread 4");
         stopped("/time");
-        absent("quoted_context");
+        noQuote();
         stage = "restored_first";
         select(1);
         offline();
@@ -247,10 +250,17 @@ public final class PanelTests extends Instrumentation {
         stage = "restored_pair";
         select(3);
         paired();
+        stage = "edit_restored";
+        for (String instruction : new String[] {"What is the main point?", FOLLOW_UP}) {
+            enter(instruction);
+            tap("send", "Save offline");
+            quote(EARLIER_QUOTE);
+            offline(instruction);
+        }
         stage = "no_replay";
         select(4);
         stopped("/time");
-        absent("quoted_context");
+        noQuote();
         tap("close", null);
     }
 
@@ -304,7 +314,7 @@ public final class PanelTests extends Instrumentation {
         unchanged();
 
         stage = "share_confirm";
-        confirmShare(5);
+        confirmShare(5, SHARED, DRAFT);
 
         stage = "share_isolated";
         require(history.equals(existing()));
@@ -412,6 +422,11 @@ public final class PanelTests extends Instrumentation {
         blankInstruction(SELECTED_DRAFT);
         select(5);
         sharedDraft(DRAFT);
+        select(6);
+        blankInstruction(SELECTED_DRAFT);
+        await("history", result);
+        stage = "clock_isolation";
+        require(history.equals(existing()));
         select(6);
         blankInstruction(SELECTED_DRAFT);
         await("history", result);
@@ -901,7 +916,7 @@ public final class PanelTests extends Instrumentation {
         // A new draft would be selected, so thread 4 also shows that none was created.
         await("threads", "Thread 4");
         stopped("/time");
-        absent("quoted_context");
+        noQuote();
         tap("close", null);
     }
 
@@ -917,17 +932,29 @@ public final class PanelTests extends Instrumentation {
         paired();
         select(4);
         stopped("/time");
-        absent("quoted_context");
+        noQuote();
         return history;
     }
 
-    private void confirmShare(int id) {
-        send(SHARED);
-        await("share_text", DRAFT);
+    private void noQuote() {
+        absent("quoted_context");
+        absent("quote_shortened");
+        absent("quote_links");
+    }
+
+    private void confirmShare(int id, String input, String expected) {
+        send(input);
+        await("share_text", expected);
         await("share_links", null);
         tap("share_create", "Create draft");
         await("threads", "Thread " + id);
-        sharedDraft(DRAFT);
+        sharedDraft(expected);
+        AccessibilityNodeInfo readOnly = await("quoted_context", expected);
+        Bundle change = new Bundle();
+        change.putCharSequence(
+                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Replacement");
+        require(!readOnly.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, change));
+        sharedDraft(expected);
     }
 
     private void quote(String text) {
@@ -940,7 +967,8 @@ public final class PanelTests extends Instrumentation {
                         && !node.getActionList().contains(AccessibilityAction.ACTION_SET_TEXT));
         absent("time");
         absent("quote_shortened");
-        if (DRAFT.equals(text)) await("quote_links", "Links were changed or removed.");
+        if (DRAFT.equals(text) || EARLIER_QUOTE.equals(text))
+            await("quote_links", "Links were changed or removed.");
         else absent("quote_links");
     }
 
@@ -959,7 +987,7 @@ public final class PanelTests extends Instrumentation {
     }
 
     private void paired() {
-        quote(DRAFT);
+        quote(EARLIER_QUOTE);
         offline(FOLLOW_UP);
     }
 
@@ -974,14 +1002,14 @@ public final class PanelTests extends Instrumentation {
     private void blankThread(int id) {
         await("threads", "Thread " + id);
         await("draft", "");
-        absent("quoted_context");
+        noQuote();
         absent("history");
         absent("approve");
     }
 
     private void offline() {
         offline(FIRST);
-        absent("quoted_context");
+        noQuote();
     }
 
     private void offline(String draft) {
@@ -1025,7 +1053,7 @@ public final class PanelTests extends Instrumentation {
         await("draft", SECOND);
         await("history", history);
         await("send", "Save offline");
-        absent("quoted_context");
+        noQuote();
         absent("approve");
     }
 

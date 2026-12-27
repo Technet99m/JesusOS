@@ -35,11 +35,11 @@ then runs these phases in order on the same guest.
    that thread 4 is still selected with the request stopped, the first two
    drafts remain distinct and only thread 2 contains the original clock result.
    Thread 3 must retain its quote, instruction and offline status without
-   replay. A pass reports `passed=reboot,drafts,history,no_replay,paired`.
+   replay. The driver edits the restored instruction, saves it offline and then restores the earlier instruction with the same quote. A pass reports `passed=reboot,drafts,history,no_replay,paired`.
 3. **Share** checks the text share target, verifies that no preview appears for
    two invalid shares, and tests discard, leaving for the home screen and one
    confirmed draft. Thread 5 must retain its non-clickable, read-only quote
-   and blank instruction. The first four threads must stay unchanged.
+   and blank instruction. Android must refuse an attempt to edit the quote. The first four threads must stay unchanged.
    A pass reports `passed=resolve,reject,discard,leave,confirm,isolated,readonly`.
    Recents and the browser's own share menu need separate device checks.
 4. **Selection** (`-e phase selection`) must follow Share. A test activity
@@ -50,7 +50,7 @@ then runs these phases in order on the same guest.
    and the first five threads must stay unchanged. In thread 6 the test checks
    the selection quote and blank instruction, then types `/time` and approves
    a fresh request. Only the instruction clears. The quote and single clock
-   result must survive switching threads. A pass reports
+   result must survive switching threads. The test rechecks the earlier threads after approval. A pass reports
    `passed=resolve,reject,discard,leave,confirm,result,isolated,instruction`.
    The [editor test](../SelectionMenuTests/) checks the system selection
    menu separately.
