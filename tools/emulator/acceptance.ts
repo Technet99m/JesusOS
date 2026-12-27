@@ -532,6 +532,13 @@ function check(dir: string, options: Options, failures: string[]): Result {
     } else fail(!linked.length, "unexpected linked recovery");
 
     const power = events.filter((e) => powerSteps.includes(String(e.step)));
+    const shortcuts = events.filter((e) => e.step === "assistant shortcut");
+    const expectShortcuts =
+      cold === 2 && summary.power === true && kind === "lineage";
+    fail(
+      shortcuts.length === (expectShortcuts ? 3 : 0),
+      "unexpected shortcut count",
+    );
     if (cold !== 2 || summary.power !== true)
       fail(!power.length, "unexpected power test");
     if (cold === 2 && (summary.power === true || options.integrated)) {
@@ -559,6 +566,19 @@ function check(dir: string, options: Options, failures: string[]): Result {
           e.from === from && e.pkg === pkg && e.returned === true,
           `invalid Assist invocation from ${from}`,
         );
+        if (expectShortcuts) {
+          const shortcut = shortcuts[i];
+          const next = i === 1 ? power[0] : role[i + 2];
+          fail(
+            shortcut?.keys === "META_LEFT+SPACE" &&
+              shortcut.from === from &&
+              shortcut.pkg === pkg &&
+              shortcut.returned === true &&
+              at(e) < at(shortcut) &&
+              at(shortcut) < at(next),
+            `invalid assistant shortcut from ${from}`,
+          );
+        }
       });
       if (summary.power === true) {
         const [before, assigned, press, restored] = power;

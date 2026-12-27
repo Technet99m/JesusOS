@@ -169,6 +169,13 @@ function powered() {
   const run = fixture("integrated");
   run.summary.power = true;
   const events = run.cold[1];
+  for (const key of events.filter((e) => e.step === "assist key")) {
+    events.splice(events.indexOf(key) + 1, 0, {
+      ...key,
+      step: "assistant shortcut",
+      keys: "META_LEFT+SPACE",
+    });
+  }
   const browser = pick(run, 2, "assist key", 2);
   const elapsedMs = browser.elapsedMs;
   const original = () => ({
@@ -369,6 +376,60 @@ test("reject power events outside the Assist sequence, incomplete or replayed", 
       browser,
     );
   });
+});
+
+test("require one guarded shortcut per source in the powered Lineage sequence", () => {
+  const step = "assistant shortcut";
+  const reject = (change: (run: Run) => void) => {
+    const run = powered();
+    change(run);
+    const result = checkEvidence(save(run));
+    expect(result.ok).toBeFalse();
+    expect(JSON.stringify(result)).not.toContain(secret);
+  };
+  for (let n = 0; n < 3; n++) {
+    reject((run) => drop(run, 2, step, n));
+    reject((run) => {
+      const event = pick(run, 2, step, n);
+      run.cold[1].splice(run.cold[1].indexOf(event), 0, event);
+    });
+    for (const patch of [
+      { keys: secret },
+      { from: secret },
+      { pkg: secret },
+      { returned: false },
+    ])
+      reject((run) => Object.assign(pick(run, 2, step, n), patch));
+    reject((run) => {
+      const events = run.cold[1];
+      const index = events.indexOf(pick(run, 2, step, n));
+      [events[index], events[index - 1]] = [events[index - 1], events[index]];
+    });
+  }
+  reject((run) => {
+    const events = run.cold[1];
+    const event = pick(run, 2, step, 1);
+    drop(run, 2, step, 1);
+    events.splice(
+      events.indexOf(pick(run, 2, "power settings before")) + 1,
+      0,
+      event,
+    );
+  });
+  reject((run) =>
+    run.cold[0].splice(-1, 0, {
+      ...pick(run, 2, step),
+      elapsedMs: run.cold[0].at(-1)!.elapsedMs,
+    }),
+  );
+  const unpowered = fixture("integrated");
+  const home = pick(unpowered, 2, "assist key");
+  unpowered.cold[1].splice(
+    unpowered.cold[1].indexOf(home) + 1,
+    0,
+    pick(powered(), 2, step),
+  );
+  expect(checkEvidence(save(unpowered)).ok).toBeFalse();
 });
 
 test("reject incorrect power policy, stored settings, invocation or cleanup", () => {

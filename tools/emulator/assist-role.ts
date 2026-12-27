@@ -103,11 +103,15 @@ export async function testAssistRole(
   }
 
   // Recheck user, role and the exact focused window immediately before each key.
-  async function key(target: string, keycode: "ASSIST" | "BACK") {
+  async function key(target: string, keycode: "ASSIST" | "BACK" | "SHORTCUT") {
+    const input =
+      keycode === "SHORTCUT"
+        ? "input keyboard keycombination KEYCODE_META_LEFT KEYCODE_SPACE"
+        : `input keyevent KEYCODE_${keycode}`;
     await shell(
       `[ "$(${boot})" = ${id} ] && [ "$(am get-current-user)" = 0 ] && ` +
         `[ "$(${holders})" = ${assistant} ] && [ "$(${setting})" = ${component} ] && ` +
-        `${focus} | grep -Fq ' u0 ${target}}' && input keyevent KEYCODE_${keycode}`,
+        `${focus} | grep -Fq ' u0 ${target}}' && ${input}`,
       10000,
     );
   }
@@ -126,16 +130,28 @@ export async function testAssistRole(
       throw Error("Assist source launch failed: " + from);
     if (loaded) await until("blank local page", async () => loaded());
     const source = await waitFocus(pkg);
-    await key(source, "ASSIST");
-    const panel = await waitFocus(assistant);
-    if (
-      panel !== component &&
-      panel !== assistant + "/" + assistant + ".AssistActivity"
-    )
-      throw Error("Unexpected assist activity");
-    await key(panel, "BACK");
-    await waitFocus(pkg, source);
+    const invoke = async (keycode: "ASSIST" | "SHORTCUT") => {
+      await key(source, keycode);
+      const panel = await waitFocus(assistant);
+      if (
+        panel !== component &&
+        panel !== assistant + "/" + assistant + ".AssistActivity"
+      )
+        throw Error("Unexpected assist activity");
+      await key(panel, "BACK");
+      await waitFocus(pkg, source);
+    };
+    await invoke("ASSIST");
     record("assist key", { from, pkg, returned: true });
+    if (lineage && mode === "panel" && power) {
+      await invoke("SHORTCUT");
+      record("assistant shortcut", {
+        from,
+        pkg,
+        returned: true,
+        keys: "META_LEFT+SPACE",
+      });
+    }
   }
 
   let failed: { cause: unknown } | undefined;

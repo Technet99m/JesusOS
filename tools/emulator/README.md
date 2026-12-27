@@ -104,7 +104,14 @@ for cleanup and security boundaries.
 
 The two assistant checks require an unlocked, provisioned Android 17 guest with
 no existing assistant. The runner refuses to displace another assistant. Each
-check restores the empty role. The default check uses a keyboard event. The separate `--power` test changes two settings only in this disposable guest. It does not open the power menu or exercise emergency gestures. The panel test requires English and a clean app profile.
+check restores the empty role. The default check injects Android's Assist key.
+On Lineage, `--power` also sends Meta+Space from Home, Settings and Jelly.
+After each shortcut the panel must open and Back must return to the same activity.
+This tests Android keyboard dispatch inside the guest. A host desktop or emulator
+window may intercept keys before they reach Android.
+The long press test changes two settings only in this disposable guest. It does
+not open the power menu or exercise emergency gestures. The panel test requires
+English and a clean app profile.
 Build the test driver into a private directory with
 `apps/Assistant/build.sh "$out" apps/PanelTests`. For the separate stock
 control, also run `apps/Assistant/build.sh "$out" apps/JesusAssistant`.
@@ -149,7 +156,8 @@ local thread persistence, share consent and a separate selected-text preview tha
 and cannot satisfy either Lineage check.
 
 Use `--require-power` to require a tested long press and restoration of both
-effective values and stored settings. Use `--require-provision` for the two
+effective values and stored settings. On Lineage a power run also requires all
+three Meta+Space invocations in order. Use `--require-provision` for the two
 explicitly provisioned boots. Check `provisionPersisted` for post-reboot
 readback of the disabled setup wizard. It is false for older runs without
 that check.

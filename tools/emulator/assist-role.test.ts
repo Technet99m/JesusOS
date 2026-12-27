@@ -18,7 +18,13 @@ function guest(lineage = false, panel = false) {
     source: "",
     visible: "",
     powerSettings: {} as Record<string, string>,
-    events: [] as { step: string; from?: string; pkg?: string }[],
+    events: [] as {
+      step: string;
+      from?: string;
+      pkg?: string;
+      returned?: boolean;
+      keys?: string;
+    }[],
     calls: [] as string[],
     keys: [] as string[],
     override: (_: string): string | undefined => undefined,
@@ -120,7 +126,8 @@ function guest(lineage = false, panel = false) {
     }
     if (cmd.startsWith("dumpsys window |"))
       return `mCurrentFocus=Window{ade31 u0 ${state.visible}}`;
-    if (cmd.includes("input keyevent")) {
+    if (cmd.includes("input key")) {
+      expect(cmd).toContain(`boot_id)" = ${id} ]`);
       expect(cmd).toContain("$(am get-current-user)");
       expect(cmd).toContain("$(cmd role get-role-holders " + role + ")");
       if (cmd.includes("KEYCODE_POWER")) {
@@ -135,6 +142,20 @@ function guest(lineage = false, panel = false) {
         state.keys.push("KEYCODE_POWER");
         state.visible = pkg + "/" + state.panel;
         return "pressed";
+      }
+      expect(cmd).toContain(
+        `[ "$(settings --user 0 get secure assistant)" = ${pkg}/.AssistActivity ]`,
+      );
+      if (cmd.includes("keycombination")) {
+        expect(
+          cmd.endsWith(
+            `grep -Fq ' u0 ${state.source}}' && input keyboard keycombination KEYCODE_META_LEFT KEYCODE_SPACE`,
+          ),
+        ).toBe(true);
+        expect(state.visible).toBe(state.source);
+        state.keys.push("META_LEFT+SPACE");
+        state.visible = pkg + "/" + state.panel;
+        return "";
       }
       expect(cmd).toContain(
         `grep -Fq ' u0 ${state.visible}}' && input keyevent`,
@@ -166,6 +187,50 @@ test("panel power invocation restores settings before browser and role cleanup",
   await g.run(true);
   expect(g.holder).toBe("");
   expect(g.powerSettings).toEqual({});
+  const both = [
+    "KEYCODE_ASSIST",
+    "KEYCODE_BACK",
+    "META_LEFT+SPACE",
+    "KEYCODE_BACK",
+  ];
+  expect(g.keys).toEqual([
+    ...both,
+    ...both,
+    "KEYCODE_POWER",
+    "KEYCODE_BACK",
+    ...both,
+  ]);
+  expect(g.events.filter((e) => e.step === "assistant shortcut")).toEqual(
+    [
+      { from: "home", pkg: "com.android.launcher3" },
+      { from: "settings", pkg: "com.android.settings" },
+      { from: "browser", pkg: "org.lineageos.jelly" },
+    ].map((source) => ({
+      step: "assistant shortcut",
+      ...source,
+      returned: true,
+      keys: "META_LEFT+SPACE",
+    })),
+  );
+  expect(g.events.map((e) => e.from ?? e.step)).toEqual([
+    "assistant role active",
+    "home",
+    "home",
+    "settings",
+    "settings",
+    "power settings before",
+    "power long press assigned",
+    "settings",
+    "power settings restored",
+    "browser",
+    "browser",
+    "assistant role restored",
+  ]);
+}, 15_000);
+
+test("assistant shortcut stays out of stock power runs", async () => {
+  const g = guest(false, true);
+  await g.run(true);
   expect(g.keys).toEqual([
     "KEYCODE_ASSIST",
     "KEYCODE_BACK",
@@ -176,17 +241,37 @@ test("panel power invocation restores settings before browser and role cleanup",
     "KEYCODE_ASSIST",
     "KEYCODE_BACK",
   ]);
-  expect(g.events.map((e) => e.from ?? e.step)).toEqual([
+  expect(g.events.some((e) => e.step === "assistant shortcut")).toBe(false);
+  expect(g.holder).toBe("");
+}, 15_000);
+
+test("a failed shortcut guard is not recorded and still restores the role", async () => {
+  const g = guest(true, true);
+  const refused = Error("guard refused");
+  g.override = (cmd) => {
+    if (cmd.includes("keycombination")) throw refused;
+    return undefined;
+  };
+  expect(await g.run(true).catch((e) => e)).toBe(refused);
+  expect(g.keys).toEqual(["KEYCODE_ASSIST", "KEYCODE_BACK"]);
+  expect(g.events.map((e) => e.step)).toEqual([
     "assistant role active",
-    "home",
-    "settings",
-    "power settings before",
-    "power long press assigned",
-    "settings",
-    "power settings restored",
-    "browser",
+    "assist key",
     "assistant role restored",
   ]);
+  expect(g.holder).toBe("");
+});
+
+test("never send Back when the shortcut opens another activity", async () => {
+  const g = guest(true, true);
+  g.override = (cmd) => {
+    if (cmd.includes("keycombination")) g.panel = ".DiagnosticActivity";
+    return undefined;
+  };
+  await expect(g.run(true)).rejects.toThrow("Unexpected assist activity");
+  expect(g.keys).toEqual(["KEYCODE_ASSIST", "KEYCODE_BACK", "META_LEFT+SPACE"]);
+  expect(g.events.some((e) => e.step === "assistant shortcut")).toBe(false);
+  expect(g.holder).toBe("");
 });
 
 for (const cleanupFails of [false, true]) {
@@ -216,7 +301,7 @@ for (const cleanupFails of [false, true]) {
       expect(g.holder).toBe("");
       expect(g.events.at(-1)?.step).toBe("assistant role restored");
     }
-  });
+  }, 15_000);
 }
 
 for (const lineage of [false, true]) {
