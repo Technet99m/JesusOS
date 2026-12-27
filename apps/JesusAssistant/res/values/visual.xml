@@ -19,7 +19,7 @@
     <string name="visual_instruction">Name the colors from left to right.</string>
     <string name="visual_destination_label">To</string>
     <string name="visual_destination">T3 Code / render-farm / JesusOS Lab</string>
-    <string name="visual_disclosure_access">The agent on render-farm runs with full access. It can run commands and change files there without asking you again.</string>
+    <string name="visual_disclosure_access">The agent on render-farm runs with full access. The host asks it to view only the temporary file and reply with the source and colors. That prompt does not limit its access. If you omit the source, it is shown as Unknown.</string>
     <string name="visual_disclosure_file">The image is saved to a private temporary file on render-farm, where the agent views it. The file is deleted after use.</string>
     <string name="visual_disclosure_history">The AI provider and the thread history may keep the image after that.</string>
     <string name="visual_pick">Pick photo</string>
@@ -47,4 +47,7 @@
     <string name="visual_opt_in">When enabled and chosen as the system assistant, this lab receives a screenshot and app identity from Android on each assistant gesture. Only a recognized color panel from Browser can enter review. Other screenshots are discarded. Select the assistant again after changing this setting.</string>
     <string name="visual_enable">Enable gesture screenshots</string>
     <string name="visual_disable">Disable gesture screenshots</string>
+    <string name="visual_access">Review Android screen access</string>
+    <string name="visual_granted">Screen access allowed. Return to Browser and invoke the assistant.</string>
+    <string name="visual_denied">No screen access. You can still pick a photo or use text.</string>
 </resources>

@@ -1,6 +1,7 @@
 package org.jesusos.assistant;
 
 import android.app.Activity;
+import android.app.voiceinteraction.VoiceInteractionManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
@@ -15,6 +16,7 @@ import android.graphics.ImageDecoder;
 import android.graphics.Insets;
 import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.MediaStore;
@@ -37,7 +39,7 @@ import java.util.concurrent.Callable;
  * stay in memory here, and leaving or losing focus drops an unanswered approval.
  */
 public final class VisualActivity extends Activity {
-    private static final int PICK = 1;
+    private static final int PICK = 1, ACCESS = 2;
     private static final int LAB_WIDTH = 150;
     private static final int LAB_HEIGHT = 60;
     private static final int MAX_BYTES = 24 * 1024 * 1024;
@@ -129,6 +131,7 @@ public final class VisualActivity extends Activity {
         image = findViewById(R.id.visual_image);
         source = findViewById(R.id.visual_source);
         on(R.id.visual_enable, this::toggleScreenshots);
+        on(R.id.visual_access, this::requestAccess);
         on(R.id.visual_pick, this::pick);
         on(R.id.visual_remove, this::remove);
         on(R.id.visual_review, this::review);
@@ -259,14 +262,46 @@ public final class VisualActivity extends Activity {
                 || pending != null
                 || !ScreenCapture.allowed(this)) return;
         ScreenCapture.clear();
+        boolean enable = !screenshotsEnabled();
+        if (!getSharedPreferences("visual", MODE_PRIVATE)
+                .edit()
+                .putBoolean("gestures", enable)
+                .commit()) return;
+        notice = 0;
         getPackageManager()
                 .setComponentEnabledSetting(
                         new ComponentName(this, JesusVoiceService.class),
-                        screenshotsEnabled()
+                        !enable
                                 ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
                                 : PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                         PackageManager.DONT_KILL_APP);
         render();
+    }
+
+    private boolean canRequestAccess() {
+        if (Build.VERSION.SDK_INT < 37 || !screenshotsEnabled() || !ScreenCapture.optedIn(this))
+            return false;
+        VoiceInteractionManager manager = getSystemService(VoiceInteractionManager.class);
+        return manager != null
+                && manager.getReadScreenContextRequestState()
+                        == VoiceInteractionManager.READ_SCREEN_CONTEXT_REQUEST_STATE_REQUESTABLE;
+    }
+
+    private void requestAccess() {
+        if (!canRequestAccess()
+                || !ScreenCapture.allowed(this)
+                || pending != null
+                || shot != null
+                || request != null) return;
+        try {
+            startActivityForResult(
+                    getSystemService(VoiceInteractionManager.class)
+                            .createRequestReadScreenContextIntent(),
+                    ACCESS);
+        } catch (ActivityNotFoundException missing) {
+            notice = R.string.visual_denied;
+            render();
+        }
     }
 
     // Opening an image
@@ -286,6 +321,14 @@ public final class VisualActivity extends Activity {
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == ACCESS) {
+            notice =
+                    result == RESULT_OK && ScreenCapture.authorized(this)
+                            ? R.string.visual_granted
+                            : R.string.visual_denied;
+            render();
+            return;
+        }
         if (code != PICK || result != RESULT_OK || data == null || request != null) return;
         if (!AssistActivity.unlocked(this)) return;
         Uri uri = data.getData();
@@ -511,6 +554,7 @@ public final class VisualActivity extends Activity {
 
         boolean setup = (result || (composing && shot == null)) && ScreenCapture.allowed(this);
         visible(R.id.visual_enable, setup);
+        visible(R.id.visual_access, setup && !result && canRequestAccess());
         visible(R.id.visual_opt_in, setup);
         if (setup)
             text(

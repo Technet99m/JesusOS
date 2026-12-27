@@ -51,7 +51,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
             hide();
         } else if ((flags & CONTEXT) == CONTEXT
                 && onlyJelly(args)
-                && ScreenCapture.allowed(getContext())) {
+                && ScreenCapture.authorized(getContext())) {
             ScreenCapture.stage = "callbacks";
             waiting = true;
             handler.postDelayed(timeout, TIMEOUT_MS);

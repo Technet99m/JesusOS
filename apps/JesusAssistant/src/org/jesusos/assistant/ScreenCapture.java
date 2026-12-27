@@ -1,8 +1,11 @@
 package org.jesusos.assistant;
 
 import android.app.KeyguardManager;
+import android.app.role.RoleManager;
+import android.app.voiceinteraction.VoiceInteractionManager;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -35,7 +38,7 @@ final class ScreenCapture {
     static synchronized Bitmap take() {
         Bitmap result = bitmap;
         boolean valid =
-                result != null && SystemClock.elapsedRealtime() < deadline && allowed(context);
+                result != null && SystemClock.elapsedRealtime() < deadline && authorized(context);
         bitmap = null;
         clear();
         if (valid) return result;
@@ -46,7 +49,7 @@ final class ScreenCapture {
     /** Takes ownership of a screenshot the session confirmed was Jelly. */
     static synchronized boolean put(Context source, Bitmap screenshot) {
         clear();
-        if (!allowed(source)) {
+        if (!authorized(source)) {
             screenshot.recycle();
             return false;
         }
@@ -62,6 +65,21 @@ final class ScreenCapture {
         if (bitmap != null) bitmap.recycle();
         bitmap = null;
         context = null;
+    }
+
+    static boolean optedIn(Context context) {
+        return context.getSharedPreferences("visual", Context.MODE_PRIVATE)
+                .getBoolean("gestures", false);
+    }
+
+    static boolean authorized(Context context) {
+        if (!allowed(context)
+                || !optedIn(context)
+                || Build.VERSION.SDK_INT < 37
+                || !context.getSystemService(RoleManager.class)
+                        .isRoleHeld(RoleManager.ROLE_ASSISTANT)) return false;
+        VoiceInteractionManager manager = context.getSystemService(VoiceInteractionManager.class);
+        return manager != null && manager.canReadScreenContext();
     }
 
     /** Whether this is the unlocked userdebug emulator with no other profile. */

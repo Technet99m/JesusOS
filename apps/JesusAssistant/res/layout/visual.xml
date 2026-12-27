@@ -312,6 +312,14 @@
                 android:filterTouchesWhenObscured="true" />
 
             <Button
+                android:id="@+id/visual_access"
+                style="@style/Action"
+                android:layout_width="match_parent"
+                android:filterTouchesWhenObscured="true"
+                android:text="@string/visual_access"
+                android:visibility="gone" />
+
+            <Button
                 android:id="@+id/visual_pick"
                 style="@style/Action"
                 android:layout_width="match_parent"
