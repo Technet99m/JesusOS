@@ -61,5 +61,5 @@
     <string name="linked_thread">Thread: %1$s\n%2$s</string>
     <string name="linked_followup_hint">Write one follow-up for this thread</string>
     <string name="linked_followup_review">Review follow-up</string>
-    <string name="visual_open">Image lab</string>
+    <string name="visual_open">Ask about an image</string>
 </resources>

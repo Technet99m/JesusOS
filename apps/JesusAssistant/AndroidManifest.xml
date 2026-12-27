@@ -6,6 +6,14 @@
 
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37" />
 
+    <!-- Look up the label of the one foreground package supplied by Android. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -50,7 +58,7 @@
         </activity>
         <!-- Shows the assistant gesture screenshot. Needs history so a picker can return. -->
         <activity
-            android:name=".VisualActivity"
+            android:name=".AskActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""
@@ -73,6 +81,12 @@
             android:name=".JesusVoiceSessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <provider
+            android:name=".AskProvider"
+            android:authorities="org.jesusos.assistant.ask"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            android:permission="android.permission.DUMP" />
         <!-- For adb shell on the userdebug emulator. LinkedProvider also checks the caller's UID. -->
         <provider
             android:name=".LinkedProvider"

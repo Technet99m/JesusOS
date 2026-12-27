@@ -100,7 +100,7 @@ public final class AssistActivity extends Activity {
                                 && hasWindowFocus()
                                 && !linked.confirming()
                                 && book.state() != State.CONFIRM) {
-                            startActivity(new Intent(this, VisualActivity.class));
+                            startActivity(new Intent(this, AskActivity.class));
                         }
                     });
         }

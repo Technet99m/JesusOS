@@ -75,6 +75,7 @@ for (const name of [
     );
   }
   if (name === "AssistActivity") {
+    s = change(s, "AskActivity.class", "VisualActivity.class");
     s = change(
       s,
       "if (book.createDraft(incoming)) save();",
@@ -187,6 +188,7 @@ function labels(file: string, entries: Record<string, string>) {
 }
 labels("strings.xml", {
   app_name: "JesusOS Demo",
+  visual_open: "Image lab",
   location: "JesusOS · Offline demo",
   share_title: "Demo · Selected text",
   share_description:

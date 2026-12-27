@@ -9,25 +9,35 @@ import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
+import android.os.SystemClock;
+import android.os.UserHandle;
 import android.service.voice.VoiceInteractionSession;
+import android.view.Display;
 import java.util.List;
 
 /**
  * Receives the one screenshot Android takes for an assistant gesture, before any assistant window
- * is on screen. It opens {@link VisualActivity} if Jelly was the only visible app, and otherwise
- * drops the screenshot and opens {@link AssistActivity} as usual. Only package names are read from
- * the assist data. All callbacks arrive on the main thread.
+ * is on screen. It opens {@link AskActivity} if one eligible app activity was visible. Otherwise it
+ * drops the screenshot and opens {@link AssistActivity} as usual. Only the app's identity, capture
+ * time, displays and secure markers are read from the assist data, never its text. All callbacks
+ * arrive on the main thread.
  */
 final class JesusVoiceSession extends VoiceInteractionSession {
+    // Android gives up on an app's assist data after two seconds.
     private static final long TIMEOUT_MS = 3_000;
     private static final int CONTEXT = SHOW_WITH_ASSIST | SHOW_WITH_SCREENSHOT;
     // KEY_FOREGROUND_ACTIVITIES, which SDK 35 doesn't have.
     private static final String FOREGROUND = "android.service.voice.FOREGROUND_ACTIVITIES";
 
+    // When Android last started collecting context. Callbacks don't say which gesture they answer.
+    private static long lastRequest = -TIMEOUT_MS;
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable timeout = this::openPanel;
     private boolean waiting;
     private boolean confirmed;
+    private ComponentName expected;
     private Bitmap screenshot;
 
     JesusVoiceSession(Context context) {
@@ -47,44 +57,87 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         drop();
         ScreenCapture.clear();
         ScreenCapture.stage = "gesture";
+        long now = SystemClock.elapsedRealtime();
+        boolean settled = now - lastRequest >= TIMEOUT_MS;
+        if ((flags & CONTEXT) != 0) lastRequest = now;
+        ComponentName visible = onlyActivity(args);
         if ((flags & SHOW_SOURCE_ASSIST_GESTURE) == 0) {
             hide();
         } else if ((flags & CONTEXT) == CONTEXT
-                && onlyJelly(args)
+                && settled
+                && eligible(visible)
                 && ScreenCapture.authorized(getContext())) {
             ScreenCapture.stage = "callbacks";
+            expected = visible;
             waiting = true;
             handler.postDelayed(timeout, TIMEOUT_MS);
         } else {
-            ScreenCapture.stage = (flags & CONTEXT) != CONTEXT ? "context" : "foreground";
+            // "callbacks" also covers a gesture too soon after another to tell their data apart.
+            ScreenCapture.stage =
+                    (flags & CONTEXT) != CONTEXT ? "context" : settled ? "foreground" : "callbacks";
             openPanel();
         }
     }
 
     /** Belongs to this gesture, unlike an assist callback that a slow app may deliver late. */
-    private static boolean onlyJelly(Bundle args) {
-        if (args == null) return false;
+    private static ComponentName onlyActivity(Bundle args) {
+        if (args == null) return null;
         List<ComponentName> visible = args.getParcelableArrayList(FOREGROUND, ComponentName.class);
-        return visible != null && visible.size() == 1 && isJelly(visible.get(0));
+        return visible != null && visible.size() == 1 ? visible.get(0) : null;
     }
 
-    private static boolean isJelly(ComponentName component) {
-        return component != null && ScreenCapture.JELLY.equals(component.getPackageName());
+    private boolean eligible(ComponentName component) {
+        if (component == null) return false;
+        String name = component.getPackageName();
+        return !name.equals(getContext().getPackageName())
+                && !name.equals("android")
+                && !name.equals("com.android.systemui");
+    }
+
+    /** Checks the app Android stamped on the data against the one it listed for this gesture. */
+    private boolean matches(AssistState state) {
+        AssistStructure structure = state.getAssistStructure();
+        AssistContent content = state.getAssistContent();
+        Bundle data = state.getAssistData();
+        if (state.getIndex() != 0
+                || state.getCount() != 1
+                || structure == null
+                || content == null
+                || data == null
+                || structure.isHomeActivity()
+                || !expected.equals(structure.getActivityComponent())) return false;
+        String name = expected.getPackageName();
+        int uid = data.getInt(Intent.EXTRA_ASSIST_UID, -1);
+        if (uid < 0
+                || !name.equals(data.getString(Intent.EXTRA_ASSIST_PACKAGE))
+                || !Process.myUserHandle().equals(UserHandle.getUserHandleForUid(uid))) {
+            return false;
+        }
+        // Android replaces the activity's intent with an empty one if its window is secure.
+        Intent intent = content.getIntent();
+        if (intent == null
+                || intent.getComponent() == null
+                || !name.equals(intent.getComponent().getPackageName())) return false;
+        long age = SystemClock.uptimeMillis() - structure.getAcquisitionStartTime();
+        return age >= 0 && age <= 2 * TIMEOUT_MS && openWindows(structure);
+    }
+
+    /** Whether every window is on the main display and none is marked secure. */
+    private static boolean openWindows(AssistStructure structure) {
+        int count = structure.getWindowNodeCount();
+        for (int i = 0; i < count; i++) {
+            AssistStructure.WindowNode window = structure.getWindowNodeAt(i);
+            if (window.getDisplayId() != Display.DEFAULT_DISPLAY
+                    || window.getRootViewNode().isAssistBlocked()) return false;
+        }
+        return count > 0;
     }
 
     @Override
     public void onHandleAssist(AssistState state) {
         if (!waiting) return;
-        AssistStructure structure = state.getAssistStructure();
-        AssistContent content = state.getAssistContent();
-        // Android replaces the activity's intent with an empty one if its window is secure.
-        Intent intent = content == null ? null : content.getIntent();
-        if (state.getIndex() != 0
-                || state.getCount() != 1
-                || structure == null
-                || !isJelly(structure.getActivityComponent())
-                || intent == null
-                || !isJelly(intent.getComponent())) {
+        // A second answer means one of them belongs to another gesture.
+        if (confirmed || !matches(state)) {
             ScreenCapture.stage = "activity";
             openPanel();
             return;
@@ -96,7 +149,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
 
     @Override
     public void onHandleScreenshot(Bitmap bitmap) {
-        if (!waiting || bitmap == null) {
+        if (!waiting || bitmap == null || screenshot != null) {
             if (bitmap != null) bitmap.recycle();
             if (waiting) {
                 ScreenCapture.stage = "unavailable";
@@ -104,7 +157,6 @@ final class JesusVoiceSession extends VoiceInteractionSession {
             }
             return;
         }
-        if (screenshot != null) screenshot.recycle();
         ScreenCapture.stage = "identity";
         screenshot = bitmap;
         openCapture();
@@ -115,15 +167,13 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         if (!confirmed || screenshot == null) return;
         Bitmap bitmap = screenshot;
         screenshot = null;
-        if (!ScreenCapture.put(getContext(), bitmap)) {
+        if (!ScreenCapture.put(getContext(), bitmap, expected.getPackageName())) {
             openPanel();
             return;
         }
         ScreenCapture.stage = "ready";
         drop();
-        open(
-                new Intent(getContext(), VisualActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        open(new Intent(getContext(), AskActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
 
     private void openPanel() {
@@ -146,12 +196,14 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         handler.removeCallbacks(timeout);
         waiting = false;
         confirmed = false;
+        expected = null;
         if (screenshot != null) screenshot.recycle();
         screenshot = null;
     }
 
     @Override
     public void onLockscreenShown() {
+        drop();
         ScreenCapture.clear();
         super.onLockscreenShown();
     }
