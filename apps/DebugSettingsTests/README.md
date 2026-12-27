@@ -34,7 +34,11 @@ Developer options state and passes `-e developer enabled` or
 Only `enable` can start with Developer options disabled. In that case it taps
 **Build number** seven times in **About emulated device** and waits for the
 Settings confirmation. The test checks the exact **Rooted debugging** title,
-summary and switch state, then reopens Developer options after enabling the switch. A disable result only acknowledges the tap.
+summary and switch state, then reopens Developer options after enabling the switch.
+If the application window disappears from the accessibility list after this tap,
+the driver waits up to 1.5 seconds for the original focused Settings window.
+A different window or an active overlay fails the check. It never retries the tap.
+A disable result only acknowledges the tap.
 It leaves the Developer options master switch on to preserve the debug bridge.
 
 A pass requires `result=PASS`, the requested `action`, the expected

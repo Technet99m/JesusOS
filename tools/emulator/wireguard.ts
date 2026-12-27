@@ -1,4 +1,6 @@
-import { service, type Env } from "./host";
+import type { ProbeUsers } from "./profile-users";
+import { checkLineageShell, GuestIdentityError } from "./identity";
+import { AdbFailure, service, type Env } from "./host";
 import { join } from "node:path";
 import {
   readFileSync,
@@ -15,6 +17,49 @@ type Command = (
 ) => Promise<string>;
 type RecordStep = (step: string, data?: object) => void;
 
+// The guest journals its own setup. A lost acknowledgement can mean setup
+// is still running or it refused an existing resource. Do not race it with
+// another writer. Mark teardown unverified and discard the disposable guest.
+export function interfaceSession(
+  invoke: (op: string) => Promise<string>,
+  users?: ProbeUsers,
+) {
+  if (users) checkProbeUsers(users);
+  let state: "idle" | "uncertain" | "ready" | "closed" = "idle";
+  return {
+    async start() {
+      if (state !== "idle") throw Error("Interface setup already attempted");
+      state = "uncertain";
+      const init = await invoke(users ? "users-init " + users.user : "init");
+      state = "ready";
+      return init;
+    },
+    async change(op: string) {
+      if (state !== "ready") throw Error("Interfaces unavailable");
+      state = "uncertain";
+      const reply = await invoke(op);
+      if (reply !== "") throw Error("Unexpected interface change reply");
+      state = "ready";
+      return reply;
+    },
+    async close(errors: string[]) {
+      if (state === "uncertain") errors.push("unconfirmed interface change");
+      const cleanup = state === "ready";
+      state = "closed";
+      if (cleanup) {
+        try {
+          const reply = await invoke(
+            users ? "users-cleanup " + users.user : "cleanup",
+          );
+          if (reply !== "") errors.push("unexpected cleanup reply");
+        } catch {
+          errors.push("interfaces");
+        }
+      }
+    },
+  };
+}
+
 // Only used after two identity checks on an owned, freshly wiped userdebug guest.
 // The unprivileged probe APK never receives the helper, test keys or shell access.
 export async function testWireGuard(
@@ -23,6 +68,8 @@ export async function testWireGuard(
   command: Command,
   record: RecordStep,
   env: Env,
+  boot?: string,
+  users?: ProbeUsers,
 ) {
   const path = join(home, "wireguard");
   const guest = "/data/local/tmp/jesus-wg-test";
@@ -52,12 +99,18 @@ export async function testWireGuard(
   }
   if ((await shell("getprop ro.build.type")) !== "userdebug")
     throw Error("Requires userdebug");
-  const installed = await command(
-    ["install", "-t", join(dir, "ProbeApp.apk")],
-    60000,
-  );
-  if (!/^Success$/m.test(installed))
-    throw Error("WireGuard probe installation failed");
+  // In the two-user experiment both installations precede the debug bridge.
+  if (users) {
+    checkProbeUsers(users);
+    if (!boot) throw Error("Missing boot identity");
+  } else {
+    const installed = await command(
+      ["install", "-t", join(dir, "ProbeApp.apk")],
+      60000,
+    );
+    if (!/^Success$/m.test(installed))
+      throw Error("WireGuard probe installation failed");
+  }
   const hashes: Record<string, string> = {};
   for (const name of ["peers", "probe", "ProbeApp.apk", "ProfileTests.apk"])
     hashes[name] = new Bun.CryptoHasher("sha256")
@@ -69,20 +122,22 @@ export async function testWireGuard(
     [join(dir, "peers"), "-dir", path, "-timeout", "5m"],
     join(home, "peers.log"),
   );
-  let created = false,
-    initialized = false,
+  let trusted = true,
+    created = false,
     removed: "a" | "b" | undefined,
     root = false,
     success = false;
   let input: Buffer | undefined;
   const invoke = (op: string) =>
     command(["shell", "-T", "cd " + guest + " && ./probe " + op], 15000, input);
+  const interfaces = interfaceSession(invoke, users);
   async function bridge(uid: string) {
     for (let i = 0; i < 30; i++) {
       await Bun.sleep(500);
       try {
         if ((await command(["shell", "id -u"], 2000)) === uid) return;
-      } catch {
+      } catch (error) {
+        if (!(error instanceof AdbFailure)) throw error;
         /* guest adbd restarts */
       }
     }
@@ -95,6 +150,15 @@ export async function testWireGuard(
     if (/disabled|cannot|denied|not allowed|refused/i.test(reply))
       throw Error("Guest does not allow the userdebug root bridge");
     await bridge("0");
+    if (boot) {
+      trusted = false;
+      try {
+        await checkLineageShell(command, boot, 0);
+      } catch {
+        throw new GuestIdentityError("Cannot verify rooted guest");
+      }
+      trusted = true;
+    }
     if ((await shell("getenforce")) !== "Enforcing")
       throw Error("Expected enforcing guest");
     const domain = await shell("id -Z");
@@ -105,13 +169,34 @@ export async function testWireGuard(
     created = true;
     await command(["push", join(dir, "probe"), guest + "/probe"]);
     await shell("chmod 700 " + guest + "/probe");
-    input = Buffer.concat([
-      readFileSync(join(path, "client-a.conf")),
-      Buffer.from([0]),
-      readFileSync(join(path, "client-b.conf")),
-    ]);
-    const init = await invoke("init");
-    initialized = true;
+    // Stats and cleanup authenticate both devices with the same ephemeral
+    // keys. Keep one buffer for stdin and remove the staging files promptly.
+    const parts: Buffer[] = [];
+    try {
+      for (const name of ["client-a.conf", "client-b.conf"]) {
+        const file = join(path, name);
+        parts.push(readFileSync(file));
+        unlinkSync(file);
+      }
+      input = Buffer.concat([parts[0], Buffer.from([0]), parts[1]]);
+    } finally {
+      for (const part of parts) part.fill(0);
+    }
+    const init = await interfaces.start();
+    if (users) {
+      if (init !== "ready owner=" + users.ownerUid + " other=" + users.otherUid)
+        throw Error("Kernel helper resolved different application UIDs");
+      await testUserRoutes(
+        users,
+        command,
+        (op) =>
+          op.startsWith("users-swap ") ? interfaces.change(op) : invoke(op),
+        status,
+        record,
+      );
+      success = true;
+      return;
+    }
     const uid = init.match(/^ready uid=(1\d{4})$/)?.[1];
     if (!uid) throw Error("Missing application UID");
 
@@ -205,13 +290,13 @@ export async function testWireGuard(
       during[1].TX <= before[1].TX
     )
       throw Error("No progress on B");
-    await invoke("stop-a");
+    await interfaces.change("stop-a");
     removed = "a";
     const [remaining] = await phase("A removed", "a");
     if (remaining.RX <= during[1].RX || remaining.Index !== before[1].Index)
       throw Error("B stalled while A stopped");
     await change("a", "up");
-    await invoke("start-a");
+    await interfaces.change("start-a");
     removed = undefined;
     const after = await phase("recovery", undefined, "a");
     if (
@@ -231,7 +316,7 @@ export async function testWireGuard(
       silent.some((row, i) => row.Index !== after[i].Index)
     )
       throw Error("Unexpected traffic during default tunnel outage");
-    await invoke("stop-b");
+    await interfaces.change("stop-b");
     removed = "b";
     const [split] = await phase("B removed", "b");
     if (
@@ -241,7 +326,7 @@ export async function testWireGuard(
     )
       throw Error("A stalled while B stopped");
     await change("b", "up");
-    await invoke("start-b");
+    await interfaces.change("start-b");
     removed = undefined;
     const recovered = await phase("B recovery", undefined, "b");
     if (
@@ -255,21 +340,26 @@ export async function testWireGuard(
     success = true;
   } finally {
     const errors: string[] = [];
-    if (initialized)
-      await invoke("cleanup").catch(() => errors.push("interfaces"));
+    if (trusted) await interfaces.close(errors);
+    else errors.push("guest identity unconfirmed");
     input?.fill(0);
     if (created)
       await shell(
         "cd " + guest + " && rm probe && cd .. && rmdir jesus-wg-test",
       ).catch(() => errors.push("helper"));
-    if (root)
+    if (root && trusted)
       // The bridge can drop its connection before acknowledging the restart.
       await command(["unroot"]).catch(() => undefined);
-    if (root) await bridge("2000").catch(() => errors.push("unroot"));
+    if (root && trusted)
+      await bridge("2000").catch(() => errors.push("unroot"));
     await peer.stop().catch(() => errors.push("peers"));
     for (const file of ["client-a.conf", "client-b.conf"]) {
       const key = join(path, file);
-      if (existsSync(key)) unlinkSync(key);
+      try {
+        if (existsSync(key)) unlinkSync(key);
+      } catch {
+        errors.push("fixture file");
+      }
     }
     record("WireGuard cleanup", { errors });
     if (success && errors.length) throw Error("WireGuard teardown incomplete");
@@ -354,9 +444,10 @@ export function probeResult(
   const lines = output.split(/\r?\n/);
   const values: Record<string, string> = {};
   for (const [_, key, value] of output.matchAll(
-    /^INSTRUMENTATION_RESULT: (a4|a6|b4|b6|dns_a4|dns_a6|dns_b4|dns_b6|dns_a_timeout|dns_a_no_route|dns_b_timeout|dns_b_no_route|uid|result|a_timeout|a_no_route|b_timeout|b_no_route)=(OK|DOWN|ERROR|PASS|FAIL|\d+)\r?$/gm,
+    /^INSTRUMENTATION_RESULT: (a4|a6|b4|b6|dns_a4|dns_a6|dns_b4|dns_b6|dns_a_timeout|dns_a_no_route|dns_b_timeout|dns_b_no_route|uid|result|a_timeout|a_no_route|b_timeout|b_no_route)=([^\r\n]*)\r?$/gm,
   )) {
-    if (key in values) throw Error("Duplicate probe result");
+    if (key in values || !/^(OK|DOWN|ERROR|PASS|FAIL|\d{1,10})$/.test(value))
+      throw Error("Invalid or duplicate probe result");
     values[key] = value;
   }
   const validPeer = (id: "a" | "b") => {
@@ -382,7 +473,9 @@ export function probeResult(
   };
   if (
     lines.at(-1) !== "INSTRUMENTATION_CODE: -1" ||
-    lines.some((line) => line.startsWith("INSTRUMENTATION_FAILED")) ||
+    lines
+      .slice(0, -1)
+      .some((line) => /^INSTRUMENTATION_(FAILED|ABORTED|CODE)/.test(line)) ||
     values.uid !== uid ||
     values.result !== "PASS" ||
     (removed && !offline) ||
@@ -394,4 +487,194 @@ export function probeResult(
   }
 
   return values;
+}
+
+function checkProbeUsers({ user, ownerUid, otherUid }: ProbeUsers) {
+  if (
+    !Number.isInteger(user) ||
+    user < 10 ||
+    user > 99 ||
+    !Number.isInteger(ownerUid) ||
+    ownerUid < 10000 ||
+    ownerUid > 19999 ||
+    otherUid !== user * 100000 + ownerUid
+  )
+    throw Error("Unexpected probe users");
+}
+
+const peerFields = ["requests_v4", "requests_v6", "dns_v4", "dns_v6"] as const;
+type Traffic = Record<(typeof peerFields)[number], number>;
+type PeerSnapshot = Record<
+  "a" | "b",
+  Traffic & { state: string; last_handshake_unix: number }
+> & {
+  updated_at: string;
+  running: boolean;
+  shared_address: boolean;
+};
+
+// Sample once per app invocation. Keepalives change byte counters on idle links,
+// so only the two HTTP listeners and the two DNS listeners can prove isolation.
+export async function testUserRoutes(
+  users: ProbeUsers,
+  command: Command,
+  invoke: (op: string) => Promise<string>,
+  status: () => PeerSnapshot,
+  record: RecordStep,
+) {
+  checkProbeUsers(users);
+  const ids = ["a", "b"] as const;
+  const indexes = new Map<string, number>();
+  const observed = { a: 0, b: 0 };
+  const peerSessions = new Map<string, number>();
+  const previous = new Map<
+    string,
+    { rx: number; tx: number; handshake: number }
+  >();
+  // Each down-* scenario runs three HTTP rounds and one direct DNS round.
+  // Compare cumulative totals from fresh peers, including the denied peer.
+  async function evidence() {
+    const end = Date.now();
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const current = status();
+      if (!current.running || current.shared_address !== false)
+        throw Error("Expected separate live peers");
+      const updated = Date.parse(current.updated_at);
+      if (updated > end && updated <= Date.now() + 1000) return current;
+      await Bun.sleep(200);
+    }
+    throw Error("Stale peer evidence");
+  }
+  function checkPeers(snapshot: PeerSnapshot) {
+    for (const id of ids) {
+      const peer = snapshot[id];
+      if (
+        peer.state !== "up" ||
+        !Number.isSafeInteger(peer.last_handshake_unix) ||
+        (observed[id] && peer.last_handshake_unix <= 0) ||
+        (peerSessions.has(id) &&
+          peerSessions.get(id) !== peer.last_handshake_unix)
+      )
+        throw Error("Peer unavailable");
+      if (peer.last_handshake_unix > 0)
+        peerSessions.set(id, peer.last_handshake_unix);
+      for (const field of peerFields) {
+        const expected = observed[id] * (field.startsWith("dns") ? 1 : 3);
+        if (peer[field] !== expected)
+          throw Error("Unexpected peer traffic for " + id + " " + field);
+      }
+    }
+  }
+  async function counters(swapped: boolean) {
+    const raw = await invoke(
+      (swapped ? "users-swapped " : "users-stats ") + users.user,
+    );
+    let rows;
+    try {
+      rows = JSON.parse(raw);
+    } catch {
+      throw Error("Invalid kernel evidence");
+    }
+    if (!Array.isArray(rows) || rows.length !== 2)
+      throw Error("Missing kernel interfaces");
+    return ids.map((id, i) => {
+      const row = rows[i];
+      const prior = previous.get(id);
+      if (
+        row?.ID !== id ||
+        !Number.isSafeInteger(row.Index) ||
+        row.Index <= 0 ||
+        (indexes.has(id)
+          ? indexes.get(id) !== row.Index
+          : [...indexes.values()].includes(row.Index)) ||
+        !Number.isSafeInteger(row.TX) ||
+        row.TX < 0 ||
+        !Number.isSafeInteger(row.RX) ||
+        row.RX < 0 ||
+        (prior &&
+          (row.RX < prior.rx ||
+            row.TX < prior.tx ||
+            (prior.handshake > 0 && row.HandshakeTime !== prior.handshake))) ||
+        typeof row.Handshake !== "boolean" ||
+        !Number.isSafeInteger(row.HandshakeTime) ||
+        row.Handshake !== row.HandshakeTime > 0 ||
+        (observed[id] && !row.Handshake)
+      )
+        throw Error("Unverified kernel interface " + id);
+      indexes.set(id, row.Index);
+      previous.set(id, {
+        rx: row.RX,
+        tx: row.TX,
+        handshake: row.HandshakeTime,
+      });
+      return {
+        id,
+        handshake: row.HandshakeTime as number,
+        index: row.Index,
+        rx: row.RX as number,
+        tx: row.TX as number,
+      };
+    });
+  }
+  checkPeers(await evidence());
+  for (const swapped of [false, true]) {
+    if (swapped && (await invoke("users-swap " + users.user)) !== "")
+      throw Error("Unexpected swap reply");
+    for (const owner of [true, false]) {
+      const user = owner ? 0 : users.user;
+      const uid = owner ? users.ownerUid : users.otherUid;
+      const index = owner !== swapped ? 0 : 1;
+      const allowed = ids[index];
+      const denied = ids[1 - index];
+      // Each stats query independently validates the active routing policy.
+      const before = await counters(swapped);
+      const output = await command(
+        [
+          "shell",
+          "am instrument --user " +
+            user +
+            " -w -r -e scenario down-" +
+            denied +
+            " org.jesusos.wgprobe/.Probe",
+        ],
+        35000,
+      );
+      const values = probeResult(output, String(uid), denied, true, (fields) =>
+        record("WireGuard user traffic failed", {
+          swapped,
+          user,
+          uid,
+          allowed,
+          denied,
+          values: fields,
+        }),
+      );
+      observed[allowed]++;
+      const after = await counters(swapped);
+      if (
+        after[index].rx <= before[index].rx ||
+        after[index].tx <= before[index].tx
+      )
+        throw Error("No authenticated progress on " + allowed);
+      const snapshot = await evidence();
+      checkPeers(snapshot);
+      record("WireGuard user traffic", {
+        swapped,
+        user,
+        uid,
+        allowed,
+        denied,
+        values,
+        before,
+        after,
+        peers: ids.map((id) => ({
+          id,
+          handshake: snapshot[id].last_handshake_unix,
+          ...Object.fromEntries(
+            peerFields.map((field) => [field, snapshot[id][field]]),
+          ),
+        })),
+      });
+    }
+  }
 }

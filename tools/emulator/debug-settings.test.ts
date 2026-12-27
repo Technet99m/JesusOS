@@ -1,3 +1,4 @@
+import { checkLineageShell, GuestIdentityError } from "./identity";
 import { expect, test } from "bun:test";
 import { AdbFailure } from "./host";
 import { withDebugSettings, verifyDebugResult } from "./debug-settings";
@@ -159,4 +160,19 @@ test("do not swallow a failure before the disable tap or lose the probe error", 
   await expect(g.run()).rejects.toThrow(/probe failed.*cleanup: .*before tap/);
   expect(g.actions).toEqual(["enable", "probe"]);
   expect(g.events.at(-1)).toBe("Debug settings cleanup failed");
+});
+
+test("verify the same authenticated Lineage boot after the root transition", async () => {
+  const rooted = identity.replace(" 2000 ", " 0 ");
+  await checkLineageShell(async () => rooted, boot, 0);
+  for (const incorrect of [
+    identity,
+    rooted.replace(boot, "different"),
+    rooted.replace("Enforcing 1", "Enforcing 0"),
+    rooted.replace(" 0 0 ", " 0 10 "),
+  ]) {
+    await expect(
+      checkLineageShell(async () => incorrect, boot, 0),
+    ).rejects.toThrow(GuestIdentityError);
+  }
 });

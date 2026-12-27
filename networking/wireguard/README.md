@@ -70,3 +70,22 @@ Developer options master switch alone during cleanup to preserve the bridge.
 The guest must keep ADB authentication enabled. Check for the final
 `Rooted debugging disabled` event and empty WireGuard cleanup errors.
 Treat an interrupted run as unverified. Never reuse its writable guest disks.
+
+## Traffic separation between Android users
+
+Add `--wg-users` to the Lineage userdebug command above for a separate run on fresh guest disks. Keep the original owner-only test for simultaneous split and default routing. The two-user test uses two fixed split routes and skips the profile importer.
+
+The runner installs ProbeApp in the owner and a new temporary Android user. The two instances share an app ID but have different UIDs. The runner verifies that the second user is ephemeral, for testing, unlocked and running in the background. The guest helper resolves the same two UIDs independently.
+
+| Phase   | Owner  | Temporary user |
+| ------- | ------ | -------------- |
+| Initial | A only | B only         |
+| Swapped | B only | A only         |
+
+Both kernel interfaces stay up. Each user has unreachable fallback routes covering both peers on IPv4 and IPv6. The helper removes the first grants and checks that both users are blocked before granting the opposite routes. The test runs one app instance at a time to attribute changes in the isolated peer counters.
+
+Check for four `WireGuard user traffic` events. Each requires three HTTP requests and one direct UDP DNS request per address family on the assigned peer. The other peer’s request counters must stay unchanged since the previous sample, and the app must report six HTTP and two DNS no-route errors with no timeouts. The runner also requires stable interface indices, nondecreasing byte counters and unchanged handshake timestamps after authentication. A keepalive can increase a byte counter on an otherwise idle interface.
+
+Require an empty `WireGuard cleanup` error list, `Rooted debugging disabled` and `Temporary user removed`. The runner checks the original boot ID, shell UID and user inventory again before removing the temporary user. If identity is uncertain it stops without attempting removal. If the helper does not acknowledge setup or a routing change, the runner records an unconfirmed interface change and never races another writer against it. Discard the guest after any failure.
+
+This exercise uses test policy on two full Android users. It leaves Android's resolver unchanged and does not cover managed work profiles, a production VPN service or arbitrary sockets.

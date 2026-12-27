@@ -1,13 +1,18 @@
 import { expect, test } from "bun:test";
-import { testProfileUsers } from "./profile-users";
+import { GuestIdentityError } from "./identity";
+import {
+  type ProbeUsers,
+  testProfileUsers,
+  withProbeUsers,
+} from "./profile-users";
 
-const pkg = "org.jesusos.profiletests";
+const probePkg = "org.jesusos.wgprobe";
 const boot = "e10607ea-ffa4-4216-84ac-3b07df6dbddd";
 const create = "pm create-user --ephemeral --for-testing ";
 const remove = "pm remove-user --wait 17";
 const owner = "Users:\n\tUserInfo{0:Owner:c13} running";
 
-function guest(fault = "") {
+function guest(fault = "", pkg = "org.jesusos.profiletests") {
   let name = "",
     started = false,
     removed = false,
@@ -21,14 +26,19 @@ function guest(fault = "") {
         "-t",
         "--user",
         "0",
-        "/suite/ProfileTests.apk",
+        pkg === probePkg ? "/suite/ProbeApp.apk" : "/suite/ProfileTests.apk",
       ]);
+      if (fault === "install") return "Failure";
       return "Success";
     }
     const [type, cmd] = args;
     expect(type).toBe("shell");
     calls.push(cmd);
     if (cmd.startsWith("cat /proc/sys/kernel/random/boot_id")) {
+      if (fault === "brief-reboot" && started) {
+        fault = "";
+        return "new 2000 0 Enforcing 1 userdebug lineage_sdk_phone_x86_64 24.0 1";
+      }
       const id = fault === "reboot" && started ? "new" : boot;
       const uid = fault === "root" ? 0 : 2000;
       return (
@@ -44,6 +54,8 @@ function guest(fault = "") {
       if (!name || (removed && fault !== "remains")) return owner;
       const current = started && fault === "replaced" ? "Replacement" : name;
       const bits = fault === "permanent" ? "400" : "a500";
+      const stopped = started && fault === "stopped";
+      if (stopped) fault = "";
       return (
         owner +
         "\n\tUserInfo{17:" +
@@ -51,7 +63,7 @@ function guest(fault = "") {
         ":" +
         bits +
         "}" +
-        (started ? " running" : "") +
+        (started && !stopped ? " running" : "") +
         (fault === "extra" && started ? "\n\tUserInfo{20:Unexpected:400}" : "")
       );
     }
@@ -64,6 +76,7 @@ function guest(fault = "") {
       name = cmd.slice(create.length);
       expect(name).toMatch(/^JesusTest[a-f0-9]{16}$/);
       if (fault === "lost") throw Error("lost acknowledgement");
+      if (fault === "too-large") return "Success: created user id 100";
       return "Success: created user id " + (fault === "bad-id" ? "0" : "17");
     }
     if (cmd === "am start-user -w 17") {
@@ -76,7 +89,11 @@ function guest(fault = "") {
     if (cmd === "cmd package install-existing --user 17 --wait " + pkg)
       return "";
     if (cmd === "pm list packages -U --user 0 " + pkg)
-      return "package:" + pkg + " uid:10193";
+      return (
+        "package:" + pkg + " uid:" + (fault === "system" ? "1000" : "10193")
+      );
+    if (cmd === "pm list packages -U --user 17 " + pkg && fault === "ambiguous")
+      return "package:" + pkg + " uid:1710193\npackage:other uid:1710194";
     if (cmd === "pm list packages -U --user 17 " + pkg)
       return (
         "package:" +
@@ -85,6 +102,8 @@ function guest(fault = "") {
         (fault === "wrong-app" ? "1710194" : "1710193")
       );
     if (cmd.startsWith("am instrument")) {
+      if (fault === "identity-error")
+        throw new GuestIdentityError("Storage guest changed");
       const phase = [
         "owner_seed",
         "other_seed",
@@ -138,6 +157,17 @@ function guest(fault = "") {
     throw Error("Unexpected command");
   }
   return {
+    setFault(value: string) {
+      fault = value;
+    },
+    probe: (run: (users: ProbeUsers) => Promise<void>) =>
+      withProbeUsers(
+        "/suite",
+        boot,
+        command,
+        (...event) => evidence.push(event),
+        run,
+      ),
     run: () =>
       testProfileUsers("/suite", boot, command, (...event) =>
         evidence.push(event),
@@ -180,6 +210,8 @@ test("never create on an unsafe guest or remove an unconfirmed user", async () =
     "bad-id": "not confirmed",
     lost: "lost acknowledgement",
     reboot: "Unexpected debug",
+    "brief-reboot": "Unexpected debug",
+    stopped: "not running",
     replaced: "identity mismatch",
     extra: "original owner",
   })) {
@@ -235,5 +267,100 @@ test("never repeat removal or suppress a failed phase on cleanup timeout", async
     );
     expect(g.calls.filter((c) => c === remove)).toHaveLength(1);
     expect(g.calls.at(-1)).toBe(remove);
+  }
+});
+
+test("run the probe with two verified UIDs and remove the temporary user afterwards", async () => {
+  const g = guest("", probePkg);
+  const runs: ProbeUsers[] = [];
+  await g.probe(async (users) => {
+    expect(g.calls).toContain(
+      "cmd package install-existing --user 17 --wait " + probePkg,
+    );
+    expect(g.calls).not.toContain(remove);
+    expect(g.calls.at(-1)).toBe("pm list users");
+    runs.push(users);
+  });
+  expect(runs).toEqual([{ user: 17, ownerUid: 10193, otherUid: 1710193 }]);
+  expect(g.calls.filter((c) => c.startsWith("pm remove-user"))).toEqual([
+    remove,
+  ]);
+  expect(g.calls.at(-1)).toBe("pm list users");
+  expect(g.evidence).toEqual([["Temporary user removed", { user: 17 }]]);
+});
+
+test("reject unsafe probe setup before running the callback", async () => {
+  for (const [fault, message, cleanup] of [
+    ["install", "installation failed", false],
+    ["system", "application UID", false],
+    ["bad-id", "not confirmed", false],
+    ["too-large", "not confirmed", false],
+    ["permanent", "identity mismatch", false],
+    ["brief-reboot", "Unexpected debug", false],
+    ["stopped", "not running", false],
+    ["locked", "did not unlock", true],
+    ["ambiguous", "application UID", true],
+    ["wrong-app", "app IDs differ", true],
+  ] as const) {
+    const g = guest(fault, probePkg);
+    let ran = false;
+    await expect(
+      g.probe(async () => {
+        ran = true;
+      }),
+    ).rejects.toThrow(message);
+    expect(ran).toBeFalse();
+    expect(g.calls.filter((c) => c.startsWith("pm remove-user"))).toEqual(
+      cleanup ? [remove] : [],
+    );
+  }
+});
+
+test("stop immediately when a storage or probe callback reports a guest identity failure", async () => {
+  const storage = guest("identity-error");
+  await expect(storage.run()).rejects.toThrow("Storage guest changed");
+  expect(storage.calls.at(-1)).toMatch(/^am instrument/);
+  expect(storage.calls).not.toContain(remove);
+
+  const probe = guest("", probePkg);
+  let callCount = 0;
+  await expect(
+    probe.probe(async () => {
+      callCount = probe.calls.length;
+      throw new GuestIdentityError("Probe guest changed");
+    }),
+  ).rejects.toThrow("Probe guest changed");
+  expect(probe.calls).toHaveLength(callCount);
+  expect(probe.calls).not.toContain(remove);
+});
+
+test("never remove after the probe leaves a rooted bridge or a changed guest", async () => {
+  for (const [fault, message] of Object.entries({
+    root: "Unexpected debug",
+    reboot: "Unexpected debug",
+    replaced: "identity mismatch",
+    extra: "original owner",
+  })) {
+    const g = guest("", probePkg);
+    await expect(
+      g.probe(async () => {
+        g.setFault(fault);
+      }),
+    ).rejects.toThrow(message);
+    expect(g.calls.some((c) => c.startsWith("pm remove-user"))).toBeFalse();
+    expect(g.evidence).toHaveLength(0);
+  }
+});
+
+test("report probe failures even when verified removal also fails", async () => {
+  for (const fault of ["", "reply-lost", "remains"]) {
+    const g = guest(fault, probePkg);
+    await expect(
+      g.probe(async () => {
+        throw Error("probe failed");
+      }),
+    ).rejects.toThrow(fault ? /probe failed; cleanup:/ : /^probe failed$/);
+    expect(g.calls.filter((c) => c === remove)).toHaveLength(1);
+    expect(g.evidence).toHaveLength(fault ? 0 : 1);
   }
 });

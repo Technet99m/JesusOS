@@ -26,6 +26,7 @@ import (
 const app = "org.jesusos.wgprobe"
 const table = 57731
 const priority = 13901
+const uidsPerUser = 100000
 
 type tunnel struct {
 	id                  string
@@ -46,13 +47,25 @@ func guestUID() (uint32, error) {
 	if os.Getuid() != 0 || prop("ro.boot.qemu") != "1" || prop("ro.build.type") != "userdebug" || prop("ro.product.device") != "emu64x" {
 		return 0, errors.New("requires the dedicated userdebug emulator")
 	}
-	out, err := exec.Command("/system/bin/pm", "list", "packages", "-U", "--user", "0", app).Output()
-	prefix := "package:" + app + " uid:"
-	if err != nil || !strings.HasPrefix(string(out), prefix) {
+	return installedUID(0)
+}
+
+func installedUID(user uint32) (uint32, error) {
+	out, err := exec.Command("/system/bin/pm", "list", "packages", "-U", "--user", strconv.FormatUint(uint64(user), 10), app).Output()
+	if err != nil {
 		return 0, errors.New("missing probe")
 	}
-	u, err := strconv.ParseUint(strings.TrimSpace(string(out)[len(prefix):]), 10, 32)
-	if err != nil || u < 10000 || u > 19999 {
+	return packageUID(string(out), user)
+}
+
+func packageUID(out string, user uint32) (uint32, error) {
+	value, ok := strings.CutPrefix(out, "package:"+app+" uid:")
+	if !ok {
+		return 0, errors.New("missing probe")
+	}
+	u, err := strconv.ParseUint(strings.TrimSpace(value), 10, 32)
+	base := uint64(user) * uidsPerUser
+	if err != nil || u < base+10000 || u > base+19999 {
 		return 0, errors.New("unexpected probe UID")
 	}
 	return uint32(u), nil
@@ -185,36 +198,41 @@ func (p *probe) rollback() error {
 	return result
 }
 
+// Build one destination's unreachable fallback and its exact UID rule.
+func guard(network string, uid uint32, table int) reservation {
+	dst := cidr(network)
+	family := unix.AF_INET
+	if dst.IP.To4() == nil {
+		family = unix.AF_INET6
+	}
+	r := netlink.NewRule()
+	r.Family = family
+	r.UIDRange = netlink.NewRuleUIDRange(uid, uid)
+	r.Dst = &dst
+	r.Table = table
+	r.Priority = priority
+	return reservation{block: &netlink.Route{Dst: &dst, Table: table, Family: family,
+		Priority: 32000, Type: unix.RTN_UNREACHABLE}, rule: r}
+}
+
 // Install an unreachable fallback before attaching the app's per-prefix rules.
 // Neither a lost handshake nor removing an interface may send traffic to the LAN.
 func (p *probe) reserve(t tunnel, uid uint32, remove bool) error {
 	var result error
 	for _, network := range t.networks {
-		dst := cidr(network)
-		family := unix.AF_INET
-		if dst.IP.To4() == nil {
-			family = unix.AF_INET6
-		}
-		block := &netlink.Route{Dst: &dst, Table: table, Family: family,
-			Priority: 32000, Type: unix.RTN_UNREACHABLE}
-		r := netlink.NewRule()
-		r.Family = family
-		r.UIDRange = netlink.NewRuleUIDRange(uid, uid)
-		r.Dst = &dst
-		r.Table = table
-		r.Priority = priority
+		g := guard(network, uid, table)
 		if remove {
-			result = errors.Join(result, p.release(reservation{block: block, rule: r}))
+			result = errors.Join(result, p.release(g))
 			continue
 		}
-		if err := p.RouteAdd(block); err != nil {
+		if err := p.RouteAdd(g.block); err != nil {
 			return fmt.Errorf("reserve route: %w", err)
 		}
-		p.reservations = append(p.reservations, reservation{block: block})
-		if err := p.RuleAdd(r); err != nil {
+		p.reservations = append(p.reservations, reservation{block: g.block})
+		if err := p.RuleAdd(g.rule); err != nil {
 			return fmt.Errorf("reserve rule: %w", err)
 		}
-		p.reservations[len(p.reservations)-1].rule = r
+		p.reservations[len(p.reservations)-1].rule = g.rule
 	}
 	return result
 }
@@ -451,7 +469,13 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if len(os.Args) != 2 {
+	usersMode := len(os.Args) == 3
+	var other uint32
+	if usersMode {
+		if other, err = secondaryUID(os.Args[1], os.Args[2], uid); err != nil {
+			return err
+		}
+	} else if len(os.Args) != 2 {
 		return errors.New("missing phase")
 	}
 	client, err := wgctrl.New()
@@ -480,6 +504,10 @@ func run() error {
 	}
 	if *ca.PrivateKey == *cb.PrivateKey || ca.Peers[0].PublicKey == cb.Peers[0].PublicKey {
 		return errors.New("expected independent keys")
+	}
+	if usersMode {
+		return newUsersProbe(new(netlink.Handle), client.ConfigureDevice, client.Device,
+			uid, other, ca, cb).run(os.Args[1], os.Stdout)
 	}
 	// B is a default for the probe UID only. The host peers, kernel transport
 	// sockets and all other apps stay outside these rules.

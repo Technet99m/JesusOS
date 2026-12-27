@@ -46,6 +46,7 @@ function config() {
       "selection-menu": { type: "string" },
       "wg-manager": { type: "string" },
       wireguard: { type: "string" },
+      "wg-users": { type: "boolean", default: false },
       "debug-settings": { type: "string" },
       "phone-use": { type: "string" },
       "assist-role": { type: "boolean" },
@@ -74,30 +75,43 @@ function config() {
     );
   const image = imageInfo(v.kind, source);
   // Each of these tests must start with an untouched, single-user guest.
+  const dedicatedBoot =
+    image.kind === "lineage" &&
+    boots === 1 &&
+    v.provision &&
+    !!v.checksums &&
+    !v.snapshot &&
+    !v["restore-snapshot"] &&
+    !v.power &&
+    !v["assist-role"] &&
+    [
+      v.panel,
+      v.fixtures,
+      v.linked,
+      v["phone-use"],
+      v["selection-menu"],
+      v["wg-manager"],
+    ].every((option) => option === undefined);
+  if (
+    v["wg-users"] &&
+    (!dedicatedBoot ||
+      !v.wireguard ||
+      !v["debug-settings"] ||
+      v.interrupt !== undefined ||
+      v["profile-users"] !== undefined)
+  )
+    throw Error(
+      "Use --wg-users with --wireguard DIR and --debug-settings DIR alone on a single checksummed, provisioned Lineage boot",
+    );
   function isolatedSuite(flag: "interrupt" | "profile-users", apk: string) {
     if (v[flag] === undefined) return;
     const dir = v[flag] && realpathSync(v[flag]);
     if (
       !dir ||
-      image.kind !== "lineage" ||
-      boots !== 1 ||
-      !v.provision ||
-      !v.checksums ||
-      v.snapshot ||
-      v["restore-snapshot"] ||
-      v.power ||
-      v["assist-role"] ||
-      [
-        v.panel,
-        v.fixtures,
-        v.linked,
-        v.wireguard,
-        v["phone-use"],
-        v["debug-settings"],
-        v["selection-menu"],
-        v["wg-manager"],
-        v[flag === "interrupt" ? "profile-users" : "interrupt"],
-      ].some((option) => option !== undefined) ||
+      !dedicatedBoot ||
+      v.wireguard !== undefined ||
+      v["debug-settings"] !== undefined ||
+      v[flag === "interrupt" ? "profile-users" : "interrupt"] !== undefined ||
       !existsSync(join(dir, apk))
     )
       throw Error(
@@ -221,6 +235,7 @@ function config() {
     selectionMenu,
     debugSettings,
     wireguard: v.wireguard && realpathSync(v.wireguard),
+    wgUsers: v["wg-users"],
     adb,
     emulator,
     port,
@@ -747,18 +762,37 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     if (cold === c.boots && c.wireguard) {
       const { testWireGuard, profileTests } = await import("./wireguard");
       const dir = c.wireguard;
-      const runProbe = () => testWireGuard(dir, home, command, record, env);
-      if (c.debugSettings) {
-        const { withDebugSettings } = await import("./debug-settings");
-        await withDebugSettings(
-          c.debugSettings,
-          rebooted,
+      const runOwnerProbe = () =>
+        testWireGuard(
+          dir,
+          home,
           command,
           record,
-          runProbe,
+          env,
+          c.debugSettings ? rebooted : undefined,
         );
-      } else await runProbe();
-      await profileTests(dir, command, record);
+      const debugSettings = c.debugSettings;
+      if (debugSettings) {
+        const { withDebugSettings } = await import("./debug-settings");
+        const withDebug = (probe: () => Promise<void>) =>
+          withDebugSettings(debugSettings, rebooted, command, record, probe);
+        if (c.wgUsers) {
+          // Provision and remove users under the ordinary shell on this boot.
+          const { withProbeUsers } = await import("./profile-users");
+          await withProbeUsers(
+            dir,
+            rebooted,
+            command,
+            record,
+            async (users) => {
+              await withDebug(() =>
+                testWireGuard(dir, home, command, record, env, rebooted, users),
+              );
+            },
+          );
+        } else await withDebug(runOwnerProbe);
+      } else await runOwnerProbe();
+      if (!c.wgUsers) await profileTests(dir, command, record);
     }
     if (
       cold === c.boots &&

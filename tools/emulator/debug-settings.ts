@@ -1,6 +1,6 @@
 // Optional, isolated Lineage userdebug test. Never attach to an existing phone.
 import { join } from "node:path";
-import { checkLineageShell } from "./identity";
+import { checkLineageShell, GuestIdentityError } from "./identity";
 import { AdbFailure } from "./host";
 
 type Command = (args: string[], ms?: number) => Promise<string>;
@@ -131,6 +131,7 @@ export async function withDebugSettings(
     await checkLineageShell(command, boot);
     await run();
   } catch (error) {
+    if (error instanceof GuestIdentityError) throw error;
     failure = error;
   }
   try {
@@ -151,6 +152,7 @@ export async function withDebugSettings(
       throw Error("Debug settings driver removal failed");
   } catch (error) {
     record("Debug settings cleanup failed", {});
+    if (error instanceof GuestIdentityError) throw error;
     if (failure) throw Error(String(failure) + " / cleanup: " + String(error));
     throw error;
   }

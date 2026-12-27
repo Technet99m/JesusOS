@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { probeResult, profileResult } from "./wireguard";
+import {
+  interfaceSession,
+  probeResult,
+  profileResult,
+  testUserRoutes,
+} from "./wireguard";
 import { log, removeAuth, tail } from "./host";
 import {
   mkdirSync,
@@ -61,6 +66,9 @@ test("distinguish silent packet loss from an unreachable reservation", () => {
       result.replace(/: dns_a_no_route=\d/, ": dns_a_no_route=1"),
       "INSTRUMENTATION_RESULT: result=FAIL\n" + result,
       "INSTRUMENTATION_FAILED: test\n" + result,
+      "INSTRUMENTATION_ABORTED: test\n" + result,
+      "INSTRUMENTATION_CODE: 0\n" + result,
+      "INSTRUMENTATION_RESULT: uid=bogus\n" + result,
     ])
       expect(() =>
         probeResult(wrong, uid, args[0] ? "a" : undefined, args[1]),
@@ -203,4 +211,193 @@ test("silent default peer times out on both families while split traffic continu
     "dns_b6=DOWN",
   ])
     expect(() => read(evidence.replace(invalid, ""))).toThrow();
+});
+
+const users = { user: 10, ownerUid: 10156, otherUid: 1010156 };
+
+async function multiUserTrial(fault = "", identities = users) {
+  const phases: string[] = [];
+  const totals = { a: 0, b: 0 };
+  let swapped = false;
+  let instrumented = 0;
+  const peer = (id: "a" | "b") => ({
+    state: "up",
+    last_handshake_unix: totals[id]
+      ? fault === "peerReset" && swapped
+        ? 11
+        : 10
+      : 0,
+    requests_v4: totals[id] * 3,
+    requests_v6: totals[id] * 3,
+    dns_v4: totals[id],
+    dns_v6:
+      totals[id] + Number(fault === "leak" && id === "b" && instrumented === 1),
+    private: "omit-this",
+  });
+  await testUserRoutes(
+    identities,
+    async (args, ms) => {
+      const secondary = instrumented % 2 === 1;
+      const user = secondary ? 10 : 0;
+      const allowed = secondary === swapped ? "a" : "b";
+      expect(args).toEqual([
+        "shell",
+        "am instrument --user " +
+          user +
+          " -w -r -e scenario down-" +
+          (allowed === "a" ? "b" : "a") +
+          " org.jesusos.wgprobe/.Probe",
+      ]);
+      expect(ms).toBe(35000);
+      instrumented++;
+      totals[allowed]++;
+      const result = response(true, fault !== "timeout").replace(
+        "uid=" + uid,
+        "uid=" +
+          (secondary && fault !== "uid" ? users.otherUid : users.ownerUid),
+      );
+      if (allowed === "b") return result;
+      return result.replace(
+        /(: (?:dns_)?)([ab])([46_])/g,
+        (_, prefix, id, suffix) => prefix + (id === "a" ? "b" : "a") + suffix,
+      );
+    },
+    async (op) => {
+      if (op === "users-swap 10") {
+        expect(instrumented).toBe(2);
+        expect(swapped).toBe(false);
+        swapped = true;
+        return fault === "swap" ? "unexpected" : "";
+      }
+      expect(op).toBe(swapped ? "users-swapped 10" : "users-stats 10");
+      if (fault === "json") return "omit-this";
+      return JSON.stringify(
+        (["a", "b"] as const).map((id, i) => ({
+          ID: id,
+          Index: 100 + i + Number(fault === "index" && swapped),
+          Handshake: totals[id] > 0 && fault !== "handshake",
+          HandshakeTime: totals[id]
+            ? fault === "rekey" && swapped
+              ? 11
+              : 10
+            : 0,
+          RX:
+            fault === "stalled" || (fault === "reset" && swapped)
+              ? 0
+              : totals[id] * 100,
+          TX: totals[id] * 50,
+          private: "omit-this",
+        })),
+      );
+    },
+    () => ({
+      running: true,
+      shared_address: fault === "shared",
+      updated_at: new Date(Date.now() + 100).toISOString(),
+      a: peer("a"),
+      b: peer("b"),
+    }),
+    (step, data) => {
+      expect(step).toBe(
+        ["uid", "timeout"].includes(fault) && step.endsWith("failed")
+          ? "WireGuard user traffic failed"
+          : "WireGuard user traffic",
+      );
+      expect(JSON.stringify(data)).not.toContain("omit-this");
+      const event = data as { user: number; allowed: string };
+      phases.push(event.user + ":" + event.allowed);
+    },
+  );
+  return phases;
+}
+
+test("both ordinary UIDs change access while the same interfaces stay live", async () => {
+  expect(await multiUserTrial()).toEqual(["0:a", "10:b", "0:b", "10:a"]);
+});
+
+test("reject unrelated users, dropped evidence, extra DNS traffic and replaced interfaces", async () => {
+  for (const invalid of [
+    { user: 0 },
+    { user: 100 },
+    { otherUid: 10156 },
+    { ownerUid: 1000, otherUid: 1001000 },
+  ])
+    await expect(multiUserTrial("", { ...users, ...invalid })).rejects.toThrow(
+      "Unexpected probe users",
+    );
+  for (const [fault, reason] of Object.entries({
+    leak: "Unexpected peer traffic",
+    uid: "Unexpected probe result",
+    timeout: "Unexpected probe result",
+    index: "Unverified kernel",
+    reset: "Unverified kernel",
+    rekey: "Unverified kernel",
+    peerReset: "Peer unavailable",
+    handshake: "Unverified kernel",
+    stalled: "No authenticated",
+    json: "Invalid kernel",
+    shared: "separate live peers",
+    swap: "Unexpected swap",
+  }))
+    await expect(multiUserTrial(fault)).rejects.toThrow(reason);
+});
+
+test("a lost setup reply leaves cleanup unverified without repeating a writer", async () => {
+  for (const config of [users, undefined]) {
+    const ops: string[] = [];
+    const errors: string[] = [];
+    const session = interfaceSession(async (op) => {
+      ops.push(op);
+      throw Error("lost");
+    }, config);
+    await expect(session.start()).rejects.toThrow("lost");
+    await expect(session.start()).rejects.toThrow("already attempted");
+    await session.close(errors);
+    expect(errors).toEqual(["unconfirmed interface change"]);
+    expect(ops).toEqual([config ? "users-init 10" : "init"]);
+  }
+});
+
+test("acknowledged interface setup gets exactly one cleanup attempt", async () => {
+  for (const result of ["", "bad", "lost"]) {
+    const ops: string[] = [];
+    const errors: string[] = [];
+    const session = interfaceSession(async (op) => {
+      ops.push(op);
+      if (op === "users-init 10") return "ready";
+      if (result === "lost") throw Error("timeout");
+      return result;
+    }, users);
+    await session.start();
+    await session.close(errors);
+    await session.close(errors);
+    expect(ops).toEqual(["users-init 10", "users-cleanup 10"]);
+    expect(errors).toEqual(
+      result === "lost"
+        ? ["interfaces"]
+        : result
+          ? ["unexpected cleanup reply"]
+          : [],
+    );
+  }
+});
+
+test("never race a lost grant swap or restart with cleanup", async () => {
+  for (const op of ["users-swap 10", "stop-b", "start-a"]) {
+    const ops: string[] = [];
+    const errors: string[] = [];
+    const session = interfaceSession(
+      async (phase) => {
+        ops.push(phase);
+        if (phase === op) throw Error("reply lost");
+        return "ready";
+      },
+      op.startsWith("users") ? users : undefined,
+    );
+    await session.start();
+    await expect(session.change(op)).rejects.toThrow("reply lost");
+    await session.close(errors);
+    expect(ops).toHaveLength(2);
+    expect(errors).toEqual(["unconfirmed interface change"]);
+  }
 });

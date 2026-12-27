@@ -80,6 +80,18 @@ public final class DebugSettingsTests extends Instrumentation {
             if (enable) {
                 stage = "reopen";
                 settle();
+                // Settings may briefly have no accessibility windows after the
+                // toggle. Wait only for the same window before read-only verification.
+                long until = SystemClock.elapsedRealtime() + 1_500;
+                while (!hasGuardedWindow()) {
+                    require(SystemClock.elapsedRealtime() < until);
+                    SystemClock.sleep(100);
+                }
+                AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+                require(
+                        root != null
+                                && root.getWindowId() == window
+                                && SETTINGS.contentEquals(root.getPackageName()));
                 open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
                 stage = "verify";
                 require(checked(findRow(DEBUG)));
@@ -151,6 +163,10 @@ public final class DebugSettingsTests extends Instrumentation {
     }
 
     private void guardWindow() {
+        require(hasGuardedWindow());
+    }
+
+    private boolean hasGuardedWindow() {
         guard();
         int apps = 0;
         for (AccessibilityWindowInfo w : ui.getWindows()) {
@@ -161,7 +177,8 @@ public final class DebugSettingsTests extends Instrumentation {
                 require(!w.isActive() && !w.isFocused());
             }
         }
-        require(apps == 1);
+        require(apps <= 1);
+        return apps == 1;
     }
 
     private void open(String intent) throws TimeoutException {

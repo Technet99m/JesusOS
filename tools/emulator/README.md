@@ -92,6 +92,7 @@ Use these options for focused runs.
 | `--profile-users DIR`  | Check [WireGuard storage and Android Keystore separation](../../networking/wireguard/ProfileTests/) under two Android users. Creates and removes a temporary background user on a fresh Lineage guest. Use only with `--boots 1 --provision --checksums FILE`.                  |
 | `--wg-manager DIR`     | Run [profile management](../../networking/wireguard/Manager/) checks on a fresh guest with two test APKs. Uses encrypted storage and simulated switches. No rooted bridge is required.                                                                                          |
 | `--wireguard DIR`      | Run the [dual-tunnel WireGuard test](../../networking/wireguard/README.md) after the last reboot. This opt-in test alone restarts the disposable guest's debug bridge as root and then unroots it.                                                                              |
+| `--wg-users`           | In a separate Lineage WireGuard guest, swap tunnel access between the owner and a temporary second Android user. Requires both `--wireguard DIR` and `--debug-settings DIR` with the checks below.                                                                              |
 
 For a separate Lineage WireGuard guest, add `--debug-settings DIR` with
 `DebugSettingsTests.apk`. This explicitly opts into the temporary **Rooted

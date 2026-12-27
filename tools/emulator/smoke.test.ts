@@ -50,6 +50,7 @@ async function invoke(mode: string, ...options: string[]) {
     "invalid-debug",
     "invalid-interrupt",
     "invalid-profile-users",
+    "invalid-wg-users",
   ].includes(mode);
   if (invalid) {
     for (const file of [
@@ -127,6 +128,7 @@ test("two separate Lineage wipes, reboot each, retain bounded evidence", async (
   const r = await invoke("pass", "--provision", "--restore-snapshot");
   expect(r.code, r.err).toBe(0);
   expect(r.summary.passed).toBe(2);
+  expect(r.summary.wgUsers).toBeFalse();
   expect(statSync(r.run).mode & 0o077).toBe(0);
   for (const cold of ["cold-1", "cold-2"]) {
     const commands = r.read(cold + "/commands.log");
@@ -290,9 +292,31 @@ test("never disable the wizard during a setup transition", async () => {
   expect(commands).not.toContain("settings put");
 }, 25000);
 
-for (const flag of ["interrupt", "profile-users"])
+test("--wg-users requires both explicit fixture directories", async () => {
+  const boot = [
+    "--wg-users",
+    "--boots",
+    "1",
+    "--provision",
+    "--checksums",
+    "DIR",
+  ];
+  for (const args of [
+    [],
+    ["--wireguard", "DIR"],
+    ["--debug-settings", "DIR"],
+    ["--wireguard", "", "--debug-settings", "DIR"],
+    ["--wireguard", "DIR", "--debug-settings", ""],
+  ])
+    await invoke("invalid-wg-users", ...boot, ...args);
+});
+
+for (const flag of ["interrupt", "profile-users", "wg-users"])
   test("require dedicated Lineage guest for --" + flag, async () => {
-    const probe = ["--" + flag, "DIR"];
+    const probe =
+      flag === "wg-users"
+        ? ["--wg-users", "--wireguard", "DIR", "--debug-settings", "DIR"]
+        : ["--" + flag, "DIR"];
     const suite = [
       ...probe,
       "--boots",
@@ -302,7 +326,7 @@ for (const flag of ["interrupt", "profile-users"])
       "DIR",
     ];
     for (const args of [
-      ["--" + flag, ""],
+      ...(flag === "wg-users" ? [] : [["--" + flag, ""]]),
       [...probe, "--boots", "1", "--provision"],
       [...probe, "--boots", "1", "--checksums", "DIR"],
       [...probe, "--provision", "--checksums", "DIR"],
@@ -319,7 +343,12 @@ for (const flag of ["interrupt", "profile-users"])
       ...(flag === "interrupt" ? [[...suite, "--profile-users", "DIR"]] : []),
       [...suite, "--linked", "DIR"],
       [...suite, "--selection-menu", "DIR"],
-      [...suite, "--wireguard", "DIR", "--debug-settings", "DIR"],
+      ...(flag === "wg-users"
+        ? [
+            [...suite, "--interrupt", "DIR"],
+            [...suite, "--profile-users", "DIR"],
+          ]
+        : [[...suite, "--wireguard", "DIR", "--debug-settings", "DIR"]]),
     ])
       await invoke("invalid-" + flag, ...args);
   });

@@ -36,10 +36,13 @@ export async function verifyImages(dir: string, receipt?: string) {
   return result;
 }
 
+export class GuestIdentityError extends Error {}
+
 // Check the same kernel instance, authenticated shell, user and policy on both sides.
 export async function checkLineageShell(
   command: (args: string[], ms?: number) => Promise<string>,
   boot: string,
+  expectedUid: 2000 | 0 = 2000,
 ) {
   const result = await command(
     [
@@ -50,7 +53,10 @@ export async function checkLineageShell(
   );
   if (
     result.split(/\s+/).join(" ") !==
-    boot + " 2000 0 Enforcing 1 userdebug lineage_sdk_phone_x86_64 24.0 1"
+    boot +
+      " " +
+      expectedUid +
+      " 0 Enforcing 1 userdebug lineage_sdk_phone_x86_64 24.0 1"
   )
-    throw Error("Unexpected debug guest or bridge");
+    throw new GuestIdentityError("Unexpected debug guest or bridge");
 }

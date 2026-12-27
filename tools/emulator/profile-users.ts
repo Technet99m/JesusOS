@@ -1,8 +1,10 @@
 import { join } from "node:path";
-import { checkLineageShell } from "./identity";
+import { checkLineageShell, GuestIdentityError } from "./identity";
 
 type Command = (args: string[], ms?: number) => Promise<string>;
-const pkg = "org.jesusos.profiletests";
+export type ProbeUsers = { user: number; ownerUid: number; otherUid: number };
+const profilePkg = "org.jesusos.profiletests";
+const probePkg = "org.jesusos.wgprobe";
 const phases = [
   "owner_seed",
   "other_seed",
@@ -32,16 +34,20 @@ function requireReport(output: string, phase: string, uid: number) {
 // UserInfo.FLAG_EPHEMERAL | FLAG_FULL | FLAG_FOR_TESTING in the API 37 image.
 const requiredFlags = 0x0100 | 0x0400 | 0x8000;
 
-export async function testProfileUsers(
+async function withTestUsers(
   dir: string,
   boot: string,
   command: Command,
   record: (step: string, data: object) => void,
+  pkg: typeof profilePkg | typeof probePkg,
+  run: (users: ProbeUsers, checkUser: () => Promise<void>) => Promise<void>,
 ) {
+  const probe = pkg === probePkg;
+  const app = probe ? "WireGuard probe" : "Profile test";
   const shell = (cmd: string, ms = 10000) => command(["shell", cmd], ms);
   const name =
     "JesusTest" + crypto.randomUUID().replaceAll("-", "").slice(0, 16);
-  async function checkGuest(id?: number) {
+  async function checkGuest(id?: number, requireRunning = false) {
     await checkLineageShell(command, boot);
     const rows = (await shell("pm list users"))
       .split(/\r?\n/)
@@ -64,6 +70,8 @@ export async function testProfileUsers(
         (parseInt(user[3], 16) & requiredFlags) !== requiredFlags
       )
         throw Error("Temporary user identity mismatch");
+      if (requireRunning && !user[4])
+        throw Error("Temporary user is not running");
     }
   }
   async function appUid(id: number) {
@@ -76,26 +84,12 @@ export async function testProfileUsers(
       appId > 19999 ||
       info !== "package:" + pkg + " uid:" + uid
     )
-      throw Error("Unexpected profile test application UID");
+      throw Error(
+        probe
+          ? "Unexpected probe application UID"
+          : "Unexpected profile test application UID",
+      );
     return uid;
-  }
-  async function runPhase(
-    phase: (typeof phases)[number] | "owner_clear",
-    user: number,
-    uid: number,
-  ) {
-    const output = await shell(
-      "am instrument --user " +
-        user +
-        " -w -r -e phase " +
-        phase +
-        " " +
-        pkg +
-        "/org.jesusos.wireguard.IsolationTests",
-      60000,
-    );
-    requireReport(output, phase, uid);
-    record("WireGuard profile storage", { phase, user, uid });
   }
   await checkGuest();
   const capacity = /^Maximum supported switchable users: (\d+)$/.exec(
@@ -104,11 +98,16 @@ export async function testProfileUsers(
   if (!capacity || Number(capacity[1]) < 2)
     throw Error("Secondary users unavailable");
   const installed = await command(
-    ["install", "-t", "--user", "0", join(dir, "ProfileTests.apk")],
+    [
+      "install",
+      "-t",
+      "--user",
+      "0",
+      join(dir, probe ? "ProbeApp.apk" : "ProfileTests.apk"),
+    ],
     60000,
   );
-  if (!/^Success$/m.test(installed))
-    throw Error("Profile test installation failed");
+  if (!/^Success$/m.test(installed)) throw Error(app + " installation failed");
   const ownerUid = await appUid(0);
   await checkGuest();
   // Without both an acknowledged ID and a matching inventory, stop the
@@ -116,12 +115,18 @@ export async function testProfileUsers(
   const created = /^Success: created user id ([1-9]\d{1,4})$/.exec(
     await shell("pm create-user --ephemeral --for-testing " + name, 60000),
   );
-  if (!created || Number(created[1]) > 21473)
+  if (!created || Number(created[1]) > (probe ? 99 : 21473))
     throw Error("Temporary user creation not confirmed");
   const id = Number(created[1]);
-  let failure: unknown;
+  await checkGuest(id);
+  let verified = true;
+  async function checkUser() {
+    verified = false;
+    await checkGuest(id, true);
+    verified = true;
+  }
+  let failure: { error: unknown } | undefined;
   try {
-    await checkGuest(id);
     if (
       (await shell("am start-user -w " + id, 60000)) !==
         "Success: user started" ||
@@ -134,14 +139,12 @@ export async function testProfileUsers(
     );
     const otherUid = await appUid(id);
     if (otherUid !== id * 100000 + ownerUid)
-      throw Error("Profile test app IDs differ");
-    for (const phase of phases) {
-      await checkGuest(id);
-      const other = phase.startsWith("other_");
-      await runPhase(phase, other ? id : 0, other ? otherUid : ownerUid);
-    }
+      throw Error(app + " app IDs differ");
+    await run({ user: id, ownerUid, otherUid }, checkUser);
   } catch (error) {
-    failure = error;
+    // A later matching response cannot undo a guest or user identity failure.
+    if (!verified || error instanceof GuestIdentityError) throw error;
+    failure = { error };
   }
   try {
     await checkGuest(id);
@@ -153,10 +156,75 @@ export async function testProfileUsers(
     await checkGuest();
     record("Temporary user removed", { user: id });
   } catch (error) {
-    if (failure) throw Error(String(failure) + "; cleanup: " + String(error));
+    if (failure)
+      throw Error(String(failure.error) + "; cleanup: " + String(error));
     throw error;
   }
-  if (failure) throw failure;
+  if (failure) throw failure.error;
+  return ownerUid;
+}
+
+export async function withProbeUsers(
+  dir: string,
+  boot: string,
+  command: Command,
+  record: (step: string, data: object) => void,
+  run: (users: ProbeUsers) => Promise<void>,
+) {
+  await withTestUsers(
+    dir,
+    boot,
+    command,
+    record,
+    probePkg,
+    async (users, checkUser) => {
+      await checkUser();
+      await run(users);
+    },
+  );
+}
+
+export async function testProfileUsers(
+  dir: string,
+  boot: string,
+  command: Command,
+  record: (step: string, data: object) => void,
+) {
+  async function runPhase(
+    phase: (typeof phases)[number] | "owner_clear",
+    user: number,
+    uid: number,
+  ) {
+    const output = await command(
+      [
+        "shell",
+        "am instrument --user " +
+          user +
+          " -w -r -e phase " +
+          phase +
+          " " +
+          profilePkg +
+          "/org.jesusos.wireguard.IsolationTests",
+      ],
+      60000,
+    );
+    requireReport(output, phase, uid);
+    record("WireGuard profile storage", { phase, user, uid });
+  }
+  const ownerUid = await withTestUsers(
+    dir,
+    boot,
+    command,
+    record,
+    profilePkg,
+    async ({ user, ownerUid, otherUid }, checkUser) => {
+      for (const phase of phases) {
+        await checkUser();
+        const other = phase.startsWith("other_");
+        await runPhase(phase, other ? user : 0, other ? otherUid : ownerUid);
+      }
+    },
+  );
   // Reopen the original after both the secondary profile and its Android user are gone.
   await runPhase("owner_clear", 0, ownerUid);
 }
