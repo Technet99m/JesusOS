@@ -82,7 +82,7 @@ Use these options for focused runs.
 | `--snapshot`            | Save and confirm a named `clean` snapshot at Home on the final cold boot, before opening Settings, browsing or installing fixtures. Saving can fail on unsupported emulator configurations.                                                                                     |
 | `--restore-snapshot`    | Also load the snapshot in the same session. Verify a later marker file disappeared, the boot ID and system server PID stayed the same, SELinux is enforcing and Home returns. Verify the marker is still absent after reboot. Implies `--snapshot`.                             |
 | `--fixtures DIR`        | Run the project's disposable APK checks once after the final reboot. Supply a trusted directory with `Assistant.apk`, `TestTarget.apk` and `FixtureTests.apk`.                                                                                                                  |
-| `--assist-role`         | Requires `--fixtures`. Temporarily select the test assistant on an unconfigured guest. Invoke it via the system Assist key from Home, Settings and the browser. Back must restore the exact source window.                                                                      |
+| `--assist-role`         | Requires `--fixtures`. Temporarily select the test assistant on an unconfigured guest. Invoke it via the system Assist key from Home, Settings and the browser. Back must restore focus to the source component.                                                                |
 | `--phone-use DIR`       | Provide TestTarget and [PhoneUse and PhoneUseTests](../../apps/PhoneUse/README.md) signed with the same local fixture key. Exercise the scripted form with consent, interruption and lock tests.                                                                                |
 | `--panel DIR`           | Exercise the [local assistant](../../tools/platform/product.md), reboot persistence and share consent with `PanelTests.apk`. Lineage requires the built-in package. Stock also needs a locally built `JesusAssistant.apk` for sideloading. Run separately from `--assist-role`. |
 | `--interrupt DIR`       | Exercise interruption of pending clock approvals and shared or selected text previews with [PanelTests.apk](../../apps/PanelTests/). Use `--boots 1 --provision --checksums FILE` on the integrated image, without other suites or snapshots.                                   |
@@ -105,10 +105,13 @@ for cleanup and security boundaries.
 The two assistant checks require an unlocked, provisioned Android 17 guest with
 no existing assistant. The runner refuses to displace another assistant. Each
 check restores the empty role. The default check injects Android's Assist key.
-On Lineage, `--power` also sends Meta+Space from Home, Settings and Jelly.
-After each shortcut the panel must open and Back must return to the same activity.
-This tests Android keyboard dispatch inside the guest. A host desktop or emulator
-window may intercept keys before they reach Android.
+On Lineage, `--power` also injects Meta+Space into Android's input dispatcher
+from Home, Settings and Jelly. Android 17 maps this shortcut to Launch Assistant
+in `InputGestureManager.initSystemShortcuts` in `frameworks/base`. The focused
+app can capture the shortcut. After each invocation the panel must open and
+Back must restore focus to the same activity component. This check cannot tell
+whether Android recreated the activity. It skips keyboard hardware, emulator
+key forwarding and the guest's input reader.
 The long press test changes two settings only in this disposable guest. It does
 not open the power menu or exercise emergency gestures. The panel test requires
 English and a clean app profile.
@@ -157,7 +160,8 @@ and cannot satisfy either Lineage check.
 
 Use `--require-power` to require a tested long press and restoration of both
 effective values and stored settings. On Lineage a power run also requires all
-three Meta+Space invocations in order. Use `--require-provision` for the two
+three Meta+Space invocations in order. Check older runs without these events
+with their original checker. Use `--require-provision` for the two
 explicitly provisioned boots. Check `provisionPersisted` for post-reboot
 readback of the disabled setup wizard. It is false for older runs without
 that check.

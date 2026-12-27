@@ -262,6 +262,21 @@ test("a failed shortcut guard is not recorded and still restores the role", asyn
   expect(g.holder).toBe("");
 });
 
+test("an ignored shortcut times out without sending Back and restores the role", async () => {
+  const g = guest(true, true);
+  g.override = (cmd) => (cmd.includes("keycombination") ? "" : undefined);
+  await expect(g.run(true)).rejects.toThrow(
+    "Assist timeout: focus on org.jesusos.assistant",
+  );
+  expect(g.keys).toEqual(["KEYCODE_ASSIST", "KEYCODE_BACK"]);
+  expect(g.calls.filter((cmd) => cmd.includes("keycombination"))).toHaveLength(
+    1,
+  );
+  expect(g.events.some((e) => e.step === "assistant shortcut")).toBe(false);
+  expect(g.holder).toBe("");
+  expect(g.events.at(-1)?.step).toBe("assistant role restored");
+}, 15_000);
+
 test("never send Back when the shortcut opens another activity", async () => {
   const g = guest(true, true);
   g.override = (cmd) => {
