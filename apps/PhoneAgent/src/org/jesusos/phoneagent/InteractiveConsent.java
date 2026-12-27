@@ -23,7 +23,7 @@ import org.json.JSONObject;
 final class InteractiveConsent {
     private static final Pattern ID =
             Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}");
-    private static final int TASK_LIMIT = 500;
+    private static final int TASK_LIMIT = 2000;
     private static final long MAIN_MS = 3000;
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static String lastId;
@@ -40,7 +40,7 @@ final class InteractiveConsent {
                             () -> {
                                 String refusal = unavailable(context);
                                 if (refusal != null) return refusal;
-                                JSONObject apps = new JSONObject(Access.apps(context));
+                                JSONObject apps = new JSONObject(AppCatalog.chat(context));
                                 refusal = unavailable(context);
                                 return refusal != null
                                         ? refusal
@@ -72,58 +72,10 @@ final class InteractiveConsent {
         return Decisions.state(state == null ? "unavailable" : state);
     }
 
-    /** What the person reads must be all that the model receives, on one plain line of text. */
     static boolean readable(String task) {
-        if (task.isEmpty()
-                || task.length() > TASK_LIMIT
-                || task.startsWith(" ")
-                || task.endsWith(" ")
-                || task.contains("  ")) return false;
-        int marks = 0;
-        boolean visible = false;
-        for (int i = 0; i < task.length(); ) {
-            int c = task.codePointAt(i);
-            i += Character.charCount(c);
-            switch (Character.getType(c)) {
-                case Character.CONTROL:
-                case Character.FORMAT:
-                case Character.SURROGATE:
-                case Character.PRIVATE_USE:
-                case Character.UNASSIGNED:
-                case Character.LINE_SEPARATOR:
-                case Character.PARAGRAPH_SEPARATOR:
-                    return false;
-                case Character.SPACE_SEPARATOR:
-                    if (c != ' ') return false;
-                    marks = 0;
-                    break;
-                case Character.NON_SPACING_MARK:
-                case Character.ENCLOSING_MARK:
-                    // Stacked marks can be drawn over the neighbouring text.
-                    if (!visible || ++marks > 3 || blank(c)) return false;
-                    break;
-                default:
-                    if (blank(c)) return false;
-                    marks = 0;
-                    visible = true;
-            }
-        }
-        return visible;
-    }
-
-    // Drawn as nothing, although Unicode classes them as letters, marks or symbols.
-    private static boolean blank(int c) {
-        return c == 0x034F
-                || c == 0x115F
-                || c == 0x1160
-                || c == 0x17B4
-                || c == 0x17B5
-                || (c >= 0x180B && c <= 0x180F)
-                || c == 0x2800
-                || c == 0x3164
-                || (c >= 0xFE00 && c <= 0xFE0F)
-                || c == 0xFFA0
-                || (c >= 0xE0100 && c <= 0xE01EF);
+        return task.length() <= TASK_LIMIT
+                && !task.replace("\u200c", "").replace("\u200d", "").isBlank()
+                && Fields.input(task);
     }
 
     private static String unavailable(Context context) {

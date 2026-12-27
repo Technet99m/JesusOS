@@ -108,6 +108,34 @@ final class Fields {
                 .toLowerCase(Locale.ROOT);
     }
 
+    /** Preserve multi-line text and script joiners without accepting hidden control codes. */
+    static boolean input(String value) {
+        return value.codePoints()
+                .allMatch(
+                        c -> {
+                            if (c == '\n' || c == '\t' || c == 0x200c || c == 0x200d) return true;
+                            switch (Character.getType(c)) {
+                                case Character.CONTROL:
+                                case Character.FORMAT:
+                                case Character.PRIVATE_USE:
+                                case Character.LINE_SEPARATOR:
+                                case Character.PARAGRAPH_SEPARATOR:
+                                case Character.SURROGATE:
+                                    return false;
+                                default:
+                                    return true;
+                            }
+                        });
+    }
+
+    static boolean range(String value, int start, int end) {
+        return start >= 0
+                && start <= end
+                && end <= value.length()
+                && (start == value.length() || !Character.isLowSurrogate(value.charAt(start)))
+                && (end == value.length() || !Character.isLowSurrogate(value.charAt(end)));
+    }
+
     /** Drops control characters, invisible direction marks and broken surrogate pairs. */
     static String clean(String value) {
         StringBuilder out = new StringBuilder(value.length());

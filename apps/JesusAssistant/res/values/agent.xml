@@ -27,7 +27,7 @@
     <string name="agent_phone">Phone Use</string>
     <string name="agent_phone_on">Phone Use is on.</string>
     <string name="agent_phone_off">Phone Use is off.</string>
-    <string name="agent_phone_note">Agents can open apps, enter text and make changes. The connected model receives app names, text, controls and window images. Turn Phone Use on or off in Accessibility settings. Turning off phone access stops tasks but leaves that setting as it is.</string>
+    <string name="agent_phone_note">On this test emulator, agents can switch apps, edit files and contacts, download content and change ordinary settings. The connected model receives app names, text, controls and window images. Turn Phone Use on or off in Accessibility settings. Turning off phone access stops tasks but leaves that setting as it is.</string>
     <string name="agent_phone_apps">Manage app access</string>
     <string name="agent_phone_apps_unavailable">Couldn’t open app access settings. Try again.</string>
     <string name="agent_phone_settings">Open Accessibility settings</string>

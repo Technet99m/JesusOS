@@ -27,6 +27,8 @@ const (
 	maxReply = 200_000 // Bytes of JSON without the image.
 	maxImage = 10 << 20
 	maxWait  = 50 * time.Second
+
+	maxOffset = 1_000_000 // UTF-16 units into a text field.
 )
 
 var (
@@ -41,40 +43,81 @@ var (
 
 type object = map[string]any
 
-// shapes lists each action with the only fields it takes, in tool schema order.
-var shapes = []struct {
+type shape struct {
 	action string
 	fields []string
-}{
-	{"launch", []string{"app"}},
-	{"tap", []string{"node"}},
-	{"longPress", []string{"node"}},
-	{"scrollDown", []string{"node"}},
-	{"scrollUp", []string{"node"}},
-	{"type", []string{"node", "text"}},
-	{"tapAt", []string{"x", "y"}},
-	{"swipe", []string{"x", "y", "x2", "y2"}},
-	{"back", nil},
-	{"home", nil},
-	{"done", []string{"evidence"}},
-	{"stop", nil},
 }
 
-func actions() []string {
+// contract lists each action with the only fields it takes, in tool schema order,
+// and the limits of those fields.
+type contract struct {
+	shapes       []shape
+	low, high    int // Coordinates.
+	text, result int // UTF-16 units of typed text and of the evidence for done, as in Java.
+	clear        bool
+}
+
+// The lab keeps its narrow contract. Interactive mode has a separate one.
+var (
+	lab = contract{shapes: []shape{
+		{"launch", []string{"app"}},
+		{"tap", []string{"node"}},
+		{"longPress", []string{"node"}},
+		{"scrollDown", []string{"node"}},
+		{"scrollUp", []string{"node"}},
+		{"type", []string{"node", "text"}},
+		{"tapAt", []string{"x", "y"}},
+		{"swipe", []string{"x", "y", "x2", "y2"}},
+		{"back", nil},
+		{"home", nil},
+		{"done", []string{"evidence"}},
+		{"stop", nil},
+	}, low: 50, high: 950, text: 160, result: 160}
+	general = contract{shapes: []shape{
+		{"launch", []string{"app"}},
+		{"tap", []string{"node"}},
+		{"longPress", []string{"node"}},
+		{"scrollDown", []string{"node"}},
+		{"scrollUp", []string{"node"}},
+		{"type", []string{"node", "text"}},
+		{"select", []string{"node", "start", "end"}},
+		{"insert", []string{"node", "text"}},
+		{"imeEnter", []string{"node"}},
+		{"tapAt", []string{"x", "y"}},
+		{"longPressAt", []string{"x", "y"}},
+		{"swipe", []string{"x", "y", "x2", "y2"}},
+		{"wait", nil},
+		{"back", nil},
+		{"home", nil},
+		{"done", []string{"evidence"}},
+		{"stop", nil},
+	}, low: 0, high: 1000, text: 2000, result: 500, clear: true}
+)
+
+func contractFor(interactive bool) *contract {
+	if interactive {
+		return &general
+	}
+	return &lab
+}
+
+func (c *contract) actions() []string {
 	var names []string
-	for _, shape := range shapes {
+	for _, shape := range c.shapes {
 		names = append(names, shape.action)
 	}
 	return names
 }
 
 // field returns a checked copy of one argument.
-func field(name string, value any) (any, bool) {
+func (c *contract) field(name string, value any) (any, bool) {
 	if number, ok := value.(json.Number); ok {
-		low, high := 50, 950
+		low, high := c.low, c.high
 		switch name {
 		case "node":
 			low, high = 0, 199
+		case "start", "end":
+			low, high = 0, maxOffset
 		case "x", "y", "x2", "y2":
 		default:
 			return nil, false
@@ -86,13 +129,16 @@ func field(name string, value any) (any, bool) {
 	if !ok {
 		return nil, false
 	}
+	units := len(utf16.Encode([]rune(text)))
 	switch name {
 	case "id":
 		return text, uuid.MatchString(text)
 	case "app":
 		return text, appName.MatchString(text)
-	case "text", "evidence":
-		return text, strings.TrimSpace(text) != "" && len(utf16.Encode([]rune(text))) <= 160 // As in Java.
+	case "text":
+		return text, units <= c.text && (c.clear || strings.TrimSpace(text) != "")
+	case "evidence":
+		return text, units <= c.result && strings.TrimSpace(text) != ""
 	}
 	return nil, false
 }
@@ -119,6 +165,13 @@ func text(limit int, description string) object {
 	return object{"type": "string", "minLength": 1, "maxLength": limit, "description": description}
 }
 
+func rulesFor(interactive bool) string {
+	if interactive {
+		return generalRules
+	}
+	return rules
+}
+
 func endings(interactive bool) string {
 	if interactive {
 		return ended + " " + terminalHelp
@@ -126,25 +179,8 @@ func endings(interactive bool) string {
 	return ended
 }
 
-func tools(interactive bool) []object {
-	readOnly := object{"readOnlyHint": true, "openWorldHint": false}
-	begin := "Call it once to begin; phone_act returns each following observation."
-	if interactive {
-		begin = "phone_start and phone_act already return each observation, so call this only to read the current one again. It does not extend its 60 seconds."
-	}
-	list := []object{{
-		"name":        "phone_status",
-		"title":       "Check Phone Use",
-		"description": "Return the state of Phone Use as JSON {state}, without reading the screen or acting. queued means a request is waiting for phone_observe. " + endings(interactive),
-		"inputSchema": schema(object{}),
-		"annotations": readOnly,
-	}, {
-		"name":        "phone_observe",
-		"title":       "Observe the phone",
-		"description": "Read the current Phone Use request, without acting. " + begin + " Returns JSON {id, task, apps, step, last, unchanged, screen} and, once an app is open, a screenshot of its window except for Settings, which sends only filtered controls. screen is null until an app is launched; then screen.nodes lists the elements with their id, text, box and allowed actions. unchanged means the last action had no visible effect. If there is no observation, returns only {state}. " + untrusted + " " + endings(interactive),
-		"inputSchema": schema(object{}),
-		"annotations": readOnly,
-	}, {
+func labAct() object {
+	return object{
 		"name":  "phone_act",
 		"title": "Act on the phone",
 		"description": `Perform exactly one action on the phone, chosen from the latest observation, and return the next observation or only {state}. Check it before acting again. Pass that observation's id, the action and only the fields listed for it:
@@ -157,11 +193,11 @@ func tools(interactive bool) []object {
 - home: no fields. Ends the run at Home, only if the task asks for it.
 - done: evidence. Only once the task is visibly complete. The exact full text or label of a visible node that shows the result, or the entered text.
 - stop: no fields. End without completing the task.
-Coordinates are integers in 0..1000 across the whole image from its top left. Stay within 50..950 and above the bottom 15%, where Stop is. An action Android does not allow ends the run. ` + rules + " " + untrusted + " " + endings(interactive),
+Coordinates are integers in 0..1000 across the whole image from its top left. Stay within 50..950 and above the bottom 15%, where Stop is. An action Android does not allow ends the run. ` + rules + " " + untrusted + " " + endings(false),
 		// Flat, because some clients drop or reject unions in tool schemas.
 		"inputSchema": schema(object{
 			"id":       object{"type": "string", "format": "uuid", "description": "The id of the latest observation. Each id works once."},
-			"action":   object{"type": "string", "enum": actions()},
+			"action":   object{"type": "string", "enum": lab.actions()},
 			"app":      text(100, "launch only: a package name from apps."),
 			"node":     integer(0, 199, "tap, longPress, scrollDown, scrollUp and type only: a node id from screen.nodes."),
 			"text":     text(160, "type only: an exact substring of task."),
@@ -172,7 +208,32 @@ Coordinates are integers in 0..1000 across the whole image from its top left. St
 			"y2":       integer(50, 950, "swipe only: vertical end."),
 		}, "id", "action"),
 		"annotations": object{"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false},
-	}}
+	}
+}
+
+func tools(interactive bool) []object {
+	readOnly := object{"readOnlyHint": true, "openWorldHint": false}
+	begin := "Call it once to begin; phone_act returns each following observation."
+	shown := "a screenshot of its window except for Settings, which sends only filtered controls"
+	act := labAct()
+	if interactive {
+		begin = "phone_start and phone_act already return each observation, so call this only to read the current one again. It does not extend its 60 seconds or refresh the screen; use the wait action for that."
+		shown = "usually a screenshot of its front window"
+		act = generalAct()
+	}
+	list := []object{{
+		"name":        "phone_status",
+		"title":       "Check Phone Use",
+		"description": "Return the state of Phone Use as JSON {state}, without reading the screen or acting. queued means a request is waiting for phone_observe. " + endings(interactive),
+		"inputSchema": schema(object{}),
+		"annotations": readOnly,
+	}, {
+		"name":        "phone_observe",
+		"title":       "Observe the phone",
+		"description": "Read the current Phone Use request, without acting. " + begin + " Returns JSON {id, task, apps, step, last, unchanged, screen} and, once an app is open, " + shown + ". screen is null until an app is launched; then screen.nodes lists the elements with their id, text, box and allowed actions. unchanged means the last action had no visible effect. If there is no observation, returns only {state}. " + untrusted + " " + endings(interactive),
+		"inputSchema": schema(object{}),
+		"annotations": readOnly,
+	}, act}
 	if interactive {
 		list = append([]object{appsTool(), startTool()}, list...)
 	}
@@ -199,7 +260,7 @@ func fail(message string) object {
 }
 
 // requestFrom returns the transport request, or a complaint without any caller data.
-func requestFrom(tool string, raw json.RawMessage) (request json.RawMessage, complaint string) {
+func (c *contract) requestFrom(tool string, raw json.RawMessage) (request json.RawMessage, complaint string) {
 	var args object
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
@@ -207,7 +268,7 @@ func requestFrom(tool string, raw json.RawMessage) (request json.RawMessage, com
 	if tool == "phone_start" {
 		task, ok := taskText(args["task"])
 		if !valid || !ok || len(args) != 1 {
-			return nil, "phone_start takes exactly one field, task: one line of 1 to 500 plain characters."
+			return nil, "phone_start takes exactly one field, task: 1 to 2000 characters of text without hidden control characters."
 		}
 		request, _ = encode(object{"op": "start", "task": task})
 		return request, ""
@@ -220,17 +281,20 @@ func requestFrom(tool string, raw json.RawMessage) (request json.RawMessage, com
 		return request, ""
 	}
 	action, _ := args["action"].(string)
-	for _, shape := range shapes {
+	for _, shape := range c.shapes {
 		if shape.action != action {
 			continue
 		}
-		id, ok := field("id", args["id"])
+		id, ok := c.field("id", args["id"])
 		ok = ok && len(args) == len(shape.fields)+2
 		decision := object{"action": action}
 		for _, name := range shape.fields {
-			value, valid := field(name, args[name])
+			value, valid := c.field(name, args[name])
 			ok = ok && valid
 			decision[name] = value
+		}
+		if ok && action == "select" {
+			ok = decision["start"].(int) <= decision["end"].(int)
 		}
 		if !ok {
 			return nil, action + " takes exactly these valid fields: " +
@@ -239,11 +303,11 @@ func requestFrom(tool string, raw json.RawMessage) (request json.RawMessage, com
 		request, _ = encode(object{"op": "act", "id": id, "decision": decision})
 		return request, ""
 	}
-	return nil, "Unknown action. Use one of: " + strings.Join(actions(), ", ") + "."
+	return nil, "Unknown action. Use one of: " + strings.Join(c.actions(), ", ") + "."
 }
 
-// resultFrom copies only the fields in the contract.
-func resultFrom(raw json.RawMessage) (object, error) {
+// resultFrom copies only the fields in the contract. Only the lab limits Settings to one task.
+func resultFrom(raw json.RawMessage, interactive bool) (object, error) {
 	var state struct{ State *string }
 	var reply struct {
 		ID        string          `json:"id"`
@@ -275,7 +339,7 @@ func resultFrom(raw json.RawMessage) (object, error) {
 	if err := json.Unmarshal(reply.Apps, &apps); err != nil {
 		return nil, errReply
 	}
-	if _, settings := apps["com.android.settings"]; settings {
+	if _, settings := apps["com.android.settings"]; settings && !interactive {
 		if len(apps) != 1 || apps["com.android.settings"] != "Settings" ||
 			reply.Task != "Turn on dark theme" || image.PNG != "" {
 			return nil, errReply
@@ -373,13 +437,13 @@ func (s *server) attempt(ctx context.Context, request json.RawMessage) (result o
 	if err != nil {
 		return nil
 	}
-	result, _ = resultFrom(raw)
+	result, _ = resultFrom(raw, s.interactive)
 	return result
 }
 
 // call answers a tool call later, so that a cancellation can still be read.
 func (s *server) call(id json.RawMessage, tool string, args, meta json.RawMessage) {
-	request, complaint := requestFrom(tool, args)
+	request, complaint := contractFor(s.interactive).requestFrom(tool, args)
 	// Outside interactive mode an exchange always runs to its own end.
 	ctx, cancel := context.Background(), context.CancelFunc(func() {})
 	if s.interactive {
@@ -516,7 +580,7 @@ func (s *server) handle(line []byte) {
 			"protocolVersion": wanted,
 			"capabilities":    object{"tools": object{}},
 			"serverInfo":      object{"name": "phone-use", "version": "1.0.0"},
-			"instructions":    begin + untrusted + " " + rules + " " + endings(s.interactive),
+			"instructions":    begin + untrusted + " " + rulesFor(s.interactive) + " " + endings(s.interactive),
 		}, nil)
 	case "ping":
 		s.send(id, object{}, nil)

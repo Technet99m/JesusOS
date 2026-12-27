@@ -17,6 +17,9 @@ import (
 	"unsafe"
 )
 
+// Room for 2000 UTF-16 units of typed text even if JSON escapes each as \uXXXX.
+const maxRequest = 16 << 10
+
 const endpoint = "@org.jesusos.phoneagent.v1"
 
 // Outside the valid Android UID range. An explicit --android never falls back
@@ -70,9 +73,9 @@ func query(ctx context.Context, address string, uid uint32, request json.RawMess
 			return nil, errors.New("invalid grant")
 		}
 		fields["taskId"], _ = json.Marshal(taskID)
-		request, _ = json.Marshal(fields)
+		request, _ = encode(fields)
 	}
-	if len(request) > 4096 || !json.Valid(request) || bytes.ContainsAny(request, "\r\n") {
+	if len(request) > maxRequest || !json.Valid(request) || bytes.ContainsAny(request, "\r\n") {
 		return nil, errors.New("invalid request")
 	}
 	dialer := net.Dialer{Timeout: 2 * time.Second}

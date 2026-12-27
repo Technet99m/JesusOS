@@ -54,8 +54,9 @@ The signed client also uses this socket for [device sign-in](login.md), [a singl
 
 T3 chats use a separate `phone-mcp --android --interactive` process. With Phone Use
 enabled in Agents, `phone_apps` lists supported apps without starting a task.
-`phone_start` gives the chat turn a new task and lets it choose a supported app
-without a per-app prompt. Settings remains restricted to the dark theme task.
+`phone_start` gives the chat turn a new task and lets it move across supported
+apps and ordinary Settings pages without a per-app prompt. The separate
+lock-screen request still uses the restricted dark theme path.
 The automatic approval setting applies only to this phone server. Shell commands
 keep their existing approval policy.
 

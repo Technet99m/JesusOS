@@ -38,6 +38,12 @@ java -cp "$work" org.jesusos.phoneagent.TaskLogTest
 src="$here/src/org/jesusos/phoneagent"
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/TaskText.java" "$here/tests/TaskTextTest.java"
 java -cp "$work" org.jesusos.phoneagent.TaskTextTest
+javac --release 11 -Xlint:all -Werror -d "$work" "$src/Fields.java" "$here/tests/InputTest.java"
+java -cp "$work" org.jesusos.phoneagent.InputTest
+mkdir "$work/settings"
+mapfile -d '' settings < <(find "$here/tests/settings" -name '*.java' -print0)
+javac --release 11 -Xlint:all -Werror -d "$work/settings" "${settings[@]}" "$src/SettingsScope.java"
+java -cp "$work/settings" org.jesusos.phoneagent.SettingsScopeTest
 if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     javac --release 11 -Xlint:all -Werror -cp "$work:$ANDROID_JSON_JAR" -d "$work" \
         "$src/GeneralTask.java" "$here/tests/GeneralTaskTest.java"

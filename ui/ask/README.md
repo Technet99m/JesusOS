@@ -1,4 +1,4 @@
-# Assistant and Contacts integration
+# Assistant, Contacts and Settings integration
 
 Apply these patches to the synced phone projects with or without the JesusOS theme.
 
@@ -7,16 +7,27 @@ Apply these patches to the synced phone projects with or without the JesusOS the
 | `frameworks_base.patch`        | `frameworks/base`        | `a13cf5bff16adc794aabde96c1855f2851fcbd4f` |
 | `packages_apps_Aperture.patch` | `packages/apps/Aperture` | `767ab91bf6cb1f77928752f24994a6deede6467e` |
 | `packages_apps_Contacts.patch` | `packages/apps/Contacts` | `117939bb307da6953448ee26d08f65a2526862c9` |
+| `packages_apps_Settings.patch` | `packages/apps/Settings` | `3e01adbaf64049d4a67ee492739eed8257da0565` |
 
 ```bash
-for p in frameworks/base packages/apps/Aperture packages/apps/Contacts; do
+for p in frameworks/base packages/apps/Aperture packages/apps/Contacts packages/apps/Settings; do
   git -C PLATFORM/$p apply --check "$PWD/ui/ask/${p//\//_}.patch" &&
   git -C PLATFORM/$p apply "$PWD/ui/ask/${p//\//_}.patch"
 done
 ```
 
-Add `--reverse` to take them out. All three modules are already in the product image, so no `.mk` or
+Add `--reverse` to take them out. All four modules are already in the product image, so no `.mk` or
 `Android.bp` changes are needed.
+
+## Settings
+
+On the userdebug emulator only, the Settings activity includes its current
+fragment class in the root accessibility node. Phone Use checks that the
+window belongs to the system Settings app and checks this marker on every
+read. The [supported pages](../../apps/PhoneAgent/src/org/jesusos/phoneagent/SettingsScope.java)
+include Display, Sound, Battery and Date & time. Unrecognized screens,
+permission management and Settings dialogs require a manual handoff. The
+separate [theme patch](../patches/packages_apps_Settings.patch) changes only resources.
 
 ## Contacts
 

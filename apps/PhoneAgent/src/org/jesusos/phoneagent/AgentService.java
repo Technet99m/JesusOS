@@ -334,11 +334,16 @@ public final class AgentService extends AccessibilityService {
             requestId = owner == null ? id : null;
             manualId = owner == null ? null : id;
             this.interactive = interactive;
-            general = new GeneralTask(task);
+            general = interactive ? null : new GeneralTask(task);
             desired = ThemeScope.ENABLE.equals(task);
             boolean lab = (getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0;
             theme = !interactive && (desired || (lab && ThemeScope.RESTORE.equals(task)));
-            apps = theme ? Map.of(ThemeScope.PACKAGE, "Settings") : Access.apps(AgentService.this);
+            apps =
+                    interactive
+                            ? AppCatalog.chat(AgentService.this)
+                            : theme
+                                    ? Map.of(ThemeScope.PACKAGE, "Settings")
+                                    : Access.apps(AgentService.this);
             this.owner = owner;
             this.task = task;
         }
@@ -442,7 +447,10 @@ public final class AgentService extends AccessibilityService {
                     || (target != null
                             && !(theme
                                     ? ThemeScope.launch(AgentService.this) != null
-                                    : Access.launch(AgentService.this, target) != null))) {
+                                    : interactive
+                                            ? AppCatalog.chatLaunch(AgentService.this, target)
+                                                    != null
+                                            : Access.launch(AgentService.this, target) != null))) {
                 end("unavailable", "Phone Use paused. Check the screen and start again.");
                 return false;
             }
@@ -498,7 +506,7 @@ public final class AgentService extends AccessibilityService {
          * so wait until two reads agree, or take the latest if the screen never rests.
          */
         private void next() {
-            if (ordinary()) settled(null, SystemClock.elapsedRealtime() + 6000);
+            if (interactive || ordinary()) settled(null, SystemClock.elapsedRealtime() + 6000);
             else read(this::ask);
         }
 
@@ -521,10 +529,19 @@ public final class AgentService extends AccessibilityService {
 
         private void read(BiConsumer<Observation, String> callback, long until) {
             if (!live()) return;
+            // Only a dispatched action may hand off to a different allowed app. A decision
+            // remains bound to its original window until it has been consumed.
+            String expected = target;
+            boolean transition = interactive && bound == null && !last.equals("launch");
             reader.execute(
                     () -> {
                         try {
-                            Observation screen = Observation.read(AgentService.this, target);
+                            Observation screen =
+                                    Observation.read(
+                                            AgentService.this,
+                                            expected,
+                                            interactive ? apps.keySet() : null,
+                                            transition);
                             main.post(
                                     () -> {
                                         if (!live()) return;
@@ -539,7 +556,10 @@ public final class AgentService extends AccessibilityService {
                                                                 "protected",
                                                                 "Window protected or changed."
                                                                         + " Stopped.");
-                                                    else callback.accept(screen, png);
+                                                    else {
+                                                        target = screen.packageName;
+                                                        if (live()) callback.accept(screen, png);
+                                                    }
                                                 });
                                     });
                         } catch (IllegalStateException unsafe) {
@@ -556,18 +576,19 @@ public final class AgentService extends AccessibilityService {
             if (screen != null && previousRevision != null) {
                 boolean changed =
                         !screen.revision.equals(previousRevision) || !png.equals(previousImage);
-                if ("type".equals(last)
+                if (!interactive
+                        && "type".equals(last)
                         && !(ordinary() ? screen.entered(typed) : visible(screen, typed, true))) {
                     end("unverified", "Could not verify the text.");
                     return;
                 }
                 failures = changed ? 0 : failures + 1;
-                if (failures >= 2) {
+                if (!interactive && failures >= 2) {
                     end("stuck", "No progress after two attempts.");
                     return;
                 }
             }
-            if (steps >= (ordinary() ? 24 : 16)) {
+            if (steps >= (interactive ? 96 : ordinary() ? 24 : 16)) {
                 end("limit", "Step limit reached.");
                 return;
             }
@@ -588,7 +609,7 @@ public final class AgentService extends AccessibilityService {
                                 .put(
                                         "apps",
                                         new JSONObject(
-                                                target == null
+                                                interactive || target == null
                                                         ? apps
                                                         : Map.of(target, apps.get(target))))
                                 .put("step", ++steps)
@@ -614,49 +635,32 @@ public final class AgentService extends AccessibilityService {
                 return;
             }
             if (target == null) {
-                String app = decision.optString("app");
-                if (!"launch".equals(action) || decision.length() != 2 || !apps.containsKey(app)) {
-                    invalid();
-                    return;
-                }
-                Intent launch =
-                        theme
-                                ? ThemeScope.launch(AgentService.this)
-                                : Access.launch(AgentService.this, app);
-                if (launch == null
-                        || (!theme
-                                && (launch.getComponent() == null
-                                        || !app.equals(launch.getComponent().getPackageName())))) {
-                    invalid();
-                    return;
-                }
-                if (requestId != null && !assistantFocused()) {
-                    end("stale", "Window changed. No further actions.");
-                    return;
-                }
-                progress.setText("Opening " + apps.get(app));
-                target = app;
-                MainActivity start = owner;
-                owner = null;
-                last = "launch";
-                try {
-                    if (start != null) start.startActivity(launch);
-                    else startActivity(launch);
-                    main.postDelayed(this::next, 1400);
-                } catch (RuntimeException failed) {
-                    end("window", "Could not open the app.");
-                }
+                launch(decision, action);
+                return;
+            }
+            if (interactive && "wait".equals(action) && decision.length() == 1) {
+                last = action;
+                settle();
                 return;
             }
             read(
                     (now, png) -> {
                         // A result is checked on this fresh read, so a running clock may differ.
-                        boolean result = ordinary() && "done".equals(action);
+                        boolean result = (interactive || ordinary()) && "done".equals(action);
                         if (bound == null
                                 || now.windowId != bound.windowId
-                                || (!result && !now.revision.equals(bound.revision))
-                                || (isGesture(action) && !png.equals(previousImage))) {
+                                || !now.packageName.equals(bound.packageName)) {
                             end("stale", "Screen changed. No further actions.");
+                            return;
+                        }
+                        if ((!result && !now.revision.equals(bound.revision))
+                                || (isGesture(action) && !png.equals(previousImage))) {
+                            if (interactive) {
+                                // Dynamic sites change during inference. Show the new state without
+                                // ever applying the stale action to it.
+                                last = "changed";
+                                ask(now, png);
+                            } else end("stale", "Screen changed. No further actions.");
                             return;
                         }
                         if (!now.focused()) {
@@ -669,6 +673,46 @@ public final class AgentService extends AccessibilityService {
                             invalid();
                         }
                     });
+        }
+
+        private void launch(JSONObject decision, String action) {
+            String app = decision.optString("app");
+            if (!"launch".equals(action) || decision.length() != 2 || !apps.containsKey(app)) {
+                invalid();
+                return;
+            }
+            Intent launch =
+                    theme
+                            ? ThemeScope.launch(AgentService.this)
+                            : interactive
+                                    ? AppCatalog.chatLaunch(AgentService.this, app)
+                                    : Access.launch(AgentService.this, app);
+            if (launch == null
+                    || (!(theme || interactive && ThemeScope.PACKAGE.equals(app))
+                            && (launch.getComponent() == null
+                                    || !app.equals(launch.getComponent().getPackageName())))) {
+                invalid();
+                return;
+            }
+            if (requestId != null && target == null && !assistantFocused()) {
+                end("stale", "Window changed. No further actions.");
+                return;
+            }
+            progress.setText("Opening " + apps.get(app));
+            bound = null;
+            previousRevision = null;
+            previousImage = null;
+            target = app;
+            MainActivity start = owner;
+            owner = null;
+            last = "launch";
+            try {
+                if (start != null) start.startActivity(launch);
+                else startActivity(launch);
+                main.postDelayed(this::next, 1400);
+            } catch (RuntimeException failed) {
+                end("window", "Could not open the app.");
+            }
         }
 
         // For Phone Practice. If the request names a destination code, never
@@ -712,8 +756,18 @@ public final class AgentService extends AccessibilityService {
                 }
             }
             switch (action) {
+                case "launch":
+                    if (interactive) launch(d, action);
+                    else invalid();
+                    return;
                 case "done":
                     String evidence = d.getString("evidence");
+                    if (interactive) {
+                        if (d.length() != 2 || evidence.isBlank() || evidence.length() > 500)
+                            invalid();
+                        else end("done", "Task complete");
+                        return;
+                    }
                     if (ordinary()) {
                         if (d.length() == 2
                                 && evidence.length() <= 160
@@ -751,31 +805,56 @@ public final class AgentService extends AccessibilityService {
                         return;
                     }
                     break;
+                case "longPressAt":
+                    if (!interactive) {
+                        invalid();
+                        return;
+                    }
+                    gesture(now, d);
+                    return;
                 case "tapAt":
                 case "swipe":
                     gesture(now, d);
                     return;
+                case "select":
+                case "insert":
+                case "imeEnter":
                 case "type":
                 case "scrollDown":
                 case "scrollUp":
                 case "tap":
                 case "longPress":
-                    if ("type".equals(action)) {
-                        typed = d.getString("text");
-                        if (typed.isBlank()
-                                || typed.length() > 160
-                                || (!ordinary()
-                                        && (!task.contains(typed)
-                                                || !destinationMatches(now)
-                                                || !Access.PRACTICE.equals(target)))) {
+                    boolean selection = action.equals("select");
+                    boolean entry = action.equals("type") || action.equals("insert");
+                    if ((!interactive
+                                    && (selection
+                                            || action.equals("insert")
+                                            || action.equals("imeEnter")))
+                            || d.length() != (selection ? 4 : entry ? 3 : 2)
+                            || !(d.opt("node") instanceof Integer)
+                            || (selection
+                                    && (!(d.opt("start") instanceof Integer)
+                                            || !(d.opt("end") instanceof Integer)))) {
+                        invalid();
+                        return;
+                    }
+                    if (entry) {
+                        if (!(d.opt("text") instanceof String)) {
                             invalid();
                             return;
                         }
-                    }
-                    if (d.length() != ("type".equals(action) ? 3 : 2)
-                            || !(d.opt("node") instanceof Integer)) {
-                        invalid();
-                        return;
+                        typed = d.getString("text");
+                        if (interactive
+                                ? typed.length() > 2000 || !Fields.input(typed)
+                                : typed.isBlank()
+                                        || typed.length() > 160
+                                        || (!ordinary()
+                                                && (!task.contains(typed)
+                                                        || !destinationMatches(now)
+                                                        || !Access.PRACTICE.equals(target)))) {
+                            invalid();
+                            return;
+                        }
                     }
                     if (now.underShortcut(d.getInt("node"))) {
                         end(
@@ -783,12 +862,13 @@ public final class AgentService extends AccessibilityService {
                                 "Move the accessibility shortcut away from the control and retry.");
                         return;
                     }
-                    if (ordinary()
+                    if (!interactive
+                            && ordinary()
                             && !general.permits(now.screen, d.getInt("node"), action, typed)) {
                         end("declined", "This step needs you. Stopped.");
                         return;
                     }
-                    prepare(now, action, d.getInt("node"));
+                    prepare(now, action, d.getInt("node"), d);
                     return;
                 default:
                     invalid();
@@ -797,10 +877,16 @@ public final class AgentService extends AccessibilityService {
             settle();
         }
 
-        private void prepare(Observation now, String action, int node) {
+        private void prepare(Observation now, String action, int node, JSONObject d) {
             reader.execute(
                     () -> {
-                        BooleanSupplier commit = now.prepare(action, node, typed);
+                        BooleanSupplier commit =
+                                now.prepare(
+                                        action,
+                                        node,
+                                        typed,
+                                        d.optInt("start", -1),
+                                        d.optInt("end", -1));
                         main.post(() -> commit(now, action, node, commit));
                     });
         }
@@ -829,7 +915,8 @@ public final class AgentService extends AccessibilityService {
                     return;
                 }
                 inputConfirmed = true;
-                if (ordinary()) general.did(now.screen, nodeForCommit, action, typed);
+                if (!interactive && ordinary())
+                    general.did(now.screen, nodeForCommit, action, typed);
                 settle();
             } catch (RuntimeException denied) {
                 invalid();
@@ -860,12 +947,13 @@ public final class AgentService extends AccessibilityService {
         }
 
         private boolean isGesture(String action) {
-            return action.equals("tapAt") || action.equals("swipe");
+            return action.equals("tapAt") || action.equals("longPressAt") || action.equals("swipe");
         }
 
         private void gesture(Observation now, JSONObject d) throws JSONException {
             boolean swipe = "swipe".equals(last);
-            if (!Access.PRACTICE.equals(target) || d.length() != (swipe ? 5 : 3)) {
+            if ((!interactive && !Access.PRACTICE.equals(target))
+                    || d.length() != (swipe ? 5 : 3)) {
                 invalid();
                 return;
             }
@@ -873,8 +961,8 @@ public final class AgentService extends AccessibilityService {
             int x = point(d, "x", b.left, b.width()), y = point(d, "y", b.top, b.height());
             int x2 = swipe ? point(d, "x2", b.left, b.width()) : x;
             int y2 = swipe ? point(d, "y2", b.top, b.height()) : y;
-            if (now.covered(x, y) || now.covered(x2, y2) || !now.focused()) {
-                invalid();
+            if (!now.focused() || now.covered(x, y, x2, y2)) {
+                end("covered", "Move the obstruction and retry.");
                 return;
             }
             Path path = new Path();
@@ -884,10 +972,12 @@ public final class AgentService extends AccessibilityService {
                     new GestureDescription.Builder()
                             .addStroke(
                                     new GestureDescription.StrokeDescription(
-                                            path, 0, swipe ? 350 : 80))
+                                            path,
+                                            0,
+                                            swipe ? 450 : last.equals("longPressAt") ? 750 : 80))
                             .build();
             // Like a semantic click, a gesture can open a different activity before
-            // Android acknowledges completion. The next read must still be in this app.
+            // Android acknowledges completion. A chat handoff is checked on the next read.
             bound = null;
             gesture = true;
             if (!dispatchGesture(
@@ -909,9 +999,10 @@ public final class AgentService extends AccessibilityService {
 
         private int point(JSONObject d, String key, int start, int size) throws JSONException {
             int value = d.getInt(key);
-            if (!(d.get(key) instanceof Integer) || value < 50 || value > 950)
-                throw new IllegalArgumentException();
-            return start + value * size / 1000;
+            if (!(d.get(key) instanceof Integer)
+                    || value < (interactive ? 0 : 50)
+                    || value > (interactive ? 1000 : 950)) throw new IllegalArgumentException();
+            return start + Math.min(size - 1, value * size / 1000);
         }
 
         private String describe(String action) {

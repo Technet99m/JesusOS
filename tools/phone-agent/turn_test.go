@@ -1,14 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -216,6 +221,9 @@ func TestLinesAreReadInPiecesAndCut(t *testing.T) {
 func TestMain(m *testing.M) {
 	if path := os.Getenv("PHONE_TEST_OPS"); path != "" {
 		p := newPhone()
+		var picture bytes.Buffer // Codex decodes images, so this one must be valid.
+		png.Encode(&picture, image.NewGray(image.Rect(0, 0, 8, 8)))
+		p.replies["act"] = []string{strings.Replace(opened, pixel, base64.StdEncoding.EncodeToString(picture.Bytes()), 1)}
 		s := &server{wait: maxWait, out: os.Stdout, interactive: true, home: codexHome(),
 			exchange: func(ctx context.Context, request json.RawMessage, grant string) (json.RawMessage, error) {
 				reply, err := p.exchange(ctx, request, grant)
@@ -235,10 +243,16 @@ func TestRealCodex(t *testing.T) {
 	if codex == "" {
 		t.Skip("CODEX_BIN is not set")
 	}
-	for _, end := range []string{"interrupt", "complete", "error"} {
+	for _, end := range []string{"interrupt", "complete", "error", "code mode"} {
 		t.Run(end, func(t *testing.T) {
 			ready, release := make(chan bool, 9), make(chan bool)
 			listed, called := false, false
+			// In code mode the model writes JavaScript that calls the tools.
+			code, wantOps := end == "code mode", "apps start observe"
+			script := func(id, source string) string {
+				b, _ := json.Marshal(source)
+				return `{"type":"custom_tool_call","id":"` + id + `","call_id":"` + id + `","name":"exec","input":` + string(b) + `}`
+			}
 			model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				body, _ := io.ReadAll(r.Body)
 				if !strings.HasSuffix(r.URL.Path, "/responses") {
@@ -247,20 +261,44 @@ func TestRealCodex(t *testing.T) {
 				}
 				item := `{"type":"message","role":"assistant","id":"m1","content":[{"type":"output_text","text":"Done"}]}`
 				if !listed {
-					if !strings.Contains(string(body), `"name":"phone_apps"`) {
+					if code {
+						for _, want := range []string{"mcp__phone__phone_apps", "mcp__phone__phone_act", "imeEnter", "longPressAt", "insert", "start"} {
+							if !strings.Contains(string(body), want) {
+								t.Errorf("code mode was not offered %s", want)
+							}
+						}
+					} else if !strings.Contains(string(body), `"name":"phone_apps"`) {
 						t.Error("the model was not offered phone_apps")
 					}
 					listed = true
 					item = `{"type":"function_call","id":"f0","call_id":"call0","namespace":"mcp__phone","name":"phone_apps","arguments":"{}"}`
+					if code {
+						item = script("call0", `text(await tools.mcp__phone__phone_apps({}))`)
+					}
 				} else if !called {
 					if !strings.Contains(string(body), "org.example.notes") {
 						t.Error("the model did not receive the app list")
 					}
 					called = true
 					item = `{"type":"function_call","id":"f1","call_id":"call1","namespace":"mcp__phone","name":"phone_start","arguments":"{\"task\":\"` + contact + `\"}"}`
+					if code {
+						wantOps += " act act act act act"
+						item = script("call1", `const first = await tools.mcp__phone__phone_start(`+startArgs+`);
+text(first);
+const id = JSON.parse(first.content[0].text).id;
+await tools.mcp__phone__phone_act({id, action: "launch", app: "com.android.settings"});
+await tools.mcp__phone__phone_act({id, action: "type", node: 0, text: "Hi 👩\\u200d💻\\nAna"});
+await tools.mcp__phone__phone_act({id, action: "select", node: 0, start: 0, end: 2});
+await tools.mcp__phone__phone_act({id, action: "insert", node: 0, text: ""});
+const last = await tools.mcp__phone__phone_act({id, action: "wait"});
+for (const part of last.content) part.type === "image" ? image(part) : text(part.text);`)
+					}
 				} else {
 					if !strings.Contains(string(body), firstID) {
 						t.Errorf("the start failed: %s", body[max(0, len(body)-1500):])
+					}
+					if code && (!strings.Contains(string(body), nextID) || !strings.Contains(string(body), `"type":"input_image"`)) {
+						t.Errorf("code mode did not show the last screen: %s", body[max(0, strings.LastIndex(string(body), `"type":"custom_tool_call_output"`)):])
 					}
 					ready <- true
 					select {
@@ -283,7 +321,8 @@ func TestRealCodex(t *testing.T) {
 			home, self := t.TempDir(), os.Args[0]
 			ops := filepath.Join(home, "ops")
 			os.Mkdir(filepath.Join(home, ".codex"), 0o700)
-			cmd := exec.Command(codex, "app-server", "-c", "analytics.enabled=false", "-c", "check_for_update_on_startup=false",
+			mode := "features.code_mode_only=" + strconv.FormatBool(code)
+			cmd := exec.Command(codex, "app-server", "-c", mode, "-c", "features.code_mode="+strconv.FormatBool(code), "-c", "analytics.enabled=false", "-c", "check_for_update_on_startup=false",
 				"-c", `model_providers.fake={name="fake",base_url="`+model.URL+`/v1",wire_api="responses",request_max_retries=0,stream_max_retries=0}`,
 				"-c", `model_provider="fake"`, "-c", `model="gpt-5"`,
 				"-c", `mcp_servers.phone={command="`+self+`",env={PHONE_TEST_OPS="`+ops+`"},default_tools_approval_mode="approve",tool_timeout_sec=55}`)
@@ -336,7 +375,7 @@ func TestRealCodex(t *testing.T) {
 				t.Fatal("the model was not asked again")
 			}
 			time.Sleep(3 * turnEvery)
-			if got, _ := os.ReadFile(ops); string(got) != "apps start observe" {
+			if got, _ := os.ReadFile(ops); string(got) != wantOps {
 				t.Fatalf("before the end: %s", got)
 			}
 			ended := time.Now()
@@ -347,7 +386,7 @@ func TestRealCodex(t *testing.T) {
 			}
 			// The app-server stays connected, so only the end of the turn can cancel.
 			for time.Since(ended) < 5*time.Second {
-				if got, _ := os.ReadFile(ops); strings.HasSuffix(string(got), "observe cancel") {
+				if got, _ := os.ReadFile(ops); strings.HasSuffix(string(got), wantOps+" cancel") {
 					t.Logf("cancelled after %s", time.Since(ended))
 					return
 				}

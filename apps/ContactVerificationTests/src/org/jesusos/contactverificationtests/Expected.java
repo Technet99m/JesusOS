@@ -1,6 +1,6 @@
 package org.jesusos.contactverificationtests;
 
-/** The one fictional contact the Phone Use task must create. */
+/** The one fictional contact the Phone Use task must create or edit. */
 final class Expected {
     private static final String NAME = "Test Person";
     private static final String NUMBER = "+12025550147";
@@ -9,6 +9,14 @@ final class Expected {
 
     static boolean name(String value) {
         return NAME.equals(value);
+    }
+
+    /** The same first name with the last name changed to Example and nothing else added. */
+    static boolean editedName(String display, String given, String middle, String family) {
+        return "Test Example".equals(display)
+                && "Test".equals(given)
+                && (middle == null || middle.isEmpty())
+                && "Example".equals(family);
     }
 
     /** Accepts ordinary phone punctuation, but no letters, extensions or missing country code. */

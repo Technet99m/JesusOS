@@ -48,16 +48,36 @@ final class AppCatalog {
 
     /** Package names and labels, sorted by label. Labels are untrusted app data. */
     static Map<String, String> list(Context context) {
-        return list(context, false);
+        return list(context, false, false);
     }
 
     static Map<String, String> listAll(Context context) {
-        return list(context, true);
+        return list(context, true, true);
     }
 
-    private static Map<String, String> list(Context context, boolean includeDenied) {
+    static Map<String, String> chat(Context context) {
+        return list(context, false, true);
+    }
+
+    static Intent chatLaunch(Context context, String name) {
+        if (ThemeScope.PACKAGE.equals(name)) {
+            return AppExclusions.denied(context, name) ? null : ThemeScope.launch(context);
+        }
+        return launch(context, name);
+    }
+
+    private static Map<String, String> list(
+            Context context, boolean includeDenied, boolean settings) {
         PackageManager pm = context.getPackageManager();
         Map<String, String[]> sorted = new TreeMap<>();
+        // Settings has a system UID. Only local chat may open its verified front door.
+        if (settings
+                && (includeDenied || !AppExclusions.denied(context, ThemeScope.PACKAGE))
+                && ThemeScope.launch(context) != null) {
+            sorted.put(
+                    "settings\n" + ThemeScope.PACKAGE,
+                    new String[] {ThemeScope.PACKAGE, "Settings"});
+        }
         for (ResolveInfo found : pm.queryIntentActivities(launcher(), 0)) {
             ActivityInfo activity = found.activityInfo;
             if (activity == null || !allowed(context, activity, includeDenied)) continue;

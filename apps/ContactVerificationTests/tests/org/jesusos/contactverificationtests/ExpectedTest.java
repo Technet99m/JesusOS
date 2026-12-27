@@ -21,6 +21,13 @@ public final class ExpectedTest {
         check(Expected.name("Test Person"));
         for (String bad : new String[] {null, "", "test person", "Test Person ", "Test  Person"})
             check(!Expected.name(bad));
+        check(Expected.editedName("Test Example", "Test", null, "Example"));
+        check(Expected.editedName("Test Example", "Test", "", "Example"));
+        check(!Expected.editedName("Test Person", "Test", null, "Person"));
+        check(!Expected.editedName("Test Example", "Test Example", null, null));
+        check(!Expected.editedName("Test Example", "Test", "Person", "Example"));
+        check(!Expected.editedName("Test Person Example", "Test", null, "Example"));
+        check(!Expected.editedName(null, null, null, null));
         check(Expected.local(null, null, null, null));
         check(Expected.local(null, null, "device", "local"));
         check(Expected.local("device", "local", "device", "local"));

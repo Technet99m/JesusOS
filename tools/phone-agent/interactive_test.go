@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	available = `{"apps":{"com.android.contacts":"Contacts","org.example.notes":"Notes"}}`
+	available = `{"apps":{"com.android.contacts":"Contacts","com.android.settings":"Settings","org.example.notes":"Notes"}}`
 	contact   = "Add Ana Ruiz, 555 0100, to my contacts"
 	startArgs = `{"task":"` + contact + `"}`
 	launching = `{"id":"` + firstID + `","task":"` + contact + `","apps":{"com.android.contacts":"Contacts","org.example.notes":"Notes"},"step":1,"last":"","unchanged":false,"screen":null}`
@@ -206,7 +206,6 @@ func TestAppListCannotLeakRunData(t *testing.T) {
 		string(oversize), "", "working", "claimed-" + firstID, launching, opened,
 		`{"state":"disabled","apps":{"org.example.notes":"PRIVATE"}}`,
 		`{"apps":{},"task":"PRIVATE"}`, `{"apps":null}`, `{"apps":[]}`,
-		`{"apps":{"com.android.settings":"Settings"}}`,
 		`{"apps":{"bad pkg":"PRIVATE"}}`, `{"apps":{"org.example.notes":null}}`,
 		`{"apps":{"org.example.notes":"PRIVATE\n"}}`,
 		`{"apps":{"org.example.notes":"PRIVATE\u202e"}}`,
@@ -258,8 +257,8 @@ func TestNoRunAccessBeforeStart(t *testing.T) {
 	}
 	for _, args := range []string{
 		`null`, `{}`, `[]`, `"PRIVATE"`, `{"task":""}`, `{"task":" "}`, `{"task":5}`, `{"task":null}`,
-		`{"task":"PRIVATE","taskId":"` + firstID + `"}`, `{"task":"PRIVATE\nPRIVATE"}`, `{"task":"PRIVATE\u202e"}`, `{"task":"PRIVATE\u200d"}`,
-		`{"task":"` + strings.Repeat("x", 501) + `"}`, `{"task":"` + strings.Repeat("😀", 251) + `"}`,
+		`{"task":"PRIVATE","taskId":"` + firstID + `"}`, `{"task":"PRIVATE\u0000"}`, `{"task":"PRIVATE\u202e"}`, `{"task":"PRIVATE\u200b"}`, `{"task":"\u200d"}`,
+		`{"task":"` + strings.Repeat("x", 2001) + `"}`, `{"task":"` + strings.Repeat("😀", 1001) + `"}`,
 	} {
 		c.start("phone_start", args)
 		if _, failed := c.result(); !failed || strings.Contains(c.raw, "PRIVATE") {
@@ -270,13 +269,14 @@ func TestNoRunAccessBeforeStart(t *testing.T) {
 	if p.sent() != "" {
 		t.Error(p.sent())
 	}
-	for _, task := range []string{"x", strings.Repeat("é", 500), strings.Repeat("😀", 250)} {
+	for _, task := range []string{"x", strings.Repeat("é", 2000), strings.Repeat("😀", 1000)} {
 		if _, ok := taskText(task); !ok {
 			t.Errorf("refused %.20s", task)
 		}
 	}
-	if task, ok := taskText("  Call\u00a0 Ana   now\n"); !ok || task != "Call Ana now" {
-		t.Errorf("not normalized: %q", task)
+	const original = "Send Ana:\nHi  👩\u200d💻!\n\n\tمی\u200cروم"
+	if task, ok := taskText("  " + original + "\n"); !ok || task != original {
+		t.Errorf("changed: %q", task)
 	}
 }
 
@@ -520,7 +520,7 @@ func TestInteractiveToolsAreAdvertised(t *testing.T) {
 		}
 		task := input["properties"].(map[string]any)["task"].(map[string]any)
 		if input["additionalProperties"] != false || !reflect.DeepEqual(input["required"], []any{"task"}) ||
-			task["minLength"] != 1.0 || task["maxLength"] != 500.0 {
+			task["minLength"] != 1.0 || task["maxLength"] != 2000.0 {
 			t.Errorf("schema: %v", input)
 		}
 	}
@@ -561,7 +561,12 @@ func TestInteractiveMetadataRoutesQuestionsAndTasks(t *testing.T) {
 
 	p := newPhone()
 	c, hangUp := chat(t, p)
-	instructions, start, _ := guidance(c)
+	instructions, start, everything := guidance(c)
+	for _, text := range []string{rules, "exact substring", "Only in Phone Practice", "stay in it for the whole run", "single new contact"} {
+		if strings.Contains(instructions+everything, text) {
+			t.Errorf("a lab restriction is in the chat guidance: %q", text)
+		}
+	}
 	if !strings.HasPrefix(instructions, routing) {
 		t.Error("the instructions do not begin with the routing")
 	}
@@ -571,7 +576,9 @@ func TestInteractiveMetadataRoutesQuestionsAndTasks(t *testing.T) {
 			"Use the phone only when the user wants something done or looked up on it or in one of its apps.",
 			"ask in the chat first",
 			"call phone_apps alone",
-			"Choose one app from the first observation",
+			"can move between apps in one run", "done records your own summary",
+			"You may send, reply, post, submit or attach a file when the task asks for it", "Drafting, writing or editing alone never means sending",
+			"Never grant permissions", "passwords", "protected window",
 			"Respect Stop and the lock screen",
 			"permission", "storage", "Never make either choice for them",
 			"move the floating shortcut", "dismiss any overlays", "interrupted", "unverified",
@@ -579,7 +586,7 @@ func TestInteractiveMetadataRoutesQuestionsAndTasks(t *testing.T) {
 			"only on what the observations showed",
 			"only if the final state is done, or home when they asked for Home",
 			untrusted,
-			rules,
+			generalRules,
 		} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: missing %q", name, want)
@@ -596,9 +603,117 @@ func TestInteractiveMetadataRoutesQuestionsAndTasks(t *testing.T) {
 
 	// The lab has no chat to return to.
 	instructions, _, all := guidance(connect(t, always(opened)))
-	for _, text := range []string{routing, scope, discovery, report, terminalHelp} {
+	for _, text := range []string{routing, scope, discovery, report, terminalHelp, generalRules} {
 		if strings.Contains(instructions+all, text) {
 			t.Errorf("chat guidance outside interactive mode: %q", text)
+		}
+	}
+}
+
+func TestGeneralActions(t *testing.T) {
+	// p.exchange records only the op, so keep the whole request here.
+	var sent []string
+	p := newPhone()
+	const settings = `{"id":"` + firstID + `","task":"Turn off Wi-Fi and note it","apps":{"com.android.settings":"Settings","org.example.notes":"Notes"},"step":2,"last":"launch","unchanged":false,"screen":{"package":"com.android.settings","nodes":[]}`
+	s := &server{wait: maxWait, interactive: true, grant: firstID}
+	s.exchange = func(ctx context.Context, request json.RawMessage, grant string) (json.RawMessage, error) {
+		sent = append(sent, string(request))
+		return json.RawMessage(settings + `,"png":"` + pixel + `"}`), nil
+	}
+	perform := func(fields string) (object, string) {
+		request, complaint := contractFor(true).requestFrom("phone_act", json.RawMessage(act(fields)))
+		if complaint != "" {
+			return nil, complaint
+		}
+		return s.attempt(context.Background(), request), ""
+	}
+	long := strings.Repeat("\u20ac", 2000)
+	for _, decision := range []string{
+		`"action":"launch","app":"com.android.settings"`,
+		`"action":"launch","app":"org.example.notes"`,
+		`"action":"tap","node":0`,
+		`"action":"longPress","node":199`,
+		`"action":"scrollDown","node":3`,
+		`"action":"scrollUp","node":3`,
+		`"action":"type","node":0,"text":""`,
+		`"action":"type","node":0,"text":" "`,
+		`"action":"type","node":0,"text":"Not in the task\n<b>&"`,
+		`"action":"type","node":0,"text":"` + long + `"`,
+		`"action":"type","node":0,"text":"` + strings.Repeat("😀", 1000) + `"`,
+		`"action":"type","node":0,"text":"Hi 👩‍💻\n\nSecond\tline"`,
+		`"action":"select","end":1000000,"node":4,"start":0`,
+		`"action":"select","end":7,"node":4,"start":7`,
+		`"action":"insert","node":4,"text":""`,
+		`"action":"insert","node":4,"text":"a\n👨‍👩‍👧"`,
+		`"action":"insert","node":4,"text":"` + long + `"`,
+		`"action":"imeEnter","node":4`,
+		`"action":"tapAt","x":0,"y":1000`,
+		`"action":"longPressAt","x":1000,"y":0`,
+		`"action":"swipe","x":0,"x2":1000,"y":1000,"y2":0`,
+		`"action":"wait"`,
+		`"action":"back"`,
+		`"action":"home"`,
+		`"action":"done","evidence":"Wi-Fi is off, and the note says so."`,
+		`"action":"done","evidence":"` + strings.Repeat("x", 500) + `"`,
+		`"action":"stop"`,
+	} {
+		result, complaint := perform(decision)
+		if complaint != "" || result == nil || len(result["content"].([]object)) != 2 {
+			t.Errorf("%.80s: %s %v", decision, complaint, result)
+			continue
+		}
+		want := `{"decision":{` + decision + `},"id":"` + firstID + `","op":"act"}`
+		if got := sent[len(sent)-1]; got != want {
+			t.Errorf("sent %.200s, want %.200s", got, want)
+		}
+	}
+	before := len(sent)
+	for _, fields := range []string{
+		`"action":"wait","node":0`, `"action":"wait","seconds":5`, `"action":"imeEnter"`,
+		`"action":"longPressAt","x":1`, `"action":"longPressAt","x":1,"y":1001`,
+		`"action":"tapAt","x":-1,"y":0`, `"action":"swipe","x":0,"y":0`,
+		`"action":"select","node":0,"start":0`, `"action":"select","node":0,"start":5,"end":4`,
+		`"action":"select","node":0,"start":-1,"end":4`, `"action":"select","node":0,"start":0,"end":1000001`,
+		`"action":"select","node":0,"start":0,"end":1.5`, `"action":"insert","node":0`,
+		`"action":"insert","text":"x"`, `"action":"insert","node":0,"text":"` + strings.Repeat("x", 2001) + `"`,
+		`"action":"type","node":0`, `"action":"type","node":0,"text":null`,
+		`"action":"type","node":0,"text":"` + strings.Repeat("x", 2001) + `"`,
+		`"action":"done","evidence":" "`,
+		`"action":"done","evidence":"` + strings.Repeat("x", 501) + `"`,
+	} {
+		if _, complaint := perform(fields); complaint == "" {
+			t.Errorf("accepted %.60s", fields)
+		}
+	}
+	if len(sent) != before {
+		t.Error("an invalid action was sent")
+	}
+
+	c, _ := chat(t, p)
+	c.write(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	for _, item := range c.read().Result["tools"].([]any) {
+		tool := item.(map[string]any)
+		if tool["name"] != "phone_act" {
+			continue
+		}
+		properties := tool["inputSchema"].(map[string]any)["properties"].(map[string]any)
+		for _, shape := range general.shapes {
+			if !strings.Contains(tool["description"].(string), shape.action) {
+				t.Errorf("%s is not described", shape.action)
+			}
+			for _, name := range shape.fields {
+				if properties[name] == nil {
+					t.Errorf("%s is not in the schema", name)
+				}
+			}
+		}
+		for name, limits := range map[string][3]any{
+			"text": {"minLength", "maxLength", 2000.0}, "start": {"minimum", "maximum", 1000000.0}, "end": {"minimum", "maximum", 1000000.0}, "x": {"minimum", "maximum", 1000.0}, "y2": {"minimum", "maximum", 1000.0},
+		} {
+			field := properties[name].(map[string]any)
+			if field[limits[0].(string)] != 0.0 || field[limits[1].(string)] != limits[2] {
+				t.Errorf("%s: %v", name, field)
+			}
 		}
 	}
 }

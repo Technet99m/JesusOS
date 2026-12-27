@@ -7,13 +7,13 @@ Open **Agents** on the unlocked English userdebug phone. Sign in once with a tes
 For tasks in apps, long-press **Agents**, open **Settings** → **Phone access** and review the warning. Turn it on and enable **Phone Use** in Android Accessibility settings. These permissions are independent of sign-in.
 
 - Ask “Which apps can you use?” to list available apps without opening one or reading a screen. All supported apps are available by default. Exclude individual apps under **Phone access** → **Manage app access**.
-- Ask “Open Clock” or [try adding a test contact](../ContactVerificationTests/README.md). Leave the local T3 conversation in front. The model chooses one app for this run without another prompt. Other local threads can also request access while the chat is visible. The requesting conversation can retain app text and window images.
+- Ask “Open Clock” or [try adding a test contact](../ContactVerificationTests/README.md). Leave the local T3 conversation in front. The model can switch between allowed apps, including Files, Browser and ordinary Settings pages, without another prompt. Other local threads can also request access while the chat is visible. The requesting conversation can retain app text and window images.
 - Tap **Stop** to end a run. After a task finishes or stops in the selected app, **Back to chat** brings the open conversation forward. It cannot switch threads. If Android closed the client or the gateway changed, reopen the conversation from history.
 - For isolated development tests only, launch `org.jesusos.phoneagent/.MainActivity` explicitly. Its **Start** button runs a separate session with the same on-device sign-in. No desktop relay is required.
 
-The controller discovers up to 200 launcher apps. It excludes protected packages such as credential providers, installers and the launcher. The lab variant keeps its short fixture list. Android permission dialogs, unexpected windows and private fields stop automation. The floating accessibility button can stay on. Its area is masked. Move it if it covers a control you need. Handle any Android permission prompts yourself and check for partial changes before asking again. Sending, account operations, purchases and deletion are unsupported. Label checks are best effort, not a security boundary. Never use personal data or accounts in target apps.
+The controller discovers up to 200 launcher apps. It excludes protected packages such as credential providers, installers and the launcher. The lab variant keeps its short fixture list. Android permission dialogs, unexpected windows and private fields stop automation. The floating accessibility button can stay on. Its area is masked. Move it if it covers a control you need. Handle any Android permission prompts yourself and check for partial changes before asking again. A model can compose, edit, attach, submit and send. The instructions distinguish a draft from a request to send, but the controller cannot infer intent from a tap. These actions can have real consequences. Keep the test phone isolated. Never use personal data or accounts in target apps.
 
-## Dark theme
+## Restricted lock-screen and lab tasks
 
 The exact request “Turn on dark theme” grants access to a single setting on the English development image. The model can launch top-level Settings, scroll a visible list, open the Display row and tap the Dark theme switch once if it is off. It receives a limited vocabulary of headings, controls and switch state. Summaries, window titles and images stay on the phone. The phone verifies the visible switch and the applied configuration before reporting success. A matching state needs no tap.
 
@@ -21,14 +21,16 @@ The built-in, same-signer assistant can call `content://org.jesusos.phoneagent.t
 
 The launcher runs `/product/bin/jos/phone-mcp --android --task-stdin` for that turn and exposes only the three phone tools. The launcher supplies the task UUID independently of model arguments. Every observation and action is checked against that grant. A later task or a manual session returns `stale`. The private input pipe starts with the 36-byte grant, followed by MCP messages.
 
-## Session
+## Local chat sessions
 
-- The user authorizes a single task. The progress bar shows each action. Tap **Stop**, touch the app or press a hardware key to take over. The assistant can also revoke access. Stopping does not undo completed actions.
-- Each decision has a fresh ID and a 60-second deadline. The run ends after five minutes, 24 decisions in ordinary apps (16 in the restricted fixtures and Settings) or two actions without a visible change. Loss of window focus while deciding, unexpected display configuration changes, a locked phone and unexpected windows end the run.
-- Android checks the active window, visible tree and available actions again before dispatch. It refuses sensitive fields and requires a successful window capture even for semantic input. The capture excludes other windows, masks system bars and the keyboard, and strips metadata. Gestures require identical pixels and must avoid covered points. Only Phone Practice allows coordinate gestures. Ordinary apps support semantic text entry. Entered text must appear in the user's request.
-- The agent reports an exact visible result. Android checks it on a new observation. A note must match the value entered and any requested destination code. A Calculator result must match the result or formula field after input. Home ends the run after checking the launcher.
+- Tap **Stop**, touch the app or press a hardware key to take over. Turning off access or locking the phone also stops work. Stopping cannot undo completed actions.
+- The controller checks the active window and available controls again before each action. Every decision has a fresh ID and a 60-second deadline. A run lasts up to five minutes or 96 decisions. Loss of focus during a decision, unexpected display configuration changes and protected windows can end the run.
+- The agent can open another app, follow supported app handoffs, use Back, scroll, tap, long press and swipe. Home ends the run. Window captures omit other windows and mask system bars and keyboards. Visual gestures require unchanged pixels and a clear path. A result with `last=changed` means the previous action did not run. Review the new observation.
+- Editable fields support replacement, selection by UTF-16 offsets, insertion and the keyboard action where Android exposes it. A single edit can supply up to 2,000 UTF-16 units. Keep drafts unsent unless sending was requested. Only test delivery in an isolated inbox.
+- The model reports completion from the observed screen. Android does not verify the meaning of this summary. Use independent checks for persistent results, such as the [contact test](../ContactVerificationTests/README.md).
+- Ordinary Settings pages are identified by the system app. Unknown pages, Settings dialogs and credential or permission screens require the user. File pickers and crop controls depend on the installed apps and their permissions.
 
-The controller accepts one expected night-mode configuration change after dispatching the switch action.
+The separate manual controller and lock-screen path retain their narrower actions, limits and Android result checks. Only the dedicated theme path expects a night-mode configuration change.
 
 ## Guest transport
 

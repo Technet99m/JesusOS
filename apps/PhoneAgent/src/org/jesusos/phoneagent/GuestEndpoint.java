@@ -91,7 +91,7 @@ final class GuestEndpoint implements AutoCloseable {
 
     private static JSONObject read(InputStream input) throws IOException, JSONException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        while (bytes.size() <= 4096) {
+        while (bytes.size() <= 16 * 1024) {
             int next = input.read();
             if (next < 0) break;
             if (next == '\n') {
