@@ -7,6 +7,7 @@ import {
   withImageHost,
 } from "./ask-screen";
 import type { AskRequest } from "./ask-model";
+import { testCamera } from "./camera-driver";
 
 const sample: AskRequest = {
   id: "61130864-f51b-4d98-8c83-de70996d301a",
@@ -517,4 +518,31 @@ test("loss of the guest at disconnect preserves a lab failure and fails a succes
   await expect(
     withImageHost(interrupted, "test", async () => {}),
   ).rejects.toThrow("guest gone");
+});
+
+test("losing phone access after taking a lab photo prevents the automated send", async () => {
+  const g = guest({ integrated: true, mode: "ready" });
+  const phases: string[] = [];
+  const command = async (args: string[]) => {
+    const line = args.slice(1).join(" ");
+    if (line.startsWith("pm path"))
+      return "package:/product/app/Aperture/Aperture.apk";
+    if (line.startsWith("content query")) return "No result found.";
+    if (line.startsWith("dumpsys package")) {
+      return line.match(/android\.permission\.[A-Z_]+/)?.[0] + ": granted=true";
+    }
+    if (line.startsWith("am start") || line.startsWith("am force-stop"))
+      return "";
+    const phase = /-e phase (camera_\w+)/.exec(line)?.[1];
+    if (phase) {
+      phases.push(phase);
+      if (phases.length === 3) g.s.mode = "off";
+    }
+    return g.command(args);
+  };
+  await expect(
+    testCamera("test", command, g.record, async () => {}),
+  ).rejects.toThrow("Camera test requires phone access");
+  expect(phases).toEqual(["camera_open", "camera_close", "camera_open"]);
+  expect(g.calls.join()).toContain("--method disconnect");
 });
