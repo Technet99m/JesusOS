@@ -254,10 +254,9 @@ public final class VisualActivity extends Activity {
     }
 
     private void toggleScreenshots() {
-        if (shot != null
+        if ((shot != null && request == null)
                 || opening != null
                 || pending != null
-                || request != null
                 || !ScreenCapture.allowed(this)) return;
         ScreenCapture.clear();
         getPackageManager()
@@ -510,7 +509,7 @@ public final class VisualActivity extends Activity {
         visible(R.id.visual_result, result);
         if (result) showResult();
 
-        boolean setup = composing && shot == null && ScreenCapture.allowed(this);
+        boolean setup = (result || (composing && shot == null)) && ScreenCapture.allowed(this);
         visible(R.id.visual_enable, setup);
         visible(R.id.visual_opt_in, setup);
         if (setup)

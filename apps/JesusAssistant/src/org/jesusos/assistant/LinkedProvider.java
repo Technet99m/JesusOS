@@ -34,7 +34,9 @@ public final class LinkedProvider extends ContentProvider {
             throw new SecurityException("Only adb shell may call this provider");
         }
         String data = null;
-        if ("visual_status".equals(method) && LinkedOutbox.available(context)) {
+        if ("visual_stage".equals(method) && LinkedOutbox.available(context)) {
+            data = ScreenCapture.stage;
+        } else if ("visual_status".equals(method) && LinkedOutbox.available(context)) {
             data = VisualOutbox.idle() ? "idle" : "busy";
         } else if ("visual_claim".equals(method)) {
             data = VisualOutbox.claim(context);

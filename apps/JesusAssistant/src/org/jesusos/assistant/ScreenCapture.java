@@ -15,7 +15,8 @@ import android.os.UserManager;
  */
 final class ScreenCapture {
     static final String JELLY = "org.lineageos.jelly";
-    static final String SOURCE_LABEL = "Browser (Jelly)";
+    // Fixed diagnostic stages only. No component, activity arguments, pixels or URLs.
+    static volatile String stage = "idle";
 
     private static final long LIFETIME_MS = 10_000;
     private static final Handler HANDLER = new Handler(Looper.getMainLooper());

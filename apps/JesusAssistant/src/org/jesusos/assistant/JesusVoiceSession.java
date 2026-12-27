@@ -46,14 +46,17 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         super.onShow(args, flags);
         drop();
         ScreenCapture.clear();
+        ScreenCapture.stage = "gesture";
         if ((flags & SHOW_SOURCE_ASSIST_GESTURE) == 0) {
             hide();
         } else if ((flags & CONTEXT) == CONTEXT
                 && onlyJelly(args)
                 && ScreenCapture.allowed(getContext())) {
+            ScreenCapture.stage = "callbacks";
             waiting = true;
             handler.postDelayed(timeout, TIMEOUT_MS);
         } else {
+            ScreenCapture.stage = (flags & CONTEXT) != CONTEXT ? "context" : "foreground";
             openPanel();
         }
     }
@@ -82,9 +85,11 @@ final class JesusVoiceSession extends VoiceInteractionSession {
                 || !isJelly(structure.getActivityComponent())
                 || intent == null
                 || !isJelly(intent.getComponent())) {
+            ScreenCapture.stage = "activity";
             openPanel();
             return;
         }
+        ScreenCapture.stage = "screenshot";
         confirmed = true;
         openCapture();
     }
@@ -93,10 +98,14 @@ final class JesusVoiceSession extends VoiceInteractionSession {
     public void onHandleScreenshot(Bitmap bitmap) {
         if (!waiting || bitmap == null) {
             if (bitmap != null) bitmap.recycle();
-            if (waiting) openPanel();
+            if (waiting) {
+                ScreenCapture.stage = "unavailable";
+                openPanel();
+            }
             return;
         }
         if (screenshot != null) screenshot.recycle();
+        ScreenCapture.stage = "identity";
         screenshot = bitmap;
         openCapture();
     }
@@ -110,6 +119,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
             openPanel();
             return;
         }
+        ScreenCapture.stage = "ready";
         drop();
         open(
                 new Intent(getContext(), VisualActivity.class)
