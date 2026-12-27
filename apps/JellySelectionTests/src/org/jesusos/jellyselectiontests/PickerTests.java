@@ -15,7 +15,10 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
@@ -28,8 +31,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -37,12 +38,12 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 
 /**
- * Picks one synthetic image for the assistant's image screen with the system photo picker, reviews
- * it without its source, then cancels and removes it. Nothing is ever approved.
+ * Picks one synthetic image for the assistant's question screen with the system photo picker, asks
+ * a question, reviews it without its source, then cancels and removes it. Nothing is ever approved.
  *
- * <p>The host opens the assistant first, on a fresh emulator with no photos. The image is the only
- * file this creates, and it is deleted on exit. The screen is read only through its accessibility
- * tree and never as pixels.
+ * <p>The host opens the assistant first, on a fresh emulator with no photos and no earlier request
+ * in the assistant's memory. The image is the only file this creates, and it is deleted on exit.
+ * The screen is read only through its accessibility tree and never as pixels.
  */
 public final class PickerTests extends Instrumentation {
     private static final String SELF = "org.jesusos.jellyselectiontests";
@@ -55,24 +56,32 @@ public final class PickerTests extends Instrumentation {
     private static final Set<String> BUTTONS =
             Set.of(
                     "visual_open",
-                    "visual_pick",
-                    "visual_source",
-                    "visual_review",
-                    "visual_cancel",
-                    "visual_remove");
+                    "ask_pick",
+                    "ask_source",
+                    "ask_review",
+                    "ask_cancel",
+                    "ask_remove");
 
-    // Keep these the same as JesusAssistant's res/values/visual.xml.
-    private static final String PREVIEW_TITLE = "Ask about an image";
+    // Keep these the same as JesusAssistant's res/values/strings.xml and ask.xml.
+    private static final String OPEN = "Ask about an image";
+    private static final String PREVIEW_TITLE = "Ask Claude about an image";
     private static final String REVIEW_TITLE = "Send this to render-farm?";
-    // The assistant uses these only for an image it recognized as the lab's.
-    private static final String LAB_IMAGE = "Color test image to send, enlarged";
-    private static final String LAB_CAPTION =
-            "This is the whole image that would be sent: 150 \u00d7 60 pixels, shown enlarged."
-                    + " The rest of the original is left out.";
+    private static final String PICK = "Pick photo";
+    private static final String IMAGE = "Image to send";
     private static final String SOURCE = "Include source: System photo picker";
-    private static final String INSTRUCTION = "Name the colors from left to right.";
-    private static final String DESTINATION = "T3 Code / render-farm / JesusOS Lab";
+    private static final String SOURCE_OMITTED = "Not included";
+    private static final String DESTINATION = "render-farm \u00b7 Claude model only";
     private static final String REMOVED = "Image and source removed.";
+
+    // Smaller than the assistant's limit, so it must keep this exact size.
+    private static final int WIDTH = 640, HEIGHT = 480;
+    private static final String CAPTION =
+            "This is the whole image that would be sent: "
+                    + WIDTH
+                    + " \u00d7 "
+                    + HEIGHT
+                    + " pixels. Check it for private details.";
+    private static final String QUESTION = "What is drawn next to the house, and where is it?";
 
     private String phase;
     private String stage = "setup";
@@ -128,51 +137,67 @@ public final class PickerTests extends Instrumentation {
 
     private void picker() throws Exception {
         createImage();
-        tap("visual_open", "Image lab");
+        tap("visual_open", OPEN);
         await(6_000, () -> emptyShows(""));
-        tap("visual_pick", "Pick photo");
+        tap("ask_pick", PICK);
         pickOnlyPhoto();
 
-        await(15_000, () -> previewShows(true));
-        checkRequest();
-        tap("visual_source", SOURCE);
-        await(6_000, () -> previewShows(false));
+        await(15_000, () -> previewShows(true, ""));
+        checkImage();
+        ask();
+        await(6_000, () -> previewShows(true, QUESTION));
+        tap("ask_source", SOURCE);
+        await(6_000, () -> previewShows(false, QUESTION));
 
-        tap("visual_review", "Review");
+        tap("ask_review", "Review before sending");
         await(6_000, this::reviewShows);
         settle();
-        checkRequest();
-        reveal("visual_destination");
+        checkImage();
+        reveal("ask_asked_text");
+        reveal("ask_destination");
+        reveal("ask_source_text");
+        reveal("ask_disclosure_model");
+        reveal("ask_disclosure_history");
         require(reviewShows());
-        tap("visual_cancel", "Cancel");
-        await(6_000, () -> previewShows(false));
+        tap("ask_cancel", "Cancel");
+        // Canceling keeps the question and still leaves the source out.
+        await(6_000, () -> previewShows(false, QUESTION));
 
-        tap("visual_remove", "Remove image");
+        tap("ask_remove", "Remove image");
         await(6_000, () -> emptyShows(REMOVED));
         back();
-        // A queued request would show its status when the image screen opens again.
-        tap("visual_open", "Image lab");
+        // A queued request would show its status when the question screen opens again.
+        tap("visual_open", OPEN);
         await(6_000, () -> emptyShows(""));
         settle();
         require(emptyShows(""));
         back();
     }
 
-    /** Saves five shuffled colors on white, in the exact layout the assistant recognizes. */
+    /** Saves a simple drawing of a house and a sun, unlike the color test images. */
     private void createImage() throws Exception {
-        List<Integer> colors =
-                Arrays.asList(Color.RED, Color.BLUE, Color.GREEN, Color.YELLOW, Color.MAGENTA);
-        Collections.shuffle(colors);
-        int[] pixels = new int[420 * 240];
-        Arrays.fill(pixels, Color.WHITE);
-        for (int y = 60; y < 180; y++) {
-            for (int x = 60; x < 360; x++) pixels[y * 420 + x] = colors.get((x - 60) / 60);
-        }
-        Bitmap bitmap = Bitmap.createBitmap(pixels, 420, 240, Bitmap.Config.ARGB_8888);
+        Bitmap bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        canvas.drawColor(Color.rgb(214, 232, 240));
+        paint.setColor(Color.rgb(122, 158, 110));
+        canvas.drawRect(0, 380, WIDTH, HEIGHT, paint);
+        paint.setColor(Color.rgb(196, 164, 132));
+        canvas.drawRect(120, 230, 340, 400, paint);
+        paint.setColor(Color.rgb(112, 72, 60));
+        Path roof = new Path();
+        roof.moveTo(95, 230);
+        roof.lineTo(230, 120);
+        roof.lineTo(365, 230);
+        roof.close();
+        canvas.drawPath(roof, paint);
+        canvas.drawRect(205, 310, 255, 400, paint);
+        paint.setColor(Color.rgb(238, 178, 72));
+        canvas.drawCircle(510, 110, 50, paint);
 
         ContentValues values = new ContentValues();
         values.put(
-                MediaStore.MediaColumns.DISPLAY_NAME, "jesusos-lab-" + UUID.randomUUID() + ".png");
+                MediaStore.MediaColumns.DISPLAY_NAME, "jesusos-ask-" + UUID.randomUUID() + ".png");
         values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
         values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/");
         values.put(MediaStore.MediaColumns.IS_PENDING, 1);
@@ -227,77 +252,115 @@ public final class PickerTests extends Instrumentation {
         return window != null && window.isFocused() ? cell : null;
     }
 
-    /** Leaves the image screen, which must return to the assistant. */
+    /** Leaves the question screen, which must return to the assistant. */
     private void back() {
         settle();
         guard();
-        require(APP.equals(activePackage()) && node("visual_title") != null);
+        require(APP.equals(activePackage()) && node("ask_title") != null);
         require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK));
         await(
                 6_000,
                 () ->
-                        node("visual_title") == null
-                                && tappable("visual_open", "Image lab") != null
+                        node("ask_title") == null
+                                && tappable("visual_open", OPEN) != null
                                 && APP.equals(activePackage()));
     }
 
-    /** Matches the image screen with no image, source, review or request. */
+    /** Matches the question screen with no image, question, source, review or request. */
     private boolean emptyShows(String notice) {
         return APP.equals(activePackage())
-                && has("visual_title", PREVIEW_TITLE)
-                && has("visual_notice", notice)
-                && has("visual_pick", "Pick photo")
-                && node("visual_empty") != null
-                && node("visual_image") == null
-                && node("visual_source") == null
-                && node("visual_review") == null
-                && node("visual_confirm") == null
-                && node("visual_status") == null;
+                && has("ask_title", PREVIEW_TITLE)
+                && has("ask_notice", notice)
+                && has("ask_pick", PICK)
+                && node("ask_empty") != null
+                && node("ask_image") == null
+                && node("ask_caption") == null
+                && node("ask_remove") == null
+                && node("ask_question") == null
+                && node("ask_source") == null
+                && node("ask_destination") == null
+                && node("ask_review") == null
+                && node("ask_asked_text") == null
+                && node("ask_source_text") == null
+                && node("ask_confirm") == null
+                && node("ask_status") == null;
     }
 
-    private boolean previewShows(boolean withSource) {
-        return requestShows(PREVIEW_TITLE, withSource)
-                && node("visual_review") != null
-                && node("visual_confirm") == null
-                && node("visual_cancel") == null
-                && node("visual_destination") == null;
-    }
-
-    /** Matches a review that leaves the source out. */
-    private boolean reviewShows() {
-        return requestShows(REVIEW_TITLE, false)
-                && node("visual_review") == null
-                && node("visual_confirm") != null
-                && node("visual_cancel") != null
-                && has("visual_destination", DESTINATION);
-    }
-
-    /** Matches an unsent lab image from the picker, with no notice. */
-    private boolean requestShows(String title, boolean withSource) {
-        if (!APP.equals(activePackage()) || !has("visual_title", title)) return false;
-        AccessibilityNodeInfo source = node("visual_source");
-        return source != null
+    /** Matches the unsent image with this question. An empty field shows only its hint. */
+    private boolean previewShows(boolean withSource, String question) {
+        AccessibilityNodeInfo source = node("ask_source");
+        AccessibilityNodeInfo field = node("ask_question");
+        return imageShows(PREVIEW_TITLE)
+                && source != null
                 && SOURCE.equals(text(source))
                 && source.isCheckable()
                 && source.isChecked() == withSource
-                && has("visual_caption", LAB_CAPTION)
-                && has("visual_instruction", INSTRUCTION)
-                && node("visual_image") != null
-                && node("visual_notice") == null
-                && node("visual_status") == null;
+                && field != null
+                && question.equals(field.isShowingHintText() ? "" : text(field))
+                && node("ask_review") != null
+                && node("ask_asked_text") == null
+                && node("ask_source_text") == null
+                && node("ask_confirm") == null
+                && node("ask_cancel") == null;
     }
 
-    private void checkRequest() {
-        reveal("visual_image");
-        AccessibilityNodeInfo shown = node("visual_image");
+    /** Matches a review of the question that leaves the source out. */
+    private boolean reviewShows() {
+        return imageShows(REVIEW_TITLE)
+                && has("ask_asked_text", QUESTION)
+                && has("ask_source_text", SOURCE_OMITTED)
+                && node("ask_previous_question") == null
+                && node("ask_previous_answer") == null
+                && node("ask_disclosure_model") != null
+                && node("ask_disclosure_history") != null
+                && node("ask_question") == null
+                && node("ask_source") == null
+                && node("ask_review") == null
+                && node("ask_confirm") != null
+                && has("ask_cancel", "Cancel");
+    }
+
+    /** Matches the unsent image and its destination, with no notice, in the preview or review. */
+    private boolean imageShows(String title) {
+        return APP.equals(activePackage())
+                && has("ask_title", title)
+                && has("ask_caption", CAPTION)
+                && has("ask_destination", DESTINATION)
+                && node("ask_image") != null
+                && node("ask_empty") == null
+                && node("ask_notice") == null
+                && node("ask_status") == null;
+    }
+
+    private void checkImage() {
+        reveal("ask_image");
+        AccessibilityNodeInfo shown = node("ask_image");
         require(shown != null && shown.isVisibleToUser());
         require("android.widget.ImageView".contentEquals(string(shown.getClassName())));
-        require(LAB_IMAGE.contentEquals(string(shown.getContentDescription())));
+        require(IMAGE.contentEquals(string(shown.getContentDescription())));
         Rect bounds = new Rect();
         shown.getBoundsInScreen(bounds);
         require(!bounds.isEmpty());
-        reveal("visual_source");
-        reveal("visual_instruction");
+    }
+
+    /** Enters the question without opening the keyboard. */
+    private void ask() {
+        await(6_000, () -> editable() != null);
+        settle();
+        AccessibilityNodeInfo field = editable();
+        guard();
+        require(field != null && APP.equals(activePackage()));
+        Bundle value = new Bundle();
+        value.putCharSequence(
+                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, QUESTION);
+        require(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value));
+    }
+
+    private AccessibilityNodeInfo editable() {
+        AccessibilityNodeInfo field = node("ask_question");
+        if (!onScreen(field) || !field.isEnabled() || !field.isEditable()) return null;
+        AccessibilityWindowInfo window = field.getWindow();
+        return window != null && window.isFocused() ? field : null;
     }
 
     private void setUp() throws Exception {

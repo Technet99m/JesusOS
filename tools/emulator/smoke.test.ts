@@ -47,6 +47,8 @@ async function invoke(mode: string, ...options: string[]) {
     );
   }
   const invalid = [
+    "invalid-ask-screen",
+    "invalid-agent-mode",
     "invalid-debug",
     "invalid-interrupt",
     "invalid-jelly-selection",
@@ -404,4 +406,27 @@ test("live model calls need an explicit pinned project and a dedicated run", asy
     "--checksums",
     "DIR",
   );
+});
+
+test("screen questions require a dedicated checksummed phone and isolated model path", async () => {
+  await invoke(
+    "invalid-ask-screen",
+    "--ask-screen",
+    "--provision",
+    "--boots",
+    "1",
+  );
+  await invoke(
+    "invalid-ask-screen",
+    "--ask-screen",
+    "--provision",
+    "--boots",
+    "1",
+    "--checksums",
+    "FILE",
+    "--live-t3",
+    "lab",
+  );
+  await invoke("invalid-ask-screen", "STOCK", "--ask-screen");
+  await invoke("invalid-agent-mode", "--agent-mode");
 });

@@ -46,6 +46,9 @@ function config() {
       "selection-menu": { type: "string" },
       "jelly-selection": { type: "string" },
       "live-t3": { type: "string" },
+      "local-agent": { type: "string" },
+      "agent-mode": { type: "boolean", default: false },
+      "ask-screen": { type: "boolean", default: false },
       "photo-picker": { type: "boolean", default: false },
       "visual-t3": { type: "boolean", default: false },
       "manual-t3": { type: "boolean", default: false },
@@ -141,9 +144,48 @@ function config() {
     throw Error(
       "Use --photo-picker with --jelly-selection DIR and no live T3 connection",
     );
-  const manual = v["manual-t3"];
+  const localAgent = v["local-agent"];
+  if (
+    localAgent !== undefined &&
+    (!localAgent ||
+      !dedicatedBoot ||
+      selected.length ||
+      v.wireguard ||
+      v["debug-settings"] ||
+      v["ask-screen"] ||
+      v["agent-mode"] ||
+      liveT3 ||
+      picker ||
+      v["manual-t3"] ||
+      v["visual-t3"] ||
+      !existsSync(join(localAgent, "enter")))
+  )
+    throw Error(
+      "Use --local-agent DIR on one dedicated checksummed Lineage boot",
+    );
+  const ask = v["ask-screen"];
+  const fast = v["agent-mode"];
+  if (fast && (!ask || !jellySelection))
+    throw Error("Use --agent-mode with --ask-screen and --jelly-selection DIR");
+  if (
+    ask &&
+    (!dedicatedBoot ||
+      v.wireguard !== undefined ||
+      v["debug-settings"] !== undefined ||
+      v["manual-t3"] ||
+      v["visual-t3"] ||
+      liveT3 !== undefined ||
+      picker ||
+      (!jellySelection &&
+        (selected.length ||
+          !/^:[0-9]+(?:[.][0-9]+)?$/.test(process.env.DISPLAY ?? ""))))
+  )
+    throw Error(
+      "Use --ask-screen on a clean provisioned checksummed phone with --jelly-selection DIR or a local display",
+    );
+  const manual = v["manual-t3"] || (ask && !jellySelection);
   const visual = v["visual-t3"];
-  if ((manual || visual) && !liveT3)
+  if ((v["manual-t3"] || visual) && !liveT3)
     throw Error("These options require --live-t3");
   if (
     manual &&
@@ -277,6 +319,9 @@ function config() {
     liveT3,
     picker,
     manual,
+    ask,
+    localAgent,
+    fast,
     visual,
     debugSettings,
     wireguard: v.wireguard && realpathSync(v.wireguard),
@@ -371,10 +416,12 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     try {
       const [code, out, err] = await Promise.all([
         child.exited,
-        tail(child.stdout, png ? 16 * 1024 * 1024 : undefined),
+        tail(child.stdout, c.ask || png ? 16 * 1024 * 1024 : undefined),
         tail(child.stderr),
       ]);
       if (code !== 0 || out.truncated) {
+        if (c.ask || c.localAgent)
+          throw new AdbFailure("Image session bridge command failed");
         if (
           (c.jellySelection || c.manual) &&
           args[0] === "shell" &&
@@ -496,7 +543,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       "logcat -d -b crash -v brief -m 1 -e 'FATAL EXCEPTION|Fatal signal|Abort message:'",
     );
     if (/FATAL EXCEPTION|Fatal signal|Abort message:/i.test(crashes)) {
-      log(join(home, "crash.log"), crashes);
+      if (!c.ask && !c.localAgent) log(join(home, "crash.log"), crashes);
       throw Error("Fatal error in crash buffer");
     }
     record("crash buffer checked");
@@ -573,7 +620,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       focused = focus.match(/\bu\d+\s+([\w.]+)\//)?.[1] ?? "";
       if (focused === pkg && settling) {
         record(name, { pkg });
-        if (!c.liveT3 && !c.picker) await screenshot(name);
+        if (!c.ask && !c.liveT3 && !c.picker) await screenshot(name);
         return true;
       }
       settling = focused === pkg;
@@ -675,15 +722,15 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         record("browser fixture", { requested: browserSeen });
         if (!browserSeen && c.image.kind === "lineage")
           throw Error("Browser did not request the local fixture");
-        if (c.picker && c.jellySelection) {
-          const { testVisualT3 } = await import("./visual-t3");
-          await testVisualT3(
+        if (c.ask || c.picker) {
+          const { askScreen } = await import("./ask-screen");
+          await askScreen(
             c.jellySelection,
-            undefined,
             bootId,
             command,
             record,
-            [],
+            c.picker,
+            c.fast,
           );
         } else if (visual && c.liveT3) {
           const { testVisualT3 } = await import("./visual-t3");
@@ -766,9 +813,20 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       await shell("settings put global device_provisioned 1");
       await shell("settings put secure user_setup_complete 1");
       record("test provisioning");
+      if (c.jellySelection && (c.ask || c.picker)) {
+        const { setupAgent } = await import("./ask-screen");
+        await setupAgent(c.jellySelection, id, command, record, c.fast);
+      }
       // PackageManager schedules the per-user write with a ten-second delay.
       // Give it time to persist before freezing RAM or restarting Android.
       persistAfter = performance.now() + 12000;
+    }
+    if (c.localAgent) {
+      const { testLocalAgent } = await import("./local-agent");
+      await testLocalAgent(c.localAgent, id, command, record);
+      await crashCheck();
+      record("passed");
+      return;
     }
     await homeScreen("home");
     const awaitPersistence = async () => {
@@ -848,7 +906,11 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       await Bun.sleep(8000);
       await crashCheck();
     }
-    if (c.jellySelection && !c.liveT3 && !c.picker) {
+    if (c.jellySelection && (c.ask || c.picker)) {
+      const { checkAfterReboot } = await import("./ask-screen");
+      await checkAfterReboot(rebooted, command, record, c.fast);
+    }
+    if (c.jellySelection && !c.ask && !c.liveT3 && !c.picker) {
       const { testJellySelection } = await import("./jelly-selection");
       await testJellySelection(
         c.jellySelection,
@@ -954,6 +1016,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     record("passed");
   } catch (error) {
     record("failed", { error: String(error) });
+    if (c.ask || c.picker || c.localAgent) throw error;
     try {
       const logs = await command(
         [

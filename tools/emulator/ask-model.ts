@@ -173,8 +173,9 @@ type Stage =
 export async function answer(
   r: AskRequest,
   beforeSend?: () => Promise<void>,
+  signal?: AbortSignal,
 ): Promise<string> {
-  return infer(system, blocks(r), beforeSend);
+  return infer(system, blocks(r), beforeSend, signal);
 }
 
 // The instruction is fixed by the host application. All phone data belongs in
@@ -183,6 +184,7 @@ export async function infer(
   instruction: string,
   content: unknown[],
   beforeSend?: () => Promise<void>,
+  signal?: AbortSignal,
 ): Promise<string> {
   requireSafe(
     valid(instruction, 16000) &&
@@ -204,6 +206,7 @@ export async function infer(
     expired = false;
   try {
     checkCancelled();
+    signal?.throwIfAborted();
     const bin = Bun.which("claude", { PATH: process.env.PATH ?? "" });
     requireSafe(bin && process.env.HOME);
     const exe = realpathSync(bin);
@@ -239,6 +242,7 @@ export async function infer(
         auth.subscriptionType === "max",
     );
     checkCancelled();
+    signal?.throwIfAborted();
     stage = "connection check";
     const child = track(
       Bun.spawn(
@@ -256,6 +260,10 @@ export async function infer(
         { cwd, env, stdin: "pipe", stdout: "pipe", stderr: "ignore" },
       ),
     );
+    const abort = () => {
+      if (child.exitCode === null) child.kill("SIGKILL");
+    };
+    signal?.addEventListener("abort", abort, { once: true });
     const timer = setTimeout(() => {
       expired = true;
       child.kill("SIGKILL");
@@ -269,6 +277,7 @@ export async function infer(
       const send = async (content: unknown[]) => {
         checkCancelled();
         requireSafe(child.exitCode === null && !child.signalCode);
+        signal?.throwIfAborted();
         child.stdin.write(
           JSON.stringify({
             type: "user",
@@ -346,14 +355,17 @@ export async function infer(
       }
       requireSafe((await child.exited) === 0 && result && !pending.trim());
       checkCancelled();
+      signal?.throwIfAborted();
       return result;
     } finally {
+      signal?.removeEventListener("abort", abort);
       clearTimeout(timer);
       if (child.exitCode === null) child.kill("SIGKILL");
       await child.exited;
     }
   } catch {
     if (expired) stage = "timeout";
+    if (signal?.aborted) stage = "cancelled";
     try {
       checkCancelled();
     } catch {

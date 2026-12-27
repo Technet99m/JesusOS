@@ -4,7 +4,8 @@
     android:versionCode="1"
     android:versionName="1.0">
     <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="35" />
-    <!-- Never add queries, permissions or exported components. The tests only use UiAutomation. -->
+    <!-- Never add queries or permissions. The tests only use UiAutomation. ParcelActivity is the only
+         component. It is exported so the host can show it, and only draws synthetic content. -->
     <instrumentation
         android:name=".JellySelectionTests"
         android:targetPackage="org.jesusos.jellyselectiontests" />
@@ -14,8 +15,22 @@
     <instrumentation
         android:name=".PickerTests"
         android:targetPackage="org.jesusos.jellyselectiontests" />
+    <instrumentation
+        android:name=".AskTests"
+        android:targetPackage="org.jesusos.jellyselectiontests" />
     <application
         android:allowBackup="false"
-        android:label="Jelly selection tests"
-        android:testOnly="true" />
+        android:label="Parcel Inbox"
+        android:testOnly="true">
+        <activity
+            android:name=".ParcelActivity"
+            android:exported="true"
+            android:label="Sample parcel"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

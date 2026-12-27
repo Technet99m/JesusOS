@@ -47,10 +47,12 @@ info=$("$tools/aapt2" dump badging "$apk")
 grep -Fxq "testOnly='-1'" <<<"$info"
 manifest=$("$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml)
 if grep -q '^uses-permission' <<<"$info" ||
-    grep -Eq 'E: (uses-permission[^ ]*|permission|queries|activity|activity-alias|service|receiver|provider) ' <<<"$manifest"; then
-    echo "Expected no permissions, queries or app components" >&2
+    grep -Eq 'E: (uses-permission[^ ]*|permission|queries|activity-alias|service|receiver|provider) ' <<<"$manifest"; then
+    echo "Unexpected permission, query or component" >&2
     exit 1
 fi
 grep -Eq ':targetPackage\([^)]+\)="org\.jesusos\.jellyselectiontests"' <<<"$manifest"
+[[ $(grep -c 'E: activity ' <<<"$manifest") == 1 ]]
+grep -Fq '=".ParcelActivity"' <<<"$manifest"
 mv -T -- "$apk" "$out/JellySelectionTests.apk"
 echo "Jelly selection APK and JVM checks passed"
