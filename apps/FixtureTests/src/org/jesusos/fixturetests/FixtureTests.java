@@ -175,7 +175,10 @@ public final class FixtureTests extends Instrumentation {
         String notice = text("diagnostic_notice");
         require(notice.startsWith("Local simulation only."));
         String label = text("diagnostic_approve");
-        require(label.equals("Approve and send to simulation"));
+        // Accessibility returns the displayed label, including Material's all-caps style.
+        require(
+                label.equals("Approve and send to simulation")
+                        || label.equals("APPROVE AND SEND TO SIMULATION"));
         String review = awaitFocusedWindow(REVIEW_WINDOW);
         require(shell("pidof " + RECIPIENT).isEmpty());
         try {

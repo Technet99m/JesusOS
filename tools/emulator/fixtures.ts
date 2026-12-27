@@ -70,7 +70,9 @@ export async function testFixtures(
         (stage ?? "unknown stage") +
         (line
           ? " (AssistTest line " + line + ", driver " + (runner ?? "?") + ")"
-          : ""),
+          : runner
+            ? " (driver " + runner + ")"
+            : ""),
     );
   }
   record("fixture tests", { passed: cases.split(",") });

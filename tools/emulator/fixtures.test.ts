@@ -30,6 +30,19 @@ test("requires complete fixture results and omits private output on failure", as
     await expect(invoke()).rejects.toThrow(
       /^Fixture instrumentation failed at approval$/,
     );
+    result = [
+      "INSTRUMENTATION_RESULT: failed=shade",
+      "INSTRUMENTATION_RESULT: runner_line=178",
+      "INSTRUMENTATION_RESULT: message=secret",
+      "INSTRUMENTATION_CODE: 0",
+    ].join("\n");
+    await expect(invoke()).rejects.toThrow(
+      /^Fixture instrumentation failed at shade \(driver 178\)$/,
+    );
+    result = result.replace("178", "178-secret");
+    await expect(invoke()).rejects.toThrow(
+      /^Fixture instrumentation failed at shade$/,
+    );
     expect(events).toHaveLength(0);
     result = [
       "INSTRUMENTATION_RESULT: result=PASS",
