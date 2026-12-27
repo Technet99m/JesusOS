@@ -76,6 +76,8 @@ public final class AgentService extends AccessibilityService {
     private GuestEndpoint endpoint;
     private View bar;
     private String returnFrom;
+    // Kept between runs, because a picker can be left open by an earlier one.
+    private final AppTasks tasks = new AppTasks();
     private final BroadcastReceiver screenOff =
             new BroadcastReceiver() {
                 @Override
@@ -333,6 +335,9 @@ public final class AgentService extends AccessibilityService {
         private boolean inputConfirmed;
         private int steps, failures;
         private Observation bound;
+        // The last app opened with launch, and the task that was in front before.
+        private String launched;
+        private int launchedFrom = AppTasks.NONE;
         private boolean displayChanged;
         private TextView progress;
         private Button stop;
@@ -538,8 +543,11 @@ public final class AgentService extends AccessibilityService {
             if (!live()) return;
             // Only a dispatched action may hand off to a different allowed app. A decision
             // remains bound to its original window until it has been consumed.
-            String expected = target;
-            boolean transition = interactive && bound == null && !last.equals("launch");
+            // A launch must show that app, or a picker seen earlier in that app's own task.
+            boolean launching = interactive && bound == null && last.equals("launch");
+            String expected = launching ? launched : target;
+            boolean transition = interactive && bound == null && !launching;
+            int from = launchedFrom;
             reader.execute(
                     () -> {
                         try {
@@ -548,7 +556,9 @@ public final class AgentService extends AccessibilityService {
                                             AgentService.this,
                                             expected,
                                             interactive ? apps.keySet() : null,
-                                            transition);
+                                            transition,
+                                            launching ? tasks : null,
+                                            from);
                             main.post(
                                     () -> {
                                         if (!live()) return;
@@ -565,6 +575,12 @@ public final class AgentService extends AccessibilityService {
                                                                         + " Stopped.");
                                                     else {
                                                         target = screen.packageName;
+                                                        if (launching
+                                                                && target.equals(expected)
+                                                                && screen.taskId != launchedFrom)
+                                                            tasks.opened(expected, screen.taskId);
+                                                        else if (transition)
+                                                            tasks.handedOff(target, screen.taskId);
                                                         if (live()) callback.accept(screen, png);
                                                     }
                                                 });
@@ -621,7 +637,7 @@ public final class AgentService extends AccessibilityService {
                                                         ? apps
                                                         : Map.of(target, apps.get(target))))
                                 .put("step", ++steps)
-                                .put("last", last)
+                                .put("last", resumed(screen) ? "resumed" : last)
                                 .put("unchanged", failures > 0)
                                 .put("screen", screen == null ? JSONObject.NULL : screen.screen)
                                 .put("png", theme ? "" : png);
@@ -629,6 +645,14 @@ public final class AgentService extends AccessibilityService {
             } catch (JSONException e) {
                 end("invalid", "Could not prepare the observation.");
             }
+        }
+
+        /** Whether the launched app came back with another app's picker in front. */
+        private boolean resumed(Observation screen) {
+            return interactive
+                    && screen != null
+                    && last.equals("launch")
+                    && !screen.packageName.equals(launched);
         }
 
         private void reply(JSONObject decision) {
@@ -712,6 +736,8 @@ public final class AgentService extends AccessibilityService {
                 return;
             }
             progress.setText("Opening " + apps.get(app));
+            launched = app;
+            launchedFrom = bound == null ? AppTasks.NONE : bound.taskId;
             bound = null;
             previousRevision = null;
             previousImage = null;

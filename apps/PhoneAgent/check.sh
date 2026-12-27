@@ -42,6 +42,8 @@ javac --release 11 -Xlint:all -Werror -d "$work" "$src/Fields.java" "$here/tests
 java -cp "$work" org.jesusos.phoneagent.InputTest
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/GestureFrame.java" "$here/tests/GestureFrameTest.java"
 java -cp "$work" org.jesusos.phoneagent.GestureFrameTest
+javac --release 11 -Xlint:all -Werror -d "$work" "$src/AppTasks.java" "$here/tests/AppTasksTest.java"
+java -cp "$work" org.jesusos.phoneagent.AppTasksTest
 mkdir "$work/settings"
 mapfile -d '' settings < <(find "$here/tests/settings" -name '*.java' -print0)
 javac --release 11 -Xlint:all -Werror -d "$work/settings" "${settings[@]}" "$src/SettingsScope.java"

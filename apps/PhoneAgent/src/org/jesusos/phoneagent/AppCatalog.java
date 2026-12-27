@@ -111,6 +111,18 @@ final class AppCatalog {
         return null;
     }
 
+    /** Whether the app offers other apps a screen to pick a file or an item from. */
+    static boolean picker(Context context, String name) {
+        PackageManager pm = context.getPackageManager();
+        for (String action : new String[] {Intent.ACTION_GET_CONTENT, Intent.ACTION_PICK}) {
+            Intent pick = new Intent(action).setType("*/*").setPackage(name);
+            for (ResolveInfo found : pm.queryIntentActivities(pick, 0)) {
+                if (found.activityInfo != null && found.activityInfo.exported) return true;
+            }
+        }
+        return false;
+    }
+
     private static Intent launcher() {
         return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
     }

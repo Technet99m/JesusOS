@@ -78,6 +78,10 @@ final class Observation {
     };
 
     final int windowId;
+
+    /** The Android task of the window, or {@link AppTasks#NONE}. */
+    final int taskId;
+
     private GestureFrame frame;
 
     boolean matchesGesture(Observation other, JSONObject action) {
@@ -135,15 +139,21 @@ final class Observation {
     /**
      * Reads the window in front.
      *
+     * @param launched after a launch in chat, the known tasks. Allows a picker in place of the
+     *     expected app if it was seen in that app's task before. Otherwise null.
+     * @param launchedFrom the task in front before that launch, or {@link AppTasks#NONE}
      * @throws IllegalStateException if it isn't safe to use. The message has no text from the app.
      */
     static Observation read(
             AccessibilityService service,
             String expectedPackage,
             Set<String> chatApps,
-            boolean transition) {
+            boolean transition,
+            AppTasks launched,
+            int launchedFrom) {
         try {
-            return new Observation(service, expectedPackage, chatApps, transition);
+            return new Observation(
+                    service, expectedPackage, chatApps, transition, launched, launchedFrom);
         } catch (JSONException | NoSuchAlgorithmException | RuntimeException e) {
             if (e instanceof Blocked || e.getClass() == IllegalStateException.class)
                 throw (IllegalStateException) e;
@@ -155,7 +165,9 @@ final class Observation {
             AccessibilityService service,
             String expectedPackage,
             Set<String> chatApps,
-            boolean transition)
+            boolean transition,
+            AppTasks launched,
+            int launchedFrom)
             throws JSONException, NoSuchAlgorithmException {
         require(
                 expectedPackage != null
@@ -193,8 +205,24 @@ final class Observation {
                 && "com.android.settings".equals(focused)) {
             throw new Blocked("storage", "Check the default account in Contacts, then retry.");
         }
-        if (!transition || chatApps == null)
-            require(expectedPackage.equals(focused), "Another app is open");
+        taskId = AppTasks.id(target.toString(), target.getId());
+        if ((!transition || chatApps == null) && !expectedPackage.equals(focused)) {
+            // Only allowed apps are named as a handoff. The checks below still apply to a picker.
+            require(
+                    chatApps != null && launched != null && chatApps.contains(focused),
+                    "Another app is open");
+            AppTasks.Front front =
+                    launched.front(
+                            expectedPackage,
+                            focused,
+                            AppCatalog.picker(service, focused),
+                            taskId,
+                            launchedFrom);
+            require(front != AppTasks.Front.WINDOW, "The app did not open");
+            if (front == AppTasks.Front.HANDOFF)
+                throw new Blocked(
+                        "handoff", "Another app's screen is in front. Close it, then retry.");
+        }
         if (chatApps != null
                 && (!chatApps.contains(focused) || AppCatalog.chatLaunch(service, focused) == null))
             throw new Blocked(
@@ -213,12 +241,13 @@ final class Observation {
         Rect full =
                 service.getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
         // Leaves room for a letterboxed cutout. Dialogs, popups and split screen are smaller.
+        boolean fullSize =
+                bounds.width() >= full.width() * 0.9 && bounds.height() >= full.height() * 0.9;
         require(
                 !bounds.isEmpty()
                         && full.contains(bounds)
                         && ((chatApps != null && !ThemeScope.PACKAGE.equals(packageName))
-                                || (bounds.width() >= full.width() * 0.9
-                                        && bounds.height() >= full.height() * 0.9)),
+                                || fullSize),
                 "A dialog or partial window is open");
 
         boolean keyboard = false;
@@ -235,12 +264,16 @@ final class Observation {
         add(packageName, text(target.getTitle()), bounds.flattenToString());
         add(windowId + " " + rotation + " " + full.flattenToString() + " " + keyboard);
         visit(root, -1, 0, new Rect(bounds));
-        // A Files dialog may hide its entire tree. Never infer whether it grants
-        // directory access from a screenshot alone.
-        require(
-                (chatApps != null && !"com.android.documentsui".equals(packageName))
-                        || !nodes.isEmpty(),
-                "The app window has no readable content");
+        // Files dialogs can filter obscured touches. Android then hides their whole tree from
+        // services that aren't accessibility tools. Renaming, deleting and granting access to a
+        // folder look the same here. Never infer which one it is from a screenshot alone. A full
+        // window without controls may have another cause, such as still loading.
+        if (chatApps != null && "com.android.documentsui".equals(packageName) && nodes.isEmpty()) {
+            require(!fullSize, "Files shows no readable controls. Check it on the phone.");
+            throw new Blocked(
+                    "dialog", "Check Files on the phone. Finish or cancel any dialog, then retry.");
+        }
+        require(chatApps != null || !nodes.isEmpty(), "The app window has no readable content");
 
         screen =
                 new JSONObject()
@@ -491,7 +524,8 @@ final class Observation {
     // expensive traversal and refresh. A queued Stop wins over a pending input.
     BooleanSupplier prepare(String action, int node, String text, int start, int end) {
         try {
-            Observation now = new Observation(service, packageName, chatApps, false);
+            Observation now =
+                    new Observation(service, packageName, chatApps, false, null, AppTasks.NONE);
             if (!now.revision.equals(revision)
                     || node < 0
                     || node >= now.nodes.size()
@@ -677,7 +711,13 @@ final class Observation {
                                 png = encode(screenshot);
                                 // The image must match the nodes the model gets.
                                 if (png != null
-                                        && !read(service, packageName, chatApps, false)
+                                        && !read(
+                                                        service,
+                                                        packageName,
+                                                        chatApps,
+                                                        false,
+                                                        null,
+                                                        AppTasks.NONE)
                                                 .revision
                                                 .equals(revision)) {
                                     png = null;

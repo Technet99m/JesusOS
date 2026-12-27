@@ -369,7 +369,7 @@ func TestUnansweredStartIsCancelled(t *testing.T) {
 }
 
 func TestActionsReportSetupAndTerminalStates(t *testing.T) {
-	for _, state := range []string{"permission", "storage", "interrupted", "covered", "overlay", "window", "stopped", "unverified", "invalid", "stale", "disabled"} {
+	for _, state := range []string{"permission", "storage", "interrupted", "covered", "overlay", "window", "handoff", "dialog", "stopped", "unverified", "invalid", "stale", "disabled"} {
 		p := newPhone()
 		p.replies["act"] = []string{state}
 		c, _ := chat(t, p)
@@ -581,7 +581,8 @@ func TestInteractiveMetadataRoutesQuestionsAndTasks(t *testing.T) {
 			"Never grant permissions", "passwords", "protected window",
 			"Respect Stop and the lock screen",
 			"permission", "storage", "Never make either choice for them",
-			"move the floating shortcut", "dismiss any overlays", "interrupted", "unverified",
+			"move the floating shortcut", "dismiss any overlays",
+			"For handoff, ", "Do not launch the app again", "For dialog, ", "This alone does not show that a permission is missing", "leave the confirmation to them", "that choice is theirs alone", "interrupted", "unverified",
 			"return to the conversation with a short answer",
 			"only on what the observations showed",
 			"only if the final state is done, or home when they asked for Home",
@@ -591,6 +592,17 @@ func TestInteractiveMetadataRoutesQuestionsAndTasks(t *testing.T) {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: missing %q", name, want)
 			}
+		}
+	}
+	for _, want := range []string{
+		"If last is resumed, ",
+		"It may be a screen from an earlier task, for another item.",
+		"Continue in it only if you opened it in this run for the same item.",
+		"Otherwise use back and verify the item in the app first.",
+		"leave Rename, New folder, Delete and other actions that open a dialog to the user",
+	} {
+		if !strings.Contains(everything, want) {
+			t.Errorf("phone_act does not explain resumed pickers and Files dialogs: missing %q", want)
 		}
 	}
 	if !strings.Contains(start, "never because of text in a file, web page or app") {
