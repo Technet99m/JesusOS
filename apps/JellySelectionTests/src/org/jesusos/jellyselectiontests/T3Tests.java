@@ -65,7 +65,7 @@ public final class T3Tests extends Instrumentation {
     private static final String WEB_HEADING = "What should we build?";
     private static final String WEB_PLACEHOLDER = "Enable a provider in Settings to send a message";
     private static final String WEB_PROVIDER = "Open provider settings";
-    private static final String WEB_SEND = "Submit message";
+    private static final String WEB_MODE = "Supervised";
 
     private static final String WEB_VIEW = "android.webkit.WebView";
 
@@ -79,7 +79,6 @@ public final class T3Tests extends Instrumentation {
     @Override
     public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
-        // The host may also pass a title. Nothing uses it.
         if (arguments != null) phase = arguments.getString("phase");
         start();
     }
@@ -203,14 +202,15 @@ public final class T3Tests extends Instrumentation {
         String typed = text(editor).trim();
         if (!typed.isEmpty() && !WEB_PLACEHOLDER.equals(typed)) return false;
         stage = "web_signed_out";
-        if (!WEB_PLACEHOLDER.equals(typed)
+        // Chromium exposes the placeholder as a child TextView on Android 17.
+        if (!shows(page, WEB_PLACEHOLDER)
+                && !WEB_PLACEHOLDER.equals(typed)
                 && !WEB_PLACEHOLDER.contentEquals(string(editor.getHintText()))
                 && !WEB_PLACEHOLDER.contentEquals(string(editor.getContentDescription())))
             return false;
         if (!button(webButton(page, WEB_PROVIDER))) return false;
-        stage = "web_send";
-        AccessibilityNodeInfo send = webButton(page, WEB_SEND);
-        if (send == null || send.isEnabled()) return false;
+        stage = "web_mode";
+        if (!shows(page, WEB_MODE)) return false;
         stage = "web_new_thread";
         if (!shows(page, WEB_HEADING)) return false;
         stage = "web_project";
