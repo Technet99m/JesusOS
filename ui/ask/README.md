@@ -5,6 +5,7 @@ Apply these patches to the synced phone projects with or without the JesusOS the
 | Patch                          | Project                  | Base                                       |
 | ------------------------------ | ------------------------ | ------------------------------------------ |
 | `frameworks_base.patch`        | `frameworks/base`        | `a13cf5bff16adc794aabde96c1855f2851fcbd4f` |
+| `assistant_keyboard.patch`     | `frameworks/base`        | `a13cf5bff16adc794aabde96c1855f2851fcbd4f` |
 | `packages_apps_Aperture.patch` | `packages/apps/Aperture` | `767ab91bf6cb1f77928752f24994a6deede6467e` |
 | `packages_apps_Contacts.patch` | `packages/apps/Contacts` | `117939bb307da6953448ee26d08f65a2526862c9` |
 | `packages_apps_Settings.patch` | `packages/apps/Settings` | `3e01adbaf64049d4a67ee492739eed8257da0565` |
@@ -14,10 +15,48 @@ for p in frameworks/base packages/apps/Aperture packages/apps/Contacts packages/
   git -C PLATFORM/$p apply --check "$PWD/ui/ask/${p//\//_}.patch" &&
   git -C PLATFORM/$p apply "$PWD/ui/ask/${p//\//_}.patch"
 done
+git -C PLATFORM/frameworks/base apply --check "$PWD/ui/ask/assistant_keyboard.patch" &&
+git -C PLATFORM/frameworks/base apply "$PWD/ui/ask/assistant_keyboard.patch"
 ```
 
 Add `--reverse` to take them out. All four modules are already in the product image, so no `.mk` or
 `Android.bp` changes are needed.
+
+## Keyboard focus
+
+After Meta+Space, Android may still have the previous editor focused while it collects
+screen context. For the unlocked owner on the default display, with the built-in assistant
+selected and overlay access allowed, the patch gives that keyboard's first typing event up
+to 500 ms to reach the prompt. InputDispatcher keeps the original pending event. It checks
+focus again at most every 10 ms. Waiting on a key can delay touch and other input too.
+
+Only an overlay titled `Agents reply` from the installed assistant UID qualifies. Keep this
+title in sync with `LiveReply`. If focus is slow, early characters can be lost. The policy
+then rejects Enter for the rest of the 5.5 s guard to avoid submitting a partial question.
+If the prompt never takes focus, typing during this interval is discarded. The guard ends
+on normal handoff or expiry. Always check the prompt and text before sending.
+
+This covers typing from the shortcut keyboard. It does not cover IME commits, another
+keyboard, a long Power press, focus changes after dispatch policy returns or an assistant
+that takes longer than the guard. Ctrl+Space and Alt+Tab keep their normal behavior.
+
+Run the timing tests from the manifest checkout with a JDK and a private temporary directory.
+
+```bash
+patch="$PWD/ui/ask/assistant_keyboard.patch"
+tmp=$(mktemp -d)
+(cd "$tmp" && git apply --include='*/AssistantKeyHandoff.java' "$patch")
+javac --release 11 -Xlint:all -Werror -d "$tmp" \
+  "$tmp/services/core/java/com/android/server/input/AssistantKeyHandoff.java" \
+  ui/ask/tests/AssistantKeyHandoffTest.java
+java -cp "$tmp" com.android.server.input.AssistantKeyHandoffTest
+```
+
+On a disposable guest, seed an unsent Draft Box message. Use Meta+Space and type
+unique synthetic text immediately, then repeat after the prompt appears. Do this
+with both a cold and a warm assistant. Never tap the prompt to force focus or press
+Enter. Check the prompt contains the text exactly once, the saved message is unchanged,
+and no thread opened or received a message. Stop on the first mismatch.
 
 ## Settings
 
