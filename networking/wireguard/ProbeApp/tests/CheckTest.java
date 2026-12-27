@@ -46,6 +46,7 @@ public final class CheckTest {
         void expect(boolean pass, int rounds, int timeouts, int noRoutes) {
             check(passed == pass);
             check(round == rounds);
+            check(check.rounds == rounds);
             check(pauses == rounds - 1);
             check(check.timeoutsA == timeouts);
             check(check.noRoutesA == noRoutes);
@@ -54,6 +55,11 @@ public final class CheckTest {
         void expectB(int timeouts, int noRoutes) {
             check(check.timeoutsB == timeouts);
             check(check.noRoutesB == noRoutes);
+        }
+
+        void expectOtherDown(int a, int b) {
+            check(check.otherDownA == a);
+            check(check.otherDownB == b);
         }
     }
 
@@ -76,6 +82,49 @@ public final class CheckTest {
                 count(Reply.TIMEOUT, a, rounds, oddA),
                 count(Reply.NO_ROUTE, a, rounds, oddA));
         run.expectB(count(Reply.TIMEOUT, b, rounds, oddB), count(Reply.NO_ROUTE, b, rounds, oddB));
+        run.expectOtherDown(
+                count(Reply.OTHER_DOWN, a, rounds, oddA), count(Reply.OTHER_DOWN, b, rounds, oddB));
+    }
+
+    /** All four requests must succeed in the first round. Later successes cannot hide a failure. */
+    private static void normal() throws InterruptedException {
+        Run passing = new Run(Scenario.NORMAL, (round, target) -> Reply.OK);
+        expectCounts(passing, true, 1, Reply.OK, Reply.OK, null, null);
+
+        // One address fails once and would succeed on a retry, as in OTHER_DOWN and then OK.
+        for (Target odd : Target.values()) {
+            for (Reply reply : Reply.values()) {
+                if (reply == Reply.OK) continue;
+                Run run =
+                        new Run(
+                                Scenario.NORMAL,
+                                (round, target) -> round == 1 && target == odd ? reply : Reply.OK);
+                expectCounts(
+                        run,
+                        false,
+                        1,
+                        Reply.OK,
+                        Reply.OK,
+                        odd.peerA() ? reply : null,
+                        odd.peerA() ? null : reply);
+                check(run.check.replies.get(odd) == reply);
+            }
+        }
+
+        // Whole peers fail in the first round and would succeed on a retry.
+        for (Reply a : Reply.values()) {
+            for (Reply b : Reply.values()) {
+                if (a == Reply.OK && b == Reply.OK) continue;
+                Run run =
+                        new Run(
+                                Scenario.NORMAL,
+                                (round, target) -> {
+                                    if (round > 1) return Reply.OK;
+                                    return target.peerA() ? a : b;
+                                });
+                expectCounts(run, false, 1, a, b, null, null);
+            }
+        }
     }
 
     /** Both families of each peer must reply exactly as specified in all three rounds. */
@@ -137,6 +186,7 @@ public final class CheckTest {
         int noRoutes = first == Reply.NO_ROUTE ? 4 : 2;
         run.expect(false, 3, peerA ? timeouts : 0, peerA ? noRoutes : 0);
         run.expectB(peerA ? 0 : timeouts, peerA ? 0 : noRoutes);
+        run.expectOtherDown(0, 0);
     }
 
     /** The app's own constructor must still wait between rounds. */
@@ -146,13 +196,13 @@ public final class CheckTest {
         check(
                 new Check()
                         .run(
-                                target ->
-                                        requests.incrementAndGet() <= Target.values().length
-                                                ? Reply.TIMEOUT
-                                                : Reply.OK,
-                                Scenario.NORMAL));
-        check(requests.get() == 2 * Target.values().length);
-        check(System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(450));
+                                target -> {
+                                    requests.incrementAndGet();
+                                    return target.peerA() ? Reply.TIMEOUT : Reply.OK;
+                                },
+                                Scenario.SILENT_A));
+        check(requests.get() == Check.ROUNDS * Target.values().length);
+        check(System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(900));
     }
 
     public static void main(String[] args) throws Exception {
@@ -187,24 +237,7 @@ public final class CheckTest {
 
         check(Reply.OTHER_DOWN.status.equals("OTHER_DOWN"));
 
-        // Normal still allows early rounds to fail while handshakes complete.
-        new Run(Scenario.NORMAL, (round, target) -> Reply.OK).expect(true, 1, 0, 0);
-        new Run(Scenario.NORMAL, (round, target) -> round < 3 ? Reply.TIMEOUT : Reply.OK)
-                .expect(true, 3, 4, 0);
-        new Run(Scenario.NORMAL, (round, target) -> target == Target.B6 ? Reply.TIMEOUT : Reply.OK)
-                .expect(false, 3, 0, 0);
-
-        // B's failures are counted across the retries of a normal run, by kind.
-        Run retried =
-                new Run(
-                        Scenario.NORMAL,
-                        (round, target) -> {
-                            if (target.peerA() || round == 3) return Reply.OK;
-                            return round == 1 ? Reply.TIMEOUT : Reply.NO_ROUTE;
-                        });
-        retried.expect(true, 3, 0, 0);
-        retried.expectB(2, 2);
-
+        normal();
         outage(Scenario.DOWN_A, Reply.NO_ROUTE, Reply.OK);
         outage(Scenario.SILENT_A, Reply.TIMEOUT, Reply.OK);
         outage(Scenario.DOWN_B, Reply.OK, Reply.NO_ROUTE);
@@ -224,6 +257,7 @@ public final class CheckTest {
                         });
         partial.expect(false, 3, 4, 0);
         partial.expectB(0, 0);
+        partial.expectOtherDown(2, 0);
         realDelay();
 
         // An unexpected exception is an error in any scenario, never an outage.
@@ -236,6 +270,7 @@ public final class CheckTest {
                                 return target.peerA() ? Reply.TIMEOUT : Reply.OK;
                             });
             run.expect(false, 1, 1, 0);
+            run.expectOtherDown(0, 0);
             check(run.check.replies.get(Target.A4) == Reply.ERROR);
         }
         System.out.println("WireGuard probe tests passed");

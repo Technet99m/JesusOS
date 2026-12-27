@@ -299,16 +299,7 @@ export async function testWireGuard(
         const p = current[id],
           old = previous?.[id];
         if (!p.last_handshake_unix) throw Error("Missing peer handshake");
-        for (const field of [
-          "requests_v4",
-          "requests_v6",
-          "dns_v4",
-          "dns_v6",
-        ]) {
-          const delta = p[field] - (old?.[field] ?? 0);
-          if (offline === id ? delta !== 0 : !(delta > 0))
-            throw Error("Wrong peer traffic in " + name);
-        }
+        checkPeerTraffic(old, p, offline === id ? 0 : offline ? 3 : 1);
         if (
           old &&
           id === restarted &&
@@ -498,7 +489,7 @@ export function probeResult(
   const lines = output.split(/\r?\n/);
   const values: Record<string, string> = {};
   for (const [_, key, value] of output.matchAll(
-    /^INSTRUMENTATION_RESULT: (a4|a6|b4|b6|dns_a4|dns_a6|dns_b4|dns_b6|dns_a_timeout|dns_a_no_route|dns_b_timeout|dns_b_no_route|uid|result|a_timeout|a_no_route|b_timeout|b_no_route)=([^\r\n]*)\r?$/gm,
+    /^INSTRUMENTATION_RESULT: (uid|result|rounds|[ab]_other_down|(?:dns_)?[ab](?:[46]|_timeout|_no_route))=([^\r\n]*)\r?$/gm,
   )) {
     if (
       key in values ||
@@ -512,12 +503,9 @@ export function probeResult(
     const expected = down ? "DOWN" : "OK";
     const silent = down && !removed;
     const unreachable = down && removed;
-    const timeouts = values[id + "_timeout"];
     return (
-      // During initial handshakes a normal run can retry two HTTP rounds.
-      (offline
-        ? timeouts === (silent ? "6" : "0")
-        : /^[0-4]$/.test(timeouts)) &&
+      values[id + "_other_down"] === "0" &&
+      values[id + "_timeout"] === (silent ? "6" : "0") &&
       values[id + "_no_route"] === (unreachable ? "6" : "0") &&
       values["dns_" + id + "_timeout"] === (silent ? "2" : "0") &&
       values["dns_" + id + "_no_route"] === (unreachable ? "2" : "0") &&
@@ -535,6 +523,7 @@ export function probeResult(
       .some((line) => /^INSTRUMENTATION_(FAILED|ABORTED|CODE)/.test(line)) ||
     values.uid !== uid ||
     values.result !== "PASS" ||
+    values.rounds !== (offline ? "3" : "1") ||
     (removed && !offline) ||
     (offline === "both" && !removed) ||
     !validPeer("a") ||
@@ -562,6 +551,27 @@ function checkProbeUsers({ user, ownerUid, otherUid }: ProbeUsers) {
 
 const peerFields = ["requests_v4", "requests_v6", "dns_v4", "dns_v6"] as const;
 type Traffic = Record<(typeof peerFields)[number], number>;
+
+// One request per family per HTTP round and a single DNS round. Surplus
+// deliveries can indicate a retry even when the last reply was successful.
+export function checkPeerTraffic(
+  previous: Traffic | undefined,
+  current: Traffic,
+  rounds: 0 | 1 | 3,
+) {
+  for (const field of peerFields) {
+    const before = previous === undefined ? 0 : previous[field];
+    const expected = field.startsWith("dns") ? Math.min(1, rounds) : rounds;
+    if (
+      !Number.isSafeInteger(before) ||
+      before < 0 ||
+      !Number.isSafeInteger(current[field]) ||
+      current[field] - before !== expected
+    )
+      throw Error("Unexpected peer traffic for " + field);
+  }
+}
+
 type PeerSnapshot = Record<
   "a" | "b",
   Traffic & { state: string; last_handshake_unix: number }

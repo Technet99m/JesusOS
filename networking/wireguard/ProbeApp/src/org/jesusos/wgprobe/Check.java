@@ -112,12 +112,17 @@ final class Check {
     /** Replies from the last round that ran. */
     final EnumMap<Target, Reply> replies = new EnumMap<>(Target.class);
 
+    /** Rounds attempted, including one that failed or was interrupted. */
+    int rounds;
+
     /** Failed connections to each peer over all rounds that ran, at most two per round. */
     int timeoutsA;
 
     int noRoutesA;
     int timeoutsB;
     int noRoutesB;
+    int otherDownA;
+    int otherDownB;
 
     Check() {
         this(() -> Thread.sleep(500));
@@ -139,20 +144,14 @@ final class Check {
                 if (round > 1) {
                     delay.pause();
                 }
+                rounds = round;
                 request(pool, requests);
-                if (replies.containsValue(Reply.ERROR)) {
-                    return false;
-                }
-                // Normal passes on its first matching round, since handshakes may still complete.
-                // An outage must match exactly, for both peers and families, in every round.
-                boolean matched = matches(scenario);
-                if (scenario == Scenario.NORMAL) {
-                    if (matched) return true;
-                } else if (!matched) {
-                    return false;
-                }
+                // The first mismatch is final. A retry could hide a brief interruption.
+                if (!matches(scenario)) return false;
+                // Normal needs one round. An outage or denial must also hold in every later round.
+                if (scenario == Scenario.NORMAL) return true;
             }
-            return scenario != Scenario.NORMAL;
+            return true;
         } finally {
             pool.shutdownNow();
         }
@@ -180,6 +179,9 @@ final class Check {
             } else if (replies.get(target) == Reply.NO_ROUTE) {
                 if (peerA) noRoutesA++;
                 else noRoutesB++;
+            } else if (replies.get(target) == Reply.OTHER_DOWN) {
+                if (peerA) otherDownA++;
+                else otherDownB++;
             }
         }
     }

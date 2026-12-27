@@ -18,7 +18,7 @@ apps/Assistant/build.sh "$out" networking/wireguard/ProbeApp
 networking/wireguard/ProbeApp/check.sh "$out/ProbeApp.apk"
 ```
 
-`check.sh` verifies the signature and alignment, `testOnly=true`, the single Internet permission and `.Probe` targeting `org.jesusos.wgprobe`. It then runs `tests/CheckTest.java` and `tests/DnsTest.java` on the host JVM with scripted replies and no sockets. The tests cover each unexpected reply from either address family in each round of the four outage scenarios and `denied-all`. They require all four requests of a round to be in flight together. The APK allows cleartext HTTP for the local fixture. The client bypasses proxies, disables caching and redirects, and never logs response data or exceptions.
+`check.sh` verifies the signature and alignment, `testOnly=true`, the single Internet permission and `.Probe` targeting `org.jesusos.wgprobe`. It then runs `tests/CheckTest.java` and `tests/DnsTest.java` on the host JVM with scripted replies and no sockets. The tests check that `normal` fails on any first-round failure, even if a retry would succeed. They also cover each unexpected reply from either address family in each round of the four outage scenarios and `denied-all`. They require all four requests of a round to be in flight together. The APK allows cleartext HTTP for the local fixture. The client bypasses proxies, disables caching and redirects, and never logs response data or exceptions.
 
 ## Emulator contract
 
@@ -38,11 +38,11 @@ With both grants revoked, keep both peers up. Run the check once for the owner w
 am instrument --user "$user_id" -w -r -e scenario denied-all org.jesusos.wgprobe/.Probe
 ```
 
-The default scenario is `normal`. It requires four successes in one round. Up to three rounds allow time for WireGuard handshakes. In each of the three outage rounds, both requests to the active peer must succeed. Both connections to the affected peer must time out in a silent outage and fail with "no route to host" after removal. Any other connection failure fails the outage check. The first round that breaks an outage rule ends the run with `result=FAIL`. Each round has a 7.5-second deadline, with 4.5 seconds to connect and 2 seconds per read. Rounds are 500 ms apart. Allow 35 seconds per invocation on the host.
+The default scenario is `normal`. It runs one round, requires all four requests to succeed and never retries, so a brief interruption fails the run. Any WireGuard handshake must complete within that round's deadlines. The outage scenarios and `denied-all` run three rounds. In each of the three outage rounds, both requests to the active peer must succeed. Both connections to the affected peer must time out in a silent outage and fail with "no route to host" after removal. Any other connection failure fails the outage check. The first round that does not match its scenario ends the run with `result=FAIL`. Each round has a 7.5-second deadline, with 4.5 seconds to connect and 2 seconds per read. Rounds are 500 ms apart. Allow 35 seconds per invocation on the host.
 
-Require `INSTRUMENTATION_CODE: -1` and these six keys in `INSTRUMENTATION_RESULT: key=value` lines, in any order: `a4`, `a6`, `b4`, `b6`, `uid` and `result`. Check `result=PASS`, the decimal `uid` against the installed app UID, and the four statuses from the last round run against the table. `OK` requires HTTP 200 and the exact body. `DOWN` means a connection timeout or unreachable route before HTTP. An unclassified connection failure reports `OTHER_DOWN` on the affected address and fails any outage scenario. A redirect, bad body, read timeout or incomplete round yields `ERROR` and fails the run. Unknown scenarios and non-application UIDs fail before requests. Treat `result=FAIL` (code 0), timeout or missing output as failure even if the shell exits successfully.
+Require `INSTRUMENTATION_CODE: -1` and these six keys in `INSTRUMENTATION_RESULT: key=value` lines, in any order: `a4`, `a6`, `b4`, `b6`, `uid` and `result`. Check `result=PASS`, the decimal `uid` against the installed app UID, and the four statuses from the last round run against the table. `OK` requires HTTP 200 and the exact body. `DOWN` means a connection timeout or unreachable route before HTTP. An unclassified connection failure reports `OTHER_DOWN` on the affected address and fails every scenario. A redirect, bad body, read timeout or incomplete round yields `ERROR` and fails the run. Unknown scenarios and non-application UIDs fail before requests. Treat `result=FAIL` (code 0), timeout or missing output as failure even if the shell exits successfully.
 
-Four more keys show how connections to each peer failed, counted over both address families and every round run, including retries. Every scenario reports all four. The host requires the expected counts even when the APK reports a pass.
+Four more keys show how connections to each peer failed, counted over both address families and every round attempted. Every scenario reports all four. The host requires the expected counts even when the APK reports a pass.
 
 | Key          | Counts                           | `silent-a` | `down-a` | `silent-b` | `down-b` | `denied-all` |
 | ------------ | -------------------------------- | ---------- | -------- | ---------- | -------- | ------------ |
@@ -51,7 +51,15 @@ Four more keys show how connections to each peer failed, counted over both addre
 | `b_timeout`  | Connection timeouts to B         | 0          | 0        | 6          | 0        | 0            |
 | `b_no_route` | Immediate route rejections for B | 0          | 0        | 0          | 6        | 6            |
 
-Android raises `NoRouteToHostException` only when the connect call itself fails with `EHOSTUNREACH` or `EADDRNOTAVAIL`, so the distinction needs no timing threshold. Other connection failures, such as a refusal or `ENETUNREACH`, report `OTHER_DOWN` and add to neither count. In `normal`, an early HTTP round may include `OTHER_DOWN` while handshakes complete. Only the final round reports individual statuses. The timeout counters can include earlier rounds.
+Android raises `NoRouteToHostException` only when the connect call itself fails with `EHOSTUNREACH` or `EADDRNOTAVAIL`, so the distinction needs no timing threshold. Other connection failures, such as a refusal or `ENETUNREACH`, report `OTHER_DOWN` and add to neither count. Only the last round attempted reports individual statuses. The counters also include earlier rounds.
+
+Three more integer keys are always reported:
+
+| Key            | Meaning                                                       | Passing value                                           |
+| -------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| `rounds`       | HTTP rounds attempted, or 0 if the run failed before requests | 1 for `normal`, 3 for every outage and for `denied-all` |
+| `a_other_down` | `OTHER_DOWN` HTTP outcomes for A over all attempted rounds    | 0                                                       |
+| `b_other_down` | `OTHER_DOWN` HTTP outcomes for B over all attempted rounds    | 0                                                       |
 
 ## DNS evidence
 

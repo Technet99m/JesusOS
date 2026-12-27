@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   checkDropWindow,
+  checkPeerTraffic,
   dropCounts,
   interfaceSession,
   probeResult,
@@ -63,10 +64,37 @@ test("measure new discards only at the selected loopback listener", () => {
   }
 });
 
+test("count every HTTP round and one DNS query per active family", () => {
+  const previous = { requests_v4: 4, requests_v6: 5, dns_v4: 2, dns_v6: 3 };
+  const first = { requests_v4: 1, requests_v6: 1, dns_v4: 1, dns_v6: 1 };
+  expect(() => checkPeerTraffic(undefined, first, 1)).not.toThrow();
+  expect(() => checkPeerTraffic(undefined, previous, 1)).toThrow();
+  for (const rounds of [0, 1, 3] as const) {
+    const current = {
+      requests_v4: 4 + rounds,
+      requests_v6: 5 + rounds,
+      dns_v4: rounds ? 3 : 2,
+      dns_v6: rounds ? 4 : 3,
+    };
+    expect(() => checkPeerTraffic(previous, current, rounds)).not.toThrow();
+    for (const [key, count] of Object.entries(current)) {
+      for (const value of [count - 1, count + 1]) {
+        const wrong = { ...current, [key]: value };
+        expect(() => checkPeerTraffic(previous, wrong, rounds)).toThrow();
+      }
+    }
+  }
+  for (const count of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const invalid = { ...first, requests_v4: count };
+    expect(() => checkPeerTraffic(invalid, invalid, 0)).toThrow();
+  }
+});
+
 const uid = "10156";
 function response(offline = false, removed = false) {
   const values = {
     uid,
+    rounds: offline ? 3 : 1,
     dns_a4: offline ? "DOWN" : "OK",
     dns_a6: offline ? "DOWN" : "OK",
     dns_b4: "OK",
@@ -79,10 +107,12 @@ function response(offline = false, removed = false) {
     dns_b_no_route: 0,
     b_timeout: 0,
     b_no_route: 0,
+    b_other_down: 0,
     dns_a_timeout: offline && !removed ? 2 : 0,
     dns_a_no_route: removed ? 2 : 0,
     a_timeout: offline && !removed ? 6 : 0,
     a_no_route: removed ? 6 : 0,
+    a_other_down: 0,
     result: "PASS",
   };
   return [
@@ -116,6 +146,7 @@ test("ask the app to enforce the exact outage on either peer", () => {
   const stopped = partial
     .replace(": a4=DOWN", ": a4=OTHER_DOWN")
     .replace(": a6=DOWN", ": a6=OTHER_DOWN")
+    .replace("a_other_down=0", "a_other_down=2")
     .replace(/^INSTRUMENTATION_RESULT: dns_[ab][46]=[^\r\n]*\r\n/gm, "")
     .replace("dns_a_timeout=2", "dns_a_timeout=0")
     .replace("result=PASS", "result=FAIL")
@@ -128,11 +159,48 @@ test("ask the app to enforce the exact outage on either peer", () => {
   expect(captured[0]).toMatchObject({
     result: "FAIL",
     a_timeout: "4",
+    a_other_down: "2",
     a4: "OTHER_DOWN",
     a6: "OTHER_DOWN",
     dns_a_timeout: "0",
   });
   expect(captured[0]).not.toHaveProperty("dns_a4");
+});
+
+test("initial and recovery probes reject any failure before a final OK", () => {
+  const normal = response();
+  for (const peer of ["a", "b"]) {
+    for (const suffix of ["timeout", "no_route", "other_down"]) {
+      const field = ": " + peer + "_" + suffix + "=";
+      const retried = normal.replace(field + "0", field + "2");
+      expect(() => probeResult(retried, uid, undefined, false)).toThrow();
+    }
+  }
+});
+
+test("require exact round and failure counts for every probe", () => {
+  for (const [output, offline, removed] of [
+    [response(), undefined, false],
+    [response(true), "a", false],
+    [response(true, true), "a", true],
+    [bothDenied(response(true, true)), "both", true],
+  ] as const) {
+    const read = (s: string) => probeResult(s, uid, offline, removed);
+    const fields = {
+      rounds: offline ? "3" : "1",
+      a_other_down: "0",
+      b_other_down: "0",
+    };
+    expect(read(output)).toMatchObject(fields);
+    for (const [key, value] of Object.entries(fields)) {
+      const line = "INSTRUMENTATION_RESULT: " + key + "=" + value + "\r\n";
+      expect(() => read(output.replace(line, ""))).toThrow();
+      expect(() => read(line + output)).toThrow();
+      const wrong = key === "rounds" && !offline ? "3" : "1";
+      const changed = output.replace(key + "=" + value, key + "=" + wrong);
+      expect(() => read(changed)).toThrow();
+    }
+  }
 });
 
 test("distinguish silent packet loss from an unreachable reservation", () => {
@@ -164,14 +232,6 @@ test("distinguish silent packet loss from an unreachable reservation", () => {
         probeResult(wrong, uid, args[0] ? "a" : undefined, args[1]),
       ).toThrow();
   }
-  expect(
-    probeResult(
-      response().replace(": a_timeout=0", ": a_timeout=2"),
-      uid,
-      undefined,
-      false,
-    ).a_timeout,
-  ).toBe("2");
   expect(() => probeResult(response(true, false), uid, "a", true)).toThrow();
   expect(() => probeResult(response(true, true), uid, "a", false)).toThrow();
 });
@@ -261,6 +321,7 @@ test("only accept complete Android Keystore and profile test evidence", () => {
 
 test("removing the default must block B immediately and leave A healthy", () => {
   const evidence = response()
+    .replace("rounds=1", "rounds=3")
     .replaceAll(/b([46])=OK/g, "b$1=DOWN")
     .replace("dns_b_no_route=0", "dns_b_no_route=2")
     .replace(": b_no_route=0", ": b_no_route=6");
@@ -282,6 +343,7 @@ test("removing the default must block B immediately and leave A healthy", () => 
 
 test("silent default peer times out on both families while split traffic continues", () => {
   const evidence = response()
+    .replace("rounds=1", "rounds=3")
     .replaceAll(/b([46])=OK/g, "b$1=DOWN")
     .replace("dns_b_timeout=0", "dns_b_timeout=2")
     .replace(": b_timeout=0", ": b_timeout=6");

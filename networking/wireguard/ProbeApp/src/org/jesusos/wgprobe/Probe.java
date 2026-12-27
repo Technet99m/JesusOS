@@ -70,10 +70,13 @@ public final class Probe extends Instrumentation {
         result.putInt("dns_a_no_route", dns.noRoutesA);
         result.putInt("dns_b_timeout", dns.timeoutsB);
         result.putInt("dns_b_no_route", dns.noRoutesB);
+        result.putInt("rounds", check.rounds);
         result.putInt("a_timeout", check.timeoutsA);
         result.putInt("a_no_route", check.noRoutesA);
         result.putInt("b_timeout", check.timeoutsB);
         result.putInt("b_no_route", check.noRoutesB);
+        result.putInt("a_other_down", check.otherDownA);
+        result.putInt("b_other_down", check.otherDownB);
         result.putString("result", passed ? "PASS" : "FAIL");
         finish(passed ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
     }
