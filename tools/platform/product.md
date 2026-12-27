@@ -47,7 +47,17 @@ Run [build-phone.sh](build-phone.sh) again from a fresh Bash process. Check that
 
 ## Stage for OnePlus 8 Pro
 
-Use a separate platform checkout synced with `instantnoodlep.xml` and a new private receipts directory. Prepare the [arm64 runtime](../local-agent/ARTIFACTS.md#arm64) in its own directory. From that platform root, repeat the staging commands above with these exports in place of the emulator runtime setting.
+Use a separate platform checkout synced with `instantnoodlep.xml` and a new private receipts directory. Prepare the required [arm64 runtime](../local-agent/ARTIFACTS.md#arm64) in its own directory.
+
+Handset images require a dedicated app signing identity. Keep it outside version control and preserve it for upgrades. In the platform tree, use a private `vendor/lineage-priv/keys/jesusos/` directory (mode 700) containing these regular files.
+
+- `Android.bp`, an exact copy of [handset-certificate.bp.example](handset-certificate.bp.example)
+- `jesusos_client.x509.pem`, the public X.509 certificate
+- `jesusos_client.pk8`, its matching Android signing key, readable only by the build user
+
+Staging checks the public key against the AOSP signing certificates under `build/make/target/product/security`. It binds both app modules and the two SELinux package labels to the same identity. It checks the private file's permissions without reading or copying its contents. Soong needs the key to sign the apps. After building, compare both installed APK signer digests from `apksigner verify --print-certs` with the intended certificate and verify the signer and both package labels in `product/etc/selinux/product_mac_permissions.xml`. App signing alone does not secure the rest of the image.
+
+From the handset platform root, repeat the staging commands above with these exports in place of the emulator runtime setting.
 
 ```bash
 export JESUSOS_ARCH=arm64
@@ -55,6 +65,8 @@ export JESUSOS_LOCAL=/path/to/private/arm64
 ```
 
 Keep both variables and any [private trust inputs](trust.md) unchanged between `apply` and `verify`. This selects `lineage_instantnoodlep-userdebug` for the app, Power shortcut, runtime and Phone Use controller. It omits the emulator camera overlay. The emulator build wrapper, platform patches and boot tests above are specific to the emulator. A successful stage leaves the device build, signing, SELinux checks and hardware validation outstanding.
+
+Run `verify` immediately before every handset build. Keep the signing files unchanged through the build and ensure `PRODUCT_CERTIFICATE_OVERRIDES` does not replace either app's signer. Run `apply` again after any certificate change. The policy build tracks the certificate digest in the staged `keys.conf` and can otherwise reuse a stale signer on an incremental build. Always check the resulting APKs and policy together.
 
 ## Update or revert
 

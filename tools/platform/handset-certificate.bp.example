@@ -1,0 +1,5 @@
+android_app_certificate {
+    name: "jesusos_client",
+    certificate: "jesusos_client",
+    visibility: ["//vendor/extra:__subpackages__"],
+}
