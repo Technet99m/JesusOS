@@ -20,9 +20,9 @@ import java.util.List;
 /**
  * Receives the one screenshot Android takes for an assistant gesture, before any assistant window
  * is on screen. It opens {@link AskActivity} if one eligible app activity was visible. Otherwise it
- * drops the screenshot and opens the conversation in {@link T3Activity}. Only the app's identity, capture
- * time, displays and secure markers are read from the assist data, never its text. All callbacks
- * arrive on the main thread.
+ * drops the screenshot and opens the conversation in {@link T3Activity}. Only the app's identity,
+ * capture time, displays and secure markers are read from the assist data, never its text. All
+ * callbacks arrive on the main thread.
  */
 final class JesusVoiceSession extends VoiceInteractionSession {
     // Android gives up on an app's assist data after two seconds.
@@ -202,8 +202,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
 
     private void openChat() {
         drop();
-        if (ScreenCapture.unlocked(getContext()))
-            open(new Intent(getContext(), T3Activity.class));
+        if (ScreenCapture.unlocked(getContext())) open(new Intent(getContext(), T3Activity.class));
         else hide();
     }
 

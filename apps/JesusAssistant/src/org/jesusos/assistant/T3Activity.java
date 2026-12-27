@@ -63,8 +63,7 @@ public final class T3Activity extends Activity {
     // older one must not end that session. Main thread only.
     private static T3Activity owner;
 
-    // The service can restart under an open page, with a new certificate. Only a new answer from the
-    // signed socket peer replaces the pin.
+    // A restart can change the certificate. Only the signed socket peer can replace the pin.
     private static final long WATCH_MS = 30_000;
     private static final long RECOVER_MS = 3_000;
     private static final int MAX_RELOADS = 3;
@@ -150,9 +149,7 @@ public final class T3Activity extends Activity {
                         : failed ? R.string.t3_error_title : R.string.t3_title);
         text(
                 R.id.t3_status,
-                signedOut
-                        ? R.string.t3_sign_in_body
-                        : failed ? failure : R.string.t3_loading);
+                signedOut ? R.string.t3_sign_in_body : failed ? failure : R.string.t3_loading);
         findViewById(R.id.t3_provider_sign_in).setVisibility(signedOut ? View.VISIBLE : View.GONE);
         findViewById(R.id.t3_later).setVisibility(signedOut ? View.VISIBLE : View.GONE);
         findViewById(R.id.t3_reconnect).setVisibility(failed ? View.VISIBLE : View.GONE);
@@ -308,7 +305,8 @@ public final class T3Activity extends Activity {
                                             && pin.equals(certificate)) {
                                         // A pooled HTTPS connection may not prompt again. Keep the
                                         // verified decision for the next WebSocket handshake.
-                                        if (requested) load(browser, address, address, cookie, true);
+                                        if (requested)
+                                            load(browser, address, address, cookie, true);
                                         else
                                             CookieManager.getInstance()
                                                     .setCookie(address, cookie, null);
@@ -371,8 +369,7 @@ public final class T3Activity extends Activity {
         load(page, address, start, cookie, false);
     }
 
-    private void load(
-            WebView page, String address, String start, String cookie, boolean reload) {
+    private void load(WebView page, String address, String start, String cookie, boolean reload) {
         CookieManager.getInstance()
                 .setCookie(
                         address,

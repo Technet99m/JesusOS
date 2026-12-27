@@ -76,11 +76,7 @@ for (const name of [
   }
   if (name === "AssistActivity") {
     s = change(s, "AskActivity.class", "VisualActivity.class");
-    s = change(
-      s,
-      /        if \(AgentMode\.available.+\n/,
-      "",
-    );
+    s = change(s, /        if \(AgentMode\.available.+\n/, "");
     s = change(
       s,
       "if (book.createDraft(incoming)) save();",
