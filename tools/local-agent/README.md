@@ -13,8 +13,53 @@ The service checks its Android peer's UID and SELinux domain.
 The server and the CLI share a local base directory and the
 Projects workspace. The [bridge](t3bridge/README.md) verifies the loopback
 server before sending a session credential. Thread creation sends no model
-prompt. Linked environments, provider sign-in and sending chat messages are
-separate work.
+prompt. The [provider sign-in](jesusd/login.md) enables two dedicated requests on the phone.
+Linked environments and sending general chat messages from the thread list remain separate work.
+
+### Private test device
+
+Use an owner-only, persistent x86_64 test AVD and a test account. Keep the
+emulator window private. Disable screen sharing, recording, snapshots and
+automation during sign-in. A mirror may be blank because Android protects
+the sign-in window. The userdebug image and its shared runtime UID are for
+development. Anyone who controls the emulator host can access guest data.
+
+1. Unlock Android at least once. Open **T3 Code**, then **Model provider** →
+   **Sign in to OpenAI** → **Start sign-in**. Leave that screen open. On another
+   trusted device, open the exact official address shown and enter the code
+   there. Never put it in a message, a command or a test report. Wait for
+   confirmation on the phone. A new sign-in can replace a revoked session.
+2. For a camera question leave **Agent mode** off. Open the regular unlocked
+   Camera, tap **Ask**, review the image, type the question and tap **Send**.
+   **New photo** takes another frame for a follow-up. The app never saves
+   the image to the gallery. With Agent mode on, the camera uses the separate
+   host test relay shown on the screen. No automatic fallback occurs.
+3. For the Settings test, set a PIN and turn dark theme off. Open **JesusOS
+   Assistant** → **Agent mode**, read the warning, enable it, then enable
+   **Phone Use** in Android Accessibility settings. Use the English UI. Lock
+   and wake the device. Hold **Ask the agent** at bottom left, type “Turn on
+   dark theme”, tap **Ask**, and unlock normally. Leave the phone untouched
+   while the agent navigates Settings. Stop or take over to interrupt it.
+   Only this specific setting is supported. Verify the switch in Display.
+4. After testing, disable Phone Use and Agent mode separately. Turning them
+   off does not revoke the provider sign-in or undo an applied change.
+
+The installed controller checks the task grant and the runtime's Unix socket
+credentials and SELinux label. The task UUID is passed as a process argument.
+Processes sharing the runtime UID and domain are inside the trust boundary.
+The system app has no host decision provider. A disposable lab APK changes
+that for the host-backed Settings test only.
+
+### Signed-out checks
+
+Use the verified disposable guest command below with a normal guest network
+and replace `--this-phone` with `--phone-runtime` to check Android DNS and
+TLS for the sign-in and model endpoints, the CLI and rejection of an unknown
+grant through the installed controller. This starts no login or model turn.
+Run `--camera-ask` and `--lock-task "$lab"` on separate fresh guests with the
+restricted host adapter and synthetic inputs. The latter takes the lab
+directory described in the [controller tests](../../apps/PhoneAgent/README.md).
+Neither run establishes a signed-in guest result.
 
 The product build installs a read-only, reduced headless payload in
 `/product/bin/jos`. It replaces the pinned executable's ELF interpreter path

@@ -6,7 +6,7 @@ The launcher exposes the assistant panel and T3 Code. On the integrated phone im
 - **Save offline** keeps the draft when there is no model. Retry rechecks the local request. Only the exact command `/time` can run locally. Sending to the lab requires a separate review.
 - **Review** asks to read and save the device time for the selected thread. **Run once** requires a fresh approval within 30 seconds. Stop, editing the request, switching threads, losing window focus, leaving the activity or restoring interrupted work cancels the approval.
 
-This implements the [local fallback](../../PLAN.md#this-phone). The phone has no model credentials, linked account, speech recognition or general tool execution. An optional emulator relay can reach a real T3 project through the authenticated host. The [test assistant](../Assistant/README.md) is a separate package with simulated providers.
+This implements the [local fallback](../../PLAN.md#this-phone). The image ships without accounts. The [private test device instructions](../../tools/local-agent/README.md#private-test-device) cover provider sign-in, on-demand camera frames and one Settings task after normal owner authentication. An optional emulator relay can reach a real T3 project through the authenticated host. The [test assistant](../Assistant/README.md) is a separate package with simulated providers.
 
 ## Linked emulator lab
 
@@ -46,7 +46,9 @@ classes=$(mktemp -d)
 javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
-    src/org/jesusos/assistant/SharedDraft.java tests/*.java
+    src/org/jesusos/assistant/SharedDraft.java \
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult}.java tests/*.java
+java -cp "$classes" org.jesusos.assistant.EntryPointTest
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
 java -cp "$classes" org.jesusos.assistant.SharedDraftTest
 java -cp "$classes" org.jesusos.assistant.LabPixelsTest

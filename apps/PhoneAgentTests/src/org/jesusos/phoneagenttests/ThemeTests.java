@@ -10,7 +10,6 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
-
 import java.util.List;
 import java.util.UUID;
 

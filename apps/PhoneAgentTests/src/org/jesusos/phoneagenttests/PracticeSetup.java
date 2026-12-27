@@ -5,7 +5,6 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
-
 import java.util.Set;
 
 /** Runs inside Phone Practice and seeds its next launch. It never learns the expected note. */
