@@ -157,16 +157,23 @@ public final class LiveReplyStateTest {
         snap(s, 1, "failed", "", "signed_out");
         check(s.offer() == Offer.SIGN_IN);
 
-        // Approvals only happen in the chat. Continue never appears after a stop.
+        // Approvals and questions are answered in the chat. A message sent from the card would only
+        // wait behind them, so the card takes none until the run goes on and ends.
         s = asked("t1");
         check(s.apply(1, "phone", "t1", "r1", "waiting", "", false, "", "approval", false));
         check(s.offer() == Offer.OPEN_CHAT && s.live() && !s.running() && !s.seen);
+        check(!s.canReply() && !s.editable());
+        s.reconnect();
+        check(s.offer() == Offer.OPEN_CHAT && !s.canReply());
+        check(snap(s, 2, "working", "", "") && s.offer() == Offer.NONE && !s.canReply());
+        check(snap(s, 3, "complete", "Done", "") && s.canReply());
         s = asked("t1");
         check(s.apply(1, "phone", "t1", "r1", "waiting", "", false, "", "user_step", false));
-        check(s.offer() == Offer.CONTINUE);
+        check(s.offer() == Offer.OPEN_CHAT && !s.canReply());
         s.stop();
         check(s.stopping() && s.offer() == Offer.NONE);
         check(snap(s, 2, "interrupted", "", "stopped") && s.offer() == Offer.NONE);
+        check(s.canReply());
 
         // Watching a run that began elsewhere.
         s = new LiveReplyState("phone", "t1");

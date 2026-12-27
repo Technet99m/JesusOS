@@ -18,7 +18,9 @@
     <string name="live_waiting_long">Your agent needs you</string>
     <string name="live_failed_long">Your agent couldn’t finish</string>
     <string name="live_approval">Your agent needs your approval. Check it in the chat.</string>
-    <string name="live_waiting">Your agent needs an answer.</string>
+    <string name="live_waiting">Your agent has a question. Answer it in the chat.</string>
+    <string name="live_approval_away">%s needs your approval. Check it in the chat, or on that machine.</string>
+    <string name="live_waiting_away">%s has a question. Answer it in the chat, or on that machine.</string>
     <string name="live_stopped">You stopped this. Anything already changed stays as it is.</string>
     <string name="live_stop_unclear">Stopping wasn’t confirmed. The agent may still be working.</string>
     <string name="live_check_status">Check status</string>
@@ -35,12 +37,14 @@
     </plurals>
     <string name="live_reply">Reply</string>
     <string name="live_ask_hint">Ask your agent</string>
-    <string name="live_continue">Continue</string>
     <string name="live_open_chat">Open chat</string>
     <string name="live_sign_in">Sign in</string>
     <string name="live_insert">Use as draft</string>
     <string name="live_inserted">Added to %s. It hasn’t been sent.</string>
     <string name="live_insert_again">Replace draft</string>
+    <string name="live_insert_stale">This chat was left or has changed since you asked, so nothing was added.</string>
+    <string name="live_copy">Copy reply</string>
+    <string name="live_copied">Copied. You can paste it where you want it.</string>
     <string name="live_insert_refused">This couldn’t be added to %s. Nothing was changed.</string>
     <string name="live_insert_unclear">Check the draft in %s. It may not have been added. Nothing was sent.</string>
     <string name="live_insert_stopped">Stopped. Check the draft in %s.</string>
@@ -69,6 +73,5 @@
     <item name="live_collapse" type="id" />
     <item name="live_fold" type="id" />
     <!-- Sent as the user’s message when they tap Continue. -->
-    <string name="live_continue_message">I’ve done that. Continue from the screen that’s open now.</string>
     <string name="live_channel">Replies</string>
 </resources>
