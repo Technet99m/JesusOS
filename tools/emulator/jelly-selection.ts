@@ -1,7 +1,11 @@
 import { join } from "node:path";
 
-const cases =
-  "page,first_menu,first_preview,first_discard,second_menu,second_preview,second_discard,returned";
+const driver = "org.jesusos.jellyselectiontests";
+const cases = {
+  select:
+    "page,first_menu,first_preview,first_discard,second_menu,second_preview,second_discard,returned,draft_menu,draft_preview,draft_confirm,instruction",
+  reopen: "restored,isolated",
+};
 
 function checkMarker(marker: string) {
   if (typeof marker !== "string" || !/^ThreadCheck[0-9a-f]{12}$/.test(marker))
@@ -35,8 +39,11 @@ export async function testJellySelection(
   marker: string,
   command: (args: string[], ms?: number) => Promise<string>,
   record: (step: string, data: object) => void,
+  phase: "select" | "reopen",
 ) {
   checkMarker(marker);
+  if (phase !== "select" && phase !== "reopen")
+    throw Error("Invalid Jelly selection phase");
   async function run(args: string[], ms: number) {
     try {
       return await command(args, ms);
@@ -52,16 +59,24 @@ export async function testJellySelection(
     if (location !== `package:/product/app/${app}/${app}.apk`)
       throw Error("Unexpected system app location for " + app);
   }
-  const installed = await run(
-    ["install", "-t", "--user", "0", join(dir, "JellySelectionTests.apk")],
-    60000,
-  );
-  if (installed.split(/\r?\n/).at(-1) !== "Success")
-    throw Error("Jelly selection installation failed");
+  if (phase === "select") {
+    const installed = await run(
+      ["install", "-t", "--user", "0", join(dir, "JellySelectionTests.apk")],
+      60000,
+    );
+    if (installed.split(/\r?\n/).at(-1) !== "Success")
+      throw Error("Jelly selection installation failed");
+  } else {
+    const location = await run(["shell", "pm path --user 0 " + driver], 5000);
+    const driverPath =
+      /^package:\/data\/app\/(?:~~[\w-]+={0,2}\/)?org\.jesusos\.jellyselectiontests-[\w-]+={0,2}\/base\.apk$/;
+    if (!driverPath.test(location))
+      throw Error("Unexpected Jelly selection driver location");
+  }
   const output = await run(
     [
       "shell",
-      `am instrument -w -r --user 0 -e marker ${marker} org.jesusos.jellyselectiontests/.JellySelectionTests`,
+      `am instrument -w -r --user 0 -e marker ${marker} -e phase ${phase} ${driver}/.JellySelectionTests`,
     ],
     120000,
   );
@@ -76,14 +91,16 @@ export async function testJellySelection(
     code === "INSTRUMENTATION_CODE: -1" &&
     lines.length === 2 &&
     field("result") === "PASS" &&
-    field("passed") === cases
+    field("passed") === cases[phase]
   ) {
-    record("Jelly selection", { passed: cases.split(",") });
+    record(phase === "select" ? "Jelly selection" : "Jelly draft restored", {
+      passed: cases[phase].split(","),
+    });
     return;
   }
   const stage = field("failed");
   const line = field("line");
-  const known = ["setup", "first_select", "second_select", ...cases.split(",")];
+  const known = ["setup", ...cases[phase].split(",")];
   if (
     code === "INSTRUMENTATION_CODE: 0" &&
     lines.length === 3 &&

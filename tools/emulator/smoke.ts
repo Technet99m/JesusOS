@@ -552,12 +552,12 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       "-a android.intent.action.MAIN -c android.intent.category.HOME",
     );
   }
+  const marker = "ThreadCheck" + crypto.randomUUID().slice(-12);
   async function network() {
     const nonce = crypto.randomUUID();
     const jelly = c.jellySelection
       ? await import("./jelly-selection")
       : undefined;
-    const marker = "ThreadCheck" + crypto.randomUUID().slice(-12);
     const page = jelly?.jellyPage(marker);
     const browserPath = "/" + crypto.randomUUID();
     let networkSeen = false;
@@ -638,8 +638,8 @@ async function run(c: Config, cold: number, ids: Set<string>) {
             marker,
             command,
             record,
+            "select",
           );
-          await screenshot("jelly-returned");
         }
       }
     } finally {
@@ -761,13 +761,23 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     await crashCheck();
     const rebootedPid = await shell("pidof system_server");
     const postRebootPanel = panel || c.interrupt;
+    if ((postRebootPanel || c.jellySelection) && c.image.kind === "lineage") {
+      // The test-key warning can interrupt the first popup just after unlock.
+      // Let it expire normally, without dismissing any alert.
+      await Bun.sleep(8000);
+      await crashCheck();
+    }
+    if (c.jellySelection) {
+      const { testJellySelection } = await import("./jelly-selection");
+      await testJellySelection(
+        c.jellySelection,
+        marker,
+        command,
+        record,
+        "reopen",
+      );
+    }
     if (postRebootPanel) {
-      // On Lineage the test-key warning can interrupt the first popup just
-      // after unlock. Let it expire normally, without dismissing any alert.
-      if (c.image.kind === "lineage") {
-        await Bun.sleep(8000);
-        await crashCheck();
-      }
       const { testPanel } = await import("./panel");
       await testPanel(
         postRebootPanel,
@@ -843,6 +853,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     if (
       cold === c.boots &&
       (postRebootPanel ||
+        c.jellySelection ||
         c.profileUsers ||
         c.fixtures ||
         c.phoneUse ||
@@ -882,7 +893,8 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         5000,
       );
       log(join(home, "failure.log"), logs);
-      await screenshot("failure");
+      // A failed Jelly phase may have stopped on the assistant's private draft.
+      if (!c.jellySelection) await screenshot("failure");
     } catch {
       /* Host logs still cover failures before adbd is accessible. */
     }

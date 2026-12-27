@@ -1,4 +1,4 @@
-# Select two comments in Jelly
+# Select comments in Jelly and keep one draft
 
 This test-only APK instruments its own process on an English API 37 Lineage
 phone emulator. It needs the system copies of Jelly and JesusAssistant, a fresh
@@ -29,18 +29,32 @@ to return. It taps plain text to clear any old selection and repeats the
 test with **Amberleaf**. Failure to locate the selection action fails the test.
 The driver never substitutes a direct intent or the browser's page sharing menu.
 
-A successful `Jelly selection` event has these ordered checks
+After both discards, the driver selects **Riverstone** again and chooses
+**Create draft**. The panel must open Thread 2 with only that read-only quote, a
+blank instruction, no approval and no history. The driver enters
+`Follow up on <12 hex>` with the unique suffix of the page marker and chooses
+**Save offline**. The quote and instruction must stay paired with the offline
+status. The runner skips panel screenshots and failure screenshots in this suite.
 
-```text
-page,first_menu,first_preview,first_discard,second_menu,second_preview,second_discard,returned
-```
+The host then reboots the emulator and runs the driver again with the same
+marker. This phase opens the built-in panel with an explicit Assist intent. The
+saved pair and offline status must return without history or an approval.
+The thread menu must list only Threads 1 and 2. Thread 1 must be blank with no
+quote. The driver then returns to Thread 2 and checks the pair again. It
+never chooses **Retry**.
 
-Instrumentation must return code `-1` and `result=PASS`. A failure reports a
-known stage and source line when available. The guest checks a 55-second deadline
-and the host limits instrumentation to 120 seconds. Keep screenshots and other
-guest evidence private.
+| Host event             | Arguments                                       | Ordered checks                                                                                                                                      |
+| ---------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Jelly selection`      | `-e marker ThreadCheck<12 hex> -e phase select` | `page,first_menu,first_preview,first_discard,second_menu,second_preview,second_discard,returned,draft_menu,draft_preview,draft_confirm,instruction` |
+| `Jelly draft restored` | `-e marker <same> -e phase reopen`              | `restored,isolated`                                                                                                                                 |
 
-Discard checks that the preview closes and the original comments are visible.
-The driver cannot inspect private drafts. This covers English single-word
-selection only. It does not exercise drag handles, live sites, posting, a
-model provider or a remote thread.
+Instrumentation must return code `-1` and `result=PASS`. A failure reports
+`setup` or one of that phase's checks, with a source line. The guest checks a
+70-second deadline in each phase and the host limits each run to 120 seconds.
+Keep screenshots and other guest evidence private.
+
+The driver checks the Android accessibility tree. It cannot read private
+storage. The host verifies a new boot ID. The guest checks the same marker
+suffix in the restored instruction. This covers English
+single-word selection only. It does not exercise drag handles, live sites,
+posting, a model provider or a remote thread.
