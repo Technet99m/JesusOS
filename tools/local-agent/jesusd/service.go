@@ -31,6 +31,7 @@ const (
 	errUnavailable code = "server_unavailable"
 	errThread      code = "thread_failed"
 	errInternal    code = "internal"
+	errWebMissing  code = "web_missing" // only from web
 )
 
 var knownErrors = map[code]bool{errRequest: true, "bad_config": true, errUnavailable: true,
@@ -161,6 +162,9 @@ func readRequest(r io.Reader) (string, []byte, bool) {
 	if req.Operation == "login" && bytes.Equal(buf, []byte(`{"operation":"login"}`+"\n")) {
 		return req.Operation, buf, true
 	}
+	if req.Operation == "web" && bytes.Equal(buf, []byte(`{"operation":"web"}`+"\n")) {
+		return req.Operation, buf, true
+	}
 	switch req.Operation {
 	case "list", "new", "open", "preflight":
 		return req.Operation, buf, true
@@ -243,8 +247,10 @@ func peerLabel(fd uintptr) (string, error) {
 }
 
 // gone reports whether the client closed its socket. Closing only its sending side is fine.
-func gone(conn *net.UnixConn) bool {
-	raw, err := conn.SyscallConn()
+// Go's own signals often interrupt ppoll. That says nothing about the client, and taking it
+// for a departure once in the 15 minutes of a code would cancel the login.
+func gone(client *net.UnixConn) bool {
+	raw, err := client.SyscallConn()
 	if err != nil {
 		return true
 	}
@@ -253,12 +259,14 @@ func gone(conn *net.UnixConn) bool {
 		fd              int32
 		events, revents int16
 	}{}
-	var e syscall.Errno
+	e := syscall.EINTR
 	err = raw.Control(func(fd uintptr) {
 		p.fd = int32(fd)
-		var now syscall.Timespec
-		_, _, e = syscall.Syscall6(syscall.SYS_PPOLL, uintptr(unsafe.Pointer(&p)), 1,
-			uintptr(unsafe.Pointer(&now)), 0, 0, 0)
+		for e == syscall.EINTR {
+			var now syscall.Timespec
+			_, _, e = syscall.Syscall6(syscall.SYS_PPOLL, uintptr(unsafe.Pointer(&p)), 1,
+				uintptr(unsafe.Pointer(&now)), 0, 0, 0)
+		}
 	})
 	return err != nil || e != 0 || p.revents&(pollHup|pollErr) != 0
 }

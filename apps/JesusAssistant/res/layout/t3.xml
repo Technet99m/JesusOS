@@ -1,8 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-     SPDX-FileCopyrightText: The JesusOS Project
-     SPDX-License-Identifier: Apache-2.0
--->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/t3_root"
     android:layout_width="match_parent"
@@ -17,95 +13,44 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:minHeight="56dp"
-        android:paddingStart="@dimen/jos_space_4"
-        android:paddingEnd="@dimen/jos_space_1">
+        android:paddingHorizontal="@dimen/jos_space_2">
 
         <TextView
             android:id="@+id/t3_heading"
-            style="@style/JosText.Title"
+            style="@style/JosText.Label"
             android:layout_width="0dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:paddingVertical="@dimen/jos_space_2"
-            android:text="@string/t3_title" />
+            android:text="@string/t3_this_phone" />
 
         <Button
-            android:id="@+id/t3_back"
-            style="@style/JosButton"
-            android:text="@string/t3_back"
-            android:visibility="gone" />
+            android:id="@+id/t3_provider_sign_in"
+            style="@style/JosButton.Secondary"
+            android:layout_width="wrap_content"
+            android:text="@string/provider_login_title" />
+
+        <ImageButton
+            android:id="@+id/t3_reconnect"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/t3_reconnect"
+            android:src="@drawable/t3_refresh"
+            android:tint="@color/jos_text" />
     </LinearLayout>
 
-    <ListView
-        android:id="@+id/t3_threads"
+    <FrameLayout
+        android:id="@+id/t3_content"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:divider="@null"
-        android:dividerHeight="@dimen/jos_space_2"
-        android:drawSelectorOnTop="true"
-        android:listSelector="@drawable/jos_button_text"
-        android:paddingHorizontal="@dimen/jos_space_4"
-        android:paddingBottom="@dimen/jos_space_2"
-        android:saveEnabled="false"
-        android:scrollbarStyle="outsideOverlay" />
-
-    <ListView
-        android:id="@+id/t3_messages"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:divider="@null"
-        android:dividerHeight="@dimen/jos_space_2"
-        android:listSelector="@android:color/transparent"
-        android:paddingHorizontal="@dimen/jos_space_4"
-        android:paddingBottom="@dimen/jos_space_2"
-        android:saveEnabled="false"
-        android:scrollbarStyle="outsideOverlay"
-        android:visibility="gone" />
-
-    <!-- Outside the list, so progress and errors are always on screen. -->
-    <LinearLayout
-        android:id="@+id/t3_bar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="@dimen/jos_space_4"
-        android:paddingVertical="@dimen/jos_space_2">
+        android:layout_weight="1">
 
         <TextView
             android:id="@+id/t3_status"
-            style="@style/JosText"
-            android:accessibilityLiveRegion="polite"
-            android:paddingVertical="@dimen/jos_space_1"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/t3_error"
             style="@style/JosText.Prose"
+            android:layout_gravity="center"
             android:accessibilityLiveRegion="polite"
-            android:background="@drawable/jos_card_error"
-            android:padding="@dimen/jos_space_3"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/t3_reconnect"
-            style="@style/JosButton.Secondary"
-            android:layout_width="match_parent"
-            android:layout_marginTop="@dimen/jos_space_2"
-            android:text="@string/t3_reconnect"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/t3_new"
-            style="@style/JosButton.Primary"
-            android:layout_width="match_parent"
-            android:layout_marginTop="@dimen/jos_space_2"
-            android:text="@string/t3_new" />
-    </LinearLayout>
+            android:gravity="center"
+            android:padding="@dimen/jos_space_4"
+            android:text="@string/t3_loading" />
+    </FrameLayout>
 </LinearLayout>

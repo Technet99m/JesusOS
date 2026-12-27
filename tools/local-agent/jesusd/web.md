@@ -1,0 +1,40 @@
+# Web UI
+
+`{"operation":"web"}` on the abstract socket returns what the signed client needs to show
+T3's own bundled UI in a WebView:
+
+    {"url":"https://127.A.B.C:PORT/","cookie":"__Host-jesusd=...; Path=/; Secure; HttpOnly; SameSite=Strict","certificateSha256":"..."}
+
+It answers only after T3 has accepted a session and served the page. The request waits its
+turn like a thread request; on its own it takes at most about a minute. The result stays the
+same until jesusd exits. Asking again is safe, and replaces T3's session if it is old or was
+revoked. Errors are `server_unavailable` (try again), `auth_failed`, `web_missing` (no
+`client/index.html` beside `t3`), `bad_request` and `internal`.
+
+## Client
+
+1. Set `cookie` for `url` with `CookieManager`, and load `url` from its callback. Never put
+   the cookie in a URL, an Intent, saved state or a log.
+2. In `onReceivedSslError`, proceed only if the origin is that of `url` and the SHA-256 of
+   the DER certificate is `certificateSha256`. Cancel everything else.
+3. Keep only this exact origin in the WebView. Refuse other ports on its address, because
+   cookies ignore ports.
+4. Ask again on every open and after a connection error, 403 or 502. After a restart of
+   jesusd, drop the old cookie and SSL decision.
+
+## Trust
+
+Any app can connect to loopback ports, or take one that became free. So jesusd puts a TLS
+gateway before T3 and holds its port until it exits.
+
+- The gateway answers 403 without its cookie, with a foreign `Origin` or for another host.
+  Cookie, key, port and address are new for every start and exist only in memory.
+- The pinned certificate stops an app that takes the port after jesusd died.
+- The random address in 127.0.0.0/8 keeps the cookie away from servers on 127.0.0.1.
+- T3's session comes from `t3 auth session issue` with T3's default scopes. jesusd adds it to
+  each request, and only on connections where T3 has proved that it holds the readiness
+  secret. It reaches neither the WebView nor a command line. It lasts 48 hours and jesusd
+  revokes it on a normal exit.
+
+Code under the same UID is not kept out. Another app can still fill the gateway's 64
+connections for a while.

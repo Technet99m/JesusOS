@@ -24,6 +24,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -98,6 +99,12 @@ func TestLoginFakeCodex(t *testing.T) {
 			case "error":
 				fmt.Printf(`{"id":%s,"error":{"code":1,"message":%q}}`+"\n", m.ID, fakeSecret)
 				continue
+			case "down", "flaky":
+				if _, err := os.Stat(filepath.Join(home, "failed")); mode == "down" || err != nil {
+					os.WriteFile(filepath.Join(home, "failed"), nil, 0o600)
+					fmt.Printf(`{"id":%s,"error":{"code":1,"message":"device code request failed with status 503 %s"}}`+"\n", m.ID, fakeSecret)
+					continue
+				}
 			case "url":
 				link = "https://auth.openai.com.evil.example/codex/device"
 			case "code":
@@ -111,7 +118,8 @@ func TestLoginFakeCodex(t *testing.T) {
 			answer(fmt.Sprintf(`{"type":"%s","loginId":"L","verificationUrl":"%s","userCode":"%s","x":"%s"}`, kind, link, code, fakeSecret))
 			fmt.Println(`{"method":"account/login/completed","params":{"loginId":"other","success":true}}`)
 			switch mode {
-			case "good":
+			case "good", "flaky":
+				fmt.Println("a stray line")
 				os.WriteFile(auth, []byte("{}"), 0o600)
 				fmt.Println(`{"method":"account/login/completed","params":{"loginId":"L","success":true}}`)
 			case "unsaved":
@@ -198,6 +206,8 @@ func startLogin(t *testing.T, ctx context.Context, a *account) (*net.UnixConn, c
 func TestLoginOutcomes(t *testing.T) {
 	for mode, want := range map[string]string{
 		"good":    showsCode + succeeded,
+		"flaky":   showsCode + succeeded,
+		"down":    notSigned,
 		"denied":  showsCode + notSigned,
 		"unsaved": showsCode + notSigned,
 		"exit":    showsCode + notSigned,
@@ -209,13 +219,23 @@ func TestLoginOutcomes(t *testing.T) {
 		"version": notSigned,
 	} {
 		a := fakeCodex(t, mode)
+		told := make(chan stage, 10)
+		a.note = func(s stage) { told <- s }
 		c, done := startLogin(t, context.Background(), a)
 		if got := answer(c); got != want {
 			t.Errorf("%s: %q", mode, got)
 		}
 		<-done
 		ended(t, a)
-		if on := a.signedIn(context.Background()); on != (mode == "good") {
+		why := map[string]stage{"good": "", "flaky": "", "down": "no code: provider unavailable",
+			"denied": "not completed: other failure", "unsaved": "sign-in not saved", "exit": "Codex stopped",
+			"error": "no code: other failure", "url": "no code: unexpected form", "code": "no code: unexpected form",
+			"kind": "no code: unexpected form", "long": "no code: no answer from Codex", "version": "cannot start Codex"}[mode]
+		close(told)
+		if got := <-told; got != why || len(told) != 0 {
+			t.Errorf("%s: told %q", mode, got)
+		}
+		if on := a.signedIn(context.Background()); on != (mode == "good" || mode == "flaky") {
 			t.Errorf("%s: signedIn is %t", mode, on)
 		}
 	}
@@ -223,6 +243,51 @@ func TestLoginOutcomes(t *testing.T) {
 	c, _ := startLogin(t, context.Background(), a)
 	if got := answer(c); got != notSigned {
 		t.Errorf("missing Codex: %q", got)
+	}
+}
+
+// The messages are those of the real Codex 0.180.0 against a scripted provider.
+func TestLoginReason(t *testing.T) {
+	for message, want := range map[string]stage{
+		"": "no answer from Codex",
+		"error sending request for url (https://auth.openai.com/api/accounts/deviceauth/token)":           whyNetwork,
+		"failed to request device code: device code request failed with status 500 Internal Server Error": whyDown,
+		"device auth failed with status 502 Bad Gateway":                                                  whyDown,
+		"device auth failed with status 429 Too Many Requests":                                            "provider limits requests",
+		"device auth failed with status 400 Bad Request":                                                  "provider refused",
+		"device auth timed out after 15 minutes":                                                          "code expired",
+		"error decoding response body":                                                                    "unexpected provider reply",
+		"failed to request device code: invalid type: integer `1`, expected a string at line 1 column 59": "unexpected provider reply",
+		fakeSecret: "other failure",
+	} {
+		if got := reason(message); got != want {
+			t.Errorf("%q: %q", message, got)
+		}
+	}
+}
+
+func TestPatientDial(t *testing.T) {
+	tries := 0
+	var told []stage
+	a := &account{note: func(s stage) { told = append(told, s) }}
+	a.dial = func(context.Context, string) (net.Conn, error) {
+		if tries++; tries < 3 {
+			return nil, stage("no connection")
+		}
+		c, _ := net.Pipe()
+		return c, nil
+	}
+	if c, err := a.patientDial(context.Background(), "x"); err != nil || tries != 3 || len(told) != 1 {
+		t.Errorf("%v after %d tries, told %q", err, tries, told)
+	} else {
+		c.Close()
+	}
+	tries = -1000
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	began := time.Now()
+	if _, err := a.patientDial(ctx, "x"); err == nil || time.Since(began) > 5*time.Second {
+		t.Error("outlived its context")
 	}
 }
 
@@ -321,6 +386,54 @@ func TestLoginStops(t *testing.T) {
 		if !strings.Contains(calls(a), "account/login/cancel") {
 			t.Errorf("%s: did not cancel", how)
 		}
+	}
+}
+
+// Garbage collection interrupts system calls with signals. A connected client must not look
+// as if it had left.
+func TestLoginClientLeft(t *testing.T) {
+	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := os.NewFile(uintptr(pair[1]), "")
+	c, err := net.FileConn(f)
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	client := c.(*net.UnixConn)
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				runtime.GC()
+			}
+		}
+	}()
+	wrong := 0
+	for end := time.Now().Add(2 * time.Second); time.Now().Before(end); {
+		if gone(client) {
+			wrong++
+		}
+	}
+	close(stop)
+	<-stopped
+	if wrong != 0 {
+		t.Errorf("a connected client left %d times", wrong)
+	}
+	syscall.Shutdown(pair[0], syscall.SHUT_WR)
+	if gone(client) {
+		t.Error("a client that only stopped sending left")
+	}
+	syscall.Close(pair[0])
+	if !gone(client) {
+		t.Error("a closed client did not leave")
 	}
 }
 
@@ -509,6 +622,7 @@ func TestLoginRealCodex(t *testing.T) {
 	}
 	a := testAccount(t, codex)
 	a.grace = codexGrace
+	a.note = func(s stage) { t.Logf("told: %s", s) }
 	leaf, authority := testAuthority(t)
 	if err := os.WriteFile(filepath.Join(a.certs[1], "0.0"), authority, 0o600); err != nil {
 		t.Fatal(err)
@@ -517,7 +631,13 @@ func TestLoginRealCodex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.dial = func(context.Context, string) (net.Conn, error) { return net.Dial("tcp4", l.Addr().String()) }
+	var away atomic.Int32 // dials that still fail
+	a.dial = func(context.Context, string) (net.Conn, error) {
+		if away.Add(-1) >= 0 {
+			return nil, stage("no connection")
+		}
+		return net.Dial("tcp4", l.Addr().String())
+	}
 
 	part := func(v any) string {
 		b, _ := json.Marshal(v)
@@ -527,15 +647,25 @@ func TestLoginRealCodex(t *testing.T) {
 		"email": fakeSecret + "@example.com", "exp": time.Now().Add(time.Hour).Unix(),
 		"https://api.openai.com/auth": map[string]string{"chatgpt_plan_type": "plus",
 			"chatgpt_account_id": "account-" + fakeSecret, "chatgpt_user_id": "user-" + fakeSecret}}) + ".c2ln"
-	var approve atomic.Bool
+	var approve, down, gap atomic.Bool
 	var starts, polls atomic.Int32
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/accounts/deviceauth/usercode", func(w http.ResponseWriter, _ *http.Request) {
 		starts.Add(1)
+		if down.CompareAndSwap(true, false) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		fmt.Fprintf(w, `{"device_auth_id":%q,"user_code":%q,"interval":"1"}`, fakeSecret, testCode)
 	})
 	mux.HandleFunc("POST /api/accounts/deviceauth/token", func(w http.ResponseWriter, _ *http.Request) {
 		polls.Add(1)
+		if gap.CompareAndSwap(true, false) { // lose the network between two polls
+			away.Store(2)
+			w.Header().Set("Connection", "close")
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
 		if !approve.Load() {
 			w.WriteHeader(http.StatusForbidden)
 			return
@@ -578,11 +708,16 @@ func TestLoginRealCodex(t *testing.T) {
 	if polls.Load() != before || a.saved() {
 		t.Fatal("the login went on")
 	}
-	// Finish one.
+	// Finish one, although the provider and then the network fail for a moment.
 	approve.Store(true)
+	down.Store(true)
+	gap.Store(true)
 	c, done = startLogin(t, context.Background(), a)
 	if got := answer(c); got != showsCode+succeeded {
 		t.Fatalf("%q", got)
+	}
+	if down.Load() || gap.Load() || away.Load() >= 0 {
+		t.Error("nothing failed")
 	}
 	<-done
 	began := time.Now()
@@ -591,7 +726,7 @@ func TestLoginRealCodex(t *testing.T) {
 	}
 	t.Logf("status took %v", time.Since(began))
 	c, _ = startLogin(t, context.Background(), a)
-	if got := answer(c); got != showsCode+succeeded || starts.Load() != 3 {
+	if got := answer(c); got != showsCode+succeeded || starts.Load() != 4 {
 		t.Errorf("again: %q after %d starts", got, starts.Load())
 	}
 	// Only auth.json may hold what the provider sent.

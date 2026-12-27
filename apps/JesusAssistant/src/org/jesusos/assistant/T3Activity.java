@@ -1,136 +1,75 @@
 package org.jesusos.assistant;
 
 import android.app.Activity;
-import android.app.Dialog;
-import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Insets;
+import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
-import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
-import android.widget.BaseAdapter;
-import android.widget.EditText;
-import android.widget.ListView;
+import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.TextView;
-import android.window.OnBackInvokedCallback;
-import android.window.OnBackInvokedDispatcher;
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.net.SocketTimeoutException;
-import java.util.ArrayList;
-import java.util.List;
+import java.io.ByteArrayInputStream;
+import java.security.MessageDigest;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeoutException;
-import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * T3 Code on this phone: lists, creates and resumes local threads through {@link T3Runtime}. It
- * needs no agent mode or screen access. It ignores everything in the launching intent. Titles,
- * messages and failure details stay in memory and are never logged.
+ * Opens the unmodified web client shipped with the phone's T3 server. Launch intents carry no
+ * authority: only the signed socket peer chooses the origin, session and TLS certificate.
  */
 public final class T3Activity extends Activity {
-    private static final Handler MAIN = new Handler(Looper.getMainLooper());
-
-    private enum Op {
-        LIST("list", R.string.t3_loading),
-        NEW("new", R.string.t3_creating),
-        OPEN("open", R.string.t3_opening);
-
-        final String wire;
-        final int running;
-
-        Op(String wire, int running) {
-            this.wire = wire;
-            this.running = running;
-        }
-    }
-
-    /** A thread, or a message with its role in place of the ID. */
-    private static final class Item {
-        final String key, text;
-
-        Item(String key, String text) {
-            this.key = key;
-            this.text = text;
-        }
-    }
-
-    /** A checked response. Messages are null if the runtime sent none. */
-    private static final class Reply {
-        final String project, selected;
-        final List<Item> threads, messages;
-
-        Reply(String project, List<Item> threads, String selected, List<Item> messages) {
-            this.project = project;
-            this.threads = threads;
-            this.selected = selected;
-            this.messages = messages;
-        }
-    }
-
-    private Session session;
-    private View root;
-    private ListView threads, messages;
-    private TextView project, messagesNote;
-    private View threadsEmpty;
-    private Rows threadRows, messageRows;
-    private Dialog composer;
-    private final OnBackInvokedCallback back = this::showList;
-    private boolean backRegistered;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private FrameLayout content;
+    private TextView status;
+    private WebView browser;
+    private String origin;
+    private boolean connecting;
+    private boolean refresh;
+    private int generation;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        Object retained = getLastNonConfigurationInstance();
-        session = retained instanceof Session ? (Session) retained : new Session(this);
-        session.screen = this;
-
+        setRecentsScreenshotEnabled(false);
         setContentView(R.layout.t3);
-        root = findViewById(R.id.t3_root);
+        content = findViewById(R.id.t3_content);
+        status = findViewById(R.id.t3_status);
+        findViewById(R.id.t3_provider_sign_in)
+                .setOnClickListener(
+                        v ->
+                                startActivityForResult(
+                                        new Intent(this, ProviderLoginActivity.class), 1));
+        findViewById(R.id.t3_reconnect).setOnClickListener(v -> connect(true));
+        getOnBackInvokedDispatcher()
+                .registerOnBackInvokedCallback(
+                        0,
+                        () -> {
+                            if (browser != null && browser.canGoBack()) browser.goBack();
+                            else finish();
+                        });
         fitSystemBars();
-        threads = findViewById(R.id.t3_threads);
-        messages = findViewById(R.id.t3_messages);
+    }
 
-        View header = getLayoutInflater().inflate(R.layout.t3_header, threads, false);
-        providerButton(header);
-        project = header.findViewById(R.id.t3_project);
-        threadsEmpty = header.findViewById(R.id.t3_threads_empty);
-        threads.addHeaderView(header, null, false);
-        threadRows = new Rows(true);
-        threads.setAdapter(threadRows);
-        threads.setOnItemClickListener(
-                (list, view, position, id) -> {
-                    Object item = list.getItemAtPosition(position);
-                    if (item instanceof Item) session.start(Op.OPEN, ((Item) item).key, null);
-                });
-
-        messagesNote = new TextView(this, null, 0, R.style.JosText_Note);
-        messages.addHeaderView(messagesNote, null, false);
-        // Sits where the message box will go.
-        View footer = getLayoutInflater().inflate(R.layout.t3_signed_out, messages, false);
-        providerButton(footer);
-        messages.addFooterView(footer, null, false);
-        messageRows = new Rows(false);
-        messages.setAdapter(messageRows);
-
-        findViewById(R.id.t3_back).setOnClickListener(view -> showList());
-        findViewById(R.id.t3_new).setOnClickListener(view -> compose());
-        findViewById(R.id.t3_reconnect).setOnClickListener(view -> session.reconnect());
-        render();
-        if (session.open != null) showLatest();
-        if (session.composing) compose();
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == 1 && result == RESULT_OK) refresh = true;
     }
 
     @Override
@@ -142,186 +81,213 @@ public final class T3Activity extends Activity {
             startActivity(
                     new Intent(this, ProviderLoginActivity.class)
                             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            return;
+        }
+        connect(refresh);
+        refresh = false;
+    }
+
+    private void connect(boolean reload) {
+        if (connecting) return;
+        connecting = true;
+        int attempt = ++generation;
+        if (browser == null) {
+            status.setText(R.string.t3_loading);
+            status.setVisibility(View.VISIBLE);
+        }
+        worker.execute(
+                () -> {
+                    try {
+                        // Make the same Projects workspace available to the CLI and the web client.
+                        if (origin == null)
+                            T3Runtime.call(getApplicationContext(), "list", null, null);
+                        JSONObject reply =
+                                T3Runtime.call(getApplicationContext(), "web", null, null);
+                        String address = reply.getString("url");
+                        String pin = reply.getString("certificateSha256");
+                        String cookie = reply.getString("cookie");
+                        if (reply.length() != 3
+                                || !address.matches(
+                                        "https://127([.][0-9]{1,3}){3}:[1-9][0-9]{0,4}/")
+                                || !pin.matches("[a-f0-9]{64}")
+                                || !cookie.matches(
+                                        "__Host-jesusd=[a-f0-9]{64}; Path=/; Secure; HttpOnly; SameSite=Strict"))
+                            throw new SecurityException();
+                        runOnUiThread(
+                                () -> {
+                                    if (attempt != generation) return;
+                                    connecting = false;
+                                    if (!reload && browser != null && address.equals(origin))
+                                        return;
+                                    open(address, pin, cookie);
+                                });
+                    } catch (Exception ex) {
+                        int message =
+                                ex instanceof SecurityException
+                                        ? R.string.t3_error_blocked
+                                        : R.string.t3_error_connect;
+                        runOnUiThread(
+                                () -> {
+                                    if (attempt == generation) fail(message);
+                                });
+                    }
+                });
+    }
+
+    private void open(String address, String pin, String cookie) {
+        closePage();
+        WebView page = new WebView(this);
+        browser = page;
+        origin = address;
+        page.setSaveEnabled(false);
+        page.setSaveFromParentEnabled(false);
+        WebSettings settings = page.getSettings();
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccess(false);
+        settings.setGeolocationEnabled(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptThirdPartyCookies(page, false);
+        page.setWebChromeClient(
+                new WebChromeClient() {
+                    @Override
+                    public boolean onConsoleMessage(ConsoleMessage line) {
+                        return true;
+                    }
+                });
+        page.setWebViewClient(new Client(address, pin));
+        content.addView(page, new FrameLayout.LayoutParams(-1, -1));
+        cookies.setCookie(
+                address,
+                cookie,
+                accepted -> {
+                    if (page != browser) return;
+                    if (accepted) page.loadUrl(address);
+                    else fail(R.string.t3_error_blocked);
+                });
+    }
+
+    private final class Client extends WebViewClient {
+        final String address, pin;
+
+        Client(String address, String pin) {
+            this.address = address;
+            this.pin = pin;
+        }
+
+        private boolean local(Uri url) {
+            return "https".equals(url.getScheme())
+                    && Uri.parse(address).getEncodedAuthority().equals(url.getEncodedAuthority());
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView page, WebResourceRequest request) {
+            return !local(request.getUrl());
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(
+                WebView page, WebResourceRequest request) {
+            Uri url = request.getUrl();
+            if (local(url)) return null;
+            // Linked servers may use HTTPS. Never send the gateway cookie to another port.
+            if (!request.isForMainFrame()
+                    && "https".equals(url.getScheme())
+                    && !Uri.parse(address).getHost().equals(url.getHost())) return null;
+            return new WebResourceResponse(
+                    "text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+        }
+
+        @Override
+        public void onReceivedSslError(WebView page, SslErrorHandler handler, SslError error) {
+            try {
+                if (page == browser && local(Uri.parse(error.getUrl()))) {
+                    byte[] der = error.getCertificate().getX509Certificate().getEncoded();
+                    byte[] digest = MessageDigest.getInstance("SHA-256").digest(der);
+                    StringBuilder hex = new StringBuilder(64);
+                    for (byte b : digest)
+                        hex.append(Character.forDigit((b >> 4) & 15, 16))
+                                .append(Character.forDigit(b & 15, 16));
+                    if (pin.contentEquals(hex)) {
+                        handler.proceed();
+                        return;
+                    }
+                }
+            } catch (Exception invalid) {
+                // A missing or malformed certificate is never trusted.
+            }
+            handler.cancel();
+        }
+
+        @Override
+        public void onReceivedError(
+                WebView page, WebResourceRequest request, WebResourceError error) {
+            if (request.isForMainFrame() && page == browser) fail(R.string.t3_error_connect);
+        }
+
+        @Override
+        public void onReceivedHttpError(
+                WebView page, WebResourceRequest request, WebResourceResponse response) {
+            if (request.isForMainFrame() && page == browser) fail(R.string.t3_error_connect);
+        }
+
+        @Override
+        public void onPageCommitVisible(WebView page, String url) {
+            if (page == browser) status.setVisibility(View.GONE);
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView page, RenderProcessGoneDetail detail) {
+            if (page == browser) fail(R.string.t3_error_connect);
+            return true;
         }
     }
 
-    private void providerButton(View parent) {
-        parent.findViewById(R.id.t3_provider_sign_in)
-                .setOnClickListener(
-                        view -> startActivity(new Intent(this, ProviderLoginActivity.class)));
+    private void fail(int message) {
+        connecting = false;
+        closePage();
+        status.setText(message);
+        status.setVisibility(View.VISIBLE);
     }
 
-    @Override
-    protected void onStart() {
-        super.onStart();
-        if (ProviderLoginActivity.pending()) return;
-        // Picks up threads made elsewhere. Leaves an open thread and running work alone.
-        if (!session.busy() && session.open == null && !session.composing) {
-            session.start(Op.LIST, null, null);
-        }
-    }
-
-    @Override
-    public Object onRetainNonConfigurationInstance() {
-        return session;
+    private void closePage() {
+        if (browser == null) return;
+        WebView old = browser;
+        browser = null;
+        CookieManager.getInstance()
+                .setCookie(
+                        origin,
+                        "__Host-jesusd=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0",
+                        null);
+        origin = null;
+        content.removeView(old);
+        old.clearSslPreferences();
+        old.destroy();
     }
 
     @Override
     protected void onDestroy() {
-        // The session remembers that the dialog was open and what was typed.
-        if (composer != null) {
-            composer.setOnDismissListener(null);
-            composer.dismiss();
-        }
-        if (session.screen == this) session.screen = null;
-        if (!isChangingConfigurations()) session.worker.shutdown();
+        generation++;
+        worker.shutdownNow();
+        closePage();
         super.onDestroy();
-    }
-
-    private void showList() {
-        session.open = null;
-        session.messages = null;
-        render();
-        if (!session.busy()) session.start(Op.LIST, null, null);
-    }
-
-    private void compose() {
-        if (session.busy() || session.project == null || composer != null) return;
-        session.composing = true;
-        Dialog dialog = new Dialog(this, R.style.JosTheme_Overlay);
-        dialog.setContentView(R.layout.t3_new);
-        dialog.getWindow()
-                .setLayout(
-                        WindowManager.LayoutParams.MATCH_PARENT,
-                        WindowManager.LayoutParams.WRAP_CONTENT);
-        dialog.getWindow()
-                .setSoftInputMode(
-                        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-                                | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        EditText title = dialog.findViewById(R.id.t3_new_title);
-        title.setText(session.draft);
-        title.setSelection(title.length());
-        title.addTextChangedListener(
-                new TextWatcher() {
-                    @Override
-                    public void beforeTextChanged(CharSequence s, int start, int n, int after) {}
-
-                    @Override
-                    public void onTextChanged(CharSequence s, int start, int before, int n) {}
-
-                    @Override
-                    public void afterTextChanged(Editable text) {
-                        session.draft = text.toString();
-                    }
-                });
-        title.setOnEditorActionListener(
-                (view, action, event) -> {
-                    if (action != EditorInfo.IME_ACTION_DONE) return false;
-                    create();
-                    return true;
-                });
-        dialog.findViewById(R.id.t3_new_create).setOnClickListener(view -> create());
-        dialog.findViewById(R.id.t3_new_cancel).setOnClickListener(view -> dialog.cancel());
-        dialog.setOnDismissListener(
-                closed -> {
-                    composer = null;
-                    session.composing = false;
-                });
-        composer = dialog;
-        dialog.show();
-        title.requestFocus();
-    }
-
-    private void create() {
-        if (composer == null || session.busy()) return;
-        composer.dismiss();
-        String title = session.draft.strip();
-        session.start(Op.NEW, null, title.isEmpty() ? getString(R.string.t3_new_default) : title);
-    }
-
-    private void render() {
-        boolean thread = session.open != null;
-        text(
-                findViewById(R.id.t3_heading),
-                thread ? label(session.title(session.open)) : getString(R.string.t3_title));
-        show(findViewById(R.id.t3_back), thread);
-        show(threads, !thread);
-        show(messages, thread);
-        text(
-                project,
-                session.project == null ? getString(R.string.t3_project_unknown) : session.project);
-        show(threadsEmpty, session.project != null && session.threads.isEmpty());
-        threadRows.set(session.threads);
-
-        List<Item> shown = session.messages == null ? List.of() : session.messages;
-        text(
-                messagesNote,
-                !shown.isEmpty()
-                        ? ""
-                        : getString(
-                                session.messages == null
-                                        ? R.string.t3_messages_missing
-                                        : R.string.t3_messages_empty));
-        messageRows.set(shown);
-
-        TextView status = findViewById(R.id.t3_status);
-        show(status, session.busy());
-        if (session.busy()) text(status, getString(session.running.running));
-        TextView error = findViewById(R.id.t3_error);
-        show(error, session.error != 0);
-        if (session.error != 0) text(error, errorText());
-        show(findViewById(R.id.t3_reconnect), session.error != 0);
-        View create = findViewById(R.id.t3_new);
-        show(create, !thread);
-        create.setEnabled(!session.busy() && session.project != null);
-        show(findViewById(R.id.t3_bar), !thread || session.busy() || session.error != 0);
-
-        if (thread == backRegistered) return;
-        backRegistered = thread;
-        // Only registered inside a thread, so Back from the list leaves as usual.
-        if (thread) {
-            getOnBackInvokedDispatcher()
-                    .registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
-        } else {
-            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
-        }
-    }
-
-    private String errorText() {
-        String text = getString(session.error);
-        if (session.failed == Op.NEW) return text + " " + getString(R.string.t3_error_new);
-        if (session.project != null) return text + " " + getString(R.string.t3_error_stale);
-        return text;
-    }
-
-    private String label(String title) {
-        return title == null || title.isBlank() ? getString(R.string.t3_untitled) : title;
-    }
-
-    private void showLatest() {
-        messages.setSelection(messages.getCount() - 1);
-    }
-
-    private static void show(View view, boolean visible) {
-        view.setVisibility(visible ? View.VISIBLE : View.GONE);
-    }
-
-    /** Skips unchanged text, which a screen reader would announce again. */
-    private static void text(TextView view, String value) {
-        if (!value.contentEquals(view.getText())) view.setText(value);
     }
 
     private void fitSystemBars() {
         getWindow().setDecorFitsSystemWindows(false);
-        root.setOnApplyWindowInsetsListener(
-                (view, insets) -> {
-                    Insets bars =
-                            insets.getInsets(
-                                    WindowInsets.Type.systemBars()
-                                            | WindowInsets.Type.displayCutout());
-                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                    return WindowInsets.CONSUMED;
-                });
+        findViewById(R.id.t3_root)
+                .setOnApplyWindowInsetsListener(
+                        (view, insets) -> {
+                            Insets bars =
+                                    insets.getInsets(
+                                            WindowInsets.Type.systemBars()
+                                                    | WindowInsets.Type.displayCutout()
+                                                    | WindowInsets.Type.ime());
+                            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                            return WindowInsets.CONSUMED;
+                        });
         int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         int light =
                 WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -330,223 +296,5 @@ public final class T3Activity extends Activity {
                 .getInsetsController()
                 .setSystemBarsAppearance(
                         night == Configuration.UI_MODE_NIGHT_YES ? 0 : light, light);
-    }
-
-    private final class Rows extends BaseAdapter {
-        private final boolean forThreads;
-        private List<Item> items = List.of();
-
-        Rows(boolean forThreads) {
-            this.forThreads = forThreads;
-        }
-
-        void set(List<Item> next) {
-            items = next;
-            // Also refreshes which rows can be tapped.
-            notifyDataSetChanged();
-        }
-
-        @Override
-        public int getCount() {
-            return items.size();
-        }
-
-        @Override
-        public Object getItem(int position) {
-            return items.get(position);
-        }
-
-        @Override
-        public long getItemId(int position) {
-            return position;
-        }
-
-        @Override
-        public boolean areAllItemsEnabled() {
-            return false;
-        }
-
-        @Override
-        public boolean isEnabled(int position) {
-            return forThreads && !session.busy();
-        }
-
-        @Override
-        public View getView(int position, View reused, ViewGroup parent) {
-            View row =
-                    reused != null
-                            ? reused
-                            : getLayoutInflater().inflate(R.layout.t3_row, parent, false);
-            Item item = items.get(position);
-            TextView label = row.findViewById(R.id.t3_row_label);
-            TextView text = row.findViewById(R.id.t3_row_text);
-            if (forThreads) {
-                label.setText(
-                        item.key.equals(session.selected)
-                                ? R.string.t3_resume_last
-                                : R.string.t3_resume);
-                text.setText(label(item.text));
-            } else {
-                label.setText(role(item.key));
-                text.setText(item.text);
-            }
-            return row;
-        }
-
-        private int role(String role) {
-            switch (role) {
-                case "user":
-                    return R.string.t3_role_user;
-                case "assistant":
-                    return R.string.t3_role_agent;
-                case "system":
-                    return R.string.t3_role_system;
-                default:
-                    return R.string.t3_role_other;
-            }
-        }
-    }
-
-    /** State and work that survive rotation. Used only on the main thread, except the worker. */
-    private static final class Session {
-        final ExecutorService worker = Executors.newSingleThreadExecutor();
-        private final Context app;
-        T3Activity screen;
-
-        String project; // Null until the first answer.
-        List<Item> threads = List.of();
-        String selected; // The runtime's last opened thread.
-        String open; // The thread on screen, or null for the list.
-        List<Item> messages;
-
-        Op running, failed;
-        String failedId;
-        int error;
-
-        boolean composing;
-        String draft = "";
-
-        Session(Context context) {
-            app = context.getApplicationContext();
-        }
-
-        boolean busy() {
-            return running != null;
-        }
-
-        String title(String id) {
-            for (Item thread : threads) if (thread.key.equals(id)) return thread.text;
-            return null;
-        }
-
-        /** Never repeats a create, which may have worked before the failure. */
-        void reconnect() {
-            if (failed == Op.OPEN) start(Op.OPEN, failedId, null);
-            else start(Op.LIST, null, null);
-        }
-
-        void start(Op op, String id, String title) {
-            if (busy()) return;
-            running = op;
-            failed = null;
-            failedId = null;
-            error = 0;
-            changed();
-            worker.execute(
-                    () -> {
-                        Reply reply = null;
-                        int problem = 0;
-                        try {
-                            reply = parse(T3Runtime.call(app, op.wire, id, title));
-                        } catch (Exception | LinkageError failure) {
-                            problem = explain(failure);
-                        }
-                        Reply result = reply;
-                        int code = problem;
-                        MAIN.post(() -> finish(op, id, result, code));
-                    });
-        }
-
-        private void finish(Op op, String id, Reply reply, int problem) {
-            running = null;
-            if (reply == null) {
-                error = problem;
-                failed = op;
-                failedId = id;
-                changed();
-                return;
-            }
-            project = reply.project;
-            threads = reply.threads;
-            selected = reply.selected;
-            if (op == Op.NEW) draft = "";
-            if (op != Op.LIST) {
-                // Without a selection, a new thread simply appears in the list.
-                open = op == Op.OPEN ? id : selected;
-                messages = reply.messages;
-                if (op == Op.NEW && messages == null) messages = List.of();
-            }
-            changed();
-            if (open != null && screen != null) screen.showLatest();
-        }
-
-        private void changed() {
-            if (screen != null) screen.render();
-        }
-    }
-
-    /** Fixed text only. The exception's own message could contain private data. */
-    private static int explain(Throwable failure) {
-        if (failure instanceof FileNotFoundException || failure instanceof LinkageError) {
-            return R.string.t3_error_missing;
-        }
-        if (failure instanceof SocketTimeoutException || failure instanceof TimeoutException) {
-            return R.string.t3_error_timeout;
-        }
-        if (failure instanceof IOException) return R.string.t3_error_connect;
-        if (failure instanceof SecurityException) return R.string.t3_error_blocked;
-        if (failure instanceof JSONException) return R.string.t3_error_response;
-        return R.string.t3_error_failed;
-    }
-
-    private static Reply parse(JSONObject json) throws JSONException {
-        if (json == null) throw new JSONException("empty");
-        List<Item> threads = items(json.getJSONArray("threads"), "id", "title");
-        for (Item thread : threads) {
-            if (thread.key.isEmpty()) throw new JSONException("id");
-        }
-        String selected = json.isNull("selected") ? "" : json.getString("selected");
-        return new Reply(
-                clean(json.getString("project")),
-                threads,
-                selected.isEmpty() ? null : selected,
-                json.isNull("messages")
-                        ? null
-                        : items(json.getJSONArray("messages"), "role", "text"));
-    }
-
-    private static List<Item> items(JSONArray array, String key, String text) throws JSONException {
-        List<Item> items = new ArrayList<>(array.length());
-        for (int i = 0; i < array.length(); i++) {
-            JSONObject item = array.getJSONObject(i);
-            items.add(new Item(item.getString(key), clean(item.getString(text))));
-        }
-        return items;
-    }
-
-    /** Drops characters that could disguise or reorder untrusted text. */
-    private static String clean(String text) {
-        StringBuilder kept = new StringBuilder(text.length());
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            boolean hidden =
-                    (Character.isISOControl(c) && c != '\n' && c != '\t')
-                            || c == 0x200E
-                            || c == 0x200F
-                            || (c >= 0x202A && c <= 0x202E)
-                            || (c >= 0x2066 && c <= 0x2069);
-            if (!hidden) kept.append(c);
-        }
-        return kept.toString();
     }
 }

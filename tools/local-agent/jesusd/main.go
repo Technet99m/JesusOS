@@ -97,12 +97,19 @@ func run() error {
 	if err := d.ready(ctx); err != nil {
 		return err
 	}
+	// The assistant's threads work without the web UI.
+	w, err := d.startWeb()
+	if err != nil {
+		os.Stderr.WriteString("jesusd: no web gateway\n")
+	} else {
+		defer w.close()
+	}
 	l, err := net.Listen("unix", socketName)
 	if err != nil {
 		return stage("socket unavailable")
 	}
 	failed := make(chan struct{})
-	s := newService(trusted, d.call)
+	s := newService(trusted, d.operations(w))
 	go func() { s.serve(l); close(failed) }()
 	select {
 	case <-ctx.Done():
@@ -231,6 +238,19 @@ func (d *daemon) ready(ctx context.Context) error {
 		}
 	}
 	return stage("server not ready")
+}
+
+// operations answers web itself and leaves everything else to the bridge.
+func (d *daemon) operations(w *web) func(context.Context, string, []byte) []byte {
+	return func(ctx context.Context, operation string, line []byte) []byte {
+		if operation != "web" {
+			return d.call(ctx, operation, line)
+		}
+		if w == nil {
+			return failure(errUnavailable)
+		}
+		return w.open(ctx)
+	}
 }
 
 // call runs the bridge exactly once and returns one line. It never tries again: the
