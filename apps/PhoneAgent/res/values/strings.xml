@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Phone Use</string>
+    <string name="description">Operate Calculator and Phone Practice during a task you start. Read their controls and send app window images to the connected model. Touch the screen or press Stop to take over.</string>
+</resources>
