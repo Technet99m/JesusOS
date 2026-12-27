@@ -40,6 +40,8 @@ javac --release 11 -Xlint:all -Werror -d "$work" "$src/DevelopmentBuild.java" "$
 java -cp "$work" org.jesusos.phoneagent.DevelopmentBuildTest
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/DraftSources.java" "$here/tests/DraftSourcesTest.java"
 java -cp "$work" org.jesusos.phoneagent.DraftSourcesTest
+javac --release 11 -Xlint:all -Werror -d "$work" "$src/ProgressGuard.java" "$here/tests/ProgressGuardTest.java"
+java -cp "$work" org.jesusos.phoneagent.ProgressGuardTest
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/TaskText.java" "$here/tests/TaskTextTest.java"
 java -cp "$work" org.jesusos.phoneagent.TaskTextTest
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/Fields.java" "$here/tests/InputTest.java"
