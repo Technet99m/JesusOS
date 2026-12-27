@@ -7,6 +7,7 @@ import android.app.KeyguardManager;
 import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -25,15 +26,21 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jesusos.assistant.fixture.linked.JellyHandoff;
 
 /**
  * Selects two comments on a page the host opened in Jelly and offers each to the assistant from the
  * selection menu, discarding both previews. It then selects the first comment again, creates one
  * draft and saves an instruction offline. After a reboot, a second phase checks that saved draft.
+ *
+ * <p>The live phases replace those two. They approve one synthetic request and one follow-up. The
+ * host delivers each request and its reply between phases.
  */
 public final class JellySelectionTests extends Instrumentation {
     private static final String SELF = "org.jesusos.jellyselectiontests";
@@ -58,6 +65,12 @@ public final class JellySelectionTests extends Instrumentation {
     private static final String SYSTEM_UI = "com.android.systemui";
     private static final String OPEN_OVERFLOW = "More options";
     private static final String CLOSE_OVERFLOW = "Close overflow";
+    private static final Set<String> LIVE = Set.of("live_start", "live_next", "live_done");
+    private static final String LIVE_INSTRUCTION = "follow up on this comment";
+    private static final String LIVE_QUESTION = "What was the selected word?";
+    private static final String LIVE_DESTINATION = "To: T3 Code / render-farm / JesusOS Lab\n";
+    private static final Pattern LIVE_THREAD =
+            Pattern.compile("Thread: ([\\x21-\\x7e]{1,256})(?:\nt3-thread://[\\x21-\\x7e]+)?");
     private static final int TAP_MS = 50;
     private static final int LONG_PRESS_MS = 900;
 
@@ -87,7 +100,8 @@ public final class JellySelectionTests extends Instrumentation {
             deadline = SystemClock.elapsedRealtime() + 70_000;
             setUp();
             if ("select".equals(phase)) select();
-            else reopen();
+            else if ("reopen".equals(phase)) reopen();
+            else live();
             result.putString("passed", String.join(",", passed));
             result.putString("result", "PASS");
             code = Activity.RESULT_OK;
@@ -97,13 +111,17 @@ public final class JellySelectionTests extends Instrumentation {
             for (StackTraceElement frame : failure.getStackTrace()) {
                 if (getClass().getName().equals(frame.getClassName())
                         && !"require".equals(frame.getMethodName())
-                        && !"await".equals(frame.getMethodName())) {
+                        && !"await".equals(frame.getMethodName())
+                        && !"reveal".equals(frame.getMethodName())
+                        && !"tap".equals(frame.getMethodName())) {
                     line = Math.max(0, frame.getLineNumber());
                     break;
                 }
             }
             result.putString("result", "FAIL");
-            result.putString("failed", stage);
+            // The live phases report only their own name. The line locates the failed step.
+            boolean live = phase != null && LIVE.contains(phase) && !"setup".equals(stage);
+            result.putString("failed", live ? phase : stage);
             result.putInt("line", line);
         }
         finish(code, result);
@@ -132,11 +150,7 @@ public final class JellySelectionTests extends Instrumentation {
     private void reopen() {
         stage = "restored";
         require(windows(APP).isEmpty());
-        getTargetContext()
-                .startActivity(
-                        new Intent(Intent.ACTION_ASSIST)
-                                .setClassName(APP, APP + ".AssistActivity")
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        launchPanel();
         awaitSaved();
         passed.add(stage);
 
@@ -161,8 +175,209 @@ public final class JellySelectionTests extends Instrumentation {
         passed.add(stage);
     }
 
+    private void launchPanel() {
+        getTargetContext()
+                .startActivity(
+                        new Intent(Intent.ACTION_ASSIST)
+                                .setClassName(APP, APP + ".AssistActivity")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    private void live() {
+        stage = phase;
+        if ("live_start".equals(phase)) liveStart();
+        else if ("live_next".equals(phase)) liveNext();
+        else liveDone();
+        passed.clear();
+        passed.add(phase);
+    }
+
+    /** Selects the comment in Jelly, cancels one review, then approves the same request. */
+    private void liveStart() {
+        // An old reference must never satisfy a later phase.
+        require(livePreferences().edit().clear().commit());
+        awaitPage();
+        offer("draft", FIRST);
+        press("share_create", "Create draft");
+        awaitLiveDraft("");
+        enter("draft", LIVE_INSTRUCTION);
+        awaitLiveDraft(LIVE_INSTRUCTION);
+
+        String request =
+                LIVE_DESTINATION
+                        + "New thread\n\nQuote:\n"
+                        + FIRST
+                        + "\n\nInstruction:\n"
+                        + LIVE_INSTRUCTION;
+        review("linked_review", request);
+        tap("linked_cancel");
+        await(6_000, () -> anyAppNode("linked_confirm") == null);
+        awaitLiveDraft(LIVE_INSTRUCTION);
+        // Cancelling must not queue anything.
+        require(anyAppNode("linked_status") == null && anyAppNode("linked_thread") == null);
+
+        review("linked_review", request);
+        confirm(request, LIVE_INSTRUCTION);
+    }
+
+    /** Checks the first reply, remembers its thread and approves one follow-up there. */
+    private void liveNext() {
+        openLivePanel();
+        String thread = awaitReply(LIVE_INSTRUCTION);
+        require(livePreferences().edit().putString("thread", thread).commit());
+        enter("linked_followup", LIVE_QUESTION);
+        String request =
+                LIVE_DESTINATION + "Same thread: " + thread + "\n\nInstruction:\n" + LIVE_QUESTION;
+        review("linked_followup_review", request);
+        confirm(request, LIVE_QUESTION);
+    }
+
+    private void liveDone() {
+        String thread = livePreferences().getString("thread", "");
+        require(!thread.isEmpty());
+        openLivePanel();
+        require(awaitReply(LIVE_QUESTION).equals(thread));
+    }
+
+    /** Private to this test app. Holds only the thread reference, never a reply. */
+    private SharedPreferences livePreferences() {
+        return getTargetContext().getSharedPreferences("live", Context.MODE_PRIVATE);
+    }
+
+    /** Reopens the panel, so that it shows what the host reported since the last phase. */
+    private void openLivePanel() {
+        if (!windows(APP).isEmpty()) {
+            tap("close");
+            await(6_000, () -> windows(APP).isEmpty());
+        }
+        launchPanel();
+        await(15_000, () -> APP.equals(activePackage()));
+    }
+
+    /** Requires a draft that holds only the synthetic comment and this instruction. */
+    private void awaitLiveDraft(String instruction) {
+        await(15_000, () -> has("quoted_context", QUOTED + FIRST) && has("draft", instruction));
+        settle();
+        reveal("quoted_context");
+        reveal("draft");
+        AccessibilityNodeInfo context = anyAppNode("quoted_context");
+        AccessibilityNodeInfo draft = anyAppNode("draft");
+        require(has("quoted_context", QUOTED + FIRST) && context != null && readOnly(context));
+        require(has("draft", instruction) && draft != null && draft.isEditable());
+        require(anyAppNode("quote_shortened") == null && anyAppNode("quote_links") == null);
+    }
+
+    /**
+     * Waits for the visible reply to this instruction and returns its thread. The status names the
+     * instruction, so an earlier reply can't pass as this one.
+     */
+    private String awaitReply(String instruction) {
+        String status = liveStatus("Completed", instruction);
+        await(15_000, () -> has("linked_status", status) && replyNamesComment());
+        settle();
+        reveal("linked_status");
+        reveal("linked_reply");
+        reveal("linked_thread");
+        require(has("linked_status", status) && replyNamesComment());
+        Matcher thread = LIVE_THREAD.matcher(text(anyAppNode("linked_thread")));
+        require(thread.matches());
+        return thread.group(1);
+    }
+
+    private boolean replyNamesComment() {
+        String reply = text(anyAppNode("linked_reply")).toString();
+        return reply.startsWith("Reply:\n") && reply.contains(FIRST);
+    }
+
+    private static String liveStatus(String state, String instruction) {
+        return "render-farm: " + state + "\nInstruction: " + instruction;
+    }
+
+    private void enter(String id, String value) {
+        reveal(id);
+        AccessibilityNodeInfo field = anyAppNode(id);
+        Bundle text = new Bundle();
+        text.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
+        guard();
+        require(field != null && field.isEditable() && field.isEnabled());
+        require(APP.equals(activePackage()));
+        require(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text));
+        await(6_000, () -> has(id, value));
+    }
+
+    /** Opens the consent screen and requires it to show exactly this request. */
+    private void review(String button, String request) {
+        tap(button);
+        await(6_000, () -> has("linked_request", request));
+        settle();
+        reveal("linked_request");
+        require(has("linked_request", request));
+    }
+
+    /** Approves the exact request just reviewed. It stays queued until the host collects it. */
+    private void confirm(String request, String instruction) {
+        await(10_000, () -> tappable("linked_confirm") != null);
+        settle();
+        AccessibilityNodeInfo confirm = tappable("linked_confirm");
+        guard();
+        require(confirm != null && APP.equals(activePackage()) && has("linked_request", request));
+        require(confirm.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        String queued = liveStatus("Queued", instruction);
+        await(10_000, () -> anyAppNode("linked_confirm") == null && has("linked_status", queued));
+        reveal("linked_status");
+    }
+
+    private void reveal(String id) {
+        await(6_000, () -> onScreen(anyAppNode(id)));
+    }
+
+    /** Matches the whole text, even if the node is scrolled out of view. */
+    private boolean has(String id, String expected) {
+        AccessibilityNodeInfo node = anyAppNode(id);
+        // An empty field reports its hint as text.
+        return node != null && expected.contentEquals(node.isShowingHintText() ? "" : text(node));
+    }
+
+    /** Taps one of the assistant's controls, scrolling to it if needed. */
+    private void tap(String id) {
+        // The assistant can ignore or disable a button until its window settles.
+        await(10_000, () -> tappable(id) != null);
+        settle();
+        AccessibilityNodeInfo node = tappable(id);
+        guard();
+        require(node != null && APP.equals(activePackage()));
+        require(node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+    }
+
+    private AccessibilityNodeInfo tappable(String id) {
+        AccessibilityNodeInfo node = anyAppNode(id);
+        if (!onScreen(node) || !node.isEnabled() || !node.isClickable()) return null;
+        require(APP.contentEquals(string(node.getPackageName())));
+        AccessibilityWindowInfo window = node.getWindow();
+        return window != null && window.isFocused() ? node : null;
+    }
+
+    /** Asks for a hidden node to be scrolled into view. The caller looks again. */
+    private static boolean onScreen(AccessibilityNodeInfo node) {
+        if (node == null) return false;
+        if (node.isVisibleToUser()) return true;
+        node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+        return false;
+    }
+
+    /** Returns this node even if it is scrolled out of view, or null. */
+    private AccessibilityNodeInfo anyAppNode(String id) {
+        List<AccessibilityNodeInfo> nodes =
+                walk(
+                        windows(APP),
+                        node -> (APP + ":id/" + id).equals(node.getViewIdResourceName()));
+        require(nodes.size() <= 1);
+        return nodes.isEmpty() ? null : nodes.get(0);
+    }
+
     private void setUp() throws Exception {
-        require("select".equals(phase) || "reopen".equals(phase));
+        require(phase != null);
+        require("select".equals(phase) || "reopen".equals(phase) || LIVE.contains(phase));
         require(marker != null && marker.matches("ThreadCheck[0-9a-f]{12}"));
         Context self = getTargetContext();
         require(SELF.equals(self.getPackageName()));

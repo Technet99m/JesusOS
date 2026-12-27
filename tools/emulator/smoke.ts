@@ -45,6 +45,7 @@ function config() {
       linked: { type: "string" },
       "selection-menu": { type: "string" },
       "jelly-selection": { type: "string" },
+      "live-t3": { type: "string" },
       "wg-manager": { type: "string" },
       wireguard: { type: "string" },
       "wg-users": { type: "boolean", default: false },
@@ -131,6 +132,16 @@ function config() {
     "jelly-selection",
     "JellySelectionTests.apk",
   );
+  const liveT3 = v["live-t3"];
+  if (
+    liveT3 !== undefined &&
+    (!jellySelection ||
+      process.env.JESUSOS_LAB_PROJECT !== liveT3 ||
+      !/^mcp:[0-9a-f-]{36}$/.test(liveT3))
+  )
+    throw Error(
+      "Use --live-t3 PROJECT_ID only with the isolated Jelly selection test",
+    );
   if (v.checksums && image.kind !== "lineage")
     throw Error("--checksums requires a Lineage image");
   const fixtures = v.fixtures && realpathSync(v.fixtures);
@@ -240,6 +251,7 @@ function config() {
     assistRole: v["assist-role"],
     selectionMenu,
     jellySelection,
+    liveT3,
     debugSettings,
     wireguard: v.wireguard && realpathSync(v.wireguard),
     wgUsers: v["wg-users"],
@@ -340,7 +352,8 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         if (
           c.jellySelection &&
           args[0] === "shell" &&
-          args[1]?.startsWith("am instrument ")
+          (args[1]?.startsWith("am instrument ") ||
+            args[1]?.startsWith("content call "))
         )
           throw new AdbFailure("Jelly instrumentation command failed");
         const name =
@@ -553,7 +566,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     );
   }
   const marker = "ThreadCheck" + crypto.randomUUID().slice(-12);
-  async function network() {
+  async function network(bootId: string) {
     const nonce = crypto.randomUUID();
     const jelly = c.jellySelection
       ? await import("./jelly-selection")
@@ -633,13 +646,24 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         if (!browserSeen && c.image.kind === "lineage")
           throw Error("Browser did not request the local fixture");
         if (jelly && c.jellySelection) {
-          await jelly.testJellySelection(
-            c.jellySelection,
-            marker,
-            command,
-            record,
-            "select",
-          );
+          if (c.liveT3) {
+            const { testLiveT3 } = await import("./live-t3");
+            await testLiveT3(
+              c.jellySelection,
+              c.liveT3,
+              marker,
+              bootId,
+              command,
+              record,
+            );
+          } else
+            await jelly.testJellySelection(
+              c.jellySelection,
+              marker,
+              command,
+              record,
+              "select",
+            );
         }
       }
     } finally {
@@ -721,7 +745,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       }
     }
     await launch("settings", "-a android.settings.SETTINGS");
-    await network();
+    await network(id);
     if (!/^\d+$/.test(pid) || pid !== (await shell("pidof system_server")))
       throw Error("system_server restarted");
     record("system_server stable", { pid });
@@ -767,7 +791,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       await Bun.sleep(8000);
       await crashCheck();
     }
-    if (c.jellySelection) {
+    if (c.jellySelection && !c.liveT3) {
       const { testJellySelection } = await import("./jelly-selection");
       await testJellySelection(
         c.jellySelection,
