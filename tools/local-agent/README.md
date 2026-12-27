@@ -19,8 +19,8 @@ prompt. The [local gateway](jesusd/web.md) authenticates the WebView with a
 private session. The client handles the composer, streaming, history and
 environment settings. For linked servers, use HTTPS with a certificate
 trusted by Android. The WebView blocks cleartext LAN addresses and does
-not accept custom certificate exceptions for linked hosts. Tapping Reconnect reloads the local client. A running
-turn may outlive the view, so check its history before resending.
+not accept custom certificate exceptions for linked hosts. Tapping Reconnect
+reloads the local client. A running turn may outlive the view, so check its history before resending.
 
 New installations and old settings without a saved mode default to requiring
 approval. Explicit choices, existing drafts and existing threads can differ.
@@ -40,8 +40,8 @@ Keep the emulator awake until the attempt completes.
 The userdebug image and its shared runtime UID are for
 development. Anyone who controls the emulator host can access guest data.
 
-1. Unlock Android at least once. Open **T3 Code**, then **Sign in to OpenAI** → **Start sign-in**. On another
-   trusted device, open the exact official address shown and enter the code
+1. Unlock Android at least once. Open **T3 Code**, then **Sign in to OpenAI** → **Start sign-in**.
+   On another trusted device, open the exact official address shown and enter the code
    there. Never put it in a message, a command or a test report. Wait for
    confirmation on the phone. Home and reopening T3 Code keep the attempt
    alive while the app process runs. Returning hides the code from mirrors
@@ -83,6 +83,10 @@ Neither run establishes a signed-in guest result.
 The product build installs the pinned read-only server, web client and notices in
 `/product/bin/jos`. It replaces the pinned executable's ELF interpreter path
 with the bundled Debian loader, leaving the executable offsets intact.
+It includes the [upstream MIT notice](T3-LICENSE) and the client's
+third-party notices. Review the [upstream branding policy](https://github.com/pingdotgg/t3code/blob/v0.1.18/TRADEMARK.md)
+and the licensing of bundled dependencies before distributing an image.
+
 The product includes a service policy for this emulator. It leaves the Android
 app syscall filter intact and copies no accounts. Keep the test kit below out of the image.
 
