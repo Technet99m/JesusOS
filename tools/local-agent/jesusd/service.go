@@ -41,15 +41,18 @@ var knownErrors = map[code]bool{errRequest: true, "bad_config": true, errUnavail
 func failure(c code) []byte { return []byte(`{"error":"` + string(c) + `"}` + "\n") }
 
 type service struct {
-	allow func(*net.UnixConn) bool
-	call  func(ctx context.Context, operation string, line []byte) []byte
-	slots chan struct{} // connected clients
-	turn  chan struct{} // the one running request
-	queue time.Duration
+	channels peerChannels
+	allow    func(*net.UnixConn) bool
+	call     func(ctx context.Context, operation string, line []byte) []byte
+	slots    chan struct{} // connected clients
+	turn     chan struct{} // the one running request
+	queue    time.Duration
+	stream   func(*net.UnixConn, []byte)
+	peer     func([]byte) []byte
 }
 
 func newService(allow func(*net.UnixConn) bool, call func(context.Context, string, []byte) []byte) *service {
-	return &service{allow, call, make(chan struct{}, maxClients), make(chan struct{}, 1), queueTime}
+	return &service{allow: allow, call: call, slots: make(chan struct{}, maxClients), turn: make(chan struct{}, 1), queue: queueTime}
 }
 
 // serve returns when the socket fails.
@@ -88,6 +91,28 @@ func (s *service) handle(conn *net.UnixConn) {
 	operation, line, ok := readRequest(conn)
 	if !ok {
 		send(conn, failure(errRequest))
+		return
+	}
+	if operation == "peerChannel" {
+		s.channels.offer(conn, line)
+		return
+	}
+	if operation == "peer" {
+		if s.peer == nil {
+			send(conn, failure(errUnavailable))
+			return
+		}
+		send(conn, s.peer(line))
+		return
+	}
+	if operation == "reply" {
+		if s.stream == nil {
+			send(conn, failure(errUnavailable))
+			return
+		}
+		defer conn.Close()
+		conn.SetReadDeadline(time.Time{})
+		s.stream(conn, line)
 		return
 	}
 	if operation == "login" || operation == "vision" || operation == "preflight" || operation == "phone" || operation == "manual" {
@@ -133,11 +158,14 @@ func readRequest(r io.Reader) (string, []byte, bool) {
 		}
 	}
 	var req struct {
-		Operation string `json:"operation"`
-		ThreadID  string `json:"threadId"`
-		Title     string `json:"title"`
-		Question  string `json:"question"`
-		Frame     []byte `json:"frame"`
+		Operation string          `json:"operation"`
+		Address   string          `json:"address"`
+		ThreadID  string          `json:"threadId"`
+		Title     string          `json:"title"`
+		Question  string          `json:"question"`
+		Peer      json.RawMessage `json:"peer"`
+		Reply     json.RawMessage `json:"reply"`
+		Frame     []byte          `json:"frame"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(buf))
 	dec.DisallowUnknownFields()
@@ -145,6 +173,24 @@ func readRequest(r io.Reader) (string, []byte, bool) {
 		return "", nil, false
 	}
 	if _, err := dec.Token(); err != io.EOF {
+		return "", nil, false
+	}
+	if req.Operation == "peerChannel" {
+		return req.Operation, buf, len(buf) <= 512 && req.Address != "" && req.Peer == nil && req.Reply == nil && req.ThreadID == "" && req.Title == "" && req.Question == "" && req.Frame == nil
+	}
+	if req.Address != "" {
+		return "", nil, false
+	}
+	if req.Operation == "peer" {
+		return req.Operation, buf, len(buf) <= 32<<10 && req.Peer != nil && req.Reply == nil
+	}
+	if req.Peer != nil {
+		return "", nil, false
+	}
+	if req.Operation == "reply" {
+		return req.Operation, buf, req.Reply != nil
+	}
+	if req.Reply != nil {
 		return "", nil, false
 	}
 	if req.Operation == "vision" {

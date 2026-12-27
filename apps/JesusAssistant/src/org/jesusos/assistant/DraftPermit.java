@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-
 import java.util.UUID;
 import java.util.function.Consumer;
 

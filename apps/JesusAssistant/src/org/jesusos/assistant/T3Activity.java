@@ -1,6 +1,7 @@
 package org.jesusos.assistant;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -96,6 +97,8 @@ public final class T3Activity extends Activity {
     // accept a host, code, quote, thread URL or script from an external caller.
     private static String ticket;
     private static SharedDraft offered;
+    private static String offeredPath;
+    private String requestedPath;
     private SharedDraft pending;
     private boolean openConnections, useWithoutAccount;
     private boolean inserting;
@@ -105,7 +108,21 @@ public final class T3Activity extends Activity {
     }
 
     static void quote(Activity source, SharedDraft quote) {
+        offer(source, quote, null);
+    }
+
+    static void openThread(Context source, String environmentId, String threadId) {
+        if (environmentId == null
+                || threadId == null
+                || "local".equals(environmentId)
+                || !ScreenCapture.unlocked(source)) return;
+        String path = ChatRoute.thread("", environmentId + "/" + threadId);
+        if (!path.isEmpty()) offer(source, null, path);
+    }
+
+    private static void offer(Context source, SharedDraft quote, String path) {
         String action = UUID.randomUUID().toString();
+        offeredPath = path;
         ticket = action;
         offered = quote;
         new android.os.Handler(source.getMainLooper())
@@ -114,10 +131,13 @@ public final class T3Activity extends Activity {
                             if (action.equals(ticket)) {
                                 ticket = null;
                                 offered = null;
+                                offeredPath = null;
                             }
                         },
                         SharedDraft.HANDOFF_MS);
-        source.startActivity(new Intent(source, T3Activity.class).setAction(action));
+        Intent intent = new Intent(source, T3Activity.class).setAction(action);
+        if (!(source instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        source.startActivity(intent);
     }
 
     private void handoff(Intent intent) {
@@ -125,7 +145,9 @@ public final class T3Activity extends Activity {
         ticket = null;
         pending = offered;
         offered = null;
-        openConnections = pending == null;
+        requestedPath = offeredPath;
+        offeredPath = null;
+        openConnections = pending == null && requestedPath == null;
         useWithoutAccount = true;
         // onResume refreshes the origin, certificate and cookie before following the route.
         render();
@@ -187,6 +209,12 @@ public final class T3Activity extends Activity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (requestedPath != null) state.putString("replyPath", requestedPath);
+    }
+
+    @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setRecentsScreenshotEnabled(false);
@@ -196,6 +224,10 @@ public final class T3Activity extends Activity {
         bindCover();
         findViewById(R.id.quote_insert).setOnClickListener(v -> insert());
         findViewById(R.id.quote_discard).setOnClickListener(v -> clearQuote());
+        if (state != null) {
+            String restore = ChatRoute.thread("", state.getString("replyPath"));
+            if (!restore.isEmpty()) requestedPath = restore;
+        }
         handoff(getIntent());
         getOnBackInvokedDispatcher()
                 .registerOnBackInvokedCallback(
@@ -415,7 +447,11 @@ public final class T3Activity extends Activity {
                                             && pin.equals(certificate)) {
                                         // A pooled HTTPS connection may not prompt again. Keep the
                                         // verified decision for the next WebSocket handshake.
-                                        if (openConnections) {
+                                        if (requestedPath != null) {
+                                            String target = address + requestedPath;
+                                            requestedPath = null;
+                                            load(browser, address, target, cookie, false);
+                                        } else if (openConnections) {
                                             openConnections = false;
                                             load(
                                                     browser,
@@ -446,7 +482,8 @@ public final class T3Activity extends Activity {
                                     connecting = false;
                                     boolean requested = reload || refresh;
                                     refresh = false;
-                                    if (requested || browser == null) fail(message);
+                                    if (requested || browser == null || requestedPath != null)
+                                        fail(message);
                                 });
                     }
                 });
@@ -459,7 +496,12 @@ public final class T3Activity extends Activity {
         if (current == null)
             path = ChatRoute.thread(address, address + preferences().getString(LAST_THREAD, ""));
         boolean connections = openConnections || (address + ChatRoute.CONNECTIONS).equals(current);
-        String start = address + (connections ? ChatRoute.CONNECTIONS : path);
+        String start =
+                address
+                        + (requestedPath != null
+                                ? requestedPath
+                                : connections ? ChatRoute.CONNECTIONS : path);
+        requestedPath = null;
         openConnections = false;
         closePage();
         WebView page = new WebView(this);
@@ -650,6 +692,21 @@ public final class T3Activity extends Activity {
         origin = null;
         content.removeView(old);
         old.destroy();
+    }
+
+    private PeerRelay.Lease relay;
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        relay = PeerSettings.lease(this);
+    }
+
+    @Override
+    protected void onStop() {
+        if (relay != null) relay.close();
+        relay = null;
+        super.onStop();
     }
 
     @Override

@@ -82,7 +82,7 @@ final class Fields {
         return visible(value)
                 && !value.matches(
                         "back|send|mic|microphone|more|message(s)?|reply|draft(s)?|compose|chat(s)?|new"
-                            + " message|conversation|cancel|search|subject|to:?");
+                                + " message|conversation|cancel|search|subject|to:?");
     }
 
     /**

@@ -49,6 +49,9 @@ public final class AgentSettingsActivity extends Activity {
         row(R.id.agents_machines, R.drawable.agents_ic_connection, R.string.agents_machines);
         note(R.id.agents_machines, getString(R.string.agents_machines_note));
         on(R.id.agents_machines, this::machines);
+        row(R.id.agents_peer, R.drawable.agents_ic_connection, R.string.agents_peer);
+        note(R.id.agents_peer, getString(R.string.agents_peer_note));
+        on(R.id.agents_peer, () -> open(PeerSettingsActivity.class));
         row(R.id.agents_access, R.drawable.agents_ic_phone, R.string.agent_title);
         note(R.id.agents_access, getString(R.string.agents_access_note));
         on(R.id.agents_access, () -> AgentMode.launch(this));

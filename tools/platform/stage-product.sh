@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from a synced default.xml checkout while Repo and the build are idle.
+# Run from the synced target checkout while Repo and the build are idle.
 set -euo pipefail
 umask 077
 export LC_ALL=C
@@ -84,7 +84,19 @@ if [[ $action == revert ]]; then
 fi
 
 hook=vendor/lineage/config/common.mk
-product=vendor/lineage/build/target/product/lineage_sdk_phone_x86_64.mk
+case ${JESUSOS_ARCH:-x86_64} in
+x86_64)
+  product=vendor/lineage/build/target/product/lineage_sdk_phone_x86_64.mk
+  expected=default.xml
+  goarch=amd64
+  ;;
+arm64)
+  product=device/oneplus/instantnoodlep/lineage_instantnoodlep.mk
+  expected=instantnoodlep.xml
+  goarch=arm64
+  ;;
+*) fail "Unsupported JESUSOS_ARCH" ;;
+esac
 for file in .repo/manifest.xml "$hook" "$product"; do
   [[ -f $file && $(realpath -e -- "$file") == "$platform/$file" ]] ||
     fail "Run from the synced LineageOS platform root"
@@ -132,6 +144,10 @@ for dir in src res; do
   done
 done
 
+if [[ -n ${JESUSOS_TRUST:-} ]]; then
+  python3 -IB "$manifest/tools/platform/trust.py" "$JESUSOS_TRUST" "$module"
+fi
+
 if [[ -d $manifest/tools/platform/shortcut ]]; then
   shortcut=$manifest/tools/platform/shortcut
   for path in Android.bp AndroidManifest.xml product.mk res/values/config.xml; do
@@ -150,7 +166,7 @@ if [[ -n ${JESUSOS_LOCAL:-} ]]; then
   (
     mkdir -p "$JESUSOS_LOCAL"/{cache,gopath,tmp,tools-home}
     export GOCACHE=$JESUSOS_LOCAL/cache GOPATH=$JESUSOS_LOCAL/gopath TMPDIR=$JESUSOS_LOCAL/tmp HOME=$JESUSOS_LOCAL/tools-home
-    export GOTOOLCHAIN=local GOENV=off GOPROXY=off GOTELEMETRY=off CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+    export GOTOOLCHAIN=local GOENV=off GOPROXY=off GOTELEMETRY=off CGO_ENABLED=0 GOOS=linux GOARCH="$goarch"
     for helper in t3bridge jesusd; do
       (cd "$manifest/tools/local-agent/$helper" && go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$run/$helper" .)
     done
@@ -165,12 +181,14 @@ if [[ -n ${JESUSOS_LOCAL:-} ]]; then
     mkdir -p -- "$(dirname "$stage/overlay-home/$layout")"
     install -m 600 "$input" "$stage/overlay-home/$layout"
   done
-  layout=packages/apps/Aperture/app/src/main/res/values/jesusos_camera.xml
-  input=$manifest/ui/ask/overlay/$layout
-  [[ -f $input && $(realpath -e "$input") == "$input" && $(stat -c %h "$input") == 1 ]] ||
-    fail "Expected the emulator camera overlay"
-  mkdir -p -- "$(dirname "$stage/overlay-home/$layout")"
-  install -m 600 "$input" "$stage/overlay-home/$layout"
+  if [[ $goarch == amd64 ]]; then
+    layout=packages/apps/Aperture/app/src/main/res/values/jesusos_camera.xml
+    input=$manifest/ui/ask/overlay/$layout
+    [[ -f $input && $(realpath -e "$input") == "$input" && $(stat -c %h "$input") == 1 ]] ||
+      fail "Expected the emulator camera overlay"
+    mkdir -p -- "$(dirname "$stage/overlay-home/$layout")"
+    install -m 600 "$input" "$stage/overlay-home/$layout"
+  fi
   install -m 600 "$manifest/tools/platform/jesusd.rc" "$stage/runtime/jesusd.rc"
   mkdir -m 700 "$stage/runtime-policy"
   for input in "$manifest/tools/platform/runtime-policy/"*; do
@@ -188,14 +206,23 @@ MAKE
   "$manifest/tools/phone-agent/stage.sh" "$stage"
 fi
 
-python3 -IB - "$module" <<'PY'
+# Each stage selects exactly one userdebug product. Avoid installing the
+# emulator camera overlay or a host-ABI runtime on a handset.
+if [[ $goarch == arm64 ]]; then
+  for file in "$stage/product.mk" "$stage/shortcut/product.mk"; do
+    [[ -f $file ]] || continue
+    sed -i 's/lineage_sdk_phone_x86_64/lineage_instantnoodlep/g' "$file"
+  done
+fi
+
+python3 -IB - "$module" "$expected" <<'PY'
 from pathlib import Path
 import re, sys
 from xml.etree import ElementTree as ET
 
 module = Path(sys.argv[1])
-if [e.get("name") for e in ET.parse(".repo/manifest.xml").findall("include")] != ["default.xml"]:
-    sys.exit("Expected the default emulator manifest")
+if [e.get("name") for e in ET.parse(".repo/manifest.xml").findall("include")] != [sys.argv[2]]:
+    sys.exit("The platform manifest does not match the requested product")
 if not any((module / "src").rglob("*.java")):
     sys.exit("Missing Java sources")
 bp = (module / "Android.bp").read_text(encoding="utf-8")
@@ -206,7 +233,7 @@ if (re.findall(r"(?m)^\s*(\w+)\s*\{", bp) != ["android_app"]
         or re.findall(r'\bname\s*:\s*"([^"]+)"', bp) != ["JesusAssistant"]):
     sys.exit("Expected the standalone JesusAssistant android_app")
 if re.findall(r'\bproduct_specific\s*:\s*(\w+)\s*,', bp) != ["true"]:
-    sys.exit("Expected product_specific: true for the emulator product partition")
+    sys.exit("Expected product_specific: true for the product partition")
 root = ET.parse(module / "AndroidManifest.xml").getroot()
 app = root.find("application")
 if (root.get("package") != "org.jesusos.assistant" or app is None
@@ -228,4 +255,4 @@ if [[ -n $previous ]]; then
 else
   mv --no-copy --update=none-fail -T -- "$stage" "$target"
 fi
-echo "Staged JesusAssistant for the LineageOS phone userdebug emulator"
+echo "Staged JesusAssistant for the LineageOS phone userdebug product"

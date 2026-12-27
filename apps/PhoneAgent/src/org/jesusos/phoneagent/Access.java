@@ -12,7 +12,6 @@ import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
 import android.os.UserManager;
-
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;

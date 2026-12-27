@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="live_title">Agents</string>
+    <string name="live_pane">Agents reply</string>
+    <string name="live_pane_ask">Ask your agent</string>
+    <string name="live_sending">Sending</string>
+    <string name="live_stopping">Stopping</string>
+    <string name="live_working">Working</string>
+    <string name="live_reconnecting">Reconnecting</string>
+    <string name="live_your_turn">Your turn</string>
+    <string name="live_ready">Reply</string>
+    <string name="live_ready_long">A reply is ready</string>
+    <string name="live_waiting_long">Your agent needs you</string>
+    <string name="live_failed_long">Your agent couldn’t finish</string>
+    <string name="live_approval">Your agent needs your approval. Check it in the chat.</string>
+    <string name="live_waiting">Your agent needs an answer.</string>
+    <string name="live_stopped">You stopped this. Anything already changed stays as it is.</string>
+    <string name="live_stop_unclear">Stopping wasn’t confirmed. Check the chat to see if it’s still running.</string>
+    <string name="live_no_text">Done. There’s no written reply.</string>
+    <string name="live_signed_out">You’re signed out, so your question wasn’t answered.</string>
+    <string name="live_limit">Your account has reached its limit. Try again later.</string>
+    <string name="live_not_confirmed">There’s no confirmation that your question arrived. Sending it again won’t ask it twice.</string>
+    <string name="live_refused">Your question wasn’t accepted. You can change it, or ask it in a new chat.</string>
+    <string name="live_offline">You’re offline. Sending again won’t ask it twice.</string>
+    <string name="live_broken">The reply stopped early. Open the chat to see what was done.</string>
+    <plurals name="live_more">
+        <item quantity="one">%d more line</item>
+        <item quantity="other">%d more lines</item>
+    </plurals>
+    <string name="live_reply">Reply</string>
+    <string name="live_ask_hint">Ask your agent</string>
+    <string name="live_continue">Continue</string>
+    <string name="live_open_chat">Open chat</string>
+    <string name="live_sign_in">Sign in</string>
+    <string name="live_insert">Use as draft</string>
+    <string name="live_inserted">Added to %s. It hasn’t been sent.</string>
+    <string name="live_insert_again">Replace draft</string>
+    <string name="live_insert_refused">This couldn’t be added to %s. Nothing was changed.</string>
+    <string name="live_insert_unclear">Check the draft in %s. It may not have been added. Nothing was sent.</string>
+    <string name="live_insert_stopped">Stopped. Check the draft in %s.</string>
+    <string name="live_new_chat">New chat</string>
+    <string name="live_send_again">Send again</string>
+    <string name="live_send">Send</string>
+    <string name="live_stop">Stop</string>
+    <string name="live_dismiss">Close reply</string>
+    <string name="live_fold">Fold into the status bar</string>
+    <string name="live_expand">Show the whole conversation</string>
+    <string name="live_collapse">Show less</string>
+    <string name="live_speak">Speak</string>
+    <string name="live_listening">Listening</string>
+    <string name="live_not_heard">Nothing was recognized. Try again or type.</string>
+    <string name="live_picture">Picture of %s</string>
+    <string name="live_picture_remove">Don’t send the picture</string>
+    <string name="live_picture_note">Sends this picture of the screen to your agent and its model provider.</string>
+    <string name="live_picture_stays">This picture stays on the phone. %s can’t receive pictures yet.</string>
+    <string name="live_on_phone">This phone</string>
+    <string name="live_other_machine">Linked machine</string>
+    <string name="live_machine_changed">The linked project has changed. Check where this goes, then send it.</string>
+    <string name="live_change_machine">Change where this runs</string>
+    <string name="live_camera">Camera</string>
+    <string name="live_photo_note">Sends this photo to your agent and its model provider.</string>
+    <item name="live_expand" type="id" />
+    <item name="live_collapse" type="id" />
+    <item name="live_fold" type="id" />
+    <!-- Sent as the user’s message when they tap Continue. -->
+    <string name="live_continue_message">I’ve done that. Continue from the screen that’s open now.</string>
+    <string name="live_channel">Replies</string>
+</resources>

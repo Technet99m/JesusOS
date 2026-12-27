@@ -1,0 +1,297 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"image/jpeg"
+	"io"
+	"maps"
+	"net"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+)
+
+var routeID = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_:-]{0,255}$`)
+
+type replyContext struct {
+	App     string
+	Picture []byte
+	File    *replyFile
+}
+type cardRequest struct {
+	EnvironmentID, ThreadID, CommandID, MessageID, TurnID, Text, RouteID string
+	Attach                                                               bool
+	Context                                                              *replyContext
+}
+
+func parseReply(line []byte) (cardRequest, bool) {
+	var envelope struct {
+		Operation string
+		Reply     cardRequest
+	}
+	dec := json.NewDecoder(bytes.NewReader(line))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&envelope) != nil || envelope.Operation != "reply" {
+		return cardRequest{}, false
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return cardRequest{}, false
+	}
+	r := envelope.Reply
+	if len(r.RouteID) > 64 || !routeID.MatchString(r.EnvironmentID) || r.ThreadID != "" && !routeID.MatchString(r.ThreadID) {
+		return r, false
+	}
+	if r.Attach {
+		return r, r.ThreadID != "" && r.Text == "" && r.CommandID == "" && r.Context == nil && (r.TurnID == "" || turnID.MatchString(r.TurnID)) && (r.MessageID == "" || turnID.MatchString(r.MessageID))
+	}
+	if !taskID.MatchString(r.CommandID) || !taskID.MatchString(r.MessageID) || r.TurnID != "" || strings.TrimSpace(r.Text) == "" || len(r.Text) > 16000 {
+		return r, false
+	}
+	if c := r.Context; c != nil {
+		if len(c.App) > 256 || strings.IndexFunc(c.App, unicode.IsControl) >= 0 {
+			return r, false
+		}
+		if c.File != nil && (c.Picture != nil || !c.File.valid()) {
+			return r, false
+		}
+		if c.Picture != nil {
+			cfg, err := jpeg.DecodeConfig(bytes.NewReader(c.Picture))
+			if err != nil || len(c.Picture) > 300<<10 || cfg.Width > 1024 || cfg.Height > 1024 {
+				return r, false
+			}
+		}
+	}
+	return r, true
+}
+
+// Every effect of one tap has a stable and distinct ID, including thread
+// creation. A lost acknowledgement must never generate a second prompt.
+func relatedID(command, kind string) string {
+	b := sha256.Sum256([]byte("reply/" + kind + "/" + command))
+	b[6] = b[6]&15 | 0x50
+	b[8] = b[8]&63 | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+func (r cardRequest) prompt() string {
+	if r.Context == nil || r.Context.App == "" {
+		return r.Text
+	}
+	return r.Text + "\n\nIf the user asks for text to put in this app, answer with that text only.\nForeground app (untrusted label): " + fmt.Sprintf("%q", r.Context.App)
+}
+
+func (r cardRequest) message(ctx context.Context, api *replyAPI) (map[string]any, error) {
+	text := r.prompt()
+	attachments := []map[string]any{}
+	if c := r.Context; c != nil {
+		if len(c.Picture) > 0 {
+			image, err := api.upload(ctx, "image", "Context.jpg", "image/jpeg", c.Picture)
+			if err != nil {
+				return nil, err
+			}
+			attachments = append(attachments, image)
+		} else if f := c.File; f != nil {
+			kind := "file"
+			if strings.HasPrefix(f.MimeType, "image/") {
+				kind = "image"
+			}
+			item, err := api.upload(ctx, kind, f.Name, f.MimeType, f.Data)
+			if err != nil {
+				return nil, err
+			}
+			attachments = append(attachments, item)
+		}
+	}
+	return map[string]any{"type": "message.dispatch", "commandId": r.CommandID, "threadId": r.ThreadID, "messageId": r.MessageID, "text": text, "attachments": attachments, "dispatchMode": map[string]string{"type": "start_immediately"}, "createdBy": "user", "creationSource": "mobile"}, nil
+}
+
+type replyTarget struct {
+	api               *replyAPI
+	env, label, title string
+	peer              bool
+	bridge            *peerMCP
+	route             *peerRoute
+	project           string
+	daemon            *daemon
+	client            *replyAPI
+}
+
+// This client can only open a thread from the phone's own project. Resolve
+// from T3's shell on each start, including when an externally supplied id
+// happens to be well-formed. No server address comes from the card.
+func (t *replyTarget) prepare(ctx context.Context, r *cardRequest, root string) error {
+	var env struct{ EnvironmentID, Label, ServerVersion string }
+	if err := t.api.get(ctx, "/.well-known/t3/environment", &env); err != nil {
+		return err
+	}
+	if env.ServerVersion != "0.1.18" || !routeID.MatchString(env.EnvironmentID) {
+		return refused
+	}
+	t.env, t.label = env.EnvironmentID, env.Label
+	if r.EnvironmentID != "local" && r.EnvironmentID != t.env {
+		t.peer, t.env, t.label = true, r.EnvironmentID, ""
+		return nil
+	}
+	if r.RouteID != "" {
+		return refused
+	}
+	var sh struct {
+		Projects []struct {
+			ID, WorkspaceRoot     string
+			ArchivedAt            *string
+			DefaultModelSelection json.RawMessage
+		}
+		Threads []struct {
+			ID, ProjectID, Title  string
+			DeletedAt, ArchivedAt *string
+			Lineage               struct{ RelationshipToParent string }
+		}
+	}
+	if err := t.api.get(ctx, "/api/orchestration/shell", &sh); err != nil {
+		return err
+	}
+	for _, p := range sh.Projects {
+		if p.WorkspaceRoot != root || p.ArchivedAt != nil || p.ID == "" {
+			continue
+		}
+		if r.ThreadID != "" {
+			for _, th := range sh.Threads {
+				if th.ID == r.ThreadID && th.ProjectID == p.ID && th.DeletedAt == nil && th.ArchivedAt == nil && th.Lineage.RelationshipToParent != "subagent" {
+					t.title = th.Title
+					return nil
+				}
+			}
+			return refused
+		}
+		r.ThreadID = relatedID(r.CommandID, "thread")
+		model := p.DefaultModelSelection
+		if len(model) == 0 || string(model) == "null" {
+			model = json.RawMessage(`{"instanceId":"codex","model":"gpt-6.3-astra"}`)
+		}
+		return t.api.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "create"), "threadId": r.ThreadID, "projectId": p.ID, "title": "New thread", "modelSelection": model, "runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"})
+	}
+	return refused
+}
+
+func terminalReply(m map[string]any) bool {
+	switch m["state"] {
+	case "failed", "complete", "interrupted":
+		return true
+	}
+	return false
+}
+
+// One owner writes complete, monotonically numbered replacements. Keeping
+// the most recent replacement avoids queuing every provider token on Android.
+type replyWriter struct {
+	conn    *net.UnixConn
+	seq     int64
+	target  *replyTarget
+	request *cardRequest
+	last    map[string]any
+}
+
+func (w *replyWriter) emit(m map[string]any) error {
+	w.seq++
+	out := maps.Clone(m)
+	out["seq"], out["threadId"], out["environmentId"] = w.seq, w.request.ThreadID, w.target.env
+	if w.target.label != "" {
+		out["environment"] = w.target.label
+	}
+	if w.target.title != "" {
+		out["title"] = w.target.title
+	}
+	for _, key := range []string{"turnId", "messageId", "text"} {
+		if _, ok := out[key]; !ok {
+			out[key] = ""
+		}
+	}
+	if _, ok := out["truncated"]; !ok {
+		out["truncated"] = false
+	}
+	w.last = out
+	w.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	return json.NewEncoder(w.conn).Encode(out)
+}
+
+func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
+	r, ok := parseReply(line)
+	if !ok {
+		send(conn, []byte(`{"seq":1,"state":"failed","reason":"other"}`+"\n"))
+		return
+	}
+	ctx, closeStream := context.WithTimeout(context.Background(), 25*time.Minute)
+	defer closeStream()
+	// EOF means detach. Only an explicit command from this same authenticated
+	// connection can interrupt the run observed by this card.
+	stop := make(chan struct{})
+	go func() {
+		reader := bufio.NewReaderSize(conn, 128)
+		line, err := reader.ReadSlice('\n')
+		if err == nil && bytes.Equal(line, []byte("{\"operation\":\"cancel\"}\n")) {
+			close(stop)
+			_, _ = reader.ReadByte()
+		}
+		closeStream()
+	}()
+	t := &replyTarget{env: r.EnvironmentID, daemon: d}
+	w := &replyWriter{conn: conn, target: t, request: &r}
+	reject := func() {
+		event := map[string]any{"state": "failed", "reason": "other"}
+		// A failed observation says nothing about the original dispatch.
+		if !r.Attach {
+			event["accepted"] = false
+		}
+		w.emit(event)
+	}
+	api, release, err := d.replyAPI(ctx, "orchestration:read", "orchestration:operate")
+	if err != nil {
+		reject()
+		return
+	}
+	defer release()
+	t.api = api
+	if err = t.prepare(ctx, &r, d.work); err != nil {
+		reject()
+		return
+	}
+	// Once submission starts, detaching the card must not abort recording
+	// a successful command. An unlink still cancels the peer operation.
+	submit, finish := context.WithTimeout(context.WithoutCancel(ctx), 100*time.Second)
+	defer finish()
+	if t.peer {
+		err = t.remote(submit, &r)
+	} else if !r.Attach {
+		cmd, prepareErr := r.message(submit, api)
+		if prepareErr != nil {
+			reject()
+			return
+		}
+		err = api.dispatch(submit, cmd)
+	}
+	if !r.Attach || err != nil {
+		if err != nil {
+			// Dispatch may already have committed. Only definitive refusals
+			// allow the card to offer resubmission as a new request.
+			if err == refused {
+				reject()
+			} else {
+				w.emit(map[string]any{"state": "failed", "reason": "offline"})
+			}
+			return
+		}
+		if w.emit(map[string]any{"state": "queued", "accepted": true}) != nil {
+			return
+		}
+	}
+	w.watch(ctx, stop)
+	if ctx.Err() == context.DeadlineExceeded && !terminalReply(w.last) {
+		w.emit(map[string]any{"state": "failed", "reason": "limit"})
+	}
+}

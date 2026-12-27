@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/hmac"
@@ -11,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"jesusos.org/t3bridge/ws"
 	"net"
 	"net/http"
 	"os"
@@ -121,7 +121,7 @@ func TestRPCResult(t *testing.T) {
 func TestSocketFrames(t *testing.T) {
 	a, b := net.Pipe()
 	defer a.Close()
-	s := &socket{a, bufio.NewReader(a)}
+	s := ws.New(a, 1<<20)
 	pong := make(chan []byte, 1)
 	go func() {
 		b.Write([]byte{0x01, 2, 'h', 'e'}) // fragment
@@ -134,16 +134,16 @@ func TestSocketFrames(t *testing.T) {
 		b.Write(append(long, bytes.Repeat([]byte("z"), 300)...))
 		b.Write([]byte{0x81, 0x81, 0, 0, 0, 0, 'm'}) // servers must not mask
 	}()
-	if m, err := s.read(); err != nil || string(m) != "hey" {
+	if m, err := s.Read(); err != nil || string(m) != "hey" {
 		t.Fatalf("%q %v", m, err)
 	}
 	if p := <-pong; p[0] != 0x8a || p[1] != 0x81 || p[6]^p[2] != 'p' {
 		t.Fatalf("pong %x", p)
 	}
-	if m, err := s.read(); err != nil || len(m) != 300 {
+	if m, err := s.Read(); err != nil || len(m) != 300 {
 		t.Fatalf("%d %v", len(m), err)
 	}
-	if _, err := s.read(); err == nil {
+	if _, err := s.Read(); err == nil {
 		t.Fatal("accepted a masked frame")
 	}
 }

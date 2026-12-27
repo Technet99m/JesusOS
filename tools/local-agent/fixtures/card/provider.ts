@@ -1,0 +1,310 @@
+// Stands in for Codex CLI 0.180.0 behind a test T3 server. run.sh starts it with Bun.
+// Speaks `codex app-server` on stdio. No network, account or model: every answer is fixed text.
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+
+const VERSION = "0.180.0",
+  MODEL = "gpt-6.3-astra"; // T3 0.1.18's own default model
+const STEP = 500,
+  SLOW_STEP = 10_000; // ms between fragments
+// T3 0.1.18 publishes a reply paragraph by paragraph, so each fragment is one paragraph.
+const FIRST = [
+  "Studio reply one: hello from the remote Studio backend.",
+  "Fragment 2 of 10: the amber lamp is on.",
+  "Fragment 3 of 10: the easel faces north.",
+  "Fragment 4 of 10: three brushes are drying.",
+  "Fragment 5 of 10: the kiln is cold.",
+  "Fragment 6 of 10: a blue sketch is pinned up.",
+  "Fragment 7 of 10: the clay is wrapped.",
+  "Fragment 8 of 10: the window is open.",
+  "Fragment 9 of 10: the radio is off.",
+  "End of Studio reply one.",
+];
+const SECOND = [
+  "Studio reply two: this is the follow-up answer.",
+  "Step 2 of 10: move the canvas to the rack.",
+  "Step 3 of 10: label it Harbor.",
+  "Step 4 of 10: mix green with ochre.",
+  "Step 5 of 10: test it on scrap paper.",
+  "Step 6 of 10: wait for the first coat.",
+  "Step 7 of 10: add the second coat.",
+  "Step 8 of 10: sign the lower corner.",
+  "Step 9 of 10: photograph the result.",
+  "End of Studio reply two.",
+];
+const later = (n: number) => [
+  `Studio reply ${n}: another synthetic answer.`,
+  ...Array.from({ length: 8 }, (_, i) => `Note ${i + 2} of 10 for reply ${n}.`),
+  `End of Studio reply ${n}.`,
+];
+
+type Thread = { id: string; cwd: string; created: number; turns: number };
+const args = process.argv.slice(2);
+if (args.includes("--version") || args.includes("-V")) {
+  console.log(`codex-cli ${VERSION}`);
+  process.exit(0);
+}
+if (!args.includes("app-server")) {
+  console.error("fixture provider: only app-server is implemented");
+  process.exit(2);
+}
+
+const home = process.env.CODEX_HOME || `${process.env.HOME}/.codex`,
+  dir = `${home}/fixture`;
+mkdirSync(dir, { recursive: true, mode: 0o700 });
+const say = (o: object) => process.stdout.write(JSON.stringify(o) + "\n");
+const note = (method: string, params: object) => say({ method, params });
+const uuid = () => Bun.randomUUIDv7();
+const sec = () => Math.floor(Date.now() / 1000);
+const file = (id: string) => `${dir}/${id}.json`;
+const save = (t: Thread) => {
+  writeFileSync(file(t.id) + ".new", JSON.stringify(t), { mode: 0o600 });
+  renameSync(file(t.id) + ".new", file(t.id));
+};
+const load = (id: unknown): Thread | null => {
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) return null;
+  try {
+    return JSON.parse(readFileSync(file(id), "utf8"));
+  } catch {
+    return null;
+  }
+};
+const view = (t: Thread) => ({
+  id: t.id,
+  sessionId: t.id,
+  forkedFromId: null,
+  parentThreadId: null,
+  preview: "",
+  ephemeral: false,
+  section: null,
+  sectionEnteredAt: null,
+  projectId: null,
+  historyMode: "legacy",
+  modelProvider: "openai",
+  model: MODEL,
+  reasoningEffort: "low",
+  createdAt: t.created,
+  updatedAt: sec(),
+  recencyAt: null,
+  status: { type: "idle" },
+  path: file(t.id),
+  cwd: t.cwd,
+  cliVersion: VERSION,
+  originator: null,
+  source: "appServer",
+  threadSource: null,
+  agentNickname: null,
+  agentRole: null,
+  gitInfo: null,
+  name: null,
+  turns: [],
+});
+const opened = (t: Thread) => ({
+  thread: view(t),
+  model: MODEL,
+  modelProvider: "openai",
+  serviceTier: null,
+  disabledPluginIds: [],
+  cwd: t.cwd,
+  instructionSources: [],
+  approvalPolicy: "untrusted",
+  approvalsReviewer: "user",
+  sandbox: { type: "readOnly", networkAccess: false },
+  reasoningEffort: "low",
+  collaborationMode: null,
+  turnsBackwardsCursor: null,
+  itemsBackwardsCursor: null,
+});
+const turn = (id: string, status: string, began: number) => ({
+  id,
+  clientTurnId: null,
+  rootTurnId: id,
+  items: [],
+  itemsView: "notLoaded",
+  status,
+  error: null,
+  startedAt: Math.floor(began / 1000),
+  completedAt: status === "inProgress" ? null : sec(),
+  durationMs: status === "inProgress" ? null : Date.now() - began,
+});
+
+const live = new Map<string, AbortController>();
+async function answer(
+  t: Thread,
+  id: string,
+  prompt: string,
+  began: number,
+  stop: AbortSignal,
+) {
+  const n = t.turns,
+    ids = { threadId: t.id, turnId: id };
+  note("thread/status/changed", {
+    threadId: t.id,
+    status: { type: "active", activeFlags: [] },
+  });
+  note("turn/started", { threadId: t.id, turn: turn(id, "inProgress", began) });
+  const user = {
+    type: "userMessage",
+    id: uuid(),
+    clientId: null,
+    content: [{ type: "text", text: prompt, text_elements: [] }],
+  };
+  note("item/started", { ...ids, item: user, startedAtMs: Date.now() });
+  note("item/completed", { ...ids, item: user, completedAtMs: Date.now() });
+  const itemId = uuid(),
+    agent = (text: string) => ({
+      type: "agentMessage",
+      id: itemId,
+      text,
+      phase: "final_answer",
+      memoryCitation: null,
+      moderation: null,
+      delivery: null,
+      questions: null,
+    });
+  note("item/started", { ...ids, item: agent(""), startedAtMs: Date.now() });
+  const slow = prompt.includes("SlowStudio906"); // Sent by TestCardRealServer with JESUSD_SLOW=1.
+  const parts = slow
+    ? Array.from({ length: 33 }, (_, i) => `LabPulse Studio ${i + 1}.`)
+    : n === 1
+      ? FIRST
+      : n === 2
+        ? SECOND
+        : later(n);
+  let text = "";
+  for (const [i, part] of parts.entries()) {
+    await Bun.sleep(slow && i > 0 ? SLOW_STEP : STEP);
+    if (stop.aborted) break;
+    const delta = part + (i < parts.length - 1 ? "\n\n" : "");
+    text += delta;
+    note("item/agentMessage/delta", { ...ids, itemId, delta });
+  }
+  const status = stop.aborted ? "interrupted" : "completed";
+  note("item/completed", {
+    ...ids,
+    item: agent(text),
+    completedAtMs: Date.now(),
+  });
+  live.delete(t.id);
+  note("thread/status/changed", { threadId: t.id, status: { type: "idle" } });
+  note("turn/completed", { threadId: t.id, turn: turn(id, status, began) });
+}
+
+for await (const line of createInterface({ input: process.stdin })) {
+  let m: any;
+  try {
+    m = JSON.parse(line);
+  } catch {
+    continue;
+  }
+  if (!m?.method) continue;
+  if (m.id === undefined) continue;
+  const reply = (result: unknown) => say({ id: m.id, result });
+  const fail = (code: number, message: string) =>
+    say({ id: m.id, error: { code, message } });
+  const p = m.params ?? {};
+  switch (m.method) {
+    case "initialize":
+      reply({
+        userAgent: `codex_cli_rs/${VERSION} (Linux; x86_64) fixture`,
+        codexHome: home,
+        platformFamily: "unix",
+        platformOs: "linux",
+      });
+      break;
+    case "account/read":
+      reply({ account: null, userId: null, requiresOpenaiAuth: false });
+      break;
+    case "model/list":
+      reply({
+        nextCursor: null,
+        data: [
+          {
+            id: MODEL,
+            model: MODEL,
+            upgrade: null,
+            upgradeInfo: null,
+            availabilityNux: null,
+            displayName: "Studio fixture (no model)",
+            description: "Fixed test replies",
+            modelSpecialty: null,
+            hidden: false,
+            supportedReasoningEfforts: [
+              { reasoningEffort: "low", description: "Fixture" },
+            ],
+            defaultReasoningEffort: "low",
+            inputModalities: ["text", "image"],
+            supportsPersonality: false,
+            multiAgentVersion: null,
+            additionalSpeedTiers: [],
+            serviceTiers: [],
+            defaultServiceTier: null,
+            availableAccessPrograms: null,
+            isDefault: true,
+          },
+        ],
+      });
+      break;
+    case "skills/list":
+      reply({ data: [] });
+      break;
+    case "thread/start": {
+      const t = {
+        id: uuid(),
+        cwd: p.cwd || process.cwd(),
+        created: sec(),
+        turns: 0,
+      };
+      save(t);
+      reply(opened(t));
+      note("thread/started", { thread: view(t) });
+      break;
+    }
+    case "thread/resume":
+    case "thread/read": {
+      const t = load(p.threadId);
+      if (!t) fail(-32600, "no rollout found for thread");
+      else reply(m.method === "thread/read" ? { thread: view(t) } : opened(t));
+      break;
+    }
+    case "turn/start": {
+      const t = load(p.threadId);
+      if (!t) {
+        fail(-32600, "thread not found");
+        break;
+      }
+      if (live.has(t.id)) {
+        fail(-32600, "a turn is already running");
+        break;
+      }
+      const stop = new AbortController(),
+        id = uuid(),
+        began = Date.now();
+      live.set(t.id, stop);
+      t.turns++;
+      save(t);
+      reply({ turn: turn(id, "inProgress", began) });
+      void answer(
+        t,
+        id,
+        (p.input ?? [])
+          .filter((i: any) => i.type === "text")
+          .map((i: any) => i.text)
+          .join(""),
+        began,
+        stop.signal,
+      );
+      break;
+    }
+    case "turn/interrupt":
+      live.get(p.threadId)?.abort();
+      reply({});
+      break;
+    case "thread/unsubscribe":
+      reply({ status: "unsubscribed" });
+      break;
+    default:
+      fail(-32601, `fixture does not implement ${m.method}`);
+  }
+}
+process.exit(0);

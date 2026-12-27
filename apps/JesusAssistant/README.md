@@ -12,7 +12,35 @@ Settings are in Android’s **Settings → Agents**, under **Settings** when you
 - **Connection:** tap to test the phone’s service, the sign-in server and the model server.
 - **Saved drafts** and **Diagnostics:** the offline text panel, and a report while phone access is on.
 
-The assistant gesture opens the conversation. If Android provided a picture of the app on screen, it opens a question about that picture instead.
+## Ask over any app
+
+Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen access is on, the prompt shows the picture that goes along, and **✕** beside it leaves the picture out. Send, and the reply is written into a small card while the app stays usable behind it.
+
+- **Drag the card** up for the whole conversation, down to fold it into the status bar. Tap the mark there, or its notification, to bring it back.
+- **Reply** continues the same T3 thread. **Open chat** shows it in Agents. **Stop** ends the run and keeps what was written. The card says **Stopping** until the agent’s machine confirms it, and says so if it never does.
+- **Use as draft** appears only if an empty text field had focus when the prompt was opened. It puts the reply into that field, never sends it and never replaces text the user wrote. Afterwards the button says **Replace draft** and only replaces its own text.
+- If another machine is linked, a line above the field says where a new conversation runs. It starts on **This phone**. A conversation never moves. If the linked project changes while the user writes, nothing is sent until they check the new one.
+- **Send again** repeats the same command, which T3 runs only once. It is offered only when delivery is unknown. A refused question returns to the field with its picture, and **New chat** asks it in a new thread.
+
+The card is an ordinary overlay window (`TYPE_APPLICATION_OVERLAY`), only as large as what it shows. The keyboard, status bar and notification shade stay above it. It leaves the screen while the phone is locked, while Agents is open, and while [Phone Use](../PhoneAgent/README.md) works, so the agent never sees or taps it. Only the mark in the status bar stays. The notification says that a reply is ready, never what it says.
+
+The camera’s **Ask** button opens the same prompt over the camera, with the photo. On screens where Android hides every overlay, such as permission dialogs and the contact editor, the gesture opens Agents.
+
+`LiveReply` owns the card and one `ReplyStream`. `LiveReplyState` decides what is shown and has no Android code. `ReplyService` keeps the process alive during a run. Only the environment, thread, turn and message IDs are saved, to return to the conversation after an update or restart, for up to six hours or until the card is dismissed. Questions, replies and pictures stay in memory.
+
+The microphone appears only if the phone has a speech recognizer. The current image has none, so questions are typed.
+
+Without permission to draw over apps, the gesture opens Agents. It also opens the older picture question while a test host is connected.
+
+## Link an agent to a project
+
+1. On the other machine, create a new pairing code in T3. In **Settings → Agents → Link an agent**, enter its HTTPS address and code. Android may request local network access. Review the scope and choose **Allow and link**.
+2. Pick one project. Open the shortcut over an app and choose the machine before asking a question. A new conversation starts on **This phone** unless you select the other machine. Follow-ups stay in the chosen thread.
+3. For a screenshot or document, enable **Pictures and files** with a second, fresh code from the same machine. The client session can read and operate threads across that server. The phone limits its use to your chosen project and the conversations it opens. A chat started with a file uses this client to continue and stop that chat.
+4. In another app, use **Share → Ask agent** for text or one file. Review the preview and the destination, enter a request and tap **Send**. A file must have a temporary read grant and be a JPEG, PNG, PDF or plain text file of at most 256 KiB. Very large images and messages that exceed the encoded request limit are refused. A PDF preview shows its name and size only. The separate **Use in Agents** text option still prepares a quote.
+5. To disconnect, use **Link an agent → Disconnect**. This stops new requests from this phone. It cannot recall a message or undo work on the other machine. Check **Settings → Connections** there and remove any remaining access, including **Phone attachments**.
+
+A T3 agent link and a WebView sign-in are separate. To browse a remote thread in the full client, also pair that client below. The [transport notes](../../tools/local-agent/jesusd/replies.md) explain the limits, recovery and isolated tests.
 
 ## Connect another machine
 
@@ -91,11 +119,14 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,GatewayPin}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplyState}.java tests/*.java
 java -cp "$classes" org.jesusos.assistant.ChatRouteTest
 java -cp "$classes" org.jesusos.assistant.GatewayPinTest
+java -cp "$classes" org.jesusos.assistant.LiveReplyTextTest
+java -cp "$classes" org.jesusos.assistant.LiveReplyStateTest
 java -cp "$classes" org.jesusos.assistant.EntryPointTest
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
+java -cp "$classes" org.jesusos.assistant.SendToAgentInputTest
 java -cp "$classes" org.jesusos.assistant.SharedDraftTest
 java -cp "$classes" org.jesusos.assistant.LabPixelsTest
 ```
