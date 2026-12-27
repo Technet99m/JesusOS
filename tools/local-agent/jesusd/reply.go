@@ -119,7 +119,6 @@ type replyTarget struct {
 	route             *peerRoute
 	project           string
 	daemon            *daemon
-	client            *replyAPI
 	fileThread        bool
 }
 
@@ -243,10 +242,14 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	}()
 	t := &replyTarget{env: r.EnvironmentID, daemon: d}
 	w := &replyWriter{conn: conn, target: t, request: &r}
+	originalThread := r.ThreadID
 	reject := func() {
 		event := map[string]any{"state": "failed", "reason": "other"}
 		// A failed observation says nothing about the original dispatch.
 		if !r.Attach {
+			// A fresh thread ID may have been allocated before creation was
+			// refused. It isn't a destination for a corrected question.
+			r.ThreadID = originalThread
 			event["accepted"] = false
 		}
 		w.emit(event)

@@ -248,6 +248,22 @@ func TestPeerCardRealServer(t *testing.T) {
 		t.Fatal("attachment failed")
 	}
 	r.ThreadID = ""
+	// Refuse creation after the phone has allocated a deterministic ID.
+	// A corrected prompt must not be directed to a nonexistent thread.
+	r.CommandID = "80af96ae-e34d-45dc-99b1-e6c02ee846fc"
+	r.MessageID = "231c9be4-b6ee-41bf-9805-42bdb9463367"
+	stopStatus.Store(http.StatusForbidden)
+	rejected := send(r, false)
+	stopStatus.Store(0)
+	if rejected["accepted"] != false || rejected["threadId"] != "" {
+		t.Fatal("refused thread creation left a destination")
+	}
+	stopStatus.Store(http.StatusServiceUnavailable)
+	unknown := send(r, false)
+	stopStatus.Store(0)
+	if unknown["reason"] != "offline" || unknown["accepted"] != nil || unknown["threadId"] != "" {
+		t.Fatal("ambiguous thread creation left a destination or allowed editing")
+	}
 	r.CommandID = "dbfc293a-b29c-497a-957c-d663890d75bc"
 	r.MessageID = "b1670fb9-3a9e-4a24-98b2-775a4d681697"
 	if draft {
