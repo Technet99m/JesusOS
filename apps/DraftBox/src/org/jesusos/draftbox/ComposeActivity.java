@@ -4,8 +4,10 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -63,6 +65,26 @@ public final class ComposeActivity extends Activity {
                 this.<TextView>findViewById(R.id.to).setText("Back");
                 this.<TextView>findViewById(R.id.incoming).setText("");
             }
+        } else if ("delayed".equals(fixture)) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            // Count actual Android dispatches, including a duplicate that writes the same text.
+            TextView counter = new TextView(this);
+            counter.setText("Text actions 0");
+            ViewGroup form = (ViewGroup) message.getParent();
+            form.addView(counter, form.indexOfChild(message) + 1);
+            message.setAccessibilityDelegate(
+                    new View.AccessibilityDelegate() {
+                        private int actions;
+
+                        @Override
+                        public boolean performAccessibilityAction(
+                                View host, int action, Bundle args) {
+                            if (action == AccessibilityNodeInfo.ACTION_SET_TEXT) {
+                                counter.setText("Text actions " + ++actions);
+                            }
+                            return super.performAccessibilityAction(host, action, args);
+                        }
+                    });
         } else if ("long".equals(fixture)) {
             TextView incoming = findViewById(R.id.incoming);
             incoming.setMaxLines(2);

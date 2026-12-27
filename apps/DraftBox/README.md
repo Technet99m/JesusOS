@@ -70,3 +70,9 @@ It cannot tell who wrote a draft or which steps were taken. Check those in the P
 ## Controller regression variants
 
 The [signed controller test](../PhoneAgentTests/DraftInsertTests/README.md) uses optional `fixture` extras to change this test app's UI. Normal launches omit the extra. The simulated accessory has no click action or transport, even when it reads Send.
+
+### Counting text actions
+
+For a long reply, start the launcher activity with `--es fixture delayed` before choosing the recipient. The foreground editor keeps the screen awake and shows **Text actions 0** below the message. Its accessibility delegate counts every Android text replacement request, including two requests for identical text. It does not count typing on the keyboard or capture any text.
+
+Keep the same editor open. After the first reviewed insertion, require **Text actions 1** and the exact first draft. After shortening, require **Text actions 2** and the exact changed draft. Cancellation before the first insertion must leave the count at zero and the field empty. Check these before Back, rotation or any restart, which destroys the counter. Then run the independent storage check above. Count prompts and replies separately in the remote thread.

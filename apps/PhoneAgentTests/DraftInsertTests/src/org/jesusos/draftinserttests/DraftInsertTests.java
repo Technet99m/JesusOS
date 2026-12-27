@@ -78,9 +78,15 @@ public final class DraftInsertTests extends Instrumentation {
                 Thread.sleep(5000);
                 check("afterTouch", "applyDraft", id, text, "stale");
             } else if ("replace".equals(phase)
+                    || "delayed".equals(phase)
                     || "accessory".equals(phase)
                     || "long".equals(phase)
                     || "keyboard".equals(phase)) {
+                if ("delayed".equals(phase)) {
+                    // The source outlives a long reply. This is idle time, not a streaming test.
+                    Thread.sleep(330_000);
+                    report.putLong("firstDelayMs", SystemClock.elapsedRealtime() - start);
+                }
                 if ("keyboard".equals(phase)) {
                     Bundle waiting = new Bundle();
                     waiting.putString("phase", "keyboard");
@@ -108,6 +114,13 @@ public final class DraftInsertTests extends Instrumentation {
                 check("cancel", "cancelDraft", id, null, "stopped");
                 check("cancelled", "applyDraft", id, text, "stale");
                 id = UUID.randomUUID().toString();
+                if ("delayed".equals(phase)) {
+                    check("pending", "prepareDraft", id, target, "ready");
+                    Thread.sleep(32_000);
+                    check("expired", "applyDraft", id, text, "stale");
+                    check("expiredReplay", "prepareDraft", id, target, "duplicate");
+                    id = UUID.randomUUID().toString();
+                }
                 check("followup", "prepareDraft", id, target, "ready");
                 text.putString("text", "Thanks " + seed);
                 check("short", "applyDraft", id, text, "applied");

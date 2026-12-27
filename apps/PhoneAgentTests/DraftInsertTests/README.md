@@ -30,3 +30,7 @@ Run each case on an empty fixture. Start Draft Box's launcher activity with the 
 | `protected` | The editor uses FLAG_SECURE. Do not inspect its contents.         | None                    |
 
 For `accessory`, check that the label actually changed. For `switch`, verify that the displayed recipient actually changed. For `edited`, require `first=applied` before `changed=stale`. The suite checks an unrelated source handle and replayed writes separately.
+
+### Long response and permit expiry
+
+Run `fixture=delayed` with `phase=delayed`, a fresh seed and a runner timeout of at least 400 seconds. The client waits 330 seconds after recording the source before the first insertion. It also leaves a prepared request unused for 32 seconds. Require `firstDelayMs` of at least 330000, `expired=stale`, `expiredReplay=duplicate`, `short=applied` and the normal success markers. Inspect **Text actions 0** before and **Text actions 2** after, then verify the one saved shorter draft. This exercises a long idle interval and a real Android permit timeout. Streaming and reconnect need a separate integration run.
