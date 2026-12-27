@@ -149,13 +149,15 @@ func (d *daemon) prepare(home string) error {
 		if err != nil || json.Unmarshal(data, &values) != nil || values == nil {
 			return stage("settings refused")
 		}
-		if _, set := values["defaultRuntimeMode"]; set {
-			return nil
-		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return stage("settings refused")
 	}
-	values["defaultRuntimeMode"] = json.RawMessage(`"approval-required"`)
+	themed := seedTheme(state, values)
+	if _, set := values["defaultRuntimeMode"]; !set {
+		values["defaultRuntimeMode"] = json.RawMessage(`"approval-required"`)
+	} else if !themed {
+		return nil
+	}
 	data, err := json.Marshal(values)
 	if err != nil || publish(settings, data) != nil {
 		return stage("settings refused")
@@ -269,9 +271,19 @@ func (d *daemon) ready(ctx context.Context) error {
 	return stage("server not ready")
 }
 
-// operations answers web itself and leaves everything else to the bridge.
+// operations handles the local client and leaves thread operations to the bridge.
 func (d *daemon) operations(w *web) func(context.Context, string, []byte) []byte {
 	return func(ctx context.Context, operation string, line []byte) []byte {
+		// The cover only needs to know whether a sign-in is saved. Never open
+		// the credentials or start a provider on resume. This is a UI hint,
+		// not a check for a valid session or permission to run a task.
+		if operation == "account" {
+			a := account{home: d.home}
+			if a.saved() {
+				return []byte(`{"signedIn":true}` + "\n")
+			}
+			return []byte(`{"signedIn":false}` + "\n")
+		}
 		if operation != "web" {
 			return d.call(ctx, operation, line)
 		}

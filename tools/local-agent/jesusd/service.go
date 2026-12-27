@@ -162,6 +162,9 @@ func readRequest(r io.Reader) (string, []byte, bool) {
 	if req.Operation == "login" && bytes.Equal(buf, []byte(`{"operation":"login"}`+"\n")) {
 		return req.Operation, buf, true
 	}
+	if req.Operation == "account" && req.ThreadID == "" && req.Title == "" {
+		return req.Operation, buf, true
+	}
 	if req.Operation == "web" && bytes.Equal(buf, []byte(`{"operation":"web"}`+"\n")) {
 		return req.Operation, buf, true
 	}
