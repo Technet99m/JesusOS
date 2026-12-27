@@ -15,8 +15,9 @@ It starts T3 on a free loopback port, waits up to 90 seconds until a `list` succ
 which creates the "This phone" project, and only then listens on the abstract stream
 socket `org.jesusos.t3.v1`.
 
-Exit 1 means that something failed: a wrong identity or directory, a name that is taken,
-T3 not getting ready, or T3 stopping. Init restarts it. SIGTERM stops T3 and exits 0.
+Status 10–19 identifies the failing stage (identity, core limits, data directory, settings,
+port, launch, readiness, socket bind, server exit, socket failure). Status 1 covers other failures.
+Init restarts the service. SIGTERM stops T3 and exits 0.
 Stderr gets one fixed line, never output of T3 or user content.
 
 T3 and running bridges get SIGKILL when jesusd dies. The kernel drops that if they enter

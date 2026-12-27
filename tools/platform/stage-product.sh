@@ -156,6 +156,11 @@ if [[ -n ${JESUSOS_LOCAL:-} ]]; then
     done
   )
   python3 -IB "$manifest/tools/local-agent/product.py" "$JESUSOS_LOCAL" "$stage/runtime" "$run"
+  layout=packages/apps/Launcher3/res/xml/default_workspace_5x5.xml
+  input=$manifest/ui/home/overlay/$layout
+  [[ -f $input && $(realpath -e "$input") == "$input" && $(stat -c %h "$input") == 1 ]] ||
+    fail "Expected the phone launcher layout"
+  install -D -m 600 "$input" "$stage/overlay-home/$layout"
   install -m 600 "$manifest/tools/platform/jesusd.rc" "$stage/runtime/jesusd.rc"
   mkdir -m 700 "$stage/runtime-policy"
   for input in "$manifest/tools/platform/runtime-policy/"*; do
@@ -166,6 +171,7 @@ if [[ -n ${JESUSOS_LOCAL:-} ]]; then
   cat >>"$stage/product.mk" <<'MAKE'
 ifeq ($(TARGET_PRODUCT)-$(TARGET_BUILD_VARIANT),lineage_sdk_phone_x86_64-userdebug)
 PRODUCT_PACKAGES += JesusRuntime
+PRODUCT_PACKAGE_OVERLAYS += vendor/extra/overlay-home
 PRODUCT_PRIVATE_SEPOLICY_DIRS += vendor/extra/runtime-policy
 endif
 MAKE

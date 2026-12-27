@@ -1,6 +1,6 @@
 # Add JesusAssistant to the emulator image
 
-Build the unmodified [LineageOS phone](../../README.md#build-and-test-the-phone) first. This optional step uses the existing `vendor/extra/product.mk` hook in `vendor/lineage/config/common.mk`. It adds the [JesusAssistant](../../apps/JesusAssistant) module only to `lineage_sdk_phone_x86_64` with the `userdebug` variant. The app still needs to be selected as the assistant on the phone.
+Build the unmodified [LineageOS phone](../../README.md#build-and-test-the-phone) first. This optional step uses the existing `vendor/extra/product.mk` hook in `vendor/lineage/config/common.mk`. It adds the [JesusAssistant](../../apps/JesusAssistant) module only to `lineage_sdk_phone_x86_64` with the `userdebug` variant. The product overlay selects the preinstalled assistant by default. Long-press Power opens T3 Code before any screen-access opt-in. Power and Volume Up open the power menu.
 
 The phone inherits `generic_system.mk`, which reserves the root and system paths. The target's relaxed artifact checks still reject unapproved additions there. Keep `product_specific: true,` in the app's `Android.bp` so Soong installs the APK under `product/app/JesusAssistant/` without an allowlist exception.
 
@@ -12,6 +12,9 @@ Run from the root of the synced `default.xml` tree while Repo, builds and editor
 
 ```bash
 manifest=/path/to/JesusOS
+# Prepare this private directory once using tools/local-agent/README.md.
+export JESUSOS_LOCAL=/path/to/pinned-local-runtime
+export PATH="$PWD/prebuilts/go/linux-x86/bin:$PATH"
 receipts=/path/to/private/product-receipts
 mkdir -m 700 "$receipts"  # first use only
 stage="$manifest/tools/platform/stage-product.sh"
@@ -19,7 +22,9 @@ stage="$manifest/tools/platform/stage-product.sh"
 "$stage" verify "$receipts"
 ```
 
-Only `Android.bp`, `AndroidManifest.xml`, `src/**/*.java` and `res/**/*.xml` enter `vendor/extra/JesusAssistant/`. Keep the module self-contained. The script checks its name, package and app type. It excludes fixture packages, test directories, binaries and signing files. Source links are rejected. The generated product file and module inputs are listed in the printed run directory's `files.sha256`. Keep this inventory with the build evidence because Repo's manifest excludes these local additions.
+Keep `JESUSOS_LOCAL` set for both apply and verify. With this directory the script stages the pinned headless runtime, compiled service and bridge, init and product policy, and the first Home layout. See [local prerequisites](../local-agent/README.md). The Home layout applies when Launcher3 creates the default 5×5 grid. Existing profiles keep their layouts. The public emulator test key is unsuitable for a physical device. Without this variable the script stages an app-only development build, which cannot connect to a local environment.
+
+Only `Android.bp`, `AndroidManifest.xml`, `src/**/*.java` and `res/**/*.xml` enter `vendor/extra/JesusAssistant/`. Keep the module self-contained. The script checks its name, package and app type. The app module excludes fixture packages, test directories, binaries and signing files. Source links are rejected. The generated product file and module inputs are listed in the printed run directory's `files.sha256`. Keep this inventory with the build evidence because Repo's manifest excludes these local additions.
 
 Run [build-phone.sh](build-phone.sh) again from a fresh Bash process. Check that the image boots and the package `org.jesusos.assistant` is present before installing any test apps. Verify that the system can invoke the selected assistant from both the launcher and another unlocked app. The staging checks alone do not verify a successful Android build or boot.
 
