@@ -37,6 +37,31 @@ before sending and use a dedicated test account. The camera and lock screen
 actions have their own consent flows. Only use trusted projects on this
 development image.
 
+### Supervised shell commands
+
+Keep **Supervised** selected and inspect the full command and working
+directory at every prompt. This emulator kernel lacks the user and PID
+namespaces needed by Bubblewrap. For `uname -a`, the first **Command approval**
+asks to attempt the command in the sandbox. The second prompt reads
+**command failed; retry without sandbox?** Approving that retry runs
+the command without the CLI sandbox. Android still enforces SELinux,
+but UID 5901 can read its own provider credentials and change its files.
+Decline unfamiliar commands and avoid session-wide approval. Use a linked
+Linux environment with working sandbox support for untrusted work.
+
+The image installs the pinned code-mode host and `rg` beside the CLI in
+`/product/bin/jos`, with Bubblewrap under `codex-resources/bwrap`.
+The runtime sets `SHELL=/system/bin/sh`. The CLI may display `/bin/sh`,
+which resolves to the Android shell on this image. Updating the app alone
+cannot repair a missing product executable.
+
+For a cold upgrade, shut down the emulator and back up the entire AVD
+directory and its companion `.ini` file, preserving timestamps. Point the
+existing AVD's `image.sysdir.1` and `tag.id` at the new matching image.
+Keep all data disks, overlays, keys and metadata together. Boot without
+loading or saving snapshots and omit `-wipe-data`. Verify existing history
+before sending a new prompt. Keep the backup until the upgrade is verified.
+
 ### Private test device
 
 Use an owner-only, persistent x86_64 test AVD and a test account. Keep the

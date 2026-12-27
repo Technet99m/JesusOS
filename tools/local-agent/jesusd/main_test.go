@@ -326,7 +326,7 @@ func TestStartFollowsContract(t *testing.T) {
 	}
 	env := read("env")
 	for _, want := range []string{"LD_LIBRARY_PATH=/product/bin/jos\n", "PATH=/product/bin/jos:/system/bin\n", "HOME=" + d.home + "\n",
-		"TMPDIR=" + d.home + "/tmp\n", "T3CODE_TELEMETRY_ENABLED=false\n", "DO_NOT_TRACK=1\n"} {
+		"SHELL=/system/bin/sh\n", "TMPDIR=" + d.home + "/tmp\n", "T3CODE_TELEMETRY_ENABLED=false\n", "DO_NOT_TRACK=1\n"} {
 		if !strings.Contains(env, want) {
 			t.Errorf("missing %s", want)
 		}

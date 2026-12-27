@@ -1,8 +1,8 @@
-"""Check the staged web client against the pinned T3 Code release.
+"""Check the staged web client and tool executables against the pinned releases.
 
 Usage: JESUSOS_LOCAL=... python3 -IB product_test.py NEW_DIRECTORY
 Needs the artifacts.sh and rootfs.sh outputs. Runs none of the staged programs.
-Keeps about 3 GB in NEW_DIRECTORY for inspection and deletes nothing.
+Keeps about 4 GB in NEW_DIRECTORY for inspection and deletes nothing.
 """
 from pathlib import Path
 import hashlib
@@ -66,6 +66,22 @@ class Client(unittest.TestCase):
                     want[member.name.removeprefix(prefix)] = hashlib.file_digest(
                         tar.extractfile(member), "sha256").hexdigest()
         self.assertEqual({name: digest(path) for name, path in self.client.items()}, want)
+
+    def test_tool_dispatch_files(self):
+        # The CLI locates its code host beside itself and its sandbox helper in a subdirectory.
+        archive = LOCAL / "artifact-work/dl/codex-package-x86_64-unknown-linux-musl.tar.gz"
+        self.assertEqual(digest(archive), "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2")
+        targets = {"bin/codex": "codex", "bin/codex-code-mode-host": "codex-code-mode-host",
+                   "codex-path/rg": "rg", "codex-resources/bwrap": "codex-resources/bwrap"}
+        with tarfile.open(archive, "r|gz") as tar:
+            for member in tar:
+                if member.name not in targets:
+                    continue
+                self.assertTrue(member.isreg())
+                installed = self.files["jos/" + targets.pop(member.name)]
+                with tar.extractfile(member) as source:
+                    self.assertEqual(digest(installed), hashlib.file_digest(source, "sha256").hexdigest())
+        self.assertFalse(targets)
 
     def test_layout(self):
         # T3 resolves client/index.html next to its own executable.
