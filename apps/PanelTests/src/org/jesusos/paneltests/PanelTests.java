@@ -132,7 +132,7 @@ public final class PanelTests extends Instrumentation {
                 interrupt();
                 stage = "restore";
                 require(restore());
-                result.putString("passed", "home,rotate,lock,share,selection,isolated");
+                result.putString("passed", "shade,home,rotate,lock,share,selection,isolated");
             } else {
                 after(marker.getString("history", ""));
                 stage = "clear_marker";
@@ -414,15 +414,16 @@ public final class PanelTests extends Instrumentation {
         caller();
         turn(UiAutomation.ROTATION_FREEZE_0);
 
+        String[] interruptions = {"shade", "home", "rotate", "lock"};
         String button = "Review";
-        for (String how : new String[] {"home", "rotate", "lock"}) {
+        for (String how : interruptions) {
             interruptRequest(how, button);
             button = "Retry";
         }
         stage = "pending_isolated";
         original();
-        for (String how : new String[] {"home", "rotate", "lock"}) interruptShare(how);
-        for (String how : new String[] {"home", "rotate", "lock"}) interruptSelection(how);
+        for (String how : interruptions) interruptShare(how);
+        for (String how : interruptions) interruptSelection(how);
         stage = "interrupt_isolated";
         original();
         require(SelectionActivity.RESULTS.isEmpty());
@@ -448,8 +449,8 @@ public final class PanelTests extends Instrumentation {
                     absent("history");
                 });
         stage = "pending_" + how + "_stopped";
-        // After rotation the panel must come back by itself.
-        if (!"rotate".equals(how)) openPanel();
+        // Neither rotation nor a shade dismissal should require another launch.
+        if ("home".equals(how) || "lock".equals(how)) openPanel();
         await("threads", "Thread 1");
         stopped("/time");
         require(SystemClock.elapsedRealtime() - asked < EXPIRY_MARGIN_MS);
@@ -477,7 +478,7 @@ public final class PanelTests extends Instrumentation {
                     previewGone();
                 });
         stage = "selection_" + how + "_unchanged";
-        if (!"rotate".equals(how)) {
+        if ("home".equals(how) || "lock".equals(how)) {
             if ("lock".equals(how)) previewGone();
             // A stopped caller gets its result when it returns to the front.
             caller();
@@ -486,8 +487,10 @@ public final class PanelTests extends Instrumentation {
         original();
     }
 
-    /** Runs the landscape checks before turning back, since that is a second interruption. */
-    private void interruptWith(String how, Runnable landscape) {
+    /**
+     * Check the panel or caller before another rotation or launch could dismiss a stale request.
+     */
+    private void interruptWith(String how, Runnable checkReturn) {
         String name = stage;
         if ("home".equals(how)) {
             home();
@@ -497,10 +500,28 @@ public final class PanelTests extends Instrumentation {
         } else if ("rotate".equals(how)) {
             turn(UiAutomation.ROTATION_FREEZE_90);
             stage = name + "_landscape";
-            landscape.run();
+            checkReturn.run();
             stage = name + "_return";
             turn(UiAutomation.ROTATION_FREEZE_0);
+        } else if ("shade".equals(how)) {
+            // The shade can take focus without pausing the activity under it.
+            stage = name + "_open";
+            require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS));
+            try {
+                waitUntil(() -> focused("NotificationShade"));
+                SystemClock.sleep(SETTLE_MS);
+                require(focused("NotificationShade"));
+            } finally {
+                require(
+                        ui.performGlobalAction(
+                                AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE));
+            }
+            stage = name + "_return";
+            String app = name.startsWith("pending_") ? APP : getTargetContext().getPackageName();
+            waitUntil(() -> focused(" u0 " + app + "/"));
+            checkReturn.run();
         } else {
+            require("lock".equals(how));
             lock(name);
         }
     }
@@ -748,11 +769,15 @@ public final class PanelTests extends Instrumentation {
     }
 
     private boolean launcherFocused() {
+        return focused(" u0 com.android.launcher3/");
+    }
+
+    private boolean focused(String name) {
         // UiAutomation passes command arguments directly, without a shell pipeline.
         if (keyguard.isKeyguardLocked()) return false;
         for (String line : shell("dumpsys window displays").split("\n")) {
             if (line.trim().startsWith("mCurrentFocus=")) {
-                return line.contains(" u0 com.android.launcher3/");
+                return line.contains(name);
             }
         }
         return false;

@@ -45,21 +45,22 @@ then runs these phases in order on the same guest.
 
 **Interrupt** (`-e phase interrupt`) runs alone on another fresh Lineage
 emulator, with no earlier phase and nothing saved in the panel. It leaves a
-clock request awaiting approval, then interrupts it with Home, a turn to
-landscape and the lock screen. Each time the test first requires that the
-launcher, the new orientation or the screen-off lock was reached, all before
+clock request awaiting approval, then interrupts it with the notification
+shade, Home, a turn to landscape and the lock screen. Each time the test first requires that the
+shade, the launcher, the new orientation or the screen-off lock was reached, all before
 the approval could expire. The panel must then show the request stopped, with
 no approval button and no history. The turn is checked while still in
 landscape, because turning back interrupts the panel again. After Home the
 test checks the focused launcher twice. Before opening anything else it
 requires a paused or stopped panel, or the absence of a live share preview.
-It does not test a temporary loss of focus to the notification shade.
+For the shade, the test observes System UI holding focus and waits for
+focus to return to the original panel or caller without launching either.
 
-The same three interruptions then hit a share preview and a selection preview.
+The same four interruptions then hit a share preview and a selection preview.
 Each preview must close without creating a draft, each selection call must
 return one `RESULT_CANCELED` without data, and thread 1 must remain the only
 thread. The test never taps **Run once** or **Create draft**. A pass reports
-`passed=home,rotate,lock,share,selection,isolated`.
+`passed=shade,home,rotate,lock,share,selection,isolated`.
 
 Use `--boots 1 --provision --checksums FILE --interrupt "$out"` on the integrated
 image. This test refuses a device with a credential. It temporarily enables

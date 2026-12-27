@@ -92,11 +92,21 @@ public final class ShareActivity extends Activity {
         resumed = AssistActivity.unlocked(this);
     }
 
+    private void discard() {
+        shared = null;
+        finish();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus && resumed && shared != null) discard();
+    }
+
     @Override
     protected void onPause() {
         resumed = false;
-        shared = null;
-        finish();
+        discard();
         super.onPause();
     }
 }

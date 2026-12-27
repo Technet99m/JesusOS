@@ -4,13 +4,13 @@ This Android app opens a compact local thread panel through the launcher or Andr
 
 - **This phone** keeps up to 32 independent local threads in the current Android user's private app data. Each holds a draft and up to 64 clock results. Backup is disabled. Deleting a thread removes it from the saved state.
 - **Save offline** keeps the draft when there is no model. Retry rechecks the local request. Text other than the exact command `/time` remains offline.
-- **Review** asks to read and save the device time for the selected thread. **Run once** requires a fresh approval within 30 seconds. Stop, editing the request, switching threads, leaving the activity or restoring interrupted work cancels the approval.
+- **Review** asks to read and save the device time for the selected thread. **Run once** requires a fresh approval within 30 seconds. Stop, editing the request, switching threads, losing window focus, leaving the activity or restoring interrupted work cancels the approval.
 
 This implements the [local fallback](../../PLAN.md#this-phone). It includes no model, remote transport, linked accounts, speech recognition or general tool execution. The [test assistant](../Assistant/README.md) is a separate package with simulated providers.
 
 ## Share text
 
-Select a comment in a browser, tap **Share** and choose **New local draft**. In apps that show Android's text selection actions, you can also select text and choose **New local draft** from the selection menu. The preview shows the exact draft. **Create draft** adds it as a new thread and opens the panel. **Discard**, leaving, locking or rotating the phone drops it. Existing threads and drafts stay as they are.
+Select a comment in a browser, tap **Share** and choose **New local draft**. In apps that show Android's text selection actions, you can also select text and choose **New local draft** from the selection menu. The preview shows the exact draft. **Create draft** adds it as a new thread and opens the panel. **Discard**, leaving, locking or rotating the phone drops it. Opening the notification shade also closes the preview. Existing threads and drafts stay as they are.
 
 - `ShareActivity` accepts only `ACTION_SEND` and `ACTION_PROCESS_TEXT` with type `text/plain` on an unlocked phone. It reads only `EXTRA_TEXT` for a share and only `EXTRA_PROCESS_TEXT` for a selection, and never falls back to the other. Subjects, streams, `ClipData` and URIs are ignored and never opened. If a sender attaches a URI grant, Android ties it to the preview's lifetime.
 - The system package declares `android:forceQueryable` so Android editors can discover it even when their apps do not declare a package query. This makes the installed package visible to all apps. It grants no access to drafts. The menu depends on the editor. Use **Share** if the editor does not offer selection actions.
