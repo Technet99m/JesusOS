@@ -309,6 +309,7 @@ async function multiUserTrial(fault = "", identities = users) {
   const phases: string[] = [];
   const totals = { a: 0, b: 0 };
   let swapped = false;
+  let revoked = false;
   let instrumented = 0;
   const peer = (id: "a" | "b") => ({
     state: "up",
@@ -335,18 +336,31 @@ async function multiUserTrial(fault = "", identities = users) {
         "shell",
         "am instrument --user " +
           user +
-          " -w -r -e scenario down-" +
-          (allowed === "a" ? "b" : "a") +
+          " -w -r -e scenario " +
+          (revoked ? "denied-all" : "down-" + (allowed === "a" ? "b" : "a")) +
           " org.jesusos.wgprobe/.Probe",
       ]);
       expect(ms).toBe(35000);
       instrumented++;
-      totals[allowed]++;
+      if (!revoked) totals[allowed]++;
       const result = response(true, fault !== "timeout").replace(
         "uid=" + uid,
         "uid=" +
           (secondary && fault !== "uid" ? users.otherUid : users.ownerUid),
       );
+      if (revoked) {
+        if (fault === "grantLeak") totals[allowed]++;
+        if (fault === "oneAllowed") return result;
+        const blocked = result
+          .replace(/b([46])=OK/g, "b$1=DOWN")
+          .replace(": b_no_route=0", ": b_no_route=6")
+          .replace(": dns_b_no_route=0", ": dns_b_no_route=2");
+        if (fault === "revokedTimeout" && secondary)
+          return blocked.replace(": a_timeout=0", ": a_timeout=1");
+        if (fault === "revokedDns")
+          return blocked.replace("dns_b_no_route=2", "dns_b_no_route=1");
+        return blocked;
+      }
       if (allowed === "b") return result;
       return result.replace(
         /(: (?:dns_)?)([ab])([46_])/g,
@@ -354,18 +368,37 @@ async function multiUserTrial(fault = "", identities = users) {
       );
     },
     async (op) => {
-      if (op === "users-swap 10") {
+      if (op === "users-revoke 10") {
         expect(instrumented).toBe(2);
-        expect(swapped).toBe(false);
-        swapped = true;
-        return fault === "swap" ? "unexpected" : "";
+        expect(revoked || swapped).toBe(false);
+        revoked = true;
+        return fault === "revoke" ? "unexpected" : "";
       }
-      expect(op).toBe(swapped ? "users-swapped 10" : "users-stats 10");
+      if (op === "users-grant 10") {
+        expect(instrumented).toBe(4);
+        expect(revoked).toBe(true);
+        revoked = false;
+        swapped = true;
+        return fault === "grant" ? "unexpected" : "";
+      }
+      expect(op).toBe(
+        revoked
+          ? "users-denied 10"
+          : swapped
+            ? "users-swapped 10"
+            : "users-stats 10",
+      );
       if (fault === "json") return "omit-this";
       return JSON.stringify(
         (["a", "b"] as const).map((id, i) => ({
           ID: id,
-          Index: 100 + i + Number(fault === "index" && swapped),
+          Index:
+            100 +
+            i +
+            Number(
+              (fault === "index" && swapped) ||
+                (fault === "replaced" && revoked),
+            ),
           Handshake: fault !== "handshake",
           HandshakeTime:
             fault === "coldKernel" && !instrumented
@@ -405,21 +438,43 @@ async function multiUserTrial(fault = "", identities = users) {
         });
         return;
       }
-      expect(step).toBe(
-        ["uid", "timeout"].includes(fault) && step.endsWith("failed")
-          ? "WireGuard user traffic failed"
-          : "WireGuard user traffic",
-      );
+      const expected = revoked
+        ? "WireGuard user denied"
+        : "WireGuard user traffic";
+      const failed =
+        [
+          "uid",
+          "timeout",
+          "oneAllowed",
+          "revokedTimeout",
+          "revokedDns",
+        ].includes(fault) && step.endsWith("failed");
+      expect(step).toBe(expected + (failed ? " failed" : ""));
       expect(JSON.stringify(data)).not.toContain("omit-this");
-      const event = data as { user: number; allowed: string };
-      phases.push(event.user + ":" + event.allowed);
+      const event = data as {
+        user: number;
+        allowed: string | null;
+        denied: string;
+      };
+      if (revoked) {
+        expect(event.allowed).toBeNull();
+        expect(event.denied).toBe("both");
+      }
+      phases.push(event.user + ":" + (event.allowed ?? "neither"));
     },
   );
   return phases;
 }
 
 test("both ordinary UIDs change access while the same interfaces stay live", async () => {
-  expect(await multiUserTrial()).toEqual(["0:a", "10:b", "0:b", "10:a"]);
+  expect(await multiUserTrial()).toEqual([
+    "0:a",
+    "10:b",
+    "0:neither",
+    "10:neither",
+    "0:b",
+    "10:a",
+  ]);
 });
 
 test("reject unrelated users, dropped evidence, extra DNS traffic and replaced interfaces", async () => {
@@ -447,7 +502,13 @@ test("reject unrelated users, dropped evidence, extra DNS traffic and replaced i
     stalled: "No authenticated",
     json: "Invalid kernel",
     shared: "separate live peers",
-    swap: "Unexpected swap",
+    revoke: "Unexpected grant change",
+    grant: "Unexpected grant change",
+    grantLeak: "Unexpected peer traffic",
+    replaced: "Unverified kernel",
+    oneAllowed: "Unexpected probe result",
+    revokedTimeout: "Unexpected probe result",
+    revokedDns: "Unexpected probe result",
   }))
     await expect(multiUserTrial(fault)).rejects.toThrow(reason);
 });
@@ -493,7 +554,7 @@ test("acknowledged interface setup gets exactly one cleanup attempt", async () =
 });
 
 test("never race a lost grant swap or restart with cleanup", async () => {
-  for (const op of ["users-swap 10", "stop-b", "start-a"]) {
+  for (const op of ["users-revoke 10", "users-grant 10", "stop-b", "start-a"]) {
     const ops: string[] = [];
     const errors: string[] = [];
     const session = interfaceSession(

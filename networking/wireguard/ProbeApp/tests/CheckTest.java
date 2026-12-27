@@ -161,6 +161,7 @@ public final class CheckTest {
         check(Scenario.parse("silent-a") == Scenario.SILENT_A);
         check(Scenario.parse("down-b") == Scenario.DOWN_B);
         check(Scenario.parse("silent-b") == Scenario.SILENT_B);
+        check(Scenario.parse("denied-all") == Scenario.DENIED_ALL);
         for (String unknown :
                 new String[] {
                     null,
@@ -171,7 +172,9 @@ public final class CheckTest {
                     "SILENT_A",
                     "silent-a ",
                     "SILENT_B",
-                    "silent-b "
+                    "silent-b ",
+                    "DENIED_ALL",
+                    "denied-all "
                 }) {
             check(Scenario.parse(unknown) == null);
         }
@@ -206,6 +209,7 @@ public final class CheckTest {
         outage(Scenario.SILENT_A, Reply.TIMEOUT, Reply.OK);
         outage(Scenario.DOWN_B, Reply.OK, Reply.NO_ROUTE);
         outage(Scenario.SILENT_B, Reply.OK, Reply.TIMEOUT);
+        outage(Scenario.DENIED_ALL, Reply.NO_ROUTE, Reply.NO_ROUTE);
         mixedOutage(Scenario.DOWN_A, true, Reply.NO_ROUTE, Reply.TIMEOUT);
         mixedOutage(Scenario.SILENT_A, true, Reply.TIMEOUT, Reply.NO_ROUTE);
         mixedOutage(Scenario.DOWN_B, false, Reply.NO_ROUTE, Reply.TIMEOUT);

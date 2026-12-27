@@ -37,7 +37,7 @@ var peerAddresses = [2][2]string{
 
 func usersNumber(phase, value string) (uint32, error) {
 	switch phase {
-	case "users-init", "users-stats", "users-swap", "users-swapped", "users-cleanup":
+	case "users-init", "users-stats", "users-revoke", "users-denied", "users-grant", "users-swapped", "users-cleanup":
 	default:
 		return 0, errors.New("unknown users phase")
 	}
@@ -103,18 +103,31 @@ func (u *usersProbe) run(phase string, out io.Writer) error {
 		}
 		_, err := fmt.Fprintf(out, "ready owner=%d other=%d\n", u.uids[0], u.uids[1])
 		return err
-	case "users-swap":
-		return u.swap()
+	case "users-revoke":
+		return u.revokeInitial()
+	case "users-grant":
+		return u.grantSwapped()
 	case "users-cleanup":
 		return u.cleanup()
-	case "users-stats", "users-swapped":
+	case "users-stats", "users-denied", "users-swapped":
 		want := initial
-		if phase == "users-swapped" {
+		switch phase {
+		case "users-denied":
+			want = denied
+		case "users-swapped":
 			want = swapped
 		}
 		result, err := u.userCounters(want)
 		if err != nil {
 			return err
+		}
+		if phase == "users-denied" {
+			// Without a session, silence from a peer would not show a denial.
+			for _, s := range result {
+				if !s.Handshake {
+					return errors.New("denied tunnel is not authenticated")
+				}
+			}
 		}
 		return json.NewEncoder(out).Encode(result)
 	}
@@ -470,7 +483,8 @@ func (u *usersProbe) undoSetup() error {
 	return result
 }
 
-func (u *usersProbe) swap() (err error) {
+// Remove the initial grants and leave both UIDs denied with both links up.
+func (u *usersProbe) revokeInitial() (err error) {
 	links, _, err := u.live()
 	if err != nil {
 		return err
@@ -492,9 +506,25 @@ func (u *usersProbe) swap() (err error) {
 	if err := u.revoke(old); err != nil {
 		return err
 	}
+	return u.verify(denied, links)
+}
+
+// Add the swapped grants. This runs in a later process than revokeInitial, so
+// it must confirm the denied state itself before the first addition.
+func (u *usersProbe) grantSwapped() (err error) {
+	links, _, err := u.live()
+	if err != nil {
+		return err
+	}
 	if err := u.verify(denied, links); err != nil {
 		return err
 	}
+	// An error after the first addition returns both UIDs to denied.
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, u.closeAccess(links))
+		}
+	}()
 	if err := u.grant(swapped, links); err != nil {
 		return err
 	}

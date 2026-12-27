@@ -226,7 +226,9 @@ export async function testWireGuard(
         users,
         command,
         (op) =>
-          op.startsWith("users-swap ") ? interfaces.change(op) : invoke(op),
+          op.startsWith("users-revoke ") || op.startsWith("users-grant ")
+            ? interfaces.change(op)
+            : invoke(op),
         status,
         record,
       );
@@ -489,7 +491,7 @@ export function probeScenario(
 export function probeResult(
   output: string,
   uid: string,
-  offline: "a" | "b" | undefined,
+  offline: "a" | "b" | "both" | undefined,
   removed: boolean,
   failure?: (values: Record<string, string>) => void,
 ) {
@@ -506,7 +508,7 @@ export function probeResult(
     values[key] = value;
   }
   const validPeer = (id: "a" | "b") => {
-    const down = id === offline;
+    const down = offline === "both" || id === offline;
     const expected = down ? "DOWN" : "OK";
     const silent = down && !removed;
     const unreachable = down && removed;
@@ -534,6 +536,7 @@ export function probeResult(
     values.uid !== uid ||
     values.result !== "PASS" ||
     (removed && !offline) ||
+    (offline === "both" && !removed) ||
     !validPeer("a") ||
     !validPeer("b")
   ) {
@@ -629,10 +632,8 @@ export async function testUserRoutes(
       ),
     }));
   }
-  async function counters(swapped: boolean) {
-    const raw = await invoke(
-      (swapped ? "users-swapped " : "users-stats ") + users.user,
-    );
+  async function counters(phase: "stats" | "denied" | "swapped") {
+    const raw = await invoke("users-" + phase + " " + users.user);
     let rows;
     try {
       rows = JSON.parse(raw);
@@ -685,30 +686,36 @@ export async function testUserRoutes(
     });
   }
   record("WireGuard user baseline", { peers: checkPeers(await evidence()) });
-  for (const swapped of [false, true]) {
-    if (swapped && (await invoke("users-swap " + users.user)) !== "")
-      throw Error("Unexpected swap reply");
+  for (const phase of ["stats", "denied", "swapped"] as const) {
+    if (phase !== "stats") {
+      const action = phase === "denied" ? "users-revoke " : "users-grant ";
+      if ((await invoke(action + users.user)) !== "")
+        throw Error("Unexpected grant change reply");
+    }
+    const swapped = phase === "swapped";
     for (const owner of [true, false]) {
       const user = owner ? 0 : users.user;
       const uid = owner ? users.ownerUid : users.otherUid;
       const index = owner !== swapped ? 0 : 1;
-      const allowed = ids[index];
-      const denied = ids[1 - index];
+      const allowed = phase === "denied" ? null : ids[index];
+      const denied = phase === "denied" ? "both" : ids[1 - index];
+      const step =
+        phase === "denied" ? "WireGuard user denied" : "WireGuard user traffic";
       // Each stats query independently validates the active routing policy.
-      const before = await counters(swapped);
+      const before = await counters(phase);
       const output = await command(
         [
           "shell",
           "am instrument --user " +
             user +
             " -w -r -e scenario " +
-            probeScenario(denied, true) +
+            (denied === "both" ? "denied-all" : probeScenario(denied, true)) +
             " org.jesusos.wgprobe/.Probe",
         ],
         35000,
       );
       const values = probeResult(output, String(uid), denied, true, (fields) =>
-        record("WireGuard user traffic failed", {
+        record(step + " failed", {
           swapped,
           user,
           uid,
@@ -717,15 +724,16 @@ export async function testUserRoutes(
           values: fields,
         }),
       );
-      observed[allowed]++;
-      const after = await counters(swapped);
+      if (allowed) observed[allowed]++;
+      const after = await counters(phase);
       if (
-        after[index].rx <= before[index].rx ||
-        after[index].tx <= before[index].tx
+        allowed &&
+        (after[index].rx <= before[index].rx ||
+          after[index].tx <= before[index].tx)
       )
         throw Error("No authenticated progress on " + allowed);
       const peers = checkPeers(await evidence());
-      record("WireGuard user traffic", {
+      record(step, {
         swapped,
         user,
         uid,

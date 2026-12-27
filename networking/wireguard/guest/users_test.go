@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net"
 	"testing"
+	"time"
 
 	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
@@ -20,6 +22,7 @@ type usersFake struct {
 	*fakeKernel
 	devices       map[string]*wgtypes.Device
 	denyRouteDel  func(*netlink.Route) bool
+	loseRouteAdd  func(*netlink.Route) bool // add the route but report an error
 	denyLinkDel   bool
 	interruptions int
 	trace         func()
@@ -33,6 +36,9 @@ func (k *usersFake) RouteAdd(r *netlink.Route) error {
 	err := k.fakeKernel.RouteAdd(r)
 	if k.trace != nil {
 		k.trace()
+	}
+	if err == nil && k.loseRouteAdd != nil && k.loseRouteAdd(r) {
+		return unix.EIO
 	}
 	return err
 }
@@ -154,7 +160,8 @@ func (k *usersFake) probe() *usersProbe {
 		peer := cfg.Peers[0]
 		k.devices[name] = &wgtypes.Device{Name: name, Type: wgtypes.LinuxKernel, PrivateKey: *cfg.PrivateKey,
 			// The kernel need not preserve AllowedIPs order.
-			Peers: []wgtypes.Peer{{PublicKey: peer.PublicKey, AllowedIPs: []net.IPNet{peer.AllowedIPs[1], peer.AllowedIPs[0]}}}}
+			Peers: []wgtypes.Peer{{PublicKey: peer.PublicKey, LastHandshakeTime: time.Unix(1, 0),
+				AllowedIPs: []net.IPNet{peer.AllowedIPs[1], peer.AllowedIPs[0]}}}}
 		return nil
 	}
 	return newUsersProbe(k, configure, k.device, testUID, testOther, configs[0], configs[1])
@@ -173,6 +180,20 @@ func (k *usersFake) must(name string) string {
 		k.t.Fatalf("%s: %v", name, err)
 	}
 	return out
+}
+
+// Each phase must fail without output and without changing any resource.
+func (k *usersFake) reject(access [2][2]int, phases ...string) {
+	k.t.Helper()
+	links, rules, routes := maps.Clone(k.links), maps.Clone(k.rules), maps.Clone(k.routes)
+	for _, phase := range phases {
+		if out, err := k.phase(phase); err == nil || out != "" {
+			k.t.Fatalf("%s accepted an unexpected state", phase)
+		}
+		if k.access() != access || !maps.Equal(k.links, links) || !maps.Equal(k.rules, rules) || !maps.Equal(k.routes, routes) {
+			k.t.Fatalf("%s changed an unexpected state", phase)
+		}
+	}
 }
 
 func (k *usersFake) empty() bool {
@@ -202,7 +223,13 @@ var (
 )
 
 func TestUsersArguments(t *testing.T) {
-	for _, phase := range []string{"users-init", "users-stats", "users-swap", "users-swapped", "users-cleanup"} {
+	for _, phase := range []string{"init", "users-swap", "users-", ""} {
+		if _, err := usersNumber(phase, "10"); err == nil {
+			t.Fatalf("accepted phase %q", phase)
+		}
+	}
+	for _, phase := range []string{"users-init", "users-stats", "users-revoke", "users-denied", "users-grant",
+		"users-swapped", "users-cleanup"} {
 		for _, n := range []string{"10", "99"} {
 			if _, err := usersNumber(phase, n); err != nil {
 				t.Fatal(err)
@@ -213,9 +240,6 @@ func TestUsersArguments(t *testing.T) {
 		if _, err := usersNumber("users-init", n); err == nil {
 			t.Fatalf("accepted %q", n)
 		}
-	}
-	if _, err := usersNumber("init", "10"); err == nil {
-		t.Fatal("owner phase accepted a user")
 	}
 	prefix := "package:" + app + " uid:"
 	if uid, err := packageUID(prefix+"1010197\n", 10); err != nil || uid != 1010197 {
@@ -254,28 +278,32 @@ func TestUsersAssignments(t *testing.T) {
 	check("users-stats", "users-swapped")
 	a, b := k.links[tunnels[0].name], k.links[tunnels[1].name]
 
-	// While routes are added again, no UID may ever have its old peer, and
-	// the first addition must follow removal of all four old routes.
 	additions := 0
+	k.trace = func() { additions++ }
+	if out := k.must("users-revoke"); out != "" || additions != 0 || k.access() != noAccess || len(k.routes) != 8 {
+		t.Fatal("unexpected revocation")
+	}
+	check("users-denied", "users-stats")
+	check("users-denied", "users-swapped")
+
+	// While routes are added again, no UID may ever have its old peer.
 	k.trace = func() {
 		additions++
 		access := k.access()
 		total := access[0][0] + access[0][1] + access[1][0] + access[1][1]
 		if total != additions || access[0][0] != 0 || access[1][1] != 0 {
-			t.Fatal("swap granted access before revoking both users")
+			t.Fatal("grant restored old access")
 		}
 	}
-	if out := k.must("users-swap"); out != "" || additions != 4 {
-		t.Fatal("unexpected swap")
+	if out := k.must("users-grant"); out != "" || additions != 4 {
+		t.Fatal("unexpected grant")
 	}
 	k.trace = nil
 	if k.access() != swappedAccess || k.links[tunnels[0].name] != a || k.links[tunnels[1].name] != b {
-		t.Fatal("swap changed links or has the wrong assignment")
+		t.Fatal("transition changed links or has the wrong assignment")
 	}
 	check("users-swapped", "users-stats")
-	if _, err := k.phase("users-swap"); err == nil || k.access() != swappedAccess {
-		t.Fatal("repeated swap changed access")
-	}
+	check("users-swapped", "users-denied")
 	for range 2 { // a retry after a lost reply is harmless
 		if out := k.must("users-cleanup"); out != "" || !k.empty() {
 			t.Fatal("incomplete cleanup")
@@ -316,17 +344,17 @@ func TestUsersSetupKeepsGuardsWithSurvivingLink(t *testing.T) {
 	}
 }
 
-func TestUsersSwapFailsClosed(t *testing.T) {
+func TestUsersRevokeFailsClosed(t *testing.T) {
 	success := newUsersFake(t)
 	success.must("users-init")
 	success.step = 0
-	success.must("users-swap")
+	success.must("users-revoke")
 	closed := false
 	for n := 1; n <= success.step; n++ {
 		k := newUsersFake(t)
 		k.must("users-init")
 		k.step, k.failAt = 0, n
-		if _, err := k.phase("users-swap"); err == nil {
+		if _, err := k.phase("users-revoke"); err == nil {
 			t.Fatalf("missed fault %d", n)
 		}
 		switch k.access() {
@@ -334,8 +362,10 @@ func TestUsersSwapFailsClosed(t *testing.T) {
 			if closed {
 				t.Fatalf("old access restored after fault %d", n)
 			}
+			k.must("users-stats")
 		case noAccess:
 			closed = true
+			k.must("users-denied")
 		default:
 			t.Fatalf("partial access after fault %d", n)
 		}
@@ -352,24 +382,74 @@ func TestUsersSwapFailsClosed(t *testing.T) {
 	}
 }
 
-func TestUsersSwapRemovesLinksIfRevocationFails(t *testing.T) {
-	for _, user := range []int{0, 1} {
+func TestUsersGrantFailsClosed(t *testing.T) {
+	success := newUsersFake(t)
+	success.must("users-init")
+	success.must("users-revoke")
+	success.step = 0
+	success.must("users-grant")
+	for n := 1; n <= success.step; n++ {
 		k := newUsersFake(t)
 		k.must("users-init")
-		k.denyRouteDel = func(r *netlink.Route) bool {
-			return r.Table == ownerTable+user && r.Family == unix.AF_INET6 && r.Type == unix.RTN_UNICAST
+		k.must("users-revoke")
+		k.step, k.failAt = 0, n
+		if _, err := k.phase("users-grant"); err == nil {
+			t.Fatalf("missed fault %d", n)
 		}
-		if _, err := k.phase("users-swap"); err == nil {
-			t.Fatal("missed revocation failure")
+		if k.access() != noAccess || len(k.rules) != 8 || len(k.links) != 2 {
+			t.Fatalf("access remains or resources lost after fault %d", n)
+		}
+		k.must("users-denied")
+		k.must("users-cleanup")
+		if !k.empty() {
+			t.Fatalf("incomplete cleanup after fault %d", n)
+		}
+	}
+}
+
+func TestUsersRemoveLinksIfDenialIsUnconfirmed(t *testing.T) {
+	check := func(k *usersFake, phase string) {
+		t.Helper()
+		if _, err := k.phase(phase); err == nil {
+			t.Fatalf("%s missed a failure", phase)
 		}
 		if len(k.links) != 0 || len(k.rules) != 8 || len(k.routes) != 8 {
-			t.Fatal("access remains or guards were released")
+			t.Fatalf("access remains or guards were released after %s", phase)
 		}
-		k.denyRouteDel = nil
+		k.reject(noAccess, "users-denied", "users-grant")
+		k.denyRouteDel, k.loseRouteAdd = nil, nil
 		k.must("users-cleanup")
 		if !k.empty() {
 			t.Fatal("incomplete cleanup")
 		}
+	}
+	success := newUsersFake(t)
+	success.must("users-init")
+	success.must("users-revoke")
+	success.step = 0
+	success.must("users-grant")
+	for _, user := range []int{0, 1} {
+		match := func(r *netlink.Route) bool {
+			return r.Table == ownerTable+user && r.Family == unix.AF_INET6 && r.Type == unix.RTN_UNICAST
+		}
+		k := newUsersFake(t)
+		k.must("users-init")
+		k.denyRouteDel = match
+		check(k, "users-revoke")
+
+		// The final check of the new grants fails, then so does their removal.
+		k = newUsersFake(t)
+		k.must("users-init")
+		k.must("users-revoke")
+		k.step, k.failAt, k.denyRouteDel = 0, success.step, match
+		check(k, "users-grant")
+
+		// The kernel adds a route but reports an error.
+		k = newUsersFake(t)
+		k.must("users-init")
+		k.must("users-revoke")
+		k.loseRouteAdd = match
+		check(k, "users-grant")
 	}
 }
 
@@ -395,19 +475,17 @@ func TestUsersConflictsAreNeverRemoved(t *testing.T) {
 			k = newUsersFake(t)
 			k.must("users-init")
 			add(k)
-			for _, phase := range []string{"users-stats", "users-swap", "users-cleanup"} {
-				if _, err := k.phase(phase); err == nil {
-					t.Fatalf("%s accepted a conflict", phase)
-				}
-			}
-			if len(k.links) != 2 || len(k.rules)+len(k.routes) != 21 || k.access() != initialAccess {
-				t.Fatal("changed resources despite a conflict")
-			}
+			k.reject(initialAccess, "users-stats", "users-revoke", "users-cleanup")
+			k = newUsersFake(t)
+			k.must("users-init")
+			k.must("users-revoke")
+			add(k)
+			k.reject(noAccess, "users-denied", "users-grant", "users-cleanup")
 		})
 	}
 }
 
-func TestUsersCleanupRequiresVerifiedLinks(t *testing.T) {
+func TestUsersPhasesRequireVerifiedLinks(t *testing.T) {
 	for name, change := range map[string]func(*wgtypes.Device){
 		"key":      func(d *wgtypes.Device) { d.PrivateKey[5] ^= 1 },
 		"peer":     func(d *wgtypes.Device) { d.Peers[0].PublicKey[5] ^= 1 },
@@ -416,28 +494,42 @@ func TestUsersCleanupRequiresVerifiedLinks(t *testing.T) {
 		k := newUsersFake(t)
 		k.must("users-init")
 		change(k.devices[tunnels[1].name])
-		if _, err := k.phase("users-cleanup"); err == nil || len(k.links) != 2 || len(k.rules) != 8 || len(k.routes) != 12 {
-			t.Fatalf("cleanup changed an unverified setup: %s", name)
-		}
+		t.Log("changed", name)
+		k.reject(initialAccess, "users-stats", "users-revoke", "users-cleanup")
+
+		// The same change made between revocation and the next process.
+		k = newUsersFake(t)
+		k.must("users-init")
+		k.must("users-revoke")
+		change(k.devices[tunnels[1].name])
+		k.reject(noAccess, "users-denied", "users-grant", "users-cleanup")
 	}
 }
 
 func TestUsersCleanupFailuresKeepGuards(t *testing.T) {
-	k := newUsersFake(t)
-	k.must("users-init")
-	k.denyLinkDel = true
-	if _, err := k.phase("users-cleanup"); err == nil || len(k.rules) != 8 || len(k.links) != 2 {
-		t.Fatal("released guards before links were removed")
-	}
-	k.denyLinkDel = false
-	k.failRuleDel = unix.AF_INET6
-	if _, err := k.phase("users-cleanup"); err == nil || len(k.links) != 0 || len(k.rules) != 4 || len(k.routes) != 4 {
-		t.Fatal("did not retain the fallback of each failed rule")
-	}
-	k.failRuleDel = 0
-	k.must("users-cleanup")
-	if !k.empty() {
-		t.Fatal("cleanup retry failed")
+	for _, revoked := range []bool{false, true} {
+		k := newUsersFake(t)
+		k.must("users-init")
+		access := initialAccess
+		if revoked {
+			k.must("users-revoke")
+			access = noAccess
+		}
+		k.denyLinkDel = true
+		if _, err := k.phase("users-cleanup"); err == nil || len(k.rules) != 8 || len(k.links) != 2 || k.access() != access {
+			t.Fatal("released guards before links were removed")
+		}
+		k.denyLinkDel = false
+		k.failRuleDel = unix.AF_INET6
+		if _, err := k.phase("users-cleanup"); err == nil || len(k.links) != 0 || len(k.rules) != 4 || len(k.routes) != 4 {
+			t.Fatal("did not retain the fallback of each failed rule")
+		}
+		k.failRuleDel = 0
+		for range 2 {
+			if out := k.must("users-cleanup"); out != "" || !k.empty() {
+				t.Fatal("cleanup retry failed")
+			}
+		}
 	}
 }
 
@@ -447,22 +539,87 @@ func TestUsersRejectWrongRoutes(t *testing.T) {
 			k := newUsersFake(t)
 			k.must("users-init")
 			k.misroute = address
-			if _, err := k.phase("users-stats"); err == nil {
-				t.Fatalf("accepted wrong route to %s", address)
-			}
+			k.reject(initialAccess, "users-stats", "users-revoke")
+			k.misroute = ""
+			k.must("users-revoke")
+			k.misroute = address
+			k.reject(noAccess, "users-denied", "users-grant")
 		}
 	}
 	for _, captured := range []uint32{testUID ^ 1, testOther ^ 1, 2000, 10*uidsPerUser + 2000, testOther + uidsPerUser} {
 		k := newUsersFake(t)
 		k.must("users-init")
-		k.outside = func(_ net.IP, uid uint32) ([]netlink.Route, error) {
+		capture := func(_ net.IP, uid uint32) ([]netlink.Route, error) {
 			if uid == captured {
 				return []netlink.Route{{LinkIndex: k.links[tunnels[0].name].Attrs().Index, Type: unix.RTN_UNICAST}}, nil
 			}
 			return nil, unix.ENETUNREACH
 		}
-		if _, err := k.phase("users-stats"); err == nil {
-			t.Fatalf("UID %d was captured", captured)
+		k.outside = capture
+		k.reject(initialAccess, "users-stats", "users-revoke")
+		k.outside = nil
+		k.must("users-revoke")
+		k.outside = capture
+		k.reject(noAccess, "users-denied", "users-grant")
+	}
+}
+
+func TestUsersRejectStaleStates(t *testing.T) {
+	all := []string{"users-init", "users-stats", "users-revoke", "users-denied", "users-grant", "users-swapped"}
+	partial := func(before ...string) func(*usersFake) {
+		return func(k *usersFake) {
+			for _, phase := range before {
+				k.must(phase)
+			}
+			for r := range k.routes {
+				if r.Type == unix.RTN_UNICAST {
+					delete(k.routes, r)
+					return
+				}
+			}
+			k.t.Fatal("no peer route to remove")
 		}
+	}
+	for name, test := range map[string]struct {
+		prepare func(*usersFake)
+		reject  []string
+	}{
+		"absent": {func(*usersFake) {}, all[1:]},
+		"initial": {func(k *usersFake) { k.must("users-init") },
+			[]string{"users-init", "users-denied", "users-grant", "users-swapped"}},
+		"denied": {func(k *usersFake) { k.must("users-init"); k.must("users-revoke") },
+			[]string{"users-init", "users-stats", "users-revoke", "users-swapped"}},
+		"swapped": {func(k *usersFake) { k.must("users-init"); k.must("users-revoke"); k.must("users-grant") },
+			[]string{"users-init", "users-stats", "users-revoke", "users-denied", "users-grant"}},
+		"partial initial": {partial("users-init"), all},
+		"partial swapped": {partial("users-init", "users-revoke", "users-grant"), all},
+		"missing link after denial": {func(k *usersFake) {
+			k.must("users-init")
+			k.must("users-revoke")
+			if err := k.LinkDel(k.links[tunnels[1].name]); err != nil {
+				k.t.Fatal(err)
+			}
+		}, all},
+	} {
+		t.Run(name, func(t *testing.T) {
+			k := newUsersFake(t)
+			test.prepare(k)
+			k.reject(k.access(), test.reject...)
+			k.must("users-cleanup")
+			if !k.empty() {
+				t.Fatal("incomplete cleanup")
+			}
+		})
+	}
+}
+
+func TestUsersDeniedRequiresAuthenticatedTunnels(t *testing.T) {
+	for _, tunnel := range tunnels {
+		k := newUsersFake(t)
+		k.must("users-init")
+		k.must("users-revoke")
+		k.must("users-denied")
+		k.devices[tunnel.name].Peers[0].LastHandshakeTime = time.Time{}
+		k.reject(noAccess, "users-denied")
 	}
 }

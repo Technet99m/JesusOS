@@ -23,7 +23,8 @@ final class Check {
         DOWN_A("down-a", Reply.NO_ROUTE, Reply.OK),
         SILENT_A("silent-a", Reply.TIMEOUT, Reply.OK),
         DOWN_B("down-b", Reply.OK, Reply.NO_ROUTE),
-        SILENT_B("silent-b", Reply.OK, Reply.TIMEOUT);
+        SILENT_B("silent-b", Reply.OK, Reply.TIMEOUT),
+        DENIED_ALL("denied-all", Reply.NO_ROUTE, Reply.NO_ROUTE);
 
         private final String argument;
         private final Reply expectedA;
@@ -79,7 +80,7 @@ final class Check {
         OTHER_DOWN("OTHER_DOWN"),
         ERROR("ERROR");
 
-        /** An unclassified connection failure cannot satisfy either outage scenario. */
+        /** An unclassified connection failure cannot satisfy an outage or a denied route. */
         final String status;
 
         Reply(String status) {

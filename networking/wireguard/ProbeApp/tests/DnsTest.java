@@ -81,6 +81,7 @@ public final class DnsTest {
         exhaustive(Scenario.SILENT_A, Reply.TIMEOUT, Reply.OK);
         exhaustive(Scenario.DOWN_B, Reply.OK, Reply.NO_ROUTE);
         exhaustive(Scenario.SILENT_B, Reply.OK, Reply.TIMEOUT);
+        exhaustive(Scenario.DENIED_ALL, Reply.NO_ROUTE, Reply.NO_ROUTE);
         System.out.println("DNS probe tests passed");
     }
 }
