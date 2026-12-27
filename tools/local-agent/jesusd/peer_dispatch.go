@@ -13,6 +13,25 @@ func (t *replyTarget) authorized(thread string) bool {
 	return t.route != nil && t.route.lifetime.Err() == nil && h.route == t.route && h.state.ProjectID == t.project && h.state.EnvironmentID == t.env && h.state.thread(thread) != nil
 }
 
+// files returns the attachment client as it is now, or nil unless this target
+// is still the active selection and the client created the thread. The copy
+// has its own token, so a later pairing can't change a command in flight.
+func (t *replyTarget) files(thread string) *replyAPI {
+	h := &t.daemon.peers
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	s := h.state
+	if t.route == nil || h.route != t.route || t.route.lifetime.Err() != nil || s.Removing || s.EnvironmentID != t.env || s.ProjectID != t.project || s.FileToken == "" {
+		return nil
+	}
+	if known := s.thread(thread); known == nil || !known.Client {
+		return nil
+	}
+	api := *t.route.api
+	api.token = s.FileToken
+	return &api
+}
+
 func (s peerState) thread(id string) *peerThread {
 	for i := range s.Threads {
 		if s.Threads[i].ID == id {
@@ -77,13 +96,9 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 	file := r.Context != nil && (len(r.Context.Picture) > 0 || r.Context.File != nil)
 	client := fresh && file || thread != nil && thread.Client
 	// Read through the link even when file access has expired. A missing
-	// client must never change the authority used for Stop or a follow-up.
+	// session must never change the authority used for Stop or a follow-up.
+	// Stop looks up the current session itself, as this stream can outlive it.
 	t.fileThread = client
-	if client && s.FileToken != "" {
-		copy := *route.api
-		copy.token = s.FileToken
-		t.client = &copy
-	}
 	if r.Attach {
 		if r.MessageID == "" && r.TurnID == "" {
 			return refused
@@ -242,6 +257,9 @@ func (t *replyTarget) dispatchFiles(ctx context.Context, r *cardRequest, direct 
 			model = json.RawMessage(`{"instanceId":"codex","model":"gpt-6.3-astra"}`)
 		}
 		if err := direct.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "remote-create"), "threadId": r.ThreadID, "projectId": t.project, "title": "From phone", "modelSelection": model, "runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"}); err != nil {
+			// The deterministic ID is still available to a replay, but a
+			// lost acknowledgement is not proof that the thread exists.
+			r.ThreadID = ""
 			return err
 		}
 	} else if !allowed() {

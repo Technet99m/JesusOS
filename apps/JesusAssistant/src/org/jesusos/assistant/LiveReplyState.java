@@ -29,6 +29,8 @@ final class LiveReplyState {
         CONTINUE,
         /** Approvals are only ever answered in the chat. */
         OPEN_CHAT,
+        /** Read the same run again without resending the question or Stop. */
+        CHECK_STATUS,
         SIGN_IN,
         /** Repeats the same command, which T3 accepts at most once. */
         SEND_AGAIN,
@@ -159,20 +161,31 @@ final class LiveReplyState {
         if (next == null) return false;
         // An ended run stays ended, whatever arrives late. Only a missing answer to Stop can
         // still come.
-        if (ended() && next != phase && !(stopUnclear() && terminal(next))) return false;
+        boolean neverSent = rejected && !repeated;
+        // A failed run has no reason. Only failures to reach or observe it carry one.
+        boolean unknown = next == Phase.FAILED && !neverSent && !why.isEmpty();
+        if (ended() && next != phase && !stopUnclear()) return false;
+        boolean learned =
+                !rejected
+                        && ((threadId.isEmpty() && !thread.isEmpty())
+                                || (turnId.isEmpty() && !turn.isEmpty()));
         seq = number;
         if (!environment.isEmpty() && !environment.equals(LOCAL)) environmentId = environment;
-        if (threadId.isEmpty()) threadId = thread;
-        if (turnId.isEmpty()) turnId = turn;
+        if (threadId.isEmpty() && !rejected) threadId = thread;
+        if (turnId.isEmpty() && !rejected) turnId = turn;
+        // Acceptance can arrive after the Stop deadline. Retain the destination for
+        // a status check without claiming a result or clearing the warning.
+        if (stopUnclear() && (unknown || !terminal(next))) return learned;
         reconnecting = "offline".equals(why) && next != Phase.FAILED;
         if (next != phase && (next == Phase.WAITING || terminal(next))) seen = false;
         if (next == Phase.STOPPED) stopped = true;
         if (terminal(next)) stopping = false;
         phase = next;
-        reason = why;
+        // A failed observation after Stop says nothing about whether the run stopped.
+        reason = stopped && unknown ? UNCLEAR : why;
         kind = what;
         // Even a definitive refusal of a retry can't rule out delivery of the original.
-        refused = rejected && !repeated;
+        refused = neverSent;
         // Reconnecting or a state change without text must not wipe what the user is reading.
         if (!text.isEmpty()) {
             turns.get(turns.size() - 1).answer = text;
@@ -194,6 +207,15 @@ final class LiveReplyState {
         return stopping;
     }
 
+    boolean stopRequested() {
+        return stopped;
+    }
+
+    /** Restore uncertainty only. A restart must never issue an interrupt. */
+    void restoreStop() {
+        stopped = true;
+    }
+
     /** Stop came before anything was sent. */
     void unsent() {
         stopping = false;
@@ -204,6 +226,7 @@ final class LiveReplyState {
     void stopLost() {
         if (!stopping) return;
         stopping = false;
+        reconnecting = false;
         seen = false;
         phase = Phase.FAILED;
         reason = UNCLEAR;
@@ -211,6 +234,17 @@ final class LiveReplyState {
 
     boolean stopUnclear() {
         return phase == Phase.FAILED && UNCLEAR.equals(reason);
+    }
+
+    boolean named() {
+        return !threadId.isEmpty() && !LOCAL.equals(environmentId) && !environmentId.isEmpty();
+    }
+
+    boolean checkStatus() {
+        if (offer() != Offer.CHECK_STATUS) return false;
+        phase = Phase.WORKING;
+        reconnect();
+        return true;
     }
 
     /** The question could not be put together, so it surely never left. */
@@ -270,7 +304,11 @@ final class LiveReplyState {
 
     Offer offer() {
         if (stopping) return Offer.NONE;
-        if (stopUnclear()) return Offer.OPEN_CHAT;
+        if (stopUnclear()) {
+            return named() && (!turnId.isEmpty() || !messageId.isEmpty())
+                    ? Offer.CHECK_STATUS
+                    : Offer.NONE;
+        }
         if (phase == Phase.WAITING) {
             if ("approval".equals(kind)) return Offer.OPEN_CHAT;
             return "user_step".equals(kind) && !stopped ? Offer.CONTINUE : Offer.OPEN_CHAT;
@@ -286,6 +324,6 @@ final class LiveReplyState {
 
     /** Whether the user may write here now. T3 runs one request per conversation at a time. */
     boolean canReply() {
-        return !running() && !stopping && !threadId.isEmpty() || editable();
+        return !stopUnclear() && (!running() && !stopping && !threadId.isEmpty() || editable());
     }
 }

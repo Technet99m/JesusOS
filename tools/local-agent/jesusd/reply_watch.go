@@ -140,6 +140,7 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 		stop = nil
 	}
 	var interrupt <-chan error
+	var fileToken string
 	var sent bool
 	for {
 		if *stopping && !sent && p.promptRun != "" {
@@ -154,11 +155,15 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 				cmd["commandId"] = relatedID(run, "cancel-queued")
 				delete(cmd, "holdQueue")
 			}
-			if t.fileThread && t.client == nil {
-				return refused
-			}
-			if t.client != nil {
-				go func() { result <- t.client.dispatch(ctx, cmd) }()
+			if t.fileThread {
+				// The session may have expired or been paired again since this
+				// stream opened. Without a current one, never use the link.
+				api := t.files(r.ThreadID)
+				if api == nil {
+					return refused
+				}
+				fileToken = api.token
+				go func() { result <- api.dispatch(ctx, cmd) }()
 			} else if t.peer {
 				queued := p.runs[run].Status == "queued"
 				go func() {
@@ -195,8 +200,9 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 			*stopping = true
 			stop = nil
 		case err := <-interrupt:
-			if err == unauthorized && t.client != nil {
-				return t.expireFiles(t.client.token)
+			if err == unauthorized && t.fileThread {
+				// Expire only the token this Stop used, not a newer one.
+				return t.expireFiles(fileToken)
 			}
 			if err != nil && err != runEnded {
 				if err == refused || err == unauthorized {

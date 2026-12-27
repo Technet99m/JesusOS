@@ -384,6 +384,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         state.machine = saved.getString("machine", "");
         state.route = saved.getString("route", "");
         state.attached(saved.getString("turn", ""));
+        if (saved.getBoolean("stopRequested", false)) state.restoreStop();
         state.messageId = saved.getString("message", "");
         state.reconnect();
         attach();
@@ -559,6 +560,12 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             case OPEN_CHAT:
                 openChat();
                 return;
+            case CHECK_STATUS:
+                if (state.checkStatus()) {
+                    lost = 0;
+                    attach();
+                }
+                return;
             case NEW_CHAT:
                 peer = PeerSettings.selected(app);
                 startOver();
@@ -663,10 +670,6 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         boolean was = state.live();
         boolean refused = s.has("accepted") && !s.optBoolean("accepted", true);
         if (lost(s, refused)) return;
-        if (state.stopping() && !refused && "failed".equals(s.optString("state"))) {
-            stopLost();
-            return;
-        }
         if (!state.apply(
                 s.optLong("seq"),
                 string(s, "environmentId"),
@@ -770,13 +773,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     }
 
     void openChat() {
-        if (state == null || locked()) return;
-        boolean named =
-                !state.threadId.isEmpty() && !LiveReplyState.LOCAL.equals(state.environmentId);
-        if (named) T3Activity.openThread(app, state.environmentId, state.threadId);
-        else start(new Intent(app, T3Activity.class));
+        if (state == null || !state.named() || locked()) return;
+        T3Activity.openThread(app, state.environmentId, state.threadId);
         // Without a conversation to return to, this card is all there is.
-        if (named && !state.live()) dismiss();
+        if (!state.live() && !state.stopUnclear()) dismiss();
         else fold();
     }
 
@@ -886,6 +886,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                     .putBoolean("local", state.local)
                     .putString("machine", state.machine)
                     .putString("route", state.route)
+                    .putBoolean("stopRequested", state.stopRequested())
                     .putBoolean("over", state.ended() && state.seen)
                     .putString("thread", state.threadId)
                     .putString("turn", state.turnId)
@@ -1001,7 +1002,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             // It is on its way.
         } else if (live()) out.addAction(button(R.string.live_stop, ReplyService.STOP, 3));
         else out.addAction(button(R.string.live_dismiss, ReplyService.DISMISS, 2));
-        out.addAction(button(R.string.live_open_chat, ReplyService.CHAT, 4));
+        if (state != null && state.named())
+            out.addAction(button(R.string.live_open_chat, ReplyService.CHAT, 4));
         return out.build();
     }
 
@@ -1145,9 +1147,13 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         @Override
         public void run() {
             if (panel != prompt || mode != Mode.COMPOSE || panel.hasWindowFocus()) return;
-            if (state == null) dismiss();
-            else fold();
-            start(new Intent(app, T3Activity.class));
+            if (state == null) {
+                dismiss();
+                start(new Intent(app, T3Activity.class));
+            } else {
+                fold();
+                if (state.named()) T3Activity.openThread(app, state.environmentId, state.threadId);
+            }
         }
     }
 
@@ -1451,7 +1457,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         visible(R.id.live_actions, !compose);
         boolean running = state != null && state.running();
         visible(R.id.live_stop, running && !state.stopping());
-        visible(R.id.live_chat, !sheet);
+        visible(R.id.live_chat, !sheet && state != null && state.named());
+        visible(R.id.live_header_chat, state != null && state.named());
         visible(R.id.live_close, !sheet && !running);
         View reply = panel.findViewById(R.id.live_reply);
         // While it works there is nothing to reply to yet, but the row keeps its shape.
@@ -1525,6 +1532,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 return R.string.live_continue;
             case OPEN_CHAT:
                 return R.string.live_open_chat;
+            case CHECK_STATUS:
+                return R.string.live_check_status;
             case SIGN_IN:
                 return R.string.live_sign_in;
             case SEND_AGAIN:
@@ -1555,7 +1564,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         if (line == 0 && note != 0) {
             said = app.getString(note, source.label);
         }
-        if (compose && said.isEmpty() && held()) said = app.getString(R.string.live_held);
+        if (compose && said.isEmpty() && held())
+            said =
+                    app.getString(
+                            state.stopUnclear() ? R.string.live_stop_unclear : R.string.live_held);
         visible(R.id.live_status, !said.isEmpty() && !cramped());
         TextView view = panel.findViewById(R.id.live_status);
         if (!said.contentEquals(view.getText())) view.setText(said);

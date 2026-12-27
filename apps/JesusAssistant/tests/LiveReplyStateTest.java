@@ -59,11 +59,56 @@ public final class LiveReplyStateTest {
         s.reconnect();
         check(s.stopping() && s.live());
         s.stopLost();
-        check(s.stopUnclear() && !s.live() && s.offer() == Offer.OPEN_CHAT && s.canReply());
-        check(!snap(s, 1, "working", "Half a", ""));
-        check(snap(s, 1, "interrupted", "", "stopped") && s.phase == Phase.STOPPED);
+        check(s.stopUnclear() && !s.live() && s.offer() == Offer.CHECK_STATUS && !s.canReply());
+        check(!s.reconnecting && !snap(s, 1, "failed", "", "stop_refused"));
+        check(s.stopUnclear() && s.named());
+        check(!snap(s, 2, "working", "Half a", ""));
+        check(snap(s, 3, "interrupted", "", "stopped") && s.phase == Phase.STOPPED);
         s.stop();
         check(s.phase == Phase.STOPPED && !s.stopping());
+
+        // Reconnect to the same turn after pairing. Only a fresh Stop tap may interrupt it.
+        s = asked("t1");
+        snap(s, 1, "working", "Half", "");
+        s.stop();
+        s.stopLost();
+        check(s.checkStatus() && !s.checkStatus() && !s.stopping() && !s.canReply());
+        check(s.turnId.equals("r1") && s.messageId.equals("m1") && s.turns.size() == 1);
+        check(snap(s, 1, "failed", "", "offline") && s.stopUnclear());
+        check(!s.canReply() && s.checkStatus());
+        check(!s.apply(1, "phone", "t1", "r2", "working", "", false, "", "", false));
+        check(snap(s, 1, "working", "More", "") && s.live() && !s.stopping());
+        s.stop();
+        check(snap(s, 2, "interrupted", "", "stopped") && s.canReply());
+
+        s = asked("");
+        check(!s.named());
+        check(s.apply(1, "phone", "proposed", "", "failed", "", false, "other", "", true));
+        check(!s.named() && s.threadId.isEmpty() && s.editable());
+
+        // A timed-out Stop doesn't throw away later proof of acceptance or of refusal.
+        s = asked("");
+        s.stop();
+        s.stopLost();
+        check(!s.named() && s.offer() == Offer.NONE);
+        check(snap(s, 1, "queued", "", "") && s.named() && s.stopUnclear());
+        check(s.offer() == Offer.CHECK_STATUS && !s.canReply() && s.checkStatus());
+        check(snap(s, 1, "failed", "", "") && !s.stopUnclear() && s.canReply());
+        for (boolean delayed : new boolean[] {false, true}) {
+            s = asked("");
+            s.stop();
+            if (delayed) s.stopLost();
+            check(s.apply(1, "phone", "", "", "failed", "", false, "other", "", true));
+            check(s.editable() && s.canReply() && !s.stopUnclear() && !s.named());
+        }
+
+        // A restart observes the original turn without sending Stop again.
+        s = new LiveReplyState("phone", "t1");
+        s.attached("r1");
+        s.restoreStop();
+        check(!s.stopping() && s.stopRequested());
+        check(snap(s, 1, "failed", "", "offline") && s.stopUnclear());
+        check(snap(s, 2, "failed", "", "") && !s.stopUnclear() && s.canReply());
 
         // Stop before anything was sent needs no answer.
         s = asked("");
