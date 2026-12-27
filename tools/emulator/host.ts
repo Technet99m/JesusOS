@@ -220,8 +220,18 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   });
 }
 
-export function spawn(env: Env, cmd: string[], input?: Uint8Array) {
+export function checkCancelled() {
   if (cancelled) throw Error("Cancelled");
+}
+
+export function track<T extends Bun.Subprocess>(child: T) {
+  children.add(child);
+  child.exited.finally(() => children.delete(child));
+  return child;
+}
+
+export function spawn(env: Env, cmd: string[], input?: Uint8Array) {
+  checkCancelled();
   const child = Bun.spawn(cmd, {
     cwd: env.HOME,
     env,
@@ -229,9 +239,7 @@ export function spawn(env: Env, cmd: string[], input?: Uint8Array) {
     stdout: "pipe",
     stderr: "pipe",
   });
-  children.add(child);
-  child.exited.finally(() => children.delete(child));
-  return child;
+  return track(child);
 }
 
 export function service(env: Env, cmd: string[], file: string) {
