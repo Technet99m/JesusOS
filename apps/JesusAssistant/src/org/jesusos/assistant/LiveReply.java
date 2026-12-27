@@ -246,7 +246,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                         new LiveReplySource(name, label, field),
                         photo ? readable : withoutCard(readable),
                         photo);
-        if (state != null && !live() && SystemClock.elapsedRealtime() - endedAt > KEEP_MS) forget();
+        if (state != null
+                && draft == null
+                && state.settled()
+                && SystemClock.elapsedRealtime() - endedAt > KEEP_MS) forget();
         remote = false;
         peer = PeerSettings.selected(app);
         if (unasked()) startOver();
@@ -801,7 +804,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         if (state == null || !state.named() || locked()) return;
         T3Activity.openThread(app, state.environmentId, state.threadId);
         // Without a conversation to return to, this card is all there is.
-        if (!state.live() && !state.stopUnclear() && !state.observationLost()) dismiss();
+        if (state.settled()) dismiss();
         else fold();
     }
 
@@ -912,7 +915,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                     .putString("machine", state.machine)
                     .putString("route", state.route)
                     .putBoolean("stopRequested", state.stopRequested())
-                    .putBoolean("over", state.ended() && state.seen)
+                    .putBoolean("over", state.settled() && state.seen)
                     .putString("thread", state.threadId)
                     .putString("turn", state.turnId)
                     .putString("message", state.messageId)

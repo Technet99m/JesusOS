@@ -45,3 +45,42 @@ in it. Only the Go build cache stays in `FIXTURE_ROOT/cache`.
 
 The output has states, byte counts and test names, not message text, codes or tokens.
 A selected test that is skipped or missing fails the run. Status 2 means a setup problem.
+
+## Check the Android card
+
+This is a separate integration test. Use a disposable emulator, a private T3
+server with a throwaway project, and a fresh copy of
+[Draft Box](https://github.com/Technet99m/JesusOS/tree/645287ee16d2e91270dac863066f1ed17b9ace68/apps/DraftBox).
+The fixture has no network or send capability. Run the test server's provider
+as `bun /absolute/path/to/provider.ts --draft` with the CLI arguments appended.
+Keep the server, provider and emulator inside an isolated network. Use a fresh
+home directory and keep all pairing codes, credentials and traces private.
+
+1. Enable the assistant shortcut, overlays, screen context and Phone Use.
+   [Link the test project](../../../../apps/JesusAssistant/README.md#link-an-agent-to-a-project)
+   and grant picture access separately. Leave Android's floating accessibility
+   shortcut visible. Open Draft Box with the string extra `fixture=delayed`.
+2. Focus Maya Reed’s empty message field. Press Meta+Space, choose the linked
+   project and ask **Draft a reply to this** with the picture. Keep the editor
+   in front. Interrupt only the test server connection for 15 seconds partway
+   through the reply. Look for **Reconnecting** and then ten growing paragraphs
+   ending in “See you soon!” over about 100 seconds.
+3. Tap **Use as draft**. Hold Power over the same editor. Remove the picture
+   with the cross beside its preview. Ask **Make it shorter** and tap
+   **Replace draft**. Expect two text actions. Return to the recipient list
+   to save. Use Draft Box’s independent verifier to check the complete set of
+   files. The only recipient must be `maya_reed` with “Thanks, Maya! Thursday works.”
+4. Check both the T3 conversation and provider receipts. Expect two questions
+   in one thread, both with app context, only the first with an image. Reject
+   a duplicate even if the visible answer and saved draft look right.
+5. In a separate trial, edit the inserted text by hand before asking again.
+   Neither insertion button should appear. Read the file again after leaving
+   the editor and confirm the manual edit survived.
+
+For recovery, send `SlowStudio906` in that thread, update the test APK with
+the same signer while text is arriving and reboot without wiping data. Open
+the reply notification and stop the running turn. Check for an interruption
+in the provider log, then continue in the original thread. The permission
+to replace editor text does not survive process death. For the full duration
+test, leave a loaded browser page in front and verify all 33 numbered updates
+in order on the card and on the server for more than five minutes.

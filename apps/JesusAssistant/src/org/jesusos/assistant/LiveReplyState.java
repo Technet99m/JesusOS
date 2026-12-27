@@ -245,7 +245,8 @@ final class LiveReplyState {
                 && !refused
                 && named()
                 && (!turnId.isEmpty() || !messageId.isEmpty())
-                && ("other".equals(reason) || "offline".equals(reason));
+                && !reason.isEmpty()
+                && !stopUnclear();
     }
 
     boolean checkStatus() {
@@ -288,6 +289,11 @@ final class LiveReplyState {
         return terminal(phase);
     }
 
+    /** Only a known outcome may age out of the recent conversation. */
+    boolean settled() {
+        return ended() && !stopUnclear() && !observationLost();
+    }
+
     boolean running() {
         return phase == Phase.SENDING || phase == Phase.WORKING;
     }
@@ -312,7 +318,8 @@ final class LiveReplyState {
 
     Offer offer() {
         if (stopping) return Offer.NONE;
-        if (observationLost() && (command == null || !answer().isEmpty()))
+        if (phase == Phase.FAILED && "signed_out".equals(reason)) return Offer.SIGN_IN;
+        if (observationLost() && (command == null || !answer().isEmpty() || "limit".equals(reason)))
             return Offer.CHECK_STATUS;
         if (stopUnclear()) {
             return named() && (!turnId.isEmpty() || !messageId.isEmpty())
@@ -325,7 +332,6 @@ final class LiveReplyState {
             return named() ? Offer.OPEN_CHAT : Offer.NONE;
         }
         if (phase != Phase.FAILED || stopped) return Offer.NONE;
-        if ("signed_out".equals(reason)) return Offer.SIGN_IN;
         if (refused) return Offer.NEW_CHAT;
         // After an answer has started, the request surely arrived.
         return command != null && answer().isEmpty() && !reason.isEmpty() && !"limit".equals(reason)
