@@ -18,6 +18,13 @@ final class LiveReplySource {
         this.field = field;
     }
 
+    /** A new chat may use a fresh empty field, never the previous chat's occupied one. */
+    LiveReplySource withoutReplacement(String inserted) {
+        return field != null && field.equals(inserted)
+                ? new LiveReplySource(name, label, null)
+                : this;
+    }
+
     /**
      * Where the answer to the question being sent belongs. {@code asked} is null for a reply typed
      * in the card, which stays with the first question. Anything else was asked somewhere new, even

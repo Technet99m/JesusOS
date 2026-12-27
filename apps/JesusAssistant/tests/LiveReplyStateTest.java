@@ -149,7 +149,12 @@ public final class LiveReplyStateTest {
         // Nothing to send again once an answer began, at the limit, or without a question.
         snap(s, 1, "working", "Half", "");
         snap(s, 2, "failed", "", "other");
-        check(s.offer() == Offer.NONE && s.answer().equals("Half"));
+        check(s.offer() == Offer.CHECK_STATUS && s.answer().equals("Half") && !s.canReply());
+        check(s.checkStatus() && s.question().equals("Better question"));
+        check(snap(s, 1, "complete", "Full answer", "") && s.canReply());
+        s = asked("t1");
+        check(snap(s, 1, "failed", "", "offline"));
+        check(!s.canReply() && s.offer() == Offer.SEND_AGAIN);
         s = asked("t1");
         snap(s, 1, "failed", "", "limit");
         check(s.offer() == Offer.NONE);

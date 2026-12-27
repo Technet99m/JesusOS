@@ -124,10 +124,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     /** Where the last question with a subject was asked. Drafts only go there. */
     private LiveReplySource source = LiveReplySource.NONE;
 
-    /**
-     * The field that already holds an answer from this card, or null. It outlives the conversation:
-     * a new one can start over the same draft, and must not offer to fill a field that isn't empty.
-     */
+    /** The field that already holds an answer from this card, or null. */
     private String inserted;
 
     private DraftPermit draft;
@@ -618,7 +615,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     /** The field of the last question, if it was asked over this app. */
     String field(String name) {
-        return source.name.equals(name) ? source.field : null;
+        return inserted != null && inserted.equals(source.field) && source.name.equals(name)
+                ? inserted
+                : null;
     }
 
     private boolean canInsert() {
@@ -1051,11 +1050,20 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     }
 
     private void forget() {
+        // A prompt already on screen can outlive its conversation.
+        if (subject != null && inserted != null) {
+            subject =
+                    new Subject(
+                            subject.from.withoutReplacement(inserted),
+                            subject.picture,
+                            subject.photo);
+        }
         state = null;
         request = null;
         sentAbout = null;
         read = false;
         source = LiveReplySource.NONE;
+        inserted = null;
         note = 0;
     }
 
