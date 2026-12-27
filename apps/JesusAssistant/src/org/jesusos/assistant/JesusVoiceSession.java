@@ -232,6 +232,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         DraftPermit.remember(
                 getContext(),
                 name,
+                LiveReply.get(getContext()).field(name),
                 found -> {
                     // Another gesture, the lock screen or the timeout came first.
                     if (asking != show) return;
