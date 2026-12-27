@@ -1,22 +1,30 @@
-# Ask from the lock screen and the camera
+# Assistant and Contacts integration
 
-Two platform patches that open the assistant. They do not need the JesusOS theme and can be applied
-with or without it.
+Apply these patches to the synced phone projects with or without the JesusOS theme.
 
 | Patch                          | Project                  | Base                                       |
 | ------------------------------ | ------------------------ | ------------------------------------------ |
 | `frameworks_base.patch`        | `frameworks/base`        | `a13cf5bff16adc794aabde96c1855f2851fcbd4f` |
 | `packages_apps_Aperture.patch` | `packages/apps/Aperture` | `767ab91bf6cb1f77928752f24994a6deede6467e` |
+| `packages_apps_Contacts.patch` | `packages/apps/Contacts` | `117939bb307da6953448ee26d08f65a2526862c9` |
 
-```sh
-for p in frameworks/base packages/apps/Aperture; do
+```bash
+for p in frameworks/base packages/apps/Aperture packages/apps/Contacts; do
   git -C PLATFORM/$p apply --check "$PWD/ui/ask/${p//\//_}.patch" &&
   git -C PLATFORM/$p apply "$PWD/ui/ask/${p//\//_}.patch"
 done
 ```
 
-Add `--reverse` to take them out. Both modules are already in the product image, so no `.mk` or
+Add `--reverse` to take them out. All three modules are already in the product image, so no `.mk` or
 `Android.bp` changes are needed.
+
+## Contacts
+
+Only on the x86_64 userdebug phone, Contacts delays its notification permission
+request until import or export. When inserting a contact without a storage
+default or another writable account, Contacts uses the device for that insert.
+It leaves existing choices alone. This also applies to manual inserts on the
+test image. The controller never chooses accounts or grants Android permissions.
 
 ## Lock screen
 

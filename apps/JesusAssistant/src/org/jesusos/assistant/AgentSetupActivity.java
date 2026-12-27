@@ -23,6 +23,7 @@ import android.widget.Toast;
  */
 public final class AgentSetupActivity extends Activity {
     private static final int ACCESS = 1;
+    private static final int APPS = 2;
     // Android applies the role and the access grant shortly after its own screens close.
     private static final long REFRESH_MS = 500;
 
@@ -54,6 +55,7 @@ public final class AgentSetupActivity extends Activity {
         on(R.id.agent_assistant, this::openAssistant);
         on(R.id.agent_access, this::openAccess);
         on(R.id.agent_phone_settings, this::openPhoneUse);
+        on(R.id.agent_phone_apps, this::openApps);
         // Turning it off works even if something covers the button.
         findViewById(R.id.agent_off).setOnClickListener(view -> turnOff());
         findViewById(R.id.agent_close).setOnClickListener(view -> finish());
@@ -205,6 +207,21 @@ public final class AgentSetupActivity extends Activity {
         if (notice != 0) render();
     }
 
+    private void openApps() {
+        if (!AgentsStatus.phoneUseInstalled(this)) return;
+        notice = 0;
+        // Starting for a result lets the controller verify the calling package.
+        String controller = AgentProvider.CONTROLLER;
+        try {
+            startActivityForResult(
+                    new Intent().setClassName(controller, controller + ".AppExclusionsActivity"),
+                    APPS);
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            notice = R.string.agent_phone_apps_unavailable;
+            render();
+        }
+    }
+
     private void render() {
         if (root == null || !resumed || isFinishing()) return;
         root.removeCallbacks(tick);
@@ -243,8 +260,8 @@ public final class AgentSetupActivity extends Activity {
         // Stays visible after a failed save so it can be tried again.
         show(R.id.agent_off, enabled || !decided || notice == R.string.agent_off_failed);
         text(R.id.agent_off, decided ? R.string.agent_turn_off : R.string.agent_keep_off);
-        // Stays reachable while on, even with phone access off.
-        show(R.id.agent_phone_use, phoneUse && (enabled || phoneUseOn));
+        // Let people exclude apps before they turn on phone access.
+        show(R.id.agent_phone_use, phoneUse);
         show(R.id.agent_phone_settings, needsPhoneUse || phoneUseOn);
         text(
                 R.id.agent_phone_status,

@@ -115,18 +115,18 @@ public final class AgentService extends AccessibilityService {
         if (running() || !connected() || !owner.hasWindowFocus() || !Access.enabled(owner)) return;
         // The test variants bring their own model. The built-in controller asks the assistant.
         String id = Access.builtIn(owner) ? UUID.randomUUID().toString() : null;
-        service.begin(owner, task, id, null);
+        service.begin(owner, task, id, false);
     }
 
     static void startTheme(String id) {
-        service.begin(null, ThemeScope.ENABLE, id, null);
+        service.begin(null, ThemeScope.ENABLE, id, false);
     }
 
     /**
-     * Starts a task the user has just approved on this phone, with the assistant still in front.
-     * Call on the main thread with a fresh UUID. Returns whether the task started.
+     * Starts a task under the active Phone Use setting with the assistant still in front. Call on
+     * the main thread with a fresh UUID. Returns whether the task started.
      */
-    static boolean startInteractive(String id, String task, String app) {
+    static boolean startInteractive(String id, String task) {
         if (Looper.myLooper() != Looper.getMainLooper()
                 || running()
                 || !connected()
@@ -136,8 +136,7 @@ public final class AgentService extends AccessibilityService {
                 || task.length() > 2000
                 || !Access.enabled(service)
                 || !service.assistantFocused()) return false;
-        if (app == null) return false;
-        service.begin(null, task, id, app);
+        service.begin(null, task, id, true);
         return running() && id.equals(service.active.requestId);
     }
 
@@ -159,9 +158,9 @@ public final class AgentService extends AccessibilityService {
         }
     }
 
-    private void begin(MainActivity owner, String task, String id, String approvedApp) {
+    private void begin(MainActivity owner, String task, String id, boolean interactive) {
         dismiss();
-        Run run = new Run(owner, task, id, approvedApp);
+        Run run = new Run(owner, task, id, interactive);
         active = run;
         Decisions.begin(id);
         try {
@@ -238,7 +237,7 @@ public final class AgentService extends AccessibilityService {
             return;
         }
         if (run.interactive && run.target == null && !assistantFocused()) {
-            // Focus is briefly nowhere while the approval closes.
+            // Allow brief focus transitions during a window update.
             main.postDelayed(run::requireAssistant, 300);
             return;
         }
@@ -331,22 +330,15 @@ public final class AgentService extends AccessibilityService {
         private TextView progress;
         private Button stop;
 
-        Run(MainActivity owner, String task, String id, String approvedApp) {
+        Run(MainActivity owner, String task, String id, boolean interactive) {
             requestId = owner == null ? id : null;
             manualId = owner == null ? null : id;
-            interactive = approvedApp != null;
+            this.interactive = interactive;
             general = new GeneralTask(task);
             desired = ThemeScope.ENABLE.equals(task);
             boolean lab = (getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0;
-            theme = desired || (lab && ThemeScope.RESTORE.equals(task));
-            Map<String, String> available =
-                    theme ? Map.of(ThemeScope.PACKAGE, "Settings") : Access.apps(AgentService.this);
-            apps =
-                    !interactive
-                            ? available
-                            : available.containsKey(approvedApp)
-                                    ? Map.of(approvedApp, available.get(approvedApp))
-                                    : Map.of();
+            theme = !interactive && (desired || (lab && ThemeScope.RESTORE.equals(task)));
+            apps = theme ? Map.of(ThemeScope.PACKAGE, "Settings") : Access.apps(AgentService.this);
             this.owner = owner;
             this.task = task;
         }
@@ -551,7 +543,11 @@ public final class AgentService extends AccessibilityService {
                                                 });
                                     });
                         } catch (IllegalStateException unsafe) {
-                            main.post(() -> retry(callback, until, "window", unsafe.getMessage()));
+                            String state =
+                                    unsafe instanceof Observation.Blocked
+                                            ? ((Observation.Blocked) unsafe).state
+                                            : "window";
+                            main.post(() -> retry(callback, until, state, unsafe.getMessage()));
                         }
                     });
         }
@@ -589,7 +585,12 @@ public final class AgentService extends AccessibilityService {
                 JSONObject payload =
                         new JSONObject()
                                 .put("task", task)
-                                .put("apps", new JSONObject(apps))
+                                .put(
+                                        "apps",
+                                        new JSONObject(
+                                                target == null
+                                                        ? apps
+                                                        : Map.of(target, apps.get(target))))
                                 .put("step", ++steps)
                                 .put("last", last)
                                 .put("unchanged", failures > 0)
@@ -774,6 +775,12 @@ public final class AgentService extends AccessibilityService {
                     if (d.length() != ("type".equals(action) ? 3 : 2)
                             || !(d.opt("node") instanceof Integer)) {
                         invalid();
+                        return;
+                    }
+                    if (now.underShortcut(d.getInt("node"))) {
+                        end(
+                                "covered",
+                                "Move the accessibility shortcut away from the control and retry.");
                         return;
                     }
                     if (ordinary()

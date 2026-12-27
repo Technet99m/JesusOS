@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.jesusos.phoneagent" android:versionCode="4">
+    package="org.jesusos.phoneagent" android:versionCode="5">
     <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="37" />
     <queries>
         <intent>
@@ -23,6 +23,8 @@
         <activity android:name=".MainActivity" android:exported="true"
             android:excludeFromRecents="true" android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+        <activity android:name=".AppExclusionsActivity" android:exported="true"
+            android:excludeFromRecents="true" android:label="@string/apps_title" />
         <service android:name=".AgentService" android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

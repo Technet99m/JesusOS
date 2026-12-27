@@ -77,14 +77,6 @@ public final class TaskTextTest {
         check(TaskText.savesContact(ADD) && !TaskText.savesContact("Open Contacts"));
         check(TaskText.changes(ADD) && !TaskText.changes("Open Contacts"));
         check(!TaskText.savesContact("Show the number of my new contact"));
-        var apps = java.util.Map.of("a", "Contacts", "b", "Clock");
-        check("a".equals(TaskText.namedApp("Add a new contact", apps)));
-        check("b".equals(TaskText.namedApp("Open CLOCK", apps)));
-        check(TaskText.namedApp("Open clockwork", apps) == null);
-        check(TaskText.namedApp("Check Clock and Contacts", apps) == null);
-        check(
-                TaskText.namedApp("Open Clock", java.util.Map.of("a", "Clock", "b", "Clock"))
-                        == null);
         System.out.println("Task text checks passed");
     }
 

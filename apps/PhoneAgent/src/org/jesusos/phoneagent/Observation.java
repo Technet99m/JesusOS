@@ -1,6 +1,7 @@
 package org.jesusos.phoneagent;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -89,6 +90,17 @@ final class Observation {
     /** System bars and the keyboard. Nodes below them are left out. */
     private final Region bars = new Region();
 
+    private final Region shortcut = new Region();
+
+    static final class Blocked extends IllegalStateException {
+        final String state;
+
+        Blocked(String state, String reason) {
+            super(reason);
+            this.state = state;
+        }
+    }
+
     /** This service's own overlay. It moves independently, so it is not part of the revision. */
     private final Region overlay = new Region();
 
@@ -112,7 +124,8 @@ final class Observation {
         try {
             return new Observation(service, expectedPackage);
         } catch (JSONException | NoSuchAlgorithmException | RuntimeException e) {
-            if (e.getClass() == IllegalStateException.class) throw (IllegalStateException) e;
+            if (e instanceof Blocked || e.getClass() == IllegalStateException.class)
+                throw (IllegalStateException) e;
             throw new IllegalStateException("Could not read the screen");
         }
     }
@@ -145,7 +158,15 @@ final class Observation {
                 "No single app window is in front");
         AccessibilityNodeInfo root = target.getRoot(PREFETCH);
         require(root != null, "The app window has no readable content");
-        require(expectedPackage.contentEquals(text(root.getPackageName())), "Another app is open");
+        String focused = text(root.getPackageName());
+        if ("com.android.permissioncontroller".equals(focused)) {
+            throw new Blocked("permission", "Answer the Android permission prompt, then retry.");
+        }
+        if ("com.android.contacts".equals(expectedPackage)
+                && "com.android.settings".equals(focused)) {
+            throw new Blocked("storage", "Check the default account in Contacts, then retry.");
+        }
+        require(expectedPackage.equals(focused), "Another app is open");
 
         windowId = target.getId();
         // The window's own region is where it takes touches: for a dialog, the whole screen.
@@ -196,7 +217,8 @@ final class Observation {
         String owner = root == null ? "" : text(root.getPackageName());
         switch (window.getType()) {
             case AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY:
-                require(owner.equals(service.getPackageName()), "Another overlay is open");
+                if (!owner.equals(service.getPackageName()))
+                    throw new Blocked("overlay", "Dismiss the other overlay and retry.");
                 overlay.op(region, Region.Op.UNION);
                 return false;
             case AccessibilityWindowInfo.TYPE_INPUT_METHOD:
@@ -209,6 +231,16 @@ final class Observation {
                 bars.op(region, Region.Op.UNION);
                 return true;
             case AccessibilityWindowInfo.TYPE_SYSTEM:
+                if (owner.equals("com.android.systemui")
+                        && !window.isFocused()
+                        && !window.isActive()
+                        && window.getDisplayId() == Display.DEFAULT_DISPLAY
+                        && isShortcut(root)) {
+                    shortcut.op(region, Region.Op.UNION);
+                    bars.op(region, Region.Op.UNION);
+                    add("shortcut", area.flattenToString());
+                    return false;
+                }
                 // Status and navigation bars only. A heads-up notification also starts at the top
                 // edge but is narrower. With gestures, the navigation bar is just its buttons.
                 boolean wide = area.left <= full.left && area.right >= full.right;
@@ -219,14 +251,37 @@ final class Observation {
                         tall
                                 && area.width() <= full.width() * 0.15
                                 && (area.left <= full.left || area.right >= full.right);
-                require(
-                        owner.equals("com.android.systemui") && (top || bottom || side),
-                        "A system window covers the app");
+                if (!owner.equals("com.android.systemui") || !(top || bottom || side))
+                    throw new Blocked("overlay", "Dismiss the system overlay and retry.");
                 bars.op(region, Region.Op.UNION);
                 return false;
             default:
                 throw new IllegalStateException("Another window covers the app");
         }
+    }
+
+    // SystemUI's floating accessibility menu can be dragged anywhere. Identify its own
+    // localized description, never the label of an installed service or the window size.
+    private boolean isShortcut(AccessibilityNodeInfo root) {
+        Resources res = service.getResources();
+        int id = res.getIdentifier("accessibility_select_shortcut_menu_title", "string", "android");
+        if (id == 0) return false;
+        String title = res.getString(id);
+        for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(title)) {
+            if (title.contentEquals(text(node.getContentDescription()))
+                    && "com.android.systemui".contentEquals(text(node.getPackageName())))
+                return true;
+        }
+        return false;
+    }
+
+    private boolean hiddenCenter(AccessibilityNodeInfo node) {
+        Rect box = position(node);
+        return shortcut.contains(box.centerX(), box.centerY());
+    }
+
+    boolean underShortcut(int index) {
+        return index >= 0 && index < nodes.size() && hiddenCenter(nodes.get(index));
     }
 
     private void visit(AccessibilityNodeInfo node, int container, int depth, Rect clip)
@@ -273,8 +328,10 @@ final class Observation {
         String error = text(node.getError());
         String value = value(node);
         JSONArray actions = new JSONArray();
-        for (String action : ACTIONS) {
-            if (actionId(node, action) != 0) actions.put(action);
+        if (!hiddenCenter(node)) {
+            for (String action : ACTIONS) {
+                if (actionId(node, action) != 0) actions.put(action);
+            }
         }
         if (ThemeScope.PACKAGE.equals(packageName)) {
             JSONObject view = ThemeScope.describe(node, actions);
@@ -332,7 +389,10 @@ final class Observation {
     BooleanSupplier prepare(String action, int node, String text) {
         try {
             Observation now = new Observation(service, packageName);
-            if (!now.revision.equals(revision) || node < 0 || node >= now.nodes.size()) {
+            if (!now.revision.equals(revision)
+                    || node < 0
+                    || node >= now.nodes.size()
+                    || now.underShortcut(node)) {
                 return null;
             }
             if (ThemeScope.PACKAGE.equals(packageName)

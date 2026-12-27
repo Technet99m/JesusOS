@@ -52,6 +52,13 @@ An error leaves the account state unknown.
 
 The signed client also uses this socket for [device sign-in](login.md), [a single camera question](vision.md) and [a lock screen task](phone_model.md). Each runs in a separate process. Only one provider operation runs at a time. A disconnected client cancels its operation. The login returns an optional device challenge followed by a final status. Camera input has a 480 KiB envelope and a 300 KiB JPEG limit. The phone command accepts only a task UUID. The controller checks it on every call. The model receives a bounded list of visible Settings controls, with no grant IDs or screen images.
 
+T3 chats use a separate `phone-mcp --android --interactive` process. With Phone Use
+enabled in Agents, `phone_apps` lists supported apps without starting a task.
+`phone_start` gives the chat turn a new task and lets it choose a supported app
+without a per-app prompt. Settings remains restricted to the dark theme task.
+The automatic approval setting applies only to this phone server. Shell commands
+keep their existing approval policy.
+
 The default T3 provider gets Android DNS and CA support through a loopback relay. Its temporary password lives in the private provider home. Processes that share the runtime UID can read it. The relay accepts TLS tunnels to the sign-in and model hosts on port 443. If it cannot start, local threads remain available.
 
 The preflight operation checks the CLI version and verifies the two server certificates without an HTTP request or account. It also confirms that the production controller refuses an unknown task. These checks cannot prove account access.

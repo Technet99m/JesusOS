@@ -112,7 +112,6 @@ final class GuestEndpoint implements AutoCloseable {
 
     @Override
     public void close() {
-        InteractiveConsent.close();
         closed = true;
         if (listener == null) return;
         for (Thread worker : workers) worker.interrupt();

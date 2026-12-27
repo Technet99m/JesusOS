@@ -32,6 +32,19 @@ func TestPhoneBoundary(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskClientsRejectInteractiveTools(t *testing.T) {
+	for _, manual := range []bool{false, true} {
+		for name, args := range map[string]string{"phone_apps": "{}", "phone_start": `{"task":"Open Contacts"}`} {
+			var out bytes.Buffer
+			c := phoneClient{manual: manual, out: json.NewEncoder(&out), in: bufio.NewReader(strings.NewReader(""))}
+			if _, err := c.call(t.Context(), name, json.RawMessage(args)); err == nil || out.Len() != 0 {
+				t.Errorf("manual %v: forwarded %s outside interactive mode", manual, name)
+			}
+		}
+	}
+}
+
 func TestPhoneResponse(t *testing.T) {
 	for _, tc := range []struct {
 		msg string

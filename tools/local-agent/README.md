@@ -107,7 +107,8 @@ development. Anyone who controls the emulator host can access guest data.
    while the agent navigates Settings. Stop or take over to interrupt it.
    Only this specific setting is supported. Verify the switch in Display.
 4. With both toggles enabled, try “Open Clock” in a local T3 chat.
-   Check which app and request you are approving.
+   Supported apps are available without further prompts. Ask “Which apps can you use?”
+   to list them, or exclude apps under **Phone access** → **Manage app access**.
    Keep T3 in front until the app opens. See [Phone Use](../../apps/PhoneAgent)
    for screen sharing, task limits and a disposable Contacts check.
 5. After testing, disable Phone Use and Phone access separately. Turning them

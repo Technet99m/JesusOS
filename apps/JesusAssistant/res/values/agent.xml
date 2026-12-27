@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="agent_title">Phone access</string>
-    <string name="agent_intro">Agents can look at your screen and use your apps when you ask for something on this phone. While this is on, assume they can access anything here at any time.</string>
+    <string name="agent_intro">Agents can look at your screen. When Phone Use is on, agents can use all supported apps by default without asking again. You can turn off access to individual apps below.</string>
     <string name="agent_sent">Screens and app content may be sent to the connected host computer and to a remote AI model. Both may keep what they receive.</string>
     <string name="agent_test_only">This is a test build. Use test accounts only, and don’t open anything private.</string>
     <string name="agent_steps">Android then asks you to choose JesusOS Assistant as the digital assistant and to allow screen access. Nothing in Android’s settings changes unless you choose it there.</string>
@@ -27,7 +27,9 @@
     <string name="agent_phone">Phone Use</string>
     <string name="agent_phone_on">Phone Use is on.</string>
     <string name="agent_phone_off">Phone Use is off.</string>
-    <string name="agent_phone_note">Needed to work inside apps. Agents ask before every task and use only the app you pick. The text, controls and window images they see there go to the connected model. In Accessibility settings, choose Phone Use to turn it on or off. Turning off phone access stops tasks but leaves that setting as it is.</string>
+    <string name="agent_phone_note">Agents can open apps, enter text and make changes. The connected model receives app names, text, controls and window images. Turn Phone Use on or off in Accessibility settings. Turning off phone access stops tasks but leaves that setting as it is.</string>
+    <string name="agent_phone_apps">Manage app access</string>
+    <string name="agent_phone_apps_unavailable">Couldn’t open app access settings. Try again.</string>
     <string name="agent_phone_settings">Open Accessibility settings</string>
     <string name="agent_phone_no_settings">Android’s Accessibility settings didn’t open. Open Settings, then Accessibility, and choose Phone Use.</string>
     <string name="agent_capture_unavailable">Screen unavailable. Try an unlocked app or choose a photo.</string>

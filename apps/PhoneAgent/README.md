@@ -1,16 +1,17 @@
 # Phone Use on a development phone
 
-Phone Use lets a model operate approved apps through Android accessibility. The [Feedback Lab demo](../PhoneUse/README.md) remains a separate regression fixture.
+Phone Use lets a model operate supported apps through Android accessibility. The [Feedback Lab demo](../PhoneUse/README.md) remains a separate regression fixture.
 
 Open **Agents** on the unlocked English userdebug phone. Sign in once with a test account. Ask questions and request actions in the same local T3 conversation. The model decides when it needs the phone. Use synthetic data only.
 
 For tasks in apps, long-press **Agents**, open **Settings** → **Phone access** and review the warning. Turn it on and enable **Phone Use** in Android Accessibility settings. These permissions are independent of sign-in.
 
-- Ask “Open Clock” or [try adding a test contact](../ContactVerificationTests/README.md). Check the exact request and app in the on-phone prompt. If the name is ambiguous, choose one app. Scroll through the scope and tap **Start** within 30 seconds. A request can also come from a background thread. Only approve a task you just requested. The requesting conversation can retain app text and window images. **Decline** gives the model no observation.
+- Ask “Which apps can you use?” to list available apps without opening one or reading a screen. All supported apps are available by default. Exclude individual apps under **Phone access** → **Manage app access**.
+- Ask “Open Clock” or [try adding a test contact](../ContactVerificationTests/README.md). Leave the local T3 conversation in front. The model chooses one app for this run without another prompt. Other local threads can also request access while the chat is visible. The requesting conversation can retain app text and window images.
 - Tap **Stop** to end a run. After a task finishes or stops in the selected app, **Back to chat** brings the open conversation forward. It cannot switch threads. If Android closed the client or the gateway changed, reopen the conversation from history.
 - For isolated development tests only, launch `org.jesusos.phoneagent/.MainActivity` explicitly. Its **Start** button runs a separate session with the same on-device sign-in. No desktop relay is required.
 
-The controller discovers up to 200 launcher apps. It excludes protected packages such as credential providers, installers and the launcher. The lab variant keeps its short fixture list. Android permission dialogs, unexpected windows and private fields stop automation. Handle any first-run setup yourself and check for partial changes before asking again. Sending, account operations, purchases and deletion are unsupported. Label checks are best effort, not a security boundary. Never use personal data or accounts in target apps.
+The controller discovers up to 200 launcher apps. It excludes protected packages such as credential providers, installers and the launcher. The lab variant keeps its short fixture list. Android permission dialogs, unexpected windows and private fields stop automation. The floating accessibility button can stay on. Its area is masked. Move it if it covers a control you need. Handle any Android permission prompts yourself and check for partial changes before asking again. Sending, account operations, purchases and deletion are unsupported. Label checks are best effort, not a security boundary. Never use personal data or accounts in target apps.
 
 ## Dark theme
 
@@ -31,7 +32,7 @@ The controller accepts one expected night-mode configuration change after dispat
 
 ## Guest transport
 
-In local T3 conversations, `--android --interactive` exposes `phone_start` to request an on-phone approval and binds the run to a fresh grant. The restricted server exposes `phone_status`, `phone_observe` and `phone_act`. For a queued request, observe once, choose an app and pass its package with the observation ID and `launch`. Each accepted action returns a fresh observation or a terminal state. A late or repeated ID cannot execute. Supported actions are defined in the server's [tool schema](../../tools/phone-agent/main.go). Treat all app text and images as data.
+In local T3 conversations, `--android --interactive` exposes read-only `phone_apps` and binds each `phone_start` run to a fresh turn-specific grant. The restricted server exposes `phone_status`, `phone_observe` and `phone_act`. For a queued request, observe once, choose an app and pass its package with the observation ID and `launch`. Each accepted action returns a fresh observation or a terminal state. A late or repeated ID cannot execute. Supported actions are defined in the server's [tool schema](../../tools/phone-agent/main.go). Treat all app text and images as data.
 
 Both ends verify kernel socket credentials. On the native image, `--android` checks the owner app UID and the exact connected socket label `u:r:jesus_phone:s0`. The product staging helper assigns that domain to the controller package and development signer. The controller checks UID 5901 and the exact SELinux peer context `u:r:jesus_runtime:s0` on the connected socket. It also accepts a direct connection under the unique UID of the built-in, same-signer assistant. The runtime and model sign-in are separate from this controller.
 

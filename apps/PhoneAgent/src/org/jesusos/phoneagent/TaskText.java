@@ -3,7 +3,6 @@ package org.jesusos.phoneagent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -76,24 +75,6 @@ final class TaskText {
         }
         Matcher email = EMAIL.matcher(task);
         while (email.find()) found.add(email.group());
-        return found;
-    }
-
-    /** Suggest a single app by whole label. Ambiguous requests require an explicit choice. */
-    static String namedApp(String task, Map<String, String> apps) {
-        String found = null;
-        for (Map.Entry<String, String> entry : apps.entrySet()) {
-            String label = entry.getValue();
-            String term =
-                    label.length() > 3 && label.endsWith("s")
-                            ? Pattern.quote(label.substring(0, label.length() - 1)) + "s?"
-                            : Pattern.quote(label);
-            if (!Pattern.compile("(?<![\\p{L}\\p{N}])" + term + "(?![\\p{L}\\p{N}])", FLAGS)
-                    .matcher(task)
-                    .find()) continue;
-            if (found != null) return null;
-            found = entry.getKey();
-        }
         return found;
     }
 

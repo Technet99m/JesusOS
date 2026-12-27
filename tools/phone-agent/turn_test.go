@@ -96,7 +96,7 @@ func TestTheEndOfTheTurnCancelsTheRunBetweenCalls(t *testing.T) {
 
 func TestTheEndOfTheTurnStopsACall(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		for _, during := range []string{"approval", "observe", "act"} {
+		for _, during := range []string{"start", "observe", "act"} {
 			home, path := codexTurn(t)
 			p := newPhone()
 			p.replies[during] = []string{"hang"}
@@ -238,7 +238,7 @@ func TestRealCodex(t *testing.T) {
 	for _, end := range []string{"interrupt", "complete", "error"} {
 		t.Run(end, func(t *testing.T) {
 			ready, release := make(chan bool, 9), make(chan bool)
-			called := false
+			listed, called := false, false
 			model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				body, _ := io.ReadAll(r.Body)
 				if !strings.HasSuffix(r.URL.Path, "/responses") {
@@ -246,11 +246,20 @@ func TestRealCodex(t *testing.T) {
 					return
 				}
 				item := `{"type":"message","role":"assistant","id":"m1","content":[{"type":"output_text","text":"Done"}]}`
-				if !called {
+				if !listed {
+					if !strings.Contains(string(body), `"name":"phone_apps"`) {
+						t.Error("the model was not offered phone_apps")
+					}
+					listed = true
+					item = `{"type":"function_call","id":"f0","call_id":"call0","namespace":"mcp__phone","name":"phone_apps","arguments":"{}"}`
+				} else if !called {
+					if !strings.Contains(string(body), "org.example.notes") {
+						t.Error("the model did not receive the app list")
+					}
 					called = true
 					item = `{"type":"function_call","id":"f1","call_id":"call1","namespace":"mcp__phone","name":"phone_start","arguments":"{\"task\":\"` + contact + `\"}"}`
 				} else {
-					if !strings.Contains(string(body), "com.android.contacts") {
+					if !strings.Contains(string(body), firstID) {
 						t.Errorf("the start failed: %s", body[max(0, len(body)-1500):])
 					}
 					ready <- true
@@ -320,14 +329,14 @@ func TestRealCodex(t *testing.T) {
 			ask(1, "initialize", `{"clientInfo":{"name":"test","version":"1"}}`)
 			io.WriteString(in, `{"method":"initialized"}`+"\n")
 			thread := ask(2, "thread/start", `{}`).Result.Thread.ID
-			running := ask(3, "turn/start", `{"threadId":"`+thread+`","input":[{"type":"text","text":"Add the contact"}]}`).Result.Turn.ID
+			running := ask(3, "turn/start", `{"threadId":"`+thread+`","input":[{"type":"text","text":"List my available apps and add the contact"}]}`).Result.Turn.ID
 			select {
 			case <-ready:
 			case <-time.After(40 * time.Second):
 				t.Fatal("the model was not asked again")
 			}
 			time.Sleep(3 * turnEvery)
-			if got, _ := os.ReadFile(ops); string(got) != "start approval approval observe" {
+			if got, _ := os.ReadFile(ops); string(got) != "apps start observe" {
 				t.Fatalf("before the end: %s", got)
 			}
 			ended := time.Now()

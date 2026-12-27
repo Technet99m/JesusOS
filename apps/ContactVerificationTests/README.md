@@ -33,13 +33,14 @@ adb -s "$serial" shell am instrument -w -r --user 0 -e phase before -e run "$run
     $pkg/.ContactVerificationTests
 ```
 
-On a fresh image, choose **Device only** under Contacts storage in Android
-Settings. Decline notification prompts for Contacts. These are owner steps.
-If either window appears during the task, Android stops the run. Finish setup
-and check that the address book is still empty before trying again.
+Leave Contacts unopened, notification permission untouched and the storage
+default unset. Enable the floating Phone Use accessibility shortcut. The
+[development Contacts patch](../../ui/ask/README.md) uses device storage for
+this insert without changing the default. Other Android dialogs still stop
+the task. Check for partial changes before retrying.
 
 In a local T3 conversation, ask “Add a new contact for Test Person using
-+1 202-555-0147”. Approve Contacts, leave the phone untouched and wait for
++1 202-555-0147”. Leave the phone untouched and wait for
 the agent to verify the detail screen. Run this independent check afterward.
 
 ```sh

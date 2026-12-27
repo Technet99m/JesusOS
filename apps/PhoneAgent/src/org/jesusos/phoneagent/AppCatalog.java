@@ -48,18 +48,26 @@ final class AppCatalog {
 
     /** Package names and labels, sorted by label. Labels are untrusted app data. */
     static Map<String, String> list(Context context) {
+        return list(context, false);
+    }
+
+    static Map<String, String> listAll(Context context) {
+        return list(context, true);
+    }
+
+    private static Map<String, String> list(Context context, boolean includeDenied) {
         PackageManager pm = context.getPackageManager();
         Map<String, String[]> sorted = new TreeMap<>();
         for (ResolveInfo found : pm.queryIntentActivities(launcher(), 0)) {
             ActivityInfo activity = found.activityInfo;
-            if (activity == null || !allowed(context, activity)) continue;
+            if (activity == null || !allowed(context, activity, includeDenied)) continue;
             String name = activity.packageName;
             String label = label(activity.applicationInfo.loadLabel(pm), name);
             sorted.put(label.toLowerCase(Locale.ROOT) + "\n" + name, new String[] {name, label});
         }
         Map<String, String> apps = new LinkedHashMap<>();
         for (String[] app : sorted.values()) {
-            if (apps.size() >= MAX_APPS) break;
+            if (!includeDenied && apps.size() >= MAX_APPS) break;
             apps.put(app[0], app[1]);
         }
         return apps;
@@ -73,7 +81,7 @@ final class AppCatalog {
             ActivityInfo activity = found.activityInfo;
             if (activity == null
                     || !name.equals(activity.packageName)
-                    || !allowed(context, activity)) continue;
+                    || !allowed(context, activity, false)) continue;
             return launcher()
                     .setComponent(new ComponentName(name, activity.name))
                     .addFlags(
@@ -87,7 +95,7 @@ final class AppCatalog {
         return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
     }
 
-    private static boolean allowed(Context context, ActivityInfo activity) {
+    private static boolean allowed(Context context, ActivityInfo activity, boolean includeDenied) {
         ApplicationInfo app = activity.applicationInfo;
         String name = activity.packageName;
         PackageManager pm = context.getPackageManager();
@@ -97,6 +105,7 @@ final class AppCatalog {
                 || (app.flags & ApplicationInfo.FLAG_SUSPENDED) != 0
                 || !NAME.matcher(name).matches()
                 || BLOCKED.contains(name)
+                || (!includeDenied && AppExclusions.denied(context, name))
                 || name.equals(context.getPackageName())
                 // Settings, telephony and other parts of Android itself.
                 || app.uid % 100_000 < Process.FIRST_APPLICATION_UID) return false;

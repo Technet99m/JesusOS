@@ -80,6 +80,13 @@
                     style="@style/JosText.Note"
                     android:layout_marginTop="@dimen/jos_space_2"
                     android:text="@string/agent_phone_note" />
+
+                <Button
+                    android:id="@+id/agent_phone_apps"
+                    style="@style/JosButton.Secondary"
+                    android:layout_marginTop="@dimen/jos_space_2"
+                    android:filterTouchesWhenObscured="true"
+                    android:text="@string/agent_phone_apps" />
             </LinearLayout>
 
             <TextView

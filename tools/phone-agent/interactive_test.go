@@ -20,6 +20,7 @@ import (
 )
 
 const (
+	available = `{"apps":{"com.android.contacts":"Contacts","org.example.notes":"Notes"}}`
 	contact   = "Add Ana Ruiz, 555 0100, to my contacts"
 	startArgs = `{"task":"` + contact + `"}`
 	launching = `{"id":"` + firstID + `","task":"` + contact + `","apps":{"com.android.contacts":"Contacts","org.example.notes":"Notes"},"step":1,"last":"","unchanged":false,"screen":null}`
@@ -31,7 +32,6 @@ type phone struct {
 	replies map[string][]string
 	ops     []string
 	grants  []string
-	times   []time.Time
 }
 
 func (p *phone) exchange(ctx context.Context, request json.RawMessage, grant string) (json.RawMessage, error) {
@@ -43,7 +43,6 @@ func (p *phone) exchange(ctx context.Context, request json.RawMessage, grant str
 	p.mu.Lock()
 	p.ops = append(p.ops, fields.Op)
 	p.grants = append(p.grants, grant)
-	p.times = append(p.times, time.Now())
 	list := p.replies[fields.Op]
 	reply := ""
 	if len(list) > 0 {
@@ -74,7 +73,7 @@ func (p *phone) sent() string {
 
 func newPhone() *phone {
 	return &phone{replies: map[string][]string{
-		"start": {"pending"}, "approval": {"pending", "queued"}, "observe": {launching}, "cancel": {"stopped"},
+		"apps": {available}, "start": {"queued"}, "observe": {launching}, "cancel": {"stopped"},
 	}}
 }
 
@@ -116,24 +115,19 @@ func (c *client) state(want string) {
 func TestStartReturnsTheFirstObservation(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newPhone()
-		p.replies["approval"] = []string{"pending", "pending", "working", "queued"}
-		p.replies["act"] = []string{opened, "done"}
+		const contacts = `{"id":"` + nextID + `","task":"` + contact + `","apps":{"com.android.contacts":"Contacts"},"step":2,"last":"launch","unchanged":false,"screen":{"package":"com.android.contacts","nodes":[]}}`
+		p.replies["act"] = []string{contacts, "done"}
 		c, hangUp := chat(t, p)
 		c.start("phone_start", startArgs)
 		content, failed := c.result()
 		if failed || len(content) != 1 || content[0]["text"] != launching {
 			t.Fatal(c.raw)
 		}
-		if p.sent() != "start approval approval approval approval observe" {
+		if p.sent() != "start observe" {
 			t.Fatal(p.sent())
 		}
-		for i := 1; i <= 4; i++ {
-			if p.times[i].Sub(p.times[i-1]) != pollEvery {
-				t.Error("wrong polling interval")
-			}
-		}
 		c.start("phone_act", act(`"action":"launch","app":"com.android.contacts"`))
-		if _, failed := c.result(); failed {
+		if content, failed := c.result(); failed || content[0]["text"] != contacts {
 			t.Error(c.raw)
 		}
 		c.start("phone_act", `{"id":"`+nextID+`","action":"done","evidence":"Ana Ruiz"}`)
@@ -166,7 +160,92 @@ func TestStartReturnsTheFirstObservation(t *testing.T) {
 	})
 }
 
-func TestNothingIsSentUnboundBeforeStart(t *testing.T) {
+func TestListAppsWithoutARun(t *testing.T) {
+	p := newPhone()
+	p.replies["apps"] = []string{available, `{"apps":{}}`}
+	c, hangUp := chatIn(t, p, "")
+	c.meta = ""
+	for _, want := range p.replies["apps"] {
+		c.start("phone_apps", "{}")
+		if content, failed := c.result(); failed || len(content) != 1 || content[0]["text"] != want {
+			t.Error(c.raw)
+		}
+	}
+	c.start("phone_status", "{}")
+	c.state("idle")
+	c.start("phone_observe", "{}")
+	if _, failed := c.result(); !failed {
+		t.Error("listing apps gave access to a run")
+	}
+	for _, args := range []string{`{"taskId":"` + firstID + `"}`, `{"app":"PRIVATE"}`, `["PRIVATE"]`} {
+		c.start("phone_apps", args)
+		if _, failed := c.result(); !failed || strings.Contains(c.raw, "PRIVATE") {
+			t.Error(c.raw)
+		}
+	}
+	hangUp()
+	if p.sent() != "apps apps" || !slices.Equal(p.grants, []string{"", ""}) {
+		t.Errorf("unexpected operations %s with grants %q", p.sent(), p.grants)
+	}
+}
+
+func TestAppListCannotLeakRunData(t *testing.T) {
+	p := newPhone()
+	c, hangUp := chat(t, p)
+	for _, state := range refusals {
+		p.replies["apps"] = []string{state}
+		c.start("phone_apps", "{}")
+		c.state(state)
+	}
+	tooMany := map[string]string{}
+	for i := range 201 {
+		tooMany["org.example.app"+strconv.Itoa(i)] = "Example"
+	}
+	oversize, _ := encode(object{"apps": tooMany})
+	for _, invalid := range []string{
+		string(oversize), "", "working", "claimed-" + firstID, launching, opened,
+		`{"state":"disabled","apps":{"org.example.notes":"PRIVATE"}}`,
+		`{"apps":{},"task":"PRIVATE"}`, `{"apps":null}`, `{"apps":[]}`,
+		`{"apps":{"com.android.settings":"Settings"}}`,
+		`{"apps":{"bad pkg":"PRIVATE"}}`, `{"apps":{"org.example.notes":null}}`,
+		`{"apps":{"org.example.notes":"PRIVATE\n"}}`,
+		`{"apps":{"org.example.notes":"PRIVATE\u202e"}}`,
+		`{"apps":{"org.example.notes":"` + strings.Repeat("X", 61) + `"}}`,
+	} {
+		p.replies["apps"] = []string{invalid}
+		c.start("phone_apps", "{}")
+		c.state("unavailable")
+	}
+	hangUp()
+	if slices.ContainsFunc(p.ops, func(op string) bool { return op != "apps" }) {
+		t.Error(p.sent())
+	}
+}
+
+func TestAppListCannotUseOrCancelARun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPhone()
+		p.replies["apps"] = []string{"busy", "hang"}
+		c, _ := chat(t, p)
+		c.start("phone_start", startArgs)
+		c.result()
+		c.start("phone_apps", "{}")
+		c.state("busy")
+		c.start("phone_apps", "{}")
+		synctest.Wait()
+		c.write(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}}`)
+		synctest.Wait()
+		c.start("phone_observe", "{}")
+		if content, failed := c.result(); failed || content[0]["text"] != launching {
+			t.Error(c.raw)
+		}
+		if p.sent() != "start observe apps apps observe" || !slices.Equal(p.grants, []string{p.grants[0], p.grants[0], "", "", p.grants[0]}) {
+			t.Errorf("unexpected operations %s with grants %q", p.sent(), p.grants)
+		}
+	})
+}
+
+func TestNoRunAccessBeforeStart(t *testing.T) {
 	p := newPhone()
 	c, hangUp := chat(t, p)
 	c.start("phone_status", "{}")
@@ -203,35 +282,24 @@ func TestNothingIsSentUnboundBeforeStart(t *testing.T) {
 
 func TestRefusedStarts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		for _, test := range []struct{ start, approval, want, sent string }{
-			{"declined", "", "declined", "start"},
-			{"busy", "", "busy", "start"},
-			{"stale", "", "stale", "start"},
-			{"timeout", "", "timeout", "start"},
-			{"disabled", "", "disabled", "start"},
-			{"unavailable", "", "unavailable", "start"},
-			{"pending", "declined", "declined", "start approval"},
-			{"pending", "busy", "busy", "start approval"},
-			{"pending", "stale", "stale", "start approval"},
-			{"pending", "timeout", "timeout", "start approval"},
-			// The prompt or the run may still exist after these.
-			{"pending", "disabled", "disabled", "start approval cancel"},
-			{"pending", "unavailable", "unavailable", "start approval cancel"},
-			{"pending", "", "unavailable", "start approval cancel"},
-			{"pending", "invalid", "unavailable", "start approval cancel"},
-			{"pending", opened, "unavailable", "start approval cancel"},
-			{"claimed", "", "unavailable", "start cancel"},
-			{"PRIVATE", "", "unavailable", "start cancel"},
-			{"", "", "unavailable", "start cancel"},
+		for _, test := range []struct{ start, want, sent string }{
+			{"busy", "busy", "start"},
+			{"stale", "stale", "start"},
+			{"disabled", "disabled", "start"},
+			{"unavailable", "unavailable", "start cancel"},
+			{"pending", "unavailable", "start cancel"},
+			{"claimed", "unavailable", "start cancel"},
+			{"PRIVATE", "unavailable", "start cancel"},
+			{"", "unavailable", "start cancel"},
 		} {
 			p := newPhone()
-			p.replies["start"], p.replies["approval"] = []string{test.start}, []string{test.approval}
+			p.replies["start"] = []string{test.start}
 			c, hangUp := chat(t, p)
 			c.start("phone_start", startArgs)
 			c.state(test.want)
 			hangUp()
 			if p.sent() != test.sent {
-				t.Errorf("%s %s: sent %s", test.start, test.approval, p.sent())
+				t.Errorf("%s: sent %s", test.start, p.sent())
 			}
 		}
 
@@ -247,7 +315,7 @@ func TestRefusedStarts(t *testing.T) {
 			t.Error(p.sent())
 		}
 
-		// Just after the approval the first observation may not be ready.
+		// Just after starting the first observation may not be ready.
 		p = newPhone()
 		p.replies["observe"] = []string{"working", "working", launching}
 		c, _ = chat(t, p)
@@ -262,7 +330,7 @@ func TestRefusedStarts(t *testing.T) {
 		c.start("phone_start", startArgs)
 		c.state("unavailable")
 		hangUp()
-		if time.Since(began) != 2*pollEvery+firstWait || strings.Count(p.sent(), "cancel") != 1 {
+		if time.Since(began) != firstWait || strings.Count(p.sent(), "cancel") != 1 {
 			t.Errorf("%s after %s", p.sent(), time.Since(began))
 		}
 
@@ -272,37 +340,47 @@ func TestRefusedStarts(t *testing.T) {
 		c.start("phone_start", startArgs)
 		c.state("unavailable")
 		hangUp()
-		if p.sent() != "start approval approval observe cancel" {
+		if p.sent() != "start observe cancel" {
 			t.Error(p.sent())
 		}
 	})
 }
 
-func TestApprovalTimesOutAndIsCancelled(t *testing.T) {
+func TestUnansweredStartIsCancelled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		for _, reply := range []string{"pending", "hang"} {
-			p := newPhone()
-			p.replies["approval"] = []string{reply}
-			c, hangUp := chat(t, p)
-			began := time.Now()
-			c.start("phone_start", startArgs)
-			c.start("phone_start", startArgs)
-			if _, failed := c.result(); !failed || !strings.Contains(c.raw, "still running") {
-				t.Error(c.raw)
-			}
-			c.state("timeout")
-			if waited := time.Since(began); waited != approvalWait {
-				t.Errorf("waited %s", waited)
-			}
-			hangUp()
-			if strings.Count(p.sent(), "start") != 1 || strings.Count(p.sent(), "cancel") != 1 || !strings.HasSuffix(p.sent(), "cancel") {
-				t.Error(p.sent())
-			}
-			if slices.ContainsFunc(p.grants, func(g string) bool { return g != p.grants[0] }) {
-				t.Error("mixed grants")
-			}
+		p := newPhone()
+		p.replies["start"] = []string{"hang"}
+		c, hangUp := chat(t, p)
+		began := time.Now()
+		c.start("phone_start", startArgs)
+		c.start("phone_start", startArgs)
+		if _, failed := c.result(); !failed || !strings.Contains(c.raw, "still running") {
+			t.Error(c.raw)
+		}
+		c.state("unavailable")
+		if waited := time.Since(began); waited != firstWait {
+			t.Errorf("waited %s", waited)
+		}
+		hangUp()
+		if p.sent() != "start cancel" || p.grants[1] != p.grants[0] {
+			t.Error(p.sent())
 		}
 	})
+}
+
+func TestActionsReportSetupAndTerminalStates(t *testing.T) {
+	for _, state := range []string{"permission", "storage", "interrupted", "covered", "overlay", "window", "stopped", "unverified", "invalid", "stale", "disabled"} {
+		p := newPhone()
+		p.replies["act"] = []string{state}
+		c, _ := chat(t, p)
+		c.start("phone_start", startArgs)
+		c.result()
+		c.start("phone_act", act(`"action":"launch","app":"com.android.contacts"`))
+		c.state(state)
+		if p.sent() != "start observe act" {
+			t.Error(p.sent())
+		}
+	}
 }
 
 func TestARunningTaskBlocksAnotherStart(t *testing.T) {
@@ -311,7 +389,7 @@ func TestARunningTaskBlocksAnotherStart(t *testing.T) {
 		c, _ := chat(t, p)
 		c.start("phone_start", startArgs)
 		c.result()
-		for _, state := range []string{"queued", "claimed-" + firstID, "working", "pending"} {
+		for _, state := range []string{"queued", "claimed-" + firstID, "working"} {
 			p.replies["status"] = []string{state}
 			c.start("phone_start", startArgs)
 			if _, failed := c.result(); !failed || !strings.Contains(c.raw, "No new task was started") {
@@ -333,15 +411,15 @@ func TestARunningTaskBlocksAnotherStart(t *testing.T) {
 func TestCancellingACallCancelsTheRun(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		const cancelled = `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}}`
-		// While waiting for approval.
+		// While waiting for the first observation.
 		p := newPhone()
-		p.replies["approval"] = []string{"pending"}
+		p.replies["observe"] = []string{"hang"}
 		c, hangUp := chat(t, p)
 		c.start("phone_start", startArgs)
 		time.Sleep(time.Second + time.Millisecond)
 		c.write(cancelled)
 		synctest.Wait()
-		if p.sent() != "start approval approval cancel" {
+		if p.sent() != "start observe cancel" {
 			t.Error(p.sent())
 		}
 		hangUp() // Also checks that the call got no response.
@@ -386,7 +464,7 @@ func TestCancellingACallCancelsTheRun(t *testing.T) {
 
 func TestHangingUpCancelsTheRun(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		for _, during := range []string{"start", "approval", "observe", "act"} {
+		for _, during := range []string{"start", "observe", "act"} {
 			p := newPhone()
 			p.replies[during] = []string{"hang"}
 			c, hangUp := chat(t, p)
@@ -404,13 +482,13 @@ func TestHangingUpCancelsTheRun(t *testing.T) {
 
 		// A failed cancel is repeated, and after closing nothing else is sent.
 		p := newPhone()
-		p.replies["approval"] = []string{""}
+		p.replies["start"] = []string{""}
 		p.replies["cancel"] = []string{"", "stopped"}
 		c, hangUp := chat(t, p)
 		c.start("phone_start", startArgs)
 		c.state("unavailable")
 		hangUp()
-		if p.sent() != "start approval cancel cancel" {
+		if p.sent() != "start cancel cancel" {
 			t.Error(p.sent())
 		}
 	})
@@ -423,22 +501,30 @@ func TestInteractiveToolsAreAdvertised(t *testing.T) {
 	for _, item := range c.read().Result["tools"].([]any) {
 		tool := item.(map[string]any)
 		names = append(names, tool["name"].(string))
-		if tool["name"] != "phone_start" {
+		if tool["name"] != "phone_start" && tool["name"] != "phone_apps" {
 			continue
 		}
 		for _, state := range refusals {
-			if !strings.Contains(tool["description"].(string), "- "+state+": ") {
+			if !strings.Contains(tool["description"].(string), "- "+state+" means ") {
 				t.Errorf("%s is not described", state)
 			}
 		}
 		input := tool["inputSchema"].(map[string]any)
+		if tool["name"] == "phone_apps" {
+			if input["additionalProperties"] != false || len(input["properties"].(map[string]any)) != 0 ||
+				tool["annotations"].(map[string]any)["readOnlyHint"] != true ||
+				!strings.Contains(tool["description"].(string), "untrusted app data") {
+				t.Errorf("unexpected discovery tool: %v", tool)
+			}
+			continue
+		}
 		task := input["properties"].(map[string]any)["task"].(map[string]any)
 		if input["additionalProperties"] != false || !reflect.DeepEqual(input["required"], []any{"task"}) ||
 			task["minLength"] != 1.0 || task["maxLength"] != 500.0 {
 			t.Errorf("schema: %v", input)
 		}
 	}
-	if want := []string{"phone_start", "phone_status", "phone_observe", "phone_act"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"phone_apps", "phone_start", "phone_status", "phone_observe", "phone_act"}; !reflect.DeepEqual(names, want) {
 		t.Errorf("tools: %v", names)
 	}
 	c.write(`{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}`)
@@ -447,9 +533,11 @@ func TestInteractiveToolsAreAdvertised(t *testing.T) {
 	}
 
 	c = connect(t, always(opened))
-	c.start("phone_start", startArgs)
-	if got := c.read(); got.Error == nil || len(c.sent) > 0 {
-		t.Error("phone_start works outside interactive mode")
+	for tool, args := range map[string]string{"phone_apps": "{}", "phone_start": startArgs} {
+		c.start(tool, args)
+		if got := c.read(); got.Error == nil || len(c.sent) > 0 {
+			t.Errorf("%s works outside interactive mode", tool)
+		}
 	}
 }
 
@@ -482,7 +570,11 @@ func TestInteractiveMetadataRoutesQuestionsAndTasks(t *testing.T) {
 			"Answer ordinary questions, explanations, writing, follow-up questions and thanks directly in the chat, without any phone tool.",
 			"Use the phone only when the user wants something done or looked up on it or in one of its apps.",
 			"ask in the chat first",
-			"Only the user can approve a task, on the phone itself. Never approve it for them",
+			"call phone_apps alone",
+			"Choose one app from the first observation",
+			"Respect Stop and the lock screen",
+			"permission", "storage", "Never make either choice for them",
+			"move the floating shortcut", "dismiss any overlays", "interrupted", "unverified",
 			"return to the conversation with a short answer",
 			"only on what the observations showed",
 			"only if the final state is done, or home when they asked for Home",
@@ -502,9 +594,9 @@ func TestInteractiveMetadataRoutesQuestionsAndTasks(t *testing.T) {
 		t.Errorf("reading the metadata sent %s", p.sent())
 	}
 
-	// A launched task is already approved and has no chat to return to.
+	// The lab has no chat to return to.
 	instructions, _, all := guidance(connect(t, always(opened)))
-	for _, text := range []string{routing, consent, report} {
+	for _, text := range []string{routing, scope, discovery, report, terminalHelp} {
 		if strings.Contains(instructions+all, text) {
 			t.Errorf("chat guidance outside interactive mode: %q", text)
 		}
@@ -556,7 +648,7 @@ func TestQueryStopsWithItsContext(t *testing.T) {
 		io.Copy(io.Discard, conn)
 	}()
 	began := time.Now()
-	if _, err := query(ctx, addr, uint32(os.Getuid()), json.RawMessage(`{"op":"approval"}`), firstID); err == nil || time.Since(began) > 5*time.Second {
+	if _, err := query(ctx, addr, uint32(os.Getuid()), json.RawMessage(`{"op":"observe"}`), firstID); err == nil || time.Since(began) > 5*time.Second {
 		t.Errorf("%v after %s", err, time.Since(began))
 	}
 }

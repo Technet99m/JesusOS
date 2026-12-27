@@ -6,7 +6,7 @@ The phone inherits `generic_system.mk`, which reserves the root and system paths
 
 ## Add the camera and lock screen controls
 
-Apply the [two pinned patches](../../ui/ask/README.md) once in the synced platform projects before building. Check the revisions listed there and start with clean projects. This rebuilds SystemUI and Aperture from source. Keep the patch digests with the resolved manifest, since Repo does not record uncommitted platform changes. To remove the controls, reverse the same patches separately from reverting the staged product.
+Apply the [three pinned patches](../../ui/ask/README.md) once in the synced platform projects before building. Check the revisions listed there and start with clean projects. This rebuilds SystemUI, Aperture and Contacts from source. Keep the patch digests with the resolved manifest, since Repo does not record uncommitted platform changes. To remove the controls, reverse the same patches separately from reverting the staged product.
 
 ## Add the system theme
 
