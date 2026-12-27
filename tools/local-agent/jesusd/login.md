@@ -14,7 +14,7 @@ caller closes it afterwards. The client gets at most two JSON lines:
     {"url":"https://auth.openai.com/codex/device","code":"ABCD-12345"}
     {"signedIn":true}
 
-The first line is missing when Codex is already signed in or no code could be obtained. The
+An explicit new sign-in can replace an expired account. The first line is missing when no code could be obtained. The
 last line always comes, unless the client left. It gives no reason for `false`. Tokens, the
 account and Codex's messages never leave this process, and nothing is logged.
 
@@ -45,7 +45,7 @@ whatever `config.toml` says.
 ## Network
 
 Codex is a static Linux program. It cannot resolve names without `/etc/resolv.conf`, and it
-does not know where Android keeps CA certificates. So for a login only:
+does not know where Android keeps CA certificates. The login helper and model turns use the same network rules.
 
 - jesusd writes Android's CA certificates to one file and passes it in
   `CODEX_CA_CERTIFICATE` and `SSL_CERT_FILE`. CAs that the user installed are not included.
@@ -55,8 +55,10 @@ does not know where Android keeps CA certificates. So for a login only:
 - The relay resolves names through Android's `/dev/socket/dnsproxyd`, so Private DNS
   applies, and connects over the default network.
 
-This needs the `inet` group and `net_domain`, which the service has. Codex started by T3
-does not get any of it.
+This needs the `inet` group and `net_domain`, which the service has. The default T3 provider
+reads the same relay settings from its private home. The password is scoped to the
+lifetime of the service. A process sharing the runtime UID can read it. This proxy
+restricts provider requests and does not isolate other processes sharing that UID.
 
 ## Tests
 

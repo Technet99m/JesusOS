@@ -27,7 +27,7 @@
     <string name="provider_login_signed_in">T3 Code on this phone is signed in.</string>
 
     <!-- Ended without a confirmed sign-in -->
-    <string name="provider_login_cancelled">Sign-in cancelled. If you already approved it on the other device, try again to check whether it went through.</string>
+    <string name="provider_login_cancelled">Sign-in cancelled. If you already approved it, this phone may be signed in. Trying again requests a new code.</string>
     <string name="provider_login_locked">Sign-in stopped because the phone was locked or its display turned off. Try again for a new code.</string>
     <string name="provider_login_timeout">Sign-in took too long, so it was stopped. Try again for a new code.</string>
     <string name="provider_login_refused">Sign-in wasn’t completed. The code may have expired or been declined. Try again for a new code.</string>

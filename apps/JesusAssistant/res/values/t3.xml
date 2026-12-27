@@ -20,7 +20,7 @@
 
     <!-- Provider -->
     <string name="t3_signed_out">Model provider</string>
-    <string name="t3_signed_out_note">Local threads work without an account. Sign in separately for camera questions. Sending messages from this view is still unavailable.</string>
+    <string name="t3_signed_out_note">Local threads work without an account. Sign in for camera questions and lock screen tasks. Sending messages from this view is still unavailable.</string>
 
     <!-- New thread -->
     <string name="t3_new">New thread</string>

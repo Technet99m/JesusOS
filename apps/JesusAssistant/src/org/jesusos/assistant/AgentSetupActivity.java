@@ -1,8 +1,10 @@
 package org.jesusos.assistant;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.voiceinteraction.VoiceInteractionManager;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Insets;
@@ -12,6 +14,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,8 +27,13 @@ public final class AgentSetupActivity extends Activity {
     private static final int ACCESS = 1;
     // Android applies the role and the access grant shortly after its own screens close.
     private static final long REFRESH_MS = 500;
+    private static final ComponentName PHONE_USE =
+            new ComponentName(AgentProvider.CONTROLLER, AgentProvider.CONTROLLER + ".AgentService");
 
     private final Runnable tick = this::render;
+    // Android can connect or disconnect the service after its settings close.
+    private final AccessibilityManager.AccessibilityServicesStateChangeListener servicesChanged =
+            manager -> render();
     private View root;
     private boolean resumed;
     // Close once ready. Not set when a finished setup is reopened to turn agent mode off.
@@ -49,6 +57,7 @@ public final class AgentSetupActivity extends Activity {
         on(R.id.agent_enable, this::enable);
         on(R.id.agent_assistant, this::openAssistant);
         on(R.id.agent_access, this::openAccess);
+        on(R.id.agent_phone_settings, this::openPhoneUse);
         // Turning it off works even if something covers the button.
         findViewById(R.id.agent_off).setOnClickListener(view -> turnOff());
         findViewById(R.id.agent_close).setOnClickListener(view -> finish());
@@ -81,12 +90,16 @@ public final class AgentSetupActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        getSystemService(AccessibilityManager.class)
+                .addAccessibilityServicesStateChangeListener(servicesChanged);
         render();
     }
 
     @Override
     protected void onPause() {
         resumed = false;
+        getSystemService(AccessibilityManager.class)
+                .removeAccessibilityServicesStateChangeListener(servicesChanged);
         if (root != null) root.removeCallbacks(tick);
         super.onPause();
     }
@@ -189,6 +202,29 @@ public final class AgentSetupActivity extends Activity {
         }
     }
 
+    /** Only opens Android's list. The user turns Phone Use on or off there. */
+    private void openPhoneUse() {
+        notice =
+                open(Settings.ACTION_ACCESSIBILITY_SETTINGS) ? 0 : R.string.agent_phone_no_settings;
+        if (notice != 0) render();
+    }
+
+    private boolean phoneUseInstalled() {
+        return AgentProvider.trusted(this)
+                && getPackageManager().resolveService(new Intent().setComponent(PHONE_USE), 0)
+                        != null;
+    }
+
+    private boolean phoneUseOn() {
+        for (AccessibilityServiceInfo service :
+                getSystemService(AccessibilityManager.class)
+                        .getEnabledAccessibilityServiceList(
+                                AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+            if (PHONE_USE.flattenToShortString().equals(service.getId())) return true;
+        }
+        return false;
+    }
+
     private void render() {
         if (root == null || !resumed || isFinishing()) return;
         root.removeCallbacks(tick);
@@ -223,6 +259,13 @@ public final class AgentSetupActivity extends Activity {
         // Stays visible after a failed save so it can be tried again.
         show(R.id.agent_off, enabled || !decided || notice == R.string.agent_off_failed);
         text(R.id.agent_off, decided ? R.string.agent_turn_off : R.string.agent_keep_off);
+        // Never part of finishing setup. Stays reachable while on, even with agent mode off.
+        boolean phoneUse = phoneUseInstalled();
+        boolean phoneUseOn = phoneUse && phoneUseOn();
+        show(R.id.agent_phone_use, phoneUse && (enabled || phoneUseOn));
+        text(
+                R.id.agent_phone_status,
+                phoneUseOn ? R.string.agent_phone_on : R.string.agent_phone_off);
 
         if (!enabled || ready) return;
         if (interactive() && !assistant && !askedAssistant) openAssistant();

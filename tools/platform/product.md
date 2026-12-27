@@ -4,6 +4,10 @@ Build the unmodified [LineageOS phone](../../README.md#build-and-test-the-phone)
 
 The phone inherits `generic_system.mk`, which reserves the root and system paths. The target's relaxed artifact checks still reject unapproved additions there. Keep `product_specific: true,` in the app's `Android.bp` so Soong installs the APK under `product/app/JesusAssistant/` without an allowlist exception.
 
+## Add the camera and lock screen controls
+
+Apply the [two pinned patches](../../ui/ask/README.md) once in the synced platform projects before building. Check the revisions listed there and start with clean projects. This rebuilds SystemUI and Aperture from source. Keep the patch digests with the resolved manifest, since Repo does not record uncommitted platform changes. To remove the controls, reverse the same patches separately from reverting the staged product.
+
 ## Stage and verify
 
 Use Bash, Python 3, `flock`, and GNU coreutils with `mv --exchange`, `--no-copy` and `--update=none-fail`. The private receipts directory must be on the same filesystem as the platform checkout, outside both source trees, owned by the build user with mode `700`. Use a trusted checkout and keep that directory for future updates and reverts.
@@ -22,7 +26,7 @@ stage="$manifest/tools/platform/stage-product.sh"
 "$stage" verify "$receipts"
 ```
 
-Keep `JESUSOS_LOCAL` set for both apply and verify. With this directory the script stages the pinned headless runtime, compiled service and bridge, init and product policy, and the first Home layout. See [local prerequisites](../local-agent/README.md). The Home layout applies when Launcher3 creates the default 4×5 or 5×5 grid. Existing profiles keep their layouts. The public emulator test key is unsuitable for a physical device. Without this variable the script stages an app-only development build, which cannot connect to a local environment.
+Keep `JESUSOS_LOCAL` set for both apply and verify. With this directory the script stages the pinned headless runtime, compiled service and bridge, init and product policy, the first Home layout and the [Phone Use controller](../../apps/PhoneAgent/README.md). The controller’s accessibility service remains off until enabled in Android Settings. See [local prerequisites](../local-agent/README.md). The Home layout applies when Launcher3 creates the default 4×5 or 5×5 grid. Existing profiles keep their layouts. The public emulator test key is unsuitable for a physical device. Without this variable the script stages an app-only development build, which cannot connect to a local environment.
 
 Only `Android.bp`, `AndroidManifest.xml`, `src/**/*.java` and `res/**/*.xml` enter `vendor/extra/JesusAssistant/`. Keep the module self-contained. The script checks its name, package and app type. The app module excludes fixture packages, test directories, binaries and signing files. Source links are rejected. The generated product file and module inputs are listed in the printed run directory's `files.sha256`. Keep this inventory with the build evidence because Repo's manifest excludes these local additions.
 

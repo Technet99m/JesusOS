@@ -154,6 +154,7 @@ if [[ -n ${JESUSOS_LOCAL:-} ]]; then
     for helper in t3bridge jesusd; do
       (cd "$manifest/tools/local-agent/$helper" && go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$run/$helper" .)
     done
+    "$manifest/tools/phone-agent/build-mcp.sh" "$run"
   )
   python3 -IB "$manifest/tools/local-agent/product.py" "$JESUSOS_LOCAL" "$stage/runtime" "$run"
   for grid in 4x5 5x5; do
@@ -178,6 +179,7 @@ PRODUCT_PACKAGE_OVERLAYS += vendor/extra/overlay-home
 PRODUCT_PRIVATE_SEPOLICY_DIRS += vendor/extra/runtime-policy
 endif
 MAKE
+  "$manifest/tools/phone-agent/stage.sh" "$stage"
 fi
 
 python3 -IB - "$module" <<'PY'

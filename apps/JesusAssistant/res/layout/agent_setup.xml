@@ -64,6 +64,32 @@
                     android:text="@string/agent_test_only" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/agent_phone_use"
+                style="@style/JosCard"
+                android:layout_marginTop="@dimen/jos_space_3"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/agent_phone_status"
+                    style="@style/JosText"
+                    android:accessibilityLiveRegion="polite" />
+
+                <TextView
+                    style="@style/JosText.Note"
+                    android:layout_marginTop="@dimen/jos_space_2"
+                    android:text="@string/agent_phone_note" />
+
+                <Button
+                    android:id="@+id/agent_phone_settings"
+                    style="@style/JosButton.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="@dimen/jos_space_2"
+                    android:filterTouchesWhenObscured="true"
+                    android:paddingVertical="@dimen/jos_space_2"
+                    android:text="@string/agent_phone_settings" />
+            </LinearLayout>
+
             <TextView
                 style="@style/JosText.Note"
                 android:layout_marginTop="@dimen/jos_space_3"

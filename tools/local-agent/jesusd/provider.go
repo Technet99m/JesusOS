@@ -39,8 +39,22 @@ func handleProvider(conn net.Conn, operation string, line []byte) {
 	}
 	// A disconnect, Stop or another request revokes this operation.
 	go func() { var one [1]byte; conn.Read(one[:]); cancel() }()
+	if operation == "phone" {
+		var args struct{ ThreadID string }
+		if json.Unmarshal(line, &args) != nil {
+			return
+		}
+		state := runPhoneTask(ctx, args.ThreadID)
+		conn.SetWriteDeadline(time.Now().Add(replyTime))
+		json.NewEncoder(conn).Encode(map[string]string{"state": state})
+		return
+	}
 	if operation == "preflight" {
 		checks := preflight(ctx)
+		// No observation or action. A nonexistent grant must be refused.
+		short, end := context.WithTimeout(ctx, 4*time.Second)
+		checks["controller"] = withController(short, "00000000-0000-4000-8000-000000000000", true) == "verified"
+		end()
 		conn.SetWriteDeadline(time.Now().Add(replyTime))
 		json.NewEncoder(conn).Encode(checks)
 		return

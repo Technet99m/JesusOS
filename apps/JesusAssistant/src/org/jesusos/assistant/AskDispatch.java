@@ -3,6 +3,7 @@ package org.jesusos.assistant;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.ProviderInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -25,6 +26,18 @@ import org.json.JSONObject;
 final class AskDispatch {
     private static final Uri TASKS = Uri.parse("content://org.jesusos.phoneagent.tasks");
     private static final String THEME = "Turn on dark theme";
+
+    static final class Reply {
+        final String text;
+        final int notice;
+
+        Reply(String text, int notice) {
+            this.text = text;
+            this.notice = notice;
+        }
+    }
+
+    private int notice;
     private final Context app;
     private final boolean testing;
     private volatile boolean stopped;
@@ -36,8 +49,7 @@ final class AskDispatch {
         testing = AgentMode.enabled(source);
     }
 
-    static Runnable start(
-            Activity source, String question, byte[] jpeg, Consumer<String> callback) {
+    static Runnable start(Activity source, String question, byte[] jpeg, Consumer<Reply> callback) {
         return start(source, question, jpeg, "", "", callback);
     }
 
@@ -47,7 +59,7 @@ final class AskDispatch {
             byte[] jpeg,
             String previous,
             String answer,
-            Consumer<String> callback) {
+            Consumer<Reply> callback) {
         AskDispatch request = new AskDispatch(source);
         if (!request.active() || !source.hasWindowFocus()) {
             if (jpeg != null) Arrays.fill(jpeg, (byte) 0);
@@ -73,7 +85,11 @@ final class AskDispatch {
                                             () -> {
                                                 if (!request.stopped)
                                                     callback.accept(
-                                                            request.active() ? message : null);
+                                                            new Reply(
+                                                                    request.active()
+                                                                            ? message
+                                                                            : null,
+                                                                    request.notice));
                                             });
                             }
                         },
@@ -112,6 +128,18 @@ final class AskDispatch {
         if (provider == null
                 || !AgentProvider.CONTROLLER.equals(provider.packageName)
                 || !AgentProvider.trusted(app)) return "Phone controls are unavailable.";
+        boolean lab = (provider.applicationInfo.flags & ApplicationInfo.FLAG_TEST_ONLY) != 0;
+        if (lab) {
+            ProviderInfo decisions =
+                    app.getPackageManager()
+                            .resolveContentProvider("org.jesusos.phoneagent.decisions", 0);
+            if (decisions == null
+                    || !provider.packageName.equals(decisions.packageName)
+                    || decisions.applicationInfo.uid != provider.applicationInfo.uid)
+                return "Phone controls are unavailable.";
+        } else if ((provider.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0) {
+            return "Phone controls are unavailable.";
+        }
         Bundle args = new Bundle();
         args.putString("task", THEME);
         String id = UUID.randomUUID().toString();
@@ -120,13 +148,23 @@ final class AskDispatch {
         try {
             // Even an uncertain reply must never cause another start.
             if (!"accepted".equals(call("start", id, args)))
-                return "Phone controls could not start.";
+                return "Check that Phone Use is enabled in Accessibility settings.";
             long deadline = SystemClock.elapsedRealtime() + 300000;
+            String runtime = lab ? null : runOnPhone(id);
             while (active() && SystemClock.elapsedRealtime() < deadline) {
                 Thread.sleep(500);
                 if (!active()) break;
                 String state = call("status", id, null);
-                if ("running".equals(state)) continue;
+                if ("running".equals(state)) {
+                    if (lab) continue;
+                    if ("signed_out".equals(runtime))
+                        return "Open T3 Code and sign in before asking again.";
+                    if ("busy".equals(runtime))
+                        return "The agent is busy. Try again when the current request finishes.";
+                    if (!"finished".equals(runtime))
+                        return "Couldn’t verify the result. The task won’t be repeated.";
+                    continue;
+                }
                 done =
                         "success".equals(state)
                                 || "failed".equals(state)
@@ -138,6 +176,12 @@ final class AskDispatch {
         } finally {
             if (!done) call("cancel", id, null);
         }
+    }
+
+    private String runOnPhone(String id) throws Exception {
+        JSONObject request = new JSONObject().put("operation", "phone").put("threadId", id);
+        JSONObject reply = exchange(request, 300000);
+        return reply.optString("state", reply.optString("error", "unavailable"));
     }
 
     private String call(String op, String id, Bundle args) {
@@ -203,19 +247,30 @@ final class AskDispatch {
                         .put("operation", "vision")
                         .put("question", question)
                         .put("frame", Base64.encodeToString(jpeg, Base64.NO_WRAP));
+        JSONObject reply = exchange(request, 190000);
+        switch (reply.optString("error", "")) {
+            case "signed_out":
+                notice = R.string.camera_ask_sign_in;
+                return null;
+            case "busy":
+                notice = R.string.camera_ask_busy;
+                return null;
+            default:
+                return reply.optString("answer", "");
+        }
+    }
+
+    private JSONObject exchange(JSONObject request, int timeout) throws Exception {
         try (LocalSocket channel = new LocalSocket()) {
             socket = channel;
-            if (!active()) return null;
+            if (!active()) throw new IOException();
             channel.connect(
                     new LocalSocketAddress(
                             "org.jesusos.t3.v1", LocalSocketAddress.Namespace.ABSTRACT));
-            if (channel.getPeerCredentials().getUid() != 5901 || !active()) return null;
-            channel.setSoTimeout(190000);
+            if (channel.getPeerCredentials().getUid() != 5901 || !active()) throw new IOException();
+            channel.setSoTimeout(timeout);
             channel.getOutputStream().write((request + "\n").getBytes(StandardCharsets.UTF_8));
-            JSONObject reply = T3Runtime.read(channel.getInputStream());
-            if ("signed_out".equals(reply.optString("error")))
-                return "Open T3 Code and sign in to ask about the camera.";
-            return reply.optString("answer", "");
+            return T3Runtime.read(channel.getInputStream());
         } finally {
             socket = null;
         }

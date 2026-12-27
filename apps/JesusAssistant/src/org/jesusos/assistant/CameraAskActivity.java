@@ -334,7 +334,8 @@ public final class CameraAskActivity extends Activity {
         try {
             // A copy, because this screen wipes its own when it closes.
             byte[] copy = jpeg.clone();
-            Consumer<String> onAnswer = reply -> runOnUiThread(() -> answered(token, asked, reply));
+            Consumer<AskDispatch.Reply> onAnswer =
+                    reply -> runOnUiThread(() -> answered(token, asked, reply));
             stop =
                     earlier
                             ? AskDispatch.start(this, asked, copy, askedQuestion, answer, onAnswer)
@@ -356,11 +357,16 @@ public final class CameraAskActivity extends Activity {
         scroll.postDelayed(timeout, ANSWER_MS);
     }
 
-    private void answered(Object token, String asked, String reply) {
+    private void answered(Object token, String asked, AskDispatch.Reply response) {
         if (request != token || isFinishing() || isDestroyed()) return;
         scroll.removeCallbacks(timeout);
         request = null;
         cancel = null;
+        if (response.notice != 0) {
+            show(response.notice);
+            return;
+        }
+        String reply = response.text;
         if (reply == null || CameraAskSession.blank(reply)) {
             show(R.string.camera_ask_no_answer);
             return;

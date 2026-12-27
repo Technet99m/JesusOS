@@ -226,7 +226,7 @@ func TestLoginOutcomes(t *testing.T) {
 	}
 }
 
-func TestLoginSkippedWhenSignedIn(t *testing.T) {
+func TestExplicitLoginReplacesStaleAccount(t *testing.T) {
 	a := fakeCodex(t, "good")
 	if _, err := a.prepare(); err != nil {
 		t.Fatal(err)
@@ -235,11 +235,11 @@ func TestLoginSkippedWhenSignedIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, _ := startLogin(t, context.Background(), a)
-	if got := answer(c); got != succeeded {
-		t.Errorf("%q", got)
+	if got := answer(c); got != showsCode+succeeded {
+		t.Error("did not offer a fresh device code")
 	}
-	if strings.Contains(calls(a), "login/start") {
-		t.Error("started a login")
+	if !strings.Contains(calls(a), "login/start") {
+		t.Error("local login status cannot verify a remote account")
 	}
 }
 
@@ -591,7 +591,7 @@ func TestLoginRealCodex(t *testing.T) {
 	}
 	t.Logf("status took %v", time.Since(began))
 	c, _ = startLogin(t, context.Background(), a)
-	if got := answer(c); got != succeeded || starts.Load() != 2 {
+	if got := answer(c); got != showsCode+succeeded || starts.Load() != 3 {
 		t.Errorf("again: %q after %d starts", got, starts.Load())
 	}
 	// Only auth.json may hold what the provider sent.

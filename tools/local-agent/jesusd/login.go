@@ -114,9 +114,7 @@ func (a *account) login(ctx context.Context, conn net.Conn) {
 
 // signIn returns nil once Codex is signed in. It calls show at most once.
 func (a *account) signIn(ctx context.Context, show func(code string) bool) error {
-	if a.signedIn(ctx) {
-		return nil
-	}
+	// Explicit sign-in can replace an expired or revoked local account.
 	if ctx.Err() != nil {
 		return errLogin
 	}

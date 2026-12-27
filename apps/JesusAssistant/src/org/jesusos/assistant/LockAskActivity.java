@@ -303,7 +303,7 @@ public final class LockAskActivity extends Activity {
                             this,
                             question,
                             null,
-                            answer -> MAIN.post(() -> answered(owner, answer)));
+                            answer -> MAIN.post(() -> answered(owner, answer.text)));
         } catch (RuntimeException failed) {
             // Not logged, because the message can include the question.
         }

@@ -21,4 +21,6 @@
     <string name="camera_ask_not_sent">Couldn’t send this. Try again.</string>
     <string name="camera_ask_no_answer">No answer. The photo and question may already have been sent.</string>
     <string name="camera_ask_session_ended">The earlier question and answer are no longer available. You can ask a new question.</string>
+    <string name="camera_ask_busy">The agent is busy. This photo wasn’t sent.</string>
+    <string name="camera_ask_sign_in">Open T3 Code and sign in to ask about the camera.</string>
 </resources>

@@ -67,7 +67,7 @@ public final class AskProvider extends ContentProvider {
                     throw new SecurityException();
                 try {
                     org.json.JSONObject checks = T3Runtime.call(context, "preflight", "", "");
-                    for (String key : new String[] {"runtime", "auth", "model"})
+                    for (String key : new String[] {"runtime", "auth", "model", "controller"})
                         result.putBoolean(key, checks.getBoolean(key));
                 } catch (Exception ignored) {
                     throw new IllegalStateException("Connectivity check unavailable");
