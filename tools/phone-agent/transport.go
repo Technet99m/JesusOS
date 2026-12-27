@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"os"
@@ -46,14 +45,11 @@ func controllerUID(args []string) (uint32, error) {
 	return uint32(uid), nil
 }
 
-// Match libselinux levelFrom=all for user zero and the observed app id.
+// For a connected Unix stream, SELinux gives the accepted socket the
+// listener's type and the connecting runtime's MLS level (s0). SO_PEERCRED
+// still identifies the owner app independently of the socket label.
 func matchesController(uid uint32, label string) bool {
-	if uid < 10000 || uid > 19999 {
-		return false
-	}
-	app := uid - 10000
-	expected := fmt.Sprintf("u:r:jesus_phone:s0:c%d,c%d,c512,c768", app&255, 256+(app>>8))
-	return strings.TrimSuffix(label, "\x00") == expected
+	return uid >= 10000 && uid <= 19999 && strings.TrimSuffix(label, "\x00") == "u:r:jesus_phone:s0"
 }
 
 func androidController(fd uintptr, uid uint32) bool {

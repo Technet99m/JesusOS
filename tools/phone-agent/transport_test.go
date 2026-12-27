@@ -69,17 +69,17 @@ func TestNativePin(t *testing.T) {
 }
 
 func TestAndroidController(t *testing.T) {
-	const label = "u:r:jesus_phone:s0:c12,c257,c512,c768"
+	const label = "u:r:jesus_phone:s0"
 	mode, err := controllerUID([]string{"--android"})
 	if err != nil || mode != androidPeer || !matchesController(10268, label) || !matchesController(10268, label+"\x00") {
 		t.Fatal("owner controller was rejected")
 	}
-	for _, uid := range []uint32{5901, 10012, 10267, 20000, 110268} {
+	for _, uid := range []uint32{0, 5901, 9999, 20000, 110268} {
 		if matchesController(uid, label) {
 			t.Fatal("wrong app or user accepted")
 		}
 	}
-	for _, bad := range []string{"", "u:r:untrusted_app:s0:c12,c257,c512,c768", label + "0", label + "\x00\x00", "u:r:jesus_phone:s0", "u:r:jesus_phone:s0:c12,c257,c513,c768"} {
+	for _, bad := range []string{"", "u:r:untrusted_app:s0:c12,c257,c512,c768", label + "0", label + "\x00\x00", "u:r:jesus_phone:s0:c12,c257,c512,c768", "u:r:jesus_runtime:s0"} {
 		if matchesController(10268, bad) {
 			t.Fatal("wrong domain or level accepted")
 		}
