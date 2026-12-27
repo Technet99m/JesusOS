@@ -9,6 +9,8 @@ const app = "org.jesusos.assistant";
 const driver = "org.jesusos.jellyselectiontests";
 const uri = "content://" + app + ".ask";
 const role = "--user 0 android.app.role.ASSISTANT";
+const voice = app + "/.JesusVoiceService";
+const screenAccess = app + " READ_SCREEN_CONTEXT";
 const digest = (s: string) =>
   new Bun.CryptoHasher("sha256").update(s).digest("hex");
 type Command = (
@@ -28,6 +30,106 @@ async function waitFor(
     await Bun.sleep(400);
   } while (performance.now() < until);
   throw Error("Timeout at " + name);
+}
+
+type Shell = (line: string) => Promise<string>;
+
+// Whether the built-in assistant holds the role. Never continue past another holder.
+async function selected(sh: Shell) {
+  const holders = await sh("cmd role get-role-holders " + role);
+  if (holders && holders !== app)
+    throw Error("Another assistant holds the role");
+  return holders === app;
+}
+const voiceSetting = (sh: Shell) =>
+  sh("settings --user 0 get secure voice_interaction_service");
+const waitForVoice = (sh: Shell) =>
+  waitFor(
+    "assistant role",
+    async () => (await selected(sh)) && (await voiceSetting(sh)) === voice,
+  );
+
+// Screen access is granted to a UID, so it must belong to the built-in app alone.
+async function checkBuiltIn(sh: Shell) {
+  if (
+    (await sh("pm path --user 0 " + app)) !==
+    "package:/product/app/JesusAssistant/JesusAssistant.apk"
+  )
+    throw Error("Expected the built-in assistant");
+  // The name filter also matches longer package names.
+  const uid = (await sh("pm list packages -U --user 0 " + app))
+    .split(/\r?\n/)
+    .map((line) => /^package:(\S+) uid:(\d+)$/.exec(line))
+    .find((row) => row?.[1] === app)?.[2];
+  if (
+    !uid ||
+    (await sh("pm list packages --user 0 --uid " + uid)) !==
+      "package:" + app + " uid:" + uid
+  )
+    throw Error("Unexpected assistant UID");
+}
+
+async function access(sh: Shell) {
+  const result = await sh("cmd appops get --user 0 " + screenAccess);
+  const modes = [
+    ...result.matchAll(/\b(?:READ_SCREEN_CONTEXT|Default mode): ([a-z]+)/g),
+  ].map((match) => match[1]);
+  // Android also treats "default" as allowed for this one operation.
+  if (modes.some((value) => value === "allow" || value === "default"))
+    return "allowed";
+  return modes.length &&
+    modes.every((value) => value === "ignore" || value === "deny")
+    ? "denied"
+    : "unknown";
+}
+async function requireNoAccess(sh: Shell) {
+  if ((await access(sh)) !== "denied")
+    throw Error("Screen access is not off by default");
+}
+
+// Fixed words only. Never record raw settings, package names or window titles.
+async function agentState(sh: Shell) {
+  const read = async (line: string) => {
+    try {
+      return await sh(line + " || true");
+    } catch {
+      checkCancelled();
+      return undefined;
+    }
+  };
+  const name = (value: string | undefined, expected: string) =>
+    value === undefined
+      ? "unknown"
+      : value === expected
+        ? "assistant"
+        : ["", "null"].includes(value)
+          ? "none"
+          : "other";
+  const service = await read(
+    "settings --user 0 get secure voice_interaction_service",
+  );
+  const bound = await read(
+    "dumpsys voiceinteraction | grep -m 1 -F 'mService=android.service.voice.IVoiceInteractionService'",
+  );
+  const component = await read(
+    "dumpsys package " + app + " | grep -A 9 -F ' enabledComponents:'",
+  );
+  const power = await read("dumpsys power | grep -m 1 mWakefulness=");
+  const lock = await read("dumpsys window policy | grep -m 1 showing=");
+  return {
+    role: name(await read("cmd role get-role-holders " + role), app),
+    voiceService: name(service, voice),
+    serviceBound: bound === undefined ? "unknown" : bound ? "yes" : "no",
+    serviceEnabled:
+      component === undefined
+        ? "unknown"
+        : component.includes(app + ".JesusVoiceService")
+          ? "yes"
+          : "no",
+    screenAccess: await access(async (line) => (await read(line)) ?? ""),
+    awake: power ? (/=Awake\b/.test(power) ? "yes" : "no") : "unknown",
+    locked: /showing=(true|false)/.exec(lock ?? "")?.[1] ?? "unknown",
+  };
 }
 
 export function bridge(command: Command, boot: string, model = answer) {
@@ -187,6 +289,9 @@ export async function setupAgent(
   const focus = () => sh("dumpsys window | grep -m 1 mCurrentFocus || true");
   if ((await mode(command)) !== "undecided")
     throw Error("Expected a fresh agent-mode build");
+  await checkBuiltIn(sh);
+  await selected(sh);
+  await requireNoAccess(sh);
   await install(dir, command);
   // On a fresh phone drive the real LineageOS device-specific wizard step.
   // Tests which skip that wizard exercise the existing-install fallback.
@@ -204,35 +309,41 @@ export async function setupAgent(
   );
   record("Notice visible", { wizard });
   const phase = phases(command, record);
+  // The integrated image selects its assistant at first boot. Older images start with none.
+  const preset = await selected(sh);
+  if (preset) await waitForVoice(sh);
   if (!enable) {
     await phase("ask_off");
     await waitFor("mode off", async () => (await mode(command)) === "off");
+    if (preset && !(await selected(sh)))
+      throw Error("Default assistant changed");
+    await requireNoAccess(sh);
     record("Agent mode off", {});
     return;
   }
-  if (await sh("cmd role get-role-holders " + role))
-    throw Error("Assistant already selected");
   await phase("ask_enable");
   await Bun.sleep(1900);
+  // With the role already held, the app skips Android's assistant settings and
+  // goes straight to the screen access request. Back would refuse that request.
+  const next = preset
+    ? / u0 com\.android\.permissioncontroller\/\S*\.RequestReadScreenContextActivity\}/
+    : / u0 com\.android\.(settings|permissioncontroller)\//;
   await waitFor(
-    "assistant settings",
-    async () =>
-      (await mode(command)) === "enabled" &&
-      / u0 com\.android\.(settings|permissioncontroller)\//.test(await focus()),
+    preset ? "screen access request" : "assistant settings",
+    async () => (await mode(command)) === "enabled" && next.test(await focus()),
   );
   await checkLineageShell(command, boot);
-  // The disposable test guest stands in for the user making the Android role choice.
-  await sh("cmd role add-role-holder " + role + " " + app);
-  await waitFor(
-    "assistant role",
-    async () =>
-      (await sh("cmd role get-role-holders " + role)) === app &&
-      (await sh("settings --user 0 get secure voice_interaction_service")) ===
-        app + "/.JesusVoiceService",
-  );
-  await sh("input keyevent KEYCODE_BACK");
-  await Bun.sleep(1300);
-  if ((await mode(command)) !== "ready") await phase("ask_grant");
+  if ((await selected(sh)) !== preset) throw Error("Assistant changed");
+  if (!preset) {
+    // The disposable test guest stands in for the user making the Android role choice.
+    await sh("cmd role add-role-holder " + role + " " + app);
+    await waitForVoice(sh);
+    await sh("input keyevent KEYCODE_BACK");
+    await Bun.sleep(1300);
+  }
+  // Neither the role nor Enable may grant this. Only Android's own request can.
+  await requireNoAccess(sh);
+  await phase("ask_grant");
   await waitFor(
     "agent screen access",
     async () => (await mode(command)) === "ready",
@@ -246,7 +357,11 @@ export async function setupAgent(
     report.length > 480
   )
     throw Error("Invalid diagnostic report");
-  record("Agent mode ready", { role: "test assignment", diagnostics: true });
+  if (!(await selected(sh))) throw Error("Assistant changed");
+  record("Agent mode ready", {
+    role: preset ? "image default" : "test assignment",
+    diagnostics: true,
+  });
 }
 
 export async function askScreen(
@@ -259,12 +374,9 @@ export async function askScreen(
 ) {
   const shell = (line: string) => command(["shell", line], 12000);
   const host = bridge(command, boot);
-  if (
-    (await host.status()) !== "idle" ||
-    (await shell("pm path --user 0 " + app)) !==
-      "package:/product/app/JesusAssistant/JesusAssistant.apk"
-  )
+  if ((await host.status()) !== "idle")
     throw Error("Expected unused built-in assistant");
+  await checkBuiltIn(shell);
   if (!dir) {
     // No instrumentation, assistant assignment or screen capture by the host.
     record("Image questions enabled", { minutes: 30 });
@@ -306,41 +418,41 @@ export async function askScreen(
   const empty = async () => {
     if ((await host.status()) !== "idle") throw Error("Unexpected approval");
   };
+  const preset = await selected(shell);
+  // Only a completed agent setup may start with screen access.
+  if (!fast) await requireNoAccess(shell);
   if (picker) {
     await open();
     await phase("picker");
     await empty();
+    if ((await selected(shell)) !== preset) throw Error("Assistant changed");
+    if (!fast) await requireNoAccess(shell);
     record("Photo removed", { outbox: "idle" });
     return;
   }
-  const holders = () => shell("cmd role get-role-holders " + role);
   const setting = (key: string) => shell("settings --user 0 get secure " + key);
-  const original = await setting("voice_interaction_service");
+  if (preset) await waitForVoice(shell);
+  const original = await voiceSetting(shell);
+  const assistant = await setting("assistant");
   if (
     !fast &&
-    ((await holders()) ||
-      !["", "null"].includes(original) ||
-      !["", "null"].includes(await setting("assistant")))
+    (preset
+      ? assistant !== voice
+      : !["", "null"].includes(original) || !["", "null"].includes(assistant))
   )
     throw Error("Set up only a fresh emulator");
   try {
     if (!fast) {
-      if (original === "null")
+      if (!preset && original === "null")
         await shell(
           "settings --user 0 put secure voice_interaction_service ''",
         );
       await open();
       await phase("ask_setup");
       await checkLineageShell(command, boot);
-      if (await holders()) throw Error("Assistant changed");
-      await shell("cmd role add-role-holder " + role + " " + app);
-      await waitFor(
-        "assistant role",
-        async () =>
-          (await holders()) === app &&
-          (await setting("voice_interaction_service")) ===
-            app + "/.JesusVoiceService",
-      );
+      if ((await selected(shell)) !== preset) throw Error("Assistant changed");
+      if (!preset) await shell("cmd role add-role-holder " + role + " " + app);
+      await waitForVoice(shell);
       await waitFor(
         "voice service",
         async () =>
@@ -348,10 +460,10 @@ export async function askScreen(
             "dumpsys voiceinteraction | grep -F 'mService=android.service.voice.IVoiceInteractionService' || true",
           )),
       );
-      if ((await setting("assist_structure_enabled")) === "0") {
-        await open();
-        await phase("ask_access");
-      }
+      // Holding the role must not grant this, so always answer Android's request.
+      await requireNoAccess(shell);
+      await open();
+      await phase("ask_access");
     } else if ((await mode(command)) !== "ready")
       throw Error("Expected enabled agent mode");
     const code = String(randomInt(10000, 100000));
@@ -471,14 +583,24 @@ export async function askScreen(
   } finally {
     await checkLineageShell(command, boot);
     if (!fast) {
-      if ((await holders()) === app)
-        await shell("cmd role remove-role-holder " + role + " " + app);
-      await waitFor("remove assistant role", async () => !(await holders()));
-      if (original === "null")
-        await shell(
-          "settings --user 0 delete secure voice_interaction_service",
+      // Take back the access this test approved, also when the role stays.
+      await shell("cmd appops set --user 0 --uid " + screenAccess + " ignore");
+      await requireNoAccess(shell);
+      if (preset) {
+        await waitForVoice(shell);
+      } else {
+        if (await selected(shell))
+          await shell("cmd role remove-role-holder " + role + " " + app);
+        await waitFor(
+          "remove assistant role",
+          async () => !(await selected(shell)),
         );
-      record("Assistant role restored", {});
+        if (original === "null")
+          await shell(
+            "settings --user 0 delete secure voice_interaction_service",
+          );
+      }
+      record("Assistant role restored", { imageDefault: preset });
     }
   }
 }
@@ -488,21 +610,52 @@ export async function checkAfterReboot(
   command: Command,
   record: RecordStep,
   fast: boolean,
+  timeout = 15000,
 ) {
   await checkLineageShell(command, boot);
   const expected = fast ? "ready" : "off";
+  const sh = (line: string) => command(["shell", line], 12000);
+  await checkBuiltIn(sh);
+  // Fails for another holder. The integrated image must also keep its default.
+  const held = await selected(sh);
+  const preset =
+    (await sh(
+      "cmd overlay lookup android android:string/config_defaultAssistant || true",
+    )) === app;
   record("Restored agent mode", {
-    mode: await mode(command),
-    role:
-      (await command(["shell", "cmd role get-role-holders " + role])) === app,
+    mode: (await mode(command)) ?? "unavailable",
+    role: held,
+    imageDefault: preset,
   });
-  await waitFor(
-    "persistent mode",
-    async () => (await mode(command)) === expected,
-  );
+  if ((fast || preset) && !held) throw Error("Assistant role lost at reboot");
+  try {
+    await waitFor(
+      "persistent mode",
+      async () => (await mode(command)) === expected,
+      timeout,
+    );
+  } catch (cause) {
+    checkCancelled();
+    // A lost connection or a different guest is its own error.
+    await checkLineageShell(command, boot);
+    const state = await agentState(sh);
+    record("Agent mode not restored", {
+      expected,
+      mode: (await mode(command)) ?? "unavailable",
+      ...state,
+    });
+    // At unlock Android clears the voice service unless its app is the image's
+    // default assistant or a speech recognizer is set. Older images have neither.
+    if (fast && !preset && state.voiceService === "none")
+      throw Error(
+        "Timeout at persistent mode: voice service is not selected, and this image has no default assistant to restore it",
+        { cause },
+      );
+    throw cause;
+  }
+  if (!fast) await requireNoAccess(sh);
   record("Agent choice persisted", { state: expected });
   if (!fast) return;
-  const sh = (line: string) => command(["shell", line], 12000);
   await sh(
     "am start -W --user 0 -a android.intent.action.ASSIST -n " +
       app +
