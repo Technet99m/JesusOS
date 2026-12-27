@@ -1,0 +1,510 @@
+diff --git a/res/color/dock_background.xml b/res/color/dock_background.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..4548d8ae7d4a457b55e1c585e1d2ec3af7805ce8
+--- /dev/null
++++ b/res/color/dock_background.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:alpha="0.72" android:color="@color/materialColorSurface" />
++</selector>
+diff --git a/res/drawable/bg_all_apps_searchbox.xml b/res/drawable/bg_all_apps_searchbox.xml
+index b95e468c187056693427aa73030044138f2445d2..97dae1ac5545a92b1fec6bcf8b7ca37f9e9703d7 100644
+--- a/res/drawable/bg_all_apps_searchbox.xml
++++ b/res/drawable/bg_all_apps_searchbox.xml
+@@ -15,5 +15,6 @@
+ -->
+ <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+     <solid android:color="?attr/allappsHeaderProtectionColor" />
++    <stroke android:width="1dp" android:color="@color/materialColorOutlineVariant" />
+     <corners android:radius="@dimen/rounded_button_radius" />
+ </shape>
+\ No newline at end of file
+diff --git a/res/drawable/dock_background.xml b/res/drawable/dock_background.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..69858f76c6e13a3fb76da0ffb865bcf2689f0100
+--- /dev/null
++++ b/res/drawable/dock_background.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/dock_background" />
++    <stroke android:width="1dp" android:color="@color/materialColorOutlineVariant" />
++    <corners android:radius="@dimen/dock_radius" />
++</shape>
+diff --git a/res/drawable/ic_prompt.xml b/res/drawable/ic_prompt.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..ab36cb7ff27da9a82140b8a32349dd257e50a7a0
+--- /dev/null
++++ b/res/drawable/ic_prompt.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:autoMirrored="true"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M8,5 L15,12 L8,19"
++        android:strokeColor="@color/materialColorPrimary"
++        android:strokeLineCap="square"
++        android:strokeWidth="2.5" />
++</vector>
+diff --git a/res/layout/all_apps_icon.xml b/res/layout/all_apps_icon.xml
+index 069954c56b874478dded309a9693bfbb494e1e57..3f9c4edaac649deef333736f0fe61920b93bcb56 100644
+--- a/res/layout/all_apps_icon.xml
++++ b/res/layout/all_apps_icon.xml
+@@ -17,5 +17,6 @@
+     style="@style/BaseIcon.AllApps"
+     android:id="@+id/icon"
+     launcher:iconDisplay="all_apps"
+-    launcher:centerVertically="true" />
++    android:gravity="center_vertical|start"
++    launcher:layoutHorizontal="true" />
+ 
+diff --git a/res/layout/page_indicator_dots_with_arrows.xml b/res/layout/page_indicator_dots_with_arrows.xml
+index e4f3b4f243e0a02266bc7a98473e765e71729514..4dfc6f9c03f30752169f506a97cd280f82c32dba 100644
+--- a/res/layout/page_indicator_dots_with_arrows.xml
++++ b/res/layout/page_indicator_dots_with_arrows.xml
+@@ -15,6 +15,7 @@
+   -->
+ 
+ <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:launcher="http://schemas.android.com/apk/res-auto"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent">
+ 
+@@ -41,6 +42,7 @@
+             android:visibility="gone" />
+ 
+         <com.android.launcher3.pageindicators.PageIndicatorDots
++            launcher:numbered="true"
+             android:id="@+id/page_indicator_dots"
+             android:layout_width="wrap_content"
+             android:layout_height="match_parent"
+diff --git a/res/layout/search_container_all_apps.xml b/res/layout/search_container_all_apps.xml
+index ae11514047292c8794f11a56e32d3171ea3a1816..c6b94b02cd04d8a61f083756fdbfe69117475c26 100644
+--- a/res/layout/search_container_all_apps.xml
++++ b/res/layout/search_container_all_apps.xml
+@@ -30,13 +30,14 @@
+     android:inputType="text|textNoSuggestions|textCapWords"
+     android:maxLines="1"
+     android:paddingVertical="12dp"
+-    android:paddingStart="12dp"
++    android:paddingStart="14dp"
+     android:paddingEnd="12dp"
+     android:drawablePadding="8dp"
+-    android:drawableStart="@drawable/ic_allapps_search"
++    android:drawableStart="@drawable/ic_prompt"
+     android:saveEnabled="false"
+     android:scrollHorizontally="true"
+     android:singleLine="true"
+     android:textColor="@color/materialColorOnSurface"
+     android:textColorHint="?attr/allAppsSearchTextColor"
+-    android:textSize="20sp" />
++    android:fontFamily="variable-title-medium"
++    android:textSize="16sp" />
+diff --git a/res/values/jesus.xml b/res/values/jesus.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..cd1800ca75fa4bbdea2f74469ca85d840d0061b3
+--- /dev/null
++++ b/res/values/jesus.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <dimen name="all_apps_row_icon_gap">16dp</dimen>
++    <dimen name="workspace_number_width">24dp</dimen>
++    <dimen name="workspace_number_height">20dp</dimen>
++    <dimen name="workspace_number_gap">4dp</dimen>
++    <dimen name="workspace_number_radius">5dp</dimen>
++    <dimen name="workspace_number_text_size">12sp</dimen>
++    <dimen name="dock_radius">14dp</dimen>
++
++    <declare-styleable name="PageIndicatorDots">
++        <!-- Draw page numbers instead of dots -->
++        <attr name="numbered" format="boolean" />
++    </declare-styleable>
++</resources>
+diff --git a/res/xml/device_profiles.xml b/res/xml/device_profiles.xml
+index e0082ae727b7371824bc2ffb2e89988d6f42f045..a9a2a761b8b2393f075a98109470da50b4b2161a 100644
+--- a/res/xml/device_profiles.xml
++++ b/res/xml/device_profiles.xml
+@@ -123,6 +123,7 @@
+         launcher:name="4_by_5"
+         launcher:numRows="5"
+         launcher:numColumns="4"
++        launcher:numAllAppsColumns="1"
+         launcher:numFolderRows="3"
+         launcher:numFolderColumns="3"
+         launcher:numHotseatIcons="4"
+@@ -136,10 +137,12 @@
+             launcher:name="Short Stubby"
+             launcher:minWidthDps="275"
+             launcher:minHeightDps="420"
+-            launcher:iconImageSize="65"
+-            launcher:iconTextSize="13.0"
+-            launcher:allAppsBorderSpace="16"
+-            launcher:allAppsCellHeight="104"
++            launcher:iconImageSize="52"
++            launcher:iconTextSize="12.0"
++            launcher:allAppsBorderSpace="0"
++            launcher:allAppsIconSize="28"
++            launcher:allAppsIconTextSize="15.0"
++            launcher:allAppsCellHeight="52"
+             launcher:startAlignTaskbar="true"
+             launcher:startAlignTaskbarLandscape="true"
+             launcher:canBeDefault="true" />
+@@ -148,10 +151,12 @@
+             launcher:name="Stubby"
+             launcher:minWidthDps="255"
+             launcher:minHeightDps="450"
+-            launcher:iconImageSize="65"
+-            launcher:iconTextSize="13.0"
+-            launcher:allAppsBorderSpace="16"
+-            launcher:allAppsCellHeight="104"
++            launcher:iconImageSize="52"
++            launcher:iconTextSize="12.0"
++            launcher:allAppsBorderSpace="0"
++            launcher:allAppsIconSize="28"
++            launcher:allAppsIconTextSize="15.0"
++            launcher:allAppsCellHeight="52"
+             launcher:startAlignTaskbar="true"
+             launcher:startAlignTaskbarLandscape="true"
+             launcher:canBeDefault="true" />
+@@ -160,10 +165,12 @@
+             launcher:name="Nexus S"
+             launcher:minWidthDps="296"
+             launcher:minHeightDps="491.33"
+-            launcher:iconImageSize="65"
+-            launcher:iconTextSize="13.0"
+-            launcher:allAppsBorderSpace="16"
+-            launcher:allAppsCellHeight="104"
++            launcher:iconImageSize="52"
++            launcher:iconTextSize="12.0"
++            launcher:allAppsBorderSpace="0"
++            launcher:allAppsIconSize="28"
++            launcher:allAppsIconTextSize="15.0"
++            launcher:allAppsCellHeight="52"
+             launcher:startAlignTaskbar="true"
+             launcher:startAlignTaskbarLandscape="true"
+             launcher:canBeDefault="true" />
+@@ -172,10 +179,12 @@
+             launcher:name="Nexus 4"
+             launcher:minWidthDps="359"
+             launcher:minHeightDps="567"
+-            launcher:iconImageSize="65"
+-            launcher:iconTextSize="13.0"
+-            launcher:allAppsBorderSpace="16"
+-            launcher:allAppsCellHeight="104"
++            launcher:iconImageSize="52"
++            launcher:iconTextSize="12.0"
++            launcher:allAppsBorderSpace="0"
++            launcher:allAppsIconSize="28"
++            launcher:allAppsIconTextSize="15.0"
++            launcher:allAppsCellHeight="52"
+             launcher:startAlignTaskbar="true"
+             launcher:startAlignTaskbarLandscape="true"
+             launcher:canBeDefault="true" />
+@@ -184,10 +193,12 @@
+             launcher:name="Nexus 5"
+             launcher:minWidthDps="335"
+             launcher:minHeightDps="567"
+-            launcher:iconImageSize="65"
+-            launcher:iconTextSize="13.0"
+-            launcher:allAppsBorderSpace="16"
+-            launcher:allAppsCellHeight="104"
++            launcher:iconImageSize="52"
++            launcher:iconTextSize="12.0"
++            launcher:allAppsBorderSpace="0"
++            launcher:allAppsIconSize="28"
++            launcher:allAppsIconTextSize="15.0"
++            launcher:allAppsCellHeight="52"
+             launcher:startAlignTaskbar="true"
+             launcher:startAlignTaskbarLandscape="true"
+             launcher:canBeDefault="true" />
+@@ -198,6 +209,7 @@
+         launcher:name="5_by_5"
+         launcher:numRows="5"
+         launcher:numColumns="5"
++        launcher:numAllAppsColumns="1"
+         launcher:numFolderRows="4"
+         launcher:numFolderColumns="4"
+         launcher:numHotseatIcons="5"
+@@ -211,10 +223,12 @@
+             launcher:name="Large Phone"
+             launcher:minWidthDps="406"
+             launcher:minHeightDps="694"
+-            launcher:iconImageSize="56"
++            launcher:iconImageSize="52"
+             launcher:iconTextSize="12.0"
+-            launcher:allAppsBorderSpace="16"
+-            launcher:allAppsCellHeight="104"
++            launcher:allAppsBorderSpace="0"
++            launcher:allAppsIconSize="28"
++            launcher:allAppsIconTextSize="15.0"
++            launcher:allAppsCellHeight="52"
+             launcher:startAlignTaskbar="true"
+             launcher:startAlignTaskbarLandscape="true"
+             launcher:canBeDefault="true" />
+@@ -223,10 +237,12 @@
+             launcher:name="Large Phone Split Display"
+             launcher:minWidthDps="406"
+             launcher:minHeightDps="694"
+-            launcher:iconImageSize="56"
++            launcher:iconImageSize="52"
+             launcher:iconTextSize="12.0"
+-            launcher:allAppsBorderSpace="16"
+-            launcher:allAppsCellHeight="104"
++            launcher:allAppsBorderSpace="0"
++            launcher:allAppsIconSize="28"
++            launcher:allAppsIconTextSize="15.0"
++            launcher:allAppsCellHeight="52"
+             launcher:startAlignTaskbar="true"
+             launcher:startAlignTaskbarLandscape="true"
+             launcher:canBeDefault="true" />
+@@ -237,8 +253,10 @@
+             launcher:minHeightDps="400"
+             launcher:iconImageSize="48"
+             launcher:iconTextSize="12.0"
+-            launcher:allAppsBorderSpace="16"
+-            launcher:allAppsCellHeight="104"
++            launcher:allAppsBorderSpace="0"
++            launcher:allAppsIconSize="28"
++            launcher:allAppsIconTextSize="15.0"
++            launcher:allAppsCellHeight="52"
+             launcher:startAlignTaskbar="true"
+             launcher:startAlignTaskbarLandscape="true"
+             launcher:canBeDefault="true" />
+diff --git a/src/com/android/launcher3/BubbleTextView.java b/src/com/android/launcher3/BubbleTextView.java
+index 0def97e9863834537f026be4eff8198c9056fba4..796604b08c3a4319af310b6caffa20e388a65d1c 100644
+--- a/src/com/android/launcher3/BubbleTextView.java
++++ b/src/com/android/launcher3/BubbleTextView.java
+@@ -352,8 +352,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+                 || mDisplay == DISPLAY_SEARCH_RESULT_APP_ROW) {
+             setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                     mDeviceProfile.getAllAppsProfile().getIconTextSizePx());
+-            setCompoundDrawablePadding(
+-                    mDeviceProfile.getAllAppsProfile().getIconDrawablePaddingPx());
++            setCompoundDrawablePadding(mLayoutHorizontal
++                    ? getResources().getDimensionPixelSize(R.dimen.all_apps_row_icon_gap)
++                    : mDeviceProfile.getAllAppsProfile().getIconDrawablePaddingPx());
+             defaultIconSize = mDeviceProfile.getAllAppsProfile().getIconSizePx();
+             mShouldShowLabel = SHOW_DRAWER_LABELS.get(context);
+             mThemeAllAppsIcons = ALLAPPS_THEMED_ICONS.get(context);
+diff --git a/src/com/android/launcher3/Hotseat.java b/src/com/android/launcher3/Hotseat.java
+index 1fe1e931af532922420a7862d84bf238d99f2596..8c196f75452334141caa415473d4626c7d4119cf 100644
+--- a/src/com/android/launcher3/Hotseat.java
++++ b/src/com/android/launcher3/Hotseat.java
+@@ -194,7 +194,10 @@ public class Hotseat extends CellLayout implements Insettable {
+         resetCellSize(dp);
+         if (hasVerticalHotseat) {
+             setGridSize(1, dp.getHotseatProfile().getNumShownIcons());
++            getShortcutsAndWidgets().setBackground(null);
+         } else {
++            // On the icon container, so it follows every hotseat alpha and translation.
++            getShortcutsAndWidgets().setBackgroundResource(R.drawable.dock_background);
+             setGridSize(dp.getHotseatProfile().getNumShownIcons(), 1);
+         }
+     }
+diff --git a/src/com/android/launcher3/LauncherPrefs.kt b/src/com/android/launcher3/LauncherPrefs.kt
+index c624c3530d337025fae12fc942798af8a22c9d20..d084354fe9cdd186b61a7bcdab7c375b4daf3ba5 100644
+--- a/src/com/android/launcher3/LauncherPrefs.kt
++++ b/src/com/android/launcher3/LauncherPrefs.kt
+@@ -261,7 +261,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
+                 DefaultsValueProvider.get(context).enableTwoLineToggle
+             }
+ 
+-        @JvmField val ALLAPPS_THEMED_ICONS = backedUpItem("pref_allapps_themed_icons", false)
++        @JvmField val ALLAPPS_THEMED_ICONS = backedUpItem("pref_allapps_themed_icons", true)
+         @JvmField val DRAWER_OPEN_KEYBOARD = backedUpItem("pref_drawer_open_keyboard", false)
+         @JvmField val SHOW_DESKTOP_LABELS = backedUpItem("pref_desktop_show_labels", true)
+         @JvmField val SHOW_DRAWER_LABELS = backedUpItem("pref_drawer_show_labels", true)
+diff --git a/src/com/android/launcher3/graphics/ThemeManager.kt b/src/com/android/launcher3/graphics/ThemeManager.kt
+index 5ed1a6315c5cc7b3f355e459f036c3c90bbf6918..9ee5099d350e072810b014cd18ad98387777bf3b 100644
+--- a/src/com/android/launcher3/graphics/ThemeManager.kt
++++ b/src/com/android/launcher3/graphics/ThemeManager.kt
+@@ -233,7 +233,7 @@ constructor(
+     companion object {
+ 
+         @JvmField val INSTANCE = DaggerSingletonObject(LauncherAppComponent::getThemeManager)
+-        @JvmField val PREF_ICON_SHAPE = backedUpItem("icon_shape_model", "")
++        @JvmField val PREF_ICON_SHAPE = backedUpItem("icon_shape_model", ShapesProvider.ROUNDED_RECT_KEY)
+ 
+         @JvmField val DEFAULT_SHAPE_DELEGATE = pickBestShape(shapeStr = "")
+ 
+diff --git a/src/com/android/launcher3/graphics/theme/ThemePreference.kt b/src/com/android/launcher3/graphics/theme/ThemePreference.kt
+index 3f8f102fda59c06bf880ba28a1c5cdd8d9b2ab44..488eb646bd1c6a9756a6c8c461b305d27deedb79 100644
+--- a/src/com/android/launcher3/graphics/theme/ThemePreference.kt
++++ b/src/com/android/launcher3/graphics/theme/ThemePreference.kt
+@@ -99,7 +99,7 @@ private constructor(
+         @JvmField val MONO_THEME_VALUE = ThemeValue(MONO_FACTORY_ID, MONO_THEME_CONTROLLER.themeID)
+ 
+         private const val KEY_ICON_THEME = "icon_theme_id"
+-        private val THEME_ID = backedUpItem(KEY_ICON_THEME, "")
++        private val THEME_ID = backedUpItem(KEY_ICON_THEME, MONO_THEME_VALUE.toString())
+ 
+         @VisibleForTesting val LEGACY_MONO_THEME_ICON = backedUpItem("themed_icons", false)
+ 
+diff --git a/src/com/android/launcher3/pageindicators/PageIndicatorDots.java b/src/com/android/launcher3/pageindicators/PageIndicatorDots.java
+index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..fb3a0ad021d562583a697c7d544015ccdf8cfcfd 100644
+--- a/src/com/android/launcher3/pageindicators/PageIndicatorDots.java
++++ b/src/com/android/launcher3/pageindicators/PageIndicatorDots.java
+@@ -25,6 +25,7 @@ import android.animation.ObjectAnimator;
+ import android.animation.ValueAnimator;
+ import android.animation.ValueAnimator.AnimatorUpdateListener;
+ import android.content.Context;
++import android.content.res.TypedArray;
+ import android.graphics.Canvas;
+ import android.graphics.Outline;
+ import android.graphics.Paint;
+@@ -118,6 +119,9 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+     private final float mCircleGap;
+     private final boolean mIsRtl;
+ 
++    /** Null when this indicator shows plain dots. */
++    private final @Nullable WorkspaceNumbers mNumbers;
++
+     private int mNumPages;
+     private int mActivePage;
+     private int mTotalScroll;
+@@ -167,6 +171,11 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+         mCircleGap = mDotRadius * 2 + mGapWidth;
+         setOutlineProvider(new MyOutlineProver());
+         mIsRtl = Utilities.isRtl(getResources());
++
++        TypedArray a = context.obtainStyledAttributes(attrs, R.styleable.PageIndicatorDots);
++        mNumbers = a.getBoolean(R.styleable.PageIndicatorDots_numbered, false)
++                ? new WorkspaceNumbers(context, mPaginationPaint.getColor()) : null;
++        a.recycle();
+     }
+ 
+     @Override
+@@ -418,6 +427,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+ 
+     @Override
+     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        if (mNumbers != null) {
++            setMeasuredDimension(
++                    resolveSize(mNumbers.getWidth(mNumPages), widthMeasureSpec),
++                    resolveSize(mNumbers.getHeight(), heightMeasureSpec));
++            return;
++        }
+         // Add extra spacing of mDotRadius on all sides so than entry animation could be run
+         int width = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY ?
+                 MeasureSpec.getSize(widthMeasureSpec) :
+@@ -440,6 +455,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+             return;
+         }
+ 
++        if (mNumbers != null) {
++            mNumbers.draw(canvas, getWidth(), getHeight(), mNumPages, mCurrentPosition, mIsRtl,
++                    mPaginationPaint.getAlpha() / 255f);
++            return;
++        }
++
+         float circleGap = mCircleGap;
+         float x = ((float) getWidth() / 2) - (mCircleGap * ((float) mNumPages - 1) / 2);
+         float y = getHeight() / 2;
+diff --git a/src/com/android/launcher3/pageindicators/WorkspaceNumbers.java b/src/com/android/launcher3/pageindicators/WorkspaceNumbers.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..d8e0e32d4edd739cdf6c2706397884457a538e95
+--- /dev/null
++++ b/src/com/android/launcher3/pageindicators/WorkspaceNumbers.java
+@@ -0,0 +1,80 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.pageindicators;
++
++import android.content.Context;
++import android.content.res.Resources;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Typeface;
++
++import com.android.launcher3.R;
++
++/** Draws home screen pages as numbered workspaces, with a box that slides to the current one. */
++final class WorkspaceNumbers {
++    private static final float INACTIVE_ALPHA = 0.6f;
++    private static final float FILL_ALPHA = 0.16f;
++    private static final float STROKE_ALPHA = 0.5f;
++
++    private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint mBox = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final float mCellWidth;
++    private final float mCellHeight;
++    private final float mGap;
++    private final float mRadius;
++
++    WorkspaceNumbers(Context context, int color) {
++        Resources res = context.getResources();
++        mCellWidth = res.getDimension(R.dimen.workspace_number_width);
++        mCellHeight = res.getDimension(R.dimen.workspace_number_height);
++        mGap = res.getDimension(R.dimen.workspace_number_gap);
++        mRadius = res.getDimension(R.dimen.workspace_number_radius);
++        mText.setColor(color);
++        mText.setTextAlign(Paint.Align.CENTER);
++        mText.setTextSize(res.getDimension(R.dimen.workspace_number_text_size));
++        mText.setTypeface(Typeface.create("variable-label-medium-emphasized", Typeface.NORMAL));
++        mBox.setColor(color);
++        mBox.setStrokeWidth(res.getDisplayMetrics().density);
++    }
++
++    int getWidth(int pages) {
++        return (int) Math.ceil(pages * mCellWidth + Math.max(0, pages - 1) * mGap);
++    }
++
++    int getHeight() {
++        return (int) Math.ceil(mCellHeight);
++    }
++
++    void draw(Canvas canvas, int width, int height, int pages, float position, boolean rtl,
++            float alpha) {
++        // Shrink the step rather than overflow when there are many pages.
++        float step = mCellWidth + mGap;
++        if (pages > 1) step = Math.min(step, (width - mCellWidth) / (pages - 1));
++        final float first = (width - (pages - 1) * step) / 2f;
++        final float centerY = height / 2f;
++
++        final float activeX = first + (rtl ? pages - 1 - position : position) * step;
++        final float halfStroke = mBox.getStrokeWidth() / 2f;
++        final float halfWidth = mCellWidth / 2f - halfStroke;
++        final float halfHeight = Math.min(mCellHeight, height) / 2f - halfStroke;
++        mBox.setStyle(Paint.Style.FILL);
++        mBox.setAlpha(Math.round(255 * alpha * FILL_ALPHA));
++        canvas.drawRoundRect(activeX - halfWidth, centerY - halfHeight, activeX + halfWidth,
++                centerY + halfHeight, mRadius, mRadius, mBox);
++        mBox.setStyle(Paint.Style.STROKE);
++        mBox.setAlpha(Math.round(255 * alpha * STROKE_ALPHA));
++        canvas.drawRoundRect(activeX - halfWidth, centerY - halfHeight, activeX + halfWidth,
++                centerY + halfHeight, mRadius, mRadius, mBox);
++
++        final float baseline = centerY - (mText.ascent() + mText.descent()) / 2f;
++        for (int i = 0; i < pages; i++) {
++            final float active = Math.max(0f, 1f - Math.abs(position - i));
++            mText.setAlpha(Math.round(
++                    255 * alpha * (INACTIVE_ALPHA + (1f - INACTIVE_ALPHA) * active)));
++            canvas.drawText(Integer.toString(i + 1), first + (rtl ? pages - 1 - i : i) * step,
++                    baseline, mText);
++        }
++    }
++}

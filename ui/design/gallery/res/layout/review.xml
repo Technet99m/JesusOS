@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingStart="@dimen/jos_space_4" android:paddingEnd="@dimen/jos_space_1" android:minHeight="56dp">
+<TextView style="@style/JosText.Title" android:layout_width="0dp" android:layout_weight="1" android:text="Send this?" />
+<ImageButton style="@style/JosIconButton" android:src="@drawable/jos_ic_close" android:contentDescription="@string/close" />
+</LinearLayout>
+<ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="@dimen/jos_space_4" android:paddingBottom="@dimen/jos_space_4">
+<ImageView style="@style/JosPreview" android:layout_height="200dp" android:src="@drawable/sample" android:contentDescription="@string/sample_image" />
+<LinearLayout style="@style/JosCard" android:layout_marginTop="@dimen/jos_space_3">
+<TextView style="@style/JosText.Label" android:text="To" />
+<TextView style="@style/JosText" android:text="render-farm · Claude model only" android:layout_marginTop="@dimen/jos_space_1" />
+<TextView style="@style/JosText.Label" android:text="Question" android:layout_marginTop="@dimen/jos_space_3" />
+<TextView style="@style/JosText.Prose" android:text="Which train leaves first, and from which platform?" android:layout_marginTop="@dimen/jos_space_1" />
+<TextView style="@style/JosText.Label" android:text="Source" android:layout_marginTop="@dimen/jos_space_3" />
+<TextView style="@style/JosText" android:text="Timetable" android:layout_marginTop="@dimen/jos_space_1" />
+</LinearLayout>
+<TextView style="@style/JosText.Note" android:text="The host and the AI provider may keep the image and text. You can’t delete them from this phone." android:layout_marginTop="@dimen/jos_space_3" />
+</LinearLayout>
+</ScrollView>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end" android:padding="@dimen/jos_space_3">
+<Button style="@style/JosButton.Secondary" android:text="Cancel" android:layout_marginEnd="@dimen/jos_space_2" />
+<Button style="@style/JosButton.Primary" android:text="Send" />
+</LinearLayout>
+</LinearLayout>

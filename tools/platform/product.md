@@ -8,6 +8,19 @@ The phone inherits `generic_system.mk`, which reserves the root and system paths
 
 Apply the [two pinned patches](../../ui/ask/README.md) once in the synced platform projects before building. Check the revisions listed there and start with clean projects. This rebuilds SystemUI and Aperture from source. Keep the patch digests with the resolved manifest, since Repo does not record uncommitted platform changes. To remove the controls, reverse the same patches separately from reverting the staged product.
 
+## Add the system theme
+
+After applying the Ask changes, run these from the manifest checkout. Set `PLATFORM` to the absolute path of the synced phone tree.
+
+```sh
+ui/tests/run.sh "$PLATFORM"
+ui/apply.sh check "$PLATFORM"
+ui/apply.sh apply "$PLATFORM"
+ui/apply.sh check "$PLATFORM"
+```
+
+Apply once. The final check should show all six projects as applied. The theme uses a separate `vendor/jesus` product overlay that takes precedence over the unthemed workspace for new devices. Upgrades keep the existing workspace. Keep the platform patches and theme resources at the same revision as the [manifest checkout](../../ui/README.md). Use `ui/apply.sh revert "$PLATFORM"` with the same checkout to remove the theme before updating it.
+
 ## Stage and verify
 
 Use Bash, Python 3, `flock`, and GNU coreutils with `mv --exchange`, `--no-copy` and `--update=none-fail`. The private receipts directory must be on the same filesystem as the platform checkout, outside both source trees, owned by the build user with mode `700`. Use a trusted checkout and keep that directory for future updates and reverts.

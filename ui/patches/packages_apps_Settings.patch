@@ -1,0 +1,33 @@
+diff --git a/res/layout/search_bar.xml b/res/layout/search_bar.xml
+index 45bb5826a7b584a9eaa8c6645b66252d5439ff37..4e2e66c7a398a2bd977f7f792756fc63188d4c26 100644
+--- a/res/layout/search_bar.xml
++++ b/res/layout/search_bar.xml
+@@ -25,11 +25,11 @@
+         android:id="@+id/search_action_bar"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:minHeight="72dp"
++        android:minHeight="56dp"
+         android:gravity="center_vertical"
+         android:orientation="horizontal"
+-        android:paddingStart="24dp"
+-        android:paddingEnd="24dp"
++        android:paddingStart="16dp"
++        android:paddingEnd="16dp"
+         android:focusedByDefault="true"
+         android:background="@drawable/search_bar_selected_background">
+ 
+diff --git a/res/values/styles.xml b/res/values/styles.xml
+index 4f105e95bec2a759aa9d3ccd5a351386cd6d79ba..5ab1dd1d3fbc07527c76567006c2fd78275dae98 100644
+--- a/res/values/styles.xml
++++ b/res/values/styles.xml
+@@ -591,7 +591,8 @@
+ 
+     <style name="SearchBarStyle_v2">
+         <item name="android:theme">@style/Theme.MaterialComponents.DayNight</item>
+-        <item name="cardCornerRadius">40dp</item>
++        <item name="cardBackgroundColor">@color/settingslib_materialColorSurfaceContainerHigh</item>
++        <item name="cardCornerRadius">12dp</item>
+         <item name="cardElevation">0dp</item>
+         <item name="strokeWidth">1dp</item>
+         <item name="strokeColor">@color/settingslib_materialColorOutlineVariant</item>

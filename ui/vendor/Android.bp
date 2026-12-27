@@ -1,0 +1,34 @@
+// SPDX-FileCopyrightText: The JesusOS Project
+// SPDX-License-Identifier: Apache-2.0
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+license {
+    name: "vendor_jesus_jetbrains_mono_license",
+    license_kinds: ["SPDX-license-identifier-OFL"],
+    license_text: ["fonts/OFL.txt"],
+}
+
+prebuilt_font {
+    name: "JetBrainsMono.ttf",
+    src: "fonts/JetBrainsMono.ttf",
+    licenses: ["vendor_jesus_jetbrains_mono_license"],
+    product_specific: true,
+}
+
+android_app {
+    name: "JesusFetch",
+    manifest: "fetch/AndroidManifest.xml",
+    srcs: ["fetch/src/**/*.java"],
+    resource_dirs: [
+        "fetch/res",
+        "design/res",
+    ],
+    sdk_version: "current",
+    product_specific: true,
+    optimize: {
+        enabled: false,
+    },
+}
