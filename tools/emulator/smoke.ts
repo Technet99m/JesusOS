@@ -232,7 +232,7 @@ function config() {
         throw Error("Missing Phone Use fixture " + file);
   }
   const ask = v["ask-screen"] || !!agent;
-  const fast = v["agent-mode"] || !!agent;
+  const fast = v["agent-mode"];
   if (fast && (!ask || !jellySelection))
     throw Error("Use --agent-mode with --ask-screen and --jelly-selection DIR");
   if (
@@ -392,7 +392,7 @@ function config() {
     localThreads,
     restartRuntime,
     localAgent,
-    fast,
+    fast: fast || !!agent,
     visual,
     debugSettings,
     wireguard: v.wireguard && realpathSync(v.wireguard),
