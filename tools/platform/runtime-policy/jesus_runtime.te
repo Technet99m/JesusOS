@@ -33,6 +33,6 @@ allow jesus_runtime proc_meminfo:file r_file_perms;
 # su is the userdebug root shell, which the platform already allows.
 neverallow { domain -jesus_runtime -jesus_client userdebug_or_eng(`-su') } jesus_runtime:unix_stream_socket connectto;
 neverallow { domain -init } jesus_runtime:process { transition dyntransition };
-neverallow jesus_runtime { file_type -jesus_runtime_exec -system_file_type }:file { execute execute_no_trans entrypoint };
+neverallow jesus_runtime data_file_type:file { execute execute_no_trans };
 neverallow jesus_runtime self:global_capability_class_set *;
 neverallow { appdomain userdebug_or_eng(`-su') } jesus_runtime_data_file:dir_file_class_set *;

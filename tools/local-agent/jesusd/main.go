@@ -59,6 +59,12 @@ func main() {
 	runtime.LockOSThread()
 	if err := run(); err != nil {
 		os.Stderr.WriteString("jesusd: " + err.Error() + "\n")
+		// init records the exit status even when stderr is unavailable.
+		for i, reason := range []stage{"wrong identity", "cannot disable core dumps", "data directory refused", "settings refused", "no port", "cannot start server", "server not ready", "socket unavailable", "server exited", "socket failed"} {
+			if err == reason {
+				os.Exit(10 + i)
+			}
+		}
 		os.Exit(1)
 	}
 }
