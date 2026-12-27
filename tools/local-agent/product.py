@@ -53,7 +53,7 @@ for name, expected in (
     add(path, name, name == "t3")
 lib = (root / "base/usr/lib/x86_64-linux-gnu").resolve()
 for name in ["ld-linux-x86-64.so.2", "libdl.so.2", "libm.so.6", "libstdc++.so.6",
-             "libgcc_s.so.1", "libpthread.so.0", "libc.so.6"]:
+             "libgcc_s.so.1", "libpthread.so.0", "librt.so.1", "libutil.so.1", "libc.so.6"]:
     src = (lib / name).resolve(strict=True)
     if src.parent != lib:
         raise ValueError(name)
