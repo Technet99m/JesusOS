@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   interfaceSession,
   probeResult,
+  probeScenario,
   profileResult,
   testUserRoutes,
 } from "./wireguard";
@@ -45,6 +46,49 @@ function response(offline = false, removed = false) {
     "INSTRUMENTATION_CODE: -1",
   ].join("\r\n");
 }
+test("ask the app to enforce the exact outage on either peer", () => {
+  expect(probeScenario(undefined, false)).toBe("normal");
+  expect(() => probeScenario(undefined, true)).toThrow();
+  for (const peer of ["a", "b"] as const) {
+    expect(probeScenario(peer, false)).toBe("silent-" + peer);
+    expect(probeScenario(peer, true)).toBe("down-" + peer);
+  }
+  // A legacy probe could report PASS with two unclassified connection failures.
+  const partial = response(true).replace(": a_timeout=6", ": a_timeout=4");
+  expect(() => probeResult(partial, uid, "a", false)).toThrow();
+
+  const unknown = response(true).replace(": a6=DOWN", ": a6=OTHER_DOWN");
+  let failed: Record<string, string> | undefined;
+  expect(() =>
+    probeResult(unknown, uid, "a", false, (values) => {
+      failed = values;
+    }),
+  ).toThrow("Unexpected probe result");
+  expect(failed?.a6).toBe("OTHER_DOWN");
+
+  // With a strict APK an HTTP mismatch stops the probe before DNS runs.
+  const stopped = partial
+    .replace(": a4=DOWN", ": a4=OTHER_DOWN")
+    .replace(": a6=DOWN", ": a6=OTHER_DOWN")
+    .replace(/^INSTRUMENTATION_RESULT: dns_[ab][46]=[^\r\n]*\r\n/gm, "")
+    .replace("dns_a_timeout=2", "dns_a_timeout=0")
+    .replace("result=PASS", "result=FAIL")
+    .replace("CODE: -1", "CODE: 0");
+  const captured: Record<string, string>[] = [];
+  expect(() =>
+    probeResult(stopped, uid, "a", false, (values) => captured.push(values)),
+  ).toThrow("Unexpected probe result");
+  expect(captured).toHaveLength(1);
+  expect(captured[0]).toMatchObject({
+    result: "FAIL",
+    a_timeout: "4",
+    a4: "OTHER_DOWN",
+    a6: "OTHER_DOWN",
+    dns_a_timeout: "0",
+  });
+  expect(captured[0]).not.toHaveProperty("dns_a4");
+});
+
 test("distinguish silent packet loss from an unreachable reservation", () => {
   for (const args of [
     [false, false],

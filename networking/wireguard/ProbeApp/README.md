@@ -2,12 +2,12 @@
 
 This test-only APK instruments its own package on a disposable emulator. It requires a regular application UID and requests only `android.permission.INTERNET`. It sends four concurrent HTTP GETs to the local test peers. The addresses, port 8080, path `/health` and expected ASCII bodies are fixed. Each body ends in one LF.
 
-| Result key | Address     | Body       | Normal | A down | B down | B silent |
-| ---------- | ----------- | ---------- | ------ | ------ | ------ | -------- |
-| `a4`       | `10.73.1.1` | `peer-a\n` | `OK`   | `DOWN` | `OK`   | `OK`     |
-| `a6`       | `fd73:1::1` | `peer-a\n` | `OK`   | `DOWN` | `OK`   | `OK`     |
-| `b4`       | `10.73.2.1` | `peer-b\n` | `OK`   | `OK`   | `DOWN` | `DOWN`   |
-| `b6`       | `fd73:2::1` | `peer-b\n` | `OK`   | `OK`   | `DOWN` | `DOWN`   |
+| Result key | Address     | Body       | Normal | A outage | B outage |
+| ---------- | ----------- | ---------- | ------ | -------- | -------- |
+| `a4`       | `10.73.1.1` | `peer-a\n` | `OK`   | `DOWN`   | `OK`     |
+| `a6`       | `fd73:1::1` | `peer-a\n` | `OK`   | `DOWN`   | `OK`     |
+| `b4`       | `10.73.2.1` | `peer-b\n` | `OK`   | `OK`     | `DOWN`   |
+| `b6`       | `fd73:2::1` | `peer-b\n` | `OK`   | `OK`     | `DOWN`   |
 
 ## Build and inspect offline
 
@@ -18,33 +18,34 @@ apps/Assistant/build.sh "$out" networking/wireguard/ProbeApp
 networking/wireguard/ProbeApp/check.sh "$out/ProbeApp.apk"
 ```
 
-`check.sh` verifies the signature and alignment, `testOnly=true`, the single Internet permission and `.Probe` targeting `org.jesusos.wgprobe`. It then runs `tests/CheckTest.java` and `tests/DnsTest.java` on the host JVM with scripted replies and no sockets. The tests cover a B failure in each round of an A outage, and every unexpected reply from each address in each round of both B outage scenarios. They require all four requests of a round to be in flight together. The APK allows cleartext HTTP for the local fixture. The client bypasses proxies, disables caching and redirects, and never logs response data or exceptions.
+`check.sh` verifies the signature and alignment, `testOnly=true`, the single Internet permission and `.Probe` targeting `org.jesusos.wgprobe`. It then runs `tests/CheckTest.java` and `tests/DnsTest.java` on the host JVM with scripted replies and no sockets. The tests cover each unexpected reply from either address family in each round of all four outage scenarios. They require all four requests of a round to be in flight together. The APK allows cleartext HTTP for the local fixture. The client bypasses proxies, disables caching and redirects, and never logs response data or exceptions.
 
 ## Emulator contract
 
-Use only on an isolated disposable emulator with the test routes in place. Install the test APK with the test-only install flag. Run the first Android shell command with both peers up, and again after each recovery. Run the second while A is down. Run the third while B has only its unreachable fallback route. Run the fourth while B silently drops packets with its route still installed. The scenario selects an expectation and never changes the network.
+Use only on an isolated disposable emulator with the test routes in place. Install the test APK with the test-only install flag. Run the first Android shell command with both peers up, and again after each recovery. Use `silent-a` or `silent-b` while that peer drops packets with its route installed. Use `down-a` or `down-b` when the corresponding interface is removed and only the unreachable fallback applies. The probe scenario selects an expectation and never changes the network. The peer process has its own `down-a` command that stops a listener. It does not remove an interface.
 
 ```sh
 am instrument -w -r org.jesusos.wgprobe/.Probe
+am instrument -w -r -e scenario silent-a org.jesusos.wgprobe/.Probe
 am instrument -w -r -e scenario down-a org.jesusos.wgprobe/.Probe
 am instrument -w -r -e scenario down-b org.jesusos.wgprobe/.Probe
 am instrument -w -r -e scenario silent-b org.jesusos.wgprobe/.Probe
 ```
 
-The default scenario is `normal`. It requires four successes in one round. Up to three rounds allow time for WireGuard handshakes. In `down-a`, both A connections must fail and both B requests must succeed in each of three rounds. In `down-b`, both A requests must succeed and both B connections must fail with "no route to host" in each of three rounds. A timeout or any other B failure fails `down-b`. In `silent-b`, both A requests must succeed and both B connections must time out in each of three rounds. The first round that breaks an outage rule ends the run with `result=FAIL`. Each round has a 7.5-second deadline, with 4.5 seconds to connect and 2 seconds per read. Rounds are 500 ms apart. Allow 35 seconds per invocation on the host.
+The default scenario is `normal`. It requires four successes in one round. Up to three rounds allow time for WireGuard handshakes. In each of the three outage rounds, both requests to the active peer must succeed. Both connections to the affected peer must time out in a silent outage and fail with "no route to host" after removal. Any other connection failure fails the outage check. The first round that breaks an outage rule ends the run with `result=FAIL`. Each round has a 7.5-second deadline, with 4.5 seconds to connect and 2 seconds per read. Rounds are 500 ms apart. Allow 35 seconds per invocation on the host.
 
-Require `INSTRUMENTATION_CODE: -1` and these six keys in `INSTRUMENTATION_RESULT: key=value` lines, in any order: `a4`, `a6`, `b4`, `b6`, `uid` and `result`. Check `result=PASS`, the decimal `uid` against the installed app UID, and the four statuses from the last round run against the table. `OK` requires HTTP 200 and the exact body. `DOWN` means a connection timeout, connection failure or unreachable route before HTTP. A redirect, bad body, read timeout or incomplete round yields `ERROR` and fails the run. Unknown scenarios and non-application UIDs fail before requests. Treat `result=FAIL` (code 0), timeout or missing output as failure even if the shell exits successfully.
+Require `INSTRUMENTATION_CODE: -1` and these six keys in `INSTRUMENTATION_RESULT: key=value` lines, in any order: `a4`, `a6`, `b4`, `b6`, `uid` and `result`. Check `result=PASS`, the decimal `uid` against the installed app UID, and the four statuses from the last round run against the table. `OK` requires HTTP 200 and the exact body. `DOWN` means a connection timeout or unreachable route before HTTP. An unclassified connection failure reports `OTHER_DOWN` on the affected address and fails any outage scenario. A redirect, bad body, read timeout or incomplete round yields `ERROR` and fails the run. Unknown scenarios and non-application UIDs fail before requests. Treat `result=FAIL` (code 0), timeout or missing output as failure even if the shell exits successfully.
 
 Four more keys show how connections to each peer failed, counted over both address families and every round run, including retries. Every scenario reports all four. The host requires the expected counts even when the APK reports a pass.
 
-| Key          | Counts                                     | Passing `down-a`                                                              | Passing `down-b` | Passing `silent-b` |
-| ------------ | ------------------------------------------ | ----------------------------------------------------------------------------- | ---------------- | ------------------ |
-| `a_timeout`  | Connection timeouts to A                   | `6` while the peer drops packets                                              | `0`              | `0`                |
-| `a_no_route` | Immediate "no route to host" failures to A | `6` after A's interface is removed and the unreachable fallback route applies | `0`              | `0`                |
-| `b_timeout`  | Connection timeouts to B                   | `0`                                                                           | `0`              | `6`                |
-| `b_no_route` | Immediate "no route to host" failures to B | `0`                                                                           | `6`              | `0`                |
+| Key          | Counts                           | `silent-a` | `down-a` | `silent-b` | `down-b` |
+| ------------ | -------------------------------- | ---------- | -------- | ---------- | -------- |
+| `a_timeout`  | Connection timeouts to A         | 6          | 0        | 0          | 0        |
+| `a_no_route` | Immediate route rejections for A | 0          | 6        | 0          | 0        |
+| `b_timeout`  | Connection timeouts to B         | 0          | 0        | 6          | 0        |
+| `b_no_route` | Immediate route rejections for B | 0          | 0        | 0          | 6        |
 
-Android raises `NoRouteToHostException` only when the connect call itself fails with `EHOSTUNREACH` or `EADDRNOTAVAIL`, so the distinction needs no timing threshold. Other connection failures, such as a refusal or `ENETUNREACH`, still report `DOWN` but add to neither count. In `normal`, `a_timeout` and `b_timeout` may each be above zero while handshakes complete.
+Android raises `NoRouteToHostException` only when the connect call itself fails with `EHOSTUNREACH` or `EADDRNOTAVAIL`, so the distinction needs no timing threshold. Other connection failures, such as a refusal or `ENETUNREACH`, report `OTHER_DOWN` and add to neither count. In `normal`, an early HTTP round may include `OTHER_DOWN` while handshakes complete. Only the final round reports individual statuses. The timeout counters can include earlier rounds.
 
 ## DNS evidence
 
@@ -60,6 +61,6 @@ Require all four DNS counters for every passing invocation. Each counts one quer
 | B silently drops packets            | 0               | 0                | 2               | 0                |
 | B has an unreachable fallback route | 0               | 0                | 0               | 2                |
 
-A timeout requires a successful send followed by a receive timeout. An immediate rejection requires `NoRouteToHostException`, `EHOSTUNREACH` or `ENETUNREACH` before the send completes. In `down-a`, mixed outcomes across A’s address families or either B query failing fail the probe. Both B outage scenarios require both A queries to succeed. Both B queries must time out in `silent-b` and receive immediate rejections in `down-b`. An unexpected reply or a refusal fails every scenario.
+A timeout requires a successful send followed by a receive timeout. An immediate rejection requires `NoRouteToHostException`, `EHOSTUNREACH` or `ENETUNREACH` before the send completes. Both address families must match the HTTP scenario. The active peer must answer both queries. DNS reports any mismatch as `ERROR`. Only HTTP uses `OTHER_DOWN`. An unexpected reply or a refusal fails every scenario.
 
 This verifies application reachability. Use the fixture's peer counters and tunnel state to confirm which paths carried the requests.

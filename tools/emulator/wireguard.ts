@@ -215,11 +215,7 @@ export async function testWireGuard(
         [
           "shell",
           "am instrument -w -r -e scenario " +
-            (offline === "b" && !removed
-              ? "silent-b"
-              : offline
-                ? "down-" + offline
-                : "normal") +
+            probeScenario(offline, !!removed) +
             " org.jesusos.wgprobe/.Probe",
         ],
         35000,
@@ -436,6 +432,17 @@ export function profileResult(output: string, record: RecordStep) {
   });
 }
 
+export function probeScenario(
+  offline: "a" | "b" | undefined,
+  removed: boolean,
+) {
+  if (!offline) {
+    if (removed) throw Error("Missing removed peer");
+    return "normal";
+  }
+  return (removed ? "down-" : "silent-") + offline;
+}
+
 // Only publish the fixed schema. Neither failed instrumentation nor a malformed
 // result can add arbitrary text to the evidence or hide an earlier failure.
 export function probeResult(
@@ -450,7 +457,10 @@ export function probeResult(
   for (const [_, key, value] of output.matchAll(
     /^INSTRUMENTATION_RESULT: (a4|a6|b4|b6|dns_a4|dns_a6|dns_b4|dns_b6|dns_a_timeout|dns_a_no_route|dns_b_timeout|dns_b_no_route|uid|result|a_timeout|a_no_route|b_timeout|b_no_route)=([^\r\n]*)\r?$/gm,
   )) {
-    if (key in values || !/^(OK|DOWN|ERROR|PASS|FAIL|\d{1,10})$/.test(value))
+    if (
+      key in values ||
+      !/^(OK|DOWN|OTHER_DOWN|ERROR|PASS|FAIL|\d{1,10})$/.test(value)
+    )
       throw Error("Invalid or duplicate probe result");
     values[key] = value;
   }
@@ -650,8 +660,8 @@ export async function testUserRoutes(
           "shell",
           "am instrument --user " +
             user +
-            " -w -r -e scenario down-" +
-            denied +
+            " -w -r -e scenario " +
+            probeScenario(denied, true) +
             " org.jesusos.wgprobe/.Probe",
         ],
         35000,

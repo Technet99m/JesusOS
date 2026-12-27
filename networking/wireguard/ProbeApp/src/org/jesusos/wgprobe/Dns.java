@@ -39,16 +39,9 @@ final class Dns {
             if (peerA && reply == Reply.NO_ROUTE) noRoutesA++;
             if (!peerA && reply == Reply.TIMEOUT) timeoutsB++;
             if (!peerA && reply == Reply.NO_ROUTE) noRoutesB++;
-            boolean expected;
-            if (peerA && scenario == Scenario.DOWN_A) {
-                expected = reply == Reply.TIMEOUT || reply == Reply.NO_ROUTE;
-            } else {
-                expected = reply == (peerA ? Reply.OK : scenario.expectedB);
-            }
-            replies.put(target, expected ? reply : Reply.ERROR);
+            replies.put(target, reply == scenario.expected(target) ? reply : Reply.ERROR);
         }
-        // Both A families must agree on silent loss or immediate rejection.
-        return !replies.containsValue(Reply.ERROR) && (timeoutsA == 0 || noRoutesA == 0);
+        return !replies.containsValue(Reply.ERROR);
     }
 
     static Reply check(InetAddress address, Predicate<Throwable> unreachable) {

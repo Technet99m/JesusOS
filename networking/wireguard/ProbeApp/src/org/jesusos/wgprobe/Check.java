@@ -19,17 +19,25 @@ final class Check {
     static final int ROUNDS = 3;
 
     enum Scenario {
-        NORMAL("normal", Reply.OK),
-        DOWN_A("down-a", Reply.OK),
-        DOWN_B("down-b", Reply.NO_ROUTE),
-        SILENT_B("silent-b", Reply.TIMEOUT);
+        NORMAL("normal", Reply.OK, Reply.OK),
+        DOWN_A("down-a", Reply.NO_ROUTE, Reply.OK),
+        SILENT_A("silent-a", Reply.TIMEOUT, Reply.OK),
+        DOWN_B("down-b", Reply.OK, Reply.NO_ROUTE),
+        SILENT_B("silent-b", Reply.OK, Reply.TIMEOUT);
 
         private final String argument;
-        final Reply expectedB;
+        private final Reply expectedA;
+        private final Reply expectedB;
 
-        Scenario(String argument, Reply expectedB) {
+        Scenario(String argument, Reply expectedA, Reply expectedB) {
             this.argument = argument;
+            this.expectedA = expectedA;
             this.expectedB = expectedB;
+        }
+
+        /** The only reply, over HTTP and DNS, that this scenario accepts from the target. */
+        Reply expected(Target target) {
+            return target.peerA() ? expectedA : expectedB;
         }
 
         /** Returns null for a missing or unknown argument. */
@@ -68,10 +76,10 @@ final class Check {
         OK("OK"),
         TIMEOUT("DOWN"),
         NO_ROUTE("DOWN"),
-        OTHER_DOWN("DOWN"),
+        OTHER_DOWN("OTHER_DOWN"),
         ERROR("ERROR");
 
-        /** Reported status. All connection failures share DOWN. */
+        /** An unclassified connection failure cannot satisfy either outage scenario. */
         final String status;
 
         Reply(String status) {
@@ -93,6 +101,13 @@ final class Check {
         Reply get(Target target) throws IOException;
     }
 
+    /** Waits between two rounds. */
+    interface Delay {
+        void pause() throws InterruptedException;
+    }
+
+    private final Delay delay;
+
     /** Replies from the last round that ran. */
     final EnumMap<Target, Reply> replies = new EnumMap<>(Target.class);
 
@@ -103,6 +118,15 @@ final class Check {
     int timeoutsB;
     int noRoutesB;
 
+    Check() {
+        this(() -> Thread.sleep(500));
+    }
+
+    /** Tests replace the delay. */
+    Check(Delay delay) {
+        this.delay = delay;
+    }
+
     boolean run(Client client, Scenario scenario) throws InterruptedException {
         List<Callable<Reply>> requests = new ArrayList<>();
         for (Target target : Target.values()) {
@@ -112,27 +136,18 @@ final class Check {
         try {
             for (int round = 1; round <= ROUNDS; round++) {
                 if (round > 1) {
-                    Thread.sleep(500);
+                    delay.pause();
                 }
                 request(pool, requests);
                 if (replies.containsValue(Reply.ERROR)) {
                     return false;
                 }
-                boolean upA = up(Target.A4) && up(Target.A6);
-                boolean matchesB =
-                        replies.get(Target.B4) == scenario.expectedB
-                                && replies.get(Target.B6) == scenario.expectedB;
-                if (scenario == Scenario.DOWN_A) {
-                    // A must stay down and B must keep working in every round.
-                    if (up(Target.A4) || up(Target.A6) || !matchesB) {
-                        return false;
-                    }
-                } else if (scenario == Scenario.NORMAL) {
-                    if (upA && matchesB) {
-                        return true;
-                    }
-                } else if (!upA || !matchesB) {
-                    // A must stay up and both B families must fail as specified in every round.
+                // Normal passes on its first matching round, since handshakes may still complete.
+                // An outage must match exactly, for both peers and families, in every round.
+                boolean matched = matches(scenario);
+                if (scenario == Scenario.NORMAL) {
+                    if (matched) return true;
+                } else if (!matched) {
                     return false;
                 }
             }
@@ -168,7 +183,12 @@ final class Check {
         }
     }
 
-    private boolean up(Target target) {
-        return replies.get(target) == Reply.OK;
+    private boolean matches(Scenario scenario) {
+        for (Target target : Target.values()) {
+            if (replies.get(target) != scenario.expected(target)) {
+                return false;
+            }
+        }
+        return true;
     }
 }
