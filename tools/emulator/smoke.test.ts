@@ -49,12 +49,14 @@ async function invoke(mode: string, ...options: string[]) {
   const invalid = [
     "invalid-debug",
     "invalid-interrupt",
+    "invalid-jelly-selection",
     "invalid-profile-users",
     "invalid-wg-users",
   ].includes(mode);
   if (invalid) {
     for (const file of [
       "DebugSettingsTests.apk",
+      "JellySelectionTests.apk",
       "PanelTests.apk",
       "peers",
       "probe",
@@ -150,6 +152,13 @@ test("two separate Lineage wipes, reboot each, retain bounded evidence", async (
       "shell am start -W -a android.settings.SETTINGS",
     );
     expect(commands).toContain("android.intent.category.BROWSABLE");
+    const networkPath = commands.match(/GET \/([0-9a-f-]{36}) HTTP/)?.[1];
+    const pagePath = commands.match(
+      /BROWSABLE -d http:\/\/10\.0\.2\.2:\d+\/([0-9a-f-]{36})/,
+    )?.[1];
+    expect(networkPath).toBeDefined();
+    expect(pagePath).toBeDefined();
+    expect(networkPath).not.toBe(pagePath);
     expect(commands).toContain("reboot\n");
     expect(commands.includes("snapshot save clean")).toBe(cold === "cold-2");
     expect(commands.includes("snapshot load clean")).toBe(cold === "cold-2");
@@ -311,7 +320,12 @@ test("--wg-users requires both explicit fixture directories", async () => {
     await invoke("invalid-wg-users", ...boot, ...args);
 });
 
-for (const flag of ["interrupt", "profile-users", "wg-users"])
+for (const flag of [
+  "interrupt",
+  "profile-users",
+  "jelly-selection",
+  "wg-users",
+])
   test("require dedicated Lineage guest for --" + flag, async () => {
     const probe =
       flag === "wg-users"
@@ -343,6 +357,9 @@ for (const flag of ["interrupt", "profile-users", "wg-users"])
       ...(flag === "interrupt" ? [[...suite, "--profile-users", "DIR"]] : []),
       [...suite, "--linked", "DIR"],
       [...suite, "--selection-menu", "DIR"],
+      ...(flag === "jelly-selection"
+        ? []
+        : [[...suite, "--jelly-selection", "DIR"]]),
       ...(flag === "wg-users"
         ? [
             [...suite, "--interrupt", "DIR"],

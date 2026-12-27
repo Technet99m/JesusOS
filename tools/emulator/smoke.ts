@@ -44,6 +44,7 @@ function config() {
       power: { type: "boolean", default: false },
       linked: { type: "string" },
       "selection-menu": { type: "string" },
+      "jelly-selection": { type: "string" },
       "wg-manager": { type: "string" },
       wireguard: { type: "string" },
       "wg-users": { type: "boolean", default: false },
@@ -92,18 +93,19 @@ function config() {
       v["selection-menu"],
       v["wg-manager"],
     ].every((option) => option === undefined);
+  const isolated = ["interrupt", "profile-users", "jelly-selection"] as const;
+  const selected = isolated.filter((flag) => v[flag] !== undefined);
   if (
     v["wg-users"] &&
     (!dedicatedBoot ||
       !v.wireguard ||
       !v["debug-settings"] ||
-      v.interrupt !== undefined ||
-      v["profile-users"] !== undefined)
+      selected.length !== 0)
   )
     throw Error(
       "Use --wg-users with --wireguard DIR and --debug-settings DIR alone on a single checksummed, provisioned Lineage boot",
     );
-  function isolatedSuite(flag: "interrupt" | "profile-users", apk: string) {
+  function isolatedSuite(flag: (typeof isolated)[number], apk: string) {
     if (v[flag] === undefined) return;
     const dir = v[flag] && realpathSync(v[flag]);
     if (
@@ -111,7 +113,7 @@ function config() {
       !dedicatedBoot ||
       v.wireguard !== undefined ||
       v["debug-settings"] !== undefined ||
-      v[flag === "interrupt" ? "profile-users" : "interrupt"] !== undefined ||
+      selected.length !== 1 ||
       !existsSync(join(dir, apk))
     )
       throw Error(
@@ -125,6 +127,10 @@ function config() {
   }
   const interrupt = isolatedSuite("interrupt", "PanelTests.apk");
   const profileUsers = isolatedSuite("profile-users", "ProfileTests.apk");
+  const jellySelection = isolatedSuite(
+    "jelly-selection",
+    "JellySelectionTests.apk",
+  );
   if (v.checksums && image.kind !== "lineage")
     throw Error("--checksums requires a Lineage image");
   const fixtures = v.fixtures && realpathSync(v.fixtures);
@@ -233,6 +239,7 @@ function config() {
     linked,
     assistRole: v["assist-role"],
     selectionMenu,
+    jellySelection,
     debugSettings,
     wireguard: v.wireguard && realpathSync(v.wireguard),
     wgUsers: v["wg-users"],
@@ -330,6 +337,12 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         tail(child.stderr),
       ]);
       if (code !== 0 || out.truncated) {
+        if (
+          c.jellySelection &&
+          args[0] === "shell" &&
+          args[1]?.startsWith("am instrument ")
+        )
+          throw new AdbFailure("Jelly instrumentation command failed");
         const name =
           args[0] === "shell" && args[1] === "-T"
             ? "probe-error.log"
@@ -541,14 +554,39 @@ async function run(c: Config, cold: number, ids: Set<string>) {
   }
   async function network() {
     const nonce = crypto.randomUUID();
-    let seen = false;
+    const jelly = c.jellySelection
+      ? await import("./jelly-selection")
+      : undefined;
+    const marker = "ThreadCheck" + crypto.randomUUID().slice(-12);
+    const page = jelly?.jellyPage(marker);
+    const browserPath = "/" + crypto.randomUUID();
+    let networkSeen = false;
+    let browserSeen = false;
     const web = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
       fetch(request) {
-        if (new URL(request.url, "http://127.0.0.1").pathname !== "/" + nonce)
+        const url = new URL(request.url);
+        if (
+          request.method !== "GET" ||
+          url.search ||
+          (url.pathname !== "/" + nonce && url.pathname !== browserPath)
+        )
           return new Response(null, { status: 404 });
-        seen = true;
+        if (url.pathname === browserPath) {
+          browserSeen = true;
+          if (page)
+            return new Response(page, {
+              headers: {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "no-store",
+                "Referrer-Policy": "no-referrer",
+                "Content-Security-Policy":
+                  "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+                Connection: "close",
+              },
+            });
+        } else networkSeen = true;
         return new Response("JesusOS emulator network OK", {
           headers: { "Content-Type": "text/plain", Connection: "close" },
         });
@@ -561,7 +599,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       while (performance.now() - start < 45000) {
         try {
           const response = await shell(request, 7000);
-          if (seen && response.includes("JesusOS emulator network OK")) {
+          if (networkSeen && response.includes("JesusOS emulator network OK")) {
             reachable = true;
             break;
           }
@@ -582,19 +620,27 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         host: "10.0.2.2",
         durationMs: Math.round(performance.now() - start),
       });
-      seen = false;
       const opened = await launch(
         "browser",
-        `-a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d http://10.0.2.2:${web.port}/${nonce}`,
+        `-a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d http://10.0.2.2:${web.port}${browserPath}`,
       );
       if (opened) {
-        for (let i = 0; i < 15 && !seen; i++) {
+        for (let i = 0; i < 15 && !browserSeen; i++) {
           owns();
           await Bun.sleep(1000);
         }
-        record("browser fixture", { requested: seen });
-        if (!seen && c.image.kind === "lineage")
+        record("browser fixture", { requested: browserSeen });
+        if (!browserSeen && c.image.kind === "lineage")
           throw Error("Browser did not request the local fixture");
+        if (jelly && c.jellySelection) {
+          await jelly.testJellySelection(
+            c.jellySelection,
+            marker,
+            command,
+            record,
+          );
+          await screenshot("jelly-returned");
+        }
       }
     } finally {
       web.stop(true);

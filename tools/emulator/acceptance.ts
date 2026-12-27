@@ -100,6 +100,7 @@ const extras = [
   "phoneUse",
   "manager",
   "selectionMenu",
+  "jellySelection",
   "interrupt",
   "profileUsers",
   "wireguard",
