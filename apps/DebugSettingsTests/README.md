@@ -31,13 +31,17 @@ Developer options state and passes `-e developer enabled` or
 | `disable`    | Developer options and Rooted debugging on     | `rooted_debugging=requested` |
 | `verify_off` | Developer options on and Rooted debugging off | `rooted_debugging=off`       |
 
+Each row search tolerates one rejected scroll or show-on-screen request.
+The driver waits for the UI to settle, then checks the same Settings window
+and screen again within the original search limits. It never retries a tap.
+
 Only `enable` can start with Developer options disabled. In that case it taps
 **Build number** seven times in **About emulated device** and waits for the
 Settings confirmation. The test checks the exact **Rooted debugging** title,
 summary and switch state, then reopens Developer options after enabling the switch.
 If the application window disappears from the accessibility list after this tap,
 the driver waits up to 1.5 seconds for the original focused Settings window.
-A different window or an active overlay fails the check. It never retries the tap.
+A different window or an active overlay fails the check.
 A disable result only acknowledges the tap.
 It leaves the Developer options master switch on to preserve the debug bridge.
 

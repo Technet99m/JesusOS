@@ -16,6 +16,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.concurrent.TimeoutException;
 
@@ -73,7 +74,7 @@ public final class DebugSettingsTests extends Instrumentation {
             if (disable) require(receipt.getBoolean("off", false));
             if (enable || disable) {
                 stage = "toggle";
-                perform(row, AccessibilityNodeInfo.ACTION_CLICK);
+                click(row);
             }
             // Disabling restarts adbd, which owns the UI automation connection.
             // Only a separate, read-only invocation can confirm the final state.
@@ -215,14 +216,14 @@ public final class DebugSettingsTests extends Instrumentation {
         AccessibilityNodeInfo row = findRow(BUILD);
         stage = "tap_build";
         for (int i = 0; i < 6; i++) {
-            perform(row, AccessibilityNodeInfo.ACTION_CLICK);
+            click(row);
             SystemClock.sleep(150);
             row = findRow(BUILD);
         }
         // A lock prompt, policy denial or missed tap must never lead to opening the developer page.
         AccessibilityNodeInfo last = row;
         ui.executeAndWaitForEvent(
-                () -> perform(last, AccessibilityNodeInfo.ACTION_CLICK),
+                () -> click(last),
                 event ->
                         event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
                                 && SETTINGS.contentEquals(event.getPackageName())
@@ -236,6 +237,7 @@ public final class DebugSettingsTests extends Instrumentation {
 
     private AccessibilityNodeInfo findRow(String title) throws TimeoutException {
         boolean about = BUILD.equals(title);
+        boolean rejectedScroll = false;
         for (int page = 0; page < 12; page++) {
             guardWindow();
             AccessibilityNodeInfo root = ui.getRootInActiveWindow();
@@ -264,6 +266,7 @@ public final class DebugSettingsTests extends Instrumentation {
             AccessibilityNodeInfo list = unique(root, ID + "recycler_view", null);
             require(list != null);
             AccessibilityNodeInfo row = unique(list, "android:id/title", title);
+            boolean accepted;
             if (row != null) {
                 while (!row.isClickable()) {
                     row = row.getParent();
@@ -276,12 +279,16 @@ public final class DebugSettingsTests extends Instrumentation {
                     require(row.isVisibleToUser() && row.isEnabled());
                     return row;
                 }
-                perform(
-                        row,
-                        AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+                accepted = perform(row, AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
             } else {
                 require(list.isScrollable());
-                perform(list, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+                accepted = perform(list, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            }
+            // Allow one rejected scroll per search. After settling, revalidate the window
+            // and screen and read fresh nodes within the existing page and time limits.
+            if (!accepted) {
+                require(!rejectedScroll);
+                rejectedScroll = true;
             }
             settle();
         }
@@ -309,11 +316,15 @@ public final class DebugSettingsTests extends Instrumentation {
         return toggle.isChecked();
     }
 
-    private void perform(AccessibilityNodeInfo node, int operation) {
+    private void click(AccessibilityNodeInfo node) {
+        require(perform(node, AccessibilityNodeInfo.ACTION_CLICK));
+    }
+
+    private boolean perform(AccessibilityNodeInfo node, int operation) {
         guardWindow();
         require(node.getWindowId() == window && SETTINGS.contentEquals(node.getPackageName()));
         require(node.isVisibleToUser() && node.isEnabled() && !node.isPassword());
-        require(node.performAction(operation));
+        return node.performAction(operation);
     }
 
     private static void require(boolean pass) {
