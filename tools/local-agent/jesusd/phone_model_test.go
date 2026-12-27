@@ -201,6 +201,17 @@ func (p *fakePhone) drive(ctx context.Context, script func(string) string) error
 	})
 }
 
+func TestPhoneRevokedAfterObservation(t *testing.T) {
+	p := &fakePhone{t: t}
+	r := phoneTurns{call: p.call}
+	err := r.drive(context.Background(), func(context.Context, string) (string, error) {
+		return "", errVisionSignedOut
+	})
+	if err != errVisionSignedOut || !slices.Equal(p.calls, []string{"phone_observe", "stop"}) {
+		t.Fatalf("%v, calls %v", err, p.calls)
+	}
+}
+
 func TestPhoneDrive(t *testing.T) {
 	stop := `{"action":"stop","app":null,"node":null,"evidence":null}`
 	set := func(k string, v any) func(map[string]any) { return func(o map[string]any) { o[k] = v } }

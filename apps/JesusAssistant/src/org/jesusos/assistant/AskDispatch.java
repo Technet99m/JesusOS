@@ -155,22 +155,12 @@ final class AskDispatch {
                 Thread.sleep(500);
                 if (!active()) break;
                 String state = call("status", id, null);
-                if ("running".equals(state)) {
-                    if (lab) continue;
-                    if ("signed_out".equals(runtime))
-                        return "Open T3 Code and sign in before asking again.";
-                    if ("busy".equals(runtime))
-                        return "The agent is busy. Try again when the current request finishes.";
-                    if (!"finished".equals(runtime))
-                        return "Couldn’t verify the result. The task won’t be repeated.";
-                    continue;
-                }
                 done =
                         "success".equals(state)
                                 || "failed".equals(state)
                                 || "cancelled".equals(state);
-                if ("success".equals(state)) return "Dark theme is on.";
-                return "cancelled".equals(state) ? "Stopped." : "Could not verify dark theme.";
+                String message = PhoneResult.message(state, runtime, lab);
+                if (message != null) return message;
             }
             return null;
         } finally {

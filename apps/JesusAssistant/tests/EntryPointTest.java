@@ -6,6 +6,12 @@ public final class EntryPointTest {
     }
 
     public static void main(String[] args) {
+        check(PhoneResult.message("failed", "signed_out", false).contains("sign in"));
+        check(PhoneResult.message("success", "signed_out", false).equals("Dark theme is on."));
+        check(PhoneResult.message("cancelled", "signed_out", false).equals("Stopped."));
+        check(PhoneResult.message("running", "finished", false) == null);
+        check(PhoneResult.message("failed", "finished", false).contains("not verify"));
+
         LockAskRequest request = new LockAskRequest(0);
         check(!request.submit(0));
         request.edit(" Enable dark mode ", 1);

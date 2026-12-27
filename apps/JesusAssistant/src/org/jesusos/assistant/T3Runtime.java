@@ -47,7 +47,8 @@ final class T3Runtime {
                 if (socket.getPeerCredentials().getUid() != OWNER) throw new SecurityException();
                 // A queued create may still commit. Wait through the bridge deadline and never
                 // replay it.
-                socket.setSoTimeout(op.equals("new") ? 210000 : 30000);
+                socket.setSoTimeout(
+                        op.equals("new") ? 210000 : op.equals("preflight") ? 40000 : 30000);
                 socket.getOutputStream().write(line);
                 JSONObject reply = read(socket.getInputStream());
                 if (reply.has("error")) throw new IOException();
