@@ -1,12 +1,20 @@
 # JesusOS Assistant
 
-This Android app opens a compact local thread panel through the launcher or Android’s assistant role. It requests no permissions. Launcher and assist intents never supply a prompt, screen content or tool approval. Text enters from another app only through the [share and selection preview](#share-text).
+This Android app opens a compact local thread panel through the launcher or Android’s assistant role. It declares no uses-permission entries. Launcher and assist intents never supply a prompt, screen content or tool approval. Text enters from another app only through the [share and selection preview](#share-text).
 
 - **This phone** keeps up to 32 independent local threads in the current Android user's private app data. Each holds an editable instruction, an optional read-only quote and up to 64 clock results. Backup is disabled. Deleting a thread removes it from the saved state.
-- **Save offline** keeps the draft when there is no model. Retry rechecks the local request. Text other than the exact command `/time` remains offline.
+- **Save offline** keeps the draft when there is no model. Retry rechecks the local request. Only the exact command `/time` can run locally. Sending to the lab requires a separate review.
 - **Review** asks to read and save the device time for the selected thread. **Run once** requires a fresh approval within 30 seconds. Stop, editing the request, switching threads, losing window focus, leaving the activity or restoring interrupted work cancels the approval.
 
-This implements the [local fallback](../../PLAN.md#this-phone). It includes no model, remote transport, linked accounts, speech recognition or general tool execution. The [test assistant](../Assistant/README.md) is a separate package with simulated providers.
+This implements the [local fallback](../../PLAN.md#this-phone). The phone has no model credentials, linked account, speech recognition or general tool execution. An optional emulator relay can reach a real T3 project through the authenticated host. The [test assistant](../Assistant/README.md) is a separate package with simulated providers.
+
+## Linked emulator lab
+
+On the unlocked userdebug phone, the [live T3 runner](../../tools/emulator/live-t3.md) handles one conversation. The assistant accepts only the lab’s two fixed text requests or its color test image. Each has a separate review, a 30-second deadline and a single confirmation. Leaving the review or covering it cancels approval. A lost receipt may mean the request ran. Check the lab before any further action.
+
+**Image lab** opens the Android system photo picker through **Pick photo**. A regular photo can be previewed and removed locally. For gesture screenshots, enable the option and select the assistant again. Open **Review Android screen access** and choose whether to grant the system request. If you decline, you can still pick a photo or continue with text. Android supplies the foreground screenshot and app identity on an assistant gesture. The app keeps only an eligible crop from a single Browser activity, discards unrelated or unavailable screenshots and falls back to the text panel when capture is unavailable. Speech recognition is disabled.
+
+The review enlarges the exact 150 × 60 pixel crop without color interpolation. The only accepted content is one white-bordered test panel with five solid bars in random order. JPEG compression or resampling may prevent a match. Clear **Include source** to omit the app or picker label. The host then identifies the source as unknown. **Remove image** drops the image and source. **Continue with text only** opens the regular panel. Image approvals and results live in the app process, with no restart recovery.
 
 ## Share text
 
@@ -37,7 +45,9 @@ Run the state and share tests on the host from this directory, with a private ou
 classes=$(mktemp -d)
 javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
+    src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java tests/*.java
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
 java -cp "$classes" org.jesusos.assistant.SharedDraftTest
+java -cp "$classes" org.jesusos.assistant.LabPixelsTest
 ```
