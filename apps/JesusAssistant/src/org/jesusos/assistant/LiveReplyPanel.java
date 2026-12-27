@@ -57,13 +57,17 @@ public final class LiveReplyPanel extends LinearLayout {
     @Override
     protected void onMeasure(int width, int height) {
         int max = limit;
-        if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED)
-            max = Math.min(max, MeasureSpec.getSize(height));
         ScrollView scroll = findViewById(R.id.live_scroll);
         LayoutParams params = (LayoutParams) scroll.getLayoutParams();
         params.weight = 0;
         params.height = LayoutParams.WRAP_CONTENT;
         super.onMeasure(width, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        // In very large text the rest alone can be taller. It must not be cut off.
+        int rest = getMeasuredHeight();
+        if (scroll.getVisibility() != GONE) rest -= scroll.getMeasuredHeight();
+        max = Math.max(max, rest);
+        if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED)
+            max = Math.min(max, MeasureSpec.getSize(height));
         if (getMeasuredHeight() <= max && !fill) return;
         // Everything else keeps its height, and the text gets what is left.
         params.weight = 1;

@@ -417,6 +417,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         listen(false);
         if (!sameMachine()) {
             note = R.string.live_machine_changed;
+            // A short screen only has room to say so without the keyboard.
+            if (cramped()) panel.getWindowInsetsController().hide(WindowInsets.Type.ime());
             render();
             return;
         }
@@ -1151,6 +1153,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     private void rebuild() {
         if (panel == null) return;
+        // Someone who is typing goes on typing after the rotation.
+        if (typing && mode == Mode.COMPOSE) opening = true;
         remove();
         render();
     }
@@ -1194,7 +1198,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         params.windowAnimations = android.R.style.Animation_InputMethod;
         params.softInputMode =
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-                        | (mode == Mode.COMPOSE
+                        | (mode == Mode.COMPOSE && !shallow()
                                 ? WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
                                 : 0);
         wire();
@@ -1258,6 +1262,20 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         panel.limit(Math.round(screen.height() * share), mode == Mode.SHEET);
     }
 
+    /** Whether the screen is too short for the whole prompt above a keyboard, as in landscape. */
+    private boolean shallow() {
+        return window.getSystemService(WindowManager.class)
+                        .getMaximumWindowMetrics()
+                        .getBounds()
+                        .height()
+                < dp(480);
+    }
+
+    /** Then the field is all that fits while the user types. */
+    private boolean cramped() {
+        return panel != null && typing && mode == Mode.COMPOSE && shallow();
+    }
+
     /** Lets the card slide inside its own window, which is never larger than the card. */
     private final class FrameHost extends android.widget.FrameLayout {
         FrameHost(Context context) {
@@ -1288,6 +1306,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         opening = false;
         EditText field = panel.findViewById(R.id.live_text);
         field.requestFocus();
+        // First show what goes along and where to. A tap on the field opens the keyboard.
+        if (shallow()) return;
         app.getSystemService(InputMethodManager.class).showSoftInput(field, 0);
     }
 
@@ -1442,7 +1462,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
         visible(R.id.live_compose, compose);
         boolean picture = compose && subject != null && subject.picture != null;
-        visible(R.id.live_picture_row, picture);
+        boolean cramped = cramped();
+        visible(R.id.live_picture_row, picture && !cramped);
         ImageView shown = panel.findViewById(R.id.live_picture);
         shown.setImageBitmap(picture ? subject.picture : null);
         shown.setAlpha(pictureAllowed() ? 1 : .4f);
@@ -1462,7 +1483,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         // A new conversation can choose. A follow-up stays where the conversation is.
         boolean choice = state == null && peer != null;
         boolean moved = note == R.string.live_machine_changed;
-        visible(R.id.live_machine, compose && (choice || away() || moved));
+        visible(R.id.live_machine, compose && !cramped && (choice || away() || moved));
         TextView machine = panel.findViewById(R.id.live_machine);
         machine.setClickable(choice);
         machine.setCompoundDrawablesRelativeWithIntrinsicBounds(
@@ -1535,7 +1556,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             said = app.getString(note, source.label);
         }
         if (compose && said.isEmpty() && held()) said = app.getString(R.string.live_held);
-        visible(R.id.live_status, !said.isEmpty());
+        visible(R.id.live_status, !said.isEmpty() && !cramped());
         TextView view = panel.findViewById(R.id.live_status);
         if (!said.contentEquals(view.getText())) view.setText(said);
         Drawable mark = line == 0 ? null : app.getDrawable(R.drawable.live_mark).mutate();
