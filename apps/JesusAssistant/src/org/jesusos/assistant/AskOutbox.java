@@ -52,6 +52,9 @@ final class AskOutbox {
     // The complete JSON request. Null while the image is still being encoded.
     private static byte[] payload;
     private static long expires;
+    // How long a test host counts as connected after it says so.
+    private static final long HOST_MS = 600_000;
+    private static long hostUntil;
 
     private AskOutbox() {}
 
@@ -75,7 +78,7 @@ final class AskOutbox {
             String previousAnswer) {
         expire();
         if (active()
-                || !usable(context)
+                || !hostConnected(context)
                 || image == null
                 || image.isRecycled()
                 || image.getWidth() > MAX_EDGE
@@ -176,6 +179,36 @@ final class AskOutbox {
         answer = "";
     }
 
+    /**
+     * Only for the host's own connect call, never a status read. Returns false without connecting
+     * unless this is the test image, unlocked and in use.
+     */
+    static synchronized boolean connectHost(Context context) {
+        if (!AgentMode.supported(context) || !usable(context)) return false;
+        hostUntil = SystemClock.elapsedRealtime() + HOST_MS;
+        return true;
+    }
+
+    /** Also drops a request the host hasn't collected. */
+    static synchronized void disconnectHost() {
+        hostUntil = 0;
+        if (QUEUED.equals(state)) end();
+    }
+
+    /**
+     * Whether a test host answers questions about pictures, instead of this phone's account. A
+     * phone in normal use has none.
+     */
+    static synchronized boolean hostConnected(Context context) {
+        return SystemClock.elapsedRealtime() < hostUntil && usable(context);
+    }
+
+    /** Whether the host may have received any of this request. */
+    static synchronized boolean mayHaveLeft(String id) {
+        String now = status(id);
+        return !now.isEmpty() && !QUEUED.equals(now) && !UNSENT.equals(now);
+    }
+
     /** The host's view: idle, queued once the request can be read, or claimed. */
     static synchronized String hostStatus(Context context) {
         expire();
@@ -199,7 +232,7 @@ final class AskOutbox {
     static synchronized Claim claim(Context context) {
         expire();
         if (!QUEUED.equals(state)) return null;
-        if (!usable(context)) {
+        if (!hostConnected(context)) {
             end();
             return null;
         }

@@ -86,7 +86,8 @@ final class AgentMode {
             }
         } finally {
             ScreenCapture.clear();
-            AskActivity.cancelAgentRequest();
+            AskOutbox.disconnectHost();
+            AskActivity.cancelHostRequest();
             LocalAgentActivity.stopRuntime();
             context.sendBroadcast(new Intent(ACTION_STOP).setPackage(AgentProvider.CONTROLLER));
             context.sendBroadcast(new Intent(ACTION_STOP).setPackage(context.getPackageName()));

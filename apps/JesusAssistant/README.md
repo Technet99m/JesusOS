@@ -13,6 +13,24 @@ Settings are in Android’s **Settings → Agents**, under **Settings** when you
 
 The assistant gesture opens the conversation. If Android provided a picture of the app on screen, it opens a question about that picture instead.
 
+## Questions about a picture
+
+The screen question and the camera’s **Ask** button work the same way: the picture, one text field and **Send**. A line above the field says what is sent and to whom. Normally that is OpenAI, through the account on this phone. The picture is sent only after **Send**, as a JPEG of at most 1,024 pixels and 300 KB. A follow-up also sends the question and answer above it. The name of the app on the screen is not sent.
+
+Closing the question ends a request to the account at once. The app says **Nothing was sent** only if it knows that. Pictures are kept in memory and dropped with the screen. If nobody is signed in, **Sign in** returns to the same picture and question.
+
+On the test image, a host with adb shell access can answer instead:
+
+```sh
+content call --uri content://org.jesusos.assistant.ask --user 0 --method connect
+content call --uri content://org.jesusos.assistant.ask --user 0 --method disconnect
+```
+
+- `connect` returns `connected`, or `refused` unless the phone is unlocked with its screen on. It lasts 10 minutes and can be repeated. Reading `status`, `mode` or `diagnostics` never changes where a picture goes.
+- `disconnect` returns `disconnected` and drops a request the host hasn’t collected. Turning off phone access does the same.
+- The question names the host before anything is sent. With phone access off, the host also needs a separate review. The camera uses the host only with phone access on.
+- The destination is fixed when the picture opens, including for follow-ups. If it changes, nothing more can be sent from that screen, and a new picture doesn’t keep the draft or the earlier answer.
+
 On the integrated phone image the app contacts a separate service over a local socket. The app requests network access for the [upstream web client](../../tools/local-agent/jesusd/web.md) and no boot permission. The WebView runs the bundled T3 Code release through a pinned local HTTPS gateway. There is no JavaScript bridge to Android, file access or support for arbitrary launcher URLs. T3 Code uses a separate local project and does not import older panel drafts. The default voice gesture opens T3 Code until screen capture is enabled. Launcher and assist intents never supply a prompt, screen content or tool approval. Text enters from another app only through the [share and selection preview](#share-text).
 
 - **This phone** keeps up to 32 independent local threads in the current Android user's private app data. Each holds an editable instruction, an optional read-only quote and up to 64 clock results. Backup is disabled. Deleting a thread removes it from the saved state.

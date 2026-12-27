@@ -37,11 +37,11 @@ public final class EntryPointTest {
         expired.close();
         check(cancels[0] == 1);
 
-        String old = CameraAskSession.store("old", "first", true, "", 1);
-        String newest = CameraAskSession.store("new", "second", false, "next", 2);
+        String old = CameraAskSession.store("old", "first", true, "", false, 1);
+        String newest = CameraAskSession.store("new", "second", false, "next", false, 2);
         check(!old.equals(newest));
         check(CameraAskSession.take(old, 3) == null && CameraAskSession.take(newest, 4) == null);
-        String fresh = CameraAskSession.store("q", "a", false, "draft", 5);
+        String fresh = CameraAskSession.store("q", "a", false, "draft", false, 5);
         CameraAskSession session = CameraAskSession.take(fresh, 6);
         check(
                 session != null
@@ -49,7 +49,7 @@ public final class EntryPointTest {
                         && session.draft.equals("draft")
                         && !session.include);
         check(CameraAskSession.take(fresh, 6) == null);
-        String late = CameraAskSession.store("q", "a", true, "", 7);
+        String late = CameraAskSession.store("q", "a", true, "", false, 7);
         check(CameraAskSession.take(late, 7 + CameraAskSession.TTL_MS) == null);
         check(CameraAskSession.clip("a😀", 2).equals("a"));
         System.out.println("Lock request and camera handoff checks passed");

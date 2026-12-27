@@ -30,17 +30,28 @@ final class AskDispatch {
     static final class Reply {
         final String text;
         final int notice;
+        // Whether the question may have left this app, so "not sent" would be wrong.
+        final boolean sent;
 
-        Reply(String text, int notice) {
+        Reply(String text, int notice, boolean sent) {
             this.text = text;
             this.notice = notice;
+            this.sent = sent;
         }
+    }
+
+    /** A request in progress. */
+    interface Call {
+        /** Ends it at once. Returns whether the question may already have left this app. */
+        boolean stop();
     }
 
     private int notice;
     private final Context app;
     private final boolean testing;
-    private volatile boolean stopped;
+    // Written under this lock, so a stop either prevents the first byte or knows about it.
+    private final Object gate = new Object();
+    private volatile boolean stopped, sent;
     private volatile LocalSocket socket;
     private volatile String queued;
 
@@ -49,19 +60,32 @@ final class AskDispatch {
         testing = AgentMode.enabled(source);
     }
 
-    static Runnable start(Activity source, String question, byte[] jpeg, Consumer<Reply> callback) {
-        return start(source, question, jpeg, "", "", callback);
+    /** Whether the camera's photos go to a test host, which also needs phone access to be on. */
+    static boolean toHost(Context context) {
+        return AgentMode.enabled(context) && AskOutbox.hostConnected(context);
     }
 
-    static Runnable start(
+    /** One of the phone's own tasks, without a picture. */
+    static Call start(Activity source, String question, Consumer<Reply> callback) {
+        return start(source, question, null, "", "", false, callback);
+    }
+
+    /**
+     * Sends to the destination the screen showed: the test host, or this phone's account. If that
+     * isn't where a picture would go now, nothing is sent and this returns null.
+     */
+    static Call start(
             Activity source,
             String question,
             byte[] jpeg,
             String previous,
             String answer,
+            boolean host,
             Consumer<Reply> callback) {
         AskDispatch request = new AskDispatch(source);
-        if (!request.active() || !source.hasWindowFocus()) {
+        if (!request.active()
+                || !source.hasWindowFocus()
+                || (jpeg != null && host != toHost(source))) {
             if (jpeg != null) Arrays.fill(jpeg, (byte) 0);
             return null;
         }
@@ -72,7 +96,7 @@ final class AskDispatch {
                             try {
                                 if (!request.active()) return;
                                 if (jpeg == null) reply = request.task(question);
-                                else if (request.testing)
+                                else if (host)
                                     reply = request.lab(question, jpeg, previous, answer);
                                 else reply = request.camera(question, jpeg, previous, answer);
                             } catch (Exception ignored) {
@@ -89,24 +113,43 @@ final class AskDispatch {
                                                                     request.active()
                                                                             ? message
                                                                             : null,
-                                                                    request.notice));
+                                                                    request.notice,
+                                                                    request.sent()));
                                             });
                             }
                         },
                         "assistant-request");
         worker.start();
         return () -> {
-            request.stopped = true;
-            String key = request.queued;
+            LocalSocket connection;
+            String key;
+            synchronized (request.gate) {
+                request.stopped = true;
+                connection = request.socket;
+                key = request.queued;
+            }
+            // Withdraw the queued picture before reporting whether a host claimed it.
             if (key != null) forget(key);
-            LocalSocket connection = request.socket;
-            if (connection != null)
+            boolean sent = request.sent();
+            if (connection != null) {
+                // Each fails if the other end has closed, which must not skip the other.
+                try {
+                    connection.shutdownOutput();
+                } catch (IOException ignored) {
+                }
                 try {
                     connection.shutdownInput();
                 } catch (IOException ignored) {
                 }
+            }
             worker.interrupt();
+            return sent;
         };
+    }
+
+    private boolean sent() {
+        String key = queued;
+        return key == null ? sent : AskOutbox.mayHaveLeft(key);
     }
 
     private boolean active() {
@@ -119,7 +162,7 @@ final class AskDispatch {
     }
 
     private String task(String text) throws Exception {
-        if (!testing) return "Turn on Agent testing mode to use phone controls.";
+        if (!testing) return "Turn on phone access in Settings, under Agents.";
         String question = text.trim().replaceAll("[.!?]+$", "").trim().toLowerCase(Locale.ROOT);
         if (!question.matches("(please )?(turn on|enable) dark (theme|mode)"))
             return "The available Settings task is “Turn on dark theme”.";
@@ -184,8 +227,10 @@ final class AskDispatch {
         Bitmap bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
         if (bitmap == null) return null;
         try {
-            if (!active()) return null;
-            queued = AskOutbox.submit(app, bitmap, "Aperture", question, previous, answer);
+            synchronized (gate) {
+                if (!active()) return null;
+                queued = AskOutbox.submit(app, bitmap, "Aperture", question, previous, answer);
+            }
         } finally {
             bitmap.recycle();
         }
@@ -242,8 +287,13 @@ final class AskDispatch {
             case "signed_out":
                 notice = R.string.camera_ask_sign_in;
                 return null;
+                // The phone's service refused these before sending anything on.
             case "busy":
+                sent = false;
                 notice = R.string.camera_ask_busy;
+                return null;
+            case "invalid":
+                sent = false;
                 return null;
             default:
                 return reply.optString("answer", "");
@@ -252,14 +302,19 @@ final class AskDispatch {
 
     private JSONObject exchange(JSONObject request, int timeout) throws Exception {
         try (LocalSocket channel = new LocalSocket()) {
-            socket = channel;
             if (!active()) throw new IOException();
             channel.connect(
                     new LocalSocketAddress(
                             "org.jesusos.t3.v1", LocalSocketAddress.Namespace.ABSTRACT));
             if (channel.getPeerCredentials().getUid() != 5901 || !active()) throw new IOException();
             channel.setSoTimeout(timeout);
-            channel.getOutputStream().write((request + "\n").getBytes(StandardCharsets.UTF_8));
+            byte[] line = (request + "\n").getBytes(StandardCharsets.UTF_8);
+            synchronized (gate) {
+                if (!active()) throw new IOException();
+                socket = channel;
+                sent = true;
+            }
+            channel.getOutputStream().write(line);
             return T3Runtime.read(channel.getInputStream());
         } finally {
             socket = null;

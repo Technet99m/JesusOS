@@ -28,7 +28,9 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Drives the preinstalled camera's Ask button and the assistant's question about one photo. The
- * host opens the camera on the emulator's virtual scene, and answers between phases.
+ * host opens the camera on the emulator's virtual scene, and answers between phases. It must
+ * connect to the assistant's provider before {@code camera_open}. Otherwise the destination is the
+ * phone's own account and nothing is sent.
  *
  * <ul>
  *   <li>{@code camera_open} asks from the viewfinder and requires a photo and an empty question.
@@ -61,8 +63,8 @@ public final class CameraTests extends Instrumentation {
 
     // Keep this the same as JesusAssistant's string. Never send a photo to anywhere else.
     private static final String DESTINATION =
-            "Agent testing mode \u00b7 Sends this frame and question to the test host and model"
-                    + " provider";
+            "Test host \u00b7 Sends this photo and your question to render-farm and its model"
+                    + " provider.";
 
     /** Failures in these helpers report their caller's line. */
     private static final Set<String> HELPERS = Set.of("require", "await", "tap", "reveal");

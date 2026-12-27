@@ -4,15 +4,15 @@
     <string name="camera_ask_close">Close</string>
     <string name="camera_ask_image">Photo to send</string>
     <string name="camera_ask_question_label">Question</string>
-    <string name="camera_ask_question_hint">Ask a question about this photo</string>
+    <string name="camera_ask_question_hint">Ask about this</string>
     <string name="camera_ask_followup_hint">Ask a follow-up</string>
     <string name="camera_ask_question_missing">Write a question first.</string>
     <string name="camera_ask_answer_label">Answer</string>
     <string name="camera_ask_include">Send the question and answer above too.</string>
-    <string name="camera_ask_note">The provider may keep what you send. The photo isn’t saved on this phone.</string>
-    <string name="camera_ask_destination_phone">This phone · Sends this frame and question to your model provider</string>
-    <string name="camera_ask_destination_agent">Agent testing mode · Sends this frame and question to the test host and model provider</string>
-    <string name="camera_ask_destination_changed">Not sent. The destination has changed. Check it above “Send”, then try again.</string>
+    <string name="camera_ask_note">It may be kept there. The photo isn’t saved on this phone.</string>
+    <string name="camera_ask_destination_phone">Sends this photo and your question to OpenAI through the account on this phone.</string>
+    <string name="camera_ask_destination_agent">Test host · Sends this photo and your question to render-farm and its model provider.</string>
+    <string name="camera_ask_destination_changed">Where this would go has changed, so it can’t be sent from here. Take a new photo to ask.</string>
     <string name="camera_ask_send">Send</string>
     <string name="camera_ask_refresh">New photo</string>
     <string name="camera_ask_waiting">Waiting for an answer…</string>
@@ -21,6 +21,7 @@
     <string name="camera_ask_not_sent">Couldn’t send this. Try again.</string>
     <string name="camera_ask_no_answer">No answer. The photo and question may already have been sent.</string>
     <string name="camera_ask_session_ended">The earlier question and answer are no longer available. You can ask a new question.</string>
-    <string name="camera_ask_busy">The agent is busy. This photo wasn’t sent.</string>
-    <string name="camera_ask_sign_in">Open T3 Code and sign in to ask about the camera.</string>
+    <string name="camera_ask_busy">The agent is busy, so this wasn’t sent. Try again in a moment.</string>
+    <string name="camera_ask_sign_in">You’re signed out, so there’s no answer. Sign in to Agents, then ask again.</string>
+    <string name="camera_ask_cancelled">Cancelled. Nothing was sent.</string>
 </resources>

@@ -51,6 +51,15 @@ public final class AskProvider extends ContentProvider {
                 String status = AskOutbox.hostStatus(context);
                 result.putString("data", arg == null ? status : AskOutbox.status(arg));
                 break;
+            case "connect":
+            case "disconnect":
+                // The only calls that change where the next picture would go.
+                boolean connect = "connect".equals(method);
+                if (!connect) AskOutbox.disconnectHost();
+                result.putString(
+                        "data",
+                        connect && !AskOutbox.connectHost(context) ? "refused" : method + "ed");
+                break;
             case "mode":
                 result.putString(
                         "data",
@@ -113,7 +122,7 @@ public final class AskProvider extends ContentProvider {
                         () -> {
                             boolean sent = false;
                             try {
-                                sent = write(context, pipe[1].getFileDescriptor(), claim.json);
+                                sent = write(context, pipe[1].getFileDescriptor(), claim);
                             } catch (ErrnoException | IOException failed) {
                                 // The host stopped reading.
                             } finally {
@@ -165,11 +174,14 @@ public final class AskProvider extends ContentProvider {
     }
 
     /** Whether everything was written before the deadline with the screen still unlocked. */
-    private static boolean write(Context context, FileDescriptor fd, byte[] data)
+    private static boolean write(Context context, FileDescriptor fd, AskOutbox.Claim claim)
             throws ErrnoException, IOException {
+        byte[] data = claim.json;
         long deadline = start(fd);
         for (int at = 0; at < data.length; ) {
-            if (!await(fd, OsConstants.POLLOUT, deadline) || !AskOutbox.usable(context)) {
+            if (!await(fd, OsConstants.POLLOUT, deadline)
+                    || !AskOutbox.hostConnected(context)
+                    || !AskOutbox.CLAIMED.equals(AskOutbox.status(claim.id))) {
                 return false;
             }
             try {
