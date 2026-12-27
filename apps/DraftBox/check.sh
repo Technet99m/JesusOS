@@ -29,7 +29,8 @@ if [[ $permissions != "package: $package" ]]; then
     exit 1
 fi
 resources=$("$tools/aapt" dump resources "$1")
-for id in recipients recipient name preview to message; do
+[[ $(grep -Fc 'android:id="@+id/incoming"' "$here/res/layout/compose.xml") == 1 ]]
+for id in recipients recipient name preview to incoming message; do
     grep -Fq "$package:id/$id:" <<<"$resources" || {
         echo "Missing control $id" >&2
         exit 1
