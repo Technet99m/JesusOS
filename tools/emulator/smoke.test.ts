@@ -47,6 +47,7 @@ async function invoke(mode: string, ...options: string[]) {
     );
   }
   const invalid = [
+    "invalid-phone-agent",
     "invalid-ask-screen",
     "invalid-agent-mode",
     "invalid-debug",
@@ -429,4 +430,25 @@ test("screen questions require a dedicated checksummed phone and isolated model 
   );
   await invoke("invalid-ask-screen", "STOCK", "--ask-screen");
   await invoke("invalid-agent-mode", "--agent-mode");
+});
+
+test("Phone Use needs an isolated fixture and a single recognized mode", async () => {
+  const args = [
+    "--boots",
+    "1",
+    "--provision",
+    "--checksums",
+    "FILE",
+    "--jelly-selection",
+    "DIR",
+  ];
+  await invoke("invalid-phone-agent", "--phone-agent", "offline");
+  await invoke("invalid-phone-agent", ...args, "--phone-agent", "unknown");
+  await invoke(
+    "invalid-phone-agent",
+    ...args,
+    "--phone-agent",
+    "parcel",
+    "--ask-screen",
+  );
 });

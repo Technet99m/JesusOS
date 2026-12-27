@@ -48,6 +48,7 @@ function config() {
       "live-t3": { type: "string" },
       "local-agent": { type: "string" },
       "agent-mode": { type: "boolean", default: false },
+      "phone-agent": { type: "string" },
       "ask-screen": { type: "boolean", default: false },
       "photo-picker": { type: "boolean", default: false },
       "visual-t3": { type: "boolean", default: false },
@@ -163,8 +164,43 @@ function config() {
     throw Error(
       "Use --local-agent DIR on one dedicated checksummed Lineage boot",
     );
-  const ask = v["ask-screen"];
-  const fast = v["agent-mode"];
+  const agent = v["phone-agent"];
+  if (agent !== undefined) {
+    if (
+      !jellySelection ||
+      !["semantic", "visual", "calculator", "offline", "parcel"].includes(
+        agent,
+      ) ||
+      v["ask-screen"] ||
+      v["agent-mode"]
+    )
+      throw Error(
+        "Use --phone-agent semantic|visual|calculator|offline|parcel with --jelly-selection DIR",
+      );
+    const files =
+      agent === "offline" || agent === "parcel"
+        ? [
+            "PhoneAgent.apk",
+            "DebugSettingsTests.apk",
+            "phone-mcp",
+            "phone-probe",
+            "static-check",
+          ]
+        : ["PhoneAgentLab.apk"];
+    files.push(
+      "PhoneAgentTests.apk",
+      ...(agent === "parcel"
+        ? ["failing.apk", "fixed.apk"]
+        : agent === "calculator"
+          ? []
+          : ["PhonePractice.apk"]),
+    );
+    for (const file of files)
+      if (!existsSync(join(jellySelection, file)))
+        throw Error("Missing Phone Use fixture " + file);
+  }
+  const ask = v["ask-screen"] || !!agent;
+  const fast = v["agent-mode"] || !!agent;
   if (fast && (!ask || !jellySelection))
     throw Error("Use --agent-mode with --ask-screen and --jelly-selection DIR");
   if (
@@ -316,6 +352,7 @@ function config() {
     assistRole: v["assist-role"],
     selectionMenu,
     jellySelection,
+    agent,
     liveT3,
     picker,
     manual,
@@ -722,7 +759,48 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         record("browser fixture", { requested: browserSeen });
         if (!browserSeen && c.image.kind === "lineage")
           throw Error("Browser did not request the local fixture");
-        if (c.ask || c.picker) {
+        if (c.agent && c.jellySelection) {
+          const dir = c.jellySelection;
+          if (c.agent === "offline" || c.agent === "parcel") {
+            const { runPhoneTests } = await import("./phone-offline");
+            const tests =
+              c.agent === "offline"
+                ? []
+                : await Promise.all(
+                    (["failing", "fixed"] as const).map(async (buildId, i) => ({
+                      taskId: "task-001",
+                      attemptId: "attempt-00" + (i + 1),
+                      buildId,
+                      apkSha256: await sha256(join(dir, buildId + ".apk")),
+                    })),
+                  );
+            const reports = await runPhoneTests(
+              dir,
+              bootId,
+              command,
+              record,
+              tests,
+            );
+            if (
+              c.agent === "parcel" &&
+              (reports[0]?.result !== "fail" || reports[1]?.result !== "pass")
+            )
+              throw Error("Expected a Parcel regression and recovery");
+          } else {
+            const { phoneAgent } = await import("./phone-agent");
+            await phoneAgent(
+              dir,
+              bootId,
+              command,
+              record,
+              c.agent === "visual"
+                ? "visual"
+                : c.agent === "calculator"
+                  ? "calculator"
+                  : "semantic",
+            );
+          }
+        } else if (c.ask || c.picker) {
           const { askScreen } = await import("./ask-screen");
           await askScreen(
             c.jellySelection,
@@ -906,7 +984,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       await Bun.sleep(8000);
       await crashCheck();
     }
-    if (c.jellySelection && (c.ask || c.picker)) {
+    if (!c.agent && c.jellySelection && (c.ask || c.picker)) {
       const { checkAfterReboot } = await import("./ask-screen");
       await checkAfterReboot(rebooted, command, record, c.fast);
     }
