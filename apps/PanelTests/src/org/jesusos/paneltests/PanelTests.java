@@ -984,6 +984,13 @@ public final class PanelTests extends Instrumentation {
     }
 
     private void tap(String id, String label) {
+        // Accessibility can see a new panel before Android delivers window focus.
+        // Wait for focus and resolve the button again. Never repeat a click.
+        await(id, label);
+        String target = " u0 " + APP + "/";
+        waitUntil(() -> focused(target));
+        SystemClock.sleep(100);
+        require(focused(target));
         click(await(id, label));
     }
 
