@@ -42,11 +42,19 @@ bash tools/local-agent/rootfs.sh verify "$JESUSOS_LOCAL/bin/t3"
 Keep JESUSOS_LOCAL exported for both [product staging and verification](../platform/product.md).
 After building, use the image receipt, product output and emulator PATH from
 the [phone instructions](../../README.md#build-and-test-the-phone).
-Build JellySelectionTests separately. The launcher test never writes role or
-shortcut settings, signs in, or supplies a desktop URL.
+Build [JellySelectionTests](../../apps/JellySelectionTests/) separately.
+Run the launcher check in a fresh Linux network namespace with only loopback.
+It refuses non-loopback addresses. The emulator and private debug bridge
+inherit the isolation, so the phone has no route to a computer or the internet.
+The following example uses a systemd user manager with private networks enabled.
+Keep the emulator, bridge, SDK and Bun on PATH.
 
 ```sh
-bun tools/emulator/smoke.ts --kind lineage --boots 1 --provision --checksums "$run/images.sha256" --out "$evidence" --this-phone --jelly-selection "$driver"
+systemd-run --user --collect --wait --pipe --working-directory="$PWD" \
+  -p PrivateNetwork=yes -p UMask=0077 -p RuntimeMaxSec=1050 \
+  --setenv=PATH --setenv=ANDROID_PRODUCT_OUT --setenv=TMPDIR \
+  bun tools/emulator/smoke.ts --kind lineage --boots 1 --provision \
+  --checksums "$run/images.sha256" --out "$evidence" --this-phone --jelly-selection "$driver"
 ```
 
 The test taps the real Home icon, checks for an empty local project, switches
@@ -56,7 +64,7 @@ The test skips the Android setup wizard on fresh data. It does not set a role
 or supply a URL or account. To also exercise a service restart, append
 `--restart-runtime "$debugKit"` with the DebugSettingsTests APK directory.
 Only after the reboot check, this option temporarily enables guest root
-debugging, restarts the named init service, checks the changed PID and UID,
+debugging, restarts the named init service, checks that both process IDs changed under UID 5901,
 restores the shell and switch and verifies the same thread from the app.
 
 The second path stages the complete Linux userland on a disposable guest.

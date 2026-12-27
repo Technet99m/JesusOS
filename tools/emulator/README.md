@@ -5,6 +5,8 @@ Emulator and Android SDK Platform-Tools. Put the `emulator` and `adb` binaries
 on `PATH`. Use a private directory outside this checkout for all evidence.
 Allow several GiB per cold boot and additional space for a snapshot.
 
+For signed-out first boot and restart checks with no external network, see [the local T3 runtime](../local-agent/README.md). The `--this-phone` suite uses its own fresh image, an isolated Linux network namespace and the Jelly test driver. The optional `--restart-runtime` phase also requires the debug settings test driver. The older `--assist-role` and `--power` fixture tests require an unassigned role and do not apply to a phone that already has a default assistant.
+
 For deliberate, separately authorized model calls, see the [live T3 lab](live-t3.md). Ordinary runs use no model capacity.
 
 ## Test the built image

@@ -1,3 +1,4 @@
+import { requireRuntime } from "./runtime-identity";
 import { randomInt } from "node:crypto";
 import { join } from "node:path";
 import { checkLineageShell } from "./identity";
@@ -145,12 +146,23 @@ export async function thisPhone(
     );
     if (!/^Success$/m.test(installed))
       throw Error("Thread driver install failed");
-    await phase("t3_home");
+    let homeError: unknown;
+    try {
+      await phase("t3_home");
+    } catch (error) {
+      if (!String(error).includes("(home_missing)")) throw error;
+      // Keep collecting independent integration results, but never pass without Home.
+      homeError = error;
+      record("Missing Home icon", {});
+      await sh("am start -W --user 0 " + launch, 20000);
+      await phase("t3_ready");
+    }
     if (Object.values(defaults).includes(false))
       throw Error("Missing first boot defaults");
     await sh("am start -W --user 0 -a android.settings.SETTINGS", 20000);
     await sh("input keyevent --duration 1000 KEYCODE_POWER");
     await phase("t3_create");
+    await requireRuntime(sh, record);
     await diagnostics();
     await sh("am force-stop --user 0 " + app);
     await sh("am start -W --user 0 " + launch, 20000);
@@ -166,6 +178,7 @@ export async function thisPhone(
     await diagnostics();
     await sh("input keyevent --duration 1000 KEYCODE_POWER");
     await phase("t3_verify");
+    await requireRuntime(sh, record);
     record("Local thread after reboot", {});
     if (restartKit) {
       const { restartRuntime } = await import("./runtime-restart");
@@ -173,8 +186,10 @@ export async function thisPhone(
       await checkLineageShell(command, next);
       await sh("am start -W --user 0 " + launch, 20000);
       await phase("t3_verify");
+      await requireRuntime(sh, record);
       record("Local thread after service restart", {});
     }
+    if (homeError) throw homeError;
   } finally {
     await diagnostics();
   }

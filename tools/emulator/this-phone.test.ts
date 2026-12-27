@@ -25,6 +25,10 @@ function fixture(failure = "") {
       return app + "/.T3Activity";
     if (line.startsWith("getprop "))
       return line.includes("ce_available") ? "true" : "running";
+    if (line === "ps -A -o LABEL,UID,PID,PPID,NAME")
+      return failure === "no_server"
+        ? ""
+        : "u:r:jesus_runtime:s0 5901 55 1 jesusd\nu:r:jesus_runtime:s0 5901 60 55 t3";
     if (line.startsWith("logcat ") || line.startsWith("ps ")) return "";
     if (line.startsWith("am instrument ")) {
       const match = line.match(/-e phase (t3_\w+) -e title (Parcel[0-9]{8}) /)!;
@@ -91,3 +95,9 @@ test("a failed create never replays or reports unexpected driver text", async ()
   await expect(ctx.run()).rejects.toThrow("t3_create (unknown) line ?");
   expect(ctx.phases).toEqual(["t3_home", "t3_create"]);
 });
+
+test("an answering client alone cannot prove a running guest server", async () => {
+  await expect(fixture("no_server").run()).rejects.toThrow(
+    "No stable managed T3 server",
+  );
+}, 8000);

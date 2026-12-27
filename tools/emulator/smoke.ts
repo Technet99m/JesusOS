@@ -6,6 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
+import { networkInterfaces } from "node:os";
 import { parseArgs } from "node:util";
 import {
   AdbFailure,
@@ -369,6 +370,16 @@ async function run(c: Config, cold: number, ids: Set<string>) {
   const home = join(c.dir, `cold-${cold}`);
   const serial = `emulator-${c.port}`,
     serverPort = c.port + 10000;
+  if (c.localThreads) {
+    const addresses = Object.values(networkInterfaces()).flat();
+    if (
+      !addresses.some((item) => item?.address === "127.0.0.1") ||
+      addresses.some((item) => !item?.internal)
+    )
+      throw Error(
+        "--this-phone requires an isolated network namespace with only loopback",
+      );
+  }
   const env = phone(home, c.image, c.adb, serverPort);
   const ports = [c.port, c.port + 1];
   requireFree([serverPort, ...ports]);
@@ -863,6 +874,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       if (remaining > 0) await Bun.sleep(Math.ceil(remaining));
     };
     if (c.localThreads && c.jellySelection) {
+      record("Loopback-only host network", {});
       const { thisPhone } = await import("./this-phone");
       await thisPhone(
         c.jellySelection,

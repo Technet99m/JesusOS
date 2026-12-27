@@ -64,7 +64,7 @@ bun "$manifest/tools/emulator/smoke.ts" --kind lineage --out "$evidence" --check
 
 `--provision` skips first-run setup on disposable emulator data. See the [smoke test guide](tools/emulator/README.md) for the exact checks, reset, diagnostics and separate stock SDK mode. For app tests, build the [three fixture APKs](apps/FixtureTests/README.md) into one private directory and add `--fixtures "$out"` to the smoke command. The APKs are installed after the last reboot. They stay out of the system image.
 
-After the baseline passes, [stage the local assistant](tools/platform/product.md), rebuild and use the `--panel` checks. The unprivileged system app keeps drafts on this phone and supports a one-time local clock request. The panel also lets you preview explicitly shared text before creating a new thread with a read-only quote and a separate instruction field.
+After the baseline passes, [prepare the local runtime](tools/local-agent/README.md), [stage the product](tools/platform/product.md), rebuild and run the isolated `--this-phone` check. Use the separate `--panel` checks for the local draft panel. The unprivileged system app keeps drafts on this phone and supports a one-time local clock request. The panel also lets you preview explicitly shared text before creating a new thread with a read-only quote and a separate instruction field.
 
 The following optional suites stay outside the product image. Use a fresh emulator for each suite and keep all generated files private.
 
