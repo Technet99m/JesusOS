@@ -3,7 +3,7 @@
 This test-only APK instruments its own process on an English API 37 Lineage
 phone emulator. It needs the system copies of Jelly and JesusAssistant, a fresh
 unlocked user 0 without a lock credential, and no other tests on the same boot.
-It declares no permissions or exported activities. Keep it out of the image.
+It declares no permissions. Its only exported activity displays a synthetic parcel. Keep it out of the image.
 
 Build with SDK platform 35 and build-tools 35.0.0. Set `ANDROID_PRODUCT_OUT` to
 the integrated emulator product and `run` to its build receipt directory.

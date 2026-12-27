@@ -46,6 +46,8 @@ function config() {
       "selection-menu": { type: "string" },
       "jelly-selection": { type: "string" },
       "live-t3": { type: "string" },
+      "this-phone": { type: "boolean" },
+      "restart-runtime": { type: "string" },
       "local-agent": { type: "string" },
       "agent-mode": { type: "boolean", default: false },
       "ask-screen": { type: "boolean", default: false },
@@ -143,6 +145,29 @@ function config() {
   if (picker && (!jellySelection || liveT3 !== undefined))
     throw Error(
       "Use --photo-picker with --jelly-selection DIR and no live T3 connection",
+    );
+  const localThreads = v["this-phone"];
+  if (
+    localThreads &&
+    (!jellySelection ||
+      picker ||
+      v["ask-screen"] ||
+      v["agent-mode"] ||
+      v["local-agent"] !== undefined ||
+      liveT3 !== undefined ||
+      v["manual-t3"] ||
+      v["visual-t3"])
+  )
+    throw Error("Use --this-phone with a dedicated --jelly-selection DIR");
+  const restartRuntime = v["restart-runtime"];
+  if (
+    restartRuntime !== undefined &&
+    (!localThreads ||
+      !restartRuntime ||
+      !existsSync(join(restartRuntime, "DebugSettingsTests.apk")))
+  )
+    throw Error(
+      "Use --restart-runtime DIR with --this-phone and the debug settings test kit",
     );
   const localAgent = v["local-agent"];
   if (
@@ -320,6 +345,8 @@ function config() {
     picker,
     manual,
     ask,
+    localThreads,
+    restartRuntime,
     localAgent,
     fast,
     visual,
@@ -420,7 +447,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         tail(child.stderr),
       ]);
       if (code !== 0 || out.truncated) {
-        if (c.ask || c.localAgent)
+        if (c.ask || c.localThreads || c.localAgent)
           throw new AdbFailure("Image session bridge command failed");
         if (
           (c.jellySelection || c.manual) &&
@@ -543,7 +570,8 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       "logcat -d -b crash -v brief -m 1 -e 'FATAL EXCEPTION|Fatal signal|Abort message:'",
     );
     if (/FATAL EXCEPTION|Fatal signal|Abort message:/i.test(crashes)) {
-      if (!c.ask && !c.localAgent) log(join(home, "crash.log"), crashes);
+      if (!c.ask && !c.localThreads && !c.localAgent)
+        log(join(home, "crash.log"), crashes);
       throw Error("Fatal error in crash buffer");
     }
     record("crash buffer checked");
@@ -620,7 +648,8 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       focused = focus.match(/\bu\d+\s+([\w.]+)\//)?.[1] ?? "";
       if (focused === pkg && settling) {
         record(name, { pkg });
-        if (!c.ask && !c.liveT3 && !c.picker) await screenshot(name);
+        if (!c.ask && !c.localThreads && !c.liveT3 && !c.picker)
+          await screenshot(name);
         return true;
       }
       settling = focused === pkg;
@@ -833,6 +862,26 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       const remaining = persistAfter - performance.now();
       if (remaining > 0) await Bun.sleep(Math.ceil(remaining));
     };
+    if (c.localThreads && c.jellySelection) {
+      const { thisPhone } = await import("./this-phone");
+      await thisPhone(
+        c.jellySelection,
+        id,
+        command,
+        record,
+        async () => {
+          await awaitPersistence();
+          await crashCheck();
+          const next = await boot(id);
+          await homeScreen("after-reboot");
+          return next;
+        },
+        c.restartRuntime,
+      );
+      await crashCheck();
+      record("passed");
+      return;
+    }
     let verifyRewind: (() => Promise<void>) | undefined;
     if (c.snapshot && cold === c.boots) {
       await awaitPersistence();
@@ -910,7 +959,13 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       const { checkAfterReboot } = await import("./ask-screen");
       await checkAfterReboot(rebooted, command, record, c.fast);
     }
-    if (c.jellySelection && !c.ask && !c.liveT3 && !c.picker) {
+    if (
+      c.jellySelection &&
+      !c.ask &&
+      !c.localThreads &&
+      !c.liveT3 &&
+      !c.picker
+    ) {
       const { testJellySelection } = await import("./jelly-selection");
       await testJellySelection(
         c.jellySelection,
@@ -1016,7 +1071,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     record("passed");
   } catch (error) {
     record("failed", { error: String(error) });
-    if (c.ask || c.picker || c.localAgent) throw error;
+    if (c.ask || c.picker || c.localThreads || c.localAgent) throw error;
     try {
       const logs = await command(
         [

@@ -49,6 +49,8 @@ async function invoke(mode: string, ...options: string[]) {
   const invalid = [
     "invalid-ask-screen",
     "invalid-agent-mode",
+    "invalid-this-phone",
+    "invalid-restart-runtime",
     "invalid-debug",
     "invalid-interrupt",
     "invalid-jelly-selection",
@@ -429,4 +431,27 @@ test("screen questions require a dedicated checksummed phone and isolated model 
   );
   await invoke("invalid-ask-screen", "STOCK", "--ask-screen");
   await invoke("invalid-agent-mode", "--agent-mode");
+});
+
+test("the local phone check cannot share a remote runner or silently request debugging", async () => {
+  await invoke("invalid-restart-runtime", "--restart-runtime", "DIR");
+  await invoke("invalid-this-phone", "--this-phone");
+  for (const conflict of [
+    ["--ask-screen"],
+    ["--photo-picker"],
+    ["--live-t3", "lab"],
+    ["--local-agent", "DIR"],
+  ])
+    await invoke(
+      "invalid-this-phone",
+      "--this-phone",
+      "--jelly-selection",
+      "DIR",
+      "--provision",
+      "--boots",
+      "1",
+      "--checksums",
+      "DIR",
+      ...conflict,
+    );
 });

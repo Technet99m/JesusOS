@@ -110,7 +110,7 @@ export async function testLocalAgent(
         }
         if (
           !result.endsWith("EXIT=0") ||
-          !result.includes("identity uid=29001")
+          !result.includes("identity uid=5901 ")
         )
           throw Error("In-guest agent verification failed");
       } finally {
