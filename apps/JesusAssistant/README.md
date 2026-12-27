@@ -24,7 +24,9 @@ Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen a
 
 The card is an ordinary overlay window (`TYPE_APPLICATION_OVERLAY`), only as large as what it shows. The keyboard, status bar and notification shade stay above it. It leaves the screen while the phone is locked, while Agents is open, and while [Phone Use](../PhoneAgent/README.md) works, so the agent never sees or taps it. Only the mark in the status bar stays. The notification says that a reply is ready, never what it says.
 
-`LiveReply` owns the card and one `ReplyStream`. `LiveReplyState` decides what is shown and has no Android code. `ReplyService` keeps the process alive during a run. Only the environment, thread, turn and message IDs are saved, to follow the run again after Android restarts the app. Questions, replies and pictures stay in memory.
+The camera’s **Ask** button opens the same prompt over the camera, with the photo. On screens where Android hides every overlay, such as permission dialogs and the contact editor, the gesture opens Agents.
+
+`LiveReply` owns the card and one `ReplyStream`. `LiveReplyState` decides what is shown and has no Android code. `ReplyService` keeps the process alive during a run. Only the environment, thread, turn and message IDs are saved, to return to the conversation after an update or restart, for up to six hours or until the card is dismissed. Questions, replies and pictures stay in memory.
 
 Without permission to draw over apps, the gesture opens Agents. It also opens the older picture question while a test host is connected.
 

@@ -39,7 +39,7 @@
     <string name="live_insert_again">Replace draft</string>
     <string name="live_insert_refused">This couldn’t be added to %s. Nothing was changed.</string>
     <string name="live_insert_unclear">Check the draft in %s. It may not have been added. Nothing was sent.</string>
-    <string name="live_insert_stopped">Stopped. Check the app before you go on.</string>
+    <string name="live_insert_stopped">Stopped. Check the draft in %s.</string>
     <string name="live_send_again">Send again</string>
     <string name="live_send">Send</string>
     <string name="live_stop">Stop</string>
@@ -56,6 +56,7 @@
     <string name="live_picture_stays">This picture stays on the phone. %s can’t receive pictures yet.</string>
     <string name="live_on_phone">This phone</string>
     <string name="live_change_machine">Change where this runs</string>
+    <string name="live_camera">Camera</string>
     <string name="live_photo_note">Sends this photo to your agent and its model provider.</string>
     <item name="live_expand" type="id" />
     <item name="live_collapse" type="id" />

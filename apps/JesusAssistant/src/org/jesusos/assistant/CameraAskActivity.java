@@ -137,6 +137,19 @@ public final class CameraAskActivity extends Activity {
             finish();
             return;
         }
+        if (held == null
+                && session == null
+                && !AskDispatch.toHost(this)
+                && LiveReply.available(this)) {
+            // The prompt and the reply float over the camera, which is behind this activity.
+            Bitmap photo = bitmap;
+            bitmap = null;
+            jpeg = null;
+            LiveReply.get(this)
+                    .compose(photo, getString(R.string.live_camera), CAMERA, null, true);
+            finish();
+            return;
+        }
         registerReceiver(
                 screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED);
         registerReceiver(

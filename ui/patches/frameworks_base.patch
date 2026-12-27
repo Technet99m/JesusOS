@@ -475,3 +475,31 @@ diff --git a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayContro
                  for (String category : ThemeOverlayApplier.THEME_CATEGORIES) {
                      if (object.has(category)) {
                          OverlayIdentifier identifier =
+diff --git a/services/core/java/com/android/server/wm/Session.java b/services/core/java/com/android/server/wm/Session.java
+index 134f11dbae0dc4037f9fa840b6c9e3c5288c7d1c..a7c16dcd91460b9bd13546dc894c9621204bad14 100644
+--- a/services/core/java/com/android/server/wm/Session.java
++++ b/services/core/java/com/android/server/wm/Session.java
+@@ -839,7 +839,8 @@ class Session extends IWindowSession.Stub implements IBinder.DeathRecipient {
+         if (changed && noSystemOverlayPermission) {
+             if (mAlertWindows.isEmpty()) {
+                 cancelAlertWindowNotification();
+-            } else if (mAlertWindowNotification == null && !isSatellitePointingUiPackage()) {
++            } else if (mAlertWindowNotification == null && !isSatellitePointingUiPackage()
++                    && !isBuiltInAssistant()) {
+                 mAlertWindowNotification = new AlertWindowNotification(mService, mPackageName,
+                         UserHandle.getUserId(mUid));
+                 if (mShowingAlertWindowNotificationAllowed) {
+@@ -865,6 +866,13 @@ class Session extends IWindowSession.Stub implements IBinder.DeathRecipient {
+             android.Manifest.permission.SATELLITE_COMMUNICATION, mPid, mUid) == PERMISSION_GRANTED;
+     }
+ 
++    /** The assistant this phone ships with. Its reply card has its own status bar mark. */
++    private boolean isBuiltInAssistant() {
++        final String assistant = mService.mContext.getString(
++                com.android.internal.R.string.config_defaultAssistant);
++        return !assistant.isEmpty() && assistant.equals(mPackageName);
++    }
++
+     void setShowingAlertWindowNotificationAllowed(boolean allowed) {
+         mShowingAlertWindowNotificationAllowed = allowed;
+         if (mAlertWindowNotification != null) {

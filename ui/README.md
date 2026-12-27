@@ -32,6 +32,8 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
 - **SystemUI:** six exact palettes (Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest),
   chosen in Wallpaper & style. Any other colour, or raised contrast, keeps stock Material You.
   Bordered modules behind the clock and system icons, and borders on tiles and notifications.
+- **Window manager:** no “displaying over other apps” notice for the built-in assistant. Its
+  [reply card](../apps/JesusAssistant/README.md#ask-over-any-app) already has a mark in the status bar.
 - **Launcher3:** one-column app list with a prompt, numbered workspaces, a bordered dock, themed
   icons by default. Covers the 4 by 5 and 5 by 5 grids.
 - **Home layout:** an overlay with the summary widget and Agents on the first screen.

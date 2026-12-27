@@ -72,6 +72,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     // Phone Use accepts no more than this for one field.
     private static final int[] RETRY_MS = {1_000, 4_000, 10_000};
+    private static final long RESTORE_MS = 6 * 60 * 60_000;
+    private static final long COVERED_MS = 700;
     private static final int MAX_DRAFT = 2000;
 
     private enum Mode {
@@ -128,9 +130,14 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     // The window. All null while it is not on screen.
     private Context window;
     private LiveReplyPanel panel;
+    // What the body shows, and the view that gets the rest of a running answer.
     private Mode drawn;
+    private int drawnTurns;
+    private TextView growing;
     private WindowManager.LayoutParams params;
     private boolean serviceOn, typing;
+    /** What Android was last told about this conversation. */
+    private String told = "";
 
     static LiveReply get(Context context) {
         if (instance == null) instance = new LiveReply(context.getApplicationContext());
@@ -238,12 +245,16 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         attach();
     }
 
-    /** After Android restarted the app during a run. The question itself was never saved. */
+    /**
+     * After an update, a restart or a crash. Follows the last run again, or gets the end of it, and
+     * the user can go on in the same conversation. The question itself was never saved.
+     */
     void restore() {
         if (state != null) return;
         SharedPreferences saved = saved();
         String thread = saved.getString("thread", "");
-        if (thread.isEmpty()) return;
+        long age = System.currentTimeMillis() - saved.getLong("at", 0);
+        if (thread.isEmpty() || age < 0 || age > RESTORE_MS) return;
         state = new LiveReplyState(saved.getString("environment", ""), thread);
         state.attached(saved.getString("turn", ""));
         state.messageId = saved.getString("message", "");
@@ -604,9 +615,28 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     }
 
     private void changed() {
+        render();
+        // Text arrives up to ten times a second. Only the card needs to know about that.
+        String now =
+                state == null
+                        ? "" + (draft != null)
+                        : String.join(
+                                " ",
+                                state.environmentId,
+                                state.threadId,
+                                state.turnId,
+                                state.messageId,
+                                "" + state.phase,
+                                state.reason,
+                                "" + state.reconnecting,
+                                "" + state.seen,
+                                "" + (draft != null));
+        if (now.equals(told)) return;
+        told = now;
         // A new conversation has nothing to return to until T3 has named it.
-        if (state != null && live() && !state.threadId.isEmpty()) {
+        if (state != null && !state.threadId.isEmpty()) {
             saved().edit()
+                    .putLong("at", System.currentTimeMillis())
                     .putString("environment", state.environmentId)
                     .putString("thread", state.threadId)
                     .putString("turn", state.turnId)
@@ -616,7 +646,6 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             saved().edit().clear().apply();
         }
         phone.watch(live());
-        render();
         NotificationManager notes = app.getSystemService(NotificationManager.class);
         if (live() && !serviceOn) {
             serviceOn = true;
@@ -824,9 +853,33 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             remove();
             return;
         }
-        if (panel == null && !add()) return;
+        if (panel == null) {
+            if (!add()) return;
+            if (mode == Mode.COMPOSE) main.postDelayed(new Covered(panel), COVERED_MS);
+        }
         if (state != null && !state.running()) state.seen = true;
         draw();
+    }
+
+    /**
+     * A few system screens, such as permission dialogs and the contact editor, make Android hide
+     * every overlay, and it doesn't tell this app. The prompt then never gets focus. What the user
+     * types would go to the screen behind it, so open Agents instead.
+     */
+    private final class Covered implements Runnable {
+        private final LiveReplyPanel prompt;
+
+        Covered(LiveReplyPanel prompt) {
+            this.prompt = prompt;
+        }
+
+        @Override
+        public void run() {
+            if (panel != prompt || mode != Mode.COMPOSE || panel.hasWindowFocus()) return;
+            if (state == null) dismiss();
+            else fold();
+            start(new Intent(app, T3Activity.class));
+        }
     }
 
     private void rebuild() {
@@ -910,6 +963,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         View host = (View) old.getParent();
         panel = null;
         drawn = null;
+        growing = null;
         typing = false;
         old.listen(null);
         window.getSystemService(WindowManager.class).removeViewImmediate(host);
@@ -1219,20 +1273,21 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         LinearLayout body = panel.findViewById(R.id.live_body);
         ScrollView scroll = panel.findViewById(R.id.live_scroll);
         boolean empty = state == null || compose && state.answer().isEmpty();
-        // Growing text keeps its view, so a screen reader doesn't lose its place.
+        // Growing text keeps its view, so a reader or screen reader doesn't lose its place.
         if (!empty
-                && mode == Mode.CARD
-                && drawn == Mode.CARD
+                && growing != null
+                && drawn == mode
+                && drawnTurns == state.turns.size()
                 && state.running()
-                && problem() == 0
-                && body.getChildCount() == 1
                 && !state.answer().isEmpty()) {
-            TextView answer = (TextView) body.getChildAt(0);
-            answer.setText(styled(state.answer()));
-            panel.post(() -> more(answer));
+            boolean atEnd = !sheet || !scroll.canScrollVertically(1);
+            growing.setText(styled(state.answer()));
+            if (atEnd) follow(scroll);
             return;
         }
-        drawn = state == null || state.answer().isEmpty() ? null : mode;
+        drawn = mode;
+        growing = null;
+        drawnTurns = state == null ? 0 : state.turns.size();
         body.removeAllViews();
         visible(R.id.live_more, false);
         scroll.setVisibility(empty ? View.GONE : View.VISIBLE);
@@ -1251,8 +1306,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                     right.setMargins(dp(40), dp(8), 0, dp(12));
                     body.addView(asked, right);
                 }
-                if (!turn.answer.isEmpty()) body.addView(prose(styled(turn.answer)));
+                if (turn.answer.isEmpty()) continue;
+                growing = prose(styled(turn.answer));
+                body.addView(growing);
             }
+            if (state.answer().isEmpty()) growing = null;
         } else if (!state.answer().isEmpty()) {
             TextView answer = prose(styled(state.answer()));
             if (compose) {
@@ -1261,7 +1319,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 answer.setTextColor(window.getColor(R.color.jos_text_muted));
             }
             body.addView(answer);
-            if (!compose) panel.post(() -> more(answer));
+            if (!compose && state.running()) growing = answer;
+            else if (!compose) panel.post(() -> more(answer));
         }
         int problem = compose ? 0 : problem();
         if (problem != 0) {
@@ -1271,8 +1330,18 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             body.addView(said);
         }
         scroll.setVisibility(body.getChildCount() == 0 ? View.GONE : View.VISIBLE);
-        if (sheet) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+        // A running answer shows its newest lines. A finished one is read from the start.
+        if (sheet || growing != null) follow(scroll);
         else scroll.scrollTo(0, 0);
+    }
+
+    /** Moves to the end, once the new text has been laid out. */
+    private void follow(ScrollView scroll) {
+        scroll.post(
+                () -> {
+                    View body = scroll.getChildAt(0);
+                    scroll.scrollTo(0, Math.max(0, body.getHeight() - scroll.getHeight()));
+                });
     }
 
     /** Says how much of a long answer is below the card's edge. */
