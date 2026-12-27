@@ -62,6 +62,7 @@ public final class PanelTests extends Instrumentation {
     private int userRotation;
     private boolean turned;
     private boolean screenChanged;
+    private boolean shadeRequested;
     private boolean restoreDisabledLock;
 
     @Override
@@ -132,7 +133,8 @@ public final class PanelTests extends Instrumentation {
                 interrupt();
                 stage = "restore";
                 require(restore());
-                result.putString("passed", "shade,home,rotate,lock,share,selection,isolated");
+                result.putString(
+                        "passed", "offline,shade,home,rotate,lock,share,selection,isolated");
             } else {
                 after(marker.getString("history", ""));
                 stage = "clear_marker";
@@ -404,8 +406,14 @@ public final class PanelTests extends Instrumentation {
             shell("locksettings set-disabled false");
             require("false".equals(shell("locksettings get-disabled").trim()));
         }
-        tap("time", "/time");
-        await("draft", "/time");
+        stage = "offline_shade";
+        enter(FIRST);
+        tap("send", "Save offline");
+        offline();
+        shade(true);
+        offline();
+        tap("stop", "Stop");
+        enter("/time");
         tap("close", null);
 
         stage = "portrait";
@@ -449,6 +457,8 @@ public final class PanelTests extends Instrumentation {
                     absent("history");
                 });
         stage = "pending_" + how + "_stopped";
+        // SCREEN_OFF finishes the panel. A new intent could mask a missed cancellation.
+        if ("lock".equals(how)) waitUntil(() -> activityGone("AssistActivity"));
         // Neither rotation nor a shade dismissal should require another launch.
         if ("home".equals(how) || "lock".equals(how)) openPanel();
         await("threads", "Thread 1");
@@ -504,26 +514,37 @@ public final class PanelTests extends Instrumentation {
             stage = name + "_return";
             turn(UiAutomation.ROTATION_FREEZE_0);
         } else if ("shade".equals(how)) {
-            // The shade can take focus without pausing the activity under it.
-            stage = name + "_open";
-            require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS));
-            try {
-                waitUntil(() -> focused("NotificationShade"));
-                SystemClock.sleep(SETTLE_MS);
-                require(focused("NotificationShade"));
-            } finally {
-                require(
-                        ui.performGlobalAction(
-                                AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE));
-            }
-            stage = name + "_return";
-            String app = name.startsWith("pending_") ? APP : getTargetContext().getPackageName();
-            waitUntil(() -> focused(" u0 " + app + "/"));
+            shade(name.startsWith("pending_"));
             checkReturn.run();
         } else {
             require("lock".equals(how));
             lock(name);
         }
+    }
+
+    /** Verify that the shade took focus while the panel stayed resumed. */
+    private void shade(boolean panel) {
+        String name = stage;
+        stage = name + "_open";
+        shadeRequested = true;
+        require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS));
+        waitUntil(this::shadeFocused);
+        SystemClock.sleep(SETTLE_MS);
+        stage = name + "_covered";
+        if (panel) require("RESUMED".equals(panelState(shell("dumpsys activity -a activities"))));
+        else waitUntil(() -> activityGone("ShareActivity"));
+        require(shadeFocused());
+        stage = name + "_return";
+        require(
+                ui.performGlobalAction(
+                        AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE));
+        String app = panel ? APP : getTargetContext().getPackageName();
+        waitUntil(() -> focused(" u0 " + app + "/"));
+        shadeRequested = false;
+    }
+
+    private boolean shadeFocused() {
+        return focused(" u0 NotificationShade}");
     }
 
     /** The freeze constants match the display's own rotation constants. */
@@ -581,6 +602,17 @@ public final class PanelTests extends Instrumentation {
         if (ui == null) return true;
         boolean restored = true;
         deadline = SystemClock.elapsedRealtime() + 15_000;
+        if (shadeRequested) {
+            try {
+                ui.performGlobalAction(
+                        AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+                SystemClock.sleep(SETTLE_MS);
+                waitUntil(() -> focused(" u0 ") && !shadeFocused());
+                shadeRequested = false;
+            } catch (RuntimeException | AssertionError failure) {
+                restored = false;
+            }
+        }
         if (turned) {
             try {
                 require(ui.setRotation(userRotation));
@@ -686,7 +718,7 @@ public final class PanelTests extends Instrumentation {
             only = node;
         }
         require(only != null);
-        click(row(only));
+        selectRow("Thread 1");
         await("threads", "Thread 1");
     }
 
@@ -783,20 +815,31 @@ public final class PanelTests extends Instrumentation {
         return false;
     }
 
+    private boolean activityGone(String simpleName) {
+        String dump = shell("dumpsys activity -a activities");
+        return dump.contains("mActivityComponent=com.android.launcher3/")
+                && !dump.contains("mActivityComponent=" + APP + "/." + simpleName);
+    }
+
     private boolean backgrounded(boolean pending) {
         String dump = shell("dumpsys activity -a activities");
         if (!dump.contains("mActivityComponent=com.android.launcher3/")
                 || dump.contains("mActivityComponent=" + APP + "/.ShareActivity")) return false;
         if (!pending) return true;
+        String state = panelState(dump);
+        return state.equals("PAUSED") || state.equals("STOPPED");
+    }
+
+    private static String panelState(String dump) {
         boolean panel = false;
         for (String line : dump.split("\n")) {
             line = line.trim();
             if (line.startsWith("mActivityComponent="))
                 panel = line.equals("mActivityComponent=" + APP + "/.AssistActivity");
             if (panel && line.startsWith("state="))
-                return line.startsWith("state=PAUSED ") || line.startsWith("state=STOPPED ");
+                return line.substring("state=".length()).split(" ", 2)[0];
         }
-        return false;
+        return "";
     }
 
     private void send(String text) {
@@ -904,16 +947,31 @@ public final class PanelTests extends Instrumentation {
         // The popup's dynamic framework rows have no application IDs. Match an exact label
         // and only ascend within this app to its clickable list item.
         String label = "Thread " + id;
-        click(row(await(null, label)));
+        selectRow(label);
         await("threads", label);
     }
 
-    private static AccessibilityNodeInfo row(AccessibilityNodeInfo node) {
-        while (!node.isClickable()) {
-            node = node.getParent();
-            require(ours(node));
+    /** A popup can expose its text before its list items are visible and enabled. */
+    private void selectRow(String label) {
+        long until = Math.min(deadline, SystemClock.elapsedRealtime() + 6_000);
+        while (SystemClock.elapsedRealtime() < until) {
+            AccessibilityNodeInfo menu = root();
+            if (ours(menu)
+                    && menu.findAccessibilityNodeInfosByViewId(APP + ":id/threads").isEmpty()) {
+                for (AccessibilityNodeInfo text : menu.findAccessibilityNodeInfosByText(label)) {
+                    if (!ours(text) || !label.equals(value(text)) || !text.isVisibleToUser())
+                        continue;
+                    AccessibilityNodeInfo row = text;
+                    while (ours(row) && !row.isClickable()) row = row.getParent();
+                    if (ours(row) && row.isVisibleToUser() && row.isEnabled()) {
+                        click(row);
+                        return;
+                    }
+                }
+            }
+            SystemClock.sleep(100);
         }
-        return node;
+        throw new AssertionError();
     }
 
     private void enter(String text) {

@@ -63,7 +63,7 @@ export function panelResult(
     after: "reboot,drafts,history,no_replay",
     share: "resolve,reject,discard,leave,confirm,isolated",
     selection: "resolve,reject,discard,leave,confirm,result,isolated",
-    interrupt: "shade,home,rotate,lock,share,selection,isolated",
+    interrupt: "offline,shade,home,rotate,lock,share,selection,isolated",
   }[phase];
   const label =
     phase === "before" || phase === "after" ? phase + " reboot" : phase;

@@ -94,7 +94,7 @@ public final class ShareActivity extends Activity {
 
     private void discard() {
         shared = null;
-        finish();
+        if (!isFinishing()) finish();
     }
 
     @Override

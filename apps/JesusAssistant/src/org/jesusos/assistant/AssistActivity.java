@@ -166,7 +166,10 @@ public final class AssistActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         // System UI can cover a resumed activity without calling onPause.
-        if (!hasFocus && resumed && book != null && book.state() == State.CONFIRM) stopRequest();
+        if (!hasFocus && resumed && book != null && book.state() == State.CONFIRM) {
+            book.stop();
+            update();
+        }
     }
 
     @Override
@@ -254,7 +257,7 @@ public final class AssistActivity extends Activity {
     }
 
     private void submit() {
-        if (!interactive() || book.state() == State.CONFIRM) return;
+        if (!interactive() || !hasWindowFocus() || book.state() == State.CONFIRM) return;
         boolean retryOffline = book.state() == State.OFFLINE;
         Object token = book.submit();
         if (token != null) {

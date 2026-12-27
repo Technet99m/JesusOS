@@ -91,7 +91,7 @@ test("selection requires a single result and proof the caller received no data",
 test("exercise interrupted consent without configuring Assist or installing the panel", async () => {
   const commands: string[][] = [];
   const events: unknown[] = [];
-  const cases = "shade,home,rotate,lock,share,selection,isolated";
+  const cases = "offline,shade,home,rotate,lock,share,selection,isolated";
   const pass = [
     "INSTRUMENTATION_RESULT: result=PASS",
     "INSTRUMENTATION_RESULT: phase=interrupt",
