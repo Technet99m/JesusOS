@@ -43,7 +43,7 @@
     <string name="live_send_again">Send again</string>
     <string name="live_send">Send</string>
     <string name="live_stop">Stop</string>
-    <string name="live_dismiss">Dismiss reply</string>
+    <string name="live_dismiss">Close reply</string>
     <string name="live_fold">Fold into the status bar</string>
     <string name="live_expand">Show the whole conversation</string>
     <string name="live_collapse">Show less</string>

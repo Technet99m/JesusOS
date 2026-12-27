@@ -64,6 +64,8 @@ final class LiveReplyState {
     Phase phase = Phase.IDLE;
     String reason = "", kind = "";
     boolean truncated, reconnecting;
+    /** Whether it runs on this phone. The ID alone doesn't say so once T3 has replaced it. */
+    boolean local;
     /** Whether the user has seen the current outcome. */
     boolean seen = true;
 
@@ -73,6 +75,7 @@ final class LiveReplyState {
 
     LiveReplyState(String environmentId, String threadId) {
         this.environmentId = environmentId;
+        local = LOCAL.equals(environmentId);
         this.threadId = threadId;
     }
 

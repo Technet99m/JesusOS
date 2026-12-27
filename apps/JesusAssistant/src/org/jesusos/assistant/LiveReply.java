@@ -256,6 +256,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         long age = System.currentTimeMillis() - saved.getLong("at", 0);
         if (thread.isEmpty() || age < 0 || age > RESTORE_MS) return;
         state = new LiveReplyState(saved.getString("environment", ""), thread);
+        state.local = saved.getBoolean("local", true);
         state.attached(saved.getString("turn", ""));
         state.messageId = saved.getString("message", "");
         attach();
@@ -638,6 +639,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             saved().edit()
                     .putLong("at", System.currentTimeMillis())
                     .putString("environment", state.environmentId)
+                    .putBoolean("local", state.local)
                     .putString("thread", state.threadId)
                     .putString("turn", state.turnId)
                     .putString("message", state.messageId)
@@ -987,7 +989,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         params.y = dp(8);
         float share = mode == Mode.SHEET ? .62f : screen.width() > screen.height() ? .6f : .4f;
         // The user is typing in the app. Leave its text field visible.
-        if (typing && mode == Mode.CARD) share = .22f;
+        if (typing && mode == Mode.CARD) share = note == 0 ? .22f : .3f;
         panel.limit(Math.round(screen.height() * share), mode == Mode.SHEET);
     }
 
@@ -1029,7 +1031,13 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         on(R.id.live_chat, v -> openChat());
         on(R.id.live_header_chat, v -> openChat());
         on(R.id.live_close, v -> dismiss());
-        on(R.id.live_header_close, v -> dismiss());
+        // Closing never abandons a run. It goes on behind the mark in the status bar.
+        on(
+                R.id.live_header_close,
+                v -> {
+                    if (live()) fold();
+                    else dismiss();
+                });
         on(R.id.live_more, v -> onDragUp());
         on(R.id.live_send, v -> send());
         on(
@@ -1138,10 +1146,13 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
         visible(R.id.live_header, sheet);
         if (sheet) {
-            String name = state.title.isEmpty() ? app.getString(R.string.live_title) : state.title;
-            text(
-                    R.id.live_name,
-                    state.machine.isEmpty() ? name : name + " · " + state.machine);
+            String machine =
+                    state.local || state.machine.isEmpty()
+                            ? app.getString(R.string.live_on_phone)
+                            : state.machine;
+            // T3 names a thread only after its first answer.
+            boolean named = !state.title.isEmpty() && !state.title.equals("New thread");
+            text(R.id.live_name, named ? state.title + " · " + machine : machine);
         }
         body(sheet, compose);
 
@@ -1272,7 +1283,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private void body(boolean sheet, boolean compose) {
         LinearLayout body = panel.findViewById(R.id.live_body);
         ScrollView scroll = panel.findViewById(R.id.live_scroll);
-        boolean empty = state == null || compose && state.answer().isEmpty();
+        // Once the text is in the app, only the confirmation is left to say.
+        boolean empty =
+                state == null
+                        || compose && state.answer().isEmpty()
+                        || mode == Mode.CARD && note == R.string.live_inserted;
         // Growing text keeps its view, so a reader or screen reader doesn't lose its place.
         if (!empty
                 && growing != null
@@ -1291,6 +1306,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         body.removeAllViews();
         visible(R.id.live_more, false);
         scroll.setVisibility(empty ? View.GONE : View.VISIBLE);
+        scroll.setVerticalScrollBarEnabled(sheet);
         if (empty) return;
         if (sheet) {
             for (LiveReplyState.Turn turn : state.turns) {
