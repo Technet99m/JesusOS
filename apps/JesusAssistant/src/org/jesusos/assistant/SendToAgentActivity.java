@@ -48,7 +48,14 @@ public final class SendToAgentActivity extends Activity {
         JSONObject peer;
         String request = "";
         boolean remote;
-        int notice;
+        int notice, readFailure;
+
+        /** A read may finish between detaching the old screen and attaching its replacement. */
+        void retainRead(SendToAgentReader.Shared result, int refusal) {
+            reader = null;
+            shared = result;
+            readFailure = refusal;
+        }
     }
 
     private Held held;
@@ -65,12 +72,13 @@ public final class SendToAgentActivity extends Activity {
         setRecentsScreenshotEnabled(false);
         Intent intent = getIntent();
         setIntent(new Intent());
+        // Even a locked replacement must release the reader and any in-flight run.
+        held = (Held) getLastNonConfigurationInstance();
         if (!AssistActivity.unlocked(this)) return;
         if (!RuntimeProduct.owner(this)) {
             refuse(R.string.send_to_agent_unavailable);
             return;
         }
-        held = (Held) getLastNonConfigurationInstance();
         if (held == null) {
             // Android restarted the app, and an old share isn't read again.
             if (state != null) {
@@ -86,6 +94,9 @@ public final class SendToAgentActivity extends Activity {
                 return;
             }
             if (held.reader != null) held.reader.start(this::onRead);
+        } else if (held.readFailure != 0) {
+            refuse(held.readFailure);
+            return;
         } else if (held.reader != null) {
             held.reader.listen(this::onRead);
         }
@@ -191,6 +202,7 @@ public final class SendToAgentActivity extends Activity {
         if (!built || held == null || isFinishing()) return null;
         Held next = held;
         next.request = request.getText().toString();
+        if (next.reader != null) next.reader.listen(next::retainRead);
         if (next.run != null) next.run.listen(null);
         // The next screen owns it now, so onDestroy doesn't drop it.
         held = null;

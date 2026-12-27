@@ -107,19 +107,8 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 		direct := *route.api
 		direct.token = s.FileToken
 		if err := t.dispatchFiles(ctx, r, &direct); err != nil {
-			// An authenticated shell read happens before the dispatch. Only
-			// a confirmed 401 should force the user to enter a new code.
 			if err == unauthorized {
-				h.mu.Lock()
-				defer h.mu.Unlock()
-				current := h.state
-				if h.route == route && current.FileToken == s.FileToken && !current.Removing {
-					current.FileToken = ""
-					if t.daemon.savePeer(current) != nil {
-						return disconnected
-					}
-				}
-				return refused
+				return t.expireFiles(direct.token)
 			}
 			return err
 		}
@@ -148,6 +137,22 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 		r.ThreadID, r.TurnID, r.MessageID = run.ThreadID, run.RunID, run.MessageID
 	}
 	return t.remember(r, original, s.RouteID, fresh, client)
+}
+
+// Only a definitive 401 invalidates the attachment session. An old stream
+// cannot discard credentials paired while its Stop was in flight.
+func (t *replyTarget) expireFiles(token string) error {
+	h := &t.daemon.peers
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	current := h.state
+	if h.route == t.route && current.FileToken == token && !current.Removing {
+		current.FileToken = ""
+		if t.daemon.savePeer(current) != nil {
+			return disconnected
+		}
+	}
+	return refused
 }
 
 func (t *replyTarget) remember(r *cardRequest, original, selection string, fresh, client bool) error {

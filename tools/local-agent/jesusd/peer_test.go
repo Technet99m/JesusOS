@@ -84,12 +84,21 @@ func TestPeerCardRealServer(t *testing.T) {
 	backend, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", b.port))
 	proxy := httputil.NewSingleHostReverseProxy(backend)
 	var down, expired atomic.Bool
+	var stopStatus atomic.Int32
+	var refuseStop int32
 	slow := os.Getenv("JESUSD_SLOW_PEER") == "1"
 	draft := os.Getenv("JESUSD_DRAFT_PEER") == "1"
 	var dropped, recovered bool
 	tlsServer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if down.Load() {
 			panic(http.ErrAbortHandler)
+		}
+		if status := stopStatus.Load(); status != 0 && r.URL.Path == "/ws" {
+			state, _ := a.peers.snapshot()
+			if state.FileToken != "" && r.Header.Get("Authorization") == "Bearer "+state.FileToken {
+				w.WriteHeader(int(status))
+				return
+			}
 		}
 		if expired.Load() && r.URL.Path == "/api/orchestration/shell" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -153,7 +162,9 @@ func TestPeerCardRealServer(t *testing.T) {
 			if m["environmentId"] != env {
 				t.Fatal("wrong machine")
 			}
-			if !dropped && (slow && strings.Count(text, "LabPulse Studio ") >= 3 || draft && strings.Contains(text, "after lunch")) {
+			// Interrupt after three streamed paragraphs, independently of the fixture wording.
+			draftReady := draft && r.Text == "Draft a reply to this" && strings.Count(text, "\n\n") >= 3
+			if !dropped && (slow && strings.Count(text, "LabPulse Studio ") >= 3 || draftReady) {
 				dropped = true
 				down.Store(true)
 				tlsServer.CloseClientConnections()
@@ -170,6 +181,7 @@ func TestPeerCardRealServer(t *testing.T) {
 				return m
 			}
 			if stop && len(text) > 0 {
+				stopStatus.Store(refuseStop)
 				io.WriteString(c, "{\"operation\":\"cancel\"}\n")
 				stop = false
 			}
@@ -272,7 +284,7 @@ func TestPeerCardRealServer(t *testing.T) {
 		t.Fatal("same-thread continuation after file dispatch failed")
 	}
 	if draft {
-		if next["text"] != "Thanks, Maya! Friday works." {
+		if next["text"] != "Thanks, Maya! Thursday works." {
 			t.Fatal("unexpected follow-up answer")
 		}
 		checkDraftTurns(t, b.home)
@@ -290,6 +302,30 @@ func TestPeerCardRealServer(t *testing.T) {
 	if send(r, true)["state"] != "interrupted" {
 		t.Fatal("client interrupt failed")
 	}
+	// Revoke only the file client while a long reply is underway. The
+	// link can still observe it but may never replace the client for Stop.
+	r.CommandID = "ab2635bf-89fb-408d-abf7-c3de6a9cb933"
+	r.MessageID = "0d57ebb0-f63f-48f5-b2df-412538c2831d"
+	r.Text = "SlowStudio906"
+	observe := cardRequest{Attach: true, EnvironmentID: env, ThreadID: r.ThreadID, MessageID: r.MessageID}
+	checkStop := func(request cardRequest, status int32, keepToken bool) {
+		t.Helper()
+		refuseStop = status
+		result := send(request, true)
+		stopStatus.Store(0)
+		state, _ := a.peers.snapshot()
+		if result["reason"] != "stop_refused" || result["accepted"] != nil || (state.FileToken != "") != keepToken {
+			t.Fatal("Stop did not respect file authority", status, result["state"], result["reason"])
+		}
+	}
+	checkStop(r, http.StatusForbidden, true)
+	checkStop(observe, http.StatusUnauthorized, false)
+	checkStop(observe, 0, false)
+	act(peerRequest{Action: "attachments", EnvironmentID: env, PairingCode: pairCode(t, b)})
+	if send(observe, true)["state"] != "interrupted" {
+		t.Fatal("Stop after re-pairing failed")
+	}
+	r.Text = "Review the notes"
 	expired.Store(true)
 	r.CommandID = "9d579b88-baf5-46a0-9869-99f836342860"
 	r.MessageID = "18abff45-015c-4ec5-9832-eec021b6fe62"

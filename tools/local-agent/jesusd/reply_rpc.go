@@ -98,7 +98,10 @@ func (a *replyAPI) open(ctx context.Context) (*ws.Socket, error) {
 		return nil, err
 	}
 	sock, status, err := ws.Open(a.client, req, 16<<20)
-	if status == 401 || status == 403 {
+	if status == http.StatusUnauthorized {
+		return nil, unauthorized
+	}
+	if status == http.StatusForbidden {
 		return nil, refused
 	}
 	if err != nil {
