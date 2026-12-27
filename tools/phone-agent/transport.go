@@ -1,11 +1,12 @@
-// Linux guest only. The trusted launcher pins the UID of Android's signed
-// controller. Android independently checks the connecting guest process's UID.
+// The product authenticates the controller by its dedicated Android socket
+// label and owner app UID. The isolated lab launcher supplies a numeric pin.
 package main
 
 import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -13,15 +14,20 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 )
 
 const endpoint = "@org.jesusos.phoneagent.v1"
 
-// Native Android children receive the pin directly. Only the separate
-// Debian test environment has a private /etc.
+// Outside the valid Android UID range. An explicit --android never falls back
+// to the lab pin when the SELinux check fails.
+const androidPeer uint32 = ^uint32(0)
+
 func controllerUID(args []string) (uint32, error) {
 	var value string
 	switch {
+	case len(args) == 1 && args[0] == "--android":
+		return androidPeer, nil
 	case len(args) == 0:
 		pin, err := os.ReadFile("/etc/jesusos-phone-uid")
 		if err != nil {
@@ -40,7 +46,35 @@ func controllerUID(args []string) (uint32, error) {
 	return uint32(uid), nil
 }
 
-func query(address string, uid uint32, request json.RawMessage) (json.RawMessage, error) {
+// Match libselinux levelFrom=all for user zero and the observed app id.
+func matchesController(uid uint32, label string) bool {
+	if uid < 10000 || uid > 19999 {
+		return false
+	}
+	app := uid - 10000
+	expected := fmt.Sprintf("u:r:jesus_phone:s0:c%d,c%d,c512,c768", app&255, 256+(app>>8))
+	return strings.TrimSuffix(label, "\x00") == expected
+}
+
+func androidController(fd uintptr, uid uint32) bool {
+	var label [128]byte
+	size := uint32(len(label))
+	_, _, errno := syscall.Syscall6(syscall.SYS_GETSOCKOPT, fd, syscall.SOL_SOCKET, syscall.SO_PEERSEC,
+		uintptr(unsafe.Pointer(&label[0])), uintptr(unsafe.Pointer(&size)), 0)
+	return errno == 0 && size <= uint32(len(label)) && matchesController(uid, string(label[:size]))
+}
+
+// The trusted launcher selects the grant. Never take it from an MCP argument
+// or include it in an observation.
+func query(address string, uid uint32, request json.RawMessage, taskID string) (json.RawMessage, error) {
+	if taskID != "" {
+		var fields map[string]json.RawMessage
+		if !uuid.MatchString(taskID) || json.Unmarshal(request, &fields) != nil || fields == nil || fields["taskId"] != nil {
+			return nil, errors.New("invalid grant")
+		}
+		fields["taskId"], _ = json.Marshal(taskID)
+		request, _ = json.Marshal(fields)
+	}
 	if len(request) > 4096 || !json.Valid(request) || bytes.ContainsAny(request, "\r\n") {
 		return nil, errors.New("invalid request")
 	}
@@ -56,12 +90,19 @@ func query(address string, uid uint32, request json.RawMessage) (json.RawMessage
 	if err != nil {
 		return nil, err
 	}
-	var peer *syscall.Ucred
-	var peerErr error
+	trusted := false
 	err = raw.Control(func(fd uintptr) {
-		peer, peerErr = syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
+		peer, err := syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
+		if err != nil || peer == nil {
+			return
+		}
+		if uid == androidPeer {
+			trusted = androidController(fd, peer.Uid)
+		} else {
+			trusted = peer.Uid == uid
+		}
 	})
-	if err != nil || peerErr != nil || peer == nil || peer.Uid != uid {
+	if err != nil || !trusted {
 		return nil, errors.New("unexpected Android peer")
 	}
 	if _, err = c.Write(append(bytes.Clone(request), '\n')); err != nil {

@@ -9,6 +9,7 @@ for apk in "${1:?PhoneAgent.apk required}" "${2:-}"; do
     "$tools/apksigner" verify "$apk"
     manifest=$("$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml)
     grep -Fq 'org.jesusos.phoneagent' <<<"$manifest"
+    grep -Fq 'org.jesusos.phoneagent.tasks' <<<"$manifest"
     grep -Fq 'android.permission.BIND_ACCESSIBILITY_SERVICE' <<<"$manifest"
     if grep -q 'uses-permission' <<<"$manifest"; then
         echo 'Phone Use must not request network or privileged permissions' >&2
@@ -31,4 +32,7 @@ jdk=${JAVA_HOME:-$(dirname "$(dirname "$(realpath "$(command -v javac)")")")}
 cc -Wall -Wextra -Werror -I"$jdk/include" -I"$jdk/include/linux" \
     "$here/tests/peer_test.c" -o "$work/peer-test"
 "$work/peer-test"
+javac --release 11 -Xlint:all -Werror -d "$work" \
+    "$here/src/org/jesusos/phoneagent/TaskLog.java" "$here/tests/TaskLogTest.java"
+java -cp "$work" org.jesusos.phoneagent.TaskLogTest
 echo 'Phone Use package and socket checks passed'

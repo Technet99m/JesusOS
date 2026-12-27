@@ -74,7 +74,8 @@ public final class MainActivity extends Activity {
         TextView scope = findViewById(R.id.scope);
         scope.setText(
                 "Available for five minutes per task · "
-                        + String.join(", ", Access.apps(this).values()));
+                        + String.join(", ", Access.apps(this).values())
+                        + " · Settings (dark theme only)");
         start.setText(connected ? "Start" : "Enable Phone Use in Accessibility");
         start.setEnabled(!running && ready);
         request.setEnabled(!running);

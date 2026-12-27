@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 final class Decisions {
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static long session;
+    private static String taskId;
     private static Decision pending;
     private static String state = "idle";
 
@@ -31,7 +32,8 @@ final class Decisions {
         }
     }
 
-    static synchronized void begin() {
+    static synchronized void begin(String id) {
+        taskId = id;
         session++;
         clear("working");
     }
@@ -57,6 +59,24 @@ final class Decisions {
             clear("working");
         }
         decision.receive.accept(SystemClock.elapsedRealtime() >= decision.deadline ? null : action);
+    }
+
+    // Keep the grant through the terminal result, replacing it only on a fresh start.
+    // Hold the same monitor through validation and claim. next() also checks the
+    // session after waiting, so a second start can never supply the reply.
+    static synchronized byte[] exchange(JSONObject request)
+            throws JSONException, InterruptedException {
+        if (taskId == null ? request.has("taskId") : !taskId.equals(request.remove("taskId")))
+            return state("stale");
+        String op = request.optString("op");
+        if (request.length() == 1 && "status".equals(op)) return state(status());
+        if (request.length() == 1 && "observe".equals(op)) {
+            byte[] current = observe();
+            return current == null ? state(status()) : current;
+        }
+        if ("act".equals(op) && request.length() == 3 && request.opt("id") instanceof String)
+            return next(request.getString("id"), request.getJSONObject("decision"));
+        return state("invalid");
     }
 
     static synchronized String status() {

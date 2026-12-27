@@ -20,7 +20,7 @@ final class Access {
     static final String PRACTICE = "org.jesusos.phonepractice";
     static final String PARCEL = "org.jesusos.testparcel";
     static final String CALCULATOR = "com.android.calculator2";
-    private static final String ASSISTANT = "org.jesusos.assistant";
+    static final String ASSISTANT = "org.jesusos.assistant";
 
     private static native boolean runtimePeer(int fd, boolean allowDebug);
 
@@ -42,6 +42,10 @@ final class Access {
                 return false;
             }
         }
+        return assistant(context, uid);
+    }
+
+    static boolean assistant(Context context, int uid) {
         try {
             PackageManager pm = context.getPackageManager();
             PackageInfo info = pm.getPackageInfo(ASSISTANT, 0);

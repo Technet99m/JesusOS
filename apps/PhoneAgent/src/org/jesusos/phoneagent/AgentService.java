@@ -2,7 +2,11 @@ package org.jesusos.phoneagent;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -18,6 +22,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.Button;
 import android.widget.TextView;
@@ -43,6 +48,20 @@ public final class AgentService extends AccessibilityService {
     private Run active;
     private GuestEndpoint endpoint;
     private View bar;
+    private final BroadcastReceiver screenOff =
+            new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) stop();
+                }
+            };
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        registerReceiver(
+                screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED);
+    }
 
     static boolean connected() {
         return service != null;
@@ -58,12 +77,30 @@ public final class AgentService extends AccessibilityService {
 
     static void start(MainActivity owner, String task) {
         if (running() || !connected() || !owner.hasWindowFocus() || !Access.enabled(owner)) return;
-        service.dismiss();
-        Run run = service.new Run(owner, task);
-        service.active = run;
-        Decisions.begin();
-        owner.refresh();
-        run.begin();
+        service.begin(owner, task, null);
+    }
+
+    static void startTheme(String id) {
+        service.begin(null, ThemeScope.ENABLE, id);
+    }
+
+    private void begin(MainActivity owner, String task, String requestId) {
+        dismiss();
+        active = new Run(owner, task, requestId);
+        Decisions.begin(requestId);
+        try {
+            active.begin();
+        } catch (RuntimeException unavailable) {
+            active = null;
+            Decisions.clear("unavailable");
+            result = "Could not show Phone Use controls.";
+            dismiss();
+        }
+        if (owner != null) owner.refresh();
+    }
+
+    static void cancelTheme(String id) {
+        if (running() && id.equals(service.active.requestId)) stop();
     }
 
     static void leftStart(MainActivity activity) {
@@ -91,6 +128,7 @@ public final class AgentService extends AccessibilityService {
             stop();
             service = null;
         }
+        unregisterReceiver(screenOff);
         dismiss();
         reader.shutdownNow();
         if (endpoint != null) endpoint.close();
@@ -106,7 +144,8 @@ public final class AgentService extends AccessibilityService {
     @Override
     public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
-        if (active != null) active.end("configuration", "Display changed. Stopped.");
+        if (active != null && !active.expectedNightChange(config))
+            active.end("configuration", "Display changed. Stopped.");
     }
 
     @Override
@@ -125,7 +164,11 @@ public final class AgentService extends AccessibilityService {
 
     private void dismiss() {
         if (bar != null) {
-            getSystemService(WindowManager.class).removeViewImmediate(bar);
+            try {
+                getSystemService(WindowManager.class).removeViewImmediate(bar);
+            } catch (IllegalArgumentException absent) {
+                // addView failed before Android registered the overlay.
+            }
             bar = null;
         }
     }
@@ -134,7 +177,11 @@ public final class AgentService extends AccessibilityService {
         private static final int LIMIT = 16;
         private final long deadline = SystemClock.elapsedRealtime() + 300000;
         private final String task;
-        private final Map<String, String> apps = Access.apps(AgentService.this);
+        private final Map<String, String> apps;
+        private final String requestId;
+        private final boolean theme, desired;
+        private boolean switchSent;
+        private Configuration beforeToggle;
         private MainActivity owner;
         private String target, previousRevision, previousImage;
         private String last = "", typed = "";
@@ -146,9 +193,25 @@ public final class AgentService extends AccessibilityService {
         private TextView progress;
         private Button stop;
 
-        Run(MainActivity owner, String task) {
+        Run(MainActivity owner, String task, String requestId) {
+            this.requestId = requestId;
+            desired = ThemeScope.ENABLE.equals(task);
+            boolean lab = (getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0;
+            theme = desired || (lab && ThemeScope.RESTORE.equals(task));
+            apps = theme ? Map.of(ThemeScope.PACKAGE, "Settings") : Access.apps(AgentService.this);
             this.owner = owner;
             this.task = task;
+        }
+
+        private boolean expectedNightChange(Configuration config) {
+            if (beforeToggle == null || ThemeScope.dark(config) != desired) return false;
+            Configuration expected = new Configuration(beforeToggle);
+            expected.uiMode =
+                    (expected.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                            | (config.uiMode & Configuration.UI_MODE_NIGHT_MASK);
+            if (expected.diff(config) != 0) return false;
+            beforeToggle = null;
+            return true;
         }
 
         void begin() {
@@ -198,7 +261,7 @@ public final class AgentService extends AccessibilityService {
             p.setTitle("Phone Use");
             getSystemService(WindowManager.class).addView(bar, p);
             main.postDelayed(() -> end("timeout", "Time limit reached."), 300000);
-            progress.setText("Phone Use · Choosing an app");
+            progress.setText(theme ? task : "Phone Use · Choosing an app");
             bar.post(
                     () -> {
                         if (live()) ask(null, "");
@@ -213,7 +276,10 @@ public final class AgentService extends AccessibilityService {
                     || !bar.isAttachedToWindow()
                     || !bar.isShown()
                     || (owner != null && !owner.hasWindowFocus())
-                    || (target != null && !Access.apps(AgentService.this).containsKey(target))) {
+                    || (target != null
+                            && !(theme
+                                    ? ThemeScope.launch(AgentService.this) != null
+                                    : Access.apps(AgentService.this).containsKey(target)))) {
                 end("unavailable", "Phone Use paused. Check the screen and start again.");
                 return false;
             }
@@ -226,6 +292,15 @@ public final class AgentService extends AccessibilityService {
             bound = null;
             previousImage = null;
             Decisions.clear(state);
+            if (requestId != null)
+                TaskProvider.finish(
+                        AgentService.this,
+                        requestId,
+                        "done".equals(state)
+                                ? "success"
+                                : ("stopped".equals(state) || "touch".equals(state)
+                                        ? "cancelled"
+                                        : "failed"));
             result = message;
             if (owner != null) owner.refresh();
             owner = null;
@@ -305,7 +380,7 @@ public final class AgentService extends AccessibilityService {
                                 .put("last", last)
                                 .put("unchanged", failures > 0)
                                 .put("screen", screen == null ? JSONObject.NULL : screen.screen)
-                                .put("png", png);
+                                .put("png", theme ? "" : png);
                 Decisions.offer(payload, this::reply);
             } catch (JSONException e) {
                 end("invalid", "Could not prepare the observation.");
@@ -323,18 +398,26 @@ public final class AgentService extends AccessibilityService {
                 end("declined", "Could not safely complete this task.");
                 return;
             }
-            if (owner != null) {
+            if (target == null) {
                 String app = decision.optString("app");
                 if (!"launch".equals(action)
                         || decision.length() != 2
                         || !apps.containsKey(app)
-                        || !Access.apps(owner).containsKey(app)) {
+                        || (!theme && !Access.apps(owner).containsKey(app))) {
                     invalid();
                     return;
                 }
-                Intent launch = getPackageManager().getLaunchIntentForPackage(app);
-                if (launch == null || !app.equals(launch.getComponent().getPackageName())) {
+                Intent launch =
+                        theme
+                                ? ThemeScope.launch(AgentService.this)
+                                : getPackageManager().getLaunchIntentForPackage(app);
+                if (launch == null
+                        || (!theme && !app.equals(launch.getComponent().getPackageName()))) {
                     invalid();
+                    return;
+                }
+                if (requestId != null && !assistantFocused()) {
+                    end("stale", "Window changed. No further actions.");
                     return;
                 }
                 progress.setText("Opening " + apps.get(app));
@@ -343,7 +426,8 @@ public final class AgentService extends AccessibilityService {
                 owner = null;
                 last = "launch";
                 try {
-                    start.startActivity(launch);
+                    if (start != null) start.startActivity(launch);
+                    else startActivity(launch);
                     main.postDelayed(() -> read(this::ask), 1400);
                 } catch (RuntimeException failed) {
                     end("window", "Could not open the app.");
@@ -370,7 +454,19 @@ public final class AgentService extends AccessibilityService {
                     });
         }
 
-        // Phone Practice is the only writable app. If the request names a
+        private boolean assistantFocused() {
+            for (AccessibilityWindowInfo window : getWindows()) {
+                if (!window.isFocused()) continue;
+                if (!window.isActive()
+                        || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION)
+                    return false;
+                AccessibilityNodeInfo root = window.getRoot();
+                return root != null && Access.ASSISTANT.equals(root.getPackageName());
+            }
+            return false;
+        }
+
+        // Phone Practice is the only app with text input. If the request names a
         // destination code, never type on a near-match or a different detail page.
         private boolean destinationMatches(Observation now) {
             Matcher number = Pattern.compile("(?i)\\bcode\\s*[:#]?\\s*([0-9]{5})\\b").matcher(task);
@@ -394,6 +490,22 @@ public final class AgentService extends AccessibilityService {
             if (!live()) return;
             last = action;
             progress.setText("Step " + steps + " · " + describe(action));
+            if (theme) {
+                if ("done".equals(action)) {
+                    if (d.length() == 2
+                            && ThemeScope.LABEL.equals(d.opt("evidence"))
+                            && now.themeVisible(desired)
+                            && ThemeScope.dark(getResources().getConfiguration()) == desired)
+                        end("done", desired ? "Dark theme is on." : "Dark theme is off.");
+                    else end("unverified", "Could not verify dark theme.");
+                    return;
+                }
+                if (!ThemeScope.permits(
+                        now.control(d.optInt("node", -1)), action, desired, switchSent)) {
+                    invalid();
+                    return;
+                }
+            }
             switch (action) {
                 case "done":
                     String evidence = d.getString("evidence");
@@ -464,15 +576,24 @@ public final class AgentService extends AccessibilityService {
             reader.execute(
                     () -> {
                         BooleanSupplier commit = now.prepare(action, node, typed);
-                        main.post(() -> commit(now, action, commit));
+                        main.post(() -> commit(now, action, node, commit));
                     });
         }
 
-        private void commit(Observation now, String action, BooleanSupplier commit) {
+        private void commit(
+                Observation now, String action, int nodeForCommit, BooleanSupplier commit) {
             if (!live()) return;
             if (commit == null || !now.focused()) {
                 end("stale", "Screen changed. No further actions.");
                 return;
+            }
+            if (theme && "switch".equals(now.control(nodeForCommit).optString("role"))) {
+                beforeToggle = new Configuration(getResources().getConfiguration());
+                if (switchSent || ThemeScope.dark(beforeToggle) == desired) {
+                    invalid();
+                    return;
+                }
+                switchSent = true;
             }
             bound = null;
             if (action.equals("tap") || action.equals("longPress"))
@@ -493,7 +614,7 @@ public final class AgentService extends AccessibilityService {
             if (!live()) return;
             Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
             android.content.ComponentName launcher = home.resolveActivity(getPackageManager());
-            android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+            AccessibilityNodeInfo root = getRootInActiveWindow();
             if (launcher != null
                     && root != null
                     && launcher.getPackageName().equals(root.getPackageName()))
@@ -505,7 +626,7 @@ public final class AgentService extends AccessibilityService {
             // Let the scroll animation and its fading thumb finish before binding pixels.
             main.postDelayed(
                     () -> read(this::ask),
-                    last.startsWith("scroll") || last.equals("swipe") ? 1750 : 950);
+                    theme || last.startsWith("scroll") || last.equals("swipe") ? 1750 : 950);
         }
 
         private void invalid() {

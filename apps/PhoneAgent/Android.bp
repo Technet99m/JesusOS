@@ -2,6 +2,7 @@ android_app {
     name: "JesusPhoneAgent",
     product_specific: true,
     jni_libs: ["libjesus_phone_peer"],
+    use_embedded_native_libs: true,
     srcs: ["src/**/*.java"],
     sdk_version: "current",
     min_sdk_version: "34",
@@ -10,6 +11,7 @@ android_app {
 
 cc_library_shared {
     name: "libjesus_phone_peer",
+    product_specific: true,
     srcs: ["native/peer.c"],
     sdk_version: "current",
     min_sdk_version: "34",

@@ -12,5 +12,5 @@ stage=$(mktemp -d "$out/phone-lab.XXXXXXXX")/PhoneAgentLab
 mkdir "$stage"
 cp -r "$app"/{src,res,AndroidManifest.xml} "$stage/"
 cp "$app/lab/DecisionProvider.java" "$stage/src/org/jesusos/phoneagent/"
-sed -i '/<application /s/<application /<application android:testOnly="true" /; /<\/application>/i\        <provider android:name=".DecisionProvider" android:exported="true" android:permission="android.permission.DUMP" android:authorities="org.jesusos.phoneagent.decisions" />' "$stage/AndroidManifest.xml"
+sed -i 's/android:versionCode="1"/android:versionCode="2"/; /<application /s/<application /<application android:testOnly="true" /; /<\/application>/i\        <provider android:name=".DecisionProvider" android:exported="true" android:permission="android.permission.DUMP" android:authorities="org.jesusos.phoneagent.decisions" />' "$stage/AndroidManifest.xml"
 "$app/../Assistant/build.sh" "$out" "$stage"

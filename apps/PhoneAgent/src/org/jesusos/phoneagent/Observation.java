@@ -189,7 +189,7 @@ final class Observation {
                         .put("rotation", rotation)
                         .put("size", new JSONArray().put(bounds.width()).put(bounds.height()))
                         .put("keyboard", keyboard);
-        put(screen, "title", text(target.getTitle()));
+        if (!ThemeScope.PACKAGE.equals(packageName)) put(screen, "title", text(target.getTitle()));
         screen.put("truncated", truncated).put("nodes", list);
         StringBuilder hex = new StringBuilder();
         for (byte b : digest.digest()) hex.append(String.format(Locale.ROOT, "%02x", b));
@@ -286,6 +286,16 @@ final class Observation {
         for (String action : ACTIONS) {
             if (actionId(node, action) != 0) actions.put(action);
         }
+        if (ThemeScope.PACKAGE.equals(packageName)) {
+            JSONObject view = ThemeScope.describe(node, actions);
+            if (view == null) return container;
+            require(nodes.size() < MAX_NODES, "Settings list too long");
+            int index = nodes.size();
+            list.put(view.put("id", index));
+            nodes.add(node);
+            prints.add(print);
+            return index;
+        }
         JSONArray state = new JSONArray();
         if (node.isCheckable()) state.put(node.isChecked() ? "checked" : "unchecked");
         if (node.isSelected()) state.put("selected");
@@ -334,6 +344,8 @@ final class Observation {
             if (!now.revision.equals(revision) || node < 0 || node >= now.nodes.size()) {
                 return null;
             }
+            if (ThemeScope.PACKAGE.equals(packageName)
+                    && !control(node).toString().equals(now.control(node).toString())) return null;
             AccessibilityNodeInfo target = now.nodes.get(node);
             // The rest of the window was read after this node.
             if (!target.refresh()
@@ -359,6 +371,20 @@ final class Observation {
         } catch (JSONException | NoSuchAlgorithmException | RuntimeException e) {
             return null;
         }
+    }
+
+    JSONObject control(int id) {
+        return list.optJSONObject(id);
+    }
+
+    boolean themeVisible(boolean desired) {
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject item = control(i);
+            if ("switch".equals(item.optString("role"))
+                    && (desired ? "checked" : "unchecked")
+                            .equals(item.optJSONArray("state").optString(0))) return true;
+        }
+        return false;
     }
 
     boolean focused() {

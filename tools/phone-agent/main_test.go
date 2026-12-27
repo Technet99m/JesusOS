@@ -398,3 +398,22 @@ func TestLastLineWithoutNewlineIsAnswered(t *testing.T) {
 		t.Error(out.String())
 	}
 }
+
+func TestSettingsIsTextOnly(t *testing.T) {
+	const payload = `{"id":"` + firstID + `","task":"Turn on dark theme","apps":{"com.android.settings":"Settings"},"step":2,"last":"launch","unchanged":false,"screen":{"package":"com.android.settings","nodes":[{"id":0,"label":"Dark theme","role":"switch","state":["checked"],"actions":["tap"]}]},"png":""}`
+	c := connect(t, always(payload))
+	c.start("phone_observe", "{}")
+	content, failed := c.result()
+	if failed || len(content) != 1 || content[0]["type"] != "text" || !strings.Contains(content[0]["text"], "checked") || strings.Contains(content[0]["text"], "png") {
+		t.Fatal(c.raw)
+	}
+	for _, bad := range []string{
+		strings.Replace(payload, `"png":""`, `"png":"`+pixel+`"`, 1),
+		strings.Replace(payload, `"Settings"`, `"Settings","other":"Other"`, 1),
+		strings.Replace(payload, "Turn on", "Turn off", 1),
+	} {
+		if _, err := resultFrom(json.RawMessage(bad)); err == nil {
+			t.Fatal("invalid Settings scope")
+		}
+	}
+}

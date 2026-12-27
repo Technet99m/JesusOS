@@ -56,20 +56,9 @@ final class GuestEndpoint implements AutoCloseable {
     }
 
     private byte[] respond(JSONObject request) throws JSONException, InterruptedException {
-        String op = request.optString("op");
         if (!Access.enabled(context)) return Decisions.state("disabled");
-        if (request.length() == 1 && "status".equals(op))
-            return Decisions.state(Decisions.status());
-        if (request.length() == 1 && "observe".equals(op)) {
-            byte[] current = Decisions.observe();
-            return current == null ? Decisions.state(Decisions.status()) : current;
-        }
-        if ("act".equals(op) && request.length() == 3 && request.opt("id") instanceof String) {
-            byte[] next =
-                    Decisions.next(request.getString("id"), request.getJSONObject("decision"));
-            return Access.enabled(context) ? next : Decisions.state("disabled");
-        }
-        return Decisions.state("invalid");
+        byte[] result = Decisions.exchange(request);
+        return Access.enabled(context) ? result : Decisions.state("disabled");
     }
 
     private static JSONObject read(InputStream input) throws IOException, JSONException {
