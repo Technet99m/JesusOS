@@ -237,7 +237,7 @@ public final class DebugSettingsTests extends Instrumentation {
 
     private AccessibilityNodeInfo findRow(String title) throws TimeoutException {
         boolean about = BUILD.equals(title);
-        boolean rejectedScroll = false;
+        boolean waitedForScroll = false;
         for (int page = 0; page < 12; page++) {
             guardWindow();
             AccessibilityNodeInfo root = ui.getRootInActiveWindow();
@@ -281,14 +281,16 @@ public final class DebugSettingsTests extends Instrumentation {
                 }
                 accepted = perform(row, AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
             } else {
-                require(list.isScrollable());
-                accepted = perform(list, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+                // About can expose the list before its rows are scrollable.
+                accepted =
+                        list.isScrollable()
+                                && perform(list, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
             }
-            // Allow one rejected scroll per search. After settling, revalidate the window
-            // and screen and read fresh nodes within the existing page and time limits.
+            // Share one wait between an unavailable and a rejected scroll. The next
+            // iteration revalidates the window and screen before using fresh nodes.
             if (!accepted) {
-                require(!rejectedScroll);
-                rejectedScroll = true;
+                require(!waitedForScroll);
+                waitedForScroll = true;
             }
             settle();
         }

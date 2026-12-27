@@ -31,7 +31,9 @@ Developer options state and passes `-e developer enabled` or
 | `disable`    | Developer options and Rooted debugging on     | `rooted_debugging=requested` |
 | `verify_off` | Developer options on and Rooted debugging off | `rooted_debugging=off`       |
 
-Each row search tolerates one rejected scroll or show-on-screen request.
+A row search can wait once if the list cannot scroll yet or if Settings
+rejects a scroll or show-on-screen request. No action is sent to a list
+that reports it cannot scroll.
 The driver waits for the UI to settle, then checks the same Settings window
 and screen again within the original search limits. It never retries a tap.
 
