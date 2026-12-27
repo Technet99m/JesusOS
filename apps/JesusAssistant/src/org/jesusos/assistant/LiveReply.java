@@ -796,7 +796,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         if (state == null || !state.named() || locked()) return;
         T3Activity.openThread(app, state.environmentId, state.threadId);
         // Without a conversation to return to, this card is all there is.
-        if (!state.live() && !state.stopUnclear()) dismiss();
+        if (!state.live() && !state.stopUnclear() && !state.observationLost()) dismiss();
         else fold();
     }
 
@@ -1586,7 +1586,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         }
         if (compose && said.isEmpty() && held())
             said =
-                    state.phase == LiveReplyState.Phase.WAITING
+                    state.phase == LiveReplyState.Phase.WAITING || state.observationLost()
                             ? app.getString(problem(), machine())
                             : app.getString(
                                     state.stopUnclear()
@@ -1622,6 +1622,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 if ("limit".equals(state.reason)) return R.string.live_limit;
                 if (state.editable()) return R.string.live_refused;
                 if (!state.answer().isEmpty()) return R.string.live_broken;
+                if (state.reason.isEmpty()) return R.string.live_failed_long;
+                if (state.offer() != LiveReplyState.Offer.SEND_AGAIN)
+                    return R.string.live_check_before_asking;
                 return "offline".equals(state.reason)
                         ? R.string.live_offline
                         : R.string.live_not_confirmed;

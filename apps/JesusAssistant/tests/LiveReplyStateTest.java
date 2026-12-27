@@ -175,6 +175,25 @@ public final class LiveReplyStateTest {
         check(snap(s, 2, "interrupted", "", "stopped") && s.offer() == Offer.NONE);
         check(s.canReply());
 
+        // After restart the message ID is still useful even if the run ID was lost.
+        // A new question could duplicate the original. Only read its status.
+        s = new LiveReplyState("studio", "t1");
+        s.attached("");
+        s.messageId = "m1";
+        for (String why : new String[] {"other", "offline"}) {
+            check(s.apply(1, "studio", "t1", "", "failed", "", false, why, "", false));
+            check(s.observationLost() && s.offer() == Offer.CHECK_STATUS && !s.canReply());
+            check(s.retry() == null && s.checkStatus() && !s.stopping());
+            check(s.messageId.equals("m1") && s.turnId.isEmpty());
+        }
+        check(s.apply(1, "studio", "t1", "r1", "complete", "Answer", false, "", "", false));
+        check(!s.observationLost() && s.canReply() && s.answer().equals("Answer"));
+
+        // A real failed run is a final result even when it wrote no text.
+        s = asked("t1");
+        check(snap(s, 1, "failed", "", ""));
+        check(!s.observationLost() && s.offer() == Offer.NONE && s.canReply());
+
         // Watching a run that began elsewhere.
         s = new LiveReplyState("phone", "t1");
         s.attached("r1");

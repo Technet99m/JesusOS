@@ -27,9 +27,10 @@
     <string name="live_no_text">Done. There’s no written reply.</string>
     <string name="live_signed_out">You’re signed out, so your question wasn’t answered.</string>
     <string name="live_limit">Your account has reached its limit. Try again later.</string>
-    <string name="live_not_confirmed">There’s no confirmation that your question arrived. Sending it again won’t ask it twice.</string>
+    <string name="live_not_confirmed">Your question may have arrived. Use Send again to retry the same request.</string>
+    <string name="live_check_before_asking">Your question may have arrived. Check the chat before asking again.</string>
     <string name="live_refused">Your question wasn’t accepted. You can change it, or ask it in a new chat.</string>
-    <string name="live_offline">You’re offline. Sending again won’t ask it twice.</string>
+    <string name="live_offline">You’re offline. Use Send again to retry the same request once you’re connected.</string>
     <string name="live_broken">The reply stopped early. Open the chat to see what was done.</string>
     <plurals name="live_more">
         <item quantity="one">%d more line</item>

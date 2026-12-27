@@ -238,6 +238,16 @@ final class LiveReplyState {
         return !threadId.isEmpty() && !LOCAL.equals(environmentId) && !environmentId.isEmpty();
     }
 
+    // After a restart we can still observe the saved message or turn. We no longer
+    // have the original command, so typing the question again would create a new one.
+    boolean observationLost() {
+        return phase == Phase.FAILED
+                && command == null
+                && named()
+                && (!turnId.isEmpty() || !messageId.isEmpty())
+                && ("other".equals(reason) || "offline".equals(reason));
+    }
+
     boolean checkStatus() {
         if (offer() != Offer.CHECK_STATUS) return false;
         phase = Phase.WORKING;
@@ -302,6 +312,7 @@ final class LiveReplyState {
 
     Offer offer() {
         if (stopping) return Offer.NONE;
+        if (observationLost()) return Offer.CHECK_STATUS;
         if (stopUnclear()) {
             return named() && (!turnId.isEmpty() || !messageId.isEmpty())
                     ? Offer.CHECK_STATUS
@@ -316,13 +327,15 @@ final class LiveReplyState {
         if ("signed_out".equals(reason)) return Offer.SIGN_IN;
         if (refused) return Offer.NEW_CHAT;
         // After an answer has started, the request surely arrived.
-        return command != null && answer().isEmpty() && !"limit".equals(reason)
+        return command != null && answer().isEmpty() && !reason.isEmpty() && !"limit".equals(reason)
                 ? Offer.SEND_AGAIN
                 : Offer.NONE;
     }
 
     /** Whether the user may write here now. T3 runs one request per conversation at a time. */
     boolean canReply() {
-        return !stopUnclear() && (!live() && !stopping && !threadId.isEmpty() || editable());
+        return !stopUnclear()
+                && !observationLost()
+                && (!live() && !stopping && !threadId.isEmpty() || editable());
     }
 }

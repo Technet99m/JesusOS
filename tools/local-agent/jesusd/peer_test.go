@@ -237,8 +237,32 @@ func TestPeerCardRealServer(t *testing.T) {
 	r.CommandID = "2a6b2022-2419-4ffc-8b83-110f673487f4"
 	r.MessageID = "9bb14e4c-10f1-430f-8889-fcdd03bc786e"
 	r.Text = "Describe the scene"
-	if send(r, true)["state"] != "interrupted" {
+	follow := send(r, true)
+	if follow["state"] != "interrupted" {
 		t.Fatal("interrupt failed")
+	}
+	// Simulate a crash after the linked server accepted a follow-up but
+	// before the phone saved the server's prompt and run IDs.
+	a.peers.mu.Lock()
+	persisted := a.peers.state
+	persisted.Prompts = nil
+	err = a.savePeer(persisted)
+	a.peers.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	restart()
+	lost := cardRequest{EnvironmentID: env, ThreadID: r.ThreadID, MessageID: r.MessageID, Attach: true}
+	if got := send(lost, false); got["state"] != "failed" || got["accepted"] != nil {
+		t.Fatal("missing mapping selected a run or claimed delivery")
+	}
+	// A surviving card still holds the original command. Replaying it
+	// must find the interrupted run, not start a second provider turn.
+	for _, request := range []cardRequest{r, lost} {
+		got := send(request, false)
+		if got["state"] != "interrupted" || got["turnId"] != follow["turnId"] || got["threadId"] != r.ThreadID {
+			t.Fatal("follow-up replay or reattachment changed the run")
+		}
 	}
 	act(peerRequest{Action: "attachments", EnvironmentID: env, PairingCode: pairCode(t, b)})
 	r.Context = &replyContext{App: "Draft Box", Picture: testPicture(t)}
