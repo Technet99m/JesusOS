@@ -7,12 +7,21 @@
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-
+    <!-- The live reply: a card over other apps, its status bar chip, and speech input. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Look up the label of the one foreground package supplied by Android. -->
     <queries>
         <package android:name="org.jesusos.phoneagent" />
         <package android:name="org.lineageos.aperture" />
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -184,6 +193,15 @@
             android:taskAffinity=""
             android:theme="@style/JosTheme"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+        <!-- Runs only while an agent works on something the user asked for. -->
+        <service
+            android:name=".ReplyService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shows an agent's answer to the user's question as it is written" />
+        </service>
         <!-- Screen access still requires a separate opt-in. -->
         <service
             android:name=".JesusVoiceService"

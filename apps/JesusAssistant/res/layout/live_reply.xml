@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Floats over other apps. As tall as what it says. -->
+<org.jesusos.assistant.LiveReplyPanel xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/live_panel"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/live_card"
+    android:clipToOutline="true"
+    android:orientation="vertical">
+
+    <ImageView
+        android:id="@+id/live_handle"
+        android:layout_width="match_parent"
+        android:layout_height="16dp"
+        android:importantForAccessibility="no"
+        android:scaleType="center"
+        android:src="@drawable/live_handle" />
+
+    <LinearLayout
+        android:id="@+id/live_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/jos_space_4"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/live_name"
+            style="@style/JosText"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:accessibilityHeading="true"
+            android:ellipsize="end"
+            android:maxLines="1" />
+
+        <ImageButton
+            android:id="@+id/live_header_chat"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/live_open_chat"
+            android:src="@drawable/live_ic_chat"
+            android:tint="@color/jos_text_muted" />
+
+        <ImageButton
+            android:id="@+id/live_header_close"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/live_dismiss"
+            android:src="@drawable/jos_ic_close"
+            android:tint="@color/jos_text_muted" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/live_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="0"
+        android:defaultFocusHighlightEnabled="false"
+        android:fadeScrollbars="true">
+
+        <LinearLayout
+            android:id="@+id/live_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="@dimen/jos_space_1"
+            android:paddingHorizontal="@dimen/jos_space_4"
+            android:paddingTop="@dimen/jos_space_1" />
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/live_more"
+        style="@style/JosText"
+        android:background="@drawable/jos_button_text"
+        android:gravity="center_vertical"
+        android:minHeight="@dimen/jos_touch"
+        android:paddingHorizontal="@dimen/jos_space_4"
+        android:textColor="@color/jos_accent"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/live_status"
+        style="@style/JosText.Label"
+        android:accessibilityLiveRegion="polite"
+        android:drawablePadding="10dp"
+        android:fontFamily="sans-serif"
+        android:gravity="center_vertical"
+        android:minHeight="28dp"
+        android:paddingHorizontal="@dimen/jos_space_4"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/live_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="@dimen/jos_space_1"
+        android:paddingEnd="@dimen/jos_space_1"
+        android:paddingStart="@dimen/jos_space_1">
+
+        <Button
+            android:id="@+id/live_reply"
+            style="@style/JosButton"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:drawableStart="@drawable/live_ic_prompt"
+            android:drawablePadding="4dp"
+            android:drawableTint="@color/jos_accent"
+            android:gravity="start|center_vertical"
+            android:maxLines="1"
+            android:paddingEnd="0dp"
+            android:paddingStart="8dp"
+            android:text="@string/live_reply"
+            android:textColor="@color/jos_text_muted" />
+
+        <Button
+            android:id="@+id/live_offer"
+            style="@style/JosButton.Primary"
+            android:layout_marginHorizontal="@dimen/jos_space_1"
+            android:filterTouchesWhenObscured="true"
+            android:maxLines="1"
+            android:paddingHorizontal="@dimen/jos_space_3"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/live_stop"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/live_stop"
+            android:src="@drawable/live_ic_stop"
+            android:tint="@color/jos_error"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/live_chat"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/live_open_chat"
+            android:src="@drawable/live_ic_chat"
+            android:tint="@color/jos_text_muted" />
+
+        <ImageButton
+            android:id="@+id/live_close"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/live_dismiss"
+            android:src="@drawable/jos_ic_close"
+            android:tint="@color/jos_text_muted" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/live_picture_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/jos_space_4"
+        android:paddingTop="@dimen/jos_space_1"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/live_picture"
+            android:layout_width="36dp"
+            android:layout_height="52dp"
+            android:background="@drawable/jos_frame"
+            android:clipToOutline="true"
+            android:padding="1dp"
+            android:scaleType="centerCrop" />
+
+        <TextView
+            android:id="@+id/live_picture_note"
+            style="@style/JosText.Label"
+            android:layout_width="0dp"
+            android:layout_marginStart="@dimen/jos_space_3"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif" />
+
+        <ImageButton
+            android:id="@+id/live_picture_remove"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/live_picture_remove"
+            android:src="@drawable/jos_ic_close"
+            android:tint="@color/jos_text_muted" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/live_machine"
+        style="@style/JosText.Label"
+        android:layout_width="wrap_content"
+        android:layout_marginStart="@dimen/jos_space_1"
+        android:background="@drawable/jos_button_text"
+        android:drawableEnd="@drawable/live_ic_switch"
+        android:drawablePadding="@dimen/jos_space_1"
+        android:drawableTint="@color/jos_text_muted"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:minHeight="@dimen/jos_touch"
+        android:paddingHorizontal="@dimen/jos_space_3"
+        android:tooltipText="@string/live_change_machine"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/live_compose"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/jos_space_2"
+        android:background="@drawable/jos_field"
+        android:gravity="bottom"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/live_text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@null"
+            android:fontFamily="sans-serif"
+            android:hint="@string/live_ask_hint"
+            android:imeOptions="actionSend|flagNoExtractUi|flagNoFullscreen"
+            android:inputType="textCapSentences|textMultiLine|textAutoCorrect"
+            android:maxLength="12000"
+            android:maxLines="4"
+            android:minHeight="52dp"
+            android:paddingHorizontal="@dimen/jos_space_3"
+            android:paddingVertical="@dimen/jos_space_3"
+            android:textColor="@color/jos_text"
+            android:textColorHint="@color/jos_text_muted"
+            android:textSize="16sp" />
+
+        <ImageButton
+            android:id="@+id/live_mic"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/live_speak"
+            android:src="@drawable/live_ic_mic"
+            android:tint="@color/jos_text_muted"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/live_send"
+            style="@style/JosIconButton"
+            android:layout_margin="4dp"
+            android:background="@drawable/jos_button_primary"
+            android:contentDescription="@string/live_send"
+            android:src="@drawable/live_ic_send"
+            android:tint="@color/jos_button_primary_text" />
+    </LinearLayout>
+</org.jesusos.assistant.LiveReplyPanel>

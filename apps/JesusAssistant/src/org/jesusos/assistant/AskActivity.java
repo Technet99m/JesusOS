@@ -751,7 +751,7 @@ public final class AskActivity extends Activity {
     }
 
     /** The picture as the phone's service accepts it, or null. */
-    private static byte[] jpeg(Bitmap image) {
+    static byte[] jpeg(Bitmap image) {
         double scale = (double) MAX_JPEG_EDGE / Math.max(image.getWidth(), image.getHeight());
         Bitmap small =
                 scale >= 1

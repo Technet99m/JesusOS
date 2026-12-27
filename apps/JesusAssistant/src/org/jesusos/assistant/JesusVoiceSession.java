@@ -16,6 +16,7 @@ import android.service.voice.VoiceInteractionSession;
 import android.view.Display;
 import android.widget.Toast;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Receives the one screenshot Android takes for an assistant gesture, before any assistant window
@@ -27,6 +28,8 @@ import java.util.List;
 final class JesusVoiceSession extends VoiceInteractionSession {
     // Android gives up on an app's assist data after two seconds.
     private static final long TIMEOUT_MS = 3_000;
+    // The prompt must not feel slow. Without an answer by then, it can't offer to add a draft.
+    private static final long FIELD_MS = 1_500;
     private static final int CONTEXT = SHOW_WITH_ASSIST | SHOW_WITH_SCREENSHOT;
     // KEY_FOREGROUND_ACTIVITIES, which SDK 35 doesn't have.
     private static final String FOREGROUND = "android.service.voice.FOREGROUND_ACTIVITIES";
@@ -64,10 +67,9 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         ComponentName visible = onlyActivity(args);
         if (!ScreenCapture.unlocked(getContext())) {
             hide();
-        } else if (!ScreenCapture.optedIn(getContext())) {
-            openChat();
-        } else if ((flags & SHOW_SOURCE_ASSIST_GESTURE) == 0) {
-            openChat();
+        } else if (!ScreenCapture.optedIn(getContext())
+                || (flags & SHOW_SOURCE_ASSIST_GESTURE) == 0) {
+            ask();
         } else if ((flags & CONTEXT) == CONTEXT
                 && settled
                 && eligible(visible)
@@ -188,8 +190,28 @@ final class JesusVoiceSession extends VoiceInteractionSession {
             return;
         }
         ScreenCapture.stage = "ready";
+        String name = expected.getPackageName();
         drop();
-        open(new Intent(getContext(), AskActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        // A connected test host still answers on the separate screen.
+        if (AskOutbox.hostConnected(getContext()) || !LiveReply.available(getContext())) {
+            open(
+                    new Intent(getContext(), AskActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            return;
+        }
+        Bitmap picture = ScreenCapture.take();
+        String label = ScreenCapture.source().replace(" (" + name + ")", "");
+        // Phone Use looks for an empty text field now, before the prompt takes the focus from it.
+        boolean[] shown = new boolean[1];
+        Consumer<String> show =
+                field -> {
+                    if (shown[0]) return;
+                    shown[0] = true;
+                    hide();
+                    LiveReply.get(getContext()).compose(picture, label, name, field, false);
+                };
+        handler.postDelayed(() -> show.accept(null), FIELD_MS);
+        DraftPermit.remember(getContext(), name, show);
     }
 
     /** The gesture asked about a screen that could not be read. Says so, then opens the chat. */
@@ -197,7 +219,18 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         if (ScreenCapture.unlocked(getContext()))
             Toast.makeText(getContext(), R.string.agent_capture_unavailable, Toast.LENGTH_SHORT)
                     .show();
-        openChat();
+        ask();
+    }
+
+    /** The prompt without a picture, over the current app. */
+    private void ask() {
+        if (!LiveReply.available(getContext()) || !ScreenCapture.unlocked(getContext())) {
+            openChat();
+            return;
+        }
+        drop();
+        hide();
+        LiveReply.get(getContext()).compose(null, "", "", null, false);
     }
 
     private void openChat() {

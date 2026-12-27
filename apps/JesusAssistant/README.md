@@ -12,7 +12,21 @@ Settings are in Android’s **Settings → Agents**, under **Settings** when you
 - **Connection:** tap to test the phone’s service, the sign-in server and the model server.
 - **Saved drafts** and **Diagnostics:** the offline text panel, and a report while phone access is on.
 
-The assistant gesture opens the conversation. If Android provided a picture of the app on screen, it opens a question about that picture instead.
+## Ask over any app
+
+Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen access is on, the prompt shows the picture that goes along, and **✕** beside it leaves the picture out. Send, and the reply is written into a small card while the app stays usable behind it.
+
+- **Drag the card** up for the whole conversation, down to fold it into the status bar. Tap the mark there, or its notification, to bring it back.
+- **Reply** continues the same T3 thread. **Open chat** shows it in Agents. **Stop** ends the run and keeps what was written.
+- **Use as draft** appears only if an empty text field had focus when the prompt was opened. It puts the reply into that field, never sends it and never replaces text the user wrote. Afterwards the button says **Replace draft** and only replaces its own text.
+- If another machine is linked, a line above the field says where a new conversation runs. It starts on **This phone**. A conversation never moves.
+- **Send again** repeats the same command, which T3 runs only once. It is offered only when delivery is unknown.
+
+The card is an ordinary overlay window (`TYPE_APPLICATION_OVERLAY`), only as large as what it shows. The keyboard, status bar and notification shade stay above it. It leaves the screen while the phone is locked, while Agents is open, and while [Phone Use](../PhoneAgent/README.md) works, so the agent never sees or taps it. Only the mark in the status bar stays. The notification says that a reply is ready, never what it says.
+
+`LiveReply` owns the card and one `ReplyStream`. `LiveReplyState` decides what is shown and has no Android code. `ReplyService` keeps the process alive during a run. Only the environment, thread, turn and message IDs are saved, to follow the run again after Android restarts the app. Questions, replies and pictures stay in memory.
+
+Without permission to draw over apps, the gesture opens Agents. It also opens the older picture question while a test host is connected.
 
 ## Connect another machine
 
@@ -91,9 +105,11 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,GatewayPin}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,GatewayPin,LiveReplyText,LiveReplyState}.java tests/*.java
 java -cp "$classes" org.jesusos.assistant.ChatRouteTest
 java -cp "$classes" org.jesusos.assistant.GatewayPinTest
+java -cp "$classes" org.jesusos.assistant.LiveReplyTextTest
+java -cp "$classes" org.jesusos.assistant.LiveReplyStateTest
 java -cp "$classes" org.jesusos.assistant.EntryPointTest
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
 java -cp "$classes" org.jesusos.assistant.SharedDraftTest

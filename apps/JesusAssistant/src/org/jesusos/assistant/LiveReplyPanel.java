@@ -1,0 +1,149 @@
+package org.jesusos.assistant;
+
+import android.content.Context;
+import android.util.AttributeSet;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
+import android.view.ViewConfiguration;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+
+/** The floating card. Turns vertical drags into up and down, and limits the card's height. */
+public final class LiveReplyPanel extends LinearLayout {
+    interface Listener {
+        void onDragUp();
+
+        void onDragDown();
+
+        /** Back or Escape, while the card has the keyboard. Returns whether it was used. */
+        boolean onBack();
+    }
+
+    private final int slop;
+    private final float fling;
+    private Listener listener;
+    private int limit = Integer.MAX_VALUE;
+    private boolean fill;
+    private float downX, downY;
+    private boolean dragging;
+    private VelocityTracker velocity;
+
+    public LiveReplyPanel(Context context, AttributeSet attributes) {
+        super(context, attributes);
+        slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        fling = 600 * getResources().getDisplayMetrics().density;
+    }
+
+    void listen(Listener next) {
+        listener = next;
+    }
+
+    /** At most this tall, in pixels. The scrolling part gives way first. */
+    void limit(int pixels, boolean fillIt) {
+        if (limit == pixels && fill == fillIt) return;
+        limit = pixels;
+        fill = fillIt;
+        requestLayout();
+    }
+
+    @Override
+    protected void onMeasure(int width, int height) {
+        int max = limit;
+        if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED)
+            max = Math.min(max, MeasureSpec.getSize(height));
+        ScrollView scroll = findViewById(R.id.live_scroll);
+        LayoutParams params = (LayoutParams) scroll.getLayoutParams();
+        params.weight = 0;
+        params.height = LayoutParams.WRAP_CONTENT;
+        super.onMeasure(width, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        if (getMeasuredHeight() <= max && !fill) return;
+        // Everything else keeps its height, and the text gets what is left.
+        params.weight = 1;
+        params.height = 0;
+        super.onMeasure(width, MeasureSpec.makeMeasureSpec(max, MeasureSpec.EXACTLY));
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = event.getRawX();
+                downY = event.getRawY();
+                dragging = false;
+                track(event, true);
+                return false;
+            case MotionEvent.ACTION_MOVE:
+                track(event, false);
+                float dy = event.getRawY() - downY;
+                if (Math.abs(dy) < slop || Math.abs(dy) < Math.abs(event.getRawX() - downX))
+                    return false;
+                // The text scrolls by itself unless it has reached that end.
+                ScrollView scroll = findViewById(R.id.live_scroll);
+                boolean inside =
+                        event.getY() >= scroll.getTop() && event.getY() < scroll.getBottom();
+                if (inside && fill && scroll.canScrollVertically(dy > 0 ? -1 : 1)) return false;
+                dragging = true;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        track(event, event.getActionMasked() == MotionEvent.ACTION_DOWN);
+        float dy = event.getRawY() - downY;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (!dragging && Math.abs(dy) > slop) dragging = true;
+                if (dragging) setTranslationY(Math.max(0, dy));
+                return true;
+            case MotionEvent.ACTION_UP:
+                velocity.computeCurrentVelocity(1000);
+                float speed = velocity.getYVelocity();
+                boolean far = Math.abs(dy) > 40 * getResources().getDisplayMetrics().density;
+                if (dragging && listener != null) {
+                    if (dy > 0 && (far || speed > fling)) {
+                        listener.onDragDown();
+                        return true;
+                    }
+                    if (dy < 0 && (far || speed < -fling)) listener.onDragUp();
+                }
+                animate().translationY(0).setDuration(120);
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                animate().translationY(0).setDuration(120);
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    private void track(MotionEvent event, boolean fresh) {
+        if (velocity == null) velocity = VelocityTracker.obtain();
+        if (fresh) velocity.clear();
+        MotionEvent raw = MotionEvent.obtain(event);
+        raw.setLocation(event.getRawX(), event.getRawY());
+        velocity.addMovement(raw);
+        raw.recycle();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (velocity != null) velocity.recycle();
+        velocity = null;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        boolean back =
+                event.getKeyCode() == KeyEvent.KEYCODE_BACK
+                        || event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE;
+        if (!back || listener == null) return super.dispatchKeyEvent(event);
+        return event.getAction() != KeyEvent.ACTION_UP || listener.onBack();
+    }
+}

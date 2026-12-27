@@ -1,0 +1,96 @@
+package org.jesusos.assistant;
+
+import org.jesusos.assistant.LiveReplyState.Command;
+import org.jesusos.assistant.LiveReplyState.Offer;
+import org.jesusos.assistant.LiveReplyState.Phase;
+
+public final class LiveReplyStateTest {
+    private static void check(boolean passed) {
+        if (!passed) throw new AssertionError();
+    }
+
+    private static boolean snap(LiveReplyState s, long seq, String state, String text, String why) {
+        return s.apply(seq, "phone", "t1", "r1", state, text, false, why, "", false);
+    }
+
+    private static LiveReplyState asked(String thread) {
+        LiveReplyState s = new LiveReplyState(LiveReplyState.LOCAL, thread);
+        s.sent(new Command("c1", "m1", "Question"));
+        return s;
+    }
+
+    public static void main(String[] args) {
+        // A new conversation takes its IDs from the first snapshot and then keeps them.
+        LiveReplyState s = asked("");
+        check(s.phase == Phase.SENDING && s.live() && !s.canReply() && s.messageId.equals("m1"));
+        check(snap(s, 1, "queued", "", ""));
+        check(s.threadId.equals("t1") && s.environmentId.equals("phone"));
+        check(snap(s, 2, "working", "Hel", ""));
+        check(!snap(s, 2, "working", "old", "") && !snap(s, 1, "working", "old", ""));
+        check(!s.apply(9, "other", "t1", "r1", "working", "x", false, "", "", false));
+        check(!s.apply(9, "phone", "t2", "r1", "working", "x", false, "", "", false));
+        check(!s.apply(9, "phone", "t1", "r2", "working", "x", false, "", "", false));
+        check(!s.apply(9, "phone", "t1", "r1", "new", "x", false, "", "", false));
+        // Reconnecting keeps the text.
+        check(snap(s, 3, "working", "", "offline") && s.reconnecting && s.answer().equals("Hel"));
+        check(snap(s, 4, "working", "Hello", "") && !s.reconnecting);
+        s.reconnect();
+        check(s.reconnecting && s.running() && s.answer().equals("Hello"));
+        check(snap(s, 1, "complete", "Hello there", "") && s.phase == Phase.DONE);
+        check(!s.seen && !s.live() && s.canReply() && s.offer() == Offer.NONE);
+        check(!snap(s, 2, "working", "late", "") && s.answer().equals("Hello there"));
+
+        // A follow-up stays in the conversation and forgets the previous run.
+        s.sent(new Command("c2", "m2", "Shorter"));
+        check(s.threadId.equals("t1") && s.turnId.isEmpty() && s.answer().isEmpty());
+        check(s.apply(1, "phone", "t1", "r2", "working", "Hi", false, "", "", false));
+
+        // Stop is final. The late ending may still bring text.
+        s.stop();
+        check(s.phase == Phase.STOPPED && !s.live() && s.offer() == Offer.NONE);
+        check(!s.apply(2, "phone", "t1", "r2", "complete", "Hi all", false, "", "", false));
+        check(s.apply(2, "phone", "t1", "r2", "interrupted", "Hi a", false, "stopped", "", false));
+        check(s.answer().equals("Hi a"));
+
+        // Unknown delivery offers the same command. A refusal lets the user edit the question.
+        s = asked("");
+        check(snap(s, 1, "failed", "", "offline"));
+        check(s.offer() == Offer.SEND_AGAIN && !s.editable());
+        check(s.retry().commandId.equals("c1") && s.phase == Phase.SENDING && s.turns.size() == 1);
+        check(s.apply(1, "local", "", "", "failed", "", false, "other", "", true));
+        check(s.editable() && s.canReply());
+        s.sent(new Command("c2", "m2", "Better question"));
+        check(s.turns.size() == 1 && s.question().equals("Better question") && !s.editable());
+
+        // Nothing to send again once an answer began, at the limit, or without a question.
+        snap(s, 1, "working", "Half", "");
+        snap(s, 2, "failed", "", "other");
+        check(s.offer() == Offer.NONE && s.answer().equals("Half"));
+        s = asked("t1");
+        snap(s, 1, "failed", "", "limit");
+        check(s.offer() == Offer.NONE);
+        s = asked("t1");
+        snap(s, 1, "failed", "", "signed_out");
+        check(s.offer() == Offer.SIGN_IN);
+
+        // Approvals only happen in the chat. Continue never appears after a stop.
+        s = asked("t1");
+        check(s.apply(1, "phone", "t1", "r1", "waiting", "", false, "", "approval", false));
+        check(s.offer() == Offer.OPEN_CHAT && s.live() && !s.running() && !s.seen);
+        s = asked("t1");
+        check(s.apply(1, "phone", "t1", "r1", "waiting", "", false, "", "user_step", false));
+        check(s.offer() == Offer.CONTINUE);
+        s.stop();
+        check(s.phase == Phase.STOPPED && s.offer() == Offer.NONE);
+
+        // Watching a run that began elsewhere.
+        s = new LiveReplyState("phone", "t1");
+        s.attached("r1");
+        check(s.running() && s.question().isEmpty() && s.offer() == Offer.NONE);
+        check(!s.apply(1, "phone", "t1", "r2", "working", "x", false, "", "", false));
+        check(snap(s, 1, "complete", "Done", ""));
+        for (int i = 0; i < 40; i++) s.sent(new Command("c", "m", "q" + i));
+        check(s.turns.size() == 20 && s.question().equals("q39"));
+        System.out.println("Live reply state checks passed");
+    }
+}
