@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.*
 import com.facebook.react.modules.network.OkHttpClientProvider
@@ -22,25 +23,86 @@ import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.SSLEngine
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
+import org.json.JSONException
+import org.json.JSONObject
 
 private const val ASSISTANT = "org.jesusos.assistant"
 private const val AUTHORITY = "$ASSISTANT.mobile"
 
+internal class PhoneSession(val url: String, val id: String, val pin: String, val cookie: String) {
+  val origin = url.toHttpUrl()
+  fun matches(cert: X509Certificate): Boolean =
+    MessageDigest.getInstance("SHA-256").digest(cert.encoded)
+      .joinToString("") { "%02x".format(it) } == pin
+}
+
+// jesusd checks its 48-hour bearer on open and renews it after 12 hours. Reopen
+// on demand, including after sleep, without interrupting an established socket.
+internal class PhoneSessions(private val elapsedMs: () -> Long) {
+  @Volatile var current: PhoneSession? = null
+    private set
+  private var openedAt = 0L
+
+  @Synchronized fun acquire(load: () -> PhoneSession): PhoneSession {
+    val now = elapsedMs()
+    current?.let { if (now - openedAt < 12 * 60 * 60 * 1000L) return it }
+    current = null
+    return load().also {
+      openedAt = now
+      current = it
+    }
+  }
+
+  @Synchronized private fun invalidate(session: PhoneSession) {
+    // Reopening can return the same cookie and pin. Compare the acquisition itself.
+    if (current === session) current = null
+  }
+
+  private fun rejected(response: Response): Boolean {
+    if (response.code == 401 || response.code == 403) return true
+    // T3 reports a revoked bearer as a successful, signed-out session probe.
+    if (response.code != 200 || response.request.url.encodedPath != "/api/auth/session") return false
+    return try {
+      JSONObject(response.peekBody(64 * 1024L).string()).opt("authenticated") == false
+    } catch (_: JSONException) {
+      false
+    }
+  }
+
+  // An application interceptor sees the HTTP response to a WebSocket upgrade too.
+  fun intercept(chain: Interceptor.Chain, load: () -> PhoneSession): Response {
+    val request = chain.request()
+    val url = request.url
+    if (!url.host.startsWith("127.")) return chain.proceed(request)
+    val session = acquire(load)
+    if (!url.isHttps || session.origin.host != url.host || session.origin.port != url.port ||
+      url.username.isNotEmpty() || url.password.isNotEmpty()) throw IOException("Invalid phone address")
+    val local = request.newBuilder().removeHeader("Authorization")
+      .header("Cookie", session.cookie).header("Origin", session.url.dropLast(1)).build()
+    var response: Response? = null
+    try {
+      response = chain.proceed(local)
+      if (!rejected(response)) return response
+    } catch (_: IOException) {
+      // A daemon restart rotates the leaf and cookie.
+    }
+    response?.close()
+    // Let the supervisor reconnect on a transport failure. Never replay, expose
+    // a credential-bearing response, or mark this platform environment unpaired.
+    invalidate(session)
+    throw IOException("Phone disconnected")
+  }
+}
+
 // The native socket client and fetch share this transport. Only the signed Assistant
 // supplies a destination. A private CA trusted for linked hosts cannot stand in for it.
 internal object PhoneTransport {
-  private class Session(val url: String, val id: String, val pin: String, val cookie: String) {
-    val origin = url.toHttpUrl()
-    fun matches(cert: X509Certificate): Boolean =
-      MessageDigest.getInstance("SHA-256").digest(cert.encoded)
-        .joinToString("") { "%02x".format(it) } == pin
-  }
+  private val sessions = PhoneSessions { SystemClock.elapsedRealtime() }
 
-  @Volatile private var current: Session? = null
-
-  @Synchronized private fun acquire(app: Context): Session {
-    current?.let { return it }
+  private fun load(app: Context): PhoneSession {
     try {
       val pm = app.packageManager
       val provider = checkNotNull(pm.resolveContentProvider(AUTHORITY, 0))
@@ -54,14 +116,14 @@ internal object PhoneTransport {
       check(Regex("[0-9a-f]{64}").matches(pin))
       val cookie = data.getString("cookie")!!.substringBefore(';')
       check(Regex("__Host-jesusd=[0-9a-f]{64}").matches(cookie))
-      return Session(url, data.getString("environmentId")!!, pin, cookie).also { current = it }
+      return PhoneSession(url, data.getString("environmentId")!!, pin, cookie)
     } catch (_: Exception) {
       throw IOException("Phone session unavailable")
     }
   }
 
   fun registration(app: Context): WritableMap {
-    val session = acquire(app)
+    val session = sessions.acquire { load(app) }
     return Arguments.createMap().apply {
       putString("url", session.url)
       putString("environmentId", session.id)
@@ -80,7 +142,7 @@ internal object PhoneTransport {
       override fun checkServerTrusted(c: Array<X509Certificate>, a: String) = platform.checkServerTrusted(c, a)
       override fun checkServerTrusted(c: Array<X509Certificate>, a: String, e: SSLEngine) = platform.checkServerTrusted(c, a, e)
       override fun checkServerTrusted(c: Array<X509Certificate>, a: String, s: Socket) {
-        val session = current
+        val session = sessions.current
         if (session != null && s.inetAddress?.hostAddress == session.origin.host &&
           s.port == session.origin.port && c.isNotEmpty() && session.matches(c[0])) return
         platform.checkServerTrusted(c, a, s)
@@ -93,7 +155,7 @@ internal object PhoneTransport {
         .sslSocketFactory(tls.socketFactory, trust)
         .hostnameVerifier { host, connection ->
           val leaf = connection.peerCertificates.first() as X509Certificate
-          val session = current
+          val session = sessions.current
           if (host.startsWith("127.")) {
             session != null && host == session.origin.host && session.matches(leaf)
           } else {
@@ -102,24 +164,7 @@ internal object PhoneTransport {
         }
         .proxy(Proxy.NO_PROXY)
         .followRedirects(false)
-        .addInterceptor { chain ->
-          val request = chain.request()
-          val url = request.url
-          if (!url.host.startsWith("127.")) return@addInterceptor chain.proceed(request)
-          val session = acquire(app)
-          if (!url.isHttps || session.origin.host != url.host || session.origin.port != url.port ||
-            url.username.isNotEmpty() || url.password.isNotEmpty()) throw IOException("Invalid phone address")
-          val local = request.newBuilder().removeHeader("Authorization")
-            .header("Cookie", session.cookie).header("Origin", session.url.dropLast(1)).build()
-          try {
-            chain.proceed(local)
-          } catch (_: IOException) {
-            // A daemon restart rotates the leaf and cookie. The upstream supervisor
-            // owns reconnection and replay. Never resubmit a request from here.
-            synchronized(this) { if (current === session) current = null }
-            throw IOException("Phone disconnected")
-          }
-        }.build()
+        .addInterceptor { chain -> sessions.intercept(chain) { load(app) } }.build()
     }
   }
 }

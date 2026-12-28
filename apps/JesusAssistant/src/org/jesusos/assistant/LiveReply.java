@@ -49,6 +49,7 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -63,6 +64,7 @@ import android.widget.TextView;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import org.jesusos.assistant.LiveReplySource.Edit;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -89,7 +91,7 @@ final class LiveReply
     private static final long STOP_MS = 20_000;
     private static final int MAX_NAME = 80;
     // A second tap this soon was meant for the button that has just moved away.
-    private static final long QUIET_MS = 250;
+    private static final long QUIET_MS = ViewConfiguration.getDoubleTapTimeout();
 
     /** How the body is laid out. */
     private enum Look {
@@ -138,6 +140,8 @@ final class LiveReply
     /** The field that already holds an answer from this card, or null. */
     private String inserted;
 
+    // Unlike the last inserted field, this action belongs only to the current answer.
+    private Edit edit = Edit.CLOSED;
     private DraftPermit draft;
     private Covered covered;
 
@@ -226,8 +230,10 @@ final class LiveReply
                 new BroadcastReceiver() {
                     @Override
                     public void onReceive(Context context, Intent intent) {
-                        // Phone access was turned off, which also stops running requests.
+                        // Revocation invalidates the editor even when no request is running.
+                        invalidateDraft();
                         if (live()) stop();
+                        else changed();
                     }
                 },
                 new IntentFilter(AgentMode.ACTION_STOP),
@@ -271,15 +277,16 @@ final class LiveReply
         if (state != null
                 && draft == null
                 && state.settled()
-                && SystemClock.elapsedRealtime() - endedAt > KEEP_MS) forget();
+                && SystemClock.elapsedRealtime() - endedAt > KEEP_MS) forget(false);
         remote = false;
         peer = PeerSettings.selected(app);
         if (unasked()) startOver();
-        else if (unlinked()) forget();
+        else if (unlinked()) forget(false);
         steps.ask();
         opening = true;
         closing = false;
-        render();
+        // A fresh prompt supersedes any recovery notification for the previous conversation.
+        changed();
         if (panel != null) new Covered(panel).watch();
     }
 
@@ -299,7 +306,8 @@ final class LiveReply
     /** The user can then choose the machine again. */
     private void startOver() {
         remote = !state.local && peer != null;
-        forget();
+        // A refused question is still the user's editable prompt.
+        forget(true);
     }
 
     /** Whether the question goes to a linked machine. */
@@ -368,8 +376,11 @@ final class LiveReply
                         .getMaximumWindowMetrics()
                         .getBounds()
                         .height();
-        int height = Math.round(picture.getHeight() * (at[1] / (float) screen));
-        if (height < picture.getHeight() / 4 || height >= picture.getHeight()) return picture;
+        int height = LiveReplySource.uncoveredHeight(picture.getHeight(), screen, at[1]);
+        if (height == 0) {
+            picture.recycle();
+            return null;
+        }
         Bitmap cut = Bitmap.createBitmap(picture, 0, 0, picture.getWidth(), height);
         if (cut != picture) picture.recycle();
         return cut;
@@ -383,14 +394,15 @@ final class LiveReply
     /** {@code message} names the run if T3 hasn't given it a turn yet. */
     void follow(String environment, String thread, String turn, String message, boolean local) {
         if (environment.isEmpty() || thread.isEmpty()) return;
-        if (state != null && live() && thread.equals(state.threadId)) return;
+        boolean same = state != null && state.sameConversation(environment, thread, local);
+        if (same && live()) return;
         if (draft != null) draft.cancel();
         draft = null;
         listen(false);
         closeStream();
         dropPicture();
         subject = null;
-        forget();
+        forget(same);
         state = new LiveReplyState(environment, thread);
         state.local = local;
         state.attached(turn);
@@ -405,7 +417,8 @@ final class LiveReply
      * reply the user has already seen only comes back if they ask for it.
      */
     void restore(boolean asked) {
-        if (state != null) return;
+        // A notification tap can already be queued when a new prompt cancels the notification.
+        if (state != null || steps.writing() || subject != null || !written.isEmpty()) return;
         SharedPreferences saved = saved();
         String environment = saved.getString("environment", "");
         String thread = saved.getString("thread", "");
@@ -502,6 +515,7 @@ final class LiveReply
         // Only now, so that a prompt the user closes again leaves the last answer where it belongs.
         // A camera photo supplies context but has no editor behind it.
         source = from;
+        edit = Edit.INSERT;
         state.sent(command);
         steps.sent();
         ((EditText) panel.findViewById(R.id.live_text)).setText("");
@@ -639,7 +653,7 @@ final class LiveReply
                 startOver();
                 steps.ask();
                 opening = true;
-                render();
+                changed();
                 return;
             case SIGN_IN:
                 fold();
@@ -652,8 +666,7 @@ final class LiveReply
                 dispatch();
                 return;
             default:
-                if (canUndo()) insert(true);
-                else if (canInsert()) insert(false);
+                if (canUndo() || canInsert()) insert();
                 else {
                     String text = copyText();
                     if (text != null) copy(text);
@@ -664,6 +677,8 @@ final class LiveReply
     void stop() {
         if (draft != null) {
             draft.cancel();
+            edit = edit.prepared("stopped");
+            if (edit == Edit.CLOSED) retireField();
             inserted(R.string.live_insert_stopped);
             return;
         }
@@ -692,28 +707,32 @@ final class LiveReply
     }
 
     private boolean canUndo() {
-        return note == R.string.live_inserted
-                && source.excerpt != null
-                && source.field.equals(inserted);
+        return edit.canUndo(source, inserted);
     }
 
     private boolean canInsert() {
-        return state != null
-                && source.insertText(state) != null
-                // Nor again after an uncertain result, which could change it twice.
-                && note != R.string.live_inserted
-                && note != R.string.live_undone
-                && note != R.string.live_insert_unclear
-                && note != R.string.live_insert_stopped
-                // That field is gone, so another try can't work either.
-                && note != R.string.live_insert_stale
-                && note != R.string.live_copied;
+        return edit == Edit.INSERT && state != null && source.insertText(state) != null;
+    }
+
+    private void invalidateDraft() {
+        if (draft != null) {
+            draft.cancel();
+            draft = null;
+            note = R.string.live_insert_stopped;
+        }
+        retireField();
+    }
+
+    private void retireField() {
+        edit = Edit.CLOSED;
+        source = source.withoutReplacement(source.field);
+        inserted = null;
     }
 
     /** Only from a tap, after the user could read the text. Phone Use checks the field itself. */
-    private void insert(boolean undo) {
+    private void insert() {
+        Edit action = edit;
         String text = source.insertText(state);
-        if (!undo && text == null) return;
         DraftPermit permit = new DraftPermit(app, source.field);
         draft = permit;
         changed();
@@ -721,28 +740,37 @@ final class LiveReply
                 source.name,
                 ready -> {
                     if (draft != permit) return;
+                    edit = action.prepared(ready);
                     if (!"ready".equals(ready)) {
-                        inserted(
-                                "stale".equals(ready)
-                                        ? R.string.live_insert_stale
-                                        : R.string.live_insert_refused);
+                        if (edit == Edit.CLOSED) retireField();
+                        if ("stopped".equals(ready)) inserted(R.string.live_insert_stopped);
+                        else if ("stale".equals(ready)) inserted(R.string.live_insert_stale);
+                        else
+                            inserted(
+                                    action == Edit.UNDO
+                                            ? R.string.live_undo_refused
+                                            : R.string.live_insert_refused);
                         return;
                     }
-                    java.util.function.Consumer<String> result =
-                            applied -> {
-                                if (draft != permit) return;
-                                inserted(
-                                        "applied".equals(applied)
-                                                ? (undo
-                                                        ? R.string.live_undone
-                                                        : R.string.live_inserted)
-                                                : "stale".equals(applied)
-                                                        ? R.string.live_insert_stale
-                                                        : R.string.live_insert_unclear);
-                            };
-                    if (undo) permit.undo(result);
-                    else permit.apply(text, result);
+                    if (action == Edit.UNDO) permit.undo(result -> edited(permit, action, result));
+                    else permit.apply(text, result -> edited(permit, action, result));
                 });
+    }
+
+    private void edited(DraftPermit permit, Edit action, String result) {
+        if (draft != permit) return;
+        edit = action.completed(source, result);
+        if ("applied".equals(result)) {
+            if (action == Edit.UNDO) retireField();
+            else inserted = source.field;
+            inserted(action == Edit.UNDO ? R.string.live_undone : R.string.live_inserted);
+        } else {
+            retireField();
+            inserted(
+                    "stale".equals(result)
+                            ? R.string.live_insert_stale
+                            : R.string.live_insert_unclear);
+        }
     }
 
     private String copyText() {
@@ -765,11 +793,6 @@ final class LiveReply
     private void inserted(int result) {
         draft = null;
         note = result;
-        if (result == R.string.live_inserted) inserted = source.field;
-        if (result == R.string.live_undone) {
-            source = source.forQuestion(false);
-            inserted = null;
-        }
         raise();
         changed();
     }
@@ -799,6 +822,7 @@ final class LiveReply
                 string(s, "kind"),
                 refused,
                 s.optString("promptId", ""))) return;
+        state.matchTimeline(string(s, "promptId"), string(s, "timelinePromptId"));
         String title = name(s, "title"), machine = name(s, "environment");
         if (!title.isEmpty()) state.title = title;
         if (!machine.isEmpty()) state.machine = machine;
@@ -853,6 +877,8 @@ final class LiveReply
 
     @Override
     public void onPhoneUse(boolean active, String ended) {
+        // A new Phone Use task clears the controller's draft handles.
+        if (active) invalidateDraft();
         // Stop on the Phone Use bar ends the whole request.
         if (!active && "stopped".equals(ended) && draft == null) stop();
         if (!active
@@ -867,6 +893,7 @@ final class LiveReply
 
     void show() {
         if (state == null) return;
+        closing = false;
         locked = locked();
         steps.restore();
         changed();
@@ -937,16 +964,22 @@ final class LiveReply
         if (host != null) LiveReplyShield.cover(host, was);
     }
 
-    void dismiss() {
+    /** The notification has no discard prompt. Leave unsent text available on the card. */
+    void dismissFromNotification() {
+        if (state == null && steps.writing()) return;
+        if (written.trim().isEmpty()) dismiss();
+        else if (state != null) minimize();
+    }
+
+    private void dismiss() {
         listen(false);
         if (draft != null) draft.cancel();
         draft = null;
         closeStream();
         main.removeCallbacks(unconfirmed);
-        forget();
+        forget(false);
         dropPicture();
         subject = null;
-        written = "";
         steps.fold();
         changed();
     }
@@ -967,6 +1000,7 @@ final class LiveReply
     @Override
     public void onDragUp() {
         if (!steps.up(hasText())) return;
+        closing = false;
         // Reading needs the room. A tap on the field brings the keyboard back.
         opening = false;
         if (typing && panel != null)
@@ -976,6 +1010,7 @@ final class LiveReply
 
     @Override
     public void onDragDown() {
+        closing = false;
         if (steps.full()) {
             steps.down(state != null);
             render();
@@ -999,11 +1034,12 @@ final class LiveReply
     private boolean goBack() {
         boolean writing = steps.writing();
         if (!steps.back(state != null)) return false;
+        closing = false;
         if (writing) {
             listen(false);
             leavePrompt();
         }
-        render();
+        changed();
         return true;
     }
 
@@ -1014,7 +1050,7 @@ final class LiveReply
             steps.ask();
         } else steps.write();
         opening = true;
-        render();
+        changed();
     }
 
     // Speech
@@ -1222,7 +1258,8 @@ final class LiveReply
         return app.getSharedPreferences("live", Context.MODE_PRIVATE);
     }
 
-    private void forget() {
+    private void forget(boolean keepPrompt) {
+        if (!keepPrompt) written = spokenAfter = "";
         // A prompt already on screen can outlive its conversation.
         if (subject != null && inserted != null) {
             subject =
@@ -1237,6 +1274,7 @@ final class LiveReply
         read = false;
         source = LiveReplySource.NONE;
         inserted = null;
+        edit = Edit.CLOSED;
         closing = false;
         note = 0;
     }
@@ -1269,16 +1307,11 @@ final class LiveReply
             listen(false);
             dropPicture();
             subject = null;
-            if (draft != null) {
-                draft.cancel();
-                draft = null;
-                note = R.string.live_insert_stopped;
-                changed();
-            }
+            invalidateDraft();
             // It waits in the status bar, and never opens by itself over what comes next.
             if (steps.card()) steps.fold();
-        }
-        render();
+            changed();
+        } else render();
     }
 
     /** Agents shows the same conversation better than a card would, so there the card folds. */
@@ -1288,8 +1321,12 @@ final class LiveReply
             if (activity instanceof CameraAskActivity) return;
             if (open) screens.add(activity);
             else screens.remove(activity);
-            if (open && activity instanceof T3Activity) steps.fold();
-            render();
+            if (open
+                    && activity instanceof T3Activity
+                    && steps.place() != LiveReplySteps.Place.CHIP) {
+                steps.fold();
+                changed();
+            } else render();
         }
 
         @Override
@@ -1476,6 +1513,8 @@ final class LiveReply
     }
 
     private void remove() {
+        // A discard confirmation belongs only to the visible card that asked for it.
+        closing = false;
         if (panel == null) return;
         LiveReplyPanel old = panel;
         View host = (View) old.getParent();
@@ -1545,6 +1584,7 @@ final class LiveReply
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             if (event.getActionMasked() == MotionEvent.ACTION_OUTSIDE) {
+                closing = false;
                 steps.leave();
                 if (panel != null) LiveReply.this.draw();
                 return true;
@@ -1980,7 +2020,7 @@ final class LiveReply
             ((ViewGroup) panel.findViewById(R.id.live_frame)).addView(page, inside);
         }
         if (page != null) page.setVisibility(wanted ? View.VISIBLE : View.GONE);
-        if (wanted) page.follow(state.turns.size(), !state.running(), state.messageId);
+        if (wanted) page.follow(state.turns.size(), !state.running(), state.pagePrompt());
         View text = panel.findViewById(R.id.live_scroll);
         if (text.getVisibility() != View.GONE)
             text.setVisibility(wanted && page.ready() ? View.INVISIBLE : View.VISIBLE);

@@ -75,6 +75,7 @@ The following optional suites stay outside the product image. Use a fresh emulat
 | [Linked requests](apps/LinkedTests/README.md)                | A synthetic host drops both launch and follow-up replies. Three Android processes recover one thread with one delivered follow-up.       |
 | [Phone Use](apps/PhoneUse/README.md)                         | A signed test app controls one simulated feedback form, with explicit consent, cancellation and separate submission approval.            |
 | [WireGuard profiles](networking/wireguard/Manager/README.md) | The test app imports synthetic configurations, encrypts them and exercises simulated start, restart and stop controls.                   |
+| [Live WireGuard lab](networking/wireguard/Live/README.md)    | One Android VPN service runs four independent tunnels on x86_64. App probes check dual-stack traffic during individual restarts.         |
 | [WireGuard networking](networking/wireguard/README.md)       | A userdebug guest helper sets up two kernel interfaces for an ordinary app UID. The probe checks HTTP and direct DNS over IPv4 and IPv6. |
 
 Run `bun test tools` for host tests with simulated command-line tools. Keep credentials, proprietary files, signing keys, logs, screenshots and build outputs outside this public repository.

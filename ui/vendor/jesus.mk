@@ -10,4 +10,7 @@ PRODUCT_PACKAGES += \
     JesusFetch \
     JetBrainsMono.ttf
 
+# Lets the monitor widget read /proc/stat
+PRODUCT_PRIVATE_SEPOLICY_DIRS += vendor/jesus/sepolicy
+
 TARGET_BOOTANIMATION := vendor/jesus/bootanimation.zip

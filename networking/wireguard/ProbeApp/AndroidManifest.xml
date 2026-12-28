@@ -11,6 +11,7 @@
         android:name=".Probe"
         android:targetPackage="org.jesusos.wgprobe" />
 
+    <instrumentation android:name=".ConcurrentProbe" android:targetPackage="org.jesusos.wgprobe" />
     <application
         android:allowBackup="false"
         android:testOnly="true"

@@ -54,6 +54,7 @@ function config() {
       "restart-runtime": { type: "string" },
       "local-agent": { type: "string" },
       "agent-mode": { type: "boolean", default: false },
+      "phone-agent": { type: "string" },
       "ask-screen": { type: "boolean", default: false },
       "photo-picker": { type: "boolean", default: false },
       "visual-t3": { type: "boolean", default: false },
@@ -158,6 +159,7 @@ function config() {
       v["ask-screen"] ||
       v["agent-mode"] ||
       v["local-agent"] !== undefined ||
+      v["phone-agent"] !== undefined ||
       liveT3 !== undefined ||
       v["manual-t3"] ||
       v["visual-t3"])
@@ -192,7 +194,47 @@ function config() {
     throw Error(
       "Use --local-agent DIR on one dedicated checksummed Lineage boot",
     );
-  const ask = v["ask-screen"];
+  const agent = v["phone-agent"];
+  if (agent !== undefined) {
+    if (
+      !jellySelection ||
+      ![
+        "semantic",
+        "visual",
+        "calculator",
+        "theme",
+        "offline",
+        "parcel",
+      ].includes(agent) ||
+      v["ask-screen"] ||
+      v["agent-mode"]
+    )
+      throw Error(
+        "Use --phone-agent semantic|visual|calculator|theme|offline|parcel with --jelly-selection DIR",
+      );
+    const files =
+      agent === "offline" || agent === "parcel"
+        ? [
+            "PhoneAgent.apk",
+            "DebugSettingsTests.apk",
+            "phone-mcp",
+            "phone-probe",
+            "static-check",
+          ]
+        : ["PhoneAgentLab.apk"];
+    files.push(
+      "PhoneAgentTests.apk",
+      ...(agent === "parcel"
+        ? ["failing.apk", "fixed.apk"]
+        : agent === "calculator" || agent === "theme"
+          ? []
+          : ["PhonePractice.apk"]),
+    );
+    for (const file of files)
+      if (!existsSync(join(jellySelection, file)))
+        throw Error("Missing Phone Use fixture " + file);
+  }
+  const ask = v["ask-screen"] || !!agent;
   const fast = v["agent-mode"];
   const lockTask = v["lock-task"];
   const cameraAsk = v["camera-ask"];
@@ -374,6 +416,7 @@ function config() {
     assistRole: v["assist-role"],
     selectionMenu,
     jellySelection,
+    agent,
     liveT3,
     picker,
     manual,
@@ -385,7 +428,7 @@ function config() {
     feature,
     restartRuntime,
     localAgent,
-    fast,
+    fast: fast || !!agent,
     visual,
     debugSettings,
     wireguard: v.wireguard && realpathSync(v.wireguard),
@@ -802,7 +845,48 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         record("browser fixture", { requested: browserSeen });
         if (!browserSeen && c.image.kind === "lineage")
           throw Error("Browser did not request the local fixture");
-        if (c.ask || c.picker) {
+        if (c.agent && c.jellySelection) {
+          const dir = c.jellySelection;
+          if (c.agent === "offline" || c.agent === "parcel") {
+            const { runPhoneTests } = await import("./phone-offline");
+            const tests =
+              c.agent === "offline"
+                ? []
+                : await Promise.all(
+                    (["failing", "fixed"] as const).map(async (buildId, i) => ({
+                      taskId: "task-001",
+                      attemptId: "attempt-00" + (i + 1),
+                      buildId,
+                      apkSha256: await sha256(join(dir, buildId + ".apk")),
+                    })),
+                  );
+            const reports = await runPhoneTests(
+              dir,
+              bootId,
+              command,
+              record,
+              tests,
+            );
+            if (
+              c.agent === "parcel" &&
+              (reports[0]?.result !== "fail" || reports[1]?.result !== "pass")
+            )
+              throw Error("Expected a Parcel regression and recovery");
+          } else {
+            const { phoneAgent } = await import("./phone-agent");
+            await phoneAgent(
+              dir,
+              bootId,
+              command,
+              record,
+              c.agent === "visual"
+                ? "visual"
+                : c.agent === "calculator"
+                  ? "calculator"
+                  : "semantic",
+            );
+          }
+        } else if (c.ask || c.picker) {
           const { askScreen } = await import("./ask-screen");
           await askScreen(
             c.jellySelection,
@@ -1026,8 +1110,14 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         await crashCheck();
       }
     }
-    await launch("settings", "-a android.settings.SETTINGS");
-    await network(id);
+    if (c.agent === "theme" && c.jellySelection) {
+      // Leave Settings unopened. The first launch must come from the model.
+      const { testDarkTheme } = await import("./phone-agent");
+      await testDarkTheme(c.jellySelection, id, command, record);
+    } else {
+      await launch("settings", "-a android.settings.SETTINGS");
+      await network(id);
+    }
     if (!/^\d+$/.test(pid) || pid !== (await shell("pidof system_server")))
       throw Error("system_server restarted");
     record("system_server stable", { pid });
@@ -1073,7 +1163,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
       await Bun.sleep(8000);
       await crashCheck();
     }
-    if (c.jellySelection && (c.ask || c.picker)) {
+    if (!c.agent && c.jellySelection && (c.ask || c.picker)) {
       const { checkAfterReboot } = await import("./ask-screen");
       await checkAfterReboot(rebooted, command, record, c.fast);
     }

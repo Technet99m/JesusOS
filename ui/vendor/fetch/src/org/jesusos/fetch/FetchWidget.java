@@ -26,7 +26,7 @@ public final class FetchWidget extends AppWidgetProvider {
     static RemoteViews build(Context context) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.fetch);
         views.setTextViewText(R.id.host, host(Build.MODEL, Build.DEVICE));
-        views.setTextViewText(R.id.kernel, kernel(System.getProperty("os.version", "")));
+        views.setTextViewText(R.id.kernel, Units.kernel(System.getProperty("os.version", "")));
 
         // Counts from boot, so it ticks in the launcher without waking this app.
         views.setChronometer(R.id.uptime, 0, null, true);
@@ -36,12 +36,6 @@ public final class FetchWidget extends AppWidgetProvider {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE));
         return views;
-    }
-
-    /** Drops the build suffix: 6.12.18-android16-5-g1234 becomes 6.12.18. */
-    static String kernel(String release) {
-        int dash = release.indexOf('-');
-        return dash > 0 ? release.substring(0, dash) : release;
     }
 
     /** The model name, or the shorter device name if the model would be cut off. */

@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/glass"
+    android:baselineAligned="false"
+    android:clipToOutline="true"
+    android:orientation="horizontal"
+    android:paddingHorizontal="9dp"
+    android:paddingTop="7dp"
+    android:paddingBottom="9dp">
+
+        <LinearLayout
+            android:id="@+id/box_cpu"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.2"
+            android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="16sp"
+                android:orientation="horizontal">
+                <ImageView
+                    style="@style/Box.Edge"
+                    android:layout_width="10dp"
+                    android:background="@drawable/box_start" />
+                <TextView
+                    style="@style/Box.Title"
+                    android:text="@string/cpu" />
+                <ImageView
+                    style="@style/Box.Edge"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/box_line" />
+                <TextView
+                    android:id="@+id/time"
+                    style="@style/Box.Side" />
+                <ImageView
+                    style="@style/Box.Edge"
+                    android:layout_width="10dp"
+                    android:background="@drawable/box_end" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/box_body"
+                android:orientation="vertical"
+                android:paddingHorizontal="9dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="7dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <TextView
+                        android:id="@+id/cpu"
+                        style="@style/Big" />
+                    <TextView
+                        android:id="@+id/load"
+                        style="@style/Load" />
+                </LinearLayout>
+                <ImageView
+                    android:id="@+id/cpu_graph"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:scaleType="fitEnd" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="7dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/box_mem"
+            android:layout_width="match_parent"
+            android:layout_height="58sp"
+            android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="16sp"
+                android:orientation="horizontal">
+                <ImageView
+                    style="@style/Box.Edge"
+                    android:layout_width="10dp"
+                    android:background="@drawable/box_start" />
+                <TextView
+                    style="@style/Box.Title"
+                    android:text="@string/mem" />
+                <ImageView
+                    style="@style/Box.Edge"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/box_line" />
+                <ImageView
+                    style="@style/Box.Edge"
+                    android:layout_width="10dp"
+                    android:background="@drawable/box_end" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/box_body"
+                android:orientation="vertical"
+                android:paddingHorizontal="9dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="7dp">
+                <LinearLayout
+                    style="@style/Stat">
+                    <TextView
+                        style="@style/Stat.Label"
+                        android:text="@string/used"
+                        android:textColor="@color/w_tertiary" />
+                    <TextView
+                        android:id="@+id/mem_used"
+                        style="@style/Stat.Value" />
+                </LinearLayout>
+                <ImageView
+                    android:id="@+id/mem_meter"
+                    style="@style/Meter" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/box_net"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="2dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="16sp"
+                android:orientation="horizontal">
+                <ImageView
+                    style="@style/Box.Edge"
+                    android:layout_width="10dp"
+                    android:background="@drawable/box_start" />
+                <TextView
+                    style="@style/Box.Title"
+                    android:text="@string/net" />
+                <ImageView
+                    style="@style/Box.Edge"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/box_line" />
+                <ImageView
+                    style="@style/Box.Edge"
+                    android:layout_width="10dp"
+                    android:background="@drawable/box_end" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/box_body"
+                android:orientation="vertical"
+                android:paddingHorizontal="9dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="7dp">
+                <LinearLayout
+                    style="@style/Stat">
+                    <TextView
+                        style="@style/Stat.Label"
+                        android:text="▼"
+                        android:textColor="@color/w_primary" />
+                    <TextView
+                        android:id="@+id/rx"
+                        style="@style/Stat.Value" />
+                </LinearLayout>
+                <ImageView
+                    android:id="@+id/rx_graph"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:scaleType="fitEnd" />
+                <LinearLayout
+                    style="@style/Stat">
+                    <TextView
+                        style="@style/Stat.Label"
+                        android:text="▲"
+                        android:textColor="@color/w_tertiary" />
+                    <TextView
+                        android:id="@+id/tx"
+                        style="@style/Stat.Value" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        </LinearLayout>
+</LinearLayout>
