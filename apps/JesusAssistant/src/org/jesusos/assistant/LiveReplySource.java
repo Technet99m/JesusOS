@@ -6,6 +6,8 @@ package org.jesusos.assistant;
  */
 final class LiveReplySource {
     static final LiveReplySource NONE = new LiveReplySource("", "", null);
+    // Phone Use accepts no more than this for one field.
+    static final int MAX_DRAFT = 2000;
 
     final String name, label;
 
@@ -33,5 +35,36 @@ final class LiveReplySource {
      */
     LiveReplySource next(LiveReplySource asked) {
         return asked == null ? this : asked;
+    }
+
+    /** Copying a finished app reply needs no field handle and grants no editing rights. */
+    String copyText(LiveReplyState reply, boolean stale) {
+        if (name.isEmpty()
+                || (field != null && !stale)
+                || reply.phase != LiveReplyState.Phase.DONE
+                || reply.truncated
+                || reply.stopRequested()
+                || reply.reconnecting) return null;
+        String text = LiveReplyText.draft(reply.answer());
+        if (text.length() > MAX_DRAFT) return null;
+        // Match the draft controller's input rules, including joiners in emoji and scripts.
+        boolean visible = false;
+        for (int i = 0; i < text.length(); ) {
+            int c = text.codePointAt(i);
+            i += Character.charCount(c);
+            if (c == '\n' || c == '\t' || c == 0x200c || c == 0x200d) continue;
+            switch (Character.getType(c)) {
+                case Character.CONTROL:
+                case Character.FORMAT:
+                case Character.PRIVATE_USE:
+                case Character.LINE_SEPARATOR:
+                case Character.PARAGRAPH_SEPARATOR:
+                case Character.SURROGATE:
+                    return null;
+                default:
+                    visible |= !Character.isWhitespace(c) && !Character.isSpaceChar(c);
+            }
+        }
+        return visible ? text : null;
     }
 }

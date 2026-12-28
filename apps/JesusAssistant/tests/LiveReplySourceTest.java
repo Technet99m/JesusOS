@@ -11,7 +11,72 @@ public final class LiveReplySourceTest {
         return new LiveReplySource(APP, "Chat", field);
     }
 
+    private static LiveReplyState reply(String phase, String text, boolean cut) {
+        LiveReplyState state = new LiveReplyState("studio", "thread");
+        state.sent(new LiveReplyState.Command("c", "m", "Make it shorter"));
+        check(state.apply(1, "studio", "thread", "turn", phase, text, cut, "", "", false));
+        return state;
+    }
+
+    private static void copyAfterRestart() {
+        LiveReplySource occupied = chat(null).next(null);
+        LiveReplySource editable = chat("field");
+        String shortText = "Thanks, Maya! Thursday works.";
+        LiveReplyState done =
+                reply("complete", "Here you go\n```text\n" + shortText + "\n```", false);
+        check(shortText.equals(occupied.copyText(done, false)));
+        check(occupied.field == null && done.turns.size() == 1);
+        check(editable.copyText(done, false) == null);
+        check(shortText.equals(editable.copyText(done, true)));
+        check(LiveReplySource.NONE.copyText(done, false) == null);
+
+        for (String phase :
+                new String[] {"queued", "working", "waiting", "failed", "interrupted"}) {
+            LiveReplyState partial = reply(phase, shortText, false);
+            check(occupied.copyText(partial, false) == null);
+            check(editable.copyText(partial, true) == null);
+        }
+        check(occupied.copyText(reply("complete", shortText, true), false) == null);
+        LiveReplyState preview = reply("working", "Preview", false);
+        check(preview.apply(2, "studio", "thread", "turn", "complete", "", false, "", "", false));
+        check(occupied.copyText(preview, false) == null);
+        LiveReplyState stopped = reply("working", "Preview", false);
+        stopped.stop();
+        check(
+                stopped.apply(
+                        2,
+                        "studio",
+                        "thread",
+                        "turn",
+                        "complete",
+                        shortText,
+                        false,
+                        "",
+                        "",
+                        false));
+        check(occupied.copyText(stopped, false) == null);
+
+        for (String text :
+                new String[] {
+                    "",
+                    "  ",
+                    "\u00a0\u200d",
+                    "a\u202eb",
+                    "a\u0000b",
+                    "a\ud800",
+                    "a\ue000",
+                    "a\u2028b",
+                    "x".repeat(2001)
+                }) {
+            check(occupied.copyText(reply("complete", text, false), false) == null);
+        }
+        for (String text : new String[] {"x".repeat(2000), "Yes\nThursday", "👩‍💻"}) {
+            check(text.equals(occupied.copyText(reply("complete", text, false), false)));
+        }
+    }
+
     public static void main(String[] args) {
+        copyAfterRestart();
         LiveReplySource a = LiveReplySource.NONE.next(chat("field-a"));
         check("field-a".equals(a.field));
         // A gesture over the same draft may cross an expiry, unlink or New chat.

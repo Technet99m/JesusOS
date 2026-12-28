@@ -9,6 +9,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.ComponentCallbacks;
 import android.content.Context;
@@ -26,6 +27,7 @@ import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PersistableBundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
@@ -75,14 +77,12 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     // A finished conversation is continued by the next question for this long.
     private static final long KEEP_MS = 10 * 60_000;
 
-    // Phone Use accepts no more than this for one field.
     private static final int[] RETRY_MS = {1_000, 4_000, 10_000};
     private static final long RESTORE_MS = 6 * 60 * 60_000;
     // After the first frame, or at the latest without one.
     private static final long COVERED_MS = 1000;
     private static final long UNDRAWN_MS = 5000;
     private static final long STOP_MS = 20_000;
-    private static final int MAX_DRAFT = 2000;
     private static final int MAX_NAME = 80;
 
     private enum Mode {
@@ -461,7 +461,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         if (draft != null) draft.cancel();
         draft = null;
         // Only now, so that a prompt the user closes again leaves the last answer where it belongs.
-        source = source.next(about == null ? null : about.from);
+        // A camera photo supplies context but has no editor behind it.
+        source =
+                source.next(about == null ? null : about.photo ? LiveReplySource.NONE : about.from);
         state.sent(command);
         mode = Mode.CARD;
         changed();
@@ -557,8 +559,14 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         stream.start(request);
     }
 
-    private void offered() {
-        if (state == null) return;
+    private void offered(View button) {
+        if (state == null
+                || panel == null
+                || button != panel.findViewById(R.id.live_offer)
+                || !button.isShown()
+                || !wanted()
+                || locked()
+                || mode == Mode.COMPOSE) return;
         switch (state.offer()) {
             case OPEN_CHAT:
                 openChat();
@@ -589,7 +597,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 return;
             default:
                 if (canInsert()) insert();
-                else if (note == R.string.live_insert_stale) copy();
+                else {
+                    String text = copyText();
+                    if (text != null) copy(text);
+                }
         }
     }
 
@@ -635,7 +646,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 && note != R.string.live_insert_stale
                 && note != R.string.live_copied
                 && !LiveReplyText.draft(state.answer()).isBlank()
-                && LiveReplyText.draft(state.answer()).length() <= MAX_DRAFT;
+                && LiveReplyText.draft(state.answer()).length() <= LiveReplySource.MAX_DRAFT;
     }
 
     /** Only from a tap, after the user could read the text. Phone Use checks the field itself. */
@@ -667,13 +678,19 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 });
     }
 
-    /** The user decides where it goes. Android itself confirms what was copied. */
-    private void copy() {
-        app.getSystemService(ClipboardManager.class)
-                .setPrimaryClip(
-                        ClipData.newPlainText(
-                                app.getString(R.string.live_title),
-                                LiveReplyText.draft(state.answer())));
+    private String copyText() {
+        boolean stale = note == R.string.live_insert_stale;
+        if (state == null || (note != 0 && !stale)) return null;
+        return source.copyText(state, stale);
+    }
+
+    /** Only from Copy reply. Keep the text out of the system clipboard preview. */
+    private void copy(String text) {
+        ClipData clip = ClipData.newPlainText(app.getString(R.string.live_title), text);
+        PersistableBundle extras = new PersistableBundle();
+        extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+        clip.getDescription().setExtras(extras);
+        app.getSystemService(ClipboardManager.class).setPrimaryClip(clip);
         note = R.string.live_copied;
         changed();
     }
@@ -1373,7 +1390,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     private void wire() {
         on(R.id.live_reply, v -> write());
-        on(R.id.live_offer, v -> offered());
+        on(R.id.live_offer, this::offered);
         on(R.id.live_stop, v -> stop());
         on(R.id.live_chat, v -> openChat());
         on(R.id.live_header_chat, v -> openChat());
@@ -1593,8 +1610,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
             case NEW_CHAT:
                 return R.string.live_new_chat;
             default:
-                if (note == R.string.live_insert_stale) return R.string.live_copy;
-                if (!canInsert()) return 0;
+                if (!canInsert()) return copyText() == null ? 0 : R.string.live_copy;
                 return source.field != null && source.field.equals(inserted)
                         ? R.string.live_insert_again
                         : R.string.live_insert;

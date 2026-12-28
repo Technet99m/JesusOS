@@ -188,6 +188,9 @@ final class LiveReplyState {
         if (!text.isEmpty()) {
             turns.get(turns.size() - 1).answer = text;
             truncated = cut;
+        } else if (next == Phase.DONE && !answer().isEmpty()) {
+            // An empty final snapshot left the earlier streaming preview on the card.
+            truncated = true;
         }
         return true;
     }
