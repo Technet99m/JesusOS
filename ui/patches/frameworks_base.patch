@@ -475,3 +475,312 @@ diff --git a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayContro
                  for (String category : ThemeOverlayApplier.THEME_CATEGORIES) {
                      if (object.has(category)) {
                          OverlayIdentifier identifier =
+diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
+index 140bb805af522ea0a29cbc1ff4e754227d67f5fc..d27daa0d5e03ce9f3b5df5087da6cea21a8047b5 100644
+--- a/packages/SystemUI/res/values/config.xml
++++ b/packages/SystemUI/res/values/config.xml
+@@ -80,22 +80,18 @@
+ 
+     <!-- The default tiles to display in QuickSettings-->
+     <string name="quick_settings_tiles_default" translatable="false">
+-        internet,bt,dnd,cast,flashlight,airplane,rotation,wallet,alarm,controls,screenrecord,battery
++        internet,bt,dnd,flashlight,rotation,airplane,battery,dark,screenrecord,hotspot,location,night,cast,wallet,alarm,controls
+     </string>
+ 
+     <!-- The default tiles to display in QuickSettings after the internet tile split-->
+     <string name="quick_settings_tiles_default_split" translatable="false">
+-        wifi,bt,cell,cast,dnd,wallet,airplane,rotation,flashlight,battery,alarm,controls,screenrecord
++        wifi,bt,cell,dnd,flashlight,rotation,airplane,battery,dark,screenrecord,hotspot,location,night,cast,wallet,alarm,controls
+     </string>
+ 
+     <!-- The default large tiles in Quick Settings after the internet tile split -->
+     <string-array name="quick_settings_large_tiles_default_split" translatable="false">
+         <item>wifi</item>
+         <item>bt</item>
+-        <item>cell</item>
+-        <item>cast</item>
+-        <item>dnd</item>
+-        <item>wallet</item>
+     </string-array>
+     <!-- The class path of the Safety Quick Settings Tile -->
+     <string name="safety_quick_settings_tile_class" translatable="false">
+diff --git a/packages/SystemUI/res/values/shade_dimens.xml b/packages/SystemUI/res/values/shade_dimens.xml
+index 01ba1d035c2a9f236ba8692161faa893da81dd8f..281e08f99dbbefa949f1f820a7f4c1f9ab96c576 100644
+--- a/packages/SystemUI/res/values/shade_dimens.xml
++++ b/packages/SystemUI/res/values/shade_dimens.xml
+@@ -36,8 +36,8 @@
+     <dimen name="common_tile_default_inactive_tile_corner_radius">@dimen/common_tile_default_inactive_icon_corner_radius</dimen>
+     <dimen name="common_tile_default_large_tile_icon_size">28dp</dimen>
+     <dimen name="common_tile_default_start_padding">8dp</dimen>
+-    <dimen name="common_tile_default_tile_height">72dp</dimen>
+-    <dimen name="common_tile_default_toggle_target_size">56dp</dimen>
++    <dimen name="common_tile_default_tile_height">60dp</dimen>
++    <dimen name="common_tile_default_toggle_target_size">48dp</dimen>
+ 
+     <!-- QS shade overlay brightness bar -->
+     <dimen name="overlay_qs_layout_brightness_icon_size">28dp</dimen>
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+index 7e5adc5b30bf6d1292705bc25047c53f9810eb40..4ff25bcae76d09a414ffb42c10dc3674f9b9964f 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+@@ -24,6 +24,7 @@ import android.graphics.Canvas
+ import android.graphics.Path
+ import android.graphics.PointF
+ import android.graphics.Rect
++import android.media.AudioManager
+ import android.os.Bundle
+ import android.os.Trace
+ import android.os.UserHandle
+@@ -62,6 +63,7 @@ import androidx.compose.runtime.mutableFloatStateOf
+ import androidx.compose.runtime.mutableIntStateOf
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
+ import androidx.compose.runtime.setValue
+ import androidx.compose.runtime.snapshotFlow
+ import androidx.compose.ui.Alignment
+@@ -112,6 +114,7 @@ import com.android.compose.modifiers.height
+ import com.android.compose.modifiers.padding
+ import com.android.compose.modifiers.thenIf
+ import com.android.compose.theme.PlatformTheme
++import com.android.settingslib.volume.shared.model.AudioStream
+ import com.android.systemui.Dumpable
+ import com.android.systemui.Flags
+ import com.android.systemui.Flags.notificationShadeBlur
+@@ -150,6 +153,7 @@ import com.android.systemui.qs.panels.ui.compose.EditMode
+ import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
+ import com.android.systemui.qs.panels.ui.compose.TileGrid
+ import com.android.systemui.qs.shared.ui.QuickSettings.Elements
++import com.android.systemui.qs.tiles.dialog.AudioStreamVolumeSlider
+ import com.android.systemui.qs.ui.composable.QuickSettingsShade
+ import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
+ import com.android.systemui.qs.ui.composable.QuickSettingsTheme
+@@ -162,6 +166,7 @@ import com.android.systemui.util.asIndenting
+ import com.android.systemui.util.kotlin.pairwise
+ import com.android.systemui.util.printSection
+ import com.android.systemui.util.println
++import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
+ import java.io.PrintWriter
+ import java.util.function.Consumer
+ import javax.inject.Inject
+@@ -181,6 +186,7 @@ import lineageos.providers.LineageSettings
+ class QSFragmentCompose
+ @Inject
+ constructor(
++    private val volumeFactory: AudioStreamSliderViewModel.Factory,
+     private val qsFragmentComposeViewModelFactory: QSFragmentComposeViewModel.Factory,
+     @QSFragmentComposeClippingTableLog private val qsClippingTableLogBuffer: TableLogBuffer,
+     private val dumpManager: DumpManager,
+@@ -902,6 +908,9 @@ constructor(
+                                     )
+                         ) {
+                             QuickSettingsLayout(
++                                volume = {
++                                    MediaVolumeSlider(isListening(), layoutState)
++                                },
+                                 brightness =
+                                     if (viewModel.isBrightnessSliderVisible) {
+                                         BrightnessSlider
+@@ -928,6 +937,32 @@ constructor(
+         }
+     }
+ 
++    @Composable
++    private fun MediaVolumeSlider(listening: Boolean, layoutState: SceneTransitionLayoutState) {
++        // The shade may stay composed when closed. Dispose the stream collector with the tiles.
++        Box(
++            Modifier.fillMaxWidth()
++                .requiredHeightIn(min = 60.dp)
++                .sysuiResTag("qs_media_volume")
++                .systemGestureExclusionInShade(
++                    enabled = { layoutState.transitionState is TransitionState.Idle }
++                )
++        ) {
++            if (listening) {
++                val scope = rememberCoroutineScope()
++                val volume = remember(scope) {
++                    volumeFactory.create(
++                        AudioStreamSliderViewModel.FactoryAudioStreamWrapper(
++                            AudioStream(AudioManager.STREAM_MUSIC)
++                        ),
++                        scope,
++                    )
++                }
++                AlwaysDarkMode { AudioStreamVolumeSlider(volume) }
++            }
++        }
++    }
++
+     @Composable
+     private fun BrightnessSlider(
+         viewModel: QSFragmentComposeViewModel,
+@@ -1481,6 +1516,7 @@ fun QuickSettingsLayout(
+     tiles: @Composable () -> Unit,
+     media: @Composable () -> Unit,
+     mediaInRow: Boolean,
++    volume: (@Composable () -> Unit)? = null,
+ ) {
+     val brightnessSettings = rememberQsBrightnessSettings()
+     val sliderAtTop = brightnessSettings.sliderAtTop
+@@ -1490,8 +1526,18 @@ fun QuickSettingsLayout(
+         verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical)),
+         horizontalAlignment = Alignment.CenterHorizontally
+     ) {
+-        if (showSlider != 0 && sliderAtTop) {
+-            brightness()
++        if (showSlider != 0 && sliderAtTop && volume != null) {
++            Row(
++                modifier = Modifier.fillMaxWidth(),
++                horizontalArrangement = spacedBy(8.dp),
++                verticalAlignment = Alignment.CenterVertically,
++            ) {
++                Box(Modifier.weight(1f)) { brightness() }
++                Box(Modifier.weight(1f)) { volume() }
++            }
++        } else {
++            if (showSlider != 0 && sliderAtTop) brightness()
++            volume?.invoke()
+         }
+ 
+         if (mediaInRow) {
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt
+index 9f4d35f60578dafaf0661f43e58c315d3ca84537..42f1cd42feb4c76ef07b04bfa767a54d104bded8 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt
+@@ -44,8 +44,6 @@ class DefaultLargeTilesRepositoryImpl @Inject constructor(@Main resources: Resou
+             setOf(
+                 TileSpec.create("internet"),
+                 TileSpec.create("bt"),
+-                TileSpec.create("dnd"),
+-                TileSpec.create("cast"),
+             )
+         }
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt b/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt
+index f7baf0860ef908db01075a45ce021bb6b378fd90..dbe0c2ff27da20e9e359475fde4318f1553eaddb 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt
+@@ -175,7 +175,7 @@ fun VolumePanelComposeScope.AudioContentsDefaultPage(
+ }
+ 
+ @Composable
+-private fun AudioStreamVolumeSlider(viewModel: AudioStreamSliderViewModel) {
++internal fun AudioStreamVolumeSlider(viewModel: AudioStreamSliderViewModel) {
+     val volumeSliderState by viewModel.slider.collectAsStateWithLifecycle()
+     VolumeSlider(
+         showLabel = false,
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/QuickPulldown.java b/packages/SystemUI/src/com/android/systemui/shade/QuickPulldown.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..432d637e2651a375c3bfb060d11bcc3c2453350c
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/shade/QuickPulldown.java
+@@ -0,0 +1,19 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.systemui.shade;
++
++/** Physical display coordinates, independent of RTL, cutout padding and tile layout. */
++final class QuickPulldown {
++    static final int RIGHT = 1;
++    static final int LEFT = 2;
++
++    private QuickPulldown() {}
++
++    static boolean matches(int side, float x, int width) {
++        if (!(x >= 0 && x < width)) return false;
++        return side == (x >= width / 2f ? RIGHT : LEFT);
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java b/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
+index aca00f2446cd11703b5b8dd01555e0750c13fd63..4fd2d804b07418041cabbba5d46139c79e209dde 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
+@@ -177,6 +177,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+     private final ActiveNotificationsInteractor mActiveNotificationsInteractor;
+     private final Lazy<CommunalTransitionViewModel> mCommunalTransitionViewModelLazy;
+     private final JavaAdapter mJavaAdapter;
++    private final SelectedUserInteractor mSelectedUserInteractor;
+     private final FalsingManager mFalsingManager;
+     private final AccessibilityManager mAccessibilityManager;
+     private final MetricsLogger mMetricsLogger;
+@@ -298,7 +299,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+     /** The duration of the notification bounds animation. */
+     private long mNotificationBoundsAnimationDuration;
+ 
+-    private int mOneFingerQuickSettingsIntercept;
++    private volatile int mOneFingerQuickSettingsIntercept;
+     private final ContentObserver mOneFingerQuickSettingsInterceptObserver;
+ 
+     private final Region mInterceptRegion = new Region();
+@@ -421,6 +422,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+         mActiveNotificationsInteractor = activeNotificationsInteractor;
+         mCommunalTransitionViewModelLazy = communalTransitionViewModelLazy;
+         mJavaAdapter = javaAdapter;
++        mSelectedUserInteractor = selectedUserInteractor;
+ 
+         mLockscreenShadeTransitionController.addCallback(new LockscreenShadeTransitionCallback());
+ 
+@@ -429,8 +431,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+             public void onChange(boolean selfChange) {
+                 mOneFingerQuickSettingsIntercept = LineageSettings.System.getIntForUser(
+                         mPanelView.getContext().getContentResolver(),
+-                        LineageSettings.System.STATUS_BAR_QUICK_QS_PULLDOWN, 0,
+-                        selectedUserInteractor.getSelectedUserId());
++                        LineageSettings.System.STATUS_BAR_QUICK_QS_PULLDOWN, QuickPulldown.RIGHT,
++                        mSelectedUserInteractor.getSelectedUserId());
+             }
+         };
+ 
+@@ -506,6 +508,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+     // TODO (b/265054088): move this and others to a CoreStartable
+     void init() {
+         initNotificationStackScrollLayoutController();
++        // Switching users need not change a setting or recreate the QS fragment.
++        mJavaAdapter.alwaysCollectFlowInBackground(mSelectedUserInteractor.getSelectedUser(),
++                ignored -> mOneFingerQuickSettingsInterceptObserver.onChange(false));
+         mJavaAdapter.alwaysCollectFlow(
+                 mShadeInteractor.isExpandToQsEnabled(), this::setExpansionEnabledPolicy);
+         mJavaAdapter.alwaysCollectFlow(
+@@ -633,20 +638,14 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+                         MotionEvent.BUTTON_SECONDARY) || event.isButtonPressed(
+                         MotionEvent.BUTTON_TERTIARY));
+ 
+-        final float w = mQs.getView().getMeasuredWidth();
+-        final float x = event.getX();
+-        float region = w * 1.f / 4.f; // TODO overlay region fraction?
+-        boolean showQsOverride = false;
+-
+-        switch (mOneFingerQuickSettingsIntercept) {
+-            case 1: // Right side pulldown
+-                showQsOverride = mQs.getView().isLayoutRtl() ? x < region : w - region < x;
+-                break;
+-            case 2: // Left side pulldown
+-                showQsOverride = mQs.getView().isLayoutRtl() ? w - region < x : x < region;
+-                break;
+-        }
+-        showQsOverride &= mBarState == StatusBarState.SHADE;
++        // Only DOWN can request the shortcut. The existing immediate-expansion latch
++        // owns the rest of the gesture, even if the finger crosses the midpoint.
++        boolean showQsOverride = action == MotionEvent.ACTION_DOWN && pointerCount == 1
++                && event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
++                && mBarState == StatusBarState.SHADE && !mSplitShadeEnabled
++                && !mAccessibilityManager.isTouchExplorationEnabled()
++                && QuickPulldown.matches(mOneFingerQuickSettingsIntercept,
++                        event.getRawX(), mPanelView.getRootView().getWidth());
+ 
+         return twoFingerDrag || showQsOverride || stylusButtonClickDrag || mouseButtonClickDrag;
+     }
+@@ -1746,7 +1745,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+         if (action == MotionEvent.ACTION_DOWN && isFullyCollapsed && isExpansionEnabled()) {
+             mTwoFingerExpandPossible = true;
+         }
+-        if (mTwoFingerExpandPossible && isOpenQsEvent(event) && isInStatusBar) {
++        if (mTwoFingerExpandPossible && isInStatusBar
++                && (action != MotionEvent.ACTION_DOWN || (isFullyCollapsed && expansionEnabled))
++                && isOpenQsEvent(event)) {
+             mMetricsLogger.count(COUNTER_PANEL_OPEN_QS, 1);
+             setExpandImmediate(true);
+             mNotificationStackScrollLayoutController.setShouldShowShelfOnly(!mSplitShadeEnabled);

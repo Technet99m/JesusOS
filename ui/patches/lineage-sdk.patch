@@ -1,0 +1,13 @@
+diff --git a/packages/LineageSettingsProvider/res/values/defaults.xml b/packages/LineageSettingsProvider/res/values/defaults.xml
+index 1d59bacdfb3488a84eb17f2125f5dce3ec36f336..ea3dacef481b46702f28e9bb1ec7eb022486c1da 100644
+--- a/packages/LineageSettingsProvider/res/values/defaults.xml
++++ b/packages/LineageSettingsProvider/res/values/defaults.xml
+@@ -29,7 +29,7 @@
+          0. Off
+          1. Right
+          2. Left -->
+-    <integer name="def_qs_quick_pulldown">0</integer>
++    <integer name="def_qs_quick_pulldown">1</integer>
+ 
+     <!-- Default value for the battery LEDs brightness -->
+     <integer name="def_battery_brightness_level">255</integer>

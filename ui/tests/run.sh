@@ -5,12 +5,13 @@ ui=$(cd "$(dirname "$0")/.." && pwd) work=$(mktemp -d)
 trap 'find "$work" -delete' EXIT
 
 mkdir "$work/platform" "$work/classes"
-# Take the palette out of the patch, so the test covers what is really applied.
+# Take the palette and gesture policy out of the patch, so the test covers what is really applied.
 git init -q "$work/base"
-git -C "$work/base" apply --include='*/theme/NamedPalette.java' "$ui/patches/frameworks_base.patch"
+git -C "$work/base" apply --include='*/theme/NamedPalette.java' --include='*/shade/QuickPulldown.java' "$ui/patches/frameworks_base.patch"
 find "$work/base/packages" "$ui/tests" -name '*.java' -print0 |
   xargs -0 javac -d "$work/classes"
 java -cp "$work/classes" com.android.systemui.theme.PaletteCheck
+java -cp "$work/classes" com.android.systemui.shade.QuickPulldownCheck
 
 # With a platform tree, also apply and revert against copies of the files the patches touch.
 if (($#)); then
@@ -21,7 +22,13 @@ if (($#)); then
       packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
+      packages_apps_LineageParts) project=packages/apps/LineageParts ;;
+      lineage-sdk) project=lineage-sdk ;;
       vendor_lineage) project=vendor/lineage ;;
+      *)
+        echo "Unknown project patch: $patch" >&2
+        exit 1
+        ;;
     esac
     git init -q "$work/platform/$project"
     while read -r _ _ path; do
@@ -38,6 +45,7 @@ if (($#)); then
     exit 1
   fi
   "$ui/apply.sh" check "$work/platform"
+  java -cp "$work/classes" com.android.systemui.shade.QuickSettingsResourcesCheck "$work/platform"
   "$ui/apply.sh" revert "$work/platform" >/dev/null
   [[ $(sum) == "$before" && ! -e $work/platform/vendor/jesus ]] || {
     echo "revert left changes" >&2
