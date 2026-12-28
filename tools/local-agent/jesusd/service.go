@@ -215,6 +215,10 @@ func readRequest(r io.Reader) (string, []byte, bool) {
 		return req.Operation, buf, true
 	}
 	switch req.Operation {
+	case "quickSupport", "quickHistory":
+		return req.Operation, buf, req.ThreadID == "" && req.Title == ""
+	case "quickPromote":
+		return req.Operation, buf, routeID.MatchString(req.ThreadID) && req.Title == ""
 	case "list", "new", "open", "preflight":
 		return req.Operation, buf, true
 	}

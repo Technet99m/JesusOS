@@ -5,7 +5,8 @@ userdebug phone. Keep all payloads, test signatures and evidence outside Git.
 
 ## Integrated client
 
-The **Agents** icon opens the unmodified T3 Code 0.1.18 web client in Android WebView.
+The **Agents** icon opens the bundled T3 Code 0.1.18 web client in Android WebView.
+The phone adapts [direct links to Quick Chats](jesusd/web.md#quick-chat-links) in the staged client.
 The assist gesture uses a [native reply stream](jesusd/replies.md) over the current app. This is an unofficial integration for a private
 emulator. It uses the same release as the on-phone server. Android init starts
 a dedicated service after first unlock. Only the owner profile is supported.

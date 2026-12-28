@@ -105,6 +105,8 @@ func TestRequests(t *testing.T) {
 		return s + strings.Repeat("x", n-len(s)-3) + "\"}\n"
 	}
 	for _, in := range []string{`{"operation":"list","threadId":"","title":""}` + "\n",
+		`{"operation":"quickHistory"}` + "\n", `{"operation":"quickSupport"}` + "\n",
+		`{"operation":"quickPromote","threadId":"a"}` + "\n",
 		`{"operation":"open","threadId":"a"}` + "\n", pad(maxRequest)} {
 		c := dial()
 		half := len(in) / 2 // requests may arrive in pieces
@@ -119,6 +121,8 @@ func TestRequests(t *testing.T) {
 	for _, in := range []string{"\n", "[]\n", "null\n", "{}\n", `{"operation":"send"}` + "\n", `{"operation":"list","x":1}` + "\n",
 		`{"operation":"list"} {}` + "\n", `{"operation":"list"}` + "\n" + `{"operation":"new"}` + "\n",
 		`{"operation":["list"]}` + "\n", "{\"operation\":\"new\",\"title\":\"\xff\"}\n",
+		`{"operation":"quickHistory","threadId":"a"}` + "\n", `{"operation":"quickPromote"}` + "\n",
+		`{"operation":"quickPromote","threadId":"../other"}` + "\n",
 		pad(maxRequest + 1), strings.Repeat("x", 1<<20), strings.Repeat("[", maxRequest-1) + "\n"} {
 		c := dial()
 		go io.WriteString(c, in)
@@ -262,7 +266,7 @@ func TestPrepare(t *testing.T) {
 		t.Fatal(err)
 	}
 	settings := filepath.Join(d.base, "userdata/settings.json")
-	if b, _ := os.ReadFile(settings); string(b) != `{"defaultAppearance":"system","defaultRuntimeMode":"approval-required","defaultTheme":"jesusos","enableProviderUpdateChecks":false}` {
+	if b, _ := os.ReadFile(settings); string(b) != `{"defaultAppearance":"system","defaultRuntimeMode":"approval-required","defaultTheme":"jesusos","enableProviderUpdateChecks":false,"hiddenThreadTags":["jesusos-quick-chat"],"hideTaggedThreads":true}` {
 		t.Fatalf("%s", b)
 	}
 	os.WriteFile(settings, []byte(`{"custom":{"enabled":true}}`), 0o600)

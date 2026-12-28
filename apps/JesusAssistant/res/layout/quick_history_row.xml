@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/JosCard"
+    android:padding="@dimen/jos_border">
+
+    <LinearLayout
+        android:id="@+id/quick_open"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/agents_row"
+        android:filterTouchesWhenObscured="true"
+        android:focusable="true"
+        android:minHeight="@dimen/jos_touch"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/jos_space_4"
+        android:paddingTop="@dimen/jos_space_3"
+        android:paddingBottom="@dimen/jos_space_2">
+
+        <TextView
+            android:id="@+id/quick_details"
+            style="@style/JosText.Label"
+            android:ellipsize="end"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/quick_title"
+            style="@style/JosText.Prose"
+            android:layout_marginTop="@dimen/jos_space_1"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/quick_preview"
+            style="@style/JosText.Note"
+            android:layout_marginTop="@dimen/jos_space_1"
+            android:ellipsize="end"
+            android:maxLines="2" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/quick_promote"
+        style="@style/JosButton"
+        android:layout_gravity="end"
+        android:layout_marginEnd="@dimen/jos_space_1"
+        android:filterTouchesWhenObscured="true"
+        android:text="@string/quick_promote" />
+</LinearLayout>

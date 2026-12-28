@@ -98,7 +98,14 @@ class Client(unittest.TestCase):
                     self.assertTrue(member.isreg(), member.name)
                     want[member.name.removeprefix(prefix)] = hashlib.file_digest(
                         tar.extractfile(member), "sha256").hexdigest()
-        self.assertEqual({name: digest(path) for name, path in self.client.items()}, want)
+        actual = {name: digest(path) for name, path in self.client.items()}
+        view = "assets/ChatView-C7QGXF8Z.js"
+        self.assertEqual(actual.pop(view), "cde193cea49712eac2cee357d7c8b8b1b25e3cd39cbce464ce8b8f5e76829640")
+        restored, count = re.subn(rb'(?<=B=p!==null&&P.has\(tu\(p\)\))&&![^,]+(?=,ee=)', b"",
+                                  self.client[view].read_bytes())
+        self.assertEqual(count, 1)
+        self.assertEqual(hashlib.sha256(restored).hexdigest(), want.pop(view))
+        self.assertEqual(actual, want)
 
     def test_tool_dispatch_files(self):
         # The CLI locates its code host beside itself and its sandbox helper in a subdirectory.

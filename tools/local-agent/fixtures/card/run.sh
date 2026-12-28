@@ -11,7 +11,7 @@ build_limit=180
 case ${1-} in
 card) tests=(TestCardRealServer) limit=140 slow=0 ;;
 peer) tests=(TestPeerCardRealServer) limit=140 slow=0 ;;
-all) tests=(TestCardRealServer TestPeerCardRealServer) limit=280 slow=0 ;;
+all) tests=(TestCardRealServer TestPeerCardRealServer TestQuickRealServer) limit=280 slow=0 ;;
 draft) tests=(TestPeerCardRealServer) limit=260 slow=0 ;;
 slow-peer) tests=(TestPeerCardRealServer) limit=440 slow=0 ;;
 slow) tests=(TestCardRealServer) limit=440 slow=1 ;; # One reply takes over 5 minutes.

@@ -1,6 +1,7 @@
 package org.jesusos.assistant;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -29,6 +30,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -37,10 +39,10 @@ import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**
- * The Agents app: the unmodified web client shipped with the phone's T3 server, full screen. A
- * cover takes its place while it starts, if it can't start, and while nobody is signed in. Launch
- * intents carry no authority: only the signed socket peer chooses the origin, session and TLS
- * certificate.
+ * The Agents app shows the phone's bundled T3 client with a native History action for tagged Quick
+ * Chats on this phone. A cover takes its place while it starts, if it can't start, and while nobody
+ * is signed in. Launch intents carry no authority: only the signed socket peer chooses the origin,
+ * session and TLS certificate.
  */
 public final class T3Activity extends Activity {
     /** What the cover says. OPEN means there is no cover. */
@@ -76,6 +78,8 @@ public final class T3Activity extends Activity {
     private final Runnable paint = this::paint;
     private final Runnable watch = this::watch;
     private FrameLayout root, content;
+    private Dialog history;
+    private boolean hasHistory, historyBusy;
     private Cover cover = Cover.STARTING;
     private int failure = R.string.t3_error_connect;
     private boolean pageShown;
@@ -246,6 +250,7 @@ public final class T3Activity extends Activity {
         root = findViewById(R.id.t3_root);
         content = findViewById(R.id.t3_content);
         bindCover();
+        findViewById(R.id.quick_history).setOnClickListener(v -> loadHistory());
         findViewById(R.id.quote_insert).setOnClickListener(v -> insert());
         findViewById(R.id.quote_discard).setOnClickListener(v -> clearQuote());
         if (state != null) {
@@ -266,6 +271,99 @@ public final class T3Activity extends Activity {
                         });
         fitSystemBars();
         systemBars(getColor(R.color.jos_surface));
+    }
+
+    private void loadHistory() {
+        quickRequest(null);
+    }
+
+    private void promoteQuickChat(QuickChat chat) {
+        quickRequest(chat);
+    }
+
+    private void quickRequest(QuickChat promote) {
+        if (historyBusy || !resumed || cover != Cover.OPEN || !ScreenCapture.unlocked(this)) return;
+        historyBusy = true;
+        TextView button = findViewById(R.id.quick_history);
+        button.setEnabled(false);
+        button.setText(R.string.quick_loading);
+        int current = generation;
+        worker.execute(
+                () -> {
+                    List<QuickChat> chats = new java.util.ArrayList<>();
+                    boolean success;
+                    try {
+                        if (promote == null) {
+                            JSONObject response =
+                                    T3Runtime.call(
+                                            getApplicationContext(), "quickHistory", null, null);
+                            String env = response.getString("environmentId"),
+                                    project = response.getString("projectName");
+                            org.json.JSONArray rows = response.getJSONArray("chats");
+                            for (int i = 0; i < rows.length(); i++) {
+                                JSONObject row = rows.getJSONObject(i);
+                                String id = row.getString("threadId");
+                                if (ChatRoute.thread("", env + "/" + id).isEmpty()) continue;
+                                chats.add(
+                                        new QuickChat(
+                                                env,
+                                                id,
+                                                row.getString("title"),
+                                                "",
+                                                row.getLong("updatedAt"),
+                                                project,
+                                                row.getBoolean("finished")));
+                            }
+                            success = true;
+                        } else {
+                            success =
+                                    T3Runtime.call(
+                                                    getApplicationContext(),
+                                                    "quickPromote",
+                                                    promote.threadId,
+                                                    null)
+                                            .getBoolean("promoted");
+                        }
+                    } catch (Exception unavailable) {
+                        success = false;
+                    }
+                    boolean ok = success;
+                    runOnUiThread(
+                            () -> {
+                                historyBusy = false;
+                                button.setEnabled(true);
+                                button.setText(R.string.quick_history);
+                                if (!resumed
+                                        || current != generation
+                                        || cover != Cover.OPEN
+                                        || !ScreenCapture.unlocked(this)) return;
+                                if (!ok)
+                                    Toast.makeText(this, R.string.quick_failed, Toast.LENGTH_LONG)
+                                            .show();
+                                else if (promote == null) showHistory(chats);
+                                else
+                                    Toast.makeText(
+                                                    this,
+                                                    R.string.quick_promoted,
+                                                    Toast.LENGTH_SHORT)
+                                            .show();
+                            });
+                });
+    }
+
+    private void showHistory(List<QuickChat> chats) {
+        if (!resumed || cover != Cover.OPEN || history != null || !ScreenCapture.unlocked(this))
+            return;
+        history =
+                QuickHistory.show(
+                        this,
+                        chats,
+                        chat -> openThread(this, chat.environmentId, chat.threadId),
+                        this::promoteQuickChat);
+        history.setOnDismissListener(
+                dialog -> {
+                    if (history == dialog) history = null;
+                });
     }
 
     private void bindCover() {
@@ -306,6 +404,8 @@ public final class T3Activity extends Activity {
                             : Cover.OPEN;
         boolean open = cover == Cover.OPEN, signedOut = cover == Cover.SIGNED_OUT;
         boolean failed = cover == Cover.FAILED;
+        findViewById(R.id.quick_bar).setVisibility(open && hasHistory ? View.VISIBLE : View.GONE);
+        if (!open && history != null) history.dismiss();
         findViewById(R.id.quote_bar)
                 .setVisibility(open && pending != null ? View.VISIBLE : View.GONE);
         View view = findViewById(R.id.t3_cover);
@@ -425,6 +525,7 @@ public final class T3Activity extends Activity {
     @Override
     protected void onPause() {
         resumed = false;
+        if (history != null) history.dismiss();
         clearQuote();
         root.removeCallbacks(watch);
         super.onPause();
@@ -433,7 +534,8 @@ public final class T3Activity extends Activity {
     /** Notices a restarted service even if the page's own requests don't fail visibly. */
     private void watch() {
         if (!resumed) return;
-        if (browser != null) connect(false);
+        // A routine reconnect would invalidate the pending History result.
+        if (browser != null && !historyBusy) connect(false);
         root.postDelayed(watch, WATCH_MS);
     }
 
@@ -473,10 +575,12 @@ public final class T3Activity extends Activity {
                                         "__Host-jesusd=[a-f0-9]{64}; Path=/; Secure; HttpOnly; SameSite=Strict"))
                             throw new SecurityException();
                         Boolean account = AgentsStatus.signedIn();
+                        boolean supportsHistory = AgentsStatus.quickChats();
                         runOnUiThread(
                                 () -> {
                                     if (attempt != generation) return;
                                     connecting = false;
+                                    hasHistory = supportsHistory;
                                     if (account != null) signedIn = account;
                                     if (Boolean.TRUE.equals(account)) {
                                         useWithoutAccount = false;

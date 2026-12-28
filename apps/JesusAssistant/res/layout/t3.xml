@@ -14,6 +14,30 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
         <LinearLayout
+            android:id="@+id/quick_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/jos_surface"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/jos_space_4"
+            android:paddingEnd="@dimen/jos_space_1"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/JosText"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/quick_chats" />
+
+            <Button
+                android:id="@+id/quick_history"
+                style="@style/JosButton"
+                android:filterTouchesWhenObscured="true"
+                android:text="@string/quick_history" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/quote_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

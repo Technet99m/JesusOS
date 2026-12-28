@@ -12,6 +12,14 @@ Settings are in Android’s **Settings → Agents**, under **Settings** when you
 - **Connection:** tap to test the phone’s service, the sign-in server and the model server.
 - **Saved drafts** and **Diagnostics:** the offline text panel, and a report while phone access is on.
 
+## Quick Chats
+
+Start a question from the phone shortcut or camera on **This phone**. A new conversation, including a rewrite or a quick Phone Use request, goes to **Agents → History** by default. Search by title or project. A title starts with the typed instruction and leaves out the attached draft and picture. **Open chat** and History lead back to the same conversation for replies and approvals.
+
+**Promote to thread** removes the Quick Chat tag in place. It keeps the project, messages and running work. **Hide finished chats after 30 days** is off by default and affects only the History list. Search includes those chats even with the filter on. Nothing is archived or deleted.
+
+Chats started in Agents, file shares, and work explicitly sent to a linked project remain ordinary threads. A follow-up keeps its original thread. Existing history is never classified by device or message content. The phone honors an explicitly disabled T3 tag filter. On older images without Quick Chat support, new questions appear as ordinary threads.
+
 ## Ask over any app
 
 Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen access is on, the prompt shows the picture that goes along, and **✕** beside it leaves the picture out. Send, and the reply is written into a small card while the app stays usable behind it.
@@ -126,7 +134,8 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,ThreadHandoff,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplySource,LiveReplyState,LiveReplySteps,HandsetProduct}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,ThreadHandoff,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplySource,LiveReplyState,LiveReplySteps,QuickChat,HandsetProduct}.java tests/*.java
+java -cp "$classes" org.jesusos.assistant.QuickChatTest
 java -cp "$classes" org.jesusos.assistant.HandsetProductTest
 java -cp "$classes" org.jesusos.assistant.ChatRouteTest
 java -cp "$classes" org.jesusos.assistant.ThreadHandoffTest
