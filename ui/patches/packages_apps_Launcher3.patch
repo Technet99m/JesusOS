@@ -553,3 +553,111 @@ index 0000000000000000000000000000000000000000..40079230714f09a0c339b064c1d866cb
 +        }
 +    }
 +}
+diff --git a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java b/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
+index ed7362d9337d390cc3acb146720f6e873b78c72f..326a2b8d8cf2d19a46deb6f689a3ef16986e0e2a 100644
+--- a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
++++ b/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
+@@ -358,6 +358,12 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
+         maybeRegisterAutoAdvance();
+     }
+ 
++    @Override
++    public void onVisibilityAggregated(boolean isVisible) {
++        super.onVisibilityAggregated(isVisible);
++        LiveWidgets.onVisibilityChanged(this, isVisible);
++    }
++
+     private void checkIfAutoAdvance() {
+         boolean isAutoAdvance = false;
+         Advanceable target = getAdvanceable();
+diff --git a/src/com/android/launcher3/widget/LiveWidgets.java b/src/com/android/launcher3/widget/LiveWidgets.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..3cf1dba7ccf91782e8c60efcec25541efca562a8
+--- /dev/null
++++ b/src/com/android/launcher3/widget/LiveWidgets.java
+@@ -0,0 +1,85 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.widget;
++
++import android.appwidget.AppWidgetManager;
++import android.appwidget.AppWidgetProviderInfo;
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++import android.content.ServiceConnection;
++import android.os.IBinder;
++import android.util.ArraySet;
++
++import java.util.Set;
++
++/**
++ * Tells the JesusOS widgets when they are on screen, by binding to their service for exactly that
++ * long. They only take readings while bound, so nothing runs behind other apps or with the screen
++ * off. Main thread only.
++ */
++final class LiveWidgets {
++    private static final String PACKAGE = "org.jesusos.fetch";
++    private static final String CLOCK = PACKAGE + ".FetchWidget";
++    private static final ComponentName SERVICE = new ComponentName(PACKAGE, PACKAGE + ".Live");
++
++    private static final Set<LauncherAppWidgetHostView> sVisible = new ArraySet<>();
++    private static ServiceConnection sConnection;
++
++    private LiveWidgets() {}
++
++    static void onVisibilityChanged(LauncherAppWidgetHostView view, boolean visible) {
++        AppWidgetProviderInfo info = view.getAppWidgetInfo();
++        // Previews in the widget picker have no ID.
++        boolean live = visible
++                && view.getAppWidgetId() > AppWidgetManager.INVALID_APPWIDGET_ID
++                && info != null
++                && PACKAGE.equals(info.provider.getPackageName())
++                && !CLOCK.equals(info.provider.getClassName());
++        if (!(live ? sVisible.add(view) : sVisible.remove(view))) return;
++
++        Context context = view.getContext().getApplicationContext();
++        if (!sVisible.isEmpty() && sConnection == null) {
++            bind(context);
++        } else if (sVisible.isEmpty() && sConnection != null) {
++            unbind(context);
++        }
++    }
++
++    private static void bind(Context context) {
++        sConnection = new Connection(context);
++        // Even a failed bind has to be undone.
++        context.bindService(new Intent().setComponent(SERVICE), sConnection,
++                Context.BIND_AUTO_CREATE | Context.BIND_NOT_FOREGROUND);
++    }
++
++    private static void unbind(Context context) {
++        context.unbindService(sConnection);
++        sConnection = null;
++    }
++
++    /** The binding itself is the message. */
++    private static final class Connection implements ServiceConnection {
++        private final Context mContext;
++
++        Connection(Context context) {
++            mContext = context;
++        }
++
++        @Override
++        public void onServiceConnected(ComponentName name, IBinder service) {}
++
++        @Override
++        public void onServiceDisconnected(ComponentName name) {}
++
++        // After an update of the widgets
++        @Override
++        public void onBindingDied(ComponentName name) {
++            if (sConnection != this) return;
++            unbind(mContext);
++            bind(mContext);
++        }
++    }
++}
