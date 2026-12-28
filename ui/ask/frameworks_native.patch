@@ -101,7 +101,7 @@
       * have any effect on the focused window.
 --- a/services/inputflinger/tests/InputDispatcher_test.cpp
 +++ b/services/inputflinger/tests/InputDispatcher_test.cpp
-@@ -6297,6 +6297,43 @@
+@@ -6297,6 +6297,44 @@
      window->assertNoEvents();
      secondWindow->consumeMotionMove();
      thirdWindow->consumeMotionDown();
@@ -117,6 +117,7 @@
 +    auto keyboard = sp<FakeWindowHandle>::make(app, mDispatcher, "Keyboard", display);
 +    keyboard->setFrame(Rect(0, 100, 200, 200));
 +    keyboard->setFocusable(false);
++    keyboard->setTrustedOverlay(true);
 +    auto ime = *keyboard->getInfo();
 +    ime.layoutParamsType = WindowInfo::Type::INPUT_METHOD;
 +    mDispatcher->onWindowInfosChanged({{ime, *editor->getInfo()}, {}, 0, 0});
@@ -145,3 +146,26 @@
  }
 
  TEST_F(InputDispatcherTest, OnWindowInfosChanged_RemoveAllWindowsOnDisplay) {
+--- a/services/inputflinger/tests/FakeInputDispatcherPolicy.h
++++ b/services/inputflinger/tests/FakeInputDispatcherPolicy.h
+@@ -247,7 +247,7 @@
+     void notifySwitch(nsecs_t when, uint32_t switchValues, uint32_t switchMask,
+                       uint32_t policyFlags) override;
+     void pokeUserActivity(nsecs_t eventTime, int32_t eventType,
+-                          ui::LogicalDisplayId displayId) override;
++                          ui::LogicalDisplayId displayId, int32_t keyCode) override;
+     bool isStaleEvent(nsecs_t currentTime, nsecs_t eventTime) override;
+     void onPointerDownOutsideFocus(const sp<IBinder>& newToken) override;
+     void setPointerCapture(const PointerCaptureRequest& request) override;
+--- a/services/inputflinger/tests/FakeInputDispatcherPolicy.cpp
++++ b/services/inputflinger/tests/FakeInputDispatcherPolicy.cpp
+@@ -577,7 +577,8 @@
+ }
+
+ void FakeInputDispatcherPolicy::pokeUserActivity(nsecs_t eventTime, int32_t eventType,
+-                                                 ui::LogicalDisplayId displayId) {
++                                                 ui::LogicalDisplayId displayId,
++                                                 int32_t /*keyCode*/) {
+     std::scoped_lock lock(mLock);
+     mNotifyUserActivity.notify_all();
+     mUserActivityPokeEvents.push({eventTime, eventType, displayId});
