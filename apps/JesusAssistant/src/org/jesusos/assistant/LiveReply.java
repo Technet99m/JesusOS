@@ -1349,6 +1349,10 @@ final class LiveReply
         if (steps.pendingSheet()) return;
         if (sheet != null && !wanted()) {
             remove();
+            // The dialog belongs to one invocation. Never pair its unsent text with
+            // a different app's screenshot on the next gesture.
+            written = spokenAfter = "";
+            subject = null;
             sheet.finish();
             sheet = null;
         }
@@ -1673,7 +1677,9 @@ final class LiveReply
                     @Override
                     public void afterTextChanged(Editable text) {
                         // The keyboard can still commit its last word after the question was sent.
-                        if (!steps.writing()) return;
+                        if (!steps.writing()
+                                || panel == null
+                                || panel.findViewById(R.id.live_text) != field) return;
                         written = text.toString();
                         if (panel != null) sendable();
                     }

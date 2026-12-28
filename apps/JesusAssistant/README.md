@@ -58,7 +58,7 @@ The script checks this again every second. It also checks that the page is conne
 
 The script relies on `data-` attributes and icon names in T3 0.1.18. If a new client no longer has them, the card stays with plain text. After updating the client, open a long answer in the full view to check this. Formulas follow **Render math** in T3's appearance settings, which is off by default. Downloads are not offered in the card.
 
-The camera’s **Ask** button opens the same prompt over the camera, with the photo. When Android hides overlays, the gesture opens the same card in a secure dialog. **Text only · Screen not shared** means the new question carries no screenshot, selection or editor access. Back or a tap outside returns to the app. Only **Open chat** takes you to the full client.
+The camera’s **Ask** button opens the same prompt over the camera, with the photo. When Android hides overlays, the gesture opens the same card in a separate dialog. **Text only · Screen not shared** means the new question carries no screenshot, selection or editor access. Leaving this dialog discards unsent text and returns to the app. Only **Open chat** takes you to the full client.
 
 `LiveReply` owns the card and one `ReplyStream`. `LiveReplySteps` holds the rules for size, Back and swipes. `LiveReplyShield` takes the second half of a double tap, so that it doesn't press a key of the app behind. `LiveReplyState` decides what is shown and has no Android code. `ReplyService` keeps the process alive during a run. Only the environment, thread, turn and message IDs are saved, to return to the conversation after an update or restart, for up to six hours or until the card is dismissed. Questions, replies and pictures stay in memory.
 
