@@ -406,3 +406,16 @@ func TestCancelledRunRemovesKeys(t *testing.T) {
 		t.Fatal("failed to clean up on cancellation")
 	}
 }
+
+func TestFourNetworks(t *testing.T) {
+	networks := networks(false, 4)
+	seen := make(map[netip.Addr]bool)
+	for _, n := range networks {
+		for family, address := range n.server {
+			if seen[address] || !n.routes[family].Contains(address) || !n.routes[family].Contains(n.client[family]) {
+				t.Fatal("invalid layout")
+			}
+			seen[address] = true
+		}
+	}
+}
