@@ -505,6 +505,8 @@ final class LiveReply
         state.sent(command);
         steps.sent();
         ((EditText) panel.findViewById(R.id.live_text)).setText("");
+        // In the full view the window keeps the focus, and with it the keyboard.
+        if (steps.full()) panel.getWindowInsetsController().hide(WindowInsets.Type.ime());
         changed();
         LiveReplyState asked = state;
         new Thread(
@@ -1942,9 +1944,11 @@ final class LiveReply
         }
     }
 
-    /** The short card cuts a long answer, so how it ended goes below it. */
+    /** The short card cuts a long answer, and T3's page doesn't know. How it ended goes below. */
     private boolean below(boolean compose) {
-        return look() == Look.SMALL && !state.answer().isEmpty() && problem() != 0;
+        if (compose || problem() == 0) return false;
+        if (look() == Look.FULL) return page != null && page.ready();
+        return !state.answer().isEmpty();
     }
 
     // T3's own page
@@ -1955,24 +1959,28 @@ final class LiveReply
                 && state.named()
                 && (page == null
                         || !page.closed()
+                        || page.worked()
                         || !page.shows(state.environmentId, state.threadId));
     }
 
     private void page(boolean full) {
         boolean same =
                 page != null && state != null && page.shows(state.environmentId, state.threadId);
-        // A page that was lost gets another chance the next time the conversation is opened.
-        if (page != null && (!same || page.closed() && !full)) closePage();
+        // A page that was lost gets another chance, at the latest when the conversation is opened
+        // again. One that never worked must not start over and over.
+        if (page != null && (!same || page.closed() && (!full || page.worked()))) closePage();
         boolean wanted = full && paged();
         if (wanted && page == null) {
             page =
                     new LiveReplyPage(
                             window, state.environmentId, state.threadId, !state.local, pages);
-            ((ViewGroup) panel.findViewById(R.id.live_frame))
-                    .addView(page, new FrameLayout.LayoutParams(-1, -1));
+            FrameLayout.LayoutParams inside = new FrameLayout.LayoutParams(-1, -1);
+            // The card's border stays visible beside it.
+            inside.setMargins(dp(2), 0, dp(2), 0);
+            ((ViewGroup) panel.findViewById(R.id.live_frame)).addView(page, inside);
         }
         if (page != null) page.setVisibility(wanted ? View.VISIBLE : View.GONE);
-        if (wanted) page.follow(state.turns.size(), !state.running());
+        if (wanted) page.follow(state.turns.size(), !state.running(), state.messageId);
         View text = panel.findViewById(R.id.live_scroll);
         if (text.getVisibility() != View.GONE)
             text.setVisibility(wanted && page.ready() ? View.INVISIBLE : View.VISIBLE);

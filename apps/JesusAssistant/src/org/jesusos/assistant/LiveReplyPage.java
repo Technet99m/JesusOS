@@ -1,6 +1,7 @@
 package org.jesusos.assistant;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Handler;
@@ -45,6 +46,11 @@ final class LiveReplyPage extends FrameLayout {
     private static final String ENVIRONMENT = ".well-known/t3/environment";
     private static final long READY_MS = 30_000;
     private static final long POLL_MS = 120;
+    // A page that was fine may fall behind for this long before the card's text takes over, and
+    // for the second time before it is given up.
+    private static final long BEHIND_MS = 1500;
+    private static final long LOST_MS = 6000;
+    private static final long WORKED_MS = 10_000;
     // The page answers Back itself. If it hangs, Back must still work.
     private static final long BACK_MS = 400;
 
@@ -55,13 +61,19 @@ final class LiveReplyPage extends FrameLayout {
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable check = this::check;
+    // The page blends into a dark card. In a light one it keeps its own background.
+    private final String color;
+    private volatile String code;
     private final JSONArray paths = new JSONArray();
     private PeerRelay.Lease relay;
     private WebView browser;
     private T3Session session;
     private long began;
     private int turns;
-    private boolean finished, ready, closed;
+    private String question = "";
+    private boolean finished, ready, worked, closed;
+    // When the page was first and last known to be good.
+    private long since, good;
     // Whether the current touch began at the very top of the text.
     private boolean top;
 
@@ -78,6 +90,11 @@ final class LiveReplyPage extends FrameLayout {
         this.listener = listener;
         began = SystemClock.uptimeMillis();
         setAlpha(0);
+        int card = window.getColor(R.color.jos_card);
+        color =
+                Color.luminance(card) < .2f
+                        ? String.format("#%06x", card & 0xffffff)
+                        : "var(--card)";
         Context app = window.getApplicationContext();
         // The phone's server reaches the linked machine through this app.
         if (linked) relay = PeerSettings.lease(app);
@@ -86,6 +103,7 @@ final class LiveReplyPage extends FrameLayout {
                             T3Session found = null;
                             try {
                                 if (script == null) script = read(app);
+                                code = script.replace("CARD_COLOR", color);
                                 found = T3Session.ask(app);
                             } catch (Exception unavailable) {
                                 // The card's own text stays.
@@ -115,12 +133,21 @@ final class LiveReplyPage extends FrameLayout {
         return environmentId.equals(environment) && threadId.equals(thread);
     }
 
-    /** What the card knows about the conversation. A new answer is again read from its question. */
-    void follow(int turns, boolean finished) {
-        boolean sent = turns != this.turns && !finished;
+    /** What the card knows about the conversation. A new answer is again read from its start. */
+    void follow(int turns, boolean finished, String question) {
+        boolean next = turns != this.turns;
         this.turns = turns;
         this.finished = finished;
-        if (sent && ready) run("josReply.end()", null);
+        this.question = linked ? "" : question;
+        if (next && browser != null && isShown()) {
+            main.removeCallbacks(check);
+            main.post(check);
+        }
+    }
+
+    /** Whether it worked for a while, so that a new page is worth a try. */
+    boolean worked() {
+        return worked && good - since > WORKED_MS;
     }
 
     private void open(T3Session found) {
@@ -187,24 +214,42 @@ final class LiveReplyPage extends FrameLayout {
 
     private void check() {
         if (closed || browser == null) return;
-        if (!ready && SystemClock.uptimeMillis() - began > READY_MS) {
+        long now = SystemClock.uptimeMillis();
+        if (worked ? now - good > LOST_MS : now - began > READY_MS) {
             close();
             return;
         }
+        main.removeCallbacks(check);
+        // Also if the page never answers.
+        main.postDelayed(check, ready ? 1000 : 500);
         // The script does nothing the second time. This way no page is ever shown without it.
         run(
-                script + "josReply.ready(" + paths + "," + turns + "," + finished + ")",
+                code
+                        + "josReply.ready("
+                        + paths
+                        + ","
+                        + turns
+                        + ","
+                        + finished
+                        + ","
+                        + JSONObject.quote(question)
+                        + ")",
                 value -> {
-                    boolean now = "true".equals(value);
-                    if (now != ready) {
-                        ready = now;
-                        began = SystemClock.uptimeMillis();
+                    boolean fine = "true".equals(value);
+                    if (fine) {
+                        good = SystemClock.uptimeMillis();
+                        if (!worked) since = good;
+                        worked = true;
+                    }
+                    boolean show = fine || ready && SystemClock.uptimeMillis() - good < BEHIND_MS;
+                    if (show != ready) {
+                        ready = show;
                         setAlpha(ready ? 1 : 0);
                         listener.onPage();
                     }
                     main.removeCallbacks(check);
                     // It can still reload itself or go elsewhere.
-                    if (!closed) main.postDelayed(check, ready ? 1000 : POLL_MS);
+                    if (!closed) main.postDelayed(check, fine ? 1000 : POLL_MS);
                 });
     }
 
@@ -235,7 +280,7 @@ final class LiveReplyPage extends FrameLayout {
     void close() {
         if (closed) return;
         closed = true;
-        boolean lost = ready;
+        boolean lost = worked;
         ready = false;
         main.removeCallbacksAndMessages(null);
         if (relay != null) relay.close();
@@ -256,7 +301,7 @@ final class LiveReplyPage extends FrameLayout {
         if (browser == null) return;
         if (isShown()) {
             browser.onResume();
-            if (!ready) began = SystemClock.uptimeMillis();
+            began = good = SystemClock.uptimeMillis();
             main.removeCallbacks(check);
             main.post(check);
         } else {

@@ -11,8 +11,10 @@
         if (blocked.length < 50) blocked.push(message.tag);
         return false;
     };
+    let socket;
     const send = WebSocket.prototype.send;
     WebSocket.prototype.send = function (data) {
+        if (new URL(this.url).host === location.host) socket = this;
         let messages;
         try {
             messages = JSON.parse(data);
@@ -39,26 +41,57 @@
         :is([data-timeline-root], [role=dialog]) button:has(> svg:is(.lucide-pencil, .lucide-link,
             .lucide-git-fork, .lucide-reply, .lucide-message-square-plus, .lucide-download,
             .lucide-panel-right, .lucide-external-link))
-        { display: none !important; }`;
+        { display: none !important; }
+        html.dark[data-theme-id=jesusos] { --background: CARD_COLOR !important; }`;
     document.documentElement.append(style);
 
+    // The client fades out this much at the top of the list.
+    const FADE = 24;
     const all = selector => [...document.querySelectorAll(selector)];
     const shown = element => element.getClientRects().length > 0;
     const scroller = () => all('[data-timeline-root]').filter(shown)[0]?.closest('.messages-timeline-scroll');
-    // A finished answer is read from its question. The list only keeps rows near the screen.
-    const question = async () => {
-        for (let i = 0, list; i < 60 && (list = scroller()); i++) {
-            const asked = all('[data-message-role=user]').filter(shown).pop();
-            if (asked) {
-                list.scrollTop +=
-                    asked.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
-                return;
+    // The question the card follows. A linked machine gives it another ID, so there it is the last.
+    const asked = id =>
+        all('[data-message-role=user]').filter(shown).filter(e => !id || e.dataset.messageId === id).pop();
+    const past = (question, list) =>
+        question.getBoundingClientRect().bottom - list.getBoundingClientRect().top - FADE;
+    // A finished answer is read from its start, right below the question. The question can hold a
+    // large picture. The list only keeps rows near the screen, so look for it from the end up.
+    const answer = async id => {
+        const list = scroller();
+        for (let i = 0; list?.isConnected && i < 60; i++) {
+            const found = asked(id);
+            if (found) {
+                list.scrollTop += past(found, list);
+                return true;
             }
-            if (list.scrollTop <= 0) return;
+            if (list.scrollTop <= 0) break;
             list.scrollTop -= list.clientHeight * 0.8;
             await new Promise(requestAnimationFrame);
             await new Promise(requestAnimationFrame);
         }
+        if (list) list.scrollTop = list.scrollHeight;
+        return false;
+    };
+
+    // While the client still lays out diagrams and pictures, it can go back to the end by itself.
+    const HOLD_MS = 5000;
+    let touched = false;
+    const hold = id => {
+        const list = scroller();
+        const until = performance.now() + HOLD_MS;
+        touched = false;
+        let moving = false;
+        const back = () => {
+            if (touched || performance.now() > until) list.removeEventListener('scroll', back);
+            else if (!moving) {
+                const question = asked(id);
+                if (question && Math.abs(past(question, list)) < 4) return;
+                moving = true;
+                answer(id).finally(() => (moving = false));
+            }
+        };
+        list.addEventListener('scroll', back);
     };
 
     // Android can't see how far the page has scrolled. A pull at its very top makes the card
@@ -66,6 +99,7 @@
     document.addEventListener(
         'touchstart',
         event => {
+            touched = true;
             let top = !all('[role=dialog], [role=menu]').some(shown);
             for (let e = event.target; top && e instanceof Element; e = e.parentElement)
                 top = e.scrollTop <= 0;
@@ -74,32 +108,46 @@
         {capture: true, passive: true},
     );
 
-    let turns = -1, placed = false;
+    let current = '', looking = false;
     window.josReply = {
         blocked,
         /**
-         * Whether the conversation is there, without anything that would write to it, and at the
-         * right place. A running answer stays at its end, as the client opens it.
+         * Whether the page is connected, holds the conversation up to the question the card
+         * follows, and has nothing that would write to it. A finished answer is shown from its
+         * start, a running one at its end. After a restart of the server the page keeps the old
+         * text without a word, and must not hide a newer answer.
          */
-        ready: (paths, count, finished) => {
+        ready: (paths, turns, finished, id) => {
             if (
                 !paths.includes(location.pathname) ||
                 !style.isConnected ||
+                socket?.readyState !== WebSocket.OPEN ||
                 !all('[data-timeline-row-id]').some(shown) ||
                 all(OWN + ', [contenteditable=true]').some(shown)
             )
                 return false;
-            if (turns !== count) {
-                turns = count;
-                placed = !finished;
-                if (finished) setTimeout(() => question().finally(() => (placed = true)), 100);
+            const wanted = turns + ' ' + id;
+            if (current === wanted) return true;
+            if (!finished) {
+                if (!asked(id)) {
+                    const list = scroller();
+                    list.scrollTop = list.scrollHeight;
+                    return false;
+                }
+                current = wanted;
+                return true;
             }
-            return placed;
-        },
-        /** Follows a question that was just sent. */
-        end: () => {
-            const list = scroller();
-            if (list) list.scrollTop = list.scrollHeight;
+            if (!looking) {
+                looking = true;
+                answer(id)
+                    .then(found => {
+                        if (!found) return;
+                        current = wanted;
+                        hold(id);
+                    })
+                    .finally(() => (looking = false));
+            }
+            return false;
         },
         /** Closes an open picture, file or menu. Returns whether there was one. */
         back: () => {
