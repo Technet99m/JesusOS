@@ -316,6 +316,7 @@ public final class AskTests extends Instrumentation {
         await(15_000, this::previewShows);
         settle();
         checkImage();
+        reveal("ask_screenshot_note");
         reveal("ask_source");
         require(previewShows());
     }
@@ -330,7 +331,9 @@ public final class AskTests extends Instrumentation {
                 && source.isChecked()
                 && ("Include source: " + SOURCE).equals(text(source))
                 && node("ask_question") != null
-                && node("ask_review") != null
+                && node("ask_screenshot_note") != null
+                && has("ask_destination", DESTINATION)
+                && has("ask_review", FAST_PHASES.contains(phase) ? SEND : "Review")
                 // An interrupted or expired review leaves a notice.
                 && node("ask_notice") == null
                 && node("ask_confirm") == null
@@ -403,7 +406,7 @@ public final class AskTests extends Instrumentation {
     }
 
     private void confirm() {
-        tap("ask_confirm", null);
+        tap("ask_confirm", "Send to render-farm");
         await(6_000, this::requestShows);
         // The host answers only after this phase ends.
         require(node("ask_reply") == null);

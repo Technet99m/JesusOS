@@ -134,12 +134,55 @@ function guest(options: {
     mode: options.mode ?? "undecided",
     focus: "",
     gesture: options.mode === "ready",
+    stage: "",
+    protected: false,
+    code: "",
+    request: {
+      ...sample,
+      question: "",
+      source: "Parcel Inbox (org.jesusos.jellyselectiontests)",
+    },
+    status: "idle",
+    answer: "",
   };
   const calls: string[] = [];
   const events: [string, object | undefined][] = [];
   const permission =
     "com.android.permissioncontroller/com.android.permissioncontroller.role.ui.";
-  function phase(name: string) {
+  function phase(name: string, line: string) {
+    if (name.startsWith("prompt_")) {
+      expect(
+        line.endsWith(" org.jesusos.jellyselectiontests/.T3Tests"),
+      ).toBeTrue();
+      expect(line.includes("--no-restart")).toBe(s.protected);
+      expect(s.focus).toBe("Agents reply");
+      expect(name).toBe(s.protected ? "prompt_parcel" : "prompt_home");
+      s.focus = s.protected
+        ? "org.jesusos.jellyselectiontests/.ParcelActivity"
+        : "com.android.launcher3/.Launcher";
+    }
+    if (
+      ["ask_send", "ask_followup", "ask_fast", "ask_fast_followup"].includes(
+        name,
+      )
+    ) {
+      expect(s.focus).toBe(app + "/.AskActivity");
+      expect(s.status).toBe("idle");
+      s.request.previousAnswer = s.answer;
+      s.request.previousQuestion = s.request.question;
+      s.request.question = line.match(/-e question '([^']+)'/)![1];
+      s.request.id = crypto.randomUUID();
+      s.status = "queued";
+    }
+    if (name === "ask_done") {
+      expect(s.answer).toContain(s.code);
+      expect(line).toContain(
+        "-e code " +
+          s.code +
+          " -e digest " +
+          new Bun.CryptoHasher("sha256").update(s.answer).digest("hex"),
+      );
+    }
     if (name === "ask_off") {
       s.mode = "off";
       s.gesture = false;
@@ -165,7 +208,7 @@ function guest(options: {
           name +
           "\nINSTRUMENTATION_RESULT: result=PASS\nINSTRUMENTATION_CODE: -1";
   }
-  const command = async (args: string[]) => {
+  const command = async (args: string[], _ms?: number, input?: Uint8Array) => {
     if (args[0] === "install") return "Success";
     const line = args
       .slice(1)
@@ -175,10 +218,32 @@ function guest(options: {
     if (line.includes("boot_id"))
       return "test 2000 0 Enforcing 1 userdebug lineage_sdk_phone_x86_64 24.0 1";
     const run = /^am instrument .* phase (\w+)/.exec(line)?.[1];
-    if (run) return phase(run);
+    if (run) return phase(run, line);
+    if (line.includes("--method visual_stage"))
+      return "Result: Bundle[{data=" + s.stage + "}]";
+    if (line.includes("content read")) {
+      expect(s.status).toBe("queued");
+      s.status = "claimed";
+      return JSON.stringify(s.request);
+    }
+    if (line.includes("content write")) {
+      expect(s.status).toBe("claimed");
+      const response = JSON.parse(Buffer.from(input!).toString());
+      expect(response.id).toBe(s.request.id);
+      s.answer = response.answer;
+      s.status = "completed";
+      return "";
+    }
     if (line.includes("--method mode"))
       return "Result: Bundle[{data=" + s.mode + "}]";
-    if (line.includes("--method status")) return "Result: Bundle[{data=idle}]";
+    if (line.includes("--method status")) {
+      const state = s.status;
+      if (state === "completed") {
+        expect(line.endsWith("--arg " + s.request.id)).toBeTrue();
+        s.status = "idle";
+      }
+      return "Result: Bundle[{data=" + state + "}]";
+    }
     if (line.endsWith("--method connect"))
       return "Result: Bundle[{data=connected}]";
     if (line.endsWith("--method disconnect"))
@@ -230,6 +295,10 @@ function guest(options: {
     if (line.includes("mCurrentFocus"))
       return `mCurrentFocus=Window{1 u0 ${s.focus}}`;
     if (line.startsWith("am start")) {
+      if (line.includes("ParcelActivity")) {
+        s.protected = line.includes("--ez protected true");
+        if (!s.protected) s.code = line.match(/-e code (\d{5})/)![1];
+      }
       s.focus = line.includes("ParcelActivity")
         ? "org.jesusos.jellyselectiontests/.ParcelActivity"
         : s.mode === "undecided"
@@ -238,7 +307,12 @@ function guest(options: {
       return "";
     }
     if (line === "input keyevent KEYCODE_ASSIST") {
-      s.focus = app + (s.gesture ? "/.AskActivity" : "/.T3Activity");
+      s.focus =
+        s.gesture && !s.protected ? app + "/.AskActivity" : "Agents reply";
+      s.stage = s.protected ? "activity" : s.gesture ? "ready" : "gesture";
+      if (options.fail === "stale" && s.protected) s.stage = "ready";
+      if (options.fail === "unconfirmed" && !s.protected) s.stage = "identity";
+      if (options.fail === "still_on" && !s.gesture) s.stage = "foreground";
       return "";
     }
     if (line === "input keyevent KEYCODE_BACK") return "";
@@ -457,18 +531,130 @@ test.concurrent(
   },
 );
 
-test("after reboot revoke phone access in Agents settings and return to chat", async () => {
+test("after reboot revoke phone access, dismiss a text-only prompt and return Home", async () => {
   const g = guest({ integrated: true, mode: "ready", access: "allow" });
   await checkAfterReboot("test", g.command, g.record, true);
   expect(g.calls.join()).toContain(app + "/.AgentSettingsActivity");
   expect(g.calls.join()).toContain("phase ask_off");
   expect(g.s.mode).toBe("off");
-  expect(g.s.focus).toBe(app + "/.T3Activity");
+  expect(g.s.focus).toBe("com.android.launcher3/.Launcher");
+  expect(g.calls.join()).toContain("phase prompt_home");
   expect(g.events.at(-1)).toEqual([
     "Stopped after reboot",
     { diagnostics: false, outbox: "idle" },
   ]);
 });
+
+for (const fast of [false, true]) {
+  test.concurrent(
+    "verified screenshot and follow-up, then protected text only, fast=" + fast,
+    async () => {
+      const g = guest({
+        integrated: true,
+        mode: fast ? "ready" : "off",
+        access: fast ? "allow" : "ignore",
+      });
+      const received: AskRequest[] = [];
+      await askScreen(
+        "/apk",
+        "test",
+        g.command,
+        g.record,
+        false,
+        fast,
+        async (r, guard) => {
+          await guard!();
+          received.push(r);
+          return "Synthetic answer " + g.s.code;
+        },
+      );
+      expect(received).toHaveLength(2);
+      expect(received[1].previousQuestion).toBe(received[0].question);
+      expect(received[1].previousAnswer).toBe("Synthetic answer " + g.s.code);
+      expect(
+        g.calls.flatMap((line) => line.match(/-e phase (\w+)/)?.slice(1) ?? []),
+      ).toEqual([
+        ...(fast
+          ? ["ask_fast"]
+          : ["ask_setup", "ask_access", "ask_cancel", "ask_send"]),
+        "ask_done",
+        fast ? "ask_fast_followup" : "ask_followup",
+        "ask_done",
+        "prompt_parcel",
+      ]);
+      expect(g.events).toContainEqual([
+        "Protected card rejected",
+        { outbox: "idle" },
+      ]);
+      expect(g.calls.at(-1)).toEndWith("--method disconnect");
+    },
+    15000,
+  );
+}
+
+for (const failure of ["unconfirmed", "stale", "prompt_parcel"]) {
+  test.concurrent(
+    "screen checks fail closed on " + failure,
+    async () => {
+      const g = guest({
+        integrated: true,
+        mode: "ready",
+        access: "allow",
+        fail: failure,
+      });
+      let sends = 0;
+      const error = await askScreen(
+        "/apk",
+        "test",
+        g.command,
+        g.record,
+        false,
+        true,
+        async () => {
+          sends++;
+          return "Synthetic answer " + g.s.code;
+        },
+      ).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      expect(String(error)).toContain(
+        failure === "unconfirmed"
+          ? "Missing confirmed"
+          : failure === "stale"
+            ? "Unexpected capture stage"
+            : "dismissal failed",
+      );
+      expect(sends).toBe(failure === "unconfirmed" ? 0 : 2);
+      expect(g.calls.at(-1)).toEndWith("--method disconnect");
+    },
+    15000,
+  );
+}
+
+test.concurrent(
+  "Stop rejects a missing prompt or a gesture still trying to capture",
+  async () => {
+    for (const fail of ["prompt_home", "still_on"]) {
+      const g = guest({
+        integrated: true,
+        mode: "ready",
+        access: "allow",
+        fail,
+      });
+      const error = await checkAfterReboot(
+        "test",
+        g.command,
+        g.record,
+        true,
+      ).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      expect(String(error)).toContain(
+        fail === "prompt_home"
+          ? "dismissal failed"
+          : "Unexpected capture stage",
+      );
+    }
+  },
+);
 
 test("the image lab renews only on request and disconnects on failure", async () => {
   const g = guest({ integrated: true });

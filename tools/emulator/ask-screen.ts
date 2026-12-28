@@ -1,3 +1,4 @@
+import { captureStage, checkTextPrompt } from "./reply-prompt";
 import { randomInt } from "node:crypto";
 import { join } from "node:path";
 import { AdbFailure, checkCancelled } from "./host";
@@ -409,9 +410,10 @@ export async function askScreen(
   record: RecordStep,
   picker: boolean,
   fast = false,
+  model = answer,
 ) {
   const shell = (line: string) => command(["shell", line], 12000);
-  const host = bridge(command, boot);
+  const host = bridge(command, boot, model);
   if ((await host.status()) !== "idle")
     throw Error("Expected unused built-in assistant");
   await checkBuiltIn(shell);
@@ -469,7 +471,7 @@ async function exerciseScreen(
   host: ReturnType<typeof bridge>,
   renew?: () => Promise<void>,
 ) {
-  const shell = (line: string) => command(["shell", line], 12000);
+  const shell = (line: string, ms = 12000) => command(["shell", line], ms);
   const phase = phases(command, record);
   const open = () =>
     shell(
@@ -549,15 +551,10 @@ async function exerciseScreen(
           " u0 org\\.jesusos\\.assistant/(?:org\\.jesusos\\.assistant)?\\.AskActivity\\}",
         ).test(await focus()),
       );
+      if ((await captureStage(shell)) !== "ready")
+        throw Error("Missing confirmed foreground capture");
     } catch (e) {
-      const result = await shell(
-        "content call --uri content://" +
-          app +
-          ".linked --user 0 --method visual_stage",
-      );
-      const stage = result.match(
-        /data=(gesture|callbacks|context|foreground|activity|screenshot|unavailable|identity|ready)/,
-      )?.[1];
+      const stage = await captureStage(shell);
       record("Screenshot unavailable", { stage: stage ?? "unknown" });
       throw e;
     }
@@ -633,18 +630,7 @@ async function exerciseScreen(
       throw Error("Protected card not visible");
     await checkLineageShell(command, boot);
     await shell("input keyevent KEYCODE_ASSIST");
-    await waitFor("protected fallback", async () =>
-      / u0 org\.jesusos\.assistant\/(?:org\.jesusos\.assistant)?\.T3Activity\}/.test(
-        await focus(),
-      ),
-    );
-    const protectedStage = await shell(
-      "content call --uri content://" +
-        app +
-        ".linked --user 0 --method visual_stage",
-    );
-    if (!/data=(activity|unavailable|context|foreground)/.test(protectedStage))
-      throw Error("Unknown protected fallback");
+    await checkTextPrompt(shell, record, "parcel");
     await empty();
     record("Protected card rejected", { outbox: "idle" });
   } finally {
@@ -681,7 +667,7 @@ export async function checkAfterReboot(
 ) {
   await checkLineageShell(command, boot);
   const expected = fast ? "ready" : "off";
-  const sh = (line: string) => command(["shell", line], 12000);
+  const sh = (line: string, ms = 12000) => command(["shell", line], ms);
   await checkBuiltIn(sh);
   // Fails for another holder. The integrated image must also keep its default.
   const held = await selected(sh);
@@ -742,11 +728,12 @@ export async function checkAfterReboot(
   await sh("input keyevent KEYCODE_HOME");
   await Bun.sleep(1200);
   await sh("input keyevent KEYCODE_ASSIST");
-  await waitFor("conversation after Stop", async () =>
-    / u0 org\.jesusos\.assistant\/(?:org\.jesusos\.assistant)?\.T3Activity\}/.test(
-      await sh("dumpsys window | grep -m 1 mCurrentFocus || true"),
-    ),
-  );
+  await checkTextPrompt(sh, record, "home");
+  if (
+    (await mode(command)) !== "off" ||
+    (await bridge(command, boot).status()) !== "idle"
+  )
+    throw Error("Gesture restored access or queued a request");
   if (!pid || (await sh("pidof com.android.systemui")) !== pid)
     throw Error("System UI restarted after Stop");
   record("Stopped after reboot", { diagnostics: false, outbox: "idle" });

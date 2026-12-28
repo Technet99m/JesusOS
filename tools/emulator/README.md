@@ -84,6 +84,31 @@ the [restricted host adapter](ask-model.ts). Use only synthetic inputs.
 - These two runs exercise a host model. For a private provider test on the
   installed client follow the [manual instructions](../local-agent/README.md#private-test-device).
 
+## Check the reply prompt
+
+The [signed-out shortcut checks](../local-agent/README.md#signed-out-checks)
+and the screen lab use the same Jelly driver. Rebuild it before testing.
+The assistant must keep focus on **Ask your agent** for over three seconds,
+with an empty field, disabled **Send**, no picture, rewrite option or previous
+conversation. A fallback dialog must also show **Text only · Screen not shared**.
+The driver presses Back to dismiss the keyboard and prompt, verifies focus
+returns to the original app and records only the origin and capture stage.
+
+For a separately authorized live run with the same disposable setup and
+restricted host adapter as above, use `"${base[@]}" --ask-screen`. This sends
+two synthetic questions. The connected host keeps eligible captures on the
+picture review screen. Require a confirmed screenshot of Parcel Inbox,
+cancellation with an idle outbox, then approval, a matching displayed answer
+and a follow-up about the identical image. A second parcel uses Android's
+secure window flag. Require capture rejection, the text prompt over the
+parcel and an idle outbox. The driver attaches without restarting the parcel.
+
+On a separate fresh guest, add `--agent-mode` to exercise single-tap Send
+instead of review. After reboot, turn off phone access in Agents settings.
+Assist from Home must now open only the text prompt, with capture skipped,
+an idle outbox and the same System UI process. Neither variant exercises a
+signed-in account on the phone.
+
 ## Test a stock SDK image separately
 
 From this checkout, point `--image` at an installed Android SDK system image.

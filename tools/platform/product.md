@@ -1,6 +1,6 @@
 # Add JesusAssistant to the emulator image
 
-Build the unmodified [LineageOS phone](../../README.md#build-and-test-the-phone) first. This optional step uses the existing `vendor/extra/product.mk` hook in `vendor/lineage/config/common.mk`. By default it adds [JesusAssistant](../../apps/JesusAssistant) to `lineage_sdk_phone_x86_64-userdebug`. The product overlay selects the preinstalled assistant by default. On an unlocked phone, hold Power to open the assistant prompt. It starts in text-only mode until you enable screen access. Power and Volume Up open the power menu.
+Build the unmodified [LineageOS phone](../../README.md#build-and-test-the-phone) first. This optional step uses the existing `vendor/extra/product.mk` hook in `vendor/lineage/config/common.mk`. By default it adds [JesusAssistant](../../apps/JesusAssistant) to `lineage_sdk_phone_x86_64-userdebug`. The product overlay selects the preinstalled assistant by default. On an unlocked phone, hold Power to open the [assistant prompt](../emulator/README.md#check-the-reply-prompt). It starts in text-only mode until you enable screen access. Power and Volume Up open the power menu.
 
 The phone inherits `generic_system.mk`, which reserves the root and system paths. The target's relaxed artifact checks still reject unapproved additions there. Keep `product_specific: true,` in the app's `Android.bp` so Soong installs the APK under `product/app/JesusAssistant/` without an allowlist exception.
 

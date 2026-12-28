@@ -5,7 +5,9 @@ userdebug phone. Keep all payloads, test signatures and evidence outside Git.
 
 ## Integrated client
 
-The **Agents** icon opens the bundled T3 Code 0.1.18 web client in Android WebView.
+The **Agents** icon opens the [signed native client](../native-agents/README.md) when installed.
+Without it, the icon opens the bundled T3 Code 0.1.18 web client in Android WebView.
+The **Web client** row in Android’s Agents settings also opens that version.
 The phone adapts [direct links to Quick Chats](jesusd/web.md#quick-chat-links) in the staged client.
 The assist gesture uses a [native reply stream](jesusd/replies.md) over the current app. This is an unofficial integration for a private
 emulator. It uses the same release as the on-phone server. Android init starts
@@ -177,15 +179,24 @@ systemd-run --user --collect --wait --pipe --working-directory="$PWD" \
   --checksums "$run/images.sha256" --out "$evidence" --this-phone --jelly-selection "$driver"
 ```
 
-The test opens Agents from Home, taps **Not now** on the sign-in screen and
-checks the signed-out composer before and after reopening the app. It repeats that check via Power from Settings, after an app force-stop, via
-Meta+Space and after reboot. It never signs in or submits a prompt.
+The test opens **Agents** from Home, chooses **Not now** on the sign-in offer
+and checks the client before and after returning Home and reopening it.
+On images with the mobile package, require the native empty thread list,
+**New thread** and **History**. Then open **Web client** in Agents settings
+and verify the signed-out **This phone** composer. Web-only images must open
+that composer directly. A missing Home icon still fails the run.
+
+Long Power and Meta+Space from Settings and long Power from Home after reboot
+must open a focused, empty [text prompt](../emulator/README.md#check-the-reply-prompt).
+After dismissal, focus must return to the original app. The runner explicitly
+launches Agents to check recovery after force-stopping the client packages
+and after reboot. It never signs in or submits a prompt.
 The test skips the Android setup wizard on fresh data. It does not set a role
 or supply a URL or account. To also exercise a service restart, append
 `--restart-runtime "$debugKit"` with the DebugSettingsTests APK directory.
 Only after the reboot check, this option temporarily enables guest root
 debugging, restarts the named init service, checks that both process IDs changed under UID 5901,
-restores the shell and switch and verifies the web client again.
+restores the shell and switch and rechecks the launcher client and WebView.
 
 The second path stages the complete Linux userland on a disposable guest.
 It needs the separate Phone Use test kit (PhoneAgent.apk and phone-mcp built

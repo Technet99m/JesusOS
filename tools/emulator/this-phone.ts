@@ -1,3 +1,4 @@
+import { checkTextPrompt } from "./reply-prompt";
 import { requireRuntime } from "./runtime-identity";
 import { join } from "node:path";
 import { checkLineageShell } from "./identity";
@@ -9,6 +10,7 @@ type Command = (
   input?: Uint8Array,
 ) => Promise<string>;
 const app = "org.jesusos.assistant";
+const mobile = "org.jesusos.mobile";
 const driver = "org.jesusos.jellyselectiontests";
 const launch =
   "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n " +
@@ -49,11 +51,22 @@ export async function thisPhone(
     record("This phone defaults", checks);
     return checks;
   }
-  async function phase(name: string) {
+  let client: "native" | "web";
+  async function installedClient() {
+    const packages = await sh("pm list packages --user 0 " + mobile);
+    if (packages === "") return "web";
+    if (!packages.split(/\r?\n/).includes("package:" + mobile))
+      throw Error("Unknown Agents package state");
+    return "native";
+  }
+  async function phase(name: "t3_home" | "t3_first" | "t3_ready" | "t3_web") {
+    const expected = name === "t3_web" ? "web" : client;
     const lines = (
       await sh(
         "am instrument -w -r --user 0 -e phase " +
           name +
+          " -e client " +
+          expected +
           " " +
           driver +
           "/.T3Tests",
@@ -72,7 +85,7 @@ export async function thisPhone(
         .join("\n")
         .match(/^INSTRUMENTATION_RESULT: failed=([a-z_]{1,32})$/m)?.[1];
       throw Error(
-        "Web client UI failed at " +
+        "Agents UI failed at " +
           name +
           " (" +
           (issue ?? "unknown") +
@@ -80,7 +93,28 @@ export async function thisPhone(
           (num ?? "?"),
       );
     }
-    record("This phone UI", { phase: name });
+    record("This phone UI", { phase: name, client: expected });
+  }
+  async function webFallback() {
+    if (client !== "native") return;
+    await sh(
+      "am start -W --user 0 -a android.intent.action.APPLICATION_PREFERENCES -n " +
+        app +
+        "/.AgentSettingsActivity",
+      20000,
+    );
+    await phase("t3_web");
+  }
+  async function recover() {
+    await sh("am start -W --user 0 " + launch, 20000);
+    await phase("t3_ready");
+    await webFallback();
+  }
+  async function shortcut(key: string, origin: "settings" | "home") {
+    if (origin === "settings")
+      await sh("am start -W --user 0 -a android.settings.SETTINGS", 20000);
+    await sh(key);
+    await checkTextPrompt(sh, record, origin);
   }
   async function diagnostics() {
     const state = await sh("getprop init.svc.jesus-runtime");
@@ -142,6 +176,7 @@ export async function thisPhone(
     );
     if (!/^Success$/m.test(installed))
       throw Error("Thread driver install failed");
+    client = await installedClient();
     let homeError: unknown;
     try {
       await phase("t3_home");
@@ -151,39 +186,40 @@ export async function thisPhone(
       homeError = error;
       record("Missing Home icon", {});
       await sh("am start -W --user 0 " + launch, 20000);
-      await phase("t3_ready");
+      await phase("t3_first");
     }
     if (Object.values(defaults).includes(false))
       throw Error("Missing first boot defaults");
-    await sh("am start -W --user 0 -a android.settings.SETTINGS", 20000);
-    await sh("input keyevent --duration 1000 KEYCODE_POWER");
-    await phase("t3_ready");
+    await webFallback();
+    const power = "input keyevent --duration 1000 KEYCODE_POWER";
+    await shortcut(power, "settings");
     await requireRuntime(sh, record);
     await diagnostics();
+    if (client === "native") await sh("am force-stop --user 0 " + mobile);
     await sh("am force-stop --user 0 " + app);
-    await sh("am start -W --user 0 " + launch, 20000);
-    await phase("t3_ready");
-    record("Web client after restart", {});
-    await sh("am start -W --user 0 -a android.settings.SETTINGS", 20000);
-    await sh("input keyboard keycombination KEYCODE_META_LEFT KEYCODE_SPACE");
-    await phase("t3_ready");
-    record("Web client via Meta+Space", {});
+    await recover();
+    record("Agents after restart", { client });
+    await shortcut(
+      "input keyboard keycombination KEYCODE_META_LEFT KEYCODE_SPACE",
+      "settings",
+    );
     const next = await reboot();
     if (Object.values(await check(next)).includes(false))
       throw Error("Lost defaults after reboot");
+    if ((await installedClient()) !== client)
+      throw Error("Agents client changed after reboot");
     await diagnostics();
-    await sh("input keyevent --duration 1000 KEYCODE_POWER");
-    await phase("t3_ready");
+    await shortcut(power, "home");
+    await recover();
     await requireRuntime(sh, record);
-    record("Web client after reboot", {});
+    record("Agents after reboot", { client });
     if (restartKit) {
       const { restartRuntime } = await import("./runtime-restart");
       await restartRuntime(restartKit, next, command, record);
       await checkLineageShell(command, next);
-      await sh("am start -W --user 0 " + launch, 20000);
-      await phase("t3_ready");
+      await recover();
       await requireRuntime(sh, record);
-      record("Web client after service restart", {});
+      record("Agents after service restart", { client });
     }
     if (homeError) throw homeError;
   } finally {

@@ -25,24 +25,16 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 
 /**
- * Checks that T3 Code on this phone shows the web client's new-thread composer, signed out.
- *
- * <ul>
- *   <li>{@code t3_home} opens Agents from Home, skips sign-in and checks the composer before and
- *       after returning Home and reopening the app.
- *   <li>{@code t3_ready} checks the composer after the host opened T3 Code.
- * </ul>
- *
- * <p>Only Home, the Agents icon and the native Not now button are pressed. The test never types or
- * presses web controls, so it can't sign in, create a thread or send a message. A failure reports
- * only the line and one of the fixed codes assigned to {@link #stage}, never any text from the
- * screen.
+ * Checks the signed-out Agents launcher and WebView, or a separate empty gesture prompt. Never
+ * types, sends, signs in or presses a web control. Failures report only a fixed stage and line
+ * number.
  */
 public final class T3Tests extends Instrumentation {
     private static final String SELF = "org.jesusos.jellyselectiontests";
     private static final String APP = "org.jesusos.assistant";
     private static final String LAUNCHER = "com.android.launcher3";
-    private static final Set<String> PHASES = Set.of("t3_home", "t3_ready");
+    private static final String MOBILE = "org.jesusos.mobile";
+    private static final Set<String> PHASES = Set.of("t3_home", "t3_first", "t3_ready", "t3_web");
 
     /** Failures in these helpers report their caller's line. */
     private static final Set<String> HELPERS = Set.of("require", "await");
@@ -72,7 +64,7 @@ public final class T3Tests extends Instrumentation {
 
     private static final String WEB_VIEW = "android.webkit.WebView";
 
-    private String phase;
+    private String phase, client;
     private String stage = "setup";
     private UiAutomation ui;
     private UserManager users;
@@ -82,7 +74,10 @@ public final class T3Tests extends Instrumentation {
     @Override
     public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
-        if (arguments != null) phase = arguments.getString("phase");
+        if (arguments != null) {
+            phase = arguments.getString("phase");
+            client = arguments.getString("client");
+        }
         start();
     }
 
@@ -93,19 +88,16 @@ public final class T3Tests extends Instrumentation {
         try {
             deadline = SystemClock.elapsedRealtime() + PHASE_MS;
             setUp();
-            if ("t3_home".equals(phase)) {
-                fromHome();
-                skipSignIn();
-            }
-            ready(CONNECT_MS, 2);
-            if ("t3_home".equals(phase)) {
-                guard();
-                stage = "return_home";
-                require(APP.equals(activePackage()));
-                require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME));
-                fromHome();
-                // The upstream reconnect banner is suppressed for the first two seconds.
-                ready(30_000, 6);
+            if (PHASES.contains(phase)) {
+                checkClient();
+            } else {
+                deadline = SystemClock.elapsedRealtime() + 35_000;
+                stage = phase;
+                String origin =
+                        "prompt_parcel".equals(phase)
+                                ? SELF
+                                : "prompt_home".equals(phase) ? LAUNCHER : "com.android.settings";
+                new ReplyPrompt(ui, this::guard).check(origin);
             }
             result.putString("passed", phase);
             result.putString("result", "PASS");
@@ -125,6 +117,65 @@ public final class T3Tests extends Instrumentation {
             result.putInt("line", line);
         }
         finish(code, result);
+    }
+
+    private void checkClient() {
+        boolean home = "t3_home".equals(phase);
+        if (home) fromHome();
+        if (home || "t3_first".equals(phase)) skipSignIn();
+        if ("t3_web".equals(phase)) openWeb();
+        ready(CONNECT_MS, 2);
+        if (home) {
+            guard();
+            stage = "return_home";
+            require(("native".equals(client) ? MOBILE : APP).equals(activePackage()));
+            require(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME));
+            fromHome();
+            // The upstream reconnect banner is suppressed for the first two seconds.
+            ready(30_000, 6);
+        }
+    }
+
+    /** Exercise the assistant's real web rollback entry without disabling the mobile package. */
+    private void openWeb() {
+        stage = "web_settings";
+        await(
+                10_000,
+                () -> {
+                    if (!APP.equals(activePackage()) || node("agents_root") == null) return false;
+                    AccessibilityNodeInfo row = node("agents_web");
+                    if (row != null && !row.isVisibleToUser())
+                        row.performAction(
+                                AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN
+                                        .getId());
+                    return button(row);
+                });
+        settle();
+        AccessibilityNodeInfo row = node("agents_web");
+        guard();
+        require(
+                APP.equals(activePackage())
+                        && button(row)
+                        && shows(tree(row, false), "Web client"));
+        require(row.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+    }
+
+    /** The native launcher opens the empty, connected thread list, not a web editor. */
+    private boolean clientShows() {
+        if ("web".equals(client)) return composerShows();
+        stage = "native_missing";
+        if (!MOBILE.equals(activePackage())) {
+            failOnError();
+            return false;
+        }
+        AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+        if (!usable(root) || !MOBILE.contentEquals(string(root.getPackageName()))) return false;
+        List<AccessibilityNodeInfo> page = tree(root, false);
+        stage = "native_workspace";
+        return shows(page, "History")
+                && shows(page, "New thread")
+                && shows(page, "No threads yet")
+                && !shows(page, "Add environment");
     }
 
     /** Use only the visible workspace icon, never an app drawer or a search result. */
@@ -187,13 +238,13 @@ public final class T3Tests extends Instrumentation {
 
     private void ready(long timeoutMs, int seconds) {
         stage = "not_open";
-        await(timeoutMs, this::composerShows);
+        await(timeoutMs, this::clientShows);
         // The page may still be replaced while T3 Code reconnects.
         for (int i = 0; i < seconds; i++) {
             SystemClock.sleep(1_000);
             settle();
             guard();
-            require(composerShows());
+            require(clientShows());
         }
     }
 
@@ -291,7 +342,15 @@ public final class T3Tests extends Instrumentation {
     }
 
     private void setUp() throws Exception {
-        require(phase != null && PHASES.contains(phase));
+        require(phase != null);
+        if (PHASES.contains(phase)) {
+            require("web".equals(client) || ("native".equals(client) && !"t3_web".equals(phase)));
+        } else {
+            require(
+                    client == null
+                            && Set.of("prompt_settings", "prompt_home", "prompt_parcel")
+                                    .contains(phase));
+        }
         Context self = getTargetContext();
         require(SELF.equals(self.getPackageName()));
         require((self.getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0);
