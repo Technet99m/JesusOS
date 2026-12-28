@@ -9,6 +9,7 @@ import android.net.VpnService;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -33,6 +34,10 @@ public final class TunnelService extends VpnService implements TunnelBackend {
             return TunnelService.this;
         }
     }
+
+    private static final int POLL_MS = 100;
+    private static final int POLL_FAILURE =
+            OsConstants.POLLERR | OsConstants.POLLHUP | OsConstants.POLLNVAL;
 
     private final Local binder = new Local();
     private final TunnelController controller = new TunnelController(this);
@@ -181,7 +186,8 @@ public final class TunnelService extends VpnService implements TunnelBackend {
                     return new long[] {last, status.txBytes, status.rxBytes};
                 }
             }
-            return new long[3];
+            // A running row can lose its device asynchronously in the packet pump.
+            return null;
         }
     }
 
@@ -208,13 +214,30 @@ public final class TunnelService extends VpnService implements TunnelBackend {
                 for (NativeDevice d : devices.values()) inputs[i++] = poll(d.channel, d);
             }
             try {
-                if (Os.poll(inputs, 100) == 0) continue;
+                if (Os.poll(inputs, POLL_MS) == 0) continue;
             } catch (ErrnoException changed) {
+                if (changed.errno != OsConstants.EINTR) SystemClock.sleep(POLL_MS);
+                continue;
+            }
+            // A shared TUN error cannot be attributed to any one tunnel. Keep capture
+            // and all devices intact. Back off outside the lock until recovery or replacement.
+            if ((inputs[0].revents & POLL_FAILURE) != 0) {
+                SystemClock.sleep(POLL_MS);
                 continue;
             }
             // Never hold the controller while waiting. Reject old handles after reconfiguration.
             synchronized (controller) {
                 if (tun == null || tun.getFileDescriptor() != inputs[0].fd) continue;
+                // Remove failed devices from the next poll before dispatching even a
+                // simultaneous POLLIN. Only an explicit Stop can release their routes.
+                for (int i = 1; i < inputs.length; i++) {
+                    if ((inputs[i].revents & POLL_FAILURE) == 0) continue;
+                    NativeDevice device = (NativeDevice) inputs[i].userData;
+                    if (devices.get(device.attempt) == device) {
+                        device.sample();
+                        controller.block(device.attempt.id);
+                    }
+                }
                 for (StructPollfd item : inputs) {
                     if ((item.revents & OsConstants.POLLIN) == 0) continue;
                     NativeDevice device = (NativeDevice) item.userData;

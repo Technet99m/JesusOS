@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
+	"runtime"
 	"testing"
 	"time"
 
@@ -20,7 +22,7 @@ func TestChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := &channelTun{file: os.NewFile(uintptr(pair[0]), "channel"), events: make(chan tun.Event)}
-	defer v.Close()
+	defer v.file.Close()
 	data := []byte{0, 0, 1, 2, 3}
 	if n, err := v.Write([][]byte{data}, 2); err != nil || n != 1 {
 		t.Fatal("write failed")
@@ -29,13 +31,49 @@ func TestChannel(t *testing.T) {
 	if n, err := unix.Read(pair[1], buf); err != nil || !bytes.Equal(buf[:n], data[2:]) {
 		t.Fatal("wrong payload")
 	}
-	done := make(chan struct{})
-	go func() { v.Read([][]byte{buf}, []int{0}, 2); close(done) }()
-	v.Close()
+	// A start signal alone races with Close before the first read. Observe
+	// the reader parked on the empty socket before testing cancellation.
+	done := make(chan error, 1)
+	go func() { _, err := v.Read([][]byte{buf}, []int{0}, 2); done <- err }()
+	deadline := time.Now().Add(5 * time.Second)
+	stacks := make([]byte, 64<<10)
+	for {
+		n := runtime.Stack(stacks, true)
+		parked := false
+		for _, stack := range bytes.Split(stacks[:n], []byte("\n\n")) {
+			if bytes.Contains(stack, []byte("[IO wait")) && bytes.Contains(stack, []byte("(*channelTun).Read(")) {
+				parked = true
+				break
+			}
+		}
+		if parked {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("reader never blocked in channelTun.Read")
+		}
+		if n == len(stacks) {
+			stacks = make([]byte, 2*n)
+		}
+		runtime.Gosched()
+	}
+	closed := make(chan error, 1)
+	go func() { closed <- v.Close() }()
 	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("blocked in device close")
+	case err := <-closed:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close did not return")
+	}
+	select {
+	case err := <-done:
+		if !errors.Is(err, os.ErrClosed) {
+			t.Fatalf("blocked read returned %v, want closed file", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close did not interrupt the reader")
 	}
 }
 

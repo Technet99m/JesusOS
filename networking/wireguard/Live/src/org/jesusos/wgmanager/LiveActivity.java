@@ -102,6 +102,10 @@ public final class LiveActivity extends ManagerActivity implements ServiceConnec
     @Override
     void details(ManagerSession.Row row, TextView state) {
         long[] values = service.stats(row);
+        if (values == null) {
+            state.setText(R.string.reserved);
+            return;
+        }
         String handshake =
                 values[0] == 0
                         ? "Waiting for handshake"

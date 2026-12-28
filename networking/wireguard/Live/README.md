@@ -7,6 +7,7 @@ Paste a disposable [supported configuration](../profiles/README.md#import), vali
 - Each entry owns its keys, UDP sockets and wireguard-go device. A profile can have several peers. Status shows the most recent handshake across those peers and sampled WireGuard byte counts including protocol overhead. A handshake time describes past activity. It cannot establish current reachability.
 - **Restart** replaces only that device, carrying sampled totals forward and retaining its routes. A failed start after capture keeps traffic reserved for a retry. **Stop** explicitly releases the routes and resets the counters. Traffic may then use the default tunnel or underlying network. Delete a stopped entry to remove its stored key.
 - One Android TUN captures the [policy](../policy/README.md) routes. Each device exchanges packets with the service through a private datagram socket pair. The service protects both outer sockets before applying peer settings. It checks the current attempt and longest prefix for outbound destinations and decrypted sources. A silent peer remains the owner of its routes. Other tunnels never become retry targets.
+- A device channel reporting `POLLERR`, `POLLHUP` or `POLLNVAL` becomes **Blocked** even if data is also readable. Its routes remain reserved until **Restart** restores the device or **Stop** releases them. An error on the shared TUN pauses forwarding for all devices. The service waits 100 ms between attempts and leaves reservations intact.
 - Apps see stable TUN addresses `192.0.2.254` and `fd73:ffff::2`. The service maps these to one configured client address per family, updating checksums in each direction. Those synthetic addresses are unavailable as destinations. Use numeric endpoints. The lab uses MTU 1280 and rejects smaller configured values. It handles unfragmented TCP, UDP and ICMP echo. It drops IP options, fragments, IPv6 extension headers, ICMP errors and other unsupported protocols.
 - A single DNS owner supplies Android's VPN resolvers. Split-only plans without DNS retain the system resolver. A default without DNS sets a sink at `192.0.2.253` and drops packets to it. Private DNS and app-specific resolvers need separate coverage.
 - The foreground VPN stops on revocation. Process death, force-stop and reboot can release capture. There is no always-on or lockdown support. The lab has no kernel service, ARM64 build or hardware sign-off. The service keeps parsed keys in memory while active. Never use production profiles or share build directories.
@@ -51,7 +52,13 @@ adb -s "$ANDROID_SERIAL" shell am instrument -w -r org.jesusos.wgprobe/.Probe
 adb -s "$ANDROID_SERIAL" shell am instrument -w -r org.jesusos.wgprobe/.ConcurrentProbe
 ```
 
-Require `result=PASS`. Each concurrent stream requests its own HTTP body and direct DNS answer for `probe.invalid`. An uncached Android resolver A query after the streams must return B's address. The fixtures do not forward general Internet requests.
+Require `result=PASS`. Each concurrent stream requests its own HTTP body and direct DNS answer for `probe.invalid`. When all peers are up, the first IPv4 HTTP and direct DNS round on B must succeed. It triggers an uncached Android resolver A query (`early_android_dns`). Another query runs after all streams finish (`android_dns`), including after an outage. Both must return B's address. The fixtures do not forward general Internet requests.
+
+To measure **cold app startup** separately, run the following with all peers up. This adds an uncached resolver query immediately after submitting the streams, before waiting for any reply. A false `cold_android_dns` fails the run even if both subsequent checks pass. Do not combine it with `outage`.
+
+```bash
+adb -s "$ANDROID_SERIAL" shell am instrument -w -r -e cold_dns true org.jesusos.wgprobe/.ConcurrentProbe
+```
 
 ### Drop and recovery
 
@@ -101,3 +108,11 @@ On 2026-12-28, the Android 17 x86_64 JesusOS userdebug build `jsef05619630` matc
 All four counter checks passed. Each target had a paired timeout in each family and a new handshake. The other streams had zero errors or timeouts. No peer observed a decrypted packet addressed to another fixture server. This checks those eight addresses, with no independent capture on the guest's underlying network. It cannot establish leak protection for arbitrary apps, other Android users, Private DNS, VPN loss or handovers.
 
 Earlier runs that began before the drop saw errors on in-flight target requests and one recovery beyond the 26-second window. Android DNS intermittently failed when queried concurrently at startup. The table measures steady loss, restart under load and resolution **after** recovery. Startup DNS reliability remains open. A second fresh guest using direct loopback UDP passed two and four tunnels, including 14 successful rounds per stream before restarting B and 15 afterward, following the final dual-socket guard and counter sampling changes.
+
+### Follow-up on isolated loopback
+
+A separate test build on a fresh guest injected ten consecutive shared TUN poll errors. The pump took 1,001 ms to resume. Injecting each of the three device errors alongside `POLLIN` blocked A while B stayed on its first run. During the hangup, the `silent-a` probe recorded six HTTP and two direct DNS timeouts for A. Both families passed on B with zero wrong destinations. A passed again after restart. The injection code was confined to the temporary build.
+
+With the normal Live APK and four stable tunnels, 32 one-second runs passed. Another 32 launches enabled `cold_dns` and 12 failed the immediate query with `ECONNREFUSED`. All 64 launches passed both the first-round and final Android queries. B recorded 84 additional IPv4 DNS replies beyond its direct rounds in the cold series, matching the 20 cold and 64 later successes. Each refusal occurred within 3 ms of Android enabling background networking for the probe UID in `dumpsys netpolicy`. Immediate queries also failed without parallel traffic. This suggests a race with Android's UID policy update at app launch. The first-round check measures resolution once the UID can reach B. Cold startup remains intermittent.
+
+A separate 23-second drop and restart of B passed the app and peer counter checks. B recovered with 53 successful rounds per family and a new handshake. Each of the other six streams completed 113 rounds with zero errors or timeouts. All four wrong-destination counters remained zero.
