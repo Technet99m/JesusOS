@@ -59,7 +59,7 @@ began before the call finishes normally, and an unfinished word stays in its edi
 If no prompt appears, the keyboard works again 1.5 s after the assistant's session ends, and
 at the latest after the same 5.5 s. A letter tapped too early is lost, so check the prompt
 before sending. The mode reaches InputDispatcher with the next frame. A tap that lands with the
-call can still reach the old editor. Text that a keyboard commits without a new touch,
+call, within about 10 ms on the test guest, can still reach the old editor. Text that a keyboard commits without a new touch,
 such as dictation or a held key, is not covered, nor are keys pressed through an
 accessibility service.
 

@@ -1,5 +1,5 @@
 diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.java b/services/core/java/com/android/server/policy/PhoneWindowManager.java
-index 5bd7b3f39b1257ebb403873ecaa1d3c71a9689bc..64ad11bbdc6b35152545e7b34d970dfcc7136939 100644
+index 5bd7b3f39b1257ebb403873ecaa1d3c71a9689bc..c9de860e2648072f56fdc887849705902aa6470f 100644
 --- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
 +++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
 @@ -4657,20 +4657,31 @@ public class PhoneWindowManager implements WindowManagerPolicy {
@@ -37,17 +37,19 @@ index 5bd7b3f39b1257ebb403873ecaa1d3c71a9689bc..64ad11bbdc6b35152545e7b34d970dfc
      }
  
      private void launchAssistAction(String hint, int deviceId, int displayId, long eventTime,
-@@ -4680,6 +4691,10 @@ public class PhoneWindowManager implements WindowManagerPolicy {
-             // Disable opening assist window during setup
-             return;
+@@ -4698,6 +4709,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         } else {
+             args.putInt(Intent.EXTRA_ASSIST_DISPLAY_ID, mTopFocusedDisplayId);
          }
-+        int assistantUid = promptingAssistantUid();
-+        if (assistantUid != Process.INVALID_UID) {
-+            mWindowManagerInternal.beginAssistantImeGuard(assistantUid);
++        if (args.getInt(Intent.EXTRA_ASSIST_DISPLAY_ID) == DEFAULT_DISPLAY) {
++            int assistantUid = promptingAssistantUid();
++            if (assistantUid != Process.INVALID_UID) {
++                mWindowManagerInternal.beginAssistantImeGuard(assistantUid);
++            }
 +        }
  
-         // Add Intent Extra data.
-         Bundle args = null;
+         SearchManager searchManager = mContext.getSystemService(SearchManager.class);
+         if (searchManager != null) {
 diff --git a/services/core/java/com/android/server/wm/AssistantImeGuard.java b/services/core/java/com/android/server/wm/AssistantImeGuard.java
 new file mode 100644
 index 0000000000000000000000000000000000000000..c099932b476cdf1ca308ea894964649b76c3c7a9
@@ -237,10 +239,26 @@ index e0fb1bb17af4ef6b69517dabb21eb0af3d58293f..79bb4017f3340b2bf66869e9cfb6fb03
          public void updateImeTargetWindow(@NonNull IBinder windowToken) {
              // TODO (b/34628091): Use this method to address the window animation issue.
 diff --git a/services/voiceinteraction/java/com/android/server/voiceinteraction/VoiceInteractionSessionConnection.java b/services/voiceinteraction/java/com/android/server/voiceinteraction/VoiceInteractionSessionConnection.java
-index c98a0433622290310e223d9f7cf4558bf9916835..408f7f4868a2ceb47efd604ce50cc8d41f7b59a1 100644
+index c98a0433622290310e223d9f7cf4558bf9916835..f359cca5caaa7fd63cf616ecfb1abfcab612d4b9 100644
 --- a/services/voiceinteraction/java/com/android/server/voiceinteraction/VoiceInteractionSessionConnection.java
 +++ b/services/voiceinteraction/java/com/android/server/voiceinteraction/VoiceInteractionSessionConnection.java
-@@ -81,6 +81,7 @@ import com.android.server.statusbar.StatusBarManagerInternal;
+@@ -18,6 +18,7 @@ package com.android.server.voiceinteraction;
+ 
+ import static android.app.AppOpsManager.OP_ASSIST_SCREENSHOT;
+ import static android.app.AppOpsManager.OP_ASSIST_STRUCTURE;
++import static android.app.AppOpsManager.OP_SYSTEM_ALERT_WINDOW;
+ import static android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION;
+ import static android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+ import static android.service.voice.VoiceInteractionSession.KEY_FOREGROUND_ACTIVITIES;
+@@ -46,6 +47,7 @@ import android.content.ContentProvider;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.content.ServiceConnection;
++import android.content.pm.ApplicationInfo;
+ import android.content.pm.PackageManager;
+ import android.graphics.Bitmap;
+ import android.hardware.power.Boost;
+@@ -81,6 +83,7 @@ import com.android.server.statusbar.StatusBarManagerInternal;
  import com.android.server.uri.UriGrantsManagerInternal;
  import com.android.server.wm.ActivityAssistInfo;
  import com.android.server.wm.ActivityTaskManagerInternal;
@@ -248,7 +266,7 @@ index c98a0433622290310e223d9f7cf4558bf9916835..408f7f4868a2ceb47efd604ce50cc8d4
  
  import java.io.PrintWriter;
  import java.time.Instant;
-@@ -117,6 +118,7 @@ final class VoiceInteractionSessionConnection implements ServiceConnection,
+@@ -117,6 +120,7 @@ final class VoiceInteractionSessionConnection implements ServiceConnection,
      final Handler mHandler;
      final IActivityTaskManager mActivityTaskManager;
      final ActivityTaskManagerInternal mActivityTaskManagerInternal;
@@ -256,7 +274,7 @@ index c98a0433622290310e223d9f7cf4558bf9916835..408f7f4868a2ceb47efd604ce50cc8d4
      final IActivityManager mAm;
      final UriGrantsManagerInternal mUgmInternal;
      final IWindowManager mIWindowManager;
-@@ -244,6 +246,7 @@ final class VoiceInteractionSessionConnection implements ServiceConnection,
+@@ -244,6 +248,7 @@ final class VoiceInteractionSessionConnection implements ServiceConnection,
          mHandler = handler;
          mActivityTaskManager = ActivityTaskManager.getService();
          mActivityTaskManagerInternal = LocalServices.getService(ActivityTaskManagerInternal.class);
@@ -264,31 +282,45 @@ index c98a0433622290310e223d9f7cf4558bf9916835..408f7f4868a2ceb47efd604ce50cc8d4
          mAm = ActivityManager.getService();
          mUgmInternal = LocalServices.getService(UriGrantsManagerInternal.class);
          mIWindowManager = IWindowManager.Stub.asInterface(
-@@ -320,6 +323,11 @@ final class VoiceInteractionSessionConnection implements ServiceConnection,
+@@ -320,6 +325,11 @@ final class VoiceInteractionSessionConnection implements ServiceConnection,
                          new UserHandle(mUser));
              }
  
 +            // Also covers gestures that don't pass through the window policy, such as a corner
 +            // swipe. A guard that the policy already began only starts again.
-+            if (isPromptingAssistant()) {
++            if (mayPromptOnDefaultDisplay(args)) {
 +                mWindowManagerInternal.beginAssistantImeGuard(mCallingUid);
 +            }
              mShown = true;
              mShowArgs = args;
              mShowFlags = flags;
-@@ -576,9 +584,15 @@ final class VoiceInteractionSessionConnection implements ServiceConnection,
+@@ -576,9 +586,29 @@ final class VoiceInteractionSessionConnection implements ServiceConnection,
          }
      }
  
-+    private boolean isPromptingAssistant() {
-+        return mUser == UserHandle.USER_SYSTEM
-+                && "org.jesusos.assistant".equals(mSessionComponentName.getPackageName());
++    /** The same conditions as in PhoneWindowManager#promptingAssistantUid. */
++    private boolean mayPromptOnDefaultDisplay(Bundle args) {
++        final String name = mSessionComponentName.getPackageName();
++        if (mUser != UserHandle.USER_SYSTEM || !"org.jesusos.assistant".equals(name)
++                || args.getInt(Intent.EXTRA_ASSIST_DISPLAY_ID, DEFAULT_DISPLAY)
++                        != DEFAULT_DISPLAY) {
++            return false;
++        }
++        try {
++            final ApplicationInfo app = mContext.getPackageManager().getApplicationInfoAsUser(
++                    name, PackageManager.MATCH_SYSTEM_ONLY, mUser);
++            return app.uid == mCallingUid && (app.isSystemApp() || app.isUpdatedSystemApp())
++                    && mAppOps.checkOpNoThrow(OP_SYSTEM_ALERT_WINDOW, app.uid, name)
++                            == AppOpsManager.MODE_ALLOWED;
++        } catch (PackageManager.NameNotFoundException e) {
++            return false;
++        }
 +    }
 +
      public boolean hideLocked() {
          if (mBound) {
              if (mShown) {
-+                if (isPromptingAssistant()) mWindowManagerInternal.onAssistantSessionEnded();
++                mWindowManagerInternal.onAssistantSessionEnded();
                  mShown = false;
                  mShowArgs = null;
                  mShowFlags = 0;
