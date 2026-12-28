@@ -2,7 +2,7 @@
 
 JesusOS is an independent Android project based on [LineageOS 24.0](https://github.com/LineageOS/android/tree/lineage-24.0) (Android 17). Development starts in the **x86_64 Android Emulator**. The OnePlus 8 Pro (`instantnoodlep`) is the first physical target.
 
-The goal is a touch-first Android phone for everyday use and a Linux workspace for its owner and their agents. T3 Code should be on the first Home screen and in the app list, connected to **This phone** at first unlock. Long-press Power from any app to open the same conversation. Choose a linked project explicitly when the work belongs on a computer.
+The goal is a touch-first Android phone for everyday use and a Linux workspace for its owner and their agents. T3 Code should be on the first Home screen and in the app list, connected to **This phone** at first unlock. On an unlocked phone, hold Power or press Meta+Space to ask a question over the current app. The prompt starts without a screenshot until you enable screen access. Choose a linked project explicitly when the work belongs on a computer.
 
 The [MVP plan](PLAN.md) has two acceptance paths.
 
@@ -11,7 +11,7 @@ The [MVP plan](PLAN.md) has two acceptance paths.
 
 **Working.** Both the baseline and assistant images passed [two clean boots](tools/emulator/README.md), Home, Settings, Jelly, reboot and snapshot restore with test provisioning. The role-assigned assistant opened from Home, Settings and Jelly.
 
-**Local T3 on x86_64.** The [on-device T3 service](tools/local-agent/README.md) starts after owner unlock. Open **Agents** to use the upstream T3 Code 0.1.18 web client in Android WebView. Ask questions or request [a phone action](apps/PhoneAgent/README.md) in the same local conversation. Long-press the icon for setup and diagnostics. The local server and client ship together. A network-isolated test guest sent a message through the composer and received a scripted provider reply. This is an unofficial development integration for a private emulator.
+**Local T3 on x86_64.** The [on-device T3 service](tools/local-agent/README.md) starts after owner unlock. Open [**Agents**](apps/JesusAssistant/README.md) for a full conversation. It uses the signed native client when available. To open the bundled T3 Code web client directly, touch and hold **Agents** and choose **Settings → Advanced → Web client**. Ask questions or request [a phone action](apps/PhoneAgent/README.md) in the same local conversation. Long-press the icon for setup and diagnostics. The local server and client ship together. A network-isolated test guest sent a message through the composer and received a scripted provider reply. This is an unofficial development integration for a private emulator.
 
 **Experimental.** The [live linked lab](tools/emulator/live-t3.md) delivered synthetic context and a follow-up through an authenticated host. The emulator work also exercises local Linux processes and phone tools. A host-driven test or a scripted model response proves only the steps it actually runs.
 
