@@ -37,6 +37,13 @@ final class Sampler {
     private long rxBytes = TrafficStats.UNSUPPORTED, txBytes = TrafficStats.UNSUPPORTED;
     private long at;
 
+    /**
+     * Call when nobody looks any more. The next reading then only starts a new line in the graphs.
+     */
+    void pause() {
+        at = 0;
+    }
+
     void read() {
         long now = SystemClock.elapsedRealtime();
         boolean joined = at > 0 && now - at < GAP_MS;

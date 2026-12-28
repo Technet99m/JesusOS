@@ -15,52 +15,88 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.PowerManager;
-import android.os.SystemClock;
 
 /**
- * Keeps the widgets current while the home screen shows them. The launcher binds to it when one
- * becomes visible and lets go when the last one is hidden, also when the screen turns off. Nothing
- * runs here otherwise. Android's own periodic update would wake a sleeping phone.
+ * Keeps the widgets current while they are on screen. The launcher holds one binding for each kind
+ * of widget, for as long as one of that kind can be seen. Nothing runs here otherwise. Android's
+ * own periodic update would wake a sleeping phone.
  */
 public final class Live extends Service {
+    // The launcher's LiveWidgets binds with these.
+    static final String SHOW_INFO = "org.jesusos.fetch.action.SHOW_INFO";
+    static final String SHOW_MONITOR = "org.jesusos.fetch.action.SHOW_MONITOR";
+
     private static final long MONITOR_MS = 2_000, SAVER_MS = 10_000, INFO_MS = 30_000;
     // Use is measured between two readings.
     private static final long FIRST_MS = 500;
 
-    // Everything below belongs to this thread. It idles without the launcher.
+    // Everything below belongs to this thread. It idles while no widget is on screen.
     private static Handler worker;
     private static final Sampler SAMPLER = new Sampler();
     private static String shown = "";
-    private static long infoAt;
+    private static boolean monitoring;
 
-    private Runnable tick;
+    private final Runnable info =
+            new Runnable() {
+                @Override
+                public void run() {
+                    info(getApplicationContext());
+                    worker().postDelayed(this, INFO_MS);
+                }
+            };
+
+    private final Runnable monitor =
+            new Runnable() {
+                @Override
+                public void run() {
+                    Context app = getApplicationContext();
+                    SAMPLER.read();
+                    monitor(app);
+                    boolean saver = app.getSystemService(PowerManager.class).isPowerSaveMode();
+                    worker().postDelayed(this, saver ? SAVER_MS : MONITOR_MS);
+                }
+            };
 
     @Override
     public IBinder onBind(Intent intent) {
-        Context app = getApplicationContext();
-        Handler handler = worker();
-        tick =
-                new Runnable() {
-                    private boolean started;
-
-                    @Override
-                    public void run() {
-                        long next = refresh(app, !started);
-                        if (!started) next = Math.min(next, FIRST_MS);
-                        started = true;
-                        handler.postDelayed(this, next);
-                    }
-                };
-        handler.post(tick);
+        show(intent.getAction());
         return new Binder();
+    }
+
+    /** Instead of onBind if one kind comes back while the other one kept the service running. */
+    @Override
+    public void onRebind(Intent intent) {
+        show(intent.getAction());
     }
 
     @Override
     public boolean onUnbind(Intent intent) {
-        Runnable old = tick;
-        // Queued behind a running tick, so it also removes the one that tick posts.
-        worker().post(() -> worker().removeCallbacks(old));
-        return false;
+        // Queued behind a running update, so this also removes the one it posts.
+        if (SHOW_INFO.equals(intent.getAction())) {
+            worker().post(() -> worker().removeCallbacks(info));
+        } else if (SHOW_MONITOR.equals(intent.getAction())) {
+            worker().post(
+                            () -> {
+                                worker().removeCallbacks(monitor);
+                                monitoring = false;
+                                SAMPLER.pause();
+                            });
+        }
+        // Asks for onRebind.
+        return true;
+    }
+
+    private void show(String action) {
+        if (SHOW_INFO.equals(action)) {
+            worker().post(info);
+        } else if (SHOW_MONITOR.equals(action)) {
+            worker().post(
+                            () -> {
+                                monitoring = true;
+                                SAMPLER.read();
+                                worker().postDelayed(monitor, FIRST_MS);
+                            });
+        }
     }
 
     /** One update after a widget is added or resized, or the phone starts. */
@@ -68,13 +104,23 @@ public final class Live extends Service {
         Context app = context.getApplicationContext();
         worker().post(
                         () -> {
+                            if (monitoring) {
+                                // The next reading is due soon. Only the size is new.
+                                monitor(app);
+                                result.finish();
+                                return;
+                            }
+                            SAMPLER.pause();
                             SAMPLER.read();
                             monitor(app);
                             worker().postDelayed(
                                             () -> {
                                                 try {
+                                                    // On screen by now, so already up to date
+                                                    if (monitoring) return;
                                                     SAMPLER.read();
                                                     monitor(app);
+                                                    SAMPLER.pause();
                                                 } finally {
                                                     result.finish();
                                                 }
@@ -92,22 +138,13 @@ public final class Live extends Service {
         return worker;
     }
 
-    /** Updates what is due and returns the time until the next update. */
-    private static long refresh(Context app, boolean first) {
+    private static void info(Context app) {
+        String current = new InfoWidget.Values(app).signature();
+        if (current.equals(shown)) return;
         AppWidgetManager manager = AppWidgetManager.getInstance(app);
-        int[] infos = manager.getAppWidgetIds(new ComponentName(app, InfoWidget.class));
-        long now = SystemClock.elapsedRealtime();
-        if (infos.length > 0 && (first || now - infoAt >= INFO_MS)) {
-            infoAt = now;
-            String current = new InfoWidget.Values(app).signature();
-            if (!current.equals(shown)) InfoWidget.update(app, manager, infos);
-            shown = current;
-        }
-        int[] monitors = manager.getAppWidgetIds(new ComponentName(app, MonitorWidget.class));
-        if (monitors.length == 0) return INFO_MS;
-        SAMPLER.read();
-        MonitorWidget.update(app, manager, SAMPLER, monitors);
-        return app.getSystemService(PowerManager.class).isPowerSaveMode() ? SAVER_MS : MONITOR_MS;
+        InfoWidget.update(
+                app, manager, manager.getAppWidgetIds(new ComponentName(app, InfoWidget.class)));
+        shown = current;
     }
 
     private static void monitor(Context app) {
