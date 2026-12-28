@@ -45,6 +45,8 @@ final class SendToAgentRun {
         this.machine = machine;
         this.remote = remote;
         state = new LiveReplyState(request.getString("environmentId"), "");
+        // Keep the original destination even after the request (including any file) is released.
+        if (remote) state.route = request.getString("routeId");
         state.sent(
                 new LiveReplyState.Command(
                         request.getString("commandId"), request.getString("messageId"), question));
@@ -128,7 +130,8 @@ final class SendToAgentRun {
                         state.threadId,
                         state.turnId,
                         state.messageId,
-                        !remote);
+                        !remote,
+                        state.route);
         }
         close();
     }

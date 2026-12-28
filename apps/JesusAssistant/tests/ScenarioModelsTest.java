@@ -46,6 +46,14 @@ public final class ScenarioModelsTest {
         check(next.selection(true, false, "", high).equals(low));
         check(next.selection(false, false, "", high).equals(high));
         check(next.selection(true, false, "peer", low).equals(vision));
+        LiveReplyState shared = new LiveReplyState("studio", "thread");
+        shared.attached("turn", "message", false, "peer");
+        check(!shared.local && shared.messageId.equals("message"));
+        check(next.selection(true, false, shared.route, shared.selection).equals(vision));
+        check(next.selection(false, false, shared.route, shared.selection).isEmpty());
+        LiveReplyState phone = new LiveReplyState("this-device", "thread");
+        phone.attached("turn", "message", true, "");
+        check(phone.local && next.selection(true, false, phone.route, phone.selection).equals(low));
         try {
             ScenarioModels.encode("local-one", "fast", "high|bad");
             throw new AssertionError();

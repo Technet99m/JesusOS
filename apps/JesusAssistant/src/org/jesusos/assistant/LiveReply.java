@@ -381,11 +381,17 @@ final class LiveReply
 
     /** Follows a run that was started in Agents, when the user leaves it. Shows only the chip. */
     void follow(String environment, String thread, String turn) {
-        follow(environment, thread, turn, "", true);
+        follow(environment, thread, turn, "", true, "");
     }
 
     /** {@code message} names the run if T3 hasn't given it a turn yet. */
-    void follow(String environment, String thread, String turn, String message, boolean local) {
+    void follow(
+            String environment,
+            String thread,
+            String turn,
+            String message,
+            boolean local,
+            String route) {
         if (environment.isEmpty() || thread.isEmpty()) return;
         if (state != null && live() && thread.equals(state.threadId)) return;
         if (draft != null) draft.cancel();
@@ -396,9 +402,7 @@ final class LiveReply
         subject = null;
         forget();
         state = new LiveReplyState(environment, thread);
-        state.local = local;
-        state.attached(turn);
-        state.messageId = message;
+        state.attached(turn, message, local, route);
         steps.fold();
         attach();
     }

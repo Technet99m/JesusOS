@@ -102,6 +102,16 @@ final class LiveReplyState {
         begin();
     }
 
+    /**
+     * Retain the original link when a share becomes a card. The environment alone can be re-paired.
+     */
+    void attached(String turn, String message, boolean onPhone, String link) {
+        local = onPhone;
+        route = onPhone ? "" : link;
+        attached(turn);
+        messageId = message;
+    }
+
     /** Watching a run that this card did not start. */
     void attached(String turn) {
         turns.add(new Turn(""));
