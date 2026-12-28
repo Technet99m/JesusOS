@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
-# Check the compiled SDK-only product and optional test variant. No guest access.
+# Check the product APK and optional emulator test variant. No guest access.
 set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd -P)
 tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/35.0.0"
+case ${JESUSOS_ARCH:-x86_64} in
+x86_64) abi=x86_64 ;;
+arm64) abi=arm64-v8a ;;
+*)
+    echo "Unsupported JESUSOS_ARCH" >&2
+    exit 1
+    ;;
+esac
 for apk in "${1:?PhoneAgent.apk required}" "${2:-}"; do
     if [[ -z $apk ]]; then continue; fi
     "$tools/apksigner" verify "$apk"
@@ -16,7 +24,10 @@ for apk in "${1:?PhoneAgent.apk required}" "${2:-}"; do
         exit 1
     fi
     if [[ $apk == "$1" ]]; then
-        jar tf "$apk" | grep -Fx 'lib/x86_64/libjesus_phone_peer.so' >/dev/null
+        if ! jar tf "$apk" | grep -Fx "lib/$abi/libjesus_phone_peer.so" >/dev/null; then
+            echo "Missing $abi peer library in product" >&2
+            exit 1
+        fi
         if grep -Eq 'DecisionProvider|android.permission.DUMP|testOnly' <<<"$manifest"; then
             echo 'Lab bridge found in product' >&2
             exit 1

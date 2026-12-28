@@ -442,6 +442,13 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
       'certificate: ":jesusos_client"',
     );
   }
+  const controller = readFileSync(
+    join(staged, "JesusPhoneAgent/Android.bp"),
+    "utf8",
+  ).split("cc_library_shared {")[0];
+  expect(controller).toContain('jni_libs: ["libjesus_phone_peer"]');
+  expect(controller).toContain("jni_uses_platform_apis: true");
+  expect(controller).toContain("use_embedded_native_libs: true");
   const policy = readFileSync(join(staged, "runtime-policy/keys.conf"), "utf8");
   expect(policy).toContain(
     "USERDEBUG : vendor/lineage-priv/keys/jesusos/jesusos_client.x509.pem",

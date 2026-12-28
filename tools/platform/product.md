@@ -68,6 +68,27 @@ Keep both variables and any [private trust inputs](trust.md) unchanged between `
 
 Run `verify` immediately before every handset build. Keep the signing files unchanged through the build and ensure `PRODUCT_CERTIFICATE_OVERRIDES` does not replace either app's signer. Run `apply` again after any certificate change. The policy build tracks the certificate digest in the staged `keys.conf` and can otherwise reuse a stale signer on an incremental build. Always check the resulting APKs and policy together.
 
+### Check the handset components
+
+Use Lineage's product setup to load the Qualcomm namespaces. In the staged handset checkout, compile just the app, controller, overlay, runtime and policy targets. Keep the checkout idle throughout this check.
+
+```bash
+source build/envsetup.sh
+breakfast instantnoodlep userdebug
+test "$TARGET_PRODUCT" = lineage_instantnoodlep && test "$TARGET_BUILD_VARIANT" = userdebug || exit 1
+"$stage" verify "$receipts" || exit 1
+m -j4 JesusAssistant JesusPhoneAgent JesusShortcutOverlay JesusRuntime selinux_policy precompiled_sepolicy
+```
+
+The peer is a product-only JNI library. Soong must select its product variant even on devices with product interface enforcement off. Use a private scratch directory outside the platform checkout for the APK check. Set `test_dir` to its absolute path and make the SDK and JDK available.
+
+```bash
+cp "$ANDROID_PRODUCT_OUT/product/app/JesusPhoneAgent/JesusPhoneAgent.apk" "${test_dir:?}/"
+JESUSOS_ARCH=arm64 "$manifest/apps/PhoneAgent/check.sh" "$test_dir/JesusPhoneAgent.apk"
+```
+
+The check expects `lib/arm64-v8a/libjesus_phone_peer.so`. It defaults to `x86_64` for the emulator. A successful component build still leaves image assembly, boot, live SELinux labels and hardware behavior untested.
+
 ## Update or revert
 
 Edit the manifest checkout's app sources, then repeat `apply` and `verify`. An unchanged apply leaves the platform directory intact. Updates exchange directories atomically and retain the previous tree at `tree/` in the new apply run. Verification compares the platform with the last receipt and a fresh copy of the current inputs. It writes only to the private receipts directory.
