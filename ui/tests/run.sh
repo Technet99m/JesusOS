@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast checks that need only a JDK: palette contrast, and that apply.sh round-trips.
+# Fast checks that need only a JDK: palette contrast, the widgets' numbers, and that apply.sh round-trips.
 set -euo pipefail
 ui=$(cd "$(dirname "$0")/.." && pwd) work=$(mktemp -d)
 trap 'find "$work" -delete' EXIT
@@ -9,8 +9,10 @@ mkdir "$work/platform" "$work/classes"
 git init -q "$work/base"
 git -C "$work/base" apply --include='*/theme/NamedPalette.java' "$ui/patches/frameworks_base.patch"
 find "$work/base/packages" "$ui/tests" -name '*.java' -print0 |
-  xargs -0 javac -d "$work/classes"
+  xargs -0 javac -encoding UTF-8 -d "$work/classes" \
+    "$ui"/vendor/fetch/src/org/jesusos/fetch/{ProcStat,History,Units}.java
 java -cp "$work/classes" com.android.systemui.theme.PaletteCheck
+java -cp "$work/classes" org.jesusos.fetch.ReadingsTest
 
 # With a platform tree, also apply and revert against copies of the files the patches touch.
 if (($#)); then
