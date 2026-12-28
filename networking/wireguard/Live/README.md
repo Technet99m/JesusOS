@@ -2,7 +2,21 @@
 
 Install the **Live** variant on a fresh x86_64 Android 13+ emulator. It uses the same package name as the [offline Manager](../Manager/README.md). Choose one per guest. This test APK is separate from the product image.
 
-Paste a disposable [supported configuration](../profiles/README.md#import), validate it and choose **Save encrypted**. Repeat for each tunnel. Start a profile, approve Android's VPN prompt and tap **Start** again. The service continues when the activity closes. VPN consent affects the whole Android profile, so use a guest without another VPN or any personal accounts.
+## Import a tunnel
+
+Use a disposable [supported configuration](../profiles/README.md#import) with numeric endpoints. Open **WireGuard**. Saved tunnels appear first. Under **Add a tunnel**, choose one of the following.
+
+- **Import from file** uses Android's document picker. Select a UTF-8 `.conf` file up to 64 KiB. Generic MIME types are accepted. The parser checks the contents.
+- **Scan QR code** offers **Use camera** or **Choose image**. Only the camera requests permission. Choose an image up to 8 MiB with a single complete QR code containing the configuration. Both paths decode locally. An emulator without a camera can use the image picker.
+- **Paste configuration** opens a masked field. Paste the configuration and choose **Validate**.
+
+Check the profile number and peer and route counts, then choose **Save encrypted** or **Discard**. Saving leaves the new profile stopped. Leaving clears a pending review. The app creates no temporary plaintext file and does not request a persistent picker grant. Original files and images remain with their provider. The picker may show thumbnails, so treat QR images as keys.
+
+Settings can open `org.jesusos.wgmanager/.LiveActivity` with `android.intent.action.MAIN`, `org.jesusos.wgmanager.action.IMPORT_FILE` or `org.jesusos.wgmanager.action.IMPORT_QR`. Start it from the calling activity in the same task so Back and the toolbar arrow return to the caller. Only the action selects a screen. No configuration, URI or approval is read from the launch intent.
+
+## Manage tunnels
+
+Start a profile, approve Android's VPN prompt and tap **Start** again. The service continues when the activity closes. VPN consent affects the whole Android profile, so use a guest without another VPN or any personal accounts.
 
 - Each entry owns its keys, UDP sockets and wireguard-go device. A profile can have several peers. Status shows the most recent handshake across those peers and sampled WireGuard byte counts including protocol overhead. A handshake time describes past activity. It cannot establish current reachability.
 - **Restart** replaces only that device, carrying sampled totals forward and retaining its routes. A failed start after capture keeps traffic reserved for a retry. **Stop** explicitly releases the routes and resets the counters. Traffic may then use the default tunnel or underlying network. Delete a stopped entry to remove its stored key.
@@ -14,7 +28,7 @@ Paste a disposable [supported configuration](../profiles/README.md#import), vali
 
 ## Build and verify
 
-Use Linux x86_64, Bash, Go 1.23.1 or newer with a host C compiler, JDK 21, Android SDK platform 35, build-tools 35.0.0 and NDK r27d. Set `ANDROID_HOME` and `ANDROID_NDK_HOME`. From the manifest checkout, use a new owner-only directory outside Git.
+Use Linux x86_64, Bash, Go 1.23.1 or newer with a host C compiler, JDK 21, Android SDK platform 35, build-tools 35.0.0 and NDK r27d. Set `ANDROID_HOME` and `ANDROID_NDK_HOME`. From the manifest checkout, use a new owner-only directory outside Git. The Live build downloads ZXing Core 3.5.4 from Maven Central with curl and verifies the SHA-256 digest. For offline builds place the same artifact in the output directory as `zxing-core-3.5.4.jar` before running the checks. The APK includes the [ZXing license](assets/ZXing-LICENSE.txt).
 
 ```bash
 umask 077
@@ -45,7 +59,7 @@ adb -s "$ANDROID_SERIAL" shell am instrument -w -r org.jesusos.wgseed/org.jesuso
 adb -s "$ANDROID_SERIAL" uninstall org.jesusos.wgseed
 ```
 
-Require `import=PASS`. Open WireGuard lab. Start A and B (slots 1 and 2). B owns both defaults and DNS at `10.73.2.1`. A, C and D own more specific IPv4 /24 and IPv6 /64 routes. Run the first command. Start C and D and try slot 5. Require a conflict with slot 5 still stopped. Run the second command.
+Require `import=PASS`. Open **WireGuard**. Start A and B (slots 1 and 2). B owns both defaults and DNS at `10.73.2.1`. A, C and D own more specific IPv4 /24 and IPv6 /64 routes. Run the first command. Start C and D and try slot 5. Require a conflict with slot 5 still stopped. Run the second command.
 
 ```bash
 adb -s "$ANDROID_SERIAL" shell am instrument -w -r org.jesusos.wgprobe/.Probe

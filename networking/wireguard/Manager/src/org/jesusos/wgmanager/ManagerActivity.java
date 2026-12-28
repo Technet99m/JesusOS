@@ -15,6 +15,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.jesusos.wireguard.ManagerSession;
@@ -65,6 +66,7 @@ public class ManagerActivity extends Activity {
         registerReceiver(
                 screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED);
         setContentView(R.layout.manager);
+        findViewById(R.id.up).setOnClickListener(v -> finish());
         config = findViewById(R.id.config);
         status = findViewById(R.id.status);
         review = findViewById(R.id.review);
@@ -77,13 +79,7 @@ public class ManagerActivity extends Activity {
         validate.setOnClickListener(
                 v -> {
                     if (!interactive()) return;
-                    String input = config.getText().toString();
-                    config.setText(null);
-                    submit(
-                            model -> {
-                                model.validate(input);
-                                return R.string.valid;
-                            });
+                    validateInput(config.getText().toString());
                 });
         save.setOnClickListener(
                 v -> {
@@ -111,7 +107,54 @@ public class ManagerActivity extends Activity {
                 && getSystemService(PowerManager.class).isInteractive();
     }
 
-    private boolean interactive() {
+    final void validateInput(String input) {
+        if (!canImport()) return;
+        config.setText(null);
+        submit(
+                model -> {
+                    model.validate(input);
+                    return R.string.valid;
+                });
+    }
+
+    final boolean canImport() {
+        return foreground != null
+                && !busy
+                && session != null
+                && session.pending() == null
+                && !isFinishing()
+                && unlocked();
+    }
+
+    void importsReady() {
+        // The offline fixture offers only paste.
+        findViewById(R.id.editor).setVisibility(View.VISIBLE);
+    }
+
+    final void paste() {
+        if (!interactive() || !canImport()) return;
+        findViewById(R.id.import_actions).setVisibility(View.GONE);
+        findViewById(R.id.saved_group).setVisibility(View.GONE);
+        findViewById(R.id.editor).setVisibility(View.VISIBLE);
+        ((TextView) findViewById(R.id.import_title)).setText(R.string.paste_title);
+        notice("", false);
+        config.requestFocus();
+        top();
+    }
+
+    final void notice(String text, boolean error) {
+        status.setText(text);
+        status.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        status.setTextColor(getColor(error ? R.color.danger : R.color.active));
+        if (error) top();
+    }
+
+    private void top() {
+        ScrollView scroll = findViewById(R.id.scroll);
+        scroll.post(() -> scroll.scrollTo(0, 0));
+    }
+
+    final boolean interactive() {
         return foreground != null
                 && !busy
                 && session != null
@@ -186,23 +229,28 @@ public class ManagerActivity extends Activity {
         Object token = foreground;
         if (token == null || busy || isFinishing() || !unlocked()) return;
         busy = true;
+        findViewById(R.id.import_actions).setVisibility(View.GONE);
         config.setEnabled(false);
         validate.setEnabled(false);
         save.setEnabled(false);
         discard.setEnabled(false);
-        status.setText(R.string.working);
+        notice(getString(R.string.working), false);
         ManagerSession previous = session;
         WORK.execute(
                 () -> {
                     if (foreground != token || !unlocked()) return;
                     ManagerSession model = previous;
                     String notice;
+                    boolean error = true;
                     try {
                         if (task == null) {
                             model = openSession();
                             notice = getString(R.string.ready);
+                            error = false;
                         } else {
-                            notice = getString(task.run(model));
+                            int result = task.run(model);
+                            notice = getString(result);
+                            error = result == R.string.changed;
                         }
                     } catch (ProfileException invalid) {
                         // The importer supplies a fixed reason and line number, never the input.
@@ -219,6 +267,7 @@ public class ManagerActivity extends Activity {
                     }
                     ManagerSession completed = model;
                     String message = notice;
+                    boolean failed = error;
                     runOnUiThread(
                             () -> {
                                 if (foreground != token || isFinishing()) return;
@@ -228,15 +277,21 @@ public class ManagerActivity extends Activity {
                                 }
                                 session = completed;
                                 busy = false;
-                                render(message);
+                                render(message, failed);
                             });
                 });
     }
 
-    private void render(String message) {
-        status.setText(message);
+    private void render(String message, boolean error) {
+        notice(message, error);
         profiles.removeAllViews();
         Review pending = session == null ? null : session.pending();
+        findViewById(R.id.saved_group).setVisibility(pending == null ? View.VISIBLE : View.GONE);
+        findViewById(R.id.editor).setVisibility(pending == null ? View.GONE : View.VISIBLE);
+        findViewById(R.id.instructions).setVisibility(pending == null ? View.VISIBLE : View.GONE);
+        ((TextView) findViewById(R.id.import_title))
+                .setText(pending == null ? R.string.import_title : R.string.review_title);
+        if (pending != null || !message.isEmpty()) top();
         config.setVisibility(pending == null ? View.VISIBLE : View.GONE);
         validate.setVisibility(pending == null ? View.VISIBLE : View.GONE);
         save.setVisibility(pending == null ? View.GONE : View.VISIBLE);
@@ -253,6 +308,7 @@ public class ManagerActivity extends Activity {
         if (session != null) {
             for (Row row : session.rows()) renderRow(row, pending == null);
         }
+        if (session != null && pending == null) importsReady();
         empty.setVisibility(
                 session != null && profiles.getChildCount() == 0 ? View.VISIBLE : View.GONE);
     }
@@ -265,20 +321,24 @@ public class ManagerActivity extends Activity {
         TextView state = card.findViewById(R.id.state);
         switch (row.state) {
             case RUNNING:
+                state.setTextColor(getColor(R.color.active));
                 state.setText(getString(R.string.running, row.run));
                 details(row, state);
                 break;
             case FAILED:
             case BLOCKED:
+                state.setTextColor(getColor(R.color.danger));
                 state.setText(R.string.reserved);
                 break;
             case STOPPED:
                 state.setText(R.string.stopped);
                 break;
             case UNREADABLE:
+                state.setTextColor(getColor(R.color.danger));
                 state.setText(R.string.unreadable);
                 break;
             case UNAVAILABLE:
+                state.setTextColor(getColor(R.color.danger));
                 state.setText(R.string.unavailable);
                 break;
         }
@@ -314,7 +374,7 @@ public class ManagerActivity extends Activity {
         deletion =
                 new AlertDialog.Builder(this)
                         .setMessage(getString(R.string.confirm_delete, row.number))
-                        .setNegativeButton(android.R.string.cancel, null)
+                        .setNegativeButton(R.string.cancel, null)
                         .setPositiveButton(
                                 R.string.delete,
                                 (dialog, which) -> {
@@ -332,6 +392,7 @@ public class ManagerActivity extends Activity {
                         .create();
         deletion.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         deletion.show();
+        deletion.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(getColor(R.color.danger));
         deletion.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
     }
 }
