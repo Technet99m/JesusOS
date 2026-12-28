@@ -55,6 +55,10 @@ public final class TaskProvider extends ContentProvider {
                 reply.putString("state", known(state));
                 return reply;
             }
+            if ("inspectDraft".equals(method) && id != null && ID.matcher(id).matches()) {
+                reply.putString("state", DraftSession.call(method, id, extras, reply));
+                return reply;
+            }
             reply.putString("state", handle(context, method, id, extras));
             return reply;
         } finally {
@@ -70,6 +74,7 @@ public final class TaskProvider extends ContentProvider {
             case "rememberDraft":
             case "prepareDraft":
             case "applyDraft":
+            case "undoDraft":
             case "cancelDraft":
                 return DraftSession.call(method, id, extras);
             case "start":

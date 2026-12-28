@@ -1,5 +1,7 @@
 package org.jesusos.assistant;
 
+import org.jesusos.assistant.LiveReplySource.Edit;
+
 public final class LiveReplySourceTest {
     private static final String APP = "org.example.chat";
 
@@ -85,8 +87,72 @@ public final class LiveReplySourceTest {
         }
     }
 
+    private static void undoAfterRefusal() {
+        for (boolean selection : new boolean[] {false, true}) {
+            LiveReplySource target = new LiveReplySource(APP, "Chat", "one", "old", selection);
+            LiveReplySource other = new LiveReplySource(APP, "Chat", "two", "old", selection);
+            Edit undo = Edit.INSERT.completed(target, "applied");
+            check(undo.canUndo(target, "one"));
+            check(!undo.canUndo(other, "one") && !undo.canUndo(chat("one"), "one"));
+            check(!Edit.INSERT.canUndo(target, "one")); // A new reply in the same editor.
+            for (String refusal : new String[] {"stopped", "busy", "unavailable", "protected"}) {
+                undo = undo.prepared(refusal);
+                check(undo == Edit.UNDO && undo.canUndo(target, "one"));
+            }
+            for (String reason : new String[] {"stale", "invalid", "disabled", "duplicate", ""}) {
+                check(undo.prepared(reason) == Edit.CLOSED);
+            }
+            check(Edit.INSERT.prepared("protected") == Edit.INSERT);
+            check(Edit.CLOSED.prepared("protected") == Edit.CLOSED);
+            Edit dispatched = undo.prepared("ready");
+            check(dispatched == Edit.CLOSED && dispatched.prepared("stopped") == Edit.CLOSED);
+            for (String result : new String[] {"stale", "unverified", "stopped", "unavailable"}) {
+                check(undo.completed(target, result) == Edit.CLOSED);
+                check(Edit.INSERT.completed(target, result) == Edit.CLOSED);
+            }
+            check(undo.completed(target, "applied") == Edit.CLOSED);
+            check(Edit.INSERT.completed(chat("one"), "applied") == Edit.CLOSED);
+        }
+    }
+
+    private static void rewrite() {
+        String text = "  Будь ласка 🌍\nДякую!  ";
+        LiveReplySource range = new LiveReplySource(APP, "Chat", "handle", text, true);
+        LiveReplySource normal = range.forQuestion(false);
+        check(normal.field == null && normal.excerpt == null);
+        check(normal.prompt("Why?", false).equals("Why?"));
+        check(normal.insertText(reply("complete", "Yes", false)) == null);
+        check("Yes".equals(normal.copyText(reply("complete", "Yes", false), false)));
+        check(range.forQuestion(true) == range && range.selection);
+        check(range.prompt("Nicer", false).endsWith("\n" + text));
+        check(!range.prompt("Shorter", true).contains(text));
+        String block = "```text\n" + text + "\n```";
+        LiveReplyState answer = reply("complete", block, false);
+        check(text.equals(range.insertText(answer)));
+        check(range.copyText(answer, false) == null);
+        check(range.copyText(answer, true) != null);
+        check(range.insertText(reply("working", block, false)) == null);
+        check(range.insertText(reply("complete", block, true)) == null);
+        for (String bad :
+                new String[] {
+                    "Sure!",
+                    "Here it is:\n" + block,
+                    block + "\ncomment",
+                    block + block,
+                    "```text\nnever closed",
+                    "```text\n\n```",
+                    "```text\nwrong\u202e\n```"
+                }) {
+            check(range.insertText(reply("complete", bad, false)) == null);
+        }
+        check("Plain".equals(range.copyText(reply("complete", "Plain", false), false)));
+        check(range.withoutReplacement("handle").excerpt == null);
+    }
+
     public static void main(String[] args) {
         copyAfterRestart();
+        rewrite();
+        undoAfterRefusal();
         check(!LiveReplySource.sameDisclosure(true, false, true));
         check(!LiveReplySource.sameDisclosure(true, true, false));
         check(LiveReplySource.sameDisclosure(true, false, false));

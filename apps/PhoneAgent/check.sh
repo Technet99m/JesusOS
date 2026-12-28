@@ -61,8 +61,10 @@ java -cp "$work" org.jesusos.phoneagent.TaskLogTest
 src="$here/src/org/jesusos/phoneagent"
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/DevelopmentBuild.java" "$here/tests/DevelopmentBuildTest.java"
 java -cp "$work" org.jesusos.phoneagent.DevelopmentBuildTest
-javac --release 11 -Xlint:all -Werror -d "$work" "$src/DraftSources.java" "$here/tests/DraftSourcesTest.java"
+javac --release 11 -Xlint:all -Werror -d "$work" "$src/Fields.java" "$src/DraftEdit.java" "$src/DraftSources.java" \
+    "$here/tests/DraftSourcesTest.java" "$here/tests/DraftEditTest.java"
 java -cp "$work" org.jesusos.phoneagent.DraftSourcesTest
+java -cp "$work" org.jesusos.phoneagent.DraftEditTest
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/ProgressGuard.java" "$here/tests/ProgressGuardTest.java"
 java -cp "$work" org.jesusos.phoneagent.ProgressGuardTest
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/TaskText.java" "$here/tests/TaskTextTest.java"
@@ -77,6 +79,13 @@ mkdir "$work/settings"
 mapfile -d '' settings < <(find "$here/tests/settings" -name '*.java' -print0)
 javac --release 11 -Xlint:all -Werror -d "$work/settings" "${settings[@]}" "$src/SettingsScope.java"
 java -cp "$work/settings" org.jesusos.phoneagent.SettingsScopeTest
+if [[ -n ${ANDROID_ALL_JAR:-} ]]; then
+    mkdir "$work/spans"
+    mapfile -d '' spans < <(find "$here/tests/spans" -name '*.java' -print0)
+    javac --release 11 -Xlint:all,-classfile -Werror -cp "$ANDROID_ALL_JAR" -d "$work/spans" \
+        "$src/DraftFormatting.java" "${spans[@]}"
+    java -cp "$work/spans:$ANDROID_ALL_JAR" org.jesusos.phoneagent.DraftFormattingTest
+fi
 if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     javac --release 11 -Xlint:all -Werror -cp "$work:$ANDROID_JSON_JAR" -d "$work" \
         "$src/GeneralTask.java" "$here/tests/GeneralTaskTest.java"

@@ -47,7 +47,7 @@
     <string name="live_copy">Copy reply</string>
     <string name="live_copied">Copied. You can paste it where you want it.</string>
     <string name="live_insert_refused">This couldn’t be added to %s. Nothing was changed.</string>
-    <string name="live_insert_unclear">Check the draft in %s. It may not have been added. Nothing was sent.</string>
+    <string name="live_insert_unclear">Check the draft in %s. The change couldn’t be verified. Nothing was sent.</string>
     <string name="live_insert_stopped">Stopped. Check the draft in %s.</string>
     <string name="live_new_chat">New chat</string>
     <string name="live_send_again">Send again</string>
@@ -79,4 +79,13 @@
     <item name="live_collapse" type="id" />
     <item name="live_fold" type="id" />
     <string name="live_channel">Replies</string>
+    <string name="live_rewrite_selection">Rewrite selection</string>
+    <string name="live_rewrite_message">Rewrite message</string>
+    <string name="live_remove_selection">Selection attached · Remove</string>
+    <string name="live_remove_message">Message attached · Remove</string>
+    <string name="live_replace_selection">Replace selection</string>
+    <string name="live_replace_message">Replace message</string>
+    <string name="live_undo">Undo</string>
+    <string name="live_undo_refused">Couldn’t restore your draft in %s. Nothing was changed.</string>
+    <string name="live_undone">Restored your draft in %s. Nothing was sent.</string>
 </resources>

@@ -209,18 +209,18 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         boolean covered = reply.onScreen();
         Bitmap taken = reply.stepAside(ScreenCapture.take());
         String label = ScreenCapture.source().replace(" (" + name + ")", "");
-        String[] field = new String[1];
+        LiveReplySource[] field = {new LiveReplySource(name, label, null)};
         Runnable show =
                 () -> {
                     asking = null;
                     picture = null;
                     hide();
-                    reply.compose(taken, label, name, field[0], false);
+                    reply.compose(taken, field[0], false);
                 };
         asking = show;
         picture = taken;
         handler.postDelayed(show, FIELD_MS);
-        // Phone Use looks for an empty text field now, before the prompt takes the focus from it.
+        // Phone Use checks the focused editor now, before the prompt takes the focus from it.
         handler.postDelayed(
                 () -> {
                     if (asking == show) find(show, name, field);
@@ -228,12 +228,13 @@ final class JesusVoiceSession extends VoiceInteractionSession {
                 covered ? ASIDE_MS : 0);
     }
 
-    private void find(Runnable show, String name, String[] field) {
+    private void find(Runnable show, String name, LiveReplySource[] field) {
         LiveReply reply = LiveReply.get(getContext());
         String previous = reply.field(name);
-        DraftPermit.remember(
+        DraftPermit.inspect(
                 getContext(),
                 name,
+                field[0].label,
                 previous,
                 found -> {
                     // Another gesture, the lock screen or the timeout came first.
@@ -241,7 +242,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
                     handler.removeCallbacks(show);
                     // A delayed confirmation belongs only to the conversation that asked.
                     if (previous == null
-                            || !previous.equals(found)
+                            || !previous.equals(found.field)
                             || previous.equals(reply.field(name))) field[0] = found;
                     show.run();
                 });

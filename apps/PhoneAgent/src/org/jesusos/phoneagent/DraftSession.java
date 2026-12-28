@@ -31,6 +31,8 @@ final class DraftSession {
     private CompletableFuture<String> reply;
     private Observation bound;
     private boolean dispatched;
+    private DraftEdit edit;
+    private String replacement;
 
     private DraftSession(
             AgentService service,
@@ -49,19 +51,25 @@ final class DraftSession {
     }
 
     static String call(String method, String id, Bundle extras) {
+        return call(method, id, extras, null);
+    }
+
+    static String call(String method, String id, Bundle extras, Bundle preview) {
+        boolean undo = "undoDraft".equals(method);
         boolean cancel = "cancelDraft".equals(method);
-        boolean remember = "rememberDraft".equals(method);
+        boolean remember = "rememberDraft".equals(method) || "inspectDraft".equals(method);
         boolean prepare = "prepareDraft".equals(method) || remember;
         String key = prepare ? "package" : "text";
         String source = prepare && extras != null ? extras.getString("source") : null;
         if (prepare && !remember && source == null) return "invalid";
-        if (cancel
+        if (cancel || undo
                 ? extras != null
                 : extras == null
                         || extras.size() != (source == null ? 1 : 2)
                         || extras.getString(key) == null) return invalid(method, id);
-        String value = cancel ? null : extras.getString(key);
+        String value = cancel || undo ? null : extras.getString(key);
         if (!cancel
+                && !undo
                 && (value.isBlank()
                         || value.length() > (prepare ? 100 : 2000)
                         || !Fields.input(value)
@@ -76,7 +84,7 @@ final class DraftSession {
                         return;
                     }
                     try {
-                        handle(service, id, method, value, source, result);
+                        handle(service, id, method, value, source, result, preview);
                     } catch (RuntimeException unavailable) {
                         if (service.draft != null && id.equals(service.draft.id))
                             service.draft.end("unavailable");
@@ -101,7 +109,7 @@ final class DraftSession {
     }
 
     private static String invalid(String method, String id) {
-        if ("applyDraft".equals(method)) {
+        if ("applyDraft".equals(method) || "undoDraft".equals(method)) {
             // Consume an invalid edit too. Do not leave a writable, visible permit behind.
             call("cancelDraft", id, null);
         }
@@ -114,7 +122,8 @@ final class DraftSession {
             String method,
             String value,
             String source,
-            CompletableFuture<String> result) {
+            CompletableFuture<String> result,
+            Bundle preview) {
         DraftSession current = service.draft;
         SharedPreferences claims = service.getSharedPreferences("tasks", 0);
         if ("cancelDraft".equals(method)) {
@@ -122,13 +131,13 @@ final class DraftSession {
             // Cancellation can arrive before prepare on the Binder pool.
             if (!claims.contains(id)) claims.edit().putBoolean(id, true).apply();
             result.complete("stopped");
-        } else if ("rememberDraft".equals(method)) {
+        } else if ("rememberDraft".equals(method) || "inspectDraft".equals(method)) {
             if (current != null || AgentService.running()) result.complete("busy");
             else if (!permitted(service, value)) result.complete("disabled");
             else {
                 DraftSession session = new DraftSession(service, id, value, source, true, result);
                 service.draft = session;
-                session.read(session::remember);
+                session.read(screen -> session.remember(screen, preview));
             }
         } else if ("prepareDraft".equals(method)) {
             if (claims.contains(id)) result.complete("duplicate");
@@ -165,9 +174,10 @@ final class DraftSession {
         return remembering || bound != null;
     }
 
-    private void remember(Observation screen) {
+    private void remember(Observation screen, Bundle preview) {
         byte[] identity = screen.draftIdentity();
         if (identity == null) end("ambiguous");
+        else if (service.draftSources.valid(id, SystemClock.elapsedRealtime())) end("duplicate");
         else if (!screen.draftMatches("")) {
             // Only a verified write can advance an empty source to this exact occupied field.
             // Return the old handle without creating an alias or renewing its lifetime.
@@ -175,14 +185,32 @@ final class DraftSession {
                     source != null
                             && service.draftSources.matches(
                                     source, identity, SystemClock.elapsedRealtime());
-            end(same ? "same" : "occupied");
+            DraftEdit captured = preview == null ? null : screen.draftEdit();
+            if (same
+                    && service.draftSources.edit(source) == null
+                    && (preview == null || (captured != null && !captured.selection))) {
+                end("same");
+            } else if (captured == null || !screen.draftStillFocused()) {
+                end("occupied");
+            } else {
+                // A fresh, read-only handle. Never give the caller surrounding text.
+                rememberSource(identity, captured);
+                preview.putString("excerpt", captured.excerpt);
+                preview.putBoolean("selection", captured.selection);
+                end("rewrite");
+            }
         } else {
-            service.draftSources.add(id, identity, SystemClock.elapsedRealtime());
-            MAIN.postDelayed(
-                    () -> service.draftSources.expire(SystemClock.elapsedRealtime()),
-                    DraftSources.LIFETIME);
+            rememberSource(identity, null);
             end("remembered");
         }
+    }
+
+    private void rememberSource(byte[] identity, DraftEdit captured) {
+        service.draftSources.add(id, identity, SystemClock.elapsedRealtime());
+        service.draftSources.setEdit(id, captured);
+        MAIN.postDelayed(
+                () -> service.draftSources.expire(SystemClock.elapsedRealtime()),
+                DraftSources.LIFETIME);
     }
 
     private boolean live() {
@@ -219,7 +247,7 @@ final class DraftSession {
 
     private void capture(Observation screen, Consumer<Observation> next) {
         if (!live()) return;
-        // Require Android's secure-window check. No image or field leaves this process.
+        // Require Android's secure-window check even for a text-only preview.
         screen.capture(
                 service,
                 png -> {
@@ -241,16 +269,34 @@ final class DraftSession {
                         end("stale");
                         return;
                     }
+                    edit = service.draftSources.edit(source);
+                    if (!selectionMatches(screen)) {
+                        end("stale");
+                        return;
+                    }
                     bound = screen;
                     if (!reply.complete("ready")) end("stale");
                 });
     }
 
-    private void apply(Observation now, String text) {
+    private boolean selectionMatches(Observation screen) {
+        if (edit == null) return true;
+        DraftEdit current = screen.draftEdit();
+        return current != null && edit.matches(current.anchor, current.caret);
+    }
+
+    private void apply(Observation now, String value) {
         if (!now.revision.equals(bound.revision)
                 || !now.sameDraftField(bound)
+                || !selectionMatches(now)
                 || !service.draftSources.matches(
                         source, now.draftIdentity(), SystemClock.elapsedRealtime())) {
+            end("stale");
+            return;
+        }
+        replacement = value;
+        String text = edit == null ? value : edit.replace(now.draftText(), value);
+        if (text == null) {
             end("stale");
             return;
         }
@@ -291,6 +337,20 @@ final class DraftSession {
                 || !Arrays.equals(before.draftIdentity(text), identity)) {
             end("unverified");
             return;
+        }
+        if (edit != null) {
+            DraftEdit current = after.draftEdit();
+            if (current == null) {
+                end("unverified");
+                return;
+            }
+            if (replacement == null) {
+                service.draftSources.remove(source);
+                end("applied");
+                return;
+            }
+            service.draftSources.setEdit(
+                    source, edit.verified(replacement, current.anchor, current.caret));
         }
         service.draftSources.advance(source, identity);
         end("applied");

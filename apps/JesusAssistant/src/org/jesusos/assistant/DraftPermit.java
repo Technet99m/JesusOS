@@ -22,26 +22,42 @@ final class DraftPermit {
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean started, ready, cancelled;
 
-    /** Before the prompt covers the source. Keep only this opaque handle with the conversation. */
-    static void remember(Context context, String packageName, Consumer<String> callback) {
-        remember(context, packageName, null, callback);
-    }
-
-    /** Only the controller can confirm that the editor still contains our own verified draft. */
-    static void remember(
-            Context context, String packageName, String previous, Consumer<String> callback) {
+    /** Read only the focused editor. A normal question never gets a rewrite handle. */
+    static void inspect(
+            Context context,
+            String packageName,
+            String label,
+            String previous,
+            Consumer<LiveReplySource> callback) {
         DraftPermit source = new DraftPermit(context, null);
         Bundle args = new Bundle();
         args.putString("package", packageName);
         if (previous != null) args.putString("source", previous);
-        source.request(
-                "rememberDraft",
-                args,
-                state -> {
-                    if ("remembered".equals(state)) callback.accept(source.id);
-                    else if ("same".equals(state)) callback.accept(previous);
-                    else callback.accept(null);
-                });
+        new Thread(
+                        () -> {
+                            Bundle reply = source.exchange("inspectDraft", args);
+                            String state = reply == null ? "" : reply.getString("state", "");
+                            String field =
+                                    "remembered".equals(state)
+                                            ? source.id
+                                            : "same".equals(state) ? previous : null;
+                            String excerpt =
+                                    "rewrite".equals(state) ? reply.getString("excerpt") : null;
+                            LiveReplySource found =
+                                    excerpt != null
+                                                    && !excerpt.isBlank()
+                                                    && excerpt.length() <= 2000
+                                            ? new LiveReplySource(
+                                                    packageName,
+                                                    label,
+                                                    source.id,
+                                                    excerpt,
+                                                    reply.getBoolean("selection"))
+                                            : new LiveReplySource(packageName, label, field);
+                            source.main.post(() -> callback.accept(found));
+                        },
+                        "inspect-draft")
+                .start();
     }
 
     DraftPermit(Context context, String token) {
@@ -83,6 +99,15 @@ final class DraftPermit {
         request("applyDraft", args, result);
     }
 
+    void undo(Consumer<String> result) {
+        if (!ready || cancelled) {
+            result.accept("stale");
+            return;
+        }
+        ready = false;
+        request("undoDraft", null, result);
+    }
+
     void cancel() {
         if (cancelled) return;
         cancelled = true;
@@ -96,8 +121,9 @@ final class DraftPermit {
                             String state = call(method, args);
                             main.post(
                                     () -> {
-                                        if (!cancelled || "applyDraft".equals(method))
-                                            result.accept(state);
+                                        if (!cancelled
+                                                || "applyDraft".equals(method)
+                                                || "undoDraft".equals(method)) result.accept(state);
                                     });
                         },
                         "draft-permit")
@@ -105,6 +131,14 @@ final class DraftPermit {
     }
 
     private String call(String method, Bundle args) {
+        Bundle reply = exchange(method, args);
+        if (reply != null) return reply.getString("state", "unavailable");
+        return "applyDraft".equals(method) || "undoDraft".equals(method)
+                ? "unverified"
+                : "unavailable";
+    }
+
+    private Bundle exchange(String method, Bundle args) {
         try {
             ProviderInfo provider =
                     app.getPackageManager().resolveContentProvider(TASKS.getAuthority(), 0);
@@ -113,12 +147,11 @@ final class DraftPermit {
                     || !AgentProvider.trusted(app)
                     || (provider.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0
                     || (provider.applicationInfo.flags & ApplicationInfo.FLAG_TEST_ONLY) != 0)
-                return "unavailable";
-            Bundle response = app.getContentResolver().call(TASKS, method, id, args);
-            if (response != null) return response.getString("state", "unavailable");
+                return null;
+            return app.getContentResolver().call(TASKS, method, id, args);
         } catch (RuntimeException unavailable) {
             // Do not log the field, reply, or request.
         }
-        return "applyDraft".equals(method) ? "unverified" : "unavailable";
+        return null;
     }
 }
