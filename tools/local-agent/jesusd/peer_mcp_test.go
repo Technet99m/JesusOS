@@ -256,15 +256,15 @@ func TestPeerMCPCalls(t *testing.T) {
 
 		f.list = map[string]any{"projects": []any{map[string]any{"id": "p1", "defaultModelSelection": map[string]string{"instanceId": "own"}}, map[string]any{"id": "p2", "defaultModelSelection": nil}}, "nextCursor": nil}
 		f.tool = map[string]any{"threadId": "mcp:launch:ab", "projectId": "p1", "runId": run}
-		if got, err := p.launch(ctx, "studio", "p1", "Hello\n there", peerKey); err != nil || got != (peerRun{"mcp:launch:ab", run, "mcp:launch:ab"}) {
+		if got, err := p.launch(ctx, "studio", "p1", "Hello\n there", peerKey, nil); err != nil || got != (peerRun{"mcp:launch:ab", run, "mcp:launch:ab"}) {
 			t.Fatal(got, err)
 		}
 		check("t3_thread_launch", map[string]any{"projectId": "p1", "title": "Hello there", "message": "Hello\n there", "runtimeMode": "approval-required", "clientRequestId": peerKey})
-		if _, err := p.launch(ctx, "studio", "p2", "Hello", peerKey); err != disconnected {
+		if _, err := p.launch(ctx, "studio", "p2", "Hello", peerKey, nil); err != disconnected {
 			t.Error("another project's thread")
 		}
 		check("t3_thread_launch", map[string]any{"projectId": "p2", "title": "Hello", "message": "Hello", "runtimeMode": "approval-required", "clientRequestId": peerKey, "modelSelection": map[string]string{"instanceId": "codex", "model": "gpt-6.3-astra"}})
-		if _, err := p.launch(ctx, "studio", "p3", "Hello", peerKey); err != refused {
+		if _, err := p.launch(ctx, "studio", "p3", "Hello", peerKey, nil); err != refused {
 			t.Error("unlisted project")
 		}
 
@@ -305,7 +305,7 @@ func TestPeerMCPRefusesBadInput(t *testing.T) {
 	f, p := openFakePeer(t)
 	ctx := context.Background()
 	launch := func(env, project, text, id string) error {
-		_, err := p.launch(ctx, env, project, text, id)
+		_, err := p.launch(ctx, env, project, text, id, nil)
 		return err
 	}
 	send := func(env, thread, text, id string) error {
@@ -445,9 +445,9 @@ func TestPeerMCPRealServer(t *testing.T) {
 	if len(projects) != 1 || projects[0].Title == "" {
 		t.Fatal("projects", len(projects))
 	}
-	first, err := p.launch(ctx, env.EnvironmentID, projects[0].ID, "SlowStudio906", peerKey)
+	first, err := p.launch(ctx, env.EnvironmentID, projects[0].ID, "SlowStudio906", peerKey, nil)
 	must(err)
-	again, err := p.launch(ctx, env.EnvironmentID, projects[0].ID, "SlowStudio906", peerKey)
+	again, err := p.launch(ctx, env.EnvironmentID, projects[0].ID, "SlowStudio906", peerKey, nil)
 	must(err)
 	if again != first {
 		t.Fatal("launch retry differs", first, again)

@@ -115,6 +115,19 @@ final class AgentsStatus {
         }
     }
 
+    static JSONObject models(Context app, boolean linked) {
+        try (PeerRelay.Lease relay = linked ? PeerSettings.lease(app) : null;
+                LocalSocket socket = connect()) {
+            socket.setSoTimeout(CHECK_MS);
+            JSONObject request =
+                    new JSONObject().put("operation", linked ? "linkedModels" : "models");
+            socket.getOutputStream().write((request + "\n").getBytes(StandardCharsets.UTF_8));
+            return T3Runtime.read(socket.getInputStream());
+        } catch (Exception unavailable) {
+            return null;
+        }
+    }
+
     static boolean systemApp(Context context) {
         return (context.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0;
     }

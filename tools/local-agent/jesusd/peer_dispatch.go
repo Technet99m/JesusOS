@@ -97,6 +97,9 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 	}
 	t.bridge, t.route, t.project, t.label = bridge, route, s.ProjectID, s.Label
 	fresh := r.ThreadID == ""
+	if r.ModelSelection != nil && !slices.Contains(bridge.models(ctx, t.env), *r.ModelSelection) {
+		return modelUnavailable
+	}
 	file := r.Context != nil && (len(r.Context.Picture) > 0 || r.Context.File != nil)
 	client := fresh && file || thread != nil && thread.Client
 	// Read through the link even when file access has expired. A missing
@@ -134,7 +137,7 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 	} else {
 		submit := func() (peerRun, error) {
 			if fresh {
-				return bridge.launch(ctx, t.env, s.ProjectID, r.prompt(), r.CommandID)
+				return bridge.launch(ctx, t.env, s.ProjectID, r.prompt(), r.CommandID, r.ModelSelection)
 			}
 			return bridge.send(ctx, t.env, r.ThreadID, r.prompt(), r.CommandID)
 		}
@@ -256,10 +259,7 @@ func (t *replyTarget) dispatchFiles(ctx context.Context, r *cardRequest, direct 
 		if err := t.remember(r, r.MessageID, r.RouteID, true, true); err != nil {
 			return err
 		}
-		model := sh.Projects[i].DefaultModelSelection
-		if len(model) == 0 || string(model) == "null" {
-			model = json.RawMessage(`{"instanceId":"codex","model":"gpt-6.3-astra"}`)
-		}
+		model := r.creationModel(sh.Projects[i].DefaultModelSelection)
 		if err := direct.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "remote-create"), "threadId": r.ThreadID, "projectId": t.project, "title": "From phone", "modelSelection": model, "runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"}); err != nil {
 			// The deterministic ID is still available to a replay, but a
 			// lost acknowledgement is not proof that the thread exists.

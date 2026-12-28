@@ -274,6 +274,10 @@ final class LiveReply
         peer = PeerSettings.selected(app);
         if (unasked()) startOver();
         else if (unlinked()) forget();
+        if (state != null
+                && state.settled()
+                && draft == null
+                && !selection().equals(state.selection)) startOver();
         steps.ask();
         opening = true;
         closing = false;
@@ -417,6 +421,7 @@ final class LiveReply
         state.local = saved.getBoolean("local", true);
         state.machine = saved.getString("machine", "");
         state.route = saved.getString("route", "");
+        state.selection = saved.getString("selection", "");
         state.attached(saved.getString("turn", ""));
         state.queued = saved.getBoolean("queued", false);
         if (saved.getBoolean("stopRequested", false)) state.restoreStop();
@@ -448,10 +453,31 @@ final class LiveReply
 
     // Asking
 
+    private String selection() {
+        String route = !away() ? "" : state != null ? state.route : peer.optString("routeId");
+        return ModelPreferences.preferences(app)
+                .selection(
+                        subject != null,
+                        subject != null && subject.photo,
+                        route,
+                        state == null ? "" : state.selection);
+    }
+
     private void send() {
         String text = written.trim();
         if (text.isEmpty() || held()) return;
         listen(false);
+        // A previous run may have finished while the new prompt was open.
+        // Require another tap after a change, before sending to the new conversation.
+        String model = selection();
+        if (state != null && state.settled() && !model.equals(state.selection)) {
+            peer = PeerSettings.selected(app);
+            startOver();
+            steps.ask();
+            note = R.string.models_new_thread;
+            render();
+            return;
+        }
         LiveReplySource from =
                 source.next(
                         subject == null
@@ -482,6 +508,7 @@ final class LiveReply
             state =
                     new LiveReplyState(
                             remote ? peer.optString("environmentId") : LiveReplyState.LOCAL, "");
+            state.selection = model;
             if (remote) {
                 state.machine = peer.optString("label");
                 state.route = route;
@@ -556,7 +583,12 @@ final class LiveReply
             subject = about;
             return;
         }
-        if (about == null || jpeg.isEmpty()) return;
+        if (about == null) return;
+        if (jpeg.isEmpty()) {
+            // A new chat after a refusal must still use this shortcut's preference.
+            subject = new Subject(about.from, null, about.photo);
+            return;
+        }
         byte[] data = Base64.decode(jpeg, Base64.NO_WRAP);
         subject =
                 new Subject(
@@ -585,6 +617,14 @@ final class LiveReply
                             .put("commandId", command.commandId)
                             .put("messageId", command.messageId)
                             .put("text", prompt);
+            if (state.threadId.isEmpty() && !state.selection.isEmpty()) {
+                int split = state.selection.indexOf('|');
+                out.put(
+                        "modelSelection",
+                        new JSONObject()
+                                .put("instanceId", state.selection.substring(0, split))
+                                .put("model", state.selection.substring(split + 1)));
+            }
             // Only a fresh local shortcut uses the short-lived inbox. An explicit
             // remote project, an existing conversation and the main client stay ordinary.
             if (about != null
@@ -1086,6 +1126,7 @@ final class LiveReply
                     .putBoolean("local", state.local)
                     .putString("machine", state.machine)
                     .putString("route", state.route)
+                    .putString("selection", state.selection)
                     .putBoolean("stopRequested", state.stopRequested())
                     .putBoolean("over", state.settled() && state.seen)
                     .putString("thread", state.threadId)
@@ -1980,6 +2021,8 @@ final class LiveReply
                 if (state.stopUnclear()) return R.string.live_stop_unclear;
                 if ("signed_out".equals(state.reason)) return R.string.live_signed_out;
                 if ("limit".equals(state.reason)) return R.string.live_limit;
+                if (state.editable() && "model_unavailable".equals(state.reason))
+                    return R.string.models_refused;
                 if (state.editable()) return R.string.live_refused;
                 if (!state.answer().isEmpty()) return R.string.live_broken;
                 if (state.reason.isEmpty()) return R.string.live_failed_long;

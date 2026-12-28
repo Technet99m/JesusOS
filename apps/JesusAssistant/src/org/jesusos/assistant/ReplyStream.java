@@ -66,6 +66,14 @@ final class ReplyStream {
                             .put("text", text(request, "text", true));
             copy(request, reply, "routeId");
             copy(request, reply, "quickTitle");
+            if (request.has("modelSelection")) {
+                JSONObject pick = request.getJSONObject("modelSelection");
+                reply.put(
+                        "modelSelection",
+                        new JSONObject()
+                                .put("instanceId", text(pick, "instanceId", false))
+                                .put("model", text(pick, "model", false)));
+            }
             JSONObject from = request.optJSONObject("context");
             if (from != null) {
                 JSONObject context = new JSONObject();

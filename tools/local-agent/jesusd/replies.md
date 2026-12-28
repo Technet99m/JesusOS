@@ -7,6 +7,12 @@ The app and service verify each other's identity. Keep the runtime on the
 private userdebug product. All processes with the runtime UID share access to
 the runtime's files, including its link and client credentials.
 
+## Shortcut models
+
+The authenticated socket accepts `models` for this phone and `linkedModels` for the selected project. The former reads the server configuration with read access. The latter uses the existing link and its advertised capabilities. Replies contain only the route ID and at most 256 provider instance and model ID pairs. The linked catalog can be shorter than the desktop list. The server and provider still decide whether a particular account can run a model with an image.
+
+A new card may include `modelSelection` with `instanceId` and `model`. The service checks the live list again before creating the thread or uploading anything. An unavailable selection fails without dispatch. Omitting the selection retains the project default and existing fallback. Attach and follow-up requests cannot change the thread model. The isolated card fixture checks a second model on local, linked text and linked image threads.
+
 ## Delivery
 
 - Each submission has a command UUID and a message UUID. Creation has a

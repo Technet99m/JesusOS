@@ -42,10 +42,13 @@ public final class AgentSettingsActivity extends Activity {
         super.onCreate(state);
         setContentView(R.layout.agents);
         root = findViewById(R.id.agents_root);
-        fitSystemBars();
+        fitSystemBars(this, root);
 
         row(R.id.agents_account, R.drawable.agents_ic_account, R.string.agents_account);
         on(R.id.agents_account, () -> open(ProviderLoginActivity.class));
+        row(R.id.agents_models, R.drawable.agents_ic_prompt, R.string.models_title);
+        note(R.id.agents_models, getString(R.string.models_note));
+        on(R.id.agents_models, () -> open(ModelSettingsActivity.class));
         row(R.id.agents_machines, R.drawable.agents_ic_connection, R.string.agents_machines);
         note(R.id.agents_machines, getString(R.string.agents_machines_note));
         on(R.id.agents_machines, this::machines);
@@ -265,8 +268,8 @@ public final class AgentSettingsActivity extends Activity {
         if (!value.contentEquals(view.getText())) view.setText(value);
     }
 
-    private void fitSystemBars() {
-        getWindow().setDecorFitsSystemWindows(false);
+    static void fitSystemBars(Activity activity, View root) {
+        activity.getWindow().setDecorFitsSystemWindows(false);
         root.setOnApplyWindowInsetsListener(
                 (view, insets) -> {
                     Insets bars =
@@ -276,11 +279,13 @@ public final class AgentSettingsActivity extends Activity {
                     view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                     return WindowInsets.CONSUMED;
                 });
-        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        int night =
+                activity.getResources().getConfiguration().uiMode
+                        & Configuration.UI_MODE_NIGHT_MASK;
         int light =
                 WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                         | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        getWindow()
+        activity.getWindow()
                 .getInsetsController()
                 .setSystemBarsAppearance(
                         night == Configuration.UI_MODE_NIGHT_YES ? 0 : light, light);

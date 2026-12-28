@@ -302,6 +302,8 @@ func (d *daemon) operations(w *web) func(context.Context, string, []byte) []byte
 			return []byte(`{"signedIn":false}` + "\n")
 		}
 		switch operation {
+		case "models", "linkedModels":
+			return d.models(ctx, operation == "linkedModels")
 		case "quickSupport":
 			return []byte("{\"available\":true}\n")
 		case "quickHistory", "quickPromote":

@@ -28,6 +28,14 @@ The launcher accepts conversation IDs only from one-use, in-process tickets. It 
 
 The same signature permission protects the client’s callbacks to `MobileActivity`. The client shares Android’s caller identity for the callback. History uses the same Quick Chat list and promotion operation as the web client and opens without a WebView. Sign-in opens the device-code screen. The web callback opens the last web conversation or the specified environment and thread.
 
+## Choose a model
+
+Open **Settings → Agents → Models**. Choose a model for **Assistant overlay** or **Camera** on this phone or on the selected linked project. The list comes from that destination. **Project default** keeps the existing T3 behavior. An unavailable choice stays visible until you change it, and you can return to the default even when the list is offline. A new pairing gets its own preferences. **Notification summaries** only saves a future choice and never reads notifications.
+
+The live card uses the choice when starting a thread. Invoking the other shortcut with a different choice starts a separate conversation even during the ten-minute retention interval. **Reply** in a conversation keeps its model, including after a restart or preference change. **Send again** repeats the original request. The full client, image lab and lock-screen requests keep their own behavior.
+
+Update the phone service and assistant together. Older services do not advertise models. To verify, choose different models for the two shortcuts, reopen Settings, and check both choices. Invoke each shortcut in turn, then reverse the order. Check the thread and model in T3 after each Send and after a Reply. No model change should affect another thread.
+
 ## Ask over any app
 
 Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen access is on, the prompt shows the picture that goes along, and **✕** beside it leaves the picture out. Send, and the reply is written into a small card while the app stays usable behind it.
@@ -153,7 +161,7 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,ThreadHandoff,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplySource,LiveReplyState,LiveReplySteps,QuickChat,HandsetProduct}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,ThreadHandoff,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplySource,LiveReplyState,LiveReplySteps,ScenarioModels,QuickChat,HandsetProduct}.java tests/*.java
 java -cp "$classes" org.jesusos.assistant.QuickChatTest
 java -cp "$classes" org.jesusos.assistant.HandsetProductTest
 java -cp "$classes" org.jesusos.assistant.ChatRouteTest
@@ -163,6 +171,7 @@ java -cp "$classes" org.jesusos.assistant.LiveReplyTextTest
 java -cp "$classes" org.jesusos.assistant.LiveReplySourceTest
 java -cp "$classes" org.jesusos.assistant.LiveReplyStateTest
 java -cp "$classes" org.jesusos.assistant.LiveReplyStepsTest
+java -cp "$classes" org.jesusos.assistant.ScenarioModelsTest
 java -cp "$classes" org.jesusos.assistant.EntryPointTest
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
 java -cp "$classes" org.jesusos.assistant.SendToAgentInputTest
