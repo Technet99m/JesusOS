@@ -583,10 +583,9 @@ final class LiveReply
     /** A refused question goes back into the field, together with its picture. */
     private void correct() {
         ended();
-        // A late refusal belongs to the old turn, not the text-only prompt.
-        if (!state.hasRequest()) return;
-        // The user may have started on the next one already.
-        written = written.trim().isEmpty() ? state.question() : state.question() + "\n\n" + written;
+        String restored = state.restoreQuestion(subject != null, written);
+        if (restored == null) return;
+        written = restored;
         Subject<Bitmap> about = sentAbout;
         JSONObject context = request == null ? null : request.optJSONObject("context");
         String jpeg = context == null ? "" : context.optString("picture");

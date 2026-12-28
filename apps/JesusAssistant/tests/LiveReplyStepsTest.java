@@ -165,6 +165,19 @@ public final class LiveReplyStepsTest {
         }
     }
 
+    private static void lateRefusal() {
+        LiveReplyState state = new LiveReplyState("phone", "");
+        state.sent(new Command("old", "message", "Overlay question"));
+        // Camera opened while the overlay request was waiting for the model catalog.
+        state.refuse();
+        check(state.restoreQuestion(true, "Describe this") == null);
+        check(state.restoreQuestion(true, "") == null);
+        check(state.restoreQuestion(false, "").equals("Overlay question"));
+        check(state.restoreQuestion(false, "Detail").equals("Overlay question\n\nDetail"));
+        state.discardRequest();
+        check(state.restoreQuestion(false, "") == null);
+    }
+
     private static void retiredInput() {
         LiveReplyState state = new LiveReplyState("phone", "thread");
         state.sent(new Command("old", "old-message", "Rewrite this"));
@@ -194,6 +207,7 @@ public final class LiveReplyStepsTest {
 
     public static void main(String[] args) {
         textOnlyAfterBack();
+        lateRefusal();
         retiredInput();
         coveredPrompt();
         backKeepsTheAnswer();

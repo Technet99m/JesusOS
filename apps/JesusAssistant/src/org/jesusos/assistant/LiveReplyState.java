@@ -149,6 +149,12 @@ final class LiveReplyState {
         return command != null;
     }
 
+    /** Never restore text or attachments over a newer invocation or into a retired prompt. */
+    String restoreQuestion(boolean newSubject, String written) {
+        if (newSubject || !hasRequest()) return null;
+        return written.trim().isEmpty() ? question() : question() + "\n\n" + written;
+    }
+
     /** The same command goes out once more, so the question isn't listed twice. */
     Command retry() {
         if (offer() != Offer.SEND_AGAIN) return null;
