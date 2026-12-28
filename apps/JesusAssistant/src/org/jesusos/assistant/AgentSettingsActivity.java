@@ -60,6 +60,9 @@ public final class AgentSettingsActivity extends Activity {
         row(R.id.agents_drafts, R.drawable.agents_ic_drafts, R.string.agents_drafts);
         note(R.id.agents_drafts, getString(R.string.agents_drafts_note));
         on(R.id.agents_drafts, () -> open(AssistActivity.class));
+        row(R.id.agents_web, R.drawable.agents_ic_connection, R.string.agents_web);
+        note(R.id.agents_web, getString(R.string.agents_web_note));
+        on(R.id.agents_web, () -> T3Activity.web(this, null));
         row(R.id.agents_diagnostics, R.drawable.agents_ic_diagnostics, R.string.agent_report);
         on(R.id.agents_diagnostics, this::diagnostics);
         on(R.id.agents_back, this::finish);

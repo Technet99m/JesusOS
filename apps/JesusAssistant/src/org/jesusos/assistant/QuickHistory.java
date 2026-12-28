@@ -2,6 +2,7 @@ package org.jesusos.assistant;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Insets;
 import android.text.Editable;
@@ -16,8 +17,11 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Searches a snapshot locally. Both actions hand the same conversation back to Agents. */
 final class QuickHistory extends BaseAdapter {
@@ -25,6 +29,50 @@ final class QuickHistory extends BaseAdapter {
     private final Dialog dialog;
     private final Consumer<QuickChat> open, promote;
     private List<QuickChat> visible = List.of();
+
+    private static String environment(JSONObject response) throws Exception {
+        Object id = response.get("environmentId");
+        if (!(id instanceof String) || !ChatRoute.environment((String) id))
+            throw new SecurityException();
+        return (String) id;
+    }
+
+    static String environment(Context app) throws Exception {
+        return environment(T3Runtime.call(app, "quickHistory", null, null));
+    }
+
+    /** Both clients use the same snapshot and in-place promotion. Null means unavailable. */
+    static List<QuickChat> request(Context app, QuickChat promote) {
+        try {
+            if (promote != null) {
+                return T3Runtime.call(app, "quickPromote", promote.threadId, null)
+                                .getBoolean("promoted")
+                        ? List.of()
+                        : null;
+            }
+            JSONObject response = T3Runtime.call(app, "quickHistory", null, null);
+            String env = environment(response), project = response.getString("projectName");
+            JSONArray rows = response.getJSONArray("chats");
+            List<QuickChat> chats = new ArrayList<>();
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject row = rows.getJSONObject(i);
+                String id = row.getString("threadId");
+                if (ChatRoute.handoff(env, id).isEmpty()) continue;
+                chats.add(
+                        new QuickChat(
+                                env,
+                                id,
+                                row.getString("title"),
+                                "",
+                                row.getLong("updatedAt"),
+                                project,
+                                row.getBoolean("finished")));
+            }
+            return chats;
+        } catch (Exception unavailable) {
+            return null;
+        }
+    }
 
     static Dialog show(
             Activity activity,

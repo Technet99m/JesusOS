@@ -2,6 +2,8 @@
 
 Open **Agents** and ask. It is the real T3 conversation, full screen, and the agent decides by itself when a request needs the phone. There are no modes to pick and no separate form for phone tasks.
 
+The launcher opens the signed native client when available. To use the built-in web client, touch and hold **Agents**, then choose **Settings → Advanced → Web client**. This also works if the native app fails to start. The web client handles **Linked machines** and **Insert quote**. The floating card keeps its own rich answer view.
+
 A cover replaces the conversation only while it starts, if it can’t start (**Try again**), or when nobody is signed in (**Sign in**, **Not now**). If the service restarts, the app reconnects and returns to the same conversation. It accepts a new certificate only from the signed service on the phone.
 
 Settings are in Android’s **Settings → Agents**, under **Settings** when you touch and hold the Agents icon, and behind **Additional settings in the app** in App info:
@@ -19,6 +21,12 @@ Start a question from the phone shortcut or camera on **This phone**. A new conv
 **Promote to thread** removes the Quick Chat tag in place. It keeps the project, messages and running work. **Hide finished chats after 30 days** is off by default and affects only the History list. Search includes those chats even with the filter on. Nothing is archived or deleted.
 
 Chats started in Agents, file shares, and work explicitly sent to a linked project remain ordinary threads. A follow-up keeps its original thread. Existing history is never classified by device or message content. The phone honors an explicitly disabled T3 tag filter. On older images without Quick Chat support, new questions appear as ordinary threads.
+
+## Native client handoff
+
+The launcher accepts conversation IDs only from one-use, in-process tickets. It sends the signed client just the environment and thread IDs. The Android provider at `org.jesusos.assistant.mobile` answers `session` over Binder. It checks the caller’s package, UID, signature and unlocked foreground owner before requesting a session and checks again before returning it. The native app must be a system app on a handset. Only the development emulator accepts a separately installed copy with the same signature. The gateway cookie and certificate pin stay out of intents and saved state.
+
+The same signature permission protects the client’s callbacks to `MobileActivity`. The client shares Android’s caller identity for the callback. History uses the same Quick Chat list and promotion operation as the web client and opens without a WebView. Sign-in opens the device-code screen. The web callback opens the last web conversation or the specified environment and thread.
 
 ## Ask over any app
 

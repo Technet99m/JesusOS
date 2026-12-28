@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -61,6 +62,10 @@ beforeEach(() => {
   mkdirSync(evidence, { mode: 0o700 });
   mkdirSync(dirname(script), { recursive: true });
   copyFileSync(join(import.meta.dir, "stage-product.sh"), script);
+  copyFileSync(
+    join(import.meta.dir, "native-client.py"),
+    join(dirname(script), "native-client.py"),
+  );
   file(
     join(cwd, ".repo/manifest.xml"),
     '<manifest><include name="default.xml"/></manifest>',
@@ -82,6 +87,86 @@ beforeEach(() => {
 });
 
 afterEach(() => rmSync(root, { recursive: true }));
+
+function mobileFixture(abi = "x86_64", variant = "release") {
+  const apk = join(root, "mobile.apk");
+  const aapt = join(root, "aapt2");
+  file(
+    aapt,
+    `#!/bin/sh
+set -eu
+test "$1 $2 $4 $5" = "dump xmltree --file AndroidManifest.xml"
+unzip -p "$3" AndroidManifest.xml
+`,
+  );
+  chmodSync(aapt, 0o700);
+  const result = Bun.spawnSync([
+    "python3",
+    "-IBc",
+    `import sys, zipfile
+path, abi, variant = sys.argv[1:]
+with zipfile.ZipFile(path, "w") as apk:
+    manifest = 'E: manifest\\n  A: package="org.jesusos.mobile"\\n  E: application\\n'
+    if variant == "wrong-package":
+        manifest = manifest.replace("org.jesusos.mobile", "org.jesusos.mobile.fixture")
+    if variant in ("testOnly", "debuggable"):
+        manifest += f"    A: android:{variant}(0x1)=true\\n"
+    apk.writestr("AndroidManifest.xml", manifest)
+    apk.writestr("classes.dex", "fixture")
+    if variant != "no-bundle":
+        apk.writestr("assets/index.android.bundle", "fixture")
+    apk.writestr("lib/armeabi-v7a/libunused.so", "other ABI")
+    machine = 183 if abi == "arm64-v8a" or variant == "bad-elf" else 62
+    header = b"\\x7fELF\\x02\\x01" + bytes(12) + machine.to_bytes(2, "little")
+    apk.writestr(f"lib/{abi}/libappmodules.so", header)
+`,
+    apk,
+    abi,
+    variant,
+  ]);
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+  const digest = createHash("sha256").update(readFileSync(apk)).digest("hex");
+  return [
+    "JESUSOS_MOBILE_APK=" + apk,
+    "JESUSOS_MOBILE_SHA256=" + digest,
+    "JESUSOS_AAPT2=" + aapt,
+  ];
+}
+
+test("mobile staging requires a pinned release and leaves a previous product intact on failure", () => {
+  success("apply");
+  const original = statSync(staged).ino;
+  const mobile = mobileFixture();
+  const check = (args: string[], message: string) => {
+    const result = run("apply", evidence, ["env", ...args]);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr.toString()).toContain(message);
+    expect(statSync(staged).ino).toBe(original);
+  };
+  check(mobile, "requires JESUSOS_LOCAL");
+  const local = "JESUSOS_LOCAL=" + join(root, "runtime");
+  check([local, mobile[0]], "JESUSOS_MOBILE_SHA256");
+  check([local, mobile[1]], "absolute path");
+  check([local, ...mobile, "JESUSOS_MOBILE_APK=mobile.apk"], "absolute path");
+  check(
+    [local, ...mobile, "JESUSOS_MOBILE_SHA256=" + "0".repeat(64)],
+    "mismatch",
+  );
+  const alias = join(root, "alias.apk");
+  symlinkSync(join(root, "mobile.apk"), alias);
+  check([local, ...mobile, "JESUSOS_MOBILE_APK=" + alias], "symlinks");
+  for (const variant of ["wrong-package", "debuggable", "testOnly"])
+    check([local, ...mobileFixture("x86_64", variant)], "release application");
+  check(
+    [local, ...mobileFixture("x86_64", "no-bundle")],
+    "index.android.bundle",
+  );
+  check([local, ...mobileFixture("x86_64", "bad-elf")], "native library");
+  check([local, ...mobileFixture("arm64-v8a")], "lib/x86_64/libappmodules.so");
+  const linked = mobileFixture();
+  linkSync(join(root, "mobile.apk"), join(root, "duplicate"));
+  check([local, ...linked], "unlinked");
+});
 
 test("only accepts an explicit product partition app", () => {
   for (const entry of [
@@ -134,11 +219,17 @@ test("stages only the module sources, records hashes and gates the product and v
     "app.apk",
     "src/local.key",
     "res/values/other.java",
+    "res/raw/unrelated.js",
   ])
     file(join(app, path));
+  const script = "res/raw/live_page.js";
+  file(join(app, script), "void 0;");
   const runDir = success("apply");
+  expect(readFileSync(join(staged, "JesusAssistant", script), "utf8")).toBe(
+    "void 0;",
+  );
   const inventory = join(runDir, "files.sha256");
-  expect(readFileSync(inventory, "utf8").trim().split("\n")).toHaveLength(5);
+  expect(readFileSync(inventory, "utf8").trim().split("\n")).toHaveLength(6);
   expect(
     Bun.spawnSync(["sha256sum", "-c", inventory], { cwd: staged }).exitCode,
   ).toBe(0);
@@ -297,14 +388,10 @@ test("ARM64 requires an explicit matching OnePlus manifest and only selects its 
   expect(existsSync(staged)).toBe(false);
 });
 
-test("handset apps and SELinux use a dedicated signer and reject public keys", () => {
+const template = "handset-certificate.bp.example";
+
+function localFixture(goarch: "amd64" | "arm64") {
   const manifest = join(root, "manifest");
-  const keys = join(cwd, "vendor/lineage-priv/keys/jesusos");
-  const security = join(cwd, "build/make/target/product/security");
-  const name = "jesusos_client";
-  const pub = join(keys, name + ".x509.pem");
-  const priv = join(keys, name + ".pk8");
-  const template = "handset-certificate.bp.example";
   const tools = join(manifest, "tools");
   const copy = (source: string) => {
     const destination = join(manifest, source);
@@ -339,11 +426,6 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
       ),
     );
   }
-  file(join(cwd, "device/oneplus/instantnoodlep/lineage_instantnoodlep.mk"));
-  file(
-    join(cwd, ".repo/manifest.xml"),
-    '<manifest><include name="instantnoodlep.xml"/></manifest>',
-  );
   // Isolate product selection from the separate full runtime inventory check.
   for (const helper of ["jesusd", "t3bridge"])
     mkdirSync(join(tools, "local-agent", helper), { recursive: true });
@@ -351,15 +433,81 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
     join(tools, "local-agent/product.py"),
     "import pathlib, sys\npathlib.Path(sys.argv[2]).mkdir()\n",
   );
-  file(join(root, "go"), '#!/bin/sh\ntest "$GOARCH" = arm64\n');
+  file(join(root, "go"), `#!/bin/sh\ntest "$GOARCH" = ${goarch}\n`);
   chmodSync(join(root, "go"), 0o700);
+  return [
+    "env",
+    "PATH=" + root + ":/usr/bin:/bin",
+    "JESUSOS_LOCAL=" + join(root, "runtime"),
+  ];
+}
+
+test("emulator userdebug includes the pinned mobile APK with the assistant signer", () => {
+  const local = localFixture("amd64");
+  file(
+    join(
+      root,
+      "manifest/ui/ask/overlay/packages/apps/Aperture/app/src/main/res/values/jesusos_camera.xml",
+    ),
+  );
+  const env = [...local, ...mobileFixture()];
+  const result = run("apply", evidence, env);
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+  const bp = readFileSync(join(staged, "JesusMobile/Android.bp"), "utf8");
+  expect(bp).toContain("android_app_import {");
+  expect(bp).toContain('certificate: "testkey"');
+  expect(bp).toContain("product_specific: true");
+  expect(bp).not.toContain("presigned");
+  const apk = join(staged, "JesusMobile/JesusMobile.apk");
+  expect(readFileSync(apk)).toEqual(readFileSync(join(root, "mobile.apk")));
+  for (const [target, variant, expected] of [
+    ["lineage_sdk_phone_x86_64", "userdebug", "JesusMobile"],
+    ["lineage_sdk_phone_x86_64", "user", ""],
+    ["lineage_instantnoodlep", "userdebug", ""],
+  ]) {
+    const packages = Bun.spawnSync(
+      [
+        "make",
+        "-s",
+        "-f",
+        "-",
+        "TARGET_PRODUCT=" + target,
+        "TARGET_BUILD_VARIANT=" + variant,
+      ],
+      {
+        cwd: staged,
+        stdin: Buffer.from(
+          'include product.mk\nall:\n\t@echo "$(filter JesusMobile,$(PRODUCT_PACKAGES))"\n',
+        ),
+      },
+    );
+    expect(packages.exitCode).toBe(0);
+    expect(packages.stdout.toString().trim()).toBe(expected);
+  }
+  expect(run("verify", evidence, env).exitCode).toBe(0);
+  expect(run("verify", evidence, local).exitCode).not.toBe(0);
+  file(join(root, "mobile.apk"), "changed");
+  expect(run("verify", evidence, env).exitCode).not.toBe(0);
+  file(apk, "local change");
+  expect(run("apply", evidence, local).exitCode).not.toBe(0);
+  expect(readFileSync(apk, "utf8")).toBe("local change");
+});
+
+test("handset apps and SELinux use a dedicated signer and reject public keys", () => {
+  const local = localFixture("arm64");
+  const mobile = mobileFixture("arm64-v8a");
+  const keys = join(cwd, "vendor/lineage-priv/keys/jesusos");
+  const security = join(cwd, "build/make/target/product/security");
+  const name = "jesusos_client";
+  const pub = join(keys, name + ".x509.pem");
+  const priv = join(keys, name + ".pk8");
+  file(join(cwd, "device/oneplus/instantnoodlep/lineage_instantnoodlep.mk"));
+  file(
+    join(cwd, ".repo/manifest.xml"),
+    '<manifest><include name="instantnoodlep.xml"/></manifest>',
+  );
   const arm = (action = "apply") =>
-    run(action, evidence, [
-      "env",
-      "PATH=" + root + ":/usr/bin:/bin",
-      "JESUSOS_ARCH=arm64",
-      "JESUSOS_LOCAL=" + join(root, "runtime"),
-    ]);
+    run(action, evidence, [...local, ...mobile, "JESUSOS_ARCH=arm64"]);
   expect(arm().stderr.toString()).toContain(
     "private handset signing directory",
   );
@@ -431,13 +579,14 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
   expect(mk).toContain("lineage_instantnoodlep-userdebug");
   expect(mk).toContain("PRODUCT_PACKAGES += JesusRuntime");
   expect(mk).toContain("PRODUCT_PACKAGES += JesusPhoneAgent");
+  expect(mk).toContain("PRODUCT_PACKAGES += JesusMobile");
   expect(mk).toContain(
     "PRODUCT_PRIVATE_SEPOLICY_DIRS += vendor/extra/runtime-policy",
   );
   expect(existsSync(join(staged, "overlay-home/packages/apps/Aperture"))).toBe(
     false,
   );
-  for (const app of ["JesusAssistant", "JesusPhoneAgent"]) {
+  for (const app of ["JesusAssistant", "JesusPhoneAgent", "JesusMobile"]) {
     expect(readFileSync(join(staged, app, "Android.bp"), "utf8")).toContain(
       'certificate: ":jesusos_client"',
     );

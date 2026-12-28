@@ -40,11 +40,13 @@ final class InteractiveConsent {
                             () -> {
                                 String refusal = unavailable(context);
                                 if (refusal != null) return refusal;
+                                int window = chatWindow(AgentService.instance());
+                                if (window < 0) return "stale";
                                 JSONObject apps = new JSONObject(AppCatalog.chat(context));
                                 refusal = unavailable(context);
-                                return refusal != null
-                                        ? refusal
-                                        : new JSONObject().put("apps", apps).toString();
+                                if (refusal != null) return refusal;
+                                if (chatWindow(AgentService.instance()) != window) return "stale";
+                                return new JSONObject().put("apps", apps).toString();
                             });
             return result != null && result.startsWith("{")
                     ? result.getBytes(StandardCharsets.UTF_8)
@@ -81,20 +83,20 @@ final class InteractiveConsent {
     private static String unavailable(Context context) {
         if (!Access.builtIn(context) || !Access.enabled(context)) return "disabled";
         if (AgentService.running()) return "busy";
-        AgentService service = AgentService.instance();
-        if (service == null) return "unavailable";
-        return assistantInFront(service) ? null : "stale";
+        return AgentService.instance() == null ? "unavailable" : null;
     }
 
     private static String start(Context context, String id, String task, AtomicBoolean settled) {
         String refusal = unavailable(context);
         if (refusal != null) return refusal;
+        int window = chatWindow(AgentService.instance());
+        if (window < 0) return "stale";
         SharedPreferences claimed = context.getSharedPreferences("tasks", Context.MODE_PRIVATE);
         if (claimed.contains(id)) return "duplicate";
         if (!claimed.edit().putBoolean(id, true).commit() || !settled.compareAndSet(false, true))
             return "unavailable";
         lastId = id;
-        return AgentService.startInteractive(id, task) ? "queued" : "unavailable";
+        return AgentService.startInteractive(id, task, window) ? "queued" : "unavailable";
     }
 
     private static String cancel(String id) throws JSONException, InterruptedException {
@@ -105,27 +107,39 @@ final class InteractiveConsent {
                 .getString("state");
     }
 
-    /** The focused window must be the assistant's T3 screen with its web page showing. */
-    private static boolean assistantInFront(AgentService service) {
-        for (AccessibilityWindowInfo window : service.getWindows()) {
-            if (!window.isFocused()) continue;
-            if (!window.isActive() || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION)
-                return false;
-            AccessibilityNodeInfo root = window.getRoot();
-            if (root == null || !Access.ASSISTANT.contentEquals(name(root.getPackageName())))
-                return false;
-            List<AccessibilityNodeInfo> pages =
-                    root.findAccessibilityNodeInfosByViewId(Access.ASSISTANT + ":id/t3_content");
-            if (pages.size() != 1) return false;
-            AccessibilityNodeInfo content = pages.get(0);
-            for (int i = 0; i < content.getChildCount(); i++) {
-                AccessibilityNodeInfo child = content.getChild(i);
-                if (child != null
-                        && child.isVisibleToUser()
-                        && "android.webkit.WebView".contentEquals(name(child.getClassName())))
-                    return true;
+    /** Only a focused, visible chat qualifies, including during the wait for the first launch. */
+    static int chatWindow(AgentService service) {
+        try {
+            for (AccessibilityWindowInfo window : service.getWindows()) {
+                if (!window.isFocused()) continue;
+                if (!window.isActive()
+                        || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) return -1;
+                AccessibilityNodeInfo root = window.getRoot();
+                if (root == null) return -1;
+                if (MobileChat.PACKAGE.contentEquals(name(root.getPackageName())))
+                    return Access.mobile(service) && MobileChat.visible(root, window.getId())
+                            ? window.getId()
+                            : -1;
+                return webChat(root) ? window.getId() : -1;
             }
-            return false;
+        } catch (RuntimeException unavailable) {
+            // A window or its client can go away during inspection.
+        }
+        return -1;
+    }
+
+    private static boolean webChat(AccessibilityNodeInfo root) {
+        if (!Access.ASSISTANT.contentEquals(name(root.getPackageName()))) return false;
+        List<AccessibilityNodeInfo> pages =
+                root.findAccessibilityNodeInfosByViewId(Access.ASSISTANT + ":id/t3_content");
+        if (pages.size() != 1) return false;
+        AccessibilityNodeInfo content = pages.get(0);
+        for (int i = 0; i < content.getChildCount(); i++) {
+            AccessibilityNodeInfo child = content.getChild(i);
+            if (child != null
+                    && child.isVisibleToUser()
+                    && "android.webkit.WebView".contentEquals(name(child.getClassName())))
+                return true;
         }
         return false;
     }

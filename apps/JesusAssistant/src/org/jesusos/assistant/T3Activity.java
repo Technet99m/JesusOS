@@ -38,10 +38,10 @@ import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**
- * The Agents app shows the phone's bundled T3 client with a native History action for tagged Quick
- * Chats on this phone. A cover takes its place while it starts, if it can't start, and while nobody
- * is signed in. Launch intents carry no authority: only the signed socket peer chooses the origin,
- * session and TLS certificate.
+ * Launches the signed native app when available. The bundled web client handles rollback, paired
+ * connections and insertion of quotes. A cover takes its place while it starts, if it can't start,
+ * and while nobody is signed in. Launch intents carry no authority: only the signed socket peer
+ * chooses the origin, session and TLS certificate.
  */
 public final class T3Activity extends Activity {
     /** What the cover says. OPEN means there is no cover. */
@@ -97,6 +97,9 @@ public final class T3Activity extends Activity {
     private static String ticket;
     private static SharedDraft offered;
     private static String offeredPath;
+    private static boolean offeredMobile;
+    private boolean preferMobile;
+    private int launchGeneration;
     private String requestedPath;
     private SharedDraft pending;
     private boolean openConnections, useWithoutAccount;
@@ -105,24 +108,28 @@ public final class T3Activity extends Activity {
     private boolean missed;
 
     static void connections(Activity source) {
-        quote(source, null);
+        offer(source, null, ChatRoute.CONNECTIONS, false);
     }
 
     static void quote(Activity source, SharedDraft quote) {
-        offer(source, quote, null);
+        offer(source, quote, null, false);
+    }
+
+    static void web(Activity source, String path) {
+        if (ScreenCapture.unlocked(source)) offer(source, null, path, false);
     }
 
     static void openThread(Context source, String environmentId, String threadId) {
-        if (environmentId == null
-                || threadId == null
-                || "local".equals(environmentId)
-                || !ScreenCapture.unlocked(source)) return;
-        String path = ChatRoute.thread("", environmentId + "/" + threadId);
-        if (!path.isEmpty()) offer(source, null, path);
+        String path = ChatRoute.handoff(environmentId, threadId);
+        if (!path.isEmpty() && ScreenCapture.unlocked(source)) offer(source, null, path, true);
     }
 
-    private static void offer(Context source, SharedDraft quote, String path) {
-        String action = path == null ? UUID.randomUUID().toString() : ThreadHandoff.ticket();
+    private static void offer(Context source, SharedDraft quote, String path, boolean mobile) {
+        String action =
+                path == null || ChatRoute.CONNECTIONS.equals(path)
+                        ? UUID.randomUUID().toString()
+                        : ThreadHandoff.ticket();
+        offeredMobile = mobile;
         offeredPath = path;
         ticket = action;
         offered = quote;
@@ -160,16 +167,22 @@ public final class T3Activity extends Activity {
     private void handoff(Intent intent, boolean replayed) {
         if (ticket == null || !ticket.equals(intent.getAction())) {
             miss(ThreadHandoff.missed(intent.getAction(), replayed));
+            if (!replayed
+                    && !missed
+                    && pending == null
+                    && requestedPath == null
+                    && !openConnections) preferMobile = true;
             return;
         }
         miss(false);
         ticket = null;
         pending = offered;
         offered = null;
-        requestedPath = offeredPath;
+        openConnections = ChatRoute.CONNECTIONS.equals(offeredPath);
+        requestedPath = openConnections ? null : offeredPath;
         offeredPath = null;
-        openConnections = pending == null && requestedPath == null;
-        useWithoutAccount = true;
+        preferMobile = offeredMobile;
+        useWithoutAccount = pending != null || openConnections || requestedPath != null;
         // onResume refreshes the origin, certificate and cookie before following the route.
         render();
     }
@@ -234,6 +247,7 @@ public final class T3Activity extends Activity {
         super.onSaveInstanceState(state);
         if (requestedPath != null) state.putString("replyPath", requestedPath);
         state.putBoolean("threadMissed", missed);
+        state.putBoolean("preferMobile", preferMobile);
     }
 
     @Override
@@ -248,6 +262,7 @@ public final class T3Activity extends Activity {
         findViewById(R.id.quote_insert).setOnClickListener(v -> insert());
         findViewById(R.id.quote_discard).setOnClickListener(v -> clearQuote());
         if (state != null) {
+            preferMobile = state.getBoolean("preferMobile");
             String restore = ChatRoute.thread("", state.getString("replyPath"));
             if (!restore.isEmpty()) requestedPath = restore;
         }
@@ -284,44 +299,7 @@ public final class T3Activity extends Activity {
         int current = generation;
         worker.execute(
                 () -> {
-                    List<QuickChat> chats = new java.util.ArrayList<>();
-                    boolean success;
-                    try {
-                        if (promote == null) {
-                            JSONObject response =
-                                    T3Runtime.call(
-                                            getApplicationContext(), "quickHistory", null, null);
-                            String env = response.getString("environmentId"),
-                                    project = response.getString("projectName");
-                            org.json.JSONArray rows = response.getJSONArray("chats");
-                            for (int i = 0; i < rows.length(); i++) {
-                                JSONObject row = rows.getJSONObject(i);
-                                String id = row.getString("threadId");
-                                if (ChatRoute.thread("", env + "/" + id).isEmpty()) continue;
-                                chats.add(
-                                        new QuickChat(
-                                                env,
-                                                id,
-                                                row.getString("title"),
-                                                "",
-                                                row.getLong("updatedAt"),
-                                                project,
-                                                row.getBoolean("finished")));
-                            }
-                            success = true;
-                        } else {
-                            success =
-                                    T3Runtime.call(
-                                                    getApplicationContext(),
-                                                    "quickPromote",
-                                                    promote.threadId,
-                                                    null)
-                                            .getBoolean("promoted");
-                        }
-                    } catch (Exception unavailable) {
-                        success = false;
-                    }
-                    boolean ok = success;
+                    List<QuickChat> chats = QuickHistory.request(getApplicationContext(), promote);
                     runOnUiThread(
                             () -> {
                                 historyBusy = false;
@@ -331,7 +309,7 @@ public final class T3Activity extends Activity {
                                         || current != generation
                                         || cover != Cover.OPEN
                                         || !ScreenCapture.unlocked(this)) return;
-                                if (!ok)
+                                if (chats == null)
                                     Toast.makeText(this, R.string.quick_failed, Toast.LENGTH_LONG)
                                             .show();
                                 else if (promote == null) showHistory(chats);
@@ -352,7 +330,7 @@ public final class T3Activity extends Activity {
                 QuickHistory.show(
                         this,
                         chats,
-                        chat -> openThread(this, chat.environmentId, chat.threadId),
+                        chat -> web(this, ChatRoute.handoff(chat.environmentId, chat.threadId)),
                         this::promoteQuickChat);
         history.setOnDismissListener(
                 dialog -> {
@@ -377,7 +355,8 @@ public final class T3Activity extends Activity {
                 .setOnClickListener(
                         v -> {
                             preferences().edit().putBoolean(LATER, true).apply();
-                            render();
+                            if (preferMobile) launchMobile(false);
+                            else render();
                         });
         render();
     }
@@ -509,6 +488,45 @@ public final class T3Activity extends Activity {
         boolean reload = refresh || completed != logins;
         logins = completed;
         refresh = false;
+        // An ordinary launch may need the account cover, but does not need a WebView.
+        if (preferMobile && !missed && MobileClient.available(this)) {
+            int launch = ++launchGeneration;
+            worker.execute(
+                    () -> {
+                        Boolean account = AgentsStatus.signedIn();
+                        runOnUiThread(
+                                () -> {
+                                    if (!resumed || launch != launchGeneration) return;
+                                    if (account != null) signedIn = account;
+                                    if (Boolean.TRUE.equals(account))
+                                        preferences().edit().remove(LATER).apply();
+                                    if (Boolean.FALSE.equals(signedIn)
+                                            && requestedPath == null
+                                            && !preferences().getBoolean(LATER, false)) {
+                                        useWithoutAccount = false;
+                                        cover = Cover.SIGNED_OUT;
+                                        render();
+                                    } else launchMobile(reload);
+                                });
+                    });
+            return;
+        }
+        showWeb(reload);
+    }
+
+    private void launchMobile(boolean reload) {
+        if (MobileClient.open(this, requestedPath)) {
+            // Returning to a live web task must keep its draft and never redirect again.
+            preferMobile = false;
+            requestedPath = null;
+            if (browser == null) finish();
+            return;
+        }
+        showWeb(reload);
+    }
+
+    private void showWeb(boolean reload) {
+        preferMobile = false;
         // Avoid starting a new connection just to show the notice.
         if (!missed || browser != null) connect(reload);
         paint();
@@ -519,6 +537,7 @@ public final class T3Activity extends Activity {
     @Override
     protected void onPause() {
         resumed = false;
+        launchGeneration++;
         if (history != null) history.dismiss();
         clearQuote();
         root.removeCallbacks(watch);

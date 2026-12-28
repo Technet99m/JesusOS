@@ -194,18 +194,18 @@ public final class AgentService extends AccessibilityService {
         if (running() || !connected() || !owner.hasWindowFocus() || !Access.enabled(owner)) return;
         // The test variants bring their own model. The built-in controller asks the assistant.
         String id = Access.builtIn(owner) ? UUID.randomUUID().toString() : null;
-        service.begin(owner, task, id, false);
+        service.begin(owner, task, id, -1);
     }
 
     static void startTheme(String id) {
-        service.begin(null, ThemeScope.ENABLE, id, false);
+        service.begin(null, ThemeScope.ENABLE, id, -1);
     }
 
     /**
      * Starts a task under the active Phone Use setting with the assistant still in front. Call on
      * the main thread with a fresh UUID. Returns whether the task started.
      */
-    static boolean startInteractive(String id, String task) {
+    static boolean startInteractive(String id, String task, int window) {
         if (Looper.myLooper() != Looper.getMainLooper()
                 || running()
                 || !connected()
@@ -214,8 +214,9 @@ public final class AgentService extends AccessibilityService {
                 || task.isBlank()
                 || task.length() > 2000
                 || !Access.enabled(service)
-                || !service.assistantFocused()) return false;
-        service.begin(null, task, id, true);
+                || window < 0
+                || InteractiveConsent.chatWindow(service) != window) return false;
+        service.begin(null, task, id, window);
         return running() && id.equals(service.active.requestId);
     }
 
@@ -237,11 +238,11 @@ public final class AgentService extends AccessibilityService {
         }
     }
 
-    private void begin(MainActivity owner, String task, String id, boolean interactive) {
+    private void begin(MainActivity owner, String task, String id, int chatWindow) {
         draftSources.clear();
         cancelDraft();
         dismiss();
-        Run run = new Run(owner, task, id, interactive);
+        Run run = new Run(owner, task, id, chatWindow);
         active = run;
         Decisions.begin(id);
         notifyActive();
@@ -333,7 +334,7 @@ public final class AgentService extends AccessibilityService {
             if (returnFrom != null && !focused(returnFrom)) dismiss();
             return;
         }
-        if (run.interactive && run.target == null && !assistantFocused()) {
+        if (run.interactive && run.target == null && !run.assistantFocused()) {
             // Allow brief focus transitions during a window update.
             main.postDelayed(run::requireAssistant, 300);
             return;
@@ -345,10 +346,6 @@ public final class AgentService extends AccessibilityService {
                 return;
             }
         }
-    }
-
-    private boolean assistantFocused() {
-        return focused(Access.ASSISTANT);
     }
 
     private boolean focused(String app) {
@@ -438,6 +435,7 @@ public final class AgentService extends AccessibilityService {
         // Only a task the assistant started through TaskProvider is in its log.
         private final String requestId, manualId;
         private final boolean theme, desired, interactive;
+        private final int chatWindow;
         private final GeneralTask general;
         private boolean switchSent;
         private Configuration beforeToggle;
@@ -457,10 +455,11 @@ public final class AgentService extends AccessibilityService {
         private TextView progress;
         private Button stop;
 
-        Run(MainActivity owner, String task, String id, boolean interactive) {
+        Run(MainActivity owner, String task, String id, int chatWindow) {
             requestId = owner == null ? id : null;
             manualId = owner == null ? null : id;
-            this.interactive = interactive;
+            this.chatWindow = chatWindow;
+            interactive = chatWindow >= 0;
             general = interactive ? null : new GeneralTask(task);
             desired = ThemeScope.ENABLE.equals(task);
             boolean lab = (getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0;
@@ -482,6 +481,12 @@ public final class AgentService extends AccessibilityService {
                     && !Access.PRACTICE.equals(target)
                     && !Access.PARCEL.equals(target)
                     && !Access.CALCULATOR.equals(target);
+        }
+
+        private boolean assistantFocused() {
+            return interactive
+                    ? InteractiveConsent.chatWindow(AgentService.this) == chatWindow
+                    : focused(Access.ASSISTANT);
         }
 
         private void requireAssistant() {

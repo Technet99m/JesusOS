@@ -41,9 +41,23 @@ stage="$manifest/tools/platform/stage-product.sh"
 
 Keep `JESUSOS_LOCAL` set for both apply and verify. With this directory the script stages the pinned runtime and web client, compiled service and bridge, init and product policy, the first Home layout and the [Phone Use controller](../../apps/PhoneAgent/README.md). The controller’s accessibility service remains off until enabled in Android Settings. See [local prerequisites](../local-agent/README.md). The Home layout applies when Launcher3 creates the default 4×5 or 5×5 grid. Existing profiles keep their layouts. The public emulator test key is unsuitable for a physical device. Without this variable the script stages an app-only development build, which cannot connect to a local environment.
 
-Only `Android.bp`, `AndroidManifest.xml`, `src/**/*.java` and `res/**/*.xml` enter `vendor/extra/JesusAssistant/`. Keep the module self-contained. The script checks its name, package and app type. The app module excludes fixture packages, test directories, binaries and signing files. Source links are rejected. The generated product file and module inputs are listed in the printed run directory's `files.sha256`. Keep this inventory with the build evidence because Repo's manifest excludes these local additions.
+Only `Android.bp`, `AndroidManifest.xml`, `src/**/*.java` `res/**/*.xml` and the rich answer script `res/raw/live_page.js` enter `vendor/extra/JesusAssistant/`. Keep the module self-contained. The script checks its name, package and app type. The app module excludes fixture packages, test directories, binaries and signing files. Source links are rejected. The generated product file and module inputs are listed in the printed run directory's `files.sha256`. Keep this inventory with the build evidence because Repo's manifest excludes these local additions.
 
 Run [build-phone.sh](build-phone.sh) again from a fresh Bash process. Check that the image boots and the package `org.jesusos.assistant` is present before installing any test apps. Verify that the system can invoke the selected assistant from both the launcher and another unlocked app. The staging checks alone do not verify a successful Android build or boot.
+
+## Include the native mobile client
+
+For a local runtime image, you can also stage a [source-built release](../native-agents/README.md) of `org.jesusos.mobile`. Set these variables before both `apply` and `verify`, alongside `JESUSOS_LOCAL`. Use the lowercase SHA-256 from the verified release record. Keep the APK outside the source trees and provide an absolute path without symlinks or hard links.
+
+```bash
+export JESUSOS_MOBILE_APK=/path/to/release/JesusMobile.apk
+export JESUSOS_MOBILE_SHA256='replace-with-verified-release-digest'
+export ANDROID_HOME=/path/to/android-sdk
+```
+
+Staging uses `$ANDROID_HOME/build-tools/35.0.0/aapt2`. You can set `JESUSOS_AAPT2` to the executable path instead. The script checks the copied APK against the pin, inspects the release manifest and checks the bundled JavaScript and `libappmodules.so` for the selected target (`x86_64` or `arm64-v8a`). Use a separate digest for each release artifact. Unset both mobile variables and repeat `apply` and `verify` to omit the client.
+
+Only the selected userdebug product includes `JesusMobile`. Soong signs the imported APK with the assistant's key, using `testkey` on the emulator and `:jesusos_client` on the handset. After building, compare the signer digests of `product/app/JesusMobile/JesusMobile.apk` and `product/app/JesusAssistant/JesusAssistant.apk` with `apksigner verify --print-certs`. Soong may strip unused native libraries and replaces the signature, so the input digest applies only to the staged APK.
 
 ## Stage for OnePlus 8 Pro
 
@@ -55,7 +69,7 @@ Handset images require a dedicated app signing identity. Keep it outside version
 - `jesusos_client.x509.pem`, the public X.509 certificate
 - `jesusos_client.pk8`, its matching Android signing key, readable only by the build user
 
-Staging checks the public key against the AOSP signing certificates under `build/make/target/product/security`. It binds both app modules and the two SELinux package labels to the same identity. It checks the private file's permissions without reading or copying its contents. Soong needs the key to sign the apps. After building, compare both installed APK signer digests from `apksigner verify --print-certs` with the intended certificate and verify the signer and both package labels in `product/etc/selinux/product_mac_permissions.xml`. App signing alone does not secure the rest of the image.
+Staging checks the public key against the AOSP signing certificates under `build/make/target/product/security`. It binds all staged app modules and the two SELinux package labels to the same identity. It checks the private file's permissions without reading or copying its contents. Soong needs the key to sign the apps. After building, compare each installed APK signer digest from `apksigner verify --print-certs` with the intended certificate and verify the signer and both package labels in `product/etc/selinux/product_mac_permissions.xml`. App signing alone does not secure the rest of the image.
 
 From the handset platform root, repeat the staging commands above with these exports in place of the emulator runtime setting.
 
@@ -66,7 +80,7 @@ export JESUSOS_LOCAL=/path/to/private/arm64
 
 Keep both variables and any [private trust inputs](trust.md) unchanged between `apply` and `verify`. This selects `lineage_instantnoodlep-userdebug` for the app, Power shortcut, runtime and Phone Use controller. It omits the emulator camera overlay. The emulator build wrapper, platform patches and boot tests above are specific to the emulator. A successful stage leaves the device build, signing, SELinux checks and hardware validation outstanding.
 
-Run `verify` immediately before every handset build. Keep the signing files unchanged through the build and ensure `PRODUCT_CERTIFICATE_OVERRIDES` does not replace either app's signer. Run `apply` again after any certificate change. The policy build tracks the certificate digest in the staged `keys.conf` and can otherwise reuse a stale signer on an incremental build. Always check the resulting APKs and policy together.
+Run `verify` immediately before every handset build. Keep the signing files unchanged through the build and ensure `PRODUCT_CERTIFICATE_OVERRIDES` does not replace any app's signer. Run `apply` again after any certificate change. The policy build tracks the certificate digest in the staged `keys.conf` and can otherwise reuse a stale signer on an incremental build. Always check the resulting APKs and policy together.
 
 ### Check the handset components
 
@@ -77,7 +91,7 @@ source build/envsetup.sh
 breakfast instantnoodlep userdebug
 test "$TARGET_PRODUCT" = lineage_instantnoodlep && test "$TARGET_BUILD_VARIANT" = userdebug || exit 1
 "$stage" verify "$receipts" || exit 1
-m -j4 JesusAssistant JesusPhoneAgent JesusShortcutOverlay JesusRuntime selinux_policy precompiled_sepolicy
+m -j4 JesusAssistant JesusPhoneAgent ${JESUSOS_MOBILE_APK:+JesusMobile} JesusShortcutOverlay JesusRuntime selinux_policy precompiled_sepolicy
 ```
 
 The peer is a product-only JNI library. Soong must select its product variant even on devices with product interface enforcement off. Use a private scratch directory outside the platform checkout for the APK check. Set `test_dir` to its absolute path and make the SDK and JDK available.

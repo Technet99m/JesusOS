@@ -5,6 +5,19 @@ public final class ChatRouteTest {
         String origin = "https://127.14.33.71:8080/";
         String thread = "env-42/1234-abc";
         if (!thread.equals(ChatRoute.thread(origin, origin + thread))) throw new AssertionError();
+        if (!thread.equals(ChatRoute.handoff("env-42", "1234-abc"))) throw new AssertionError();
+        if (!"host:1/abc:def".equals(ChatRoute.handoff("host:1", "abc:def")))
+            throw new AssertionError();
+        for (String bad :
+                new String[] {
+                    null, "", "a/b", ":id", "a?b", "..", "a%2fb", "a\n", "x".repeat(257)
+                }) {
+            if (!ChatRoute.handoff("phone", bad).isEmpty()) throw new AssertionError();
+            if (!ChatRoute.handoff(bad, "thread").isEmpty()) throw new AssertionError();
+        }
+        for (String alias : new String[] {"settings", "pair", "local"}) {
+            if (!ChatRoute.handoff(alias, "thread").isEmpty()) throw new AssertionError();
+        }
         for (String url :
                 new String[] {
                     null,

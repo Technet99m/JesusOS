@@ -14,6 +14,20 @@ final class ChatRoute {
         return THREAD.matcher(path).matches() ? path : "";
     }
 
+    /** A runtime handoff needs the resolved environment, never the local routing alias. */
+    static boolean environment(String id) {
+        return id != null
+                && id.matches(ID)
+                && !"local".equals(id)
+                && !"settings".equals(id)
+                && !"pair".equals(id);
+    }
+
+    static String handoff(String environmentId, String threadId) {
+        if (!environment(environmentId) || threadId == null || !threadId.matches(ID)) return "";
+        return environmentId + "/" + threadId;
+    }
+
     /**
      * The client's read-only page for a thread that a linked machine owns, as the phone's own
      * server sees it.

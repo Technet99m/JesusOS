@@ -67,6 +67,10 @@ mkdir "$work/settings"
 mapfile -d '' settings < <(find "$here/tests/settings" -name '*.java' -print0)
 javac --release 11 -Xlint:all -Werror -d "$work/settings" "${settings[@]}" "$src/SettingsScope.java"
 java -cp "$work/settings" org.jesusos.phoneagent.SettingsScopeTest
+mkdir "$work/mobile"
+mapfile -d '' mobile < <(find "$here/tests/mobile" -name '*.java' -print0)
+javac --release 11 -Xlint:all -Werror -d "$work/mobile" "${mobile[@]}" "$src/MobileChat.java"
+java -cp "$work/mobile" org.jesusos.phoneagent.MobileChatTest
 if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     javac --release 11 -Xlint:all -Werror -cp "$work:$ANDROID_JSON_JAR" -d "$work" \
         "$src/GeneralTask.java" "$here/tests/GeneralTaskTest.java"
