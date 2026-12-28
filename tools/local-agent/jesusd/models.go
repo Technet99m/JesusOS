@@ -34,11 +34,11 @@ func (l *modelList) add(provider, slug string) {
 
 type modelConfig struct {
 	Providers []struct {
-		InstanceID, Status, Availability   string
-		Enabled, Installed, ModelsRetained bool
-		Auth                               struct{ Status string }
-		SupportedRuntimeModes              []string
-		Models                             []struct {
+		Driver, InstanceID, Status, Availability string
+		Enabled, Installed, ModelsRetained       bool
+		Auth                                     struct{ Status string }
+		SupportedRuntimeModes                    []string
+		Models                                   []struct {
 			Slug     string
 			IsLegacy bool
 		}
@@ -66,12 +66,44 @@ func (config modelConfig) choices() modelList {
 	return list
 }
 
+// A snapshot can predate sign-in or a working network. Reloading the
+// settings screen alone just reads the same cached provider failure.
+func (config modelConfig) needsRefresh() bool {
+	for _, p := range config.Providers {
+		if p.InstanceID == "codex" && p.Driver == "codex" && p.Enabled &&
+			(len(p.SupportedRuntimeModes) == 0 || slices.Contains(p.SupportedRuntimeModes, peerAccess)) {
+			return len(p.Models) == 0 || p.ModelsRetained || !p.Installed ||
+				p.Auth.Status == "unauthenticated" || p.Availability == "unavailable" ||
+				(p.Status != "ready" && p.Status != "warning")
+		}
+	}
+	return false
+}
+
 func (a *replyAPI) models(ctx context.Context) modelList {
+	return localModels(ctx, a.call)
+}
+
+// Both the picker and creation check use the same scoped refresh. Re-read
+// settings afterwards so hidden models and disabled providers stay excluded.
+func localModels(ctx context.Context, call func(context.Context, string, any, any) error) modelList {
 	var config modelConfig
-	if a.call(ctx, "server.getConfig", map[string]any{}, &config) != nil {
+	if call(ctx, "server.getConfig", map[string]any{}, &config) != nil {
 		return nil
 	}
-	return config.choices()
+	if !config.needsRefresh() {
+		return config.choices()
+	}
+	refresh, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	if call(refresh, "server.refreshProviders", map[string]any{"instanceId": "codex", "fresh": true, "refreshModels": true}, nil) != nil {
+		return config.choices()
+	}
+	var updated modelConfig
+	if call(ctx, "server.getConfig", map[string]any{}, &updated) != nil {
+		return nil
+	}
+	return updated.choices()
 }
 
 func (p *peerMCP) models(ctx context.Context, env string) modelList {

@@ -91,3 +91,51 @@ func TestModelCatalog(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestLocalModelRefresh(t *testing.T) {
+	const prefix = `{"providers":[{"driver":"codex","instanceId":"codex","installed":true,`
+	const failed = prefix + `"enabled":true,"status":"error","models":[]}]}`
+	const empty = prefix + `"enabled":true,"status":"ready","models":[]}]}`
+	const ready = prefix + `"enabled":true,"status":"ready","models":[{"slug":"active"},{"slug":"hidden"}]}],
+	"settings":{"providerModelPreferences":{"codex":{"hiddenModels":["hidden"]}}}}`
+	for _, tc := range []struct {
+		name, first, next string
+		calls, count      int
+	}{
+		{"cached failure after login", failed, ready, 3, 1},
+		{"empty at startup", empty, ready, 3, 1},
+		{"still empty", failed, failed, 3, 0},
+		{"refresh failed", failed, "", 2, 0},
+		{"already ready", ready, "", 1, 1},
+		{"disabled", prefix + `"enabled":false}]}`, "", 1, 0},
+		{"mode unavailable", prefix + `"enabled":true,"supportedRuntimeModes":["full-access"]}]}`, "", 1, 0},
+		{"other provider", `{"providers":[{"instanceId":"other","enabled":true}]}`, "", 1, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			list := localModels(t.Context(), func(ctx context.Context, tag string, args, result any) error {
+				calls++
+				if calls == 2 {
+					values := args.(map[string]any)
+					if _, bounded := ctx.Deadline(); !bounded || tag != "server.refreshProviders" || len(values) != 3 || values["instanceId"] != "codex" || values["fresh"] != true || values["refreshModels"] != true {
+						t.Fatal("expected one bounded provider refresh", tag, args)
+					}
+					if tc.next == "" {
+						return disconnected
+					}
+					return nil
+				}
+				if tag != "server.getConfig" || calls > 3 {
+					t.Fatal("unexpected RPC", tag)
+				}
+				if calls == 1 {
+					return json.Unmarshal([]byte(tc.first), result)
+				}
+				return json.Unmarshal([]byte(tc.next), result)
+			})
+			if calls != tc.calls || list == nil || len(list) != tc.count || len(list) > 0 && list[0] != (cardModel{"codex", "active"}) {
+				t.Fatalf("calls=%d choices=%v", calls, list)
+			}
+		})
+	}
+}
