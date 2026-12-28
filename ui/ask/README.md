@@ -7,23 +7,27 @@ Apply these patches to the synced phone projects with or without the JesusOS the
 | `frameworks_base.patch`        | `frameworks/base`        | `a13cf5bff16adc794aabde96c1855f2851fcbd4f` |
 | `assistant_keyboard.patch`     | `frameworks/base`        | `a13cf5bff16adc794aabde96c1855f2851fcbd4f` |
 | `assistant_ime.patch`          | `frameworks/base`        | the same, after `assistant_keyboard.patch` |
+| `assistant_dispatch.patch`     | `frameworks/base`        | after `assistant_ime.patch`                |
+| `frameworks_native.patch`      | `frameworks/native`      | `2366c0f273df2d37a667e96c1c267d3459bf4568` |
 | `packages_apps_Aperture.patch` | `packages/apps/Aperture` | `767ab91bf6cb1f77928752f24994a6deede6467e` |
 | `packages_apps_Contacts.patch` | `packages/apps/Contacts` | `117939bb307da6953448ee26d08f65a2526862c9` |
 | `packages_apps_Settings.patch` | `packages/apps/Settings` | `3e01adbaf64049d4a67ee492739eed8257da0565` |
 
 ```bash
-for p in frameworks/base packages/apps/Aperture packages/apps/Contacts packages/apps/Settings; do
+for p in frameworks/base frameworks/native packages/apps/Aperture packages/apps/Contacts packages/apps/Settings; do
   git -C PLATFORM/$p apply --check "$PWD/ui/ask/${p//\//_}.patch" &&
   git -C PLATFORM/$p apply "$PWD/ui/ask/${p//\//_}.patch"
 done
-for p in assistant_keyboard assistant_ime; do
+for p in assistant_keyboard assistant_ime assistant_dispatch; do
   git -C PLATFORM/frameworks/base apply --check "$PWD/ui/ask/$p.patch" &&
   git -C PLATFORM/frameworks/base apply "$PWD/ui/ask/$p.patch"
 done
 ```
 
-Add `--reverse` to take them out, `assistant_ime.patch` first. All four modules are already in the product image, so no `.mk` or
-`Android.bp` changes are needed.
+Apply the dispatcher and native patches together before rebuilding. They connect
+the system server to InputDispatcher. To remove the patches, use `--reverse`
+in reverse order, starting with `assistant_dispatch.patch`, `assistant_ime.patch`
+and `assistant_keyboard.patch`.
 
 ## Keyboard focus
 
@@ -58,8 +62,11 @@ began before the call finishes normally, and an unfinished word stays in its edi
 
 If no prompt appears, the keyboard works again 1.5 s after the assistant's session ends, and
 at the latest after the same 5.5 s. A letter tapped too early is lost, so check the prompt
-before sending. The mode reaches InputDispatcher with the next frame. A tap that lands with the
-call, within about 10 ms on the test guest, can still reach the old editor. Text that a keyboard commits without a new touch,
+before sending. The window change takes a frame to reach InputDispatcher.
+For the first 100 ms, the dispatcher also drops new touches on the default display's
+input method window. That extra guard ends early when the assistant takes focus.
+It starts at the platform's invocation callback, so touches before that callback
+still belong to the editor. Text that a keyboard commits without a new touch,
 such as dictation or a held key, is not covered, nor are keys pressed through an
 accessibility service.
 
@@ -76,6 +83,14 @@ javac --release 11 -Xlint:all -Werror -d "$tmp" \
   $(find "$tmp" -name '*.java') "$ask"/tests/*.java
 java -cp "$tmp" com.android.server.input.AssistantKeyHandoffTest
 java -cp "$tmp" com.android.server.wm.AssistantImeGuardTest
+```
+
+To test hit testing and automatic expiry in a configured Linux phone checkout, run
+
+```bash
+binary=out/host/linux-x86/nativetest64/inputflinger_tests/inputflinger_tests
+m "$binary"
+"$binary" --gtest_filter=InputDispatcherTest.AssistantImeHandoffDoesNotRetargetKeyboardTaps
 ```
 
 On a disposable guest, seed an unsent Draft Box message. Use Meta+Space and type
