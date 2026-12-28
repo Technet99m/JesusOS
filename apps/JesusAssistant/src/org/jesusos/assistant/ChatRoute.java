@@ -14,5 +14,15 @@ final class ChatRoute {
         return THREAD.matcher(path).matches() ? path : "";
     }
 
+    /**
+     * The client's read-only page for a thread that a linked machine owns, as the phone's own
+     * server sees it.
+     */
+    static String linked(String phone, String environment, String thread) {
+        String target = thread("", environment + "/" + thread);
+        if (target.isEmpty() || thread("", phone + "/" + thread).isEmpty()) return "";
+        return "linked/" + phone + "/" + target;
+    }
+
     private ChatRoute() {}
 }

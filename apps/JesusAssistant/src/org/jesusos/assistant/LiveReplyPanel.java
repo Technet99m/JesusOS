@@ -7,6 +7,7 @@ import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.window.OnBackInvokedCallback;
@@ -27,7 +28,7 @@ public final class LiveReplyPanel extends LinearLayout {
     private final float fling;
     private Listener listener;
     private int limit = Integer.MAX_VALUE;
-    private boolean scrolls;
+    private boolean scrolls, fills;
     private float downX, downY;
     private boolean dragging;
     private VelocityTracker velocity;
@@ -49,10 +50,11 @@ public final class LiveReplyPanel extends LinearLayout {
 
     /**
      * At most this tall, in pixels. The scrolling part gives way first. Without {@code scrolling} a
-     * drag there moves the card.
+     * drag there moves the card. With {@code fill} it is always that tall.
      */
-    void limit(int pixels, boolean scrolling) {
-        if (limit == pixels && scrolls == scrolling) return;
+    void limit(int pixels, boolean scrolling, boolean fill) {
+        if (limit == pixels && scrolls == scrolling && fills == fill) return;
+        fills = fill;
         limit = pixels;
         scrolls = scrolling;
         requestLayout();
@@ -61,7 +63,7 @@ public final class LiveReplyPanel extends LinearLayout {
     @Override
     protected void onMeasure(int width, int height) {
         int max = limit;
-        ScrollView scroll = findViewById(R.id.live_scroll);
+        View scroll = findViewById(R.id.live_frame);
         LayoutParams params = (LayoutParams) scroll.getLayoutParams();
         params.weight = 0;
         params.height = LayoutParams.WRAP_CONTENT;
@@ -72,7 +74,7 @@ public final class LiveReplyPanel extends LinearLayout {
         max = Math.max(max, rest);
         if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED)
             max = Math.min(max, MeasureSpec.getSize(height));
-        if (getMeasuredHeight() <= max) return;
+        if (getMeasuredHeight() <= max && !fills) return;
         // Everything else keeps its height, and the text gets what is left.
         params.weight = 1;
         params.height = 0;
@@ -94,10 +96,18 @@ public final class LiveReplyPanel extends LinearLayout {
                 if (Math.abs(dy) < slop || Math.abs(dy) < Math.abs(event.getRawX() - downX))
                     return false;
                 // The text scrolls by itself unless it has reached that end.
+                View frame = findViewById(R.id.live_frame);
                 ScrollView scroll = findViewById(R.id.live_scroll);
-                boolean inside =
-                        event.getY() >= scroll.getTop() && event.getY() < scroll.getBottom();
-                if (inside && scrolls && scroll.canScrollVertically(dy > 0 ? -1 : 1)) return false;
+                boolean inside = event.getY() >= frame.getTop() && event.getY() < frame.getBottom();
+                View page = ((ViewGroup) frame).getChildAt(1);
+                if (inside
+                        && scrolls
+                        && page instanceof LiveReplyPage
+                        && page.isShown()
+                        && ((LiveReplyPage) page).ready()) {
+                    if (dy < 0 || !((LiveReplyPage) page).atTop()) return false;
+                } else if (inside && scrolls && scroll.canScrollVertically(dy > 0 ? -1 : 1))
+                    return false;
                 // So does a message that is longer than its field.
                 View field = findViewById(R.id.live_text), row = findViewById(R.id.live_compose);
                 if (row.getVisibility() == VISIBLE

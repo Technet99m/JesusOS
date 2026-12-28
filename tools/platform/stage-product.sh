@@ -137,6 +137,7 @@ for dir in src res; do
     [[ ! -d $input ]] || continue
     path=${input#"$app/"}
     case "$path" in
+    res/raw/live_page.js) copy_input "$path" ;;
     src/*.java | res/*.xml)
       [[ $path =~ ^[A-Za-z0-9_/-]+\.(java|xml)$ ]] || fail "Unexpected input name"
       copy_input "$path"

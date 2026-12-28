@@ -24,6 +24,7 @@ import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.hardware.display.DisplayManager;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -55,6 +56,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -184,6 +186,8 @@ final class LiveReply
     private int drawnTurns;
     private TextView growing;
     private WindowManager.LayoutParams params;
+    // The whole conversation as T3 draws it, once the user has opened it.
+    private LiveReplyPage page;
     private boolean serviceOn, typing;
 
     /** The service, while Android runs it. */
@@ -515,6 +519,8 @@ final class LiveReply
         state.sent(command);
         steps.sent();
         ((EditText) panel.findViewById(R.id.live_text)).setText("");
+        // In the full view the window keeps the focus, and with it the keyboard.
+        if (steps.full()) panel.getWindowInsetsController().hide(WindowInsets.Type.ime());
         changed();
         LiveReplyState asked = state;
         new Thread(
@@ -816,6 +822,7 @@ final class LiveReply
                 string(s, "kind"),
                 refused,
                 s.optString("promptId", ""))) return;
+        state.matchTimeline(string(s, "promptId"), string(s, "timelinePromptId"));
         String title = name(s, "title"), machine = name(s, "environment");
         if (!title.isEmpty()) state.title = title;
         if (!machine.isEmpty()) state.machine = machine;
@@ -1012,6 +1019,19 @@ final class LiveReply
 
     @Override
     public boolean onBack() {
+        // A picture or file that is open in T3's page closes first.
+        if (steps.full() && !steps.writing() && page != null && page.ready()) {
+            LiveReplyPage shown = page;
+            shown.back(
+                    () -> {
+                        if (page == shown && steps.full() && !steps.writing()) goBack();
+                    });
+            return true;
+        }
+        return goBack();
+    }
+
+    private boolean goBack() {
         boolean writing = steps.writing();
         if (!steps.back(state != null)) return false;
         closing = false;
@@ -1499,6 +1519,7 @@ final class LiveReply
         LiveReplyPanel old = panel;
         View host = (View) old.getParent();
         panel = null;
+        closePage();
         drawn = null;
         growing = null;
         typing = false;
@@ -1526,7 +1547,7 @@ final class LiveReply
         float share = steps.full() ? .82f : screen.width() > screen.height() ? .6f : .4f;
         // The user is typing in the app. Leave its text field visible.
         if (typing && look() == Look.SMALL) share = note == 0 && !closing ? .25f : .3f;
-        panel.limit(Math.round(screen.height() * share), steps.full());
+        panel.limit(Math.round(screen.height() * share), steps.full(), steps.full() && paged());
     }
 
     /** Whether the screen is too short for the whole prompt above a keyboard, as in landscape. */
@@ -1736,6 +1757,7 @@ final class LiveReply
 
         header(compose, full);
         body(full, compose);
+        page(full);
 
         LiveReplyState.Offer offer = state == null ? LiveReplyState.Offer.NONE : state.offer();
         boolean waiting = offer == LiveReplyState.Offer.OPEN_CHAT;
@@ -1962,10 +1984,76 @@ final class LiveReply
         }
     }
 
-    /** The short card cuts a long answer, so how it ended goes below it. */
+    /** The short card cuts a long answer, and T3's page doesn't know. How it ended goes below. */
     private boolean below(boolean compose) {
-        return look() == Look.SMALL && !state.answer().isEmpty() && problem() != 0;
+        if (compose || problem() == 0) return false;
+        if (look() == Look.FULL) return page != null && page.ready();
+        return !state.answer().isEmpty();
     }
+
+    // T3's own page
+
+    /** Whether T3 can draw this conversation. Otherwise the card's own text stays. */
+    private boolean paged() {
+        return state != null
+                && state.named()
+                && (page == null
+                        || !page.closed()
+                        || page.worked()
+                        || !page.shows(state.environmentId, state.threadId));
+    }
+
+    private void page(boolean full) {
+        boolean same =
+                page != null && state != null && page.shows(state.environmentId, state.threadId);
+        // A page that was lost gets another chance, at the latest when the conversation is opened
+        // again. One that never worked must not start over and over.
+        if (page != null && (!same || page.closed() && (!full || page.worked()))) closePage();
+        boolean wanted = full && paged();
+        if (wanted && page == null) {
+            page =
+                    new LiveReplyPage(
+                            window, state.environmentId, state.threadId, !state.local, pages);
+            FrameLayout.LayoutParams inside = new FrameLayout.LayoutParams(-1, -1);
+            // The card's border stays visible beside it.
+            inside.setMargins(dp(2), 0, dp(2), 0);
+            ((ViewGroup) panel.findViewById(R.id.live_frame)).addView(page, inside);
+        }
+        if (page != null) page.setVisibility(wanted ? View.VISIBLE : View.GONE);
+        if (wanted) page.follow(state.turns.size(), !state.running(), state.pagePrompt());
+        View text = panel.findViewById(R.id.live_scroll);
+        if (text.getVisibility() != View.GONE)
+            text.setVisibility(wanted && page.ready() ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void closePage() {
+        LiveReplyPage old = page;
+        page = null;
+        if (old == null) return;
+        if (old.getParent() != null) ((ViewGroup) old.getParent()).removeView(old);
+        old.close();
+    }
+
+    private final LiveReplyPage.Listener pages =
+            new LiveReplyPage.Listener() {
+                @Override
+                public void onPage() {
+                    if (panel != null) draw();
+                }
+
+                @Override
+                public void onLink(Uri link) {
+                    if (panel == null || !steps.full()) return;
+                    moved(LiveReply.this::onDragDown);
+                    try {
+                        start(
+                                new Intent(Intent.ACTION_VIEW, link)
+                                        .addCategory(Intent.CATEGORY_BROWSABLE));
+                    } catch (android.content.ActivityNotFoundException noBrowser) {
+                        // The link stays in the text, where it can be copied.
+                    }
+                }
+            };
 
     private Look look() {
         return steps.full() ? Look.FULL : steps.writing() ? Look.PREVIEW : Look.SMALL;

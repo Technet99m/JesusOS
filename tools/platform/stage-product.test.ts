@@ -134,11 +134,17 @@ test("stages only the module sources, records hashes and gates the product and v
     "app.apk",
     "src/local.key",
     "res/values/other.java",
+    "res/raw/unrelated.js",
   ])
     file(join(app, path));
+  const script = "res/raw/live_page.js";
+  file(join(app, script), "void 0;");
   const runDir = success("apply");
+  expect(readFileSync(join(staged, "JesusAssistant", script), "utf8")).toBe(
+    "void 0;",
+  );
   const inventory = join(runDir, "files.sha256");
-  expect(readFileSync(inventory, "utf8").trim().split("\n")).toHaveLength(5);
+  expect(readFileSync(inventory, "utf8").trim().split("\n")).toHaveLength(6);
   expect(
     Bun.spawnSync(["sha256sum", "-c", inventory], { cwd: staged }).exitCode,
   ).toBe(0);

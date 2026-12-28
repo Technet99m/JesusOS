@@ -226,6 +226,9 @@ func (w *replyWriter) emit(m map[string]any) error {
 	// messageId identifies the answer. Only a projection matched to the
 	// original user message can attest to a move between runs.
 	if prompt, ok := out["promptId"].(string); ok && prompt == w.request.MessageID && w.clientPrompt != "" {
+		// The linked timeline uses its own message ID, even when two
+		// consecutive questions have identical text.
+		out["timelinePromptId"] = prompt
 		out["promptId"] = w.clientPrompt
 	}
 	out["seq"], out["threadId"], out["environmentId"] = w.seq, w.request.ThreadID, w.target.env
