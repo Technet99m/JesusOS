@@ -11,7 +11,7 @@ final class LiveReplySource {
 
     final String name, label;
 
-    /** A handle to an empty field or our own unchanged draft. Null otherwise. */
+    /** A handle to a verified draft field. A rewrite also requires an explicit choice. */
     final String field;
 
     final String excerpt;
