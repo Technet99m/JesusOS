@@ -129,7 +129,9 @@ func setup(t *testing.T, mode string) config {
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
 	cfg := config{t3: d + "/t3", home: d + "/home", base: d + "/base", work: d + "/work", port: port,
-		ready: 10 * time.Second, command: 10 * time.Second, stop: time.Second, drainTime: time.Second}
+		ready: 10 * time.Second, command: 10 * time.Second,
+		// Under -race the fake server spends a second in the race runtime at exit.
+		stop: 3 * time.Second, drainTime: time.Second}
 	for _, err := range []error{os.Symlink(exe, cfg.t3), os.Mkdir(cfg.home, 0o700),
 		os.Mkdir(cfg.work, 0o700), os.WriteFile(cfg.home+"/mode", []byte(mode), 0o600)} {
 		if err != nil {
