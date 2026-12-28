@@ -135,7 +135,7 @@ public final class AgentService extends AccessibilityService {
         dismiss();
         draft = session;
         bar = LayoutInflater.from(this).inflate(R.layout.progress, null);
-        bar.<TextView>findViewById(R.id.progress).setText("Phone Use · Inserting draft");
+        bar.<TextView>findViewById(R.id.progress).setText("Phone Use · Editing draft");
         bar.findViewById(R.id.stop).setOnClickListener(v -> session.end("stopped"));
         View.OnTouchListener takeover =
                 (v, event) -> {

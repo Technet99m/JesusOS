@@ -759,6 +759,26 @@ final class Observation {
                 && nodes.get(index).equals(before.nodes.get(original));
     }
 
+    DraftEdit draftEdit() {
+        int index = draftField();
+        if (index < 0) return null;
+        AccessibilityNodeInfo field = nodes.get(index);
+        CharSequence raw = field.getText();
+        if (raw instanceof android.text.Spanned) {
+            android.text.Spanned spans = (android.text.Spanned) raw;
+            for (android.text.style.CharacterStyle style :
+                    spans.getSpans(0, raw.length(), android.text.style.CharacterStyle.class)) {
+                if (!(style instanceof android.text.style.SuggestionSpan)) return null;
+            }
+        }
+        return DraftEdit.capture(
+                content(field), field.getTextSelectionStart(), field.getTextSelectionEnd());
+    }
+
+    String draftText() {
+        return content(nodes.get(draftField()));
+    }
+
     boolean draftMatches(String value) {
         int index = draftField();
         return index >= 0 && content(nodes.get(index)).equals(value);

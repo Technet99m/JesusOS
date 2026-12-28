@@ -49,8 +49,10 @@ java -cp "$work" org.jesusos.phoneagent.TaskLogTest
 src="$here/src/org/jesusos/phoneagent"
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/DevelopmentBuild.java" "$here/tests/DevelopmentBuildTest.java"
 java -cp "$work" org.jesusos.phoneagent.DevelopmentBuildTest
-javac --release 11 -Xlint:all -Werror -d "$work" "$src/DraftSources.java" "$here/tests/DraftSourcesTest.java"
+javac --release 11 -Xlint:all -Werror -d "$work" "$src/Fields.java" "$src/DraftEdit.java" "$src/DraftSources.java" \
+    "$here/tests/DraftSourcesTest.java" "$here/tests/DraftEditTest.java"
 java -cp "$work" org.jesusos.phoneagent.DraftSourcesTest
+java -cp "$work" org.jesusos.phoneagent.DraftEditTest
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/ProgressGuard.java" "$here/tests/ProgressGuardTest.java"
 java -cp "$work" org.jesusos.phoneagent.ProgressGuardTest
 javac --release 11 -Xlint:all -Werror -d "$work" "$src/TaskText.java" "$here/tests/TaskTextTest.java"

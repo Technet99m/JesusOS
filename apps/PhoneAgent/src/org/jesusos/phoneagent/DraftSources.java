@@ -15,6 +15,7 @@ final class DraftSources {
     private static final class Entry {
         final long expiry;
         byte[] identity;
+        DraftEdit edit;
 
         Entry(long now, byte[] identity) {
             expiry = now + LIFETIME;
@@ -28,6 +29,19 @@ final class DraftSources {
         expire(now);
         if (entries.size() >= MAX_SOURCES) entries.remove(entries.keySet().iterator().next());
         entries.put(id, new Entry(now, identity));
+    }
+
+    DraftEdit edit(String id) {
+        Entry entry = entries.get(id);
+        return entry == null ? null : entry.edit;
+    }
+
+    void setEdit(String id, DraftEdit edit) {
+        entries.get(id).edit = edit;
+    }
+
+    void remove(String id) {
+        entries.remove(id);
     }
 
     void expire(long now) {
