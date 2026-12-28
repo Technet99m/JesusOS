@@ -26,7 +26,7 @@ import java.util.Map;
 
 /** CPU, memory and network with their recent past, laid out like btop. */
 public final class MonitorWidget extends AppWidgetProvider {
-    private static final float WIDE = 250, TALL = 240;
+    private static final float WIDE = 250, TALL = 240, SHORT = 135;
     // The outer padding of the layouts, and of a box.
     private static final float SIDES = 18, ENDS = 16, BOX_SIDES = 18, BOX_END = 7, BETWEEN = 7;
     private static final float TITLE_SP = 16, STAT_SP = 16, METER = 11;
@@ -59,7 +59,9 @@ public final class MonitorWidget extends AppWidgetProvider {
         float scale = InfoWidget.sp(context, 12) / 12;
         boolean wide = size.getWidth() >= WIDE * scale;
         if (wide && size.getHeight() >= TALL * scale) return full(context, now, size);
-        return wide ? wide(context, now, size) : small(context, now, size);
+        return wide && size.getHeight() >= SHORT * scale
+                ? wide(context, now, size)
+                : small(context, now, size);
     }
 
     private static RemoteViews full(Context context, Sampler now, SizeF size) {
