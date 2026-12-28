@@ -12,24 +12,51 @@ import (
 // Only stable routing identifiers cross the Android boundary. Never expose the
 // full server config (account, environment, filesystem or provider settings).
 type cardModel struct {
-	InstanceID string `json:"instanceId"`
-	Model      string `json:"model"`
+	InstanceID string        `json:"instanceId"`
+	Model      string        `json:"model"`
+	Options    *modelOptions `json:"options,omitempty"`
+}
+
+type modelOptions struct {
+	ReasoningEffort string `json:"reasoningEffort"`
+}
+
+type catalogModel struct {
+	InstanceID string   `json:"instanceId"`
+	Model      string   `json:"model"`
+	Efforts    []string `json:"efforts"`
 }
 
 var modelID = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.:/+@-]{0,191}$`)
+var effortID = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,31}$`)
 var modelUnavailable = errors.New("model unavailable")
 
 func (m cardModel) valid() bool {
-	return routeID.MatchString(m.InstanceID) && modelID.MatchString(m.Model)
+	return routeID.MatchString(m.InstanceID) && modelID.MatchString(m.Model) &&
+		(m.Options == nil || effortID.MatchString(m.Options.ReasoningEffort))
 }
 
-type modelList []cardModel
+type modelList []catalogModel
 
-func (l *modelList) add(provider, slug string) {
-	m := cardModel{provider, slug}
-	if len(*l) < 256 && m.valid() && !slices.Contains(*l, m) {
-		*l = append(*l, m)
+func (l modelList) supports(m cardModel) bool {
+	return slices.ContainsFunc(l, func(item catalogModel) bool {
+		return item.InstanceID == m.InstanceID && item.Model == m.Model &&
+			(m.Options == nil || slices.Contains(item.Efforts, m.Options.ReasoningEffort))
+	})
+}
+
+func (l *modelList) add(provider, slug string, values []string) {
+	m := cardModel{InstanceID: provider, Model: slug}
+	if len(*l) >= 256 || !m.valid() || l.supports(m) {
+		return
 	}
+	efforts := []string{}
+	for _, id := range values {
+		if len(efforts) < 32 && effortID.MatchString(id) && !slices.Contains(efforts, id) {
+			efforts = append(efforts, id)
+		}
+	}
+	*l = append(*l, catalogModel{provider, slug, efforts})
 }
 
 type modelConfig struct {
@@ -39,8 +66,14 @@ type modelConfig struct {
 		Auth                                     struct{ Status string }
 		SupportedRuntimeModes                    []string
 		Models                                   []struct {
-			Slug     string
-			IsLegacy bool
+			Slug         string
+			IsLegacy     bool
+			Capabilities struct {
+				OptionDescriptors []struct {
+					ID, Type string
+					Options  []struct{ ID string }
+				}
+			}
 		}
 	}
 	Settings struct {
@@ -59,7 +92,15 @@ func (config modelConfig) choices() modelList {
 		hidden := config.Settings.ProviderModelPreferences[p.InstanceID].HiddenModels
 		for _, m := range p.Models {
 			if !m.IsLegacy && !slices.Contains(hidden, m.Slug) {
-				list.add(p.InstanceID, m.Slug)
+				var efforts []string
+				for _, option := range m.Capabilities.OptionDescriptors {
+					if option.ID == "reasoningEffort" && option.Type == "select" {
+						for _, value := range option.Options {
+							efforts = append(efforts, value.ID)
+						}
+					}
+				}
+				list.add(p.InstanceID, m.Slug, efforts)
 			}
 		}
 	}
@@ -112,7 +153,13 @@ func (p *peerMCP) models(ctx context.Context, env string) modelList {
 			ProviderInstanceID string
 			CanRunChildTask    bool
 			RuntimeModes       []string
-			Models             []struct{ ID string }
+			Models             []struct {
+				ID      string
+				Options []struct {
+					ID     string
+					Values []any
+				}
+			}
 		}
 	}
 	if p.call(ctx, env, "orchestrator_capabilities", map[string]any{}, &capabilities) != nil {
@@ -124,7 +171,17 @@ func (p *peerMCP) models(ctx context.Context, env string) modelList {
 			continue
 		}
 		for _, m := range provider.Models {
-			list.add(provider.ProviderInstanceID, m.ID)
+			var efforts []string
+			for _, option := range m.Options {
+				if option.ID == "reasoningEffort" {
+					for _, value := range option.Values {
+						if id, ok := value.(string); ok {
+							efforts = append(efforts, id)
+						}
+					}
+				}
+			}
+			list.add(provider.ProviderInstanceID, m.ID, efforts)
 		}
 	}
 	return list
@@ -174,7 +231,7 @@ func (r cardRequest) creationModel(project json.RawMessage) any {
 		return *r.ModelSelection
 	}
 	if len(project) == 0 || string(project) == "null" {
-		return cardModel{"codex", "gpt-6.3-astra"}
+		return cardModel{InstanceID: "codex", Model: "gpt-6.3-astra"}
 	}
 	return project
 }

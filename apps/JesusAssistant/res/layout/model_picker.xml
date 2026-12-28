@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/jos_surface"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="16dp">
+
+        <ImageButton
+            android:id="@+id/agents_back"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/agents_back"
+            android:src="@drawable/agents_ic_back" />
+
+        <TextView
+            android:id="@+id/picker_title"
+            style="@style/JosText.Title" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/picker_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:id="@+id/picker_route"
+                style="@style/ModelSection" />
+
+            <LinearLayout
+                android:id="@+id/picker_models"
+                style="@style/AgentsGroup" />
+
+            <TextView
+                style="@style/ModelSection"
+                android:text="@string/models_effort" />
+
+            <LinearLayout
+                android:id="@+id/picker_efforts"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/picker_hint"
+                style="@style/JosText.Note"
+                android:layout_marginHorizontal="24dp"
+                android:layout_marginTop="4dp"
+                android:accessibilityLiveRegion="polite" />
+        </LinearLayout>
+    </ScrollView>
+
+    <Button
+        android:id="@+id/picker_save"
+        style="@style/JosButton.Primary"
+        android:layout_width="match_parent"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="12dp"
+        android:text="@string/models_save" />
+</LinearLayout>

@@ -32,6 +32,25 @@ public final class ScenarioModelsTest {
         check(restored.selection(false, false, "", camera).equals(vision));
         check(restored.selection(true, true, "", overlay).isEmpty());
         check(ScenarioModels.label(vision).equals("a/vision:2 · local-two"));
+        check(ScenarioModels.base("").isEmpty() && ScenarioModels.effort("").isEmpty());
+        check(ScenarioModels.base(fast).equals(fast) && ScenarioModels.effort(fast).isEmpty());
+        check(ScenarioModels.encode("local-one", "fast", "").equals(fast));
+        String low = ScenarioModels.encode("local-one", "fast", "low");
+        String high = ScenarioModels.encode("local-one", "fast", "high");
+        check(ScenarioModels.base(low).equals(fast) && ScenarioModels.effort(low).equals("low"));
+        check(ScenarioModels.label(high).equals("fast · local-one · high"));
+        saved.put(Scenario.OVERLAY.key(""), low);
+        saved.put(Scenario.CAMERA.key(""), high);
+        ScenarioModels next = new ScenarioModels(key -> saved.getOrDefault(key, ""));
+        check(next.selection(true, true, "", low).equals(high));
+        check(next.selection(true, false, "", high).equals(low));
+        check(next.selection(false, false, "", high).equals(high));
+        check(next.selection(true, false, "peer", low).equals(vision));
+        try {
+            ScenarioModels.encode("local-one", "fast", "high|bad");
+            throw new AssertionError();
+        } catch (IllegalArgumentException expected) {
+        }
         try {
             ScenarioModels.encode("unsafe|id", "model");
             throw new AssertionError();

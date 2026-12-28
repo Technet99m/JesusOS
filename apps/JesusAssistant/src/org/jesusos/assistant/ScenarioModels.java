@@ -27,15 +27,37 @@ final class ScenarioModels {
     }
 
     static String encode(String provider, String model) {
+        return encode(provider, model, "");
+    }
+
+    static String encode(String provider, String model, String effort) {
         if (!provider.matches("[a-zA-Z0-9_-][a-zA-Z0-9_:-]{0,255}")
-                || !model.matches("[a-zA-Z0-9_][a-zA-Z0-9_.:/+@-]{0,191}"))
+                || !model.matches("[a-zA-Z0-9_][a-zA-Z0-9_.:/+@-]{0,191}")
+                || !effort.isEmpty() && !effort.matches("[a-zA-Z0-9_][a-zA-Z0-9_-]{0,31}"))
             throw new IllegalArgumentException();
-        return provider + "|" + model;
+        // Keep the original representation when the provider picks the effort.
+        return provider + "|" + model + (effort.isEmpty() ? "" : "|" + effort);
+    }
+
+    static String base(String value) {
+        int split = value.indexOf('|', value.indexOf('|') + 1);
+        return split < 0 ? value : value.substring(0, split);
+    }
+
+    static String effort(String value) {
+        int split = value.indexOf('|', value.indexOf('|') + 1);
+        return split < 0 ? "" : value.substring(split + 1);
     }
 
     static String label(String value) {
-        int split = value.indexOf('|');
-        return value.substring(split + 1) + " · " + value.substring(0, split);
+        if (value.isEmpty()) return "";
+        String base = base(value);
+        String effort = effort(value);
+        int split = base.indexOf('|');
+        return base.substring(split + 1)
+                + " · "
+                + base.substring(0, split)
+                + (effort.isEmpty() ? "" : " · " + effort);
     }
 
     String chosen(Scenario scenario, String route) {

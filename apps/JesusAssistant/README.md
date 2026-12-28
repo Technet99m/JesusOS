@@ -30,11 +30,11 @@ The same signature permission protects the client’s callbacks to `MobileActivi
 
 ## Choose a model
 
-Open **Settings → Agents → Models**. Choose a model for **Assistant overlay** or **Camera** on this phone or on the selected linked project. The list comes from that destination. **Project default** keeps the existing T3 behavior. An unavailable choice stays visible until you change it, and you can return to the default even when the list is offline. A new pairing gets its own preferences. **Notification summaries** only saves a future choice and never reads notifications.
+Open **Settings → Agents → Models**. Choose a model for **Assistant overlay** or **Camera** on this phone or on the selected linked project. The list comes from that destination. For models that offer reasoning levels, choose an effort or keep the provider default. **Save** applies both choices together. **Back** discards edits. **Project default** keeps the existing T3 behavior. An unavailable choice stays visible until you change it, and you can return to the default even when the list is offline. A new pairing gets its own preferences. **Notification summaries** only saves a future choice and never reads notifications.
 
-The live card uses the choice when starting a thread. Invoking the other shortcut with a different choice starts a separate conversation even during the ten-minute retention interval. **Reply** in a conversation keeps its model, including after a restart or preference change. **Send again** repeats the original request. The full client, image lab and lock-screen requests keep their own behavior.
+The live card uses the choice when starting a thread. Invoking the other shortcut with a different model or effort starts a separate conversation even during the ten-minute retention interval. **Reply** in a conversation keeps its model and reasoning effort, including after a restart or preference change. **Send again** repeats the original request. The full client, image lab and lock-screen requests keep their own behavior.
 
-Update the phone service and assistant together. Older services do not advertise models. To verify, choose different models for the two shortcuts, reopen Settings, and check both choices. Invoke each shortcut in turn, then reverse the order. Check the thread and model in T3 after each Send and after a Reply. No model change should affect another thread.
+Update the phone service and assistant together. Older services do not advertise models. To verify, choose different models or different efforts on the same model for the two shortcuts, reopen Settings, and check both choices. Invoke each shortcut in turn, then reverse the order. Check the thread and model in T3 after each Send and after a Reply. No model change should affect another thread.
 
 ## Ask over any app
 

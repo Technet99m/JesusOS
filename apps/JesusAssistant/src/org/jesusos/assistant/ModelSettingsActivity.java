@@ -1,7 +1,6 @@
 package org.jesusos.assistant;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.os.Bundle;
 import android.view.View;
@@ -9,7 +8,9 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.jesusos.assistant.ScenarioModels.Scenario;
@@ -21,7 +22,7 @@ import org.json.JSONObject;
 public final class ModelSettingsActivity extends Activity {
     private final ExecutorService worker = Executors.newFixedThreadPool(2);
     private int generation;
-    private AlertDialog picker;
+    private ModelPicker picker;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -72,7 +73,7 @@ public final class ModelSettingsActivity extends Activity {
         render(id, route, null);
         worker.execute(
                 () -> {
-                    List<String> choices =
+                    Map<String, List<String>> choices =
                             catalog(AgentsStatus.models(app, !route.isEmpty()), route);
                     runOnUiThread(
                             () -> {
@@ -81,23 +82,33 @@ public final class ModelSettingsActivity extends Activity {
                 });
     }
 
-    private static List<String> catalog(JSONObject response, String route) {
-        if (response == null || !route.equals(response.optString("routeId", null)))
-            return List.of();
-        ArrayList<String> result = new ArrayList<>();
+    private static Map<String, List<String>> catalog(JSONObject response, String route) {
+        if (response == null || !route.equals(response.optString("routeId", null))) return Map.of();
+        Map<String, List<String>> result = new LinkedHashMap<>();
         try {
             JSONArray models = response.getJSONArray("models");
             for (int i = 0; i < models.length() && i < 256; i++) {
                 JSONObject m = models.getJSONObject(i);
-                result.add(ScenarioModels.encode(m.getString("instanceId"), m.getString("model")));
+                String provider = m.getString("instanceId");
+                String slug = m.getString("model");
+                List<String> efforts = new ArrayList<>();
+                JSONArray levels = m.optJSONArray("efforts");
+                if (levels != null) {
+                    for (int j = 0; j < levels.length(); j++) {
+                        String level = levels.getString(j);
+                        ScenarioModels.encode(provider, slug, level);
+                        if (!level.isEmpty() && !efforts.contains(level)) efforts.add(level);
+                    }
+                }
+                result.put(ScenarioModels.encode(provider, slug), efforts);
             }
         } catch (JSONException | IllegalArgumentException malformed) {
-            return List.of();
+            return Map.of();
         }
         return result;
     }
 
-    private void render(int id, String route, List<String> choices) {
+    private void render(int id, String route, Map<String, List<String>> choices) {
         LinearLayout group = findViewById(id);
         group.removeAllViews();
         row(
@@ -135,7 +146,7 @@ public final class ModelSettingsActivity extends Activity {
     private void row(
             LinearLayout group,
             String route,
-            List<String> choices,
+            Map<String, List<String>> choices,
             Scenario scenario,
             int title,
             int icon) {
@@ -148,7 +159,7 @@ public final class ModelSettingsActivity extends Activity {
                 current.isEmpty()
                         ? getString(R.string.models_default)
                         : ScenarioModels.label(current);
-        if (choices != null && !current.isEmpty() && !choices.contains(current))
+        if (choices != null && !current.isEmpty() && !ModelPicker.available(choices, current))
             summary = getString(R.string.models_unavailable, summary);
         if (scenario == Scenario.SUMMARIES) summary = getString(R.string.models_inactive, summary);
         TextView note = row.findViewById(R.id.row_note);
@@ -161,32 +172,25 @@ public final class ModelSettingsActivity extends Activity {
         row.setOnClickListener(
                 v -> {
                     if (!hasWindowFocus()) return;
-                    String[] labels = new String[choices.size() + 1];
-                    labels[0] = getString(R.string.models_default);
-                    for (int i = 0; i < choices.size(); i++)
-                        labels[i + 1] = ScenarioModels.label(choices.get(i));
-                    int selected =
-                            current.isEmpty()
-                                    ? 0
-                                    : choices.contains(current) ? choices.indexOf(current) + 1 : -1;
+                    String destination =
+                            route.isEmpty()
+                                    ? getString(R.string.live_on_phone)
+                                    : ((TextView) findViewById(R.id.models_link_name))
+                                            .getText()
+                                            .toString();
                     picker =
-                            new AlertDialog.Builder(this)
-                                    .setTitle(title)
-                                    .setSingleChoiceItems(
-                                            labels,
-                                            selected,
-                                            (dialog, which) -> {
-                                                dialog.dismiss();
-                                                if (!AssistActivity.unlocked(this)) return;
-                                                ModelPreferences.save(
-                                                        this,
-                                                        scenario,
-                                                        route,
-                                                        which == 0 ? "" : choices.get(which - 1));
-                                                render(group.getId(), route, choices);
-                                            })
-                                    .setNegativeButton(android.R.string.cancel, null)
-                                    .show();
+                            new ModelPicker(
+                                    this,
+                                    title,
+                                    destination,
+                                    choices,
+                                    current,
+                                    value -> {
+                                        if (!AssistActivity.unlocked(this)) return;
+                                        ModelPreferences.save(this, scenario, route, value);
+                                        render(group.getId(), route, choices);
+                                    });
+                    picker.show();
                 });
     }
 }

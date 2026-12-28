@@ -259,6 +259,7 @@ for await (const line of createInterface({ input: process.stdin })) {
           hidden: false,
           supportedReasoningEfforts: [
             { reasoningEffort: "low", description: "Fixture" },
+            { reasoningEffort: "high", description: "Deep" },
           ],
           defaultReasoningEffort: "low",
           inputModalities: ["text", "image"],
@@ -299,6 +300,11 @@ for await (const line of createInterface({ input: process.stdin })) {
       const t = load(p.threadId);
       if (!t) {
         fail(-32600, "thread not found");
+        break;
+      }
+      // Reject a missing override even when the thread's stored selection looks right.
+      if (t.model === "studio-vision" && p.effort !== "high") {
+        fail(-32600, "missing selected effort");
         break;
       }
       if (live.has(t.id)) {

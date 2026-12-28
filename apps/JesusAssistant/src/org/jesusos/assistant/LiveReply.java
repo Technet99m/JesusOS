@@ -618,12 +618,17 @@ final class LiveReply
                             .put("messageId", command.messageId)
                             .put("text", prompt);
             if (state.threadId.isEmpty() && !state.selection.isEmpty()) {
-                int split = state.selection.indexOf('|');
-                out.put(
-                        "modelSelection",
+                String base = ScenarioModels.base(state.selection);
+                String effort = ScenarioModels.effort(state.selection);
+                int split = base.indexOf('|');
+                JSONObject model =
                         new JSONObject()
-                                .put("instanceId", state.selection.substring(0, split))
-                                .put("model", state.selection.substring(split + 1)));
+                                .put("instanceId", base.substring(0, split))
+                                .put("model", base.substring(split + 1));
+                if (!effort.isEmpty()) {
+                    model.put("options", new JSONObject().put("reasoningEffort", effort));
+                }
+                out.put("modelSelection", model);
             }
             // Only a fresh local shortcut uses the short-lived inbox. An explicit
             // remote project, an existing conversation and the main client stay ordinary.

@@ -97,7 +97,7 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 	}
 	t.bridge, t.route, t.project, t.label = bridge, route, s.ProjectID, s.Label
 	fresh := r.ThreadID == ""
-	if r.ModelSelection != nil && !slices.Contains(bridge.models(ctx, t.env), *r.ModelSelection) {
+	if r.ModelSelection != nil && !bridge.models(ctx, t.env).supports(*r.ModelSelection) {
 		return modelUnavailable
 	}
 	file := r.Context != nil && (len(r.Context.Picture) > 0 || r.Context.File != nil)

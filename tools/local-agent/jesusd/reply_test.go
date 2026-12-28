@@ -126,21 +126,26 @@ func TestCardRealServer(t *testing.T) {
 		r.Text = "SlowStudio906"
 	}
 	start := time.Now()
-	unavailable := testCard()
-	unavailable.ModelSelection = &cardModel{"codex", "no-such-fixture-model"}
-	c := dial()
-	c.SetDeadline(time.Now().Add(20 * time.Second))
-	if _, err := c.Write(cardLine(t, unavailable)); err != nil {
-		t.Fatal(err)
+	for _, choice := range []cardModel{
+		{"codex", "no-such-fixture-model", nil},
+		{"codex", "studio-vision", &modelOptions{"unlisted"}},
+	} {
+		unavailable := testCard()
+		unavailable.ModelSelection = &choice
+		c := dial()
+		c.SetDeadline(time.Now().Add(20 * time.Second))
+		if _, err := c.Write(cardLine(t, unavailable)); err != nil {
+			t.Fatal(err)
+		}
+		var failed struct {
+			Accepted         *bool
+			Reason, ThreadID string
+		}
+		if json.NewDecoder(c).Decode(&failed) != nil || failed.Accepted == nil || *failed.Accepted || failed.ThreadID != "" || failed.Reason != "model_unavailable" {
+			t.Fatalf("unavailable selection accepted: %+v", choice)
+		}
+		c.Close()
 	}
-	var failed struct {
-		Accepted         *bool
-		Reason, ThreadID string
-	}
-	if json.NewDecoder(c).Decode(&failed) != nil || failed.Accepted == nil || *failed.Accepted || failed.ThreadID != "" || failed.Reason != "model_unavailable" {
-		t.Fatal("missing model did not fail closed")
-	}
-	c.Close()
 	first := run(r, false)
 	if slow && (time.Since(start) < 5*time.Minute || strings.Count(first["text"].(string), "LabPulse Studio ") != 33 || first["seq"].(float64) < 33) {
 		t.Fatal("incomplete slow stream")

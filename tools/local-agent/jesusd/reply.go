@@ -12,7 +12,6 @@ import (
 	"maps"
 	"net"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -180,7 +179,7 @@ func (t *replyTarget) prepare(ctx context.Context, r *cardRequest, root string) 
 			}
 			return refused
 		}
-		if r.ModelSelection != nil && !slices.Contains(t.api.models(ctx), *r.ModelSelection) {
+		if r.ModelSelection != nil && !t.api.models(ctx).supports(*r.ModelSelection) {
 			return modelUnavailable
 		}
 		r.ThreadID = relatedID(r.CommandID, "thread")

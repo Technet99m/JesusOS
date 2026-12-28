@@ -14,4 +14,20 @@
     <string name="models_retry">No models available. Check sign-in and connection, then tap to retry.</string>
     <string name="models_refused">Model unavailable. Choose another in Settings → Agents → Models.</string>
     <string name="models_new_thread">Model changed. Send again to start a new chat.</string>
+    <string name="models_model">Model · %1$s</string>
+    <string name="models_effort">Reasoning effort</string>
+    <string name="models_effort_default">Default</string>
+    <string name="models_effort_project">Choose a model to set reasoning effort. Project default inherits your T3 settings.</string>
+    <string name="models_effort_fixed">This model has no adjustable reasoning effort.</string>
+    <string name="models_extra_high">Extra high</string>
+    <string name="models_save">Save</string>
+    <string name="models_stale">Your saved choice is unavailable. Select another model or use the project default.</string>
+    <style name="ModelSection" parent="JosText.Label">
+        <item name="android:layout_marginHorizontal">24dp</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:accessibilityHeading">true</item>
+        <item name="android:textColor">@color/jos_accent</item>
+        <item name="android:textSize">14sp</item>
+    </style>
 </resources>
