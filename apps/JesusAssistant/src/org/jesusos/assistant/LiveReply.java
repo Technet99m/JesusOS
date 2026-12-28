@@ -48,6 +48,7 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -87,7 +88,7 @@ final class LiveReply
     private static final long STOP_MS = 20_000;
     private static final int MAX_NAME = 80;
     // A second tap this soon was meant for the button that has just moved away.
-    private static final long QUIET_MS = 250;
+    private static final long QUIET_MS = ViewConfiguration.getDoubleTapTimeout();
 
     /** How the body is laid out. */
     private enum Look {
@@ -363,8 +364,11 @@ final class LiveReply
                         .getMaximumWindowMetrics()
                         .getBounds()
                         .height();
-        int height = Math.round(picture.getHeight() * (at[1] / (float) screen));
-        if (height < picture.getHeight() / 4 || height >= picture.getHeight()) return picture;
+        int height = LiveReplySource.uncoveredHeight(picture.getHeight(), screen, at[1]);
+        if (height == 0) {
+            picture.recycle();
+            return null;
+        }
         Bitmap cut = Bitmap.createBitmap(picture, 0, 0, picture.getWidth(), height);
         if (cut != picture) picture.recycle();
         return cut;
@@ -943,7 +947,7 @@ final class LiveReply
             listen(false);
             leavePrompt();
         }
-        render();
+        changed();
         return true;
     }
 
