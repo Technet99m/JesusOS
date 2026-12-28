@@ -2,9 +2,9 @@
 <resources>
     <string name="app_name">Tunnel lab</string>
     <string name="simulation">Offline simulation</string>
-    <string name="warning">No VPN starts and no traffic moves. Use disposable test keys only.</string>
-    <string name="import_title">Import a test profile</string>
-    <string name="instructions">Paste a synthetic WireGuard configuration with a documentation endpoint or 10.0.2.2. Leaving clears unsaved input and stops all simulations.</string>
+    <string name="warning">Testing only · No VPN traffic</string>
+    <string name="import_title">Paste configuration</string>
+    <string name="instructions">Use a documentation endpoint or 10.0.2.2. Leaving stops simulations and clears unsaved input.</string>
     <string name="hint">Paste test configuration</string>
     <string name="validate">Validate</string>
     <string name="clear">Clear</string>

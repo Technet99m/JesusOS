@@ -18,7 +18,6 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.jesusos.wireguard.ManagerSession;
 import org.jesusos.wireguard.StoreException;
@@ -47,6 +46,7 @@ public final class LiveActivity extends ManagerActivity implements ServiceConnec
     private static LiveActivity owner;
     private static final Executor DOCUMENTS = Executors.newSingleThreadExecutor();
     private int next;
+    private int vpnNotice;
     private Uri picked;
     private AlertDialog dialog;
     private QrCamera scanner;
@@ -58,6 +58,8 @@ public final class LiveActivity extends ManagerActivity implements ServiceConnec
         if (isFinishing()) return;
         FrameLayout actions = findViewById(R.id.import_actions);
         getLayoutInflater().inflate(R.layout.import_buttons, actions, true);
+        actions.getChildAt(0).setClipToOutline(true);
+        findViewById(R.id.paste).setOnClickListener(v -> paste());
         findViewById(R.id.file)
                 .setOnClickListener(
                         v -> {
@@ -89,6 +91,10 @@ public final class LiveActivity extends ManagerActivity implements ServiceConnec
 
     @Override
     void importsReady() {
+        if (vpnNotice != 0) {
+            notice(getString(vpnNotice), vpnNotice == R.string.denied);
+            vpnNotice = 0;
+        }
         findViewById(R.id.import_actions).setVisibility(View.VISIBLE);
         int action = next;
         Uri uri = picked;
@@ -114,31 +120,38 @@ public final class LiveActivity extends ManagerActivity implements ServiceConnec
     }
 
     private void message(int id) {
-        ((TextView) findViewById(R.id.status)).setText(id);
+        notice(getString(id), true);
     }
 
     private void chooseQr() {
-        dialog =
+        View sources = getLayoutInflater().inflate(R.layout.qr_sources, null);
+        AlertDialog choices =
                 new AlertDialog.Builder(this)
                         .setTitle(R.string.qr)
-                        .setItems(
-                                new String[] {
-                                    getString(R.string.camera), getString(R.string.image)
-                                },
-                                (d, index) -> {
-                                    if (!canImport()) return;
-                                    if (index == 1) pick(IMAGE);
-                                    else if (checkSelfPermission(Manifest.permission.CAMERA)
-                                            == PackageManager.PERMISSION_GRANTED) camera();
-                                    else
-                                        requestPermissions(
-                                                new String[] {Manifest.permission.CAMERA}, CAMERA);
-                                })
-                        .setNegativeButton(android.R.string.cancel, null)
+                        .setView(sources)
+                        .setNegativeButton(R.string.cancel, null)
                         .create();
-        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        dialog.show();
-        dialog.getListView().setFilterTouchesWhenObscured(true);
+        dialog = choices;
+        choices.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        sources.findViewById(R.id.image)
+                .setOnClickListener(
+                        v -> {
+                            if (!canImport()) return;
+                            choices.dismiss();
+                            pick(IMAGE);
+                        });
+        sources.findViewById(R.id.camera)
+                .setOnClickListener(
+                        v -> {
+                            if (!canImport()) return;
+                            choices.dismiss();
+                            if (checkSelfPermission(Manifest.permission.CAMERA)
+                                    == PackageManager.PERMISSION_GRANTED) camera();
+                            else
+                                requestPermissions(
+                                        new String[] {Manifest.permission.CAMERA}, CAMERA);
+                        });
+        choices.show();
     }
 
     @Override
@@ -170,10 +183,11 @@ public final class LiveActivity extends ManagerActivity implements ServiceConnec
         AlertDialog progress =
                 new AlertDialog.Builder(this)
                         .setMessage(R.string.reading)
-                        .setNegativeButton(android.R.string.cancel, (d, i) -> cancelRead())
+                        .setNegativeButton(R.string.cancel, (d, i) -> cancelRead())
                         .setOnCancelListener(d -> cancelRead())
                         .create();
         dialog = progress;
+        progress.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         progress.show();
         DOCUMENTS.execute(
                 () -> {
@@ -279,20 +293,14 @@ public final class LiveActivity extends ManagerActivity implements ServiceConnec
             }
             return;
         }
-        if (code == 1)
-            Toast.makeText(
-                            this,
-                            result == RESULT_OK
-                                    ? "VPN authorized. Tap Start to connect."
-                                    : "VPN permission denied",
-                            Toast.LENGTH_LONG)
-                    .show();
+        if (code == 1) vpnNotice = result == RESULT_OK ? R.string.authorized : R.string.denied;
     }
 
     @Override
     void details(ManagerSession.Row row, TextView state) {
         long[] values = service.stats(row);
         if (values == null) {
+            state.setTextColor(getColor(R.color.danger));
             state.setText(R.string.reserved);
             return;
         }

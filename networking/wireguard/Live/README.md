@@ -4,15 +4,15 @@ Install the **Live** variant on a fresh x86_64 Android 13+ emulator. It uses the
 
 ## Import a tunnel
 
-Use a disposable [supported configuration](../profiles/README.md#import) with numeric endpoints. From WireGuard tunnels, choose one of the following.
+Use a disposable [supported configuration](../profiles/README.md#import) with numeric endpoints. Open **WireGuard**. Saved tunnels appear first. Under **Add a tunnel**, choose one of the following.
 
-- **Open file** uses Android's document picker. Select a UTF-8 `.conf` file up to 64 KiB. Generic MIME types are accepted. The parser checks the contents.
+- **Import from file** uses Android's document picker. Select a UTF-8 `.conf` file up to 64 KiB. Generic MIME types are accepted. The parser checks the contents.
 - **Scan QR code** offers **Use camera** or **Choose image**. Only the camera requests permission. Choose an image up to 8 MiB with a single complete QR code containing the configuration. Both paths decode locally. An emulator without a camera can use the image picker.
-- Paste into the masked field and choose **Validate**.
+- **Paste configuration** opens a masked field. Paste the configuration and choose **Validate**.
 
 Check the profile number and peer and route counts, then choose **Save encrypted** or **Discard**. Saving leaves the new profile stopped. Leaving clears a pending review. The app creates no temporary plaintext file and does not request a persistent picker grant. Original files and images remain with their provider. The picker may show thumbnails, so treat QR images as keys.
 
-Settings can open `org.jesusos.wgmanager/.LiveActivity` with `android.intent.action.MAIN`, `org.jesusos.wgmanager.action.IMPORT_FILE` or `org.jesusos.wgmanager.action.IMPORT_QR`. Start it from the calling activity in the same task so Back returns to the caller. Only the action selects a screen. No configuration, URI or approval is read from the launch intent.
+Settings can open `org.jesusos.wgmanager/.LiveActivity` with `android.intent.action.MAIN`, `org.jesusos.wgmanager.action.IMPORT_FILE` or `org.jesusos.wgmanager.action.IMPORT_QR`. Start it from the calling activity in the same task so Back and the toolbar arrow return to the caller. Only the action selects a screen. No configuration, URI or approval is read from the launch intent.
 
 ## Manage tunnels
 
@@ -59,7 +59,7 @@ adb -s "$ANDROID_SERIAL" shell am instrument -w -r org.jesusos.wgseed/org.jesuso
 adb -s "$ANDROID_SERIAL" uninstall org.jesusos.wgseed
 ```
 
-Require `import=PASS`. Open WireGuard lab. Start A and B (slots 1 and 2). B owns both defaults and DNS at `10.73.2.1`. A, C and D own more specific IPv4 /24 and IPv6 /64 routes. Run the first command. Start C and D and try slot 5. Require a conflict with slot 5 still stopped. Run the second command.
+Require `import=PASS`. Open **WireGuard**. Start A and B (slots 1 and 2). B owns both defaults and DNS at `10.73.2.1`. A, C and D own more specific IPv4 /24 and IPv6 /64 routes. Run the first command. Start C and D and try slot 5. Require a conflict with slot 5 still stopped. Run the second command.
 
 ```bash
 adb -s "$ANDROID_SERIAL" shell am instrument -w -r org.jesusos.wgprobe/.Probe

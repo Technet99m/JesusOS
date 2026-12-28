@@ -19,6 +19,7 @@ import android.os.HandlerThread;
 import android.util.Size;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.View;
 import android.view.WindowManager;
 
 import java.nio.ByteBuffer;
@@ -40,13 +41,14 @@ final class QrCamera extends CameraDevice.StateCallback implements SurfaceHolder
     QrCamera(Activity activity, Consumer<String> result) {
         this.activity = activity;
         this.result = result;
-        preview = new SurfaceView(activity);
+        View frame = activity.getLayoutInflater().inflate(R.layout.scanner, null);
+        preview = frame.findViewById(R.id.preview);
         preview.setSecure(true);
         dialog =
                 new AlertDialog.Builder(activity)
                         .setTitle(R.string.scan)
-                        .setView(preview)
-                        .setNegativeButton(android.R.string.cancel, null)
+                        .setView(frame)
+                        .setNegativeButton(R.string.cancel, null)
                         .create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.setOnDismissListener(d -> close());
