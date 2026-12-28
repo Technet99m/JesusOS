@@ -79,4 +79,12 @@
     <item name="live_collapse" type="id" />
     <item name="live_fold" type="id" />
     <string name="live_channel">Replies</string>
+    <string name="live_rewrite_selection">Rewrite selection</string>
+    <string name="live_rewrite_message">Rewrite message</string>
+    <string name="live_remove_selection">Selection attached · Remove</string>
+    <string name="live_remove_message">Message attached · Remove</string>
+    <string name="live_replace_selection">Replace selection</string>
+    <string name="live_replace_message">Replace message</string>
+    <string name="live_undo">Undo</string>
+    <string name="live_undone">Restored your draft in %s. Nothing was sent.</string>
 </resources>

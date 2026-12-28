@@ -85,8 +85,43 @@ public final class LiveReplySourceTest {
         }
     }
 
+    private static void rewrite() {
+        String text = "  Будь ласка 🌍\nДякую!  ";
+        LiveReplySource range = new LiveReplySource(APP, "Chat", "handle", text, true);
+        LiveReplySource normal = range.forQuestion(false);
+        check(normal.field == null && normal.excerpt == null);
+        check(normal.prompt("Why?", false).equals("Why?"));
+        check(normal.insertText(reply("complete", "Yes", false)) == null);
+        check("Yes".equals(normal.copyText(reply("complete", "Yes", false), false)));
+        check(range.forQuestion(true) == range && range.selection);
+        check(range.prompt("Nicer", false).endsWith("\n" + text));
+        check(!range.prompt("Shorter", true).contains(text));
+        String block = "```text\n" + text + "\n```";
+        LiveReplyState answer = reply("complete", block, false);
+        check(text.equals(range.insertText(answer)));
+        check(range.copyText(answer, false) == null);
+        check(range.copyText(answer, true) != null);
+        check(range.insertText(reply("working", block, false)) == null);
+        check(range.insertText(reply("complete", block, true)) == null);
+        for (String bad :
+                new String[] {
+                    "Sure!",
+                    "Here it is:\n" + block,
+                    block + "\ncomment",
+                    block + block,
+                    "```text\nnever closed",
+                    "```text\n\n```",
+                    "```text\nwrong\u202e\n```"
+                }) {
+            check(range.insertText(reply("complete", bad, false)) == null);
+        }
+        check("Plain".equals(range.copyText(reply("complete", "Plain", false), false)));
+        check(range.withoutReplacement("handle").excerpt == null);
+    }
+
     public static void main(String[] args) {
         copyAfterRestart();
+        rewrite();
         check(!LiveReplySource.sameDisclosure(true, false, true));
         check(!LiveReplySource.sameDisclosure(true, true, false));
         check(LiveReplySource.sameDisclosure(true, false, false));

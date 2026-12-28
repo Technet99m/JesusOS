@@ -104,6 +104,7 @@ final class LiveReply
         final LiveReplySource from;
         final boolean photo;
         Bitmap picture;
+        boolean rewrite;
 
         Subject(LiveReplySource from, Bitmap picture, boolean photo) {
             this.from = from;
@@ -245,9 +246,13 @@ final class LiveReply
     /**
      * Opens the prompt over the current app. The picture may be null. The next question continues a
      * conversation that is still on screen or ended a moment ago, and otherwise starts a new one.
-     * {@code field} is what {@link DraftPermit#remember} returned before this window appeared.
+     * {@code field} is what {@link DraftPermit#inspect} returned before this window appeared.
      */
     void compose(Bitmap picture, String label, String name, String field, boolean photo) {
+        compose(picture, new LiveReplySource(name, label, field), photo);
+    }
+
+    void compose(Bitmap picture, LiveReplySource editor, boolean photo) {
         // In this app's own screens, the chat itself is the place to ask.
         boolean here = !photo && !screens.isEmpty();
         if (locked() || here) {
@@ -258,11 +263,7 @@ final class LiveReply
         locked = false;
         dropPicture();
         Bitmap readable = readable(picture);
-        subject =
-                new Subject(
-                        new LiveReplySource(name, label, field),
-                        photo ? readable : withoutCard(readable),
-                        photo);
+        subject = new Subject(editor, photo ? readable : withoutCard(readable), photo);
         if (state != null
                 && draft == null
                 && state.settled()
@@ -447,7 +448,15 @@ final class LiveReply
         String text = written.trim();
         if (text.isEmpty() || held()) return;
         listen(false);
-        if (!SendToAgentInput.messageFits(text)) {
+        LiveReplySource from =
+                source.next(
+                        subject == null
+                                ? null
+                                : subject.photo
+                                        ? LiveReplySource.NONE
+                                        : subject.from.forQuestion(subject.rewrite));
+        String prompt = from.prompt(text, subject == null);
+        if (!SendToAgentInput.messageFits(prompt)) {
             EditText field = panel.findViewById(R.id.live_text);
             field.setError(app.getString(R.string.send_to_agent_message_long));
             return;
@@ -488,8 +497,7 @@ final class LiveReply
         draft = null;
         // Only now, so that a prompt the user closes again leaves the last answer where it belongs.
         // A camera photo supplies context but has no editor behind it.
-        source =
-                source.next(about == null ? null : about.photo ? LiveReplySource.NONE : about.from);
+        source = from;
         state.sent(command);
         steps.sent();
         ((EditText) panel.findViewById(R.id.live_text)).setText("");
@@ -499,7 +507,7 @@ final class LiveReply
                         () -> {
                             JSONObject out;
                             try {
-                                out = request(asked, command, about, route);
+                                out = request(asked, command, about, route, prompt);
                             } catch (RuntimeException unreadable) {
                                 out = null;
                             }
@@ -538,6 +546,10 @@ final class LiveReply
         Subject about = sentAbout;
         JSONObject context = request == null ? null : request.optJSONObject("context");
         String jpeg = context == null ? "" : context.optString("picture");
+        if (about != null && about.rewrite) {
+            subject = about;
+            return;
+        }
         if (about == null || jpeg.isEmpty()) return;
         byte[] data = Base64.decode(jpeg, Base64.NO_WRAP);
         subject =
@@ -553,7 +565,11 @@ final class LiveReply
     }
 
     private static JSONObject request(
-            LiveReplyState state, LiveReplyState.Command command, Subject about, String route) {
+            LiveReplyState state,
+            LiveReplyState.Command command,
+            Subject about,
+            String route,
+            String prompt) {
         try {
             JSONObject out =
                     new JSONObject()
@@ -562,8 +578,8 @@ final class LiveReply
                             .put("routeId", route)
                             .put("commandId", command.commandId)
                             .put("messageId", command.messageId)
-                            .put("text", command.text);
-            if (about == null) return out;
+                            .put("text", prompt);
+            if (about == null || about.rewrite) return out;
             JSONObject context = new JSONObject();
             if (!about.from.label.isEmpty()) context.put("app", about.from.label);
             if (!about.from.name.isEmpty()) context.put("package", about.from.name);
@@ -622,7 +638,8 @@ final class LiveReply
                 dispatch();
                 return;
             default:
-                if (canInsert()) insert();
+                if (canUndo()) insert(true);
+                else if (canInsert()) insert(false);
                 else {
                     String text = copyText();
                     if (text != null) copy(text);
@@ -660,11 +677,18 @@ final class LiveReply
                 : null;
     }
 
+    private boolean canUndo() {
+        return note == R.string.live_inserted
+                && source.excerpt != null
+                && source.field.equals(inserted);
+    }
+
     private boolean canInsert() {
         return state != null
                 && source.insertText(state) != null
                 // Nor again after an uncertain result, which could change it twice.
                 && note != R.string.live_inserted
+                && note != R.string.live_undone
                 && note != R.string.live_insert_unclear
                 && note != R.string.live_insert_stopped
                 // That field is gone, so another try can't work either.
@@ -673,9 +697,9 @@ final class LiveReply
     }
 
     /** Only from a tap, after the user could read the text. Phone Use checks the field itself. */
-    private void insert() {
+    private void insert(boolean undo) {
         String text = source.insertText(state);
-        if (text == null) return;
+        if (!undo && text == null) return;
         DraftPermit permit = new DraftPermit(app, source.field);
         draft = permit;
         changed();
@@ -690,15 +714,20 @@ final class LiveReply
                                         : R.string.live_insert_refused);
                         return;
                     }
-                    permit.apply(
-                            text,
+                    java.util.function.Consumer<String> result =
                             applied -> {
                                 if (draft != permit) return;
                                 inserted(
                                         "applied".equals(applied)
-                                                ? R.string.live_inserted
-                                                : R.string.live_insert_unclear);
-                            });
+                                                ? (undo
+                                                        ? R.string.live_undone
+                                                        : R.string.live_inserted)
+                                                : "stale".equals(applied)
+                                                        ? R.string.live_insert_stale
+                                                        : R.string.live_insert_unclear);
+                            };
+                    if (undo) permit.undo(result);
+                    else permit.apply(text, result);
                 });
     }
 
@@ -723,6 +752,10 @@ final class LiveReply
         draft = null;
         note = result;
         if (result == R.string.live_inserted) inserted = source.field;
+        if (result == R.string.live_undone) {
+            source = source.forQuestion(false);
+            inserted = null;
+        }
         raise();
         changed();
     }
@@ -1531,6 +1564,17 @@ final class LiveReply
         on(R.id.live_more, v -> onDragUp());
         on(R.id.live_send, v -> send());
         on(
+                R.id.live_rewrite,
+                v -> {
+                    if (!steps.writing() || subject == null || subject.from.excerpt == null) return;
+                    moved(
+                            () -> {
+                                dropPicture();
+                                subject.rewrite = !subject.rewrite;
+                                draw();
+                            });
+                });
+        on(
                 R.id.live_machine,
                 v -> {
                     if (state != null || peer == null) return;
@@ -1672,6 +1716,23 @@ final class LiveReply
         if (label != 0) text(R.id.live_offer, app.getString(label));
 
         visible(R.id.live_compose, compose);
+        boolean canRewrite = compose && subject != null && subject.from.excerpt != null;
+        boolean rewriting = canRewrite && subject.rewrite;
+        visible(R.id.live_rewrite, canRewrite);
+        visible(R.id.live_excerpt, rewriting);
+        text(R.id.live_excerpt, rewriting ? subject.from.excerpt : "");
+        if (canRewrite) {
+            int action =
+                    subject.from.selection
+                            ? (rewriting
+                                    ? R.string.live_remove_selection
+                                    : R.string.live_rewrite_selection)
+                            : (rewriting
+                                    ? R.string.live_remove_message
+                                    : R.string.live_rewrite_message);
+            text(R.id.live_rewrite, app.getString(action));
+            panel.findViewById(R.id.live_rewrite).setActivated(rewriting);
+        }
         boolean picture = compose && subject != null && subject.picture != null;
         boolean cramped = cramped();
         visible(R.id.live_picture_row, picture && !cramped);
@@ -1773,7 +1834,12 @@ final class LiveReply
             case NEW_CHAT:
                 return R.string.live_new_chat;
             default:
+                if (canUndo()) return R.string.live_undo;
                 if (!canInsert()) return copyText() == null ? 0 : R.string.live_copy;
+                if (source.excerpt != null)
+                    return source.selection
+                            ? R.string.live_replace_selection
+                            : R.string.live_replace_message;
                 return source.field != null && source.field.equals(inserted)
                         ? R.string.live_insert_again
                         : R.string.live_insert;
