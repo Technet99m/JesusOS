@@ -275,7 +275,8 @@ final class LiveReply
         steps.ask();
         opening = true;
         closing = false;
-        render();
+        // A fresh prompt supersedes any recovery notification for the previous conversation.
+        changed();
         if (panel != null) new Covered(panel).watch();
     }
 
@@ -406,7 +407,8 @@ final class LiveReply
      * reply the user has already seen only comes back if they ask for it.
      */
     void restore(boolean asked) {
-        if (state != null) return;
+        // A notification tap can already be queued when a new prompt cancels the notification.
+        if (state != null || steps.writing() || subject != null || !written.isEmpty()) return;
         SharedPreferences saved = saved();
         String environment = saved.getString("environment", "");
         String thread = saved.getString("thread", "");
@@ -615,7 +617,7 @@ final class LiveReply
                 startOver();
                 steps.ask();
                 opening = true;
-                render();
+                changed();
                 return;
             case SIGN_IN:
                 fold();
@@ -899,6 +901,7 @@ final class LiveReply
 
     /** The notification has no discard prompt. Leave unsent text available on the card. */
     void dismissFromNotification() {
+        if (state == null && steps.writing()) return;
         if (written.trim().isEmpty()) dismiss();
         else if (state != null) minimize();
     }
@@ -969,7 +972,7 @@ final class LiveReply
             steps.ask();
         } else steps.write();
         opening = true;
-        render();
+        changed();
     }
 
     // Speech
