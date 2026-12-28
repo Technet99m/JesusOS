@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"golang.zx2c4.com/wireguard/device"
+	"golang.zx2c4.com/wireguard/tun"
 	"golang.zx2c4.com/wireguard/tun/netstack"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
@@ -28,8 +29,14 @@ type network struct {
 }
 
 func plan(shared bool) [2]network {
-	var result [2]network
-	for i, name := range []string{"a", "b"} {
+	all := networks(shared, 2)
+	return [2]network{all[0], all[1]}
+}
+
+func networks(shared bool, count int) []network {
+	result := make([]network, count)
+	for i := range result {
+		name := string(rune('a' + i))
 		v4 := fmt.Sprintf("10.73.%d.", i+1)
 		v6 := fmt.Sprintf("fd73:%d::", i+1)
 		n := network{
@@ -65,10 +72,42 @@ PersistentKeepalive = 5
 `, clientKey.String(), addresses[0], addresses[1], mtu, serverPublic.String(), n.routes[0], n.routes[1], port)
 }
 
+// Count decrypted probes for other fixtures before the peer stack can discard them.
+type observedTun struct {
+	tun.Device
+	local [2]netip.Addr
+	wrong atomic.Uint64
+}
+
+func (t *observedTun) Write(bufs [][]byte, offset int) (int, error) {
+	for _, b := range bufs {
+		p := b[offset:]
+		var dst netip.Addr
+		if len(p) >= 20 && p[0]>>4 == 4 {
+			dst = netip.AddrFrom4([4]byte(p[16:20]))
+		}
+		if len(p) >= 40 && p[0]>>4 == 6 {
+			dst = netip.AddrFrom16([16]byte(p[24:40]))
+		}
+		if dst == t.local[0] || dst == t.local[1] {
+			continue
+		}
+		for _, n := range probeNetworks {
+			if dst == n.server[0] || dst == n.server[1] {
+				t.wrong.Add(1)
+			}
+		}
+	}
+	return t.Device.Write(bufs, offset)
+}
+
+var probeNetworks = networks(false, 4)
+
 type tunnel struct {
-	dev   *device.Device
-	stack *netstack.Net
-	bind  *loopbackBind
+	observed *observedTun
+	dev      *device.Device
+	stack    *netstack.Net
+	bind     *loopbackBind
 }
 
 func newTunnel(local [2]netip.Addr, private, remote wgtypes.Key, allowed [2]netip.Prefix, port uint16) (*tunnel, error) {
@@ -77,7 +116,8 @@ func newTunnel(local [2]netip.Addr, private, remote wgtypes.Key, allowed [2]neti
 		return nil, err
 	}
 	bind := new(loopbackBind)
-	dev := device.NewDevice(tun, bind, device.NewLogger(device.LogLevelSilent, ""))
+	observed := &observedTun{Device: tun, local: local}
+	dev := device.NewDevice(observed, bind, device.NewLogger(device.LogLevelSilent, ""))
 	conf := fmt.Sprintf("private_key=%s\npublic_key=%s\nallowed_ip=%s\nallowed_ip=%s\n",
 		hex.EncodeToString(private[:]), hex.EncodeToString(remote[:]), allowed[0], allowed[1])
 	if port != 0 {
@@ -92,7 +132,7 @@ func newTunnel(local [2]netip.Addr, private, remote wgtypes.Key, allowed [2]neti
 		dev.Close()
 		return nil, err
 	}
-	return &tunnel{dev, stack, bind}, nil
+	return &tunnel{observed, dev, stack, bind}, nil
 }
 
 type peer struct {
@@ -200,6 +240,7 @@ func (p *peer) change(action string) error {
 }
 
 type stats struct {
+	Wrong     uint64 `json:"wrong_destination"`
 	State     string `json:"state"`
 	Port      uint16 `json:"listen_port"`
 	Handshake int64  `json:"last_handshake_unix"`
@@ -221,7 +262,7 @@ func (p *peer) stats() (stats, error) {
 		return stats{}, errors.New("WireGuard counters unavailable")
 	}
 	// UAPI returns private material alongside counters. Only allow numeric fields.
-	s := stats{
+	s := stats{Wrong: p.observed.wrong.Load(),
 		State: p.state, Dropped: p.bind.dropped.Load(),
 		DNS4: p.answers[0].Load(), DNS6: p.answers[1].Load(),
 		V4: p.requests[0].Load(), V6: p.requests[1].Load(),

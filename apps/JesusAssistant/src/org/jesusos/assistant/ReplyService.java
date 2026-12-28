@@ -33,7 +33,7 @@ public final class ReplyService extends Service {
         if (SHOW.equals(action)) reply.show();
         else if (STOP.equals(action)) reply.stop();
         else if (CHAT.equals(action)) reply.openChat();
-        else if (DISMISS.equals(action)) reply.dismiss();
+        else if (DISMISS.equals(action)) reply.dismissFromNotification();
         reply.serve(this);
         return reply.live() ? START_STICKY : START_NOT_STICKY;
     }

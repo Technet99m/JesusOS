@@ -45,11 +45,27 @@ public final class LiveReplyStateTest {
 
     public static void main(String[] args) {
         promotion();
+        LiveReplyState peer = new LiveReplyState("studio", "thread");
+        peer.sent(new Command("c1", "m1", "Again"));
+        peer.matchTimeline("m1", "remote-1");
+        check(peer.pagePrompt().equals("remote-1"));
+        peer.sent(new Command("c2", "m2", "Again"));
+        peer.matchTimeline("m1", "remote-1");
+        check(peer.pagePrompt().isEmpty());
+        peer.matchTimeline("m2", "remote-2");
+        check(peer.pagePrompt().equals("remote-2"));
         // A new conversation takes its IDs from the first snapshot and then keeps them.
         LiveReplyState s = asked("");
         check(s.phase == Phase.SENDING && s.live() && !s.canReply() && s.messageId.equals("m1"));
         check(snap(s, 1, "queued", "", ""));
         check(s.threadId.equals("t1") && s.environmentId.equals("phone"));
+        check(s.sameConversation("phone", "t1", true));
+        check(s.sameConversation(LiveReplyState.LOCAL, "t1", true));
+        check(!s.sameConversation("phone", "t2", true));
+        check(!s.sameConversation("phone", "t1", false));
+        LiveReplyState remote = new LiveReplyState("studio", "t1");
+        check(remote.sameConversation("studio", "t1", false));
+        check(!remote.sameConversation("other", "t1", false));
         check(snap(s, 2, "working", "Hel", ""));
         check(!snap(s, 2, "working", "old", "") && !snap(s, 1, "working", "old", ""));
         check(!s.apply(9, "other", "t1", "r1", "working", "x", false, "", "", false));

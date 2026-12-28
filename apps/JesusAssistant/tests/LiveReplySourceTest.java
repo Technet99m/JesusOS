@@ -1,5 +1,7 @@
 package org.jesusos.assistant;
 
+import org.jesusos.assistant.LiveReplySource.Edit;
+
 public final class LiveReplySourceTest {
     private static final String APP = "org.example.chat";
 
@@ -85,6 +87,34 @@ public final class LiveReplySourceTest {
         }
     }
 
+    private static void undoAfterRefusal() {
+        for (boolean selection : new boolean[] {false, true}) {
+            LiveReplySource target = new LiveReplySource(APP, "Chat", "one", "old", selection);
+            LiveReplySource other = new LiveReplySource(APP, "Chat", "two", "old", selection);
+            Edit undo = Edit.INSERT.completed(target, "applied");
+            check(undo.canUndo(target, "one"));
+            check(!undo.canUndo(other, "one") && !undo.canUndo(chat("one"), "one"));
+            check(!Edit.INSERT.canUndo(target, "one")); // A new reply in the same editor.
+            for (String refusal : new String[] {"stopped", "busy", "unavailable", "protected"}) {
+                undo = undo.prepared(refusal);
+                check(undo == Edit.UNDO && undo.canUndo(target, "one"));
+            }
+            for (String reason : new String[] {"stale", "invalid", "disabled", "duplicate", ""}) {
+                check(undo.prepared(reason) == Edit.CLOSED);
+            }
+            check(Edit.INSERT.prepared("protected") == Edit.INSERT);
+            check(Edit.CLOSED.prepared("protected") == Edit.CLOSED);
+            Edit dispatched = undo.prepared("ready");
+            check(dispatched == Edit.CLOSED && dispatched.prepared("stopped") == Edit.CLOSED);
+            for (String result : new String[] {"stale", "unverified", "stopped", "unavailable"}) {
+                check(undo.completed(target, result) == Edit.CLOSED);
+                check(Edit.INSERT.completed(target, result) == Edit.CLOSED);
+            }
+            check(undo.completed(target, "applied") == Edit.CLOSED);
+            check(Edit.INSERT.completed(chat("one"), "applied") == Edit.CLOSED);
+        }
+    }
+
     private static void rewrite() {
         String text = "  Будь ласка 🌍\nДякую!  ";
         LiveReplySource range = new LiveReplySource(APP, "Chat", "handle", text, true);
@@ -122,11 +152,19 @@ public final class LiveReplySourceTest {
     public static void main(String[] args) {
         copyAfterRestart();
         rewrite();
+        undoAfterRefusal();
         check(!LiveReplySource.sameDisclosure(true, false, true));
         check(!LiveReplySource.sameDisclosure(true, true, false));
         check(LiveReplySource.sameDisclosure(true, false, false));
         check(LiveReplySource.sameDisclosure(true, true, true));
         check(LiveReplySource.sameDisclosure(false, false, true));
+        // An expanded card covers up to 82% of the screen. Never send it with the next ask.
+        check(LiveReplySource.uncoveredHeight(1000, 2000, 360) == 0);
+        check(LiveReplySource.uncoveredHeight(1000, 2000, 499) == 0);
+        check(LiveReplySource.uncoveredHeight(1000, 2000, 500) == 250);
+        check(LiveReplySource.uncoveredHeight(1000, 2000, 1301) == 650);
+        check(LiveReplySource.uncoveredHeight(1000, 2000, 2000) == 0);
+        check(LiveReplySource.uncoveredHeight(1000, 0, 0) == 0);
         LiveReplySource a = LiveReplySource.NONE.next(chat("field-a"));
         check("field-a".equals(a.field));
         // A gesture over the same draft may cross an expiry, unlink or New chat.

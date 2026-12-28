@@ -547,7 +547,8 @@ public final class T3Activity extends Activity {
     /** Notices a restarted service even if the page's own requests don't fail visibly. */
     private void watch() {
         if (!resumed) return;
-        if (browser != null) connect(false);
+        // A routine reconnect would invalidate the pending History result.
+        if (browser != null && !historyBusy) connect(false);
         root.postDelayed(watch, WATCH_MS);
     }
 

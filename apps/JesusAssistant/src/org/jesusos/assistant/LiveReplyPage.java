@@ -1,6 +1,7 @@
 package org.jesusos.assistant;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.SslError;
@@ -69,7 +70,7 @@ final class LiveReplyPage extends FrameLayout {
     private WebView browser;
     private T3Session session;
     private long began;
-    private int turns;
+    private int turns, generation;
     private String question = "";
     private boolean finished, ready, worked, closed;
     // When the page was first and last known to be good.
@@ -135,14 +136,23 @@ final class LiveReplyPage extends FrameLayout {
 
     /** What the card knows about the conversation. A new answer is again read from its start. */
     void follow(int turns, boolean finished, String question) {
-        boolean next = turns != this.turns;
+        boolean next = turns != this.turns || !question.equals(this.question);
         this.turns = turns;
         this.finished = finished;
-        this.question = linked ? "" : question;
-        if (next && browser != null && isShown()) {
+        this.question = question;
+        if (!next) return;
+        // The previous question must never cover a new plain-text answer.
+        hidePage();
+        if (browser != null && isShown()) {
             main.removeCallbacks(check);
             main.post(check);
         }
+    }
+
+    private void hidePage() {
+        generation++;
+        ready = false;
+        setAlpha(0);
     }
 
     /** Whether it worked for a while, so that a new page is worth a try. */
@@ -179,6 +189,7 @@ final class LiveReplyPage extends FrameLayout {
         addView(browser, new LayoutParams(-1, -1));
         // Agents may be paired with that machine itself. Then the client goes on to its thread.
         paths.put("/" + path);
+        if (!isShown()) browser.onPause();
         load(linked ? ENVIRONMENT : path);
     }
 
@@ -194,7 +205,7 @@ final class LiveReplyPage extends FrameLayout {
                             else close();
                         });
         main.removeCallbacks(check);
-        main.postDelayed(check, POLL_MS);
+        if (isShown()) main.postDelayed(check, POLL_MS);
     }
 
     /** The phone's own ID leads to the linked machine's thread. */
@@ -213,7 +224,8 @@ final class LiveReplyPage extends FrameLayout {
     }
 
     private void check() {
-        if (closed || browser == null) return;
+        if (closed || browser == null || !isShown()) return;
+        int expected = generation;
         long now = SystemClock.uptimeMillis();
         if (worked ? now - good > LOST_MS : now - began > READY_MS) {
             close();
@@ -235,6 +247,7 @@ final class LiveReplyPage extends FrameLayout {
                         + JSONObject.quote(question)
                         + ")",
                 value -> {
+                    if (expected != generation || !isShown()) return;
                     boolean fine = "true".equals(value);
                     if (fine) {
                         good = SystemClock.uptimeMillis();
@@ -280,7 +293,7 @@ final class LiveReplyPage extends FrameLayout {
     void close() {
         if (closed) return;
         closed = true;
-        boolean lost = worked;
+        boolean attached = getParent() != null;
         ready = false;
         main.removeCallbacksAndMessages(null);
         if (relay != null) relay.close();
@@ -292,7 +305,7 @@ final class LiveReplyPage extends FrameLayout {
             removeView(old);
             old.destroy();
         }
-        if (lost) listener.onPage();
+        if (attached) listener.onPage();
     }
 
     @Override
@@ -305,6 +318,7 @@ final class LiveReplyPage extends FrameLayout {
             main.removeCallbacks(check);
             main.post(check);
         } else {
+            generation++;
             browser.onPause();
             main.removeCallbacks(check);
         }
@@ -331,10 +345,23 @@ final class LiveReplyPage extends FrameLayout {
 
     private final class Client extends WebViewClient {
         @Override
+        public void onPageStarted(WebView page, String url, Bitmap icon) {
+            if (page != browser) return;
+            boolean visible = ready;
+            hidePage();
+            if (visible) listener.onPage();
+        }
+
+        @Override
         public boolean shouldOverrideUrlLoading(WebView page, WebResourceRequest request) {
             Uri url = request.getUrl();
             if (page != browser) return true;
-            if (T3Session.local(session.address, url)) return false;
+            if (T3Session.local(session.address, url)) {
+                if (!request.isForMainFrame() || url.getQuery() != null) return true;
+                for (int i = 0; i < paths.length(); i++)
+                    if (paths.optString(i).equals(url.getEncodedPath())) return false;
+                return true;
+            }
             if (ready && request.hasGesture() && "https".equals(url.getScheme()))
                 listener.onLink(url);
             return true;

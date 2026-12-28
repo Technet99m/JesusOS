@@ -36,10 +36,37 @@ final class MobileChatTest {
         check(false, root);
         root.visible = true;
         check(true, root);
+        // Include unimportant views, as the service does. A long thread has many wrappers.
+        AccessibilityNodeInfo[] rows = new AccessibilityNodeInfo[400];
+        for (int i = 0; i < rows.length; i++) {
+            rows[i] = new AccessibilityNodeInfo(null, new AccessibilityNodeInfo(null));
+            rows[i].visible = i >= 350;
+        }
+        AccessibilityNodeInfo thread = new AccessibilityNodeInfo(null, rows);
+        AccessibilityNodeInfo populated = new AccessibilityNodeInfo(null, marker, thread);
+        check(true, populated);
+        marker.owner = new StringBuilder(MobileChat.PACKAGE);
+        check(true, populated);
+        marker.owner = null;
+        check(false, populated);
+        marker.owner = MobileChat.PACKAGE;
+        // Even after finding a match, inspect the tail for ambiguity and mixed ownership.
+        AccessibilityNodeInfo tail = new AccessibilityNodeInfo(MARK);
+        rows[399].children[0] = tail;
+        check(false, populated);
+        tail.visible = false;
+        tail.owner = "foreign";
+        check(false, populated);
+        tail.owner = MobileChat.PACKAGE;
+        tail.window++;
+        check(false, populated);
+        rows[399].children[0] = null;
+        check(false, populated);
         // A malformed or oversized tree must not stall the service or grant access.
         root.children = new AccessibilityNodeInfo[] {root};
         check(false, root);
-        root.children = new AccessibilityNodeInfo[513];
+        root.children = new AccessibilityNodeInfo[4096];
+        java.util.Arrays.setAll(root.children, i -> new AccessibilityNodeInfo(null));
         root.children[0] = marker;
         check(false, root);
         System.out.println("Native chat visibility checks passed");

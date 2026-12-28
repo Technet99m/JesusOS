@@ -75,6 +75,16 @@ final class LiveReplyState {
     /** Whether it runs on this phone. The ID alone doesn't say so once T3 has replaced it. */
     boolean local;
 
+    private String timelinePrompt = "";
+
+    void matchTimeline(String prompt, String id) {
+        if (!prompt.isEmpty() && prompt.equals(messageId) && !id.isEmpty()) timelinePrompt = id;
+    }
+
+    String pagePrompt() {
+        return local ? messageId : timelinePrompt;
+    }
+
     /** Whether the user has seen the current outcome. */
     boolean seen = true;
 
@@ -89,11 +99,21 @@ final class LiveReplyState {
         this.threadId = threadId;
     }
 
+    /** A thread ID only identifies a conversation within its own environment. */
+    boolean sameConversation(String environment, String thread, boolean onPhone) {
+        return !thread.isEmpty()
+                && threadId.equals(thread)
+                && local == onPhone
+                && (environmentId.equals(environment)
+                        || local && (LOCAL.equals(environmentId) || LOCAL.equals(environment)));
+    }
+
     void sent(Command next) {
         // A refused question was never asked, so the corrected one takes its place.
         if (editable()) turns.remove(turns.size() - 1);
         repeated = false;
         command = next;
+        timelinePrompt = "";
         messageId = next.messageId;
         turns.add(new Turn(next.text));
         if (turns.size() > MAX_TURNS) turns.remove(0);
