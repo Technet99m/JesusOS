@@ -5,11 +5,11 @@ The phone uses Rosé Pine colours, JetBrains Mono, thin borders, small corners a
 | Path             | What it is                                                                                   |
 | ---------------- | -------------------------------------------------------------------------------------------- |
 | `patches/`       | One patch per platform project, for changes that resources cannot make                       |
-| `vendor/`        | Installed as `vendor/jesus`: font, resource overlays, wallpaper, boot animation, home widget |
+| `vendor/`        | Installed as `vendor/jesus`: font, resource overlays, wallpaper, boot animation, home widgets |
 | `home/`          | Agents on the first home screen, without the theme. See its [README](home/README.md)         |
 | `design/`        | Shared colours, styles and components for JesusOS apps. See its [README](design/README.md)   |
 | `tools/Art.java` | Draws the wallpaper and boot animation                                                       |
-| `tests/run.sh`   | Palette contrast and patch checks                                                            |
+| `tests/run.sh`   | Palette contrast, widget readings and patch checks                                           |
 
 ## Use
 
@@ -33,12 +33,28 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
   chosen in Wallpaper & style. Any other colour, or raised contrast, keeps stock Material You.
   Bordered modules behind the clock and system icons, and borders on tiles and notifications.
 - **Launcher3:** one-column app list with a prompt, numbered workspaces, a bordered dock, themed
-  icons by default. Covers the 4 by 5 and 5 by 5 grids.
+  icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are visible.
 - **Home layout:** an overlay with the summary widget and Agents on the first screen.
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
   [home](home/README.md).
-- **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours.
+- **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md).
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
+
+## Home screen widgets
+
+Touch and hold the home screen → **Widgets** and search for **System info** or **System monitor**. In the list they are under **JesusOS**, or still under the old name **System summary** on a phone upgraded from an earlier build, because the launcher keeps the name it cached. All three belong to `vendor/fetch` and use the colours of the current palette. They can be resized and show fewer rows or shorter texts when there is less room.
+
+| Widget            | Shows                                                                                                 | Tap opens                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Clock and summary | Time, date and four lines about the phone. Part of the default home screen.                           | About phone                                                  |
+| System info       | Device, OS, build, kernel, uptime, CPU, battery, storage and memory, laid out like fastfetch          | About phone                                                  |
+| System monitor    | CPU use per core with its recent past, load, memory, swap, storage and network speed, laid out like btop | Battery use. The memory box opens storage, the net box data use |
+
+**When they update.** The launcher holds one binding to the `Live` service for each kind, System info and System monitor, while a widget of that kind is on screen. It lets go when the last one leaves: on another page, behind another app or with the screen off. Android doesn't count a page that is scrolled away as hidden, so the launcher checks the position whenever it draws. While bound, the monitor reads every 2 seconds (10 with Battery Saver) and the info widget every 30. Nothing runs otherwise. One visible monitor keeps all monitors current. None of the widgets uses Android's periodic update, because that wakes a sleeping phone. The clock and the uptime count in the launcher. A graph has a gap where no monitor was on screen, however short. Another launcher doesn't bind, so there the values stay as they were when the widget was added, resized or the phone started. The monitor therefore shows the time of its reading.
+
+**Where the numbers come from.** `/proc/stat` and `/proc/loadavg` for the CPU, `/proc/meminfo` for memory, `StatFs` for the data partition and `TrafficStats` for all network interfaces together, so VPN traffic can count twice. What a phone or build doesn't provide says `n/a`. Only the picture in the widget picker uses made-up CPU and network values.
+
+**CPU access.** Android doesn't let apps read `/proc/stat`. `vendor/sepolicy` gives this one app its own SELinux domain that can read it and `/proc/loadavg`. The domain has no network access. The app is signed with the platform key so that the policy can recognise it. It requests no privileged permission. On an image without the policy the CPU shows `n/a`.
 
 ## Upgrading a phone that is already set up
 
@@ -53,7 +69,7 @@ Nothing is reset. What changes depends on what the user chose before:
 | Home screen icons and widgets                                         | Kept. The new layout is only used on first boot                                             |
 
 To opt in to the rest: **Wallpaper & style** → the Rosé Pine preset for colours, and touch and hold
-the home screen → **Widgets** → **System summary**. The previous T3 shortcut opens Agents. Long-press it for Settings.
+the home screen → **Widgets** → **System summary** or **JesusOS**. The previous T3 shortcut opens Agents. Long-press it for Settings.
 
 ## Verification
 

@@ -1,5 +1,8 @@
 package org.jesusos.assistant;
 
+import org.jesusos.assistant.LiveReplySource.Subject;
+import org.jesusos.assistant.LiveReplyState.Command;
+import org.jesusos.assistant.LiveReplyState.Offer;
 import org.jesusos.assistant.LiveReplySteps.Place;
 
 public final class LiveReplyStepsTest {
@@ -133,7 +136,65 @@ public final class LiveReplyStepsTest {
         check(!s.takeSheet());
     }
 
+    private static void textOnlyAfterBack() {
+        LiveReplySource editor = new LiveReplySource("chat", "Chat", "field", "selection", true);
+        LiveReplySteps steps = new LiveReplySteps();
+        steps.ask();
+        check(steps.requestSheet(false));
+        boolean dialog = steps.takeSheet();
+        check(dialog && steps.back(true));
+        at(steps, Place.CARD, false, false);
+        steps.write();
+        // Back dropped the empty prompt. A missing subject ordinarily means a follow-up.
+        check(Subject.destination(editor, Subject.forSend(null, false)) == editor);
+        Subject<String> plain = Subject.forSend(null, dialog);
+        check(plain != null && plain.picture == null && !plain.rewrite && !plain.photo);
+        LiveReplySource destination = Subject.destination(editor, plain);
+        check(destination == LiveReplySource.NONE && destination.field == null);
+        check(destination.prompt("Question", false).equals("Question"));
+
+        // A prior selection or picture cannot enter the dialog, even if supplied again.
+        Subject<String> rewrite = new Subject<>(editor, null, false);
+        rewrite.rewrite = true;
+        Subject<String> picture = new Subject<>(editor, "image", true);
+        for (Subject<String> stale : java.util.List.of(rewrite, picture)) {
+            plain = Subject.forSend(stale, dialog);
+            check(plain.from == LiveReplySource.NONE && plain.picture == null && !plain.rewrite);
+            check(plain.photo == stale.photo); // The invocation still selects its model.
+            check(Subject.forSend(stale, false) == stale);
+        }
+    }
+
+    private static void retiredInput() {
+        LiveReplyState state = new LiveReplyState("phone", "thread");
+        state.sent(new Command("old", "old-message", "Rewrite this"));
+        state.discardRequest();
+        // No delayed encoder result or refusal can restore the old input.
+        check(!state.hasRequest() && state.running());
+        check(state.apply(1, "phone", "thread", "", "failed", "", false, "other", "", true));
+        check(state.editable() && !state.hasRequest() && state.retry() == null);
+        check(state.threadId.equals("thread") && state.question().equals("Rewrite this"));
+
+        // A fresh text-only command may retry exactly its own input.
+        Command fresh = new Command("new", "new-message", "Question");
+        state.sent(fresh);
+        check(state.hasRequest() && state.turns.size() == 1);
+        check(state.apply(1, "phone", "thread", "", "failed", "", false, "offline", "", false));
+        check(state.retry() == fresh);
+        // A later fallback retains observation of the same turn, without a replay.
+        state.discardRequest();
+        check(state.apply(1, "phone", "thread", "", "failed", "", false, "offline", "", false));
+        check(state.offer() == Offer.CHECK_STATUS && state.retry() == null);
+        check(state.checkStatus() && state.messageId.equals("new-message"));
+        check(
+                state.apply(
+                        1, "phone", "thread", "turn", "complete", "Answer", false, "", "", false));
+        check(state.canReply() && state.answer().equals("Answer"));
+    }
+
     public static void main(String[] args) {
+        textOnlyAfterBack();
+        retiredInput();
         coveredPrompt();
         backKeepsTheAnswer();
         leavesTheAppAlone();

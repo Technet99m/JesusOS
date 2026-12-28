@@ -118,7 +118,7 @@ public final class AgentService extends AccessibilityService {
     }
 
     void cancelDraft() {
-        if (draft != null) draft.end("stopped");
+        if (draft != null) draft.end("stale");
     }
 
     void closeDraft(DraftSession session) {
@@ -139,9 +139,11 @@ public final class AgentService extends AccessibilityService {
         bar.findViewById(R.id.stop).setOnClickListener(v -> session.end("stopped"));
         View.OnTouchListener takeover =
                 (v, event) -> {
-                    if (event.getActionMasked() == MotionEvent.ACTION_OUTSIDE
-                            || event.getActionMasked() == MotionEvent.ACTION_DOWN)
-                        session.end("stopped");
+                    // Only an explicit Stop can leave the same editor available for Undo.
+                    int action = event.getActionMasked();
+                    if (action == MotionEvent.ACTION_DOWN)
+                        session.end(v.getId() == R.id.stop ? "stopped" : "stale");
+                    else if (action == MotionEvent.ACTION_OUTSIDE) session.end("stale");
                     return false;
                 };
         bar.setOnTouchListener(takeover);

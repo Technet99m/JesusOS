@@ -4,11 +4,36 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">System summary</string>
+    <string name="app_name">JesusOS</string>
+    <string name="clock_name">Clock and summary</string>
+    <string name="info_name">System info</string>
+    <string name="info_description">Device, build, uptime, storage and memory as a terminal fetch</string>
+    <string name="monitor_name">System monitor</string>
+    <string name="monitor_description">CPU, memory and network with live graphs</string>
     <string name="widget_description">Clock and system summary</string>
     <string name="os">os</string>
     <string name="os_value">JesusOS</string>
     <string name="host">host</string>
+    <string name="build">build</string>
+    <string name="cpu">cpu</string>
+    <string name="battery">battery</string>
+    <string name="disk">disk</string>
+    <string name="memory">memory</string>
+    <string name="palette">colors</string>
+    <string name="mem">mem</string>
+    <string name="net">net</string>
+    <string name="used">used</string>
+    <string name="cache">cache</string>
+    <string name="swap">swap</string>
+    <string name="load">load %s</string>
+    <string name="received">received</string>
+    <string name="sent">sent</string>
+    <string name="unknown">n/a</string>
+    <string name="plugged">plugged in</string>
+    <plurals name="cores">
+        <item quantity="one">%d core</item>
+        <item quantity="other">%d cores</item>
+    </plurals>
     <string name="kernel">kernel</string>
     <string name="uptime">uptime</string>
     <string name="date_format" translatable="false">EEE d MMM</string>

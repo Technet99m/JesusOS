@@ -36,7 +36,7 @@ for file in "$lib"/*.java; do
     if [[ ${file##*/} != ProfileStore.java ]]; then host+=("$file"); fi
 done
 javac --release 11 -Xlint:all -Werror -encoding UTF-8 -d "$stage/host" "${host[@]}" \
-    "$here/../profiles/tests/org/jesusos/wireguard/Fixtures.java" \
+    "$here/../profiles/tests/org/jesusos/wireguard/"{Fixtures,FakeBackend}.java \
     "$here/tests/org/jesusos/wireguard/ManagerSessionTest.java"
 java -cp "$stage/host" org.jesusos.wireguard.ManagerSessionTest
 

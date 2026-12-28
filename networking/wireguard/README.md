@@ -3,13 +3,14 @@
 The components can be tested separately.
 
 - [Policy](policy/README.md) and [profile import](profiles/README.md) handle per-profile reservations, overlapping routes, resolver ownership and independent lifecycles. The [profile store](store/README.md) uses Android Keystore and private app storage. The JVM tests and [Android runtime tests](ProfileTests/README.md) use a fake backend.
+- [Live Manager](Live/README.md) runs independent wireguard-go devices behind one Android VPN service. The x86_64 test APK needs Android VPN consent and no root. See the [four-peer results](Live/README.md#jesusos-emulator-results).
 - [Tunnel lab](Manager/README.md) provides an Android interface for importing synthetic profiles, confirming encrypted storage and managing independent simulated connections. The [UI tests](ManagerTests/README.md) use fresh, disposable configurations.
-- [Disposable peers](peers/README.md) run two independent WireGuard implementations on separate userspace network stacks. Their outer UDP sockets bind only to IPv4 host loopback.
+- [Disposable peers](peers/README.md) run two or four independent WireGuard devices on separate userspace network stacks. Their outer UDP sockets bind only to IPv4 host loopback.
 - [ProbeApp](ProbeApp/README.md) sends concurrent IPv4 and IPv6 requests from an ordinary guest app UID. A separate test helper sets up the kernel interfaces in an isolated Android userdebug emulator.
 
-The Java controller has no live system backend yet. The [kernel and Android integration findings](CAPABILITIES.md) describe the required netd, VPN, SELinux and DNS work. The guest test exercises the kernel directly. It cannot establish platform-service authorization, DNS isolation, always-on VPN behavior, protection across Android profiles or behavior on a physical phone.
+The live APK is a userspace backend. Kernel integration remains separate. The [kernel and Android integration findings](CAPABILITIES.md) describe the required netd, VPN, SELinux and DNS work. The guest test exercises the kernel directly. It cannot establish platform-service authorization, DNS isolation, always-on VPN behavior, protection across Android profiles or behavior on a physical phone.
 
-## Reproduce the guest test
+## Reproduce the kernel guest test
 
 Use an x86_64 Linux host with Go 1.25.4 or newer and the [fixture build dependencies](../../apps/Assistant/README.md). Run these commands from the manifest checkout. Keep output in a new private directory outside Git.
 

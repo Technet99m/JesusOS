@@ -1,0 +1,170 @@
+/*
+ * SPDX-FileCopyrightText: The JesusOS Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package org.jesusos.fetch;
+
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.net.TrafficStats;
+import android.os.Handler;
+import android.os.PowerManager;
+import com.android.launcher3.widget.LauncherAppWidgetHostView;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/** The launcher and the service together: each kind of widget only works while it is on screen. */
+public final class LiveTest {
+    /** Binds like ActivityManager: once per action, then onRebind if onUnbind asked for it. */
+    private static final class Phone extends Context {
+        final Map<ServiceConnection, Intent> bound = new HashMap<>();
+        private final Set<String> known = new HashSet<>(), again = new HashSet<>();
+        private Service service;
+
+        @Override
+        public boolean bindService(Intent intent, ServiceConnection connection, int flags) {
+            if (service == null) service = new Live();
+            bound.put(connection, intent);
+            if (known.add(intent.getAction())) service.onBind(intent);
+            else if (again.remove(intent.getAction())) service.onRebind(intent);
+            return true;
+        }
+
+        @Override
+        public void unbindService(ServiceConnection connection) {
+            Intent intent = bound.remove(connection);
+            if (service.onUnbind(intent)) again.add(intent.getAction());
+            if (!bound.isEmpty()) return;
+            service = null;
+            known.clear();
+            again.clear();
+        }
+    }
+
+    private static final Phone PHONE = new Phone();
+
+    public static void main(String[] args) {
+        var info = new LauncherAppWidgetHostView(PHONE, 1, "InfoWidget");
+        var monitor = new LauncherAppWidgetHostView(PHONE, 2, "MonitorWidget");
+        var other = new LauncherAppWidgetHostView(PHONE, 3, "MonitorWidget");
+
+        // The monitor is on another page, which the launcher doesn't hide.
+        info.onVisibilityAggregated(true);
+        monitor.onVisibilityAggregated(true);
+        move(true, info);
+        expect("info 3, monitor 0, read 0", work(60_000));
+        // Swipe there: a first reading to compare with, then one every two seconds.
+        move(false, info);
+        move(true, monitor);
+        expect("info 0, monitor 0, read 1", work(499));
+        expect("info 0, monitor 6, read 6", work(10_001));
+        PowerManager.saver = true;
+        work(2_000);
+        expect("info 0, monitor 3, read 3", work(30_000));
+        PowerManager.saver = false;
+        work(10_000);
+
+        // Both, then only the info widget. The service stays, the monitor stops.
+        move(true, info);
+        work(6_000);
+        move(false, monitor);
+        expect("info 2, monitor 0, read 0", work(60_000));
+        // Back after three seconds, which is a break in the graph and not one long reading.
+        move(true, monitor);
+        work(5_000);
+        move(false, monitor);
+        work(3_000);
+        move(true, monitor);
+        work(5_000);
+        expect("[1000.0, 1000.0, 1000.0, NaN, 1000.0, 1000.0, 1000.0]", received(7));
+
+        // Of two monitors one is enough.
+        other.onVisibilityAggregated(true);
+        move(true, other);
+        move(false, monitor);
+        work(1_000);
+        expect("info 1, monitor 15, read 15", work(30_000));
+
+        // Another app, or the screen turns off
+        for (var view : new LauncherAppWidgetHostView[] {info, monitor, other})
+            view.onVisibilityAggregated(false);
+        expect("info 0, monitor 0, read 0", work(600_000));
+        expect(0, PHONE.bound.size());
+        expect(0, Handler.waiting());
+        expect(0, LauncherAppWidgetHostView.WINDOW.size());
+
+        // Gone again before there is anything to show
+        monitor.onVisibilityAggregated(true);
+        move(true, monitor);
+        work(200);
+        move(false, monitor);
+        expect("info 0, monitor 0, read 0", work(60_000));
+
+        // Added or resized while hidden: one update, not joined with what follows
+        var result = new BroadcastReceiver.PendingResult();
+        Live.once(PHONE, result);
+        expect("info 0, monitor 2, read 2", work(3_000));
+        expect(1, result.finished);
+        move(true, monitor);
+        work(500);
+        expect("[NaN, 1000.0, NaN, 1000.0]", received(4));
+        // Resized while visible
+        Live.once(PHONE, result);
+        expect("info 0, monitor 1, read 0", work(1));
+        expect(2, result.finished);
+        // Shown between the two readings of an update
+        move(false, monitor);
+        work(0);
+        Live.once(PHONE, result);
+        work(100);
+        move(true, monitor);
+        expect("info 0, monitor 1, read 2", work(500));
+        expect(3, result.finished);
+
+        // The app was updated.
+        for (var connection : Set.copyOf(PHONE.bound.keySet())) connection.onBindingDied(null);
+        expect(1, PHONE.bound.size());
+        work(500);
+        expect("info 0, monitor 5, read 5", work(10_000));
+        monitor.onVisibilityAggregated(false);
+
+        // Neither the clock nor a preview in the widget picker needs readings.
+        var clock = new LauncherAppWidgetHostView(PHONE, 4, "FetchWidget");
+        var preview = new LauncherAppWidgetHostView(PHONE, -1, "MonitorWidget");
+        clock.onVisibilityAggregated(true);
+        preview.onVisibilityAggregated(true);
+        move(true, clock);
+        move(true, preview);
+        expect(0, PHONE.bound.size());
+        System.out.println("widgets on and off screen: ok");
+    }
+
+    private static void move(boolean onScreen, LauncherAppWidgetHostView view) {
+        view.onScreen = onScreen;
+        LauncherAppWidgetHostView.WINDOW.draw();
+    }
+
+    /** Lets time pass and counts what was done. */
+    private static String work(long ms) {
+        InfoWidget.reads = MonitorWidget.updates = TrafficStats.reads = 0;
+        Handler.advance(ms);
+        return "info %d, monitor %d, read %d"
+                .formatted(InfoWidget.reads, MonitorWidget.updates, TrafficStats.reads);
+    }
+
+    private static String received(int count) {
+        return Arrays.toString(MonitorWidget.shown.rxPast.latest(count));
+    }
+
+    private static void expect(Object expected, Object actual) {
+        if (!Objects.equals(expected, actual))
+            throw new AssertionError("expected " + expected + ", got " + actual);
+    }
+}

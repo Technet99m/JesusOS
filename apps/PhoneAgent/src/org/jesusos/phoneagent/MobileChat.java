@@ -7,7 +7,9 @@ import java.util.ArrayDeque;
 final class MobileChat {
     static final String PACKAGE = "org.jesusos.mobile";
     private static final String VIEW = "jesus_local_chat";
-    private static final int LIMIT = 512;
+    // The service includes unimportant views. Budget for populated React Native lists and
+    // their wrappers, including off-screen rows. Never accept a partially scanned window.
+    private static final int LIMIT = 4096;
 
     private MobileChat() {}
 
@@ -20,7 +22,8 @@ final class MobileChat {
         boolean found = false;
         while (!pending.isEmpty()) {
             AccessibilityNodeInfo node = pending.removeFirst();
-            if (!PACKAGE.equals(node.getPackageName()) || node.getWindowId() != window)
+            CharSequence owner = node.getPackageName();
+            if (owner == null || !PACKAGE.contentEquals(owner) || node.getWindowId() != window)
                 return false;
             if (VIEW.equals(node.getViewIdResourceName()) && node.isVisibleToUser()) {
                 if (found) return false;

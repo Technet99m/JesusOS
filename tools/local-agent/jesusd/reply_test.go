@@ -232,3 +232,40 @@ func TestOversizeLinkedPromptIsRefused(t *testing.T) {
 		t.Fatal("missing definitive refusal", err)
 	}
 }
+
+func TestLinkedTimelinePrompt(t *testing.T) {
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: "@timeline-" + secret()[:16], Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	client, err := net.DialUnix("unix", nil, listener.Addr().(*net.UnixAddr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	server, err := listener.AcceptUnix()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	client.SetReadDeadline(time.Now().Add(5 * time.Second))
+	w := replyWriter{conn: server, request: &cardRequest{MessageID: "remote"}, target: &replyTarget{peer: true}, clientPrompt: "client"}
+	stream := json.NewDecoder(client)
+	for _, prompt := range []string{"prior", "remote"} {
+		if err := w.emit(map[string]any{"promptId": prompt}); err != nil {
+			t.Fatal(err)
+		}
+		var out map[string]any
+		if err := stream.Decode(&out); err != nil {
+			t.Fatal(err)
+		}
+		if prompt == "remote" {
+			if out["promptId"] != "client" || out["timelinePromptId"] != prompt {
+				t.Fatal("lost the correlation between the client and the displayed question")
+			}
+		} else if out["timelinePromptId"] != nil || out["promptId"] != prompt {
+			t.Fatal("matched an unrelated question")
+		}
+	}
+}

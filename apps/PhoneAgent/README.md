@@ -46,7 +46,7 @@ Both ends verify kernel socket credentials. On the native image, `--android` che
 
 The isolated Debian test launcher uses UID 5901 in the userdebug `u:r:su:s0` domain. Only a sideloaded controller on this test emulator accepts that combination. The launcher writes the verified Android UID as a decimal number in root-owned `/etc/jesusos-phone-uid` and omits the argument.
 
-To run the action policy and cancellation tests with `check.sh`, set `ANDROID_JSON_JAR` to the platform checkout’s `prebuilts/misc/common/json/json-prebuilt.jar`.
+To run the action policy and cancellation tests with `check.sh`, set `ANDROID_JSON_JAR` to the platform checkout’s `prebuilts/misc/common/json/json-prebuilt.jar`. To test draft formatting with Android spans on the host, set `ANDROID_ALL_JAR` to `prebuilts/misc/common/robolectric/android-all/android-all-13-robolectric-9030017.jar`.
 
 ## Product staging
 
@@ -93,6 +93,17 @@ bun tools/emulator/smoke.ts --kind lineage --checksums "$checksums" --out "$evid
 | `parcel`     | A guest MCP client taps Track in two builds. An independent Android driver checks the installed APK digest and stable visible status. Supply the [Parcel fixtures](../PhoneAgentTests/README.md) as `failing.apk` and `fixed.apk`.                             |
 
 Only the first four modes use the lab APK. Its shell-only provider transports observations and replies to the restricted host model adapter. It is absent from the product APK. The model cannot call host tools or issue shell commands. The two offline modes use the product APK. The harness temporarily enables rooted debugging on the verified disposable guest for staging and restores it afterward. All task actions run through the same Android service.
+
+### Offline ARM64 package check
+
+With a Linux Android NDK, use a separate private output directory and run the two commands below. The checker uses `unzip` and GNU `readelf` to check the packaged library’s actual machine type and the SDK to verify APK alignment and signing. The default architecture is x86_64. The lab and emulator tests stay on x86_64.
+
+```bash
+JESUSOS_ARCH=arm64 apps/PhoneAgent/build.sh "$arm_out"
+JESUSOS_ARCH=arm64 apps/PhoneAgent/check.sh "$arm_out/PhoneAgent.apk"
+```
+
+This checks the SDK artifact only. The OnePlus gate still requires the built-in controller from the development system image. A temporary signing key cannot enable Phone Use on a handset.
 
 ## Inserting an answer from the card
 

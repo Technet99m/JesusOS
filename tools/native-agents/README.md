@@ -31,6 +31,21 @@ For a disposable x86_64 emulator with the matching runtime, re-sign the three AP
 
 When a reverse proxy terminates TLS, preserve the external Host header including any nonstandard port, set `X-Forwarded-Proto: https` at the proxy and forward WebSocket upgrades. The pairing proof must match the public URL. A missing HTTPS scheme at the backend can produce “The environment credential is invalid” even with a valid code. Check the proxy configuration, then generate a fresh code. Keep codes and request headers out of logs.
 
+## Offline regression checks
+
+From the patched export’s `apps/mobile`, run `pnpm exec vp test run --project unit src/native/pendingPhoneRoute.test.ts src/lib/rootNavigation.test.ts`. A cold card waits up to 75 seconds for phone registration while saved machines remain usable. A timeout offers the web app without assuming that pairing failed.
+
+The native client asks the provider to recheck its session on the first request after 12 hours or after a gateway rejection. An established socket stays open. The transport never retries the rejected request. Run the interceptor fixture with a Kotlin 2.3 compiler. Set `host_cp` to the colon-separated JVM OkHttp 4.12, Okio 3.6 and Android `json-prebuilt.jar` paths, and `react_api` to the React Android 0.88.1 release API jar from Gradle. This test uses a terminal interceptor and needs no device or listening socket.
+
+```bash
+kotlinc tools/native-agents/{JesusPhone,tests/PhoneSessionsTest}.kt \
+  -classpath "$host_cp:$react_api:$ANDROID_HOME/platforms/android-37.0/android.jar" \
+  -d "$private/sessions.jar"
+kotlin -classpath "$private/sessions.jar:$host_cp" com.t3tools.t3code.preview.PhoneSessionsTestKt
+```
+
+The [gateway tests](../local-agent/jesusd/README.md#build-and-test) check the pinned server’s HTTP and WebSocket responses after revocation. The [Phone Use checks](../../apps/PhoneAgent/README.md) cover populated chat trees and reject incomplete scans.
+
 ## Qualify a pin change
 
 Review upstream changes to registration, authentication, the route controller, the Android entry point and the generated Expo manifest. Refresh [mobile.patch](mobile.patch) against a clean archive and [android.patch](android.patch) against its fresh Expo prebuild. [JesusPhone.kt](JesusPhone.kt) is copied separately. Check each ABI on a new export. Verify the release manifest, bundled JavaScript, native libraries and signing identity.

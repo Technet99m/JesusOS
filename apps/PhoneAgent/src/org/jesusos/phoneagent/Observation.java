@@ -655,6 +655,11 @@ final class Observation {
         return false;
     }
 
+    private static boolean plainDraft(AccessibilityNodeInfo node) {
+        // A styled hint is not part of the editable content.
+        return node.isShowingHintText() || DraftFormatting.plain(node.getText());
+    }
+
     /** A single visible, writable plain text field. Ambiguous forms need the user. */
     int draftField() {
         if (missingNodes || editableCount != 1) return -1;
@@ -665,6 +670,7 @@ final class Observation {
             if (found != -1
                     || hiddenCenter(node)
                     || !node.isFocused()
+                    || !plainDraft(node)
                     || !Fields.draft(
                             node.getInputType(),
                             node.isMultiLine(),
@@ -746,6 +752,8 @@ final class Observation {
                 && field.isVisibleToUser()
                 && field.isFocused()
                 && !isSensitive(field)
+                // The text fingerprint does not include styles added since inspection.
+                && plainDraft(field)
                 && print(field).equals(prints.get(index));
     }
 
@@ -763,14 +771,6 @@ final class Observation {
         int index = draftField();
         if (index < 0) return null;
         AccessibilityNodeInfo field = nodes.get(index);
-        CharSequence raw = field.getText();
-        if (raw instanceof android.text.Spanned) {
-            android.text.Spanned spans = (android.text.Spanned) raw;
-            for (android.text.style.CharacterStyle style :
-                    spans.getSpans(0, raw.length(), android.text.style.CharacterStyle.class)) {
-                if (!(style instanceof android.text.style.SuggestionSpan)) return null;
-            }
-        }
         return DraftEdit.capture(
                 content(field), field.getTextSelectionStart(), field.getTextSelectionEnd());
     }

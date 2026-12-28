@@ -47,6 +47,7 @@ async function invoke(mode: string, ...options: string[]) {
     );
   }
   const invalid = [
+    "invalid-phone-agent",
     "invalid-ask-screen",
     "invalid-agent-mode",
     "invalid-this-phone",
@@ -433,6 +434,27 @@ test("screen questions require a dedicated checksummed phone and isolated model 
   await invoke("invalid-agent-mode", "--agent-mode");
 });
 
+test("Phone Use needs an isolated fixture and a single recognized mode", async () => {
+  const args = [
+    "--boots",
+    "1",
+    "--provision",
+    "--checksums",
+    "FILE",
+    "--jelly-selection",
+    "DIR",
+  ];
+  await invoke("invalid-phone-agent", "--phone-agent", "offline");
+  await invoke("invalid-phone-agent", ...args, "--phone-agent", "unknown");
+  await invoke(
+    "invalid-phone-agent",
+    ...args,
+    "--phone-agent",
+    "parcel",
+    "--ask-screen",
+  );
+});
+
 test("the local phone check cannot share a remote runner or silently request debugging", async () => {
   await invoke("invalid-restart-runtime", "--restart-runtime", "DIR");
   await invoke("invalid-this-phone", "--this-phone");
@@ -441,6 +463,7 @@ test("the local phone check cannot share a remote runner or silently request deb
     ["--photo-picker"],
     ["--live-t3", "lab"],
     ["--local-agent", "DIR"],
+    ["--phone-agent", "theme"],
   ])
     await invoke(
       "invalid-this-phone",

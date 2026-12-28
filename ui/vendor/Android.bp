@@ -29,6 +29,8 @@ android_app {
         "design/res",
     ],
     sdk_version: "current",
+    // Selects the app's own SELinux domain in sepolicy/. It requests no platform permission.
+    certificate: "platform",
     product_specific: true,
     optimize: {
         enabled: false,
