@@ -92,8 +92,8 @@ func run() error {
 	if a := phoneAccount(); d.openNetwork(ctx, a.certs, a.dial) != nil {
 		os.Stderr.WriteString("jesusd: no provider network\n")
 	}
-	if err := d.restorePeer(); err != nil {
-		return stage("peer listener unavailable")
+	if err := d.preparePeer(ctx, binDir+"/jesus-peer-guard"); err != nil {
+		return stage("peer quarantine unavailable")
 	}
 	defer func() { d.peers.route.close() }()
 	if err := d.start(); err != nil {

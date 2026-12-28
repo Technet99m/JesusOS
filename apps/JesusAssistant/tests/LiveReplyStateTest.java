@@ -19,7 +19,32 @@ public final class LiveReplyStateTest {
         return s;
     }
 
+    private static void promotion() {
+        LiveReplyState s = asked("t1");
+        check(s.apply(1, "phone", "t1", "r2", "queued", "", false, "", "", false, "m1"));
+        for (String prompt : new String[] {"", "another"}) {
+            check(!s.apply(2, "phone", "t1", "r1", "working", "bad", false, "", "", false, prompt));
+        }
+        check(!s.apply(2, "phone", "other", "r1", "complete", "bad", false, "", "", false, "m1"));
+        check(!s.apply(2, "phone", "t1", "r1", "queued", "", false, "", "", false, "m1"));
+        check(s.apply(2, "phone", "t1", "r1", "working", "", false, "", "", false, "m1"));
+        check(!s.apply(3, "phone", "t1", "r2", "complete", "old", false, "", "", false, "m1"));
+        check(s.apply(3, "phone", "t1", "r1", "complete", "after", false, "", "", false, "m1"));
+        check(s.phase == Phase.DONE && s.turnId.equals("r1") && s.answer().equals("after"));
+        s = asked("t1");
+        check(snap(s, 1, "queued", "", ""));
+        s.reconnect();
+        check(s.apply(1, "phone", "t1", "r2", "complete", "fast", false, "", "", false, "m1"));
+        check(s.phase == Phase.DONE && s.answer().equals("fast"));
+
+        s = new LiveReplyState("studio", "");
+        s.sent(new Command("c1", "m1", "Ж".repeat(9000)));
+        check(s.apply(1, "", "", "", "failed", "", false, "other", "", true));
+        check(s.editable() && !s.running() && s.question().length() == 9000);
+    }
+
     public static void main(String[] args) {
+        promotion();
         // A new conversation takes its IDs from the first snapshot and then keeps them.
         LiveReplyState s = asked("");
         check(s.phase == Phase.SENDING && s.live() && !s.canReply() && s.messageId.equals("m1"));

@@ -13,6 +13,7 @@
     <string name="peer_disconnecting">Disconnecting…</string>
     <string name="peer_slow">Still waiting for an answer. If you leave, a request already sent may still finish. Come back to check.</string>
     <string name="peer_unlinked">Not linked</string>
+    <string name="peer_repair">Link unavailable. Disconnect, then link again.</string>
     <string name="peer_no_project">Linked. Choose a project to finish.</string>
     <string name="peer_ready">Linked</string>
     <string name="peer_retry">Try again</string>

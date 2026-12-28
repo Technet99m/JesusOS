@@ -29,6 +29,23 @@ func bindPrompt(r *cardRequest, p *replyProjection, raw json.RawMessage) error {
 	if c.Projection == nil || c.Projection.Thread.ID != r.ThreadID {
 		return refused
 	}
+	// A promoted prompt is a user item in a run whose original
+	// userMessageId belongs to another question. On reconnect require
+	// explicit evidence in this thread, never just a new active run.
+	if p.promptID != "" {
+		previous := r.TurnID
+		if r.originalTurn != "" {
+			previous = r.originalTurn
+		}
+		run, err := promptDestination(c, p.promptID, previous)
+		if err != nil || r.originalTurn != "" && run != r.TurnID {
+			return refused
+		}
+		if run != "" {
+			r.TurnID = run
+			return nil
+		}
+	}
 	var selected replyRun
 	for _, run := range c.Projection.Runs {
 		if r.TurnID != "" && run.ID != r.TurnID || p.promptID != "" && run.Prompt != p.promptID {
@@ -48,6 +65,57 @@ func bindPrompt(r *cardRequest, p *replyProjection, raw json.RawMessage) error {
 	p.promptID = selected.Prompt
 	r.TurnID = selected.ID
 	return nil
+}
+
+func promptDestination(c replyChunk, prompt, previous string) (string, error) {
+	s := c.Projection
+	var destination string
+	record := func(thread, id, run string) error {
+		if thread == s.Thread.ID && id == prompt && run != "" {
+			if destination != "" && destination != run {
+				return refused
+			}
+			destination = run
+		}
+		return nil
+	}
+	for _, m := range s.Messages {
+		if m.Role == "user" && record(m.ThreadID, m.ID, m.RunID) != nil {
+			return "", refused
+		}
+	}
+	item := func(i replyItem) error {
+		if i.Type == "user_message" {
+			return record(i.ThreadID, i.MessageID, i.RunID)
+		}
+		return nil
+	}
+	for _, i := range s.Items {
+		if item(i) != nil {
+			return "", refused
+		}
+	}
+	for _, row := range s.Visible {
+		if (row.Visibility == "local" || row.ThreadID == s.Thread.ID) && item(row.Item) != nil {
+			return "", refused
+		}
+	}
+	if destination == "" {
+		return "", nil
+	}
+	found, moved := false, previous == "" || previous == destination
+	for _, run := range s.Runs {
+		if run.ID == destination {
+			found = true
+		}
+		if run.ID == previous && run.Prompt == prompt && (run.Status == "cancelled" || run.Status == "queued") {
+			moved = true
+		}
+	}
+	if !found || !moved {
+		return "", refused
+	}
+	return destination, nil
 }
 
 func (w *replyWriter) watch(ctx context.Context, stop <-chan struct{}) {

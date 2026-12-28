@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -54,6 +55,52 @@ func (d *daemon) savePeer(state peerState) error {
 	d.peers.state = state
 	return nil
 }
+
+// T3 stores its own copy of the relay URL. Clearing only the in-memory route
+// would leave the web client and unlink free to contact an unrelated process.
+// Run with T3 stopped. If the database itself can't be secured, fail closed.
+func (d *daemon) preparePeer(ctx context.Context, guard string) error {
+	restoreErr := d.restorePeer()
+	h := &d.peers
+	s, route := h.state, h.route
+	var env, endpoint string
+	if route != nil {
+		env, endpoint = s.EnvironmentID, "http://"+route.addr
+	}
+	dir := filepath.Join(d.base, "userdata")
+	st, err := os.Lstat(filepath.Join(dir, "statev2.sqlite"))
+	if !os.IsNotExist(err) {
+		if err != nil || !st.Mode().IsRegular() {
+			route.close()
+			return refused
+		}
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, guard, env, endpoint)
+		cmd.Dir, cmd.Env = dir, []string{}
+		output, err := cmd.Output()
+		if err != nil {
+			route.close()
+			return refused
+		}
+		for _, id := range strings.Fields(string(output)) {
+			if id == env || env == "" && s.EnvironmentID == "" && routeID.MatchString(id) {
+				restoreErr = refused
+				s.EnvironmentID = id
+			}
+		}
+	}
+	if restoreErr != nil {
+		route.close()
+		h.route = nil
+		h.state = peerState{}
+		if routeID.MatchString(s.EnvironmentID) && s.EnvironmentID != "local" {
+			h.state = peerState{Removing: true, EnvironmentID: s.EnvironmentID, Label: s.Label, Grant: s.Grant}
+		}
+	}
+	return nil
+}
+
 func (d *daemon) restorePeer() error {
 	path := filepath.Join(d.base, "reply-link.json")
 	st, err := os.Lstat(path)
@@ -68,8 +115,13 @@ func (d *daemon) restorePeer() error {
 	if err != nil || json.Unmarshal(b, &state) != nil {
 		return refused
 	}
-	if state.Address == "" {
+	if state.Address == "" && state.EnvironmentID == "" {
 		return nil
+	}
+	// Retain only enough information to revoke a valid grant and disconnect.
+	d.peers.state = peerState{Removing: true, EnvironmentID: state.EnvironmentID, Label: state.Label, Grant: state.Grant}
+	if state.Address == "" {
+		return refused
 	}
 	u, err := peerOrigin(state.Origin)
 	if err != nil {
@@ -121,7 +173,7 @@ func (d *daemon) peerCommand(line []byte) []byte {
 			choices = append(choices, map[string]string{"id": p.ID, "title": p.Title})
 		}
 	}
-	b, err := json.Marshal(map[string]any{"environmentId": s.EnvironmentID, "label": s.Label, "origin": s.Origin, "routeId": s.RouteID, "projectId": s.ProjectID, "project": s.Project, "projects": choices, "attachments": s.FileToken != ""})
+	b, err := json.Marshal(map[string]any{"environmentId": s.EnvironmentID, "label": s.Label, "origin": s.Origin, "routeId": s.RouteID, "projectId": s.ProjectID, "project": s.Project, "projects": choices, "attachments": s.FileToken != "", "removing": s.Removing})
 	if err != nil {
 		return failure(errInternal)
 	}
@@ -186,7 +238,9 @@ func (d *daemon) configurePeer(ctx context.Context, r peerRequest) ([]peerProjec
 	if r.Action == "unlink" {
 		// Disable use before talking to either server. Retain the address
 		// until the local T3 has forgotten it, even across a failed unlink.
-		active.cancel()
+		if active != nil {
+			active.cancel()
+		}
 		pending := peerState{Removing: true, Grant: s.Grant, Origin: s.Origin, CA: s.CA, Address: s.Address, EnvironmentID: s.EnvironmentID, Label: s.Label}
 		if setRoute(pending, active) != nil {
 			return nil, refused

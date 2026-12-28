@@ -301,7 +301,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
     private boolean sameMachine() {
         if (!away()) return true;
         JSONObject shown = peer;
-        boolean picture = subject != null && subject.picture != null && pictureAllowed();
+        boolean shownAllowed = pictureAllowed();
         peer = PeerSettings.selected(app);
         boolean same =
                 state != null
@@ -309,7 +309,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                                 && peer != null
                                 && shown.optString("routeId").equals(peer.optString("routeId"));
         if (state == null && peer == null) remote = false;
-        return same && (!picture || away() && pictureAllowed());
+        return same
+                && LiveReplySource.sameDisclosure(
+                        subject != null && subject.picture != null, shownAllowed, pictureAllowed());
     }
 
     /** Android may hand out a picture that only the graphics processor can read. */
@@ -394,6 +396,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         state.machine = saved.getString("machine", "");
         state.route = saved.getString("route", "");
         state.attached(saved.getString("turn", ""));
+        state.queued = saved.getBoolean("queued", false);
         if (saved.getBoolean("stopRequested", false)) state.restoreStop();
         state.messageId = saved.getString("message", "");
         state.reconnect();
@@ -426,6 +429,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
         String text = written.trim();
         if (text.isEmpty() || held()) return;
         listen(false);
+        if (!SendToAgentInput.messageFits(text)) {
+            EditText field = panel.findViewById(R.id.live_text);
+            field.setError(app.getString(R.string.send_to_agent_message_long));
+            return;
+        }
         if (!sameMachine()) {
             note = R.string.live_machine_changed;
             // A short screen only has room to say so without the keyboard.
@@ -636,22 +644,20 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
 
     private boolean canInsert() {
         return state != null
-                && state.phase == LiveReplyState.Phase.DONE
-                && source.field != null
+                && source.insertText(state) != null
                 // Nor again after an uncertain result, which could change it twice.
                 && note != R.string.live_inserted
                 && note != R.string.live_insert_unclear
                 && note != R.string.live_insert_stopped
                 // That field is gone, so another try can't work either.
                 && note != R.string.live_insert_stale
-                && note != R.string.live_copied
-                && !LiveReplyText.draft(state.answer()).isBlank()
-                && LiveReplyText.draft(state.answer()).length() <= LiveReplySource.MAX_DRAFT;
+                && note != R.string.live_copied;
     }
 
     /** Only from a tap, after the user could read the text. Phone Use checks the field itself. */
     private void insert() {
-        String text = LiveReplyText.draft(state.answer());
+        String text = source.insertText(state);
+        if (text == null) return;
         DraftPermit permit = new DraftPermit(app, source.field);
         draft = permit;
         changed();
@@ -725,7 +731,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                 s.optBoolean("truncated"),
                 string(s, "reason"),
                 string(s, "kind"),
-                refused)) return;
+                refused,
+                s.optString("promptId", ""))) return;
         String title = name(s, "title"), machine = name(s, "environment");
         if (!title.isEmpty()) state.title = title;
         if (!machine.isEmpty()) state.machine = machine;
@@ -935,6 +942,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveReplyPanel.Listener
                     .putBoolean("over", state.settled() && state.seen)
                     .putString("thread", state.threadId)
                     .putString("turn", state.turnId)
+                    .putBoolean("queued", state.queued)
                     .putString("message", state.messageId)
                     .apply();
         } else {

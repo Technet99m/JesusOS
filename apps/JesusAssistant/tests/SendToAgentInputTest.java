@@ -88,6 +88,10 @@ public final class SendToAgentInputTest {
     }
 
     public static void main(String[] args) {
+        check(SendToAgentInput.messageFits("a".repeat(9000)));
+        check(SendToAgentInput.messageFits("Ж".repeat(8000)));
+        check(!SendToAgentInput.messageFits("Ж".repeat(9000)));
+        check(!SendToAgentInput.messageFits("🙂".repeat(4000) + "a"));
         previewsWhatIsSent();
         quotesEveryLine();
         countsBytesAndQuotes();

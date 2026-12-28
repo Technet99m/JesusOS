@@ -27,6 +27,12 @@ public final class LiveReplySourceTest {
         check(shortText.equals(occupied.copyText(done, false)));
         check(occupied.field == null && done.turns.size() == 1);
         check(editable.copyText(done, false) == null);
+        check(shortText.equals(editable.insertText(done)));
+        check(occupied.insertText(done) == null);
+        check(editable.insertText(reply("complete", shortText, true)) == null);
+        done.reconnect();
+        check(editable.insertText(done) == null);
+        done.reconnecting = false;
         check(shortText.equals(editable.copyText(done, true)));
         check(LiveReplySource.NONE.copyText(done, false) == null);
 
@@ -34,12 +40,14 @@ public final class LiveReplySourceTest {
                 new String[] {"queued", "working", "waiting", "failed", "interrupted"}) {
             LiveReplyState partial = reply(phase, shortText, false);
             check(occupied.copyText(partial, false) == null);
+            check(editable.insertText(partial) == null);
             check(editable.copyText(partial, true) == null);
         }
         check(occupied.copyText(reply("complete", shortText, true), false) == null);
         LiveReplyState preview = reply("working", "Preview", false);
         check(preview.apply(2, "studio", "thread", "turn", "complete", "", false, "", "", false));
         check(occupied.copyText(preview, false) == null);
+        check(editable.insertText(preview) == null);
         LiveReplyState stopped = reply("working", "Preview", false);
         stopped.stop();
         check(
@@ -55,6 +63,7 @@ public final class LiveReplySourceTest {
                         "",
                         false));
         check(occupied.copyText(stopped, false) == null);
+        check(editable.insertText(stopped) == null);
 
         for (String text :
                 new String[] {
@@ -69,6 +78,7 @@ public final class LiveReplySourceTest {
                     "x".repeat(2001)
                 }) {
             check(occupied.copyText(reply("complete", text, false), false) == null);
+            check(editable.insertText(reply("complete", text, false)) == null);
         }
         for (String text : new String[] {"x".repeat(2000), "Yes\nThursday", "👩‍💻"}) {
             check(text.equals(occupied.copyText(reply("complete", text, false), false)));
@@ -77,6 +87,11 @@ public final class LiveReplySourceTest {
 
     public static void main(String[] args) {
         copyAfterRestart();
+        check(!LiveReplySource.sameDisclosure(true, false, true));
+        check(!LiveReplySource.sameDisclosure(true, true, false));
+        check(LiveReplySource.sameDisclosure(true, false, false));
+        check(LiveReplySource.sameDisclosure(true, true, true));
+        check(LiveReplySource.sameDisclosure(false, false, true));
         LiveReplySource a = LiveReplySource.NONE.next(chat("field-a"));
         check("field-a".equals(a.field));
         // A gesture over the same draft may cross an expiry, unlink or New chat.

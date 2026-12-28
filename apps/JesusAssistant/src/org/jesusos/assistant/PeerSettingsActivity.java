@@ -100,7 +100,7 @@ public final class PeerSettingsActivity extends Activity {
     /** One checked answer. Names come from the other machine, so they are untrusted. */
     private static final class Status {
         final String environmentId, label, projectId, project;
-        final boolean attachments;
+        final boolean attachments, removing;
         // Null unless this was a request for projects.
         final List<Project> projects;
 
@@ -110,6 +110,7 @@ public final class PeerSettingsActivity extends Activity {
             label = name(from, "label");
             project = name(from, "project");
             attachments = from.optBoolean("attachments");
+            removing = from.optBoolean("removing");
             if (environmentId.isEmpty() && (!projectId.isEmpty() || attachments))
                 throw new JSONException("state");
             // Every other answer has an empty list, which doesn't mean there are no projects.
@@ -536,11 +537,13 @@ public final class PeerSettingsActivity extends Activity {
                                 ? slow ? R.string.peer_slow : busy
                                 : state == null
                                         ? R.string.peer_checking
-                                        : chosen
-                                                ? R.string.peer_ready
-                                                : linked
-                                                        ? R.string.peer_no_project
-                                                        : R.string.peer_unlinked));
+                                        : state.removing
+                                                ? R.string.peer_repair
+                                                : chosen
+                                                        ? R.string.peer_ready
+                                                        : linked
+                                                                ? R.string.peer_no_project
+                                                                : R.string.peer_unlinked));
         // The notice says it when the state can't be read.
         show(R.id.peer_status, busy != 0 || state != null || notice == 0);
         if (notice != 0)
@@ -573,7 +576,8 @@ public final class PeerSettingsActivity extends Activity {
             show(R.id.peer_files_fallback, !state.attachments);
             show(R.id.peer_files_form, !state.attachments);
         }
-        renderProjects(linked);
+        show(R.id.peer_choose, linked && !state.removing);
+        renderProjects(linked && !state.removing);
 
         for (int id :
                 new int[] {

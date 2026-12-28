@@ -247,7 +247,10 @@ final class DraftSession {
     }
 
     private void apply(Observation now, String text) {
-        if (!now.revision.equals(bound.revision) || !now.sameDraftField(bound)) {
+        if (!now.revision.equals(bound.revision)
+                || !now.sameDraftField(bound)
+                || !service.draftSources.matches(
+                        source, now.draftIdentity(), SystemClock.elapsedRealtime())) {
             end("stale");
             return;
         }

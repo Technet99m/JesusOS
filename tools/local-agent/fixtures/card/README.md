@@ -33,6 +33,23 @@ Each of the two builds may take another 180 s. The first run fills the Go cache.
 | `FIXTURE_ROOT` | Absolute path outside the checkout. Created if missing, otherwise it must be yours with mode 0700. Required |
 | `BUN`, `GO`    | Absolute paths. Default to the ones on `PATH`                                                               |
 
+## Relay recovery
+
+To include the occupied-port test, build the same guard used by the product
+with the host SQLite development package (SQLite 3.38 or newer). From this
+directory, choose a private absolute path outside the checkout for `out`.
+
+```sh
+export JESUSD_PEER_GUARD="$out/jesus-peer-guard"
+cc -Wall -Wextra -Werror ../../peer_guard.c -lsqlite3 -o "$JESUSD_PEER_GUARD"
+TMPDIR="$out" python3 -IB ../../peer_guard_test.py
+JESUSD_T3=/path/to/t3 FIXTURE_ROOT="$out/fixture" ./run.sh all
+```
+
+The peer trial restarts the local server with a different listener on the
+saved port. It requires a successful local reply, remote refusal, successful
+disconnect and zero connections to that listener.
+
 ## Isolation
 
 The script always enters new mount, network and PID namespaces, and stops if that fails.

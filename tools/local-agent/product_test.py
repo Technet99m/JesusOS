@@ -151,6 +151,10 @@ class Client(unittest.TestCase):
         reject(self, "wrong", f"jesusd: expected {ARCH} ELF", LOCAL, helpers="wrong-helpers")
 
     def test_layout(self):
+        bp = (self.out / "Android.bp").read_text()
+        self.assertIn('name: "jesus-peer-guard"', bp)
+        self.assertIn('required: ["jesus-peer-guard"', bp)
+        self.assertEqual(digest(self.out / "peer_guard.c"), digest(HERE / "peer_guard.c"))
         # T3 resolves client/index.html next to its own executable.
         self.assertIn("jos/t3", self.files)
         page = self.client["index.html"].read_text()

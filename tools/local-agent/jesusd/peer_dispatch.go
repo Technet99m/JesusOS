@@ -47,10 +47,14 @@ func (s peerState) resolve(r *cardRequest) error {
 	}
 	for _, pair := range s.Prompts {
 		if pair.Thread == r.ThreadID && pair.Client == r.MessageID {
-			if r.TurnID != "" && pair.Run != r.TurnID {
-				return refused
+			// A queued prompt may already have moved. bindPrompt verifies
+			// the requested turn against the server's user message.
+			r.MessageID = pair.Prompt
+			if r.TurnID == "" {
+				r.TurnID = pair.Run
+			} else if r.TurnID != pair.Run {
+				r.originalTurn = pair.Run
 			}
-			r.MessageID, r.TurnID = pair.Prompt, pair.Run
 			return nil
 		}
 	}

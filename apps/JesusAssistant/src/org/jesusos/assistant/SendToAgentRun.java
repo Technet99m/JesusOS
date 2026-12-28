@@ -163,7 +163,8 @@ final class SendToAgentRun {
                     s.optBoolean("truncated"),
                     s.optString("reason"),
                     s.optString("kind"),
-                    refused)) return;
+                    refused,
+                    s.optString("promptId", ""))) return;
             if (state.ended()) {
                 main.removeCallbacks(unconfirmed);
                 unsent = state.editable();

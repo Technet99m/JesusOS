@@ -66,6 +66,7 @@ final class LiveReplyState {
     String environmentId, threadId, turnId = "", messageId = "", title = "", machine = "";
     Phase phase = Phase.IDLE;
     String reason = "", kind = "";
+
     /** The link to the other machine this conversation began with, if that is known. */
     String route = "";
 
@@ -79,6 +80,7 @@ final class LiveReplyState {
 
     private Command command;
     private boolean refused, stopped, stopping, repeated;
+    boolean queued;
     private long seq = -1;
 
     LiveReplyState(String environmentId, String threadId) {
@@ -124,7 +126,7 @@ final class LiveReplyState {
     private void begin() {
         phase = Phase.SENDING;
         turnId = reason = kind = "";
-        truncated = reconnecting = refused = stopped = stopping = false;
+        truncated = reconnecting = refused = stopped = stopping = queued = false;
         seen = true;
         seq = -1;
     }
@@ -144,6 +146,21 @@ final class LiveReplyState {
             String why,
             String what,
             boolean rejected) {
+        return apply(number, environment, thread, turn, state, text, cut, why, what, rejected, "");
+    }
+
+    boolean apply(
+            long number,
+            String environment,
+            String thread,
+            String turn,
+            String state,
+            String text,
+            boolean cut,
+            String why,
+            String what,
+            boolean rejected,
+            String prompt) {
         if (phase == Phase.IDLE || number <= seq) return false;
         // "local" is a request for this phone. T3 answers with the phone's own ID, unless it never
         // got that far.
@@ -154,7 +171,20 @@ final class LiveReplyState {
                 && !(environment.isEmpty() && rejected && phase == Phase.SENDING)) return false;
         // A new conversation gets its ID with the first snapshot. It never changes after that.
         if (!threadId.isEmpty() && !thread.isEmpty() && !threadId.equals(thread)) return false;
-        if (!turnId.isEmpty() && !turn.isEmpty() && !turnId.equals(turn)) return false;
+        if (!prompt.isEmpty() && !messageId.isEmpty() && !messageId.equals(prompt)) return false;
+        // An answer's message ID changes as it streams. Only the original
+        // user prompt, verified by the service, can follow a queue promotion.
+        boolean moved = !turnId.isEmpty() && !turn.isEmpty() && !turnId.equals(turn);
+        if (moved
+                && (!queued
+                        || rejected
+                        || prompt.isEmpty()
+                        || !messageId.equals(prompt)
+                        || thread.isEmpty()
+                        || !threadId.equals(thread)
+                        || !environmentId.equals(environment)
+                        || "queued".equals(state)
+                        || !why.isEmpty())) return false;
         Phase next = phase(state);
         if (next == null) return false;
         // An ended run stays ended, whatever arrives late. Only a missing answer to Stop can
@@ -170,7 +200,8 @@ final class LiveReplyState {
         seq = number;
         if (!environment.isEmpty() && !environment.equals(LOCAL)) environmentId = environment;
         if (threadId.isEmpty() && !rejected) threadId = thread;
-        if (turnId.isEmpty() && !rejected) turnId = turn;
+        if ((turnId.isEmpty() || moved) && !rejected) turnId = turn;
+        if (!turn.isEmpty() && why.isEmpty()) queued = "queued".equals(state);
         // Acceptance can arrive after the Stop deadline. Retain the destination for
         // a status check without claiming a result or clearing the warning.
         if (stopUnclear() && (unknown || !terminal(next))) return learned;

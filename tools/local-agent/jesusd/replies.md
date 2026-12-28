@@ -72,10 +72,19 @@ submitting a message or another interrupt. If it is still running, press
 thread at the time of the interrupt. If access cannot be restored, check
 the conversation on the other machine.
 
-A link's loopback address must stay reserved while T3 knows about it. The
-runtime refuses to start if it cannot reserve the address. Do not delete
-the state file while T3 still has the link. Resolve a port conflict before
-restarting. Never copy a paired data directory onto another person's device.
+Before starting T3, the runtime binds its saved relay and checks T3’s own
+link records. If the address is occupied or the link file is unreadable,
+the bundled SQLite guard clears the unowned loopback destinations. This
+keeps the local project available and prevents even a disconnect request
+from sending credentials to a different listener. If the guard cannot
+verify the database, startup fails closed.
+
+Open link settings, **Disconnect**, then pair again with a new code. While
+the link is unavailable, project selection and file access are disabled.
+Disconnect revokes the local grant if its ID survived. With no trusted
+route, also remove the old session on the other machine. If the link file
+was lost, remove any orphaned **JesusOS replies** grant locally as well.
+Never copy a paired data directory onto another person’s device.
 
 Use the [Linux fixture](../fixtures/card/README.md) for real T3 servers with
 a scripted provider and no external network. The slow peer trial cuts a

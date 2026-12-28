@@ -50,7 +50,7 @@ if [[ ${2-} != --inside ]]; then
     PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 HOME="$run" TMPDIR="$run" \
     GOCACHE="$root/cache" GOPATH="$run/gopath" GOENV=off GOPROXY=off GOTOOLCHAIN=local \
     GOTELEMETRY=off GOFLAGS=-buildvcs=false CGO_ENABLED=0 \
-    JESUSD_T3="$JESUSD_T3" BUN="$BUN" GO="$GO" FIXTURE_DIR="$here" \
+    JESUSD_T3="$JESUSD_T3" JESUSD_PEER_GUARD="${JESUSD_PEER_GUARD:-}" BUN="$BUN" GO="$GO" FIXTURE_DIR="$here" \
     unshare "${spaces[@]}" "$BASH" "$here/run.sh" "$1" --inside
   exit
 fi

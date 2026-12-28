@@ -37,10 +37,22 @@ final class LiveReplySource {
         return asked == null ? this : asked;
     }
 
+    // A permission change in either direction changes the disclosure on the card.
+    static boolean sameDisclosure(boolean hasPicture, boolean shown, boolean current) {
+        return !hasPicture || shown == current;
+    }
+
+    String insertText(LiveReplyState reply) {
+        return field == null ? null : finishedText(reply);
+    }
+
     /** Copying a finished app reply needs no field handle and grants no editing rights. */
     String copyText(LiveReplyState reply, boolean stale) {
+        return field != null && !stale ? null : finishedText(reply);
+    }
+
+    private String finishedText(LiveReplyState reply) {
         if (name.isEmpty()
-                || (field != null && !stale)
                 || reply.phase != LiveReplyState.Phase.DONE
                 || reply.truncated
                 || reply.stopRequested()

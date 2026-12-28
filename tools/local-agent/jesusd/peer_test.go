@@ -159,7 +159,7 @@ func TestPeerCardRealServer(t *testing.T) {
 			}
 			text, _ := m["text"].(string)
 			t.Logf("%v %v bytes=%d reason=%v", m["seq"], m["state"], len(text), m["reason"])
-			if m["environmentId"] != env {
+			if r.EnvironmentID != "local" && m["environmentId"] != env {
 				t.Fatal("wrong machine")
 			}
 			// Interrupt after three streamed paragraphs, independently of the fixture wording.
@@ -201,7 +201,7 @@ func TestPeerCardRealServer(t *testing.T) {
 	if slow && (!dropped || !recovered || time.Since(started) < 5*time.Minute || strings.Count(first["text"].(string), "LabPulse Studio ") != 33) {
 		t.Fatal("incomplete remote stream after drop")
 	}
-	if first["state"] != "complete" || first["text"] == "" {
+	if first["state"] != "complete" || first["text"] == "" || first["promptId"] != r.MessageID {
 		t.Fatal("remote launch failed")
 	}
 	// Reopen the persisted proxy and T3 server on a new runtime port.
@@ -211,7 +211,11 @@ func TestPeerCardRealServer(t *testing.T) {
 		a.stop()
 		a.peers.route.close()
 		a.peers = peerHub{}
-		if err := a.restorePeer(); err != nil {
+		if guard := os.Getenv("JESUSD_PEER_GUARD"); guard != "" {
+			if err := a.preparePeer(context.Background(), guard); err != nil || a.peers.route == nil {
+				t.Fatal("valid route quarantined", err)
+			}
+		} else if err := a.restorePeer(); err != nil {
 			t.Fatal(err)
 		}
 		if err := a.start(); err != nil {
@@ -408,6 +412,42 @@ func TestPeerCardRealServer(t *testing.T) {
 	if failed := send(reattach, false); failed["state"] != "failed" || failed["accepted"] != nil {
 		t.Fatal("failed attach made a submission claim")
 	}
+	if guard := os.Getenv("JESUSD_PEER_GUARD"); guard != "" {
+		// Another process owns the saved port. Exercise startup, local use,
+		// a refused peer request, and unlink while it records any connection.
+		a.stop()
+		addr := a.peers.route.addr
+		a.peers.route.close()
+		a.peers = peerHub{}
+		trap, err := net.Listen("tcp4", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer trap.Close()
+		if err := a.preparePeer(context.Background(), guard); err != nil || a.peers.route != nil || a.peers.state.Grant != grant || !a.peers.state.Removing {
+			t.Fatal("failed to quarantine occupied port", err)
+		}
+		if err := a.start(); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.ready(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if failed := send(reattach, false); failed["state"] != "failed" {
+			t.Fatal("remote remained available")
+		}
+		local := testCard()
+		if send(local, false)["state"] != "complete" {
+			t.Fatal("local prompt unavailable")
+		}
+		defer func() {
+			trap.(*net.TCPListener).SetDeadline(time.Now().Add(100 * time.Millisecond))
+			if c, err := trap.Accept(); err == nil {
+				c.Close()
+				t.Fatal("traffic to occupied port")
+			}
+		}()
+	}
 	act(peerRequest{Action: "unlink", EnvironmentID: env})
 	down.Store(false)
 	api, release, err := a.replyAPI(context.Background(), "orchestration:read")
@@ -571,4 +611,38 @@ func checkDraftTurns(t *testing.T, home string) {
 		t.Fatalf("expected two provider turns, got %d", turns)
 	}
 	t.Log("app and image delivered once, continuation in same provider thread")
+}
+
+func TestPeerRecovery(t *testing.T) {
+	for _, data := range []string{"{", `{"EnvironmentID":"studio","Origin":"http://invalid","Address":"127.0.0.1:4000","FileToken":"discard","Grant":"pending"}`} {
+		d := &daemon{}
+		if err := d.prepare(scratch(t)); err != nil {
+			t.Fatal(err)
+		}
+		if err := publish(filepath.Join(d.base, "reply-link.json"), []byte(data)); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.preparePeer(context.Background(), "/missing"); err != nil || d.peers.route != nil {
+			t.Fatal("no link database, local startup should be safe")
+		}
+		if d.peers.state.FileToken != "" || data != "{" && (!d.peers.state.Removing || d.peers.state.Grant != "pending") {
+			t.Fatal("unsafe recovery state")
+		}
+		if _, err := d.configurePeer(context.Background(), peerRequest{Action: "projects"}); err == nil {
+			t.Fatal("unverified route available")
+		}
+		if err := publish(filepath.Join(d.base, "userdata", "statev2.sqlite"), []byte("fixture")); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.preparePeer(context.Background(), "/missing"); err == nil {
+			t.Fatal("could not check database, startup must fail closed")
+		}
+		guard := script(t, "echo studio")
+		if err := d.preparePeer(context.Background(), guard); err != nil {
+			t.Fatal(err)
+		}
+		if d.peers.state.EnvironmentID != "studio" || !d.peers.state.Removing {
+			t.Fatal("lost disconnect target")
+		}
+	}
 }

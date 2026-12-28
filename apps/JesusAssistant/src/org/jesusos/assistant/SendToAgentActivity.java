@@ -332,7 +332,7 @@ public final class SendToAgentActivity extends Activity {
             return;
         }
         String message = SendToAgentInput.message(asked, shared.text);
-        if (SendToAgentInput.bytes(message) > SendToAgentInput.MAX_MESSAGE) {
+        if (!SendToAgentInput.messageFits(message)) {
             show(R.string.send_to_agent_message_long);
             return;
         }

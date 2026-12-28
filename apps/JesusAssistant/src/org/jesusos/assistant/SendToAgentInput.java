@@ -13,8 +13,10 @@ import java.util.List;
  */
 final class SendToAgentInput {
     static final int MAX_FILE = 256 * 1024;
+
     /** What one message may hold, in UTF-8 bytes, including shared text. */
     static final int MAX_MESSAGE = 16_000;
+
     /** Leaves room for the user's own words. */
     static final int MAX_SHARED = 14_000;
 
@@ -79,6 +81,10 @@ final class SendToAgentInput {
                                         || c == 0x1160
                                         || c == 0xFFA0
                                         || c == 0x2800);
+    }
+
+    static boolean messageFits(String text) {
+        return bytes(text) <= MAX_MESSAGE;
     }
 
     static int bytes(String text) {
