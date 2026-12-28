@@ -48,7 +48,39 @@ public final class QuickSettingsResourcesCheck {
                 throw new AssertionError("Missing controls in the first three rows of " + order);
             }
         }
-        System.out.println("Quick Settings defaults and tile inventory passed");
+        checkLandscapeGrid(config.getParent().getParent());
+        System.out.println("Quick Settings defaults, tile inventory and landscape fit passed");
+    }
+
+    private static void checkLandscapeGrid(Path res) throws Exception {
+        // On the 1280x720 phone at 2 px/dp the scrolling panel spans y=64..552.
+        // Leave both tile rows, the complete edit button and the scroll padding in view.
+        int available = (552 - 64) / 2;
+        int editBar = 48;
+        int scrollPadding = 8;
+        Path land = res.resolve("values-land/dimens.xml");
+        Path shade = res.resolve("values/shade_dimens.xml");
+        int target = dp(shade, "common_tile_default_toggle_target_size");
+        int tile = dp(land, "common_tile_default_tile_height");
+        int slider =
+                dp(shade, "overlay_qs_layout_brightness_thumb_height")
+                        + 2 * dp(shade, "overlay_qs_layout_brightness_vertical_padding");
+        int content =
+                dp(land, "qs_panel_padding_top")
+                        + dp(land, "overlay_qs_layout_vertical_padding")
+                        + slider
+                        + 2 * (dp(land, "qs_tile_margin_vertical") + tile)
+                        + editBar
+                        + scrollPadding;
+        if (target < 48 || tile < target || content > available) {
+            throw new AssertionError("Landscape controls do not fit: " + content + "dp");
+        }
+    }
+
+    private static int dp(Path file, String key) throws Exception {
+        String value = read(file, "/resources/dimen[@name='" + key + "']");
+        if (!value.endsWith("dp")) throw new AssertionError(key + " must be in dp");
+        return Integer.parseInt(value.substring(0, value.length() - 2));
     }
 
     private static List<String> tiles(Path config, String key) throws Exception {

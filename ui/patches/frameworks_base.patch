@@ -784,3 +784,39 @@ index aca00f2446cd11703b5b8dd01555e0750c13fd63..4fd2d804b07418041cabbba5d46139c7
              mMetricsLogger.count(COUNTER_PANEL_OPEN_QS, 1);
              setExpandImmediate(true);
              mNotificationStackScrollLayoutController.setShouldShowShelfOnly(!mSplitShadeEnabled);
+diff --git a/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml b/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..be613b1b95cebc28a8f49b2d2c9c55890c2caacc
+--- /dev/null
++++ b/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Taller landscape displays have room for the regular grid. -->
++    <dimen name="qs_panel_padding_top">@dimen/qqs_layout_margin_top</dimen>
++    <dimen name="overlay_qs_layout_vertical_padding">16dp</dimen>
++    <dimen name="qs_tile_margin_vertical">@dimen/qs_tile_margin_horizontal</dimen>
++    <dimen name="common_tile_default_tile_height">60dp</dimen>
++</resources>
+diff --git a/packages/SystemUI/res/values-land/dimens.xml b/packages/SystemUI/res/values-land/dimens.xml
+index 7fedb7b1f50125c47e112c33071f5f2b66db244b..ef6cf9527e45616254db96fcd33a42ff1699eb19 100644
+--- a/packages/SystemUI/res/values-land/dimens.xml
++++ b/packages/SystemUI/res/values-land/dimens.xml
+@@ -56,7 +56,12 @@
+ 
+     <dimen name="large_dialog_width">348dp</dimen>
+ 
+-    <dimen name="qs_panel_padding_top">@dimen/qqs_layout_margin_top</dimen>
++    <!-- Keep both tile rows and the 48dp pager/edit bar above the fixed footer
++         on short landscape phones. The header and touch targets keep their size. -->
++    <dimen name="qs_panel_padding_top">0dp</dimen>
++    <dimen name="overlay_qs_layout_vertical_padding">8dp</dimen>
++    <dimen name="qs_tile_margin_vertical">4dp</dimen>
++    <dimen name="common_tile_default_tile_height">52dp</dimen>
+ 
+     <dimen name="controls_header_horizontal_padding">12dp</dimen>
+     <dimen name="controls_content_margin_horizontal">16dp</dimen>
