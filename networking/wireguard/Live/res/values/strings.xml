@@ -4,7 +4,7 @@
     <string name="simulation">WireGuard tunnels</string>
     <string name="warning">Start routes traffic through this VPN. Restart keeps routes reserved. Stop releases them and allows fallback.</string>
     <string name="import_title">Import a test profile</string>
-    <string name="instructions">Paste a disposable configuration with numeric endpoints. Leaving clears unsaved input. Active tunnels stay on.</string>
+    <string name="instructions">Choose a .conf file, scan a QR code or paste below. Use disposable keys and numeric endpoints. Leaving clears unsaved input.</string>
     <string name="hint">Paste test configuration</string>
     <string name="validate">Validate</string>
     <string name="clear">Clear</string>
@@ -36,4 +36,14 @@
     <string name="full">All 32 profile slots are in use.</string>
     <string name="reserved">Blocked · Routes reserved. Restart to retry.</string>
     <string name="transfer">Run %1$d · %2$s\nSent %3$d B · Received %4$d B</string>
+    <string name="file">Open file</string>
+    <string name="qr">Scan QR code</string>
+    <string name="camera">Use camera</string>
+    <string name="image">Choose image</string>
+    <string name="scan">Point the camera at a WireGuard QR code</string>
+    <string name="no_camera">Camera unavailable. Choose a QR image instead.</string>
+    <string name="no_picker">The document picker is unavailable.</string>
+    <string name="file_error">Could not read the file. Choose a UTF-8 .conf file up to 64 KiB.</string>
+    <string name="image_error">Could not read a complete QR code. Choose a clear image up to 8 MiB.</string>
+    <string name="reading">Reading on this device…</string>
 </resources>

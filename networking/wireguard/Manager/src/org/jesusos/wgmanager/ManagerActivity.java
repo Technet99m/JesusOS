@@ -77,13 +77,7 @@ public class ManagerActivity extends Activity {
         validate.setOnClickListener(
                 v -> {
                     if (!interactive()) return;
-                    String input = config.getText().toString();
-                    config.setText(null);
-                    submit(
-                            model -> {
-                                model.validate(input);
-                                return R.string.valid;
-                            });
+                    validateInput(config.getText().toString());
                 });
         save.setOnClickListener(
                 v -> {
@@ -111,7 +105,28 @@ public class ManagerActivity extends Activity {
                 && getSystemService(PowerManager.class).isInteractive();
     }
 
-    private boolean interactive() {
+    final void validateInput(String input) {
+        if (!canImport()) return;
+        config.setText(null);
+        submit(
+                model -> {
+                    model.validate(input);
+                    return R.string.valid;
+                });
+    }
+
+    final boolean canImport() {
+        return foreground != null
+                && !busy
+                && session != null
+                && session.pending() == null
+                && !isFinishing()
+                && unlocked();
+    }
+
+    void importsReady() {}
+
+    final boolean interactive() {
         return foreground != null
                 && !busy
                 && session != null
@@ -186,6 +201,7 @@ public class ManagerActivity extends Activity {
         Object token = foreground;
         if (token == null || busy || isFinishing() || !unlocked()) return;
         busy = true;
+        findViewById(R.id.import_actions).setVisibility(View.GONE);
         config.setEnabled(false);
         validate.setEnabled(false);
         save.setEnabled(false);
@@ -253,6 +269,7 @@ public class ManagerActivity extends Activity {
         if (session != null) {
             for (Row row : session.rows()) renderRow(row, pending == null);
         }
+        if (session != null && pending == null) importsReady();
         empty.setVisibility(
                 session != null && profiles.getChildCount() == 0 ? View.VISIBLE : View.GONE);
     }

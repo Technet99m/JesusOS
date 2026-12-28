@@ -11,7 +11,16 @@ stage=$(mktemp -d "$out/live.XXXXXXXX")
 app=$stage/Live
 mkdir -p "$app" "$app/lib/x86_64"
 cp -R ../Manager/{res,src} AndroidManifest.xml "$app/"
-cp -R src res "$app/"
+cp -R src res assets "$app/"
+# Keep the scanner offline. Only the build fetches ZXing Core, pinned by digest.
+jar="$out/zxing-core-3.5.4.jar"
+if [[ ! -f "$jar" ]]; then
+    curl -fsSL --retry 2 https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.4/core-3.5.4.jar -o "$stage/core.jar"
+    mv "$stage/core.jar" "$jar"
+fi
+mkdir "$app/libs"
+cp "$jar" "$app/libs/core.jar"
+echo "71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13  $app/libs/core.jar" | sha256sum -c -
 cp ../{policy,profiles,store}/src/org/jesusos/wireguard/*.java "$app/src/org/jesusos/wireguard/"
 (
     cd native

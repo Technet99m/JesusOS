@@ -45,6 +45,12 @@
                     style="@style/Body"
                     android:text="@string/instructions" />
 
+                <FrameLayout
+                    android:id="@+id/import_actions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
                 <!-- Leave room above the parser cap so an oversize paste cannot silently
                      become a valid truncated profile, even at a surrogate pair boundary. -->
                 <EditText
