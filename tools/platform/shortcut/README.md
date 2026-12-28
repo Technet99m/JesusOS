@@ -11,7 +11,7 @@ This static resource overlay changes three defaults in the `lineage_sdk_phone_x8
 
 ## Installation
 
-The product staging script copies these resources into the phone userdebug product. JesusVoiceService is enabled in the manifest. The default gesture opens T3 Code. Screen capture and agent mode require separate choices. The app also exposes a launcher entry for its local draft panel.
+The product staging script copies these resources into the phone userdebug product. JesusVoiceService is enabled in the manifest. On an unlocked phone, hold Power or press Meta+Space to open the assistant over the current app. You can type a question without enabling screen capture. Open **Agents** from Home for the full T3 conversation.
 
 ## Screen data and permissions
 
@@ -59,5 +59,7 @@ adb shell input keyevent --duration 1000 KEYCODE_POWER                      # as
 adb shell input keyboard keycombination KEYCODE_META_LEFT KEYCODE_SPACE     # assistant
 adb shell input keycombination -t 1000 KEYCODE_POWER KEYCODE_VOLUME_UP      # power menu
 ```
+
+With screen access off, verify that each assistant shortcut opens an empty prompt without a screenshot. On screens that hide overlays, expect a text-only dialog. Dismiss the prompt before testing the next shortcut.
 
 Repeat the power menu check on the lock screen. Reboot and confirm that the role and all three inputs still work. Do not trigger Emergency SOS as a test, because it can place a call.
