@@ -65,6 +65,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import org.jesusos.assistant.LiveReplySource.Edit;
+import org.jesusos.assistant.LiveReplySource.Subject;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -103,20 +104,6 @@ final class LiveReply
         FULL
     }
 
-    /** What a question is about. */
-    private static final class Subject {
-        final LiveReplySource from;
-        final boolean photo;
-        Bitmap picture;
-        boolean rewrite;
-
-        Subject(LiveReplySource from, Bitmap picture, boolean photo) {
-            this.from = from;
-            this.picture = picture;
-            this.photo = photo;
-        }
-    }
-
     private static LiveReply instance;
 
     private final Context app;
@@ -130,9 +117,9 @@ final class LiveReply
     private JSONObject request;
 
     /** What the last question was about. Its picture is in the request. */
-    private Subject sentAbout;
+    private Subject<Bitmap> sentAbout;
 
-    private Subject subject;
+    private Subject<Bitmap> subject;
 
     /** Where the last question with a subject was asked. Drafts only go there. */
     private LiveReplySource source = LiveReplySource.NONE;
@@ -268,10 +255,16 @@ final class LiveReply
             if (picture != null) picture.recycle();
             return;
         }
+        // A second invocation cannot add context to a pending or visible text-only dialog.
+        if (steps.pendingSheet() || sheet != null) {
+            if (picture != null) picture.recycle();
+            if (sheet != null && !steps.writing()) write();
+            return;
+        }
         locked = false;
         dropPicture();
         Bitmap readable = readable(picture);
-        subject = new Subject(editor, photo ? readable : withoutCard(readable), photo);
+        subject = new Subject<>(editor, photo ? readable : withoutCard(readable), photo);
         if (state != null
                 && draft == null
                 && state.settled()
@@ -465,14 +458,9 @@ final class LiveReply
         String text = written.trim();
         if (text.isEmpty() || held()) return;
         listen(false);
-        LiveReplySource from =
-                source.next(
-                        subject == null
-                                ? null
-                                : subject.photo
-                                        ? LiveReplySource.NONE
-                                        : subject.from.forQuestion(subject.rewrite));
-        String prompt = from.prompt(text, subject == null);
+        Subject<Bitmap> about = Subject.forSend(subject, sheet != null || steps.pendingSheet());
+        LiveReplySource from = Subject.destination(source, about);
+        String prompt = from.prompt(text, about == null);
         if (!SendToAgentInput.messageFits(prompt)) {
             EditText field = panel.findViewById(R.id.live_text);
             field.setError(app.getString(R.string.send_to_agent_message_long));
@@ -505,7 +493,6 @@ final class LiveReply
         LiveReplyState.Command command =
                 new LiveReplyState.Command(
                         UUID.randomUUID().toString(), UUID.randomUUID().toString(), text);
-        Subject about = subject;
         subject = null;
         written = "";
         note = 0;
@@ -539,15 +526,19 @@ final class LiveReply
     }
 
     private void ready(
-            LiveReplyState asked, LiveReplyState.Command command, Subject about, JSONObject out) {
+            LiveReplyState asked,
+            LiveReplyState.Command command,
+            Subject<Bitmap> about,
+            JSONObject out) {
         if (state != asked || !command.messageId.equals(asked.messageId) || !asked.running())
             return;
-        sentAbout = about;
-        request = out;
+        // A fallback can retire the command while its picture is being encoded.
+        sentAbout = asked.hasRequest() ? about : null;
+        request = asked.hasRequest() ? out : null;
         if (asked.stopping()) {
             asked.unsent();
             ended();
-        } else if (out == null) {
+        } else if (request == null) {
             // Nothing was sent, not even without its picture.
             asked.refuse();
             correct();
@@ -560,10 +551,12 @@ final class LiveReply
 
     /** A refused question goes back into the field, together with its picture. */
     private void correct() {
+        ended();
+        // A late refusal belongs to the old turn, not the text-only prompt.
+        if (!state.hasRequest()) return;
         // The user may have started on the next one already.
         written = written.trim().isEmpty() ? state.question() : state.question() + "\n\n" + written;
-        ended();
-        Subject about = sentAbout;
+        Subject<Bitmap> about = sentAbout;
         JSONObject context = request == null ? null : request.optJSONObject("context");
         String jpeg = context == null ? "" : context.optString("picture");
         if (about != null && about.rewrite) {
@@ -573,7 +566,7 @@ final class LiveReply
         if (about == null || jpeg.isEmpty()) return;
         byte[] data = Base64.decode(jpeg, Base64.NO_WRAP);
         subject =
-                new Subject(
+                new Subject<>(
                         about.from,
                         BitmapFactory.decodeByteArray(data, 0, data.length),
                         about.photo);
@@ -587,7 +580,7 @@ final class LiveReply
     private static JSONObject request(
             LiveReplyState state,
             LiveReplyState.Command command,
-            Subject about,
+            Subject<Bitmap> about,
             String route,
             String prompt) {
         try {
@@ -1267,15 +1260,21 @@ final class LiveReply
         // A prompt already on screen can outlive its conversation.
         if (subject != null && inserted != null) {
             subject =
-                    new Subject(
+                    new Subject<>(
                             subject.from.withoutReplacement(inserted),
                             subject.picture,
                             subject.photo);
         }
         state = null;
+        read = false;
+        clearContext();
+    }
+
+    /** Keep the conversation and its observation IDs separate from permissions to reuse input. */
+    private void clearContext() {
+        if (state != null) state.discardRequest();
         request = null;
         sentAbout = null;
-        read = false;
         source = LiveReplySource.NONE;
         inserted = null;
         edit = Edit.CLOSED;
@@ -1446,7 +1445,8 @@ final class LiveReply
         dropPicture();
         ScreenCapture.clear();
         // Never carry a screenshot, editor handle, selection or rewrite into the fallback.
-        subject = new Subject(LiveReplySource.NONE, null, false);
+        clearContext();
+        subject = null;
         remove();
         start(new Intent(app, ReplySheetActivity.class));
     }

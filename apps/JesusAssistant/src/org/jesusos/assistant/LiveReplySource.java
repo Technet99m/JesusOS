@@ -9,6 +9,30 @@ final class LiveReplySource {
     // Phone Use accepts no more than this for one field.
     static final int MAX_DRAFT = 2000;
 
+    /** What a question is about. */
+    static final class Subject<P> {
+        final LiveReplySource from;
+        final boolean photo;
+        P picture;
+        boolean rewrite;
+
+        Subject(LiveReplySource from, P picture, boolean photo) {
+            this.from = from;
+            this.picture = picture;
+            this.photo = photo;
+        }
+
+        /** A dialog has no capture rights, even when Back cleared the pending subject. */
+        static <P> Subject<P> forSend(Subject<P> pending, boolean textOnly) {
+            return textOnly ? new Subject<>(NONE, null, false) : pending;
+        }
+
+        static LiveReplySource destination(LiveReplySource previous, Subject<?> about) {
+            if (about == null) return previous.next(null);
+            return previous.next(about.photo ? NONE : about.from.forQuestion(about.rewrite));
+        }
+    }
+
     /** One answer's editing action. Status messages never grant or consume an edit. */
     enum Edit {
         INSERT,
