@@ -5,14 +5,21 @@ umask 077
 here=$(cd "$(dirname "$0")" && pwd -P)
 tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/35.0.0"
 case ${JESUSOS_ARCH:-x86_64} in
-x86_64) abi=x86_64 ;;
-arm64) abi=arm64-v8a ;;
-*)
-    echo "Unsupported JESUSOS_ARCH" >&2
-    exit 1
-    ;;
+    x86_64)
+        abi=x86_64
+        machine='Advanced Micro Devices X86-64'
+        ;;
+    arm64)
+        abi=arm64-v8a
+        machine=AArch64
+        ;;
+    *)
+        echo 'Expected JESUSOS_ARCH x86_64 or arm64' >&2
+        exit 2
+        ;;
 esac
-for apk in "${1:?PhoneAgent.apk required}" "${2:-}"; do
+work=$(mktemp -d "$(dirname "${1:?PhoneAgent.apk required}")/peer-check.XXXXXXXX")
+for apk in "$1" "${2:-}"; do
     if [[ -z $apk ]]; then continue; fi
     "$tools/apksigner" verify "$apk"
     manifest=$("$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml)
@@ -28,6 +35,12 @@ for apk in "${1:?PhoneAgent.apk required}" "${2:-}"; do
             echo "Missing $abi peer library in product" >&2
             exit 1
         fi
+        unzip -p "$apk" "lib/$abi/libjesus_phone_peer.so" >"$work/peer.so"
+        LC_ALL=C readelf -h "$work/peer.so" | grep -E "^ +Machine: +$machine$" >/dev/null || {
+            echo "Phone Use native library does not match $abi" >&2
+            exit 1
+        }
+        "$tools/zipalign" -c -P 16 4 "$apk"
         if grep -Eq 'DecisionProvider|android.permission.DUMP|testOnly' <<<"$manifest"; then
             echo 'Lab bridge found in product' >&2
             exit 1
@@ -38,7 +51,6 @@ for apk in "${1:?PhoneAgent.apk required}" "${2:-}"; do
         grep -Fq 'testOnly' <<<"$manifest"
     fi
 done
-work=$(mktemp -d "$(dirname "$1")/peer-check.XXXXXXXX")
 jdk=${JAVA_HOME:-$(dirname "$(dirname "$(realpath "$(command -v javac)")")")}
 cc -Wall -Wextra -Werror -I"$jdk/include" -I"$jdk/include/linux" \
     "$here/tests/peer_test.c" -o "$work/peer-test"
@@ -71,6 +83,13 @@ mkdir "$work/mobile"
 mapfile -d '' mobile < <(find "$here/tests/mobile" -name '*.java' -print0)
 javac --release 11 -Xlint:all -Werror -d "$work/mobile" "${mobile[@]}" "$src/MobileChat.java"
 java -cp "$work/mobile" org.jesusos.phoneagent.MobileChatTest
+if [[ -n ${ANDROID_ALL_JAR:-} ]]; then
+    mkdir "$work/spans"
+    mapfile -d '' spans < <(find "$here/tests/spans" -name '*.java' -print0)
+    javac --release 11 -Xlint:all,-classfile -Werror -cp "$ANDROID_ALL_JAR" -d "$work/spans" \
+        "$src/DraftFormatting.java" "${spans[@]}"
+    java -cp "$work/spans:$ANDROID_ALL_JAR" org.jesusos.phoneagent.DraftFormattingTest
+fi
 if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     javac --release 11 -Xlint:all -Werror -cp "$work:$ANDROID_JSON_JAR" -d "$work" \
         "$src/GeneralTask.java" "$here/tests/GeneralTaskTest.java"

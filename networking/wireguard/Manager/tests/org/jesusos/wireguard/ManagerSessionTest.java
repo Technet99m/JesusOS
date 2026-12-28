@@ -11,12 +11,13 @@ import static org.jesusos.wireguard.ManagerSession.State.STOPPED;
 import static org.jesusos.wireguard.ManagerSession.State.UNAVAILABLE;
 import static org.jesusos.wireguard.ManagerSession.State.UNREADABLE;
 
+import org.jesusos.wireguard.ManagerSession.Review;
+import org.jesusos.wireguard.ManagerSession.Row;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.jesusos.wireguard.ManagerSession.Review;
-import org.jesusos.wireguard.ManagerSession.Row;
 
 /** Host tests for the same UI model and fake backend as the APK, using memory in place of disk. */
 public final class ManagerSessionTest {
@@ -202,6 +203,42 @@ public final class ManagerSessionTest {
         rejected(StoreException.class, () -> new ManagerSession(vault));
     }
 
+    private static void live() throws Exception {
+        FakeBackend backend = new FakeBackend();
+        backend.duringStart = () -> backend.events.online(backend.last);
+        TunnelController controller = new TunnelController(backend);
+        ManagerSession model = new ManagerSession(new Memory(), controller);
+        rejected(
+                ProfileException.class,
+                () -> model.validate(fixture(1).replace(", fd73:1::2/128", "")));
+        rejected(
+                ProfileException.class,
+                () -> model.validate(fixture(1).replace("/32,", "/32, 10.73.1.3/32,")));
+        for (int n = 1; n <= 4; n++) {
+            check(model.save(model.validate(fixture(n).replace("10.0.2.2", "10.8.0.1"))));
+            check(model.act(model.rows().get(n - 1), START));
+        }
+        check(backend.devices.size() == 4);
+        Row first = model.rows().get(0);
+        backend.broken = "start";
+        check(model.act(first, RESTART));
+        Row failed = model.rows().get(0);
+        check(failed.state == ManagerSession.State.FAILED && !failed.allows(DELETE));
+        check(backend.devices.size() == 3 && backend.capture.reserved.size() == 4);
+        backend.broken = null;
+        check(model.act(failed, RESTART));
+        backend.events.traffic(backend.last, 100, 200);
+        Row recovered = model.rows().get(0);
+        check(model.status(recovered).rxBytes == 200 && model.status(recovered).txBytes == 100);
+        backend.broken = "capture";
+        rejected(ProfileException.class, () -> model.act(recovered, STOP));
+        Row blocked = model.rows().get(0);
+        check(blocked.state == ManagerSession.State.BLOCKED && !blocked.allows(DELETE));
+        backend.broken = null;
+        check(model.act(blocked, STOP));
+        check(backend.devices.size() == 3 && backend.capture.reserved.size() == 3);
+    }
+
     private static void capacity() throws Exception {
         Memory vault = new Memory();
         ManagerSession model = new ManagerSession(vault);
@@ -219,7 +256,9 @@ public final class ManagerSessionTest {
         reconcile();
         recovery();
         capacity();
+        live();
         System.out.println(
-                "ManagerSession passed: review, validation, independent, conflict, reconcile, recovery, capacity");
+                "ManagerSession passed: review, validation, independent, conflict, reconcile,"
+                        + " recovery, capacity, live");
     }
 }

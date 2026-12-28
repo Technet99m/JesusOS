@@ -5,14 +5,19 @@
 
     <TextView
         android:id="@+id/name"
-        style="@style/Body.Title" />
+        style="@style/Body.Title"
+        android:drawableStart="@drawable/ic_tunnel"
+        android:drawablePadding="14dp"
+        android:gravity="center_vertical" />
 
     <TextView
         android:id="@+id/state"
         style="@style/Body"
+        android:layout_marginStart="38dp"
+        android:layout_marginTop="4dp"
         android:layout_marginBottom="12dp" />
 
-    <LinearLayout
+    <org.jesusos.wgmanager.ActionRow
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
@@ -37,5 +42,5 @@
             android:id="@+id/restart"
             style="@style/Action.Primary"
             android:text="@string/restart" />
-    </LinearLayout>
+    </org.jesusos.wgmanager.ActionRow>
 </LinearLayout>

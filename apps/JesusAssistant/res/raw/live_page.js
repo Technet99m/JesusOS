@@ -50,17 +50,19 @@
     const all = selector => [...document.querySelectorAll(selector)];
     const shown = element => element.getClientRects().length > 0;
     const scroller = () => all('[data-timeline-root]').filter(shown)[0]?.closest('.messages-timeline-scroll');
-    // The question the card follows. A linked machine gives it another ID, so there it is the last.
+    // Match the actual timeline ID, including the one assigned by a linked machine.
     const asked = id =>
-        all('[data-message-role=user]').filter(shown).filter(e => !id || e.dataset.messageId === id).pop();
+        all('[data-message-role=user]').filter(shown).filter(e => e.dataset.messageId === id).pop();
     const past = (question, list) =>
         question.getBoundingClientRect().bottom - list.getBoundingClientRect().top - FADE;
     // A finished answer is read from its start, right below the question. The question can hold a
     // large picture. The list only keeps rows near the screen, so look for it from the end up.
-    const answer = async id => {
+    let active;
+    const answer = async turn => {
         const list = scroller();
         for (let i = 0; list?.isConnected && i < 60; i++) {
-            const found = asked(id);
+            if (turn !== active) return false;
+            const found = asked(turn.id);
             if (found) {
                 list.scrollTop += past(found, list);
                 return true;
@@ -70,27 +72,28 @@
             await new Promise(requestAnimationFrame);
             await new Promise(requestAnimationFrame);
         }
-        if (list) list.scrollTop = list.scrollHeight;
+        if (list && turn === active) list.scrollTop = list.scrollHeight;
         return false;
     };
 
     // While the client still lays out diagrams and pictures, it can go back to the end by itself.
     const HOLD_MS = 5000;
     let touched = false;
-    const hold = id => {
+    const hold = turn => {
         const list = scroller();
         const until = performance.now() + HOLD_MS;
         touched = false;
         let moving = false;
         const back = () => {
-            if (touched || performance.now() > until) list.removeEventListener('scroll', back);
+            if (turn !== active || touched || performance.now() > until) list.removeEventListener('scroll', back);
             else if (!moving) {
-                const question = asked(id);
+                const question = asked(turn.id);
                 if (question && Math.abs(past(question, list)) < 4) return;
                 moving = true;
-                answer(id).finally(() => (moving = false));
+                answer(turn).finally(() => (moving = false));
             }
         };
+        turn.release = () => list.removeEventListener('scroll', back);
         list.addEventListener('scroll', back);
     };
 
@@ -108,7 +111,6 @@
         {capture: true, passive: true},
     );
 
-    let current = '', looking = false;
     window.josReply = {
         blocked,
         /**
@@ -118,34 +120,38 @@
          * text without a word, and must not hide a newer answer.
          */
         ready: (paths, turns, finished, id) => {
+            if (!active || active.turns !== turns || active.id !== id) {
+                active?.release?.();
+                active = {turns, id, ready: false, looking: false};
+            }
+            const turn = active;
+            const list = scroller();
             if (
-                !paths.includes(location.pathname) ||
+                !id || !list || !paths.includes(location.pathname) ||
                 !style.isConnected ||
                 socket?.readyState !== WebSocket.OPEN ||
                 !all('[data-timeline-row-id]').some(shown) ||
                 all(OWN + ', [contenteditable=true]').some(shown)
             )
                 return false;
-            const wanted = turns + ' ' + id;
-            if (current === wanted) return true;
+            if (turn.ready) return true;
             if (!finished) {
                 if (!asked(id)) {
-                    const list = scroller();
                     list.scrollTop = list.scrollHeight;
                     return false;
                 }
-                current = wanted;
+                turn.ready = true;
                 return true;
             }
-            if (!looking) {
-                looking = true;
-                answer(id)
+            if (!turn.looking) {
+                turn.looking = true;
+                answer(turn)
                     .then(found => {
-                        if (!found) return;
-                        current = wanted;
-                        hold(id);
+                        if (!found || turn !== active) return;
+                        turn.ready = true;
+                        hold(turn);
                     })
-                    .finally(() => (looking = false));
+                    .finally(() => (turn.looking = false));
             }
             return false;
         },

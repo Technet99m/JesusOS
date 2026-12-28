@@ -1,6 +1,10 @@
-# Two disposable WireGuard peers
+# Disposable WireGuard peers
 
-This Linux host fixture tests two simultaneous Android tunnels. Each peer runs
+This Linux host fixture defaults to two simultaneous Android tunnels.
+Use `-count 4` for the [live Android trial](../Live/README.md). C and D use
+subnets 3 and 4, the same address pattern as A and B, and identical control
+commands with `-c` and `-d` suffixes. The optional `wrong_destination` counter
+checks decrypted packets addressed to another fixture server before delivery. Each peer runs
 wireguard-go and its own userspace TCP/IP stack. Only the outer UDP sockets
 bind to the host, on separate ephemeral ports at `127.0.0.1`. The health
 servers listen inside their respective tunnels. The fixture needs no root,

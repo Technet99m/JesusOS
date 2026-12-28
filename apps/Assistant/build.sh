@@ -46,10 +46,17 @@ fi
 "$tools/aapt2" link -I "$platform" --manifest "$app/AndroidManifest.xml" \
     --java "$work/gen" "${assets[@]}" -o "$work/base.apk" "${resources[@]}"
 mapfile -d '' sources < <(find "$app/src" "$work/gen" -name '*.java' -print0)
-javac --release 11 -encoding UTF-8 -classpath "$platform" -d "$work/classes" "${sources[@]}"
+jars=()
+if [[ -d "$app/libs" ]]; then
+    jars=("$app"/libs/*.jar)
+fi
+javac --release 11 -encoding UTF-8 -classpath "$platform:$app/libs/*" -d "$work/classes" "${sources[@]}"
 jar --create --file "$work/classes.jar" -C "$work/classes" .
-"$tools/d8" --lib "$platform" --min-api 29 --output "$work" "$work/classes.jar"
+"$tools/d8" --lib "$platform" --min-api 29 --output "$work" "$work/classes.jar" "${jars[@]}"
 jar --update --file "$work/base.apk" -C "$work" classes.dex
+if [[ -d "$app/lib" ]]; then
+    jar --update --file "$work/base.apk" -C "$app" lib
+fi
 "$tools/zipalign" 4 "$work/base.apk" "$work/aligned.apk"
 
 # Reuse the local key so an in-place fixture update keeps its private test data.

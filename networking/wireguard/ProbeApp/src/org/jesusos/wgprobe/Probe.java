@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Process;
 import android.system.ErrnoException;
 import android.system.OsConstants;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.ConnectException;
@@ -88,8 +89,11 @@ public final class Probe extends Instrumentation {
     }
 
     private static Check.Reply get(Check.Target target) throws IOException {
-        HttpURLConnection request =
-                (HttpURLConnection) new URL(target.url).openConnection(Proxy.NO_PROXY);
+        return get(target.url, target.expected);
+    }
+
+    static Check.Reply get(String url, String expected) throws IOException {
+        HttpURLConnection request = (HttpURLConnection) new URL(url).openConnection(Proxy.NO_PROXY);
         try {
             request.setInstanceFollowRedirects(false);
             request.setUseCaches(false);
@@ -108,8 +112,8 @@ public final class Probe extends Instrumentation {
                 return Check.Reply.ERROR;
             }
             try (InputStream body = request.getInputStream()) {
-                for (int i = 0; i < target.expected.length(); i++) {
-                    if (body.read() != target.expected.charAt(i)) {
+                for (int i = 0; i < expected.length(); i++) {
+                    if (body.read() != expected.charAt(i)) {
                         return Check.Reply.ERROR;
                     }
                 }
