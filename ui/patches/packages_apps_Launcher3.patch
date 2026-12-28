@@ -553,3 +553,165 @@ index 0000000000000000000000000000000000000000..40079230714f09a0c339b064c1d866cb
 +        }
 +    }
 +}
+diff --git a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java b/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
+index ed7362d9337d390cc3acb146720f6e873b78c72f..326a2b8d8cf2d19a46deb6f689a3ef16986e0e2a 100644
+--- a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
++++ b/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
+@@ -358,6 +358,12 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
+         maybeRegisterAutoAdvance();
+     }
+ 
++    @Override
++    public void onVisibilityAggregated(boolean isVisible) {
++        super.onVisibilityAggregated(isVisible);
++        LiveWidgets.onVisibilityChanged(this, isVisible);
++    }
++
+     private void checkIfAutoAdvance() {
+         boolean isAutoAdvance = false;
+         Advanceable target = getAdvanceable();
+diff --git a/src/com/android/launcher3/widget/LiveWidgets.java b/src/com/android/launcher3/widget/LiveWidgets.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..53f60a2575918dd7d43da0ae1379ff5dd9dd54fa
+--- /dev/null
++++ b/src/com/android/launcher3/widget/LiveWidgets.java
+@@ -0,0 +1,139 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.widget;
++
++import android.appwidget.AppWidgetManager;
++import android.appwidget.AppWidgetProviderInfo;
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++import android.content.ServiceConnection;
++import android.graphics.Rect;
++import android.os.IBinder;
++import android.view.ViewTreeObserver;
++
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.Map;
++import java.util.Set;
++
++/**
++ * Tells the JesusOS widgets when they are on screen, by binding to their service for exactly that
++ * long. There is one binding for each kind, so a hidden monitor rests while the info widget shows.
++ * They only take readings while bound, so nothing runs for other pages, behind other apps or with
++ * the screen off. Main thread only.
++ */
++final class LiveWidgets {
++    private static final String PACKAGE = "org.jesusos.fetch";
++    private static final ComponentName SERVICE = new ComponentName(PACKAGE, PACKAGE + ".Live");
++
++    // The clock widget needs no readings.
++    private static final Map<String, LiveWidgets> KINDS = Map.of(
++            PACKAGE + ".InfoWidget", new LiveWidgets(PACKAGE + ".action.SHOW_INFO"),
++            PACKAGE + ".MonitorWidget", new LiveWidgets(PACKAGE + ".action.SHOW_MONITOR"));
++
++    private static final Map<LauncherAppWidgetHostView, Watch> sWatches = new HashMap<>();
++
++    private final String mAction;
++    private final Set<LauncherAppWidgetHostView> mOnScreen = new HashSet<>();
++    private ServiceConnection mConnection;
++
++    private LiveWidgets(String action) {
++        mAction = action;
++    }
++
++    /** From onVisibilityAggregated, which stays true for widgets on other pages. */
++    static void onVisibilityChanged(LauncherAppWidgetHostView view, boolean visible) {
++        AppWidgetProviderInfo info = view.getAppWidgetInfo();
++        // Previews in the widget picker have no ID.
++        LiveWidgets kind = visible
++                && view.getAppWidgetId() > AppWidgetManager.INVALID_APPWIDGET_ID
++                && info != null
++                && PACKAGE.equals(info.provider.getPackageName())
++                ? KINDS.get(info.provider.getClassName()) : null;
++        Watch old = kind == null ? sWatches.remove(view) : sWatches.get(view);
++        if (kind == null) {
++            if (old != null) old.stop();
++        } else if (old == null) {
++            sWatches.put(view, new Watch(kind, view));
++        }
++    }
++
++    private void onScreen(LauncherAppWidgetHostView view, boolean onScreen) {
++        if (!(onScreen ? mOnScreen.add(view) : mOnScreen.remove(view))) return;
++        Context context = view.getContext().getApplicationContext();
++        if (!mOnScreen.isEmpty() && mConnection == null) {
++            bind(context);
++        } else if (mOnScreen.isEmpty() && mConnection != null) {
++            unbind(context);
++        }
++    }
++
++    private void bind(Context context) {
++        mConnection = new Connection(context);
++        // Even a failed bind has to be undone.
++        context.bindService(new Intent(mAction).setComponent(SERVICE), mConnection,
++                Context.BIND_AUTO_CREATE | Context.BIND_NOT_FOREGROUND);
++    }
++
++    private void unbind(Context context) {
++        context.unbindService(mConnection);
++        mConnection = null;
++    }
++
++    /**
++     * Pages are scrolled away without being hidden. So look at every frame whether some of the
++     * widget is inside the window. A page can't move without drawing one.
++     */
++    private static final class Watch implements ViewTreeObserver.OnPreDrawListener {
++        private final LiveWidgets mKind;
++        private final LauncherAppWidgetHostView mView;
++        private final ViewTreeObserver mObserver;
++        private final Rect mRect = new Rect();
++
++        Watch(LiveWidgets kind, LauncherAppWidgetHostView view) {
++            mKind = kind;
++            mView = view;
++            mObserver = view.getViewTreeObserver();
++            mObserver.addOnPreDrawListener(this);
++        }
++
++        @Override
++        public boolean onPreDraw() {
++            mKind.onScreen(mView, mView.getGlobalVisibleRect(mRect));
++            return true;
++        }
++
++        void stop() {
++            ViewTreeObserver observer =
++                    mObserver.isAlive() ? mObserver : mView.getViewTreeObserver();
++            observer.removeOnPreDrawListener(this);
++            mKind.onScreen(mView, false);
++        }
++    }
++
++    /** The binding itself is the message. */
++    private final class Connection implements ServiceConnection {
++        private final Context mContext;
++
++        Connection(Context context) {
++            mContext = context;
++        }
++
++        @Override
++        public void onServiceConnected(ComponentName name, IBinder service) {}
++
++        @Override
++        public void onServiceDisconnected(ComponentName name) {}
++
++        // After an update of the widgets
++        @Override
++        public void onBindingDied(ComponentName name) {
++            if (mConnection != this) return;
++            unbind(mContext);
++            bind(mContext);
++        }
++    }
++}
