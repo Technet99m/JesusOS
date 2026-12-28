@@ -13,12 +13,12 @@ import (
 )
 
 func TestChannel(t *testing.T) {
-	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_DGRAM, 0)
+	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_SEQPACKET|unix.SOCK_NONBLOCK, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer unix.Close(pair[1])
-	if err := unix.SetNonblock(pair[0], true); err != nil {
+	if err := unix.SetsockoptInt(pair[1], unix.SOL_SOCKET, unix.SO_SNDBUF, 4096); err != nil {
 		t.Fatal(err)
 	}
 	v := &channelTun{file: os.NewFile(uintptr(pair[0]), "channel"), events: make(chan tun.Event)}
@@ -31,6 +31,29 @@ func TestChannel(t *testing.T) {
 	if n, err := unix.Read(pair[1], buf); err != nil || !bytes.Equal(buf[:n], data[2:]) {
 		t.Fatal("wrong payload")
 	}
+	// Match the service's nonblocking poll. A full queue drops packets,
+	// but must not wake the terminal-error path. Drain it before the read.
+	watch := []unix.PollFd{{Fd: int32(pair[1]), Events: unix.POLLIN}}
+	queued := 0
+	for {
+		_, err := unix.Write(pair[1], data)
+		if errors.Is(err, unix.EAGAIN) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		queued++
+	}
+	if n, err := unix.Poll(watch, 0); err != nil || n != 0 || queued == 0 {
+		t.Fatalf("unexpected poll during congestion: %v, %v", watch, err)
+	}
+	for i := 0; i < queued; i++ {
+		if n, err := unix.Read(pair[0], buf); err != nil || n != len(data) {
+			t.Fatalf("lost packet boundary: %d, %v", n, err)
+		}
+	}
+
 	// A start signal alone races with Close before the first read. Observe
 	// the reader parked on the empty socket before testing cancellation.
 	done := make(chan error, 1)
@@ -74,6 +97,10 @@ func TestChannel(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Close did not interrupt the reader")
+	}
+	// A native self-close must notify the service even without another write.
+	if n, err := unix.Poll(watch, 100); err != nil || n != 1 || watch[0].Revents&unix.POLLHUP == 0 {
+		t.Fatalf("missing peer hangup: %v, %v", watch, err)
 	}
 }
 
