@@ -61,6 +61,7 @@ import android.widget.TextView;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import org.jesusos.assistant.LiveReplySource.Edit;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -136,6 +137,8 @@ final class LiveReply
     /** The field that already holds an answer from this card, or null. */
     private String inserted;
 
+    // Unlike the last inserted field, this action belongs only to the current answer.
+    private Edit edit = Edit.CLOSED;
     private DraftPermit draft;
     private Covered covered;
 
@@ -222,8 +225,10 @@ final class LiveReply
                 new BroadcastReceiver() {
                     @Override
                     public void onReceive(Context context, Intent intent) {
-                        // Phone access was turned off, which also stops running requests.
+                        // Revocation invalidates the editor even when no request is running.
+                        invalidateDraft();
                         if (live()) stop();
+                        else changed();
                     }
                 },
                 new IntentFilter(AgentMode.ACTION_STOP),
@@ -498,6 +503,7 @@ final class LiveReply
         // Only now, so that a prompt the user closes again leaves the last answer where it belongs.
         // A camera photo supplies context but has no editor behind it.
         source = from;
+        edit = Edit.INSERT;
         state.sent(command);
         steps.sent();
         ((EditText) panel.findViewById(R.id.live_text)).setText("");
@@ -638,8 +644,7 @@ final class LiveReply
                 dispatch();
                 return;
             default:
-                if (canUndo()) insert(true);
-                else if (canInsert()) insert(false);
+                if (canUndo() || canInsert()) insert();
                 else {
                     String text = copyText();
                     if (text != null) copy(text);
@@ -650,6 +655,8 @@ final class LiveReply
     void stop() {
         if (draft != null) {
             draft.cancel();
+            edit = edit.prepared("stopped");
+            if (edit == Edit.CLOSED) retireField();
             inserted(R.string.live_insert_stopped);
             return;
         }
@@ -678,28 +685,32 @@ final class LiveReply
     }
 
     private boolean canUndo() {
-        return note == R.string.live_inserted
-                && source.excerpt != null
-                && source.field.equals(inserted);
+        return edit.canUndo(source, inserted);
     }
 
     private boolean canInsert() {
-        return state != null
-                && source.insertText(state) != null
-                // Nor again after an uncertain result, which could change it twice.
-                && note != R.string.live_inserted
-                && note != R.string.live_undone
-                && note != R.string.live_insert_unclear
-                && note != R.string.live_insert_stopped
-                // That field is gone, so another try can't work either.
-                && note != R.string.live_insert_stale
-                && note != R.string.live_copied;
+        return edit == Edit.INSERT && state != null && source.insertText(state) != null;
+    }
+
+    private void invalidateDraft() {
+        if (draft != null) {
+            draft.cancel();
+            draft = null;
+            note = R.string.live_insert_stopped;
+        }
+        retireField();
+    }
+
+    private void retireField() {
+        edit = Edit.CLOSED;
+        source = source.withoutReplacement(source.field);
+        inserted = null;
     }
 
     /** Only from a tap, after the user could read the text. Phone Use checks the field itself. */
-    private void insert(boolean undo) {
+    private void insert() {
+        Edit action = edit;
         String text = source.insertText(state);
-        if (!undo && text == null) return;
         DraftPermit permit = new DraftPermit(app, source.field);
         draft = permit;
         changed();
@@ -707,28 +718,37 @@ final class LiveReply
                 source.name,
                 ready -> {
                     if (draft != permit) return;
+                    edit = action.prepared(ready);
                     if (!"ready".equals(ready)) {
-                        inserted(
-                                "stale".equals(ready)
-                                        ? R.string.live_insert_stale
-                                        : R.string.live_insert_refused);
+                        if (edit == Edit.CLOSED) retireField();
+                        if ("stopped".equals(ready)) inserted(R.string.live_insert_stopped);
+                        else if ("stale".equals(ready)) inserted(R.string.live_insert_stale);
+                        else
+                            inserted(
+                                    action == Edit.UNDO
+                                            ? R.string.live_undo_refused
+                                            : R.string.live_insert_refused);
                         return;
                     }
-                    java.util.function.Consumer<String> result =
-                            applied -> {
-                                if (draft != permit) return;
-                                inserted(
-                                        "applied".equals(applied)
-                                                ? (undo
-                                                        ? R.string.live_undone
-                                                        : R.string.live_inserted)
-                                                : "stale".equals(applied)
-                                                        ? R.string.live_insert_stale
-                                                        : R.string.live_insert_unclear);
-                            };
-                    if (undo) permit.undo(result);
-                    else permit.apply(text, result);
+                    if (action == Edit.UNDO) permit.undo(result -> edited(permit, action, result));
+                    else permit.apply(text, result -> edited(permit, action, result));
                 });
+    }
+
+    private void edited(DraftPermit permit, Edit action, String result) {
+        if (draft != permit) return;
+        edit = action.completed(source, result);
+        if ("applied".equals(result)) {
+            if (action == Edit.UNDO) retireField();
+            else inserted = source.field;
+            inserted(action == Edit.UNDO ? R.string.live_undone : R.string.live_inserted);
+        } else {
+            retireField();
+            inserted(
+                    "stale".equals(result)
+                            ? R.string.live_insert_stale
+                            : R.string.live_insert_unclear);
+        }
     }
 
     private String copyText() {
@@ -751,11 +771,6 @@ final class LiveReply
     private void inserted(int result) {
         draft = null;
         note = result;
-        if (result == R.string.live_inserted) inserted = source.field;
-        if (result == R.string.live_undone) {
-            source = source.forQuestion(false);
-            inserted = null;
-        }
         raise();
         changed();
     }
@@ -839,6 +854,8 @@ final class LiveReply
 
     @Override
     public void onPhoneUse(boolean active, String ended) {
+        // A new Phone Use task clears the controller's draft handles.
+        if (active) invalidateDraft();
         // Stop on the Phone Use bar ends the whole request.
         if (!active && "stopped".equals(ended) && draft == null) stop();
         if (!active
@@ -1210,6 +1227,7 @@ final class LiveReply
         read = false;
         source = LiveReplySource.NONE;
         inserted = null;
+        edit = Edit.CLOSED;
         closing = false;
         note = 0;
     }
@@ -1242,16 +1260,11 @@ final class LiveReply
             listen(false);
             dropPicture();
             subject = null;
-            if (draft != null) {
-                draft.cancel();
-                draft = null;
-                note = R.string.live_insert_stopped;
-                changed();
-            }
+            invalidateDraft();
             // It waits in the status bar, and never opens by itself over what comes next.
             if (steps.card()) steps.fold();
-        }
-        render();
+            changed();
+        } else render();
     }
 
     /** Agents shows the same conversation better than a card would, so there the card folds. */

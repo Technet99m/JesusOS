@@ -9,6 +9,43 @@ final class LiveReplySource {
     // Phone Use accepts no more than this for one field.
     static final int MAX_DRAFT = 2000;
 
+    /** One answer's editing action. Status messages never grant or consume an edit. */
+    enum Edit {
+        INSERT,
+        UNDO,
+        CLOSED;
+
+        // A temporary refusal can be retried with a fresh permit. Consume the action
+        // at dispatch ("ready"), before a Stop or lost response can race the write.
+        Edit prepared(String result) {
+            switch (result) {
+                case "busy":
+                case "unavailable":
+                    return this;
+                case "stopped":
+                    return this == UNDO ? UNDO : CLOSED;
+                default:
+                    return CLOSED;
+            }
+        }
+
+        Edit completed(LiveReplySource target, String result) {
+            return this == INSERT
+                            && "applied".equals(result)
+                            && target.excerpt != null
+                            && target.field != null
+                    ? UNDO
+                    : CLOSED;
+        }
+
+        boolean canUndo(LiveReplySource target, String inserted) {
+            return this == UNDO
+                    && target.excerpt != null
+                    && target.field != null
+                    && target.field.equals(inserted);
+        }
+    }
+
     final String name, label;
 
     /** A handle to a verified draft field. A rewrite also requires an explicit choice. */

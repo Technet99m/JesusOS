@@ -67,6 +67,13 @@ mkdir "$work/settings"
 mapfile -d '' settings < <(find "$here/tests/settings" -name '*.java' -print0)
 javac --release 11 -Xlint:all -Werror -d "$work/settings" "${settings[@]}" "$src/SettingsScope.java"
 java -cp "$work/settings" org.jesusos.phoneagent.SettingsScopeTest
+if [[ -n ${ANDROID_ALL_JAR:-} ]]; then
+    mkdir "$work/spans"
+    mapfile -d '' spans < <(find "$here/tests/spans" -name '*.java' -print0)
+    javac --release 11 -Xlint:all,-classfile -Werror -cp "$ANDROID_ALL_JAR" -d "$work/spans" \
+        "$src/DraftFormatting.java" "${spans[@]}"
+    java -cp "$work/spans:$ANDROID_ALL_JAR" org.jesusos.phoneagent.DraftFormattingTest
+fi
 if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     javac --release 11 -Xlint:all -Werror -cp "$work:$ANDROID_JSON_JAR" -d "$work" \
         "$src/GeneralTask.java" "$here/tests/GeneralTaskTest.java"

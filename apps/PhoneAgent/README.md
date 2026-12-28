@@ -44,7 +44,7 @@ Both ends verify kernel socket credentials. On the native image, `--android` che
 
 The isolated Debian test launcher uses UID 5901 in the userdebug `u:r:su:s0` domain. Only a sideloaded controller on this test emulator accepts that combination. The launcher writes the verified Android UID as a decimal number in root-owned `/etc/jesusos-phone-uid` and omits the argument.
 
-To run the action policy and cancellation tests with `check.sh`, set `ANDROID_JSON_JAR` to the platform checkout’s `prebuilts/misc/common/json/json-prebuilt.jar`.
+To run the action policy and cancellation tests with `check.sh`, set `ANDROID_JSON_JAR` to the platform checkout’s `prebuilts/misc/common/json/json-prebuilt.jar`. To test draft formatting with Android spans on the host, set `ANDROID_ALL_JAR` to `prebuilts/misc/common/robolectric/android-all/android-all-13-robolectric-9030017.jar`.
 
 ## Product staging
 
