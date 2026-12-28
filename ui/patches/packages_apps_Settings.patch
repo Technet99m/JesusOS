@@ -31,3 +31,254 @@ index 4f105e95bec2a759aa9d3ccd5a351386cd6d79ba..5ab1dd1d3fbc07527c76567006c2fd78
          <item name="cardElevation">0dp</item>
          <item name="strokeWidth">1dp</item>
          <item name="strokeColor">@color/settingslib_materialColorOutlineVariant</item>
+diff --git a/res/values/jesus_wireguard.xml b/res/values/jesus_wireguard.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..714dd3d9e148da5c9f0f54c7687a36eb3a16b136
+--- /dev/null
++++ b/res/values/jesus_wireguard.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="wireguard_title" translatable="false">WireGuard</string>
++    <string name="wireguard_manage">Manage tunnels</string>
++    <string name="wireguard_file">Import from file</string>
++    <string name="wireguard_qr">Scan QR code</string>
++    <string name="wireguard_unavailable">Install and verify the JesusOS WireGuard manager to use these controls.</string>
++    <string name="vpn_saved_networks">Saved VPNs</string>
++</resources>
+diff --git a/res/xml/vpn_settings2.xml b/res/xml/vpn_settings2.xml
+index 0d374c755187d6539d22bd4a3e83de0aecf6b2f8..4f2972b877c51644f1e10a71ea3fff7f2571330f 100644
+--- a/res/xml/vpn_settings2.xml
++++ b/res/xml/vpn_settings2.xml
+@@ -15,10 +15,31 @@
+ -->
+ 
+ <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
++        xmlns:settings="http://schemas.android.com/apk/res-auto"
+         android:title="@string/vpn_title">
+     <PreferenceCategory
+-        android:key="advanced_vpn_group"/>
++        android:key="wireguard_group"
++        android:title="@string/wireguard_title"
++        android:enabled="false">
++        <Preference
++            android:key="wireguard_manage"
++            android:title="@string/wireguard_manage"
++            android:icon="@drawable/ic_vpn_key" />
++        <Preference
++            android:key="wireguard_file"
++            android:title="@string/wireguard_file"
++            android:icon="@drawable/ic_folder_vd_theme_24" />
++        <Preference
++            android:key="wireguard_qr"
++            android:title="@string/wireguard_qr"
++            android:icon="@drawable/ic_qr_code_scanner" />
++    </PreferenceCategory>
+ 
+     <PreferenceCategory
+-        android:key="vpn_group"/>
++        android:key="advanced_vpn_group"
++        settings:isPreferenceVisible="false" />
++
++    <PreferenceCategory
++        android:key="vpn_group"
++        settings:isPreferenceVisible="false" />
+ </PreferenceScreen>
+diff --git a/src/com/android/settings/vpn2/VpnSettings.java b/src/com/android/settings/vpn2/VpnSettings.java
+index 47743a5daff68d021057612953f8d11e1041a800..69eee8688b27de75dbdee8b29018caa31979e8d0 100644
+--- a/src/com/android/settings/vpn2/VpnSettings.java
++++ b/src/com/android/settings/vpn2/VpnSettings.java
+@@ -215,6 +215,13 @@ public class VpnSettings extends RestrictedDashboardFragment implements
+             getEmptyTextView().setText(R.string.vpn_no_vpns_added);
+         }
+ 
++        // A previous admin restriction may have cleared the entire screen.
++        if (getPreferenceScreen().getPreferenceCount() == 0) {
++            addPreferencesFromResource(getPreferenceScreenResId());
++            mPreferenceScreen = getPreferenceScreen();
++        }
++        WireGuardSettings.bind(requireActivity(), mPreferenceScreen);
++
+         // Start monitoring
+         mConnectivityManager.registerNetworkCallback(VPN_REQUEST, mNetworkCallback);
+ 
+@@ -383,14 +390,18 @@ public class VpnSettings extends RestrictedDashboardFragment implements
+ 
+     @VisibleForTesting
+     public boolean canAddPreferences() {
+-        return isAdded();
++        return isAdded() && !mUnavailable;
+     }
+ 
+     @VisibleForTesting @UiThread
+     public void setShownPreferences(final Collection<Preference> updates) {
+         retainAllPreference(updates);
+ 
+-        final PreferenceGroup vpnGroup = mPreferenceScreen;
++        // Only reconcile dynamic VPN entries. The WireGuard actions live outside this group.
++        final PreferenceGroup vpnGroup = mPreferenceScreen.findPreference(VPN_GROUP_KEY);
++        vpnGroup.setTitle(updates.isEmpty() ? R.string.vpn_no_vpns_added
++                : R.string.vpn_saved_networks);
++        vpnGroup.setVisible(true);
+         updatePreferenceGroup(vpnGroup, updates);
+ 
+         // Show all new preferences on the screen
+diff --git a/src/com/android/settings/vpn2/WireGuardSettings.java b/src/com/android/settings/vpn2/WireGuardSettings.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..9549af4513b2230e570de564098bffb0e41211aa
+--- /dev/null
++++ b/src/com/android/settings/vpn2/WireGuardSettings.java
+@@ -0,0 +1,149 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.vpn2;
++
++import android.Manifest;
++import android.app.Activity;
++import android.content.ActivityNotFoundException;
++import android.content.ComponentName;
++import android.content.Intent;
++import android.content.pm.ActivityInfo;
++import android.content.pm.ApplicationInfo;
++import android.content.pm.PackageInfo;
++import android.content.pm.PackageManager;
++import android.content.pm.ResolveInfo;
++import android.content.pm.ServiceInfo;
++import android.content.pm.Signature;
++import android.os.UserManager;
++import android.provider.Settings;
++import android.util.PackageUtils;
++
++import androidx.preference.Preference;
++import androidx.preference.PreferenceGroup;
++
++import com.android.settings.R;
++
++/** Launches the verified manager in the current user. Settings never handles a tunnel or URI. */
++final class WireGuardSettings {
++    private static final String PACKAGE = "org.jesusos.wgmanager";
++    private static final ComponentName MANAGER =
++            new ComponentName(PACKAGE, PACKAGE + ".LiveActivity");
++    private static final String SIGNER = "jesusos_wireguard_signer_sha256";
++
++    private enum Shortcut {
++        MANAGE("wireguard_manage", Intent.ACTION_MAIN),
++        FILE("wireguard_file", PACKAGE + ".action.IMPORT_FILE"),
++        QR("wireguard_qr", PACKAGE + ".action.IMPORT_QR");
++
++        final String key;
++        final String action;
++
++        Shortcut(String key, String action) {
++            this.key = key;
++            this.action = action;
++        }
++    }
++
++    private WireGuardSettings() {}
++
++    static void bind(Activity activity, PreferenceGroup screen) {
++        PreferenceGroup group = screen.findPreference("wireguard_group");
++        for (Shortcut shortcut : Shortcut.values()) {
++            Preference row = group.findPreference(shortcut.key);
++            row.setOnPreferenceClickListener(
++                    pref -> {
++                        if (isAvailable(activity)) {
++                            try {
++                                activity.startActivity(
++                                        new Intent(shortcut.action).setComponent(MANAGER));
++                                return true;
++                            } catch (ActivityNotFoundException | SecurityException ignored) {
++                                // The package or its policy may change while the screen is open.
++                            }
++                        }
++                        setAvailable(group, false);
++                        return true;
++                    });
++        }
++        setAvailable(group, isAvailable(activity));
++    }
++
++    private static void setAvailable(PreferenceGroup group, boolean available) {
++        Preference manage = group.findPreference(Shortcut.MANAGE.key);
++        if (available) {
++            manage.setSummary(null);
++        } else {
++            manage.setSummary(R.string.wireguard_unavailable);
++        }
++        group.setEnabled(available);
++    }
++
++    private static boolean isAvailable(Activity activity) {
++        try {
++            if (activity.getSystemService(UserManager.class)
++                    .hasUserRestriction(UserManager.DISALLOW_CONFIG_VPN)) {
++                return false;
++            }
++            String pin = Settings.Secure.getString(activity.getContentResolver(), SIGNER);
++            if (pin == null || pin.length() != 64) {
++                return false;
++            }
++            PackageManager pm = activity.getPackageManager();
++            PackageInfo info = pm.getPackageInfo(PACKAGE, PackageManager.GET_SIGNING_CERTIFICATES);
++            if (info.signingInfo == null
++                    || info.applicationInfo == null
++                    || !info.applicationInfo.enabled
++                    || (info.applicationInfo.flags & ApplicationInfo.FLAG_SUSPENDED) != 0) {
++                return false;
++            }
++            Signature[] signers = info.signingInfo.getApkContentsSigners();
++            if (signers == null
++                    || signers.length != 1
++                    || !pin.equalsIgnoreCase(
++                            PackageUtils.computeSha256Digest(signers[0].toByteArray()))) {
++                return false;
++            }
++
++            ServiceInfo service =
++                    pm.getServiceInfo(new ComponentName(PACKAGE, PACKAGE + ".TunnelService"), 0);
++            if (!service.enabled
++                    || !Manifest.permission.BIND_VPN_SERVICE.equals(service.permission)) {
++                return false;
++            }
++            // Package-scoped probes check filters, unlike explicit intents. An older Live
++            // build with just a launcher entry must not silently consume an import request.
++            for (Shortcut shortcut : Shortcut.values()) {
++                Intent probe = new Intent(shortcut.action).setPackage(PACKAGE);
++                probe.addCategory(
++                        shortcut == Shortcut.MANAGE
++                                ? Intent.CATEGORY_LAUNCHER
++                                : Intent.CATEGORY_DEFAULT);
++                if (!handles(pm, probe)) {
++                    return false;
++                }
++            }
++            return true;
++        } catch (PackageManager.NameNotFoundException | SecurityException ignored) {
++            return false;
++        }
++    }
++
++    private static boolean handles(PackageManager pm, Intent probe) {
++        for (ResolveInfo match : pm.queryIntentActivities(probe, 0)) {
++            ActivityInfo target = match.activityInfo;
++            if (target != null
++                    && target.enabled
++                    && target.exported
++                    && target.permission == null
++                    && PACKAGE.equals(target.packageName)
++                    && MANAGER.getClassName().equals(target.name)
++                    && target.targetActivity == null) {
++                return true;
++            }
++        }
++        return false;
++    }
++}

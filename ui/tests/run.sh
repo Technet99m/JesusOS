@@ -33,6 +33,7 @@ if (($#)); then
   sum() { (cd "$work/platform" && find . -type f -not -path '*/.git/*' | sort | xargs sha256sum); }
   before=$(sum)
   "$ui/apply.sh" apply "$work/platform" >/dev/null
+  java -cp "$work/classes" com.android.settings.vpn2.WireGuardScreenCheck "$work/platform"
   if "$ui/apply.sh" apply "$work/platform" >/dev/null 2>&1; then
     echo "applied twice" >&2
     exit 1
