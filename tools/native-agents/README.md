@@ -27,6 +27,10 @@ For a disposable x86_64 emulator with the matching runtime, re-sign the three AP
 - Sign in from Settings → This phone. The assistant owns the provider login. Never enter provider credentials into a chat. Use Settings → Environments to pair a trusted HTTPS machine separately. The mobile app does not import WebView cookies, pairing secrets, drafts or UI preferences. A missing linked route offers the web client. Previously saved server conversations stay on their original server.
 - Settings → This phone → Open web app returns to the existing web client. Android's assistant settings also offer the web client if mobile startup fails. A build omitting both mobile inputs retains the web launcher path. Disable a separately installed mobile package for that user to force rollback. Do not clear app storage or reset the emulator.
 
+## Pair through a private HTTPS proxy
+
+When a reverse proxy terminates TLS, preserve the external Host header including any nonstandard port, set `X-Forwarded-Proto: https` at the proxy and forward WebSocket upgrades. The pairing proof must match the public URL. A missing HTTPS scheme at the backend can produce “The environment credential is invalid” even with a valid code. Check the proxy configuration, then generate a fresh code. Keep codes and request headers out of logs.
+
 ## Qualify a pin change
 
 Review upstream changes to registration, authentication, the route controller, the Android entry point and the generated Expo manifest. Refresh [mobile.patch](mobile.patch) against a clean archive and [android.patch](android.patch) against its fresh Expo prebuild. [JesusPhone.kt](JesusPhone.kt) is copied separately. Check each ABI on a new export. Verify the release manifest, bundled JavaScript, native libraries and signing identity.
