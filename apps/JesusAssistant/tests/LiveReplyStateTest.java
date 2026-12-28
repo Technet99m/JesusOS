@@ -50,6 +50,13 @@ public final class LiveReplyStateTest {
         check(s.phase == Phase.SENDING && s.live() && !s.canReply() && s.messageId.equals("m1"));
         check(snap(s, 1, "queued", "", ""));
         check(s.threadId.equals("t1") && s.environmentId.equals("phone"));
+        check(s.sameConversation("phone", "t1", true));
+        check(s.sameConversation(LiveReplyState.LOCAL, "t1", true));
+        check(!s.sameConversation("phone", "t2", true));
+        check(!s.sameConversation("phone", "t1", false));
+        LiveReplyState remote = new LiveReplyState("studio", "t1");
+        check(remote.sameConversation("studio", "t1", false));
+        check(!remote.sameConversation("other", "t1", false));
         check(snap(s, 2, "working", "Hel", ""));
         check(!snap(s, 2, "working", "old", "") && !snap(s, 1, "working", "old", ""));
         check(!s.apply(9, "other", "t1", "r1", "working", "x", false, "", "", false));

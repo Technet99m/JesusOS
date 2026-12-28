@@ -20,13 +20,16 @@
         android:scaleType="center"
         android:src="@drawable/live_handle" />
 
+    <!-- Shares the handle's lower half, so the controls don't make the card much taller. -->
     <LinearLayout
         android:id="@+id/live_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="-6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="@dimen/jos_space_4"
+        android:paddingEnd="@dimen/jos_space_1"
+        android:paddingStart="@dimen/jos_space_1"
         android:visibility="gone">
 
         <TextView
@@ -35,8 +38,12 @@
             android:layout_width="0dp"
             android:layout_weight="1"
             android:accessibilityHeading="true"
+            android:background="@drawable/jos_button_text"
             android:ellipsize="end"
-            android:maxLines="1" />
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:minHeight="@dimen/jos_touch"
+            android:paddingHorizontal="@dimen/jos_space_3" />
 
         <ImageButton
             android:id="@+id/live_header_chat"
@@ -46,10 +53,17 @@
             android:tint="@color/jos_text_muted" />
 
         <ImageButton
-            android:id="@+id/live_header_close"
+            android:id="@+id/live_size"
             style="@style/JosIconButton"
-            android:contentDescription="@string/live_dismiss"
-            android:src="@drawable/jos_ic_close"
+            android:contentDescription="@string/live_expand"
+            android:src="@drawable/live_ic_expand"
+            android:tint="@color/jos_text_muted" />
+
+        <ImageButton
+            android:id="@+id/live_minimize"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/live_minimize"
+            android:src="@drawable/live_ic_minimize"
             android:tint="@color/jos_text_muted" />
     </LinearLayout>
 
@@ -112,6 +126,7 @@
             android:drawableStart="@drawable/live_ic_prompt"
             android:drawablePadding="4dp"
             android:drawableTint="@color/jos_accent"
+            android:ellipsize="end"
             android:gravity="start|center_vertical"
             android:maxLines="1"
             android:paddingEnd="0dp"
@@ -122,8 +137,7 @@
         <Button
             android:id="@+id/live_offer"
             style="@style/JosButton.Primary"
-            android:layout_marginHorizontal="@dimen/jos_space_1"
-            android:layout_marginTop="@dimen/jos_space_1"
+            android:layout_margin="@dimen/jos_space_1"
             android:filterTouchesWhenObscured="true"
             android:maxLines="1"
             android:paddingHorizontal="@dimen/jos_space_3"

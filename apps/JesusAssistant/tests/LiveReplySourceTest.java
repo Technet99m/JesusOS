@@ -92,6 +92,13 @@ public final class LiveReplySourceTest {
         check(LiveReplySource.sameDisclosure(true, false, false));
         check(LiveReplySource.sameDisclosure(true, true, true));
         check(LiveReplySource.sameDisclosure(false, false, true));
+        // An expanded card covers up to 82% of the screen. Never send it with the next ask.
+        check(LiveReplySource.uncoveredHeight(1000, 2000, 360) == 0);
+        check(LiveReplySource.uncoveredHeight(1000, 2000, 499) == 0);
+        check(LiveReplySource.uncoveredHeight(1000, 2000, 500) == 250);
+        check(LiveReplySource.uncoveredHeight(1000, 2000, 1301) == 650);
+        check(LiveReplySource.uncoveredHeight(1000, 2000, 2000) == 0);
+        check(LiveReplySource.uncoveredHeight(1000, 0, 0) == 0);
         LiveReplySource a = LiveReplySource.NONE.next(chat("field-a"));
         check("field-a".equals(a.field));
         // A gesture over the same draft may cross an expiry, unlink or New chat.

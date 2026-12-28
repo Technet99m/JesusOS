@@ -42,6 +42,13 @@ final class LiveReplySource {
         return !hasPicture || shown == current;
     }
 
+    /** Keep only whole rows above the card. Omit the picture if less than a quarter is usable. */
+    static int uncoveredHeight(int picture, int screen, int cardTop) {
+        if (picture <= 0 || cardTop <= 0 || cardTop >= screen) return 0;
+        int rows = (int) ((long) picture * cardTop / screen);
+        return 4L * rows >= picture ? rows : 0;
+    }
+
     String insertText(LiveReplyState reply) {
         return field == null ? null : finishedText(reply);
     }

@@ -89,6 +89,15 @@ final class LiveReplyState {
         this.threadId = threadId;
     }
 
+    /** A thread ID only identifies a conversation within its own environment. */
+    boolean sameConversation(String environment, String thread, boolean onPhone) {
+        return !thread.isEmpty()
+                && threadId.equals(thread)
+                && local == onPhone
+                && (environmentId.equals(environment)
+                        || local && (LOCAL.equals(environmentId) || LOCAL.equals(environment)));
+    }
+
     void sent(Command next) {
         // A refused question was never asked, so the corrected one takes its place.
         if (editable()) turns.remove(turns.size() - 1);
