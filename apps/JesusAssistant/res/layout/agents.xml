@@ -38,6 +38,10 @@
                 layout="@layout/agents_row" />
 
             <include
+                android:id="@+id/agents_models"
+                layout="@layout/agents_row" />
+
+            <include
                 android:id="@+id/agents_machines"
                 layout="@layout/agents_row" />
 

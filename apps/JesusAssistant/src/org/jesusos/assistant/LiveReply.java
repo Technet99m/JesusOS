@@ -273,6 +273,10 @@ final class LiveReply
         peer = PeerSettings.selected(app);
         if (unasked()) startOver();
         else if (unlinked()) forget(false);
+        if (state != null
+                && state.settled()
+                && draft == null
+                && !selection().equals(state.selection)) startOver();
         steps.ask();
         opening = true;
         closing = false;
@@ -381,11 +385,17 @@ final class LiveReply
 
     /** Follows a run that was started in Agents, when the user leaves it. Shows only the chip. */
     void follow(String environment, String thread, String turn) {
-        follow(environment, thread, turn, "", true);
+        follow(environment, thread, turn, "", true, "");
     }
 
     /** {@code message} names the run if T3 hasn't given it a turn yet. */
-    void follow(String environment, String thread, String turn, String message, boolean local) {
+    void follow(
+            String environment,
+            String thread,
+            String turn,
+            String message,
+            boolean local,
+            String route) {
         if (environment.isEmpty() || thread.isEmpty()) return;
         boolean same = state != null && state.sameConversation(environment, thread, local);
         if (same && live()) return;
@@ -397,9 +407,7 @@ final class LiveReply
         subject = null;
         forget(same);
         state = new LiveReplyState(environment, thread);
-        state.local = local;
-        state.attached(turn);
-        state.messageId = message;
+        state.attached(turn, message, local, route);
         steps.fold();
         attach();
     }
@@ -423,6 +431,7 @@ final class LiveReply
         state.local = saved.getBoolean("local", true);
         state.machine = saved.getString("machine", "");
         state.route = saved.getString("route", "");
+        state.selection = saved.getString("selection", "");
         state.attached(saved.getString("turn", ""));
         state.queued = saved.getBoolean("queued", false);
         if (saved.getBoolean("stopRequested", false)) state.restoreStop();
@@ -454,10 +463,31 @@ final class LiveReply
 
     // Asking
 
+    private String selection() {
+        String route = !away() ? "" : state != null ? state.route : peer.optString("routeId");
+        return ModelPreferences.preferences(app)
+                .selection(
+                        subject != null,
+                        subject != null && subject.photo,
+                        route,
+                        state == null ? "" : state.selection);
+    }
+
     private void send() {
         String text = written.trim();
         if (text.isEmpty() || held()) return;
         listen(false);
+        // A previous run may have finished while the new prompt was open.
+        // Require another tap after a change, before sending to the new conversation.
+        String model = selection();
+        if (state != null && state.settled() && !model.equals(state.selection)) {
+            peer = PeerSettings.selected(app);
+            startOver();
+            steps.ask();
+            note = R.string.models_new_thread;
+            changed();
+            return;
+        }
         Subject<Bitmap> about = Subject.forSend(subject, sheet != null || steps.pendingSheet());
         LiveReplySource from = Subject.destination(source, about);
         String prompt = from.prompt(text, about == null);
@@ -483,6 +513,7 @@ final class LiveReply
             state =
                     new LiveReplyState(
                             remote ? peer.optString("environmentId") : LiveReplyState.LOCAL, "");
+            state.selection = model;
             if (remote) {
                 state.machine = peer.optString("label");
                 state.route = route;
@@ -552,10 +583,9 @@ final class LiveReply
     /** A refused question goes back into the field, together with its picture. */
     private void correct() {
         ended();
-        // A late refusal belongs to the old turn, not the text-only prompt.
-        if (!state.hasRequest()) return;
-        // The user may have started on the next one already.
-        written = written.trim().isEmpty() ? state.question() : state.question() + "\n\n" + written;
+        String restored = state.restoreQuestion(subject != null, written);
+        if (restored == null) return;
+        written = restored;
         Subject<Bitmap> about = sentAbout;
         JSONObject context = request == null ? null : request.optJSONObject("context");
         String jpeg = context == null ? "" : context.optString("picture");
@@ -563,7 +593,12 @@ final class LiveReply
             subject = about;
             return;
         }
-        if (about == null || jpeg.isEmpty()) return;
+        if (about == null) return;
+        if (jpeg.isEmpty()) {
+            // A new chat after a refusal must still use this shortcut's preference.
+            subject = new Subject<>(about.from, null, about.photo);
+            return;
+        }
         byte[] data = Base64.decode(jpeg, Base64.NO_WRAP);
         subject =
                 new Subject<>(
@@ -592,6 +627,19 @@ final class LiveReply
                             .put("commandId", command.commandId)
                             .put("messageId", command.messageId)
                             .put("text", prompt);
+            if (state.threadId.isEmpty() && !state.selection.isEmpty()) {
+                String base = ScenarioModels.base(state.selection);
+                String effort = ScenarioModels.effort(state.selection);
+                int split = base.indexOf('|');
+                JSONObject model =
+                        new JSONObject()
+                                .put("instanceId", base.substring(0, split))
+                                .put("model", base.substring(split + 1));
+                if (!effort.isEmpty()) {
+                    model.put("options", new JSONObject().put("reasoningEffort", effort));
+                }
+                out.put("modelSelection", model);
+            }
             // Only a fresh local shortcut uses the short-lived inbox. An explicit
             // remote project, an existing conversation and the main client stay ordinary.
             if (about != null
@@ -1115,6 +1163,7 @@ final class LiveReply
                     .putBoolean("local", state.local)
                     .putString("machine", state.machine)
                     .putString("route", state.route)
+                    .putString("selection", state.selection)
                     .putBoolean("stopRequested", state.stopRequested())
                     .putBoolean("over", state.settled() && state.seen)
                     .putString("thread", state.threadId)
@@ -1446,7 +1495,8 @@ final class LiveReply
         ScreenCapture.clear();
         // Never carry a screenshot, editor handle, selection or rewrite into the fallback.
         clearContext();
-        subject = null;
+        // Preserve only which shortcut was invoked, for its model preference.
+        if (subject != null) subject = Subject.forSend(subject, true);
         remove();
         start(new Intent(app, ReplySheetActivity.class));
     }
@@ -2020,6 +2070,8 @@ final class LiveReply
                 if (state.stopUnclear()) return R.string.live_stop_unclear;
                 if ("signed_out".equals(state.reason)) return R.string.live_signed_out;
                 if ("limit".equals(state.reason)) return R.string.live_limit;
+                if (state.editable() && "model_unavailable".equals(state.reason))
+                    return R.string.models_refused;
                 if (state.editable()) return R.string.live_refused;
                 if (!state.answer().isEmpty()) return R.string.live_broken;
                 if (state.reason.isEmpty()) return R.string.live_failed_long;

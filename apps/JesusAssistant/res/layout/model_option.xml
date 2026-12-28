@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CheckedTextView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/JosText"
+    android:background="@drawable/agents_row"
+    android:clickable="true"
+    android:drawablePadding="8dp"
+    android:drawableTint="@color/jos_accent"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/jos_touch"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="10dp"
+    android:textSize="15sp" />

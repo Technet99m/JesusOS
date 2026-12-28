@@ -70,6 +70,8 @@ final class LiveReplyState {
     /** The link to the other machine this conversation began with, if that is known. */
     String route = "";
 
+    String selection = "";
+
     boolean truncated, reconnecting;
 
     /** Whether it runs on this phone. The ID alone doesn't say so once T3 has replaced it. */
@@ -120,6 +122,16 @@ final class LiveReplyState {
         begin();
     }
 
+    /**
+     * Retain the original link when a share becomes a card. The environment alone can be re-paired.
+     */
+    void attached(String turn, String message, boolean onPhone, String link) {
+        local = onPhone;
+        route = onPhone ? "" : link;
+        attached(turn);
+        messageId = message;
+    }
+
     /** Watching a run that this card did not start. */
     void attached(String turn) {
         turns.add(new Turn(""));
@@ -135,6 +147,12 @@ final class LiveReplyState {
 
     boolean hasRequest() {
         return command != null;
+    }
+
+    /** Never restore text or attachments over a newer invocation or into a retired prompt. */
+    String restoreQuestion(boolean newSubject, String written) {
+        if (newSubject || !hasRequest()) return null;
+        return written.trim().isEmpty() ? question() : question() + "\n\n" + written;
     }
 
     /** The same command goes out once more, so the question isn't listed twice. */

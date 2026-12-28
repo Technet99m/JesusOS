@@ -24,7 +24,7 @@ final class LiveReplySource {
 
         /** A dialog has no capture rights, even when Back cleared the pending subject. */
         static <P> Subject<P> forSend(Subject<P> pending, boolean textOnly) {
-            return textOnly ? new Subject<>(NONE, null, false) : pending;
+            return textOnly ? new Subject<>(NONE, null, pending != null && pending.photo) : pending;
         }
 
         static LiveReplySource destination(LiveReplySource previous, Subject<?> about) {

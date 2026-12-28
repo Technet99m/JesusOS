@@ -51,6 +51,12 @@
             android:taskAffinity=""
             android:windowSoftInputMode="adjustResize|stateVisible" />
         <activity
+            android:name=".ModelSettingsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/models_title"
+            android:theme="@style/JosTheme" />
+        <activity
             android:name=".PeerSettingsActivity"
             android:label="@string/peer_title"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"

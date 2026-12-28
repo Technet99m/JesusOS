@@ -118,6 +118,7 @@ func TestCardRealServer(t *testing.T) {
 		}
 	}
 	r := testCard()
+	r.ModelSelection = fixtureModel(t, d, "")
 	r.QuickTitle = "Ask about this picture"
 	r.Context = &replyContext{App: "Draft Box", Picture: testPicture(t)}
 	slow := os.Getenv("JESUSD_SLOW") == "1"
@@ -125,6 +126,26 @@ func TestCardRealServer(t *testing.T) {
 		r.Text = "SlowStudio906"
 	}
 	start := time.Now()
+	for _, choice := range []cardModel{
+		{"codex", "no-such-fixture-model", nil},
+		{"codex", "studio-vision", &modelOptions{"unlisted"}},
+	} {
+		unavailable := testCard()
+		unavailable.ModelSelection = &choice
+		c := dial()
+		c.SetDeadline(time.Now().Add(20 * time.Second))
+		if _, err := c.Write(cardLine(t, unavailable)); err != nil {
+			t.Fatal(err)
+		}
+		var failed struct {
+			Accepted         *bool
+			Reason, ThreadID string
+		}
+		if json.NewDecoder(c).Decode(&failed) != nil || failed.Accepted == nil || *failed.Accepted || failed.ThreadID != "" || failed.Reason != "model_unavailable" {
+			t.Fatalf("unavailable selection accepted: %+v", choice)
+		}
+		c.Close()
+	}
 	first := run(r, false)
 	if slow && (time.Since(start) < 5*time.Minute || strings.Count(first["text"].(string), "LabPulse Studio ") != 33 || first["seq"].(float64) < 33) {
 		t.Fatal("incomplete slow stream")
@@ -137,6 +158,8 @@ func TestCardRealServer(t *testing.T) {
 		t.Fatal("dispatch replay changed result")
 	}
 	r.ThreadID = first["threadId"].(string)
+	checkModel(t, d, r.ThreadID)
+	r.ModelSelection = nil
 	r.QuickTitle = ""
 	attached := run(cardRequest{Attach: true, EnvironmentID: "local", ThreadID: r.ThreadID, TurnID: first["turnId"].(string)}, false)
 	if attached["text"] != first["text"] {
@@ -156,6 +179,7 @@ func TestCardRealServer(t *testing.T) {
 	r.CommandID = strings.Replace(r.CommandID, "ee", "aa", 1)
 	r.MessageID = strings.Replace(r.MessageID, "a1", "b1", 1)
 	next := run(r, true)
+	checkModel(t, d, r.ThreadID)
 	if next["turnId"] == first["turnId"] || next["state"] != "interrupted" {
 		t.Fatal("wrong run interrupted")
 	}

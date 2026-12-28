@@ -193,6 +193,7 @@ func TestPeerCardRealServer(t *testing.T) {
 	}
 	r.EnvironmentID = env
 	r.RouteID = a.peers.state.RouteID
+	r.ModelSelection = fixtureModel(t, a, r.RouteID)
 	if slow {
 		r.Text = "SlowStudio906"
 	}
@@ -238,6 +239,8 @@ func TestPeerCardRealServer(t *testing.T) {
 		t.Fatal("replayed launch changed target")
 	}
 	r.ThreadID = first["threadId"].(string)
+	checkModel(t, b, r.ThreadID)
+	r.ModelSelection = nil
 	r.CommandID = "2a6b2022-2419-4ffc-8b83-110f673487f4"
 	r.MessageID = "9bb14e4c-10f1-430f-8889-fcdd03bc786e"
 	r.Text = "Describe the scene"
@@ -297,6 +300,7 @@ func TestPeerCardRealServer(t *testing.T) {
 	if draft {
 		r.Text = "Draft a reply to this"
 	}
+	r.ModelSelection = fixtureModel(t, a, r.RouteID)
 	began := time.Now()
 	image := send(r, false)
 	if draft {
@@ -315,6 +319,8 @@ func TestPeerCardRealServer(t *testing.T) {
 		t.Fatal("new image thread failed")
 	}
 	r.ThreadID = image["threadId"].(string)
+	checkModel(t, b, r.ThreadID)
+	r.ModelSelection = nil
 	// Treat the acknowledgement as lost. No turn ID is available to the
 	// phone. Recover from the original message and deterministic thread ID.
 	if snapshot := send(cardRequest{Attach: true, EnvironmentID: env, ThreadID: relatedID(r.CommandID, "remote-thread"), MessageID: r.MessageID}, false); snapshot["turnId"] != image["turnId"] || snapshot["text"] != image["text"] {
@@ -324,6 +330,7 @@ func TestPeerCardRealServer(t *testing.T) {
 	r.CommandID = "1e3c3b32-b870-43dc-96f1-87ad6d1512e7"
 	r.MessageID = "d59a7da0-09a0-4e99-8bd4-d4f7367a3a2f"
 	next := send(r, false)
+	checkModel(t, b, r.ThreadID)
 	if next["state"] != "complete" || next["threadId"] != image["threadId"] || next["turnId"] == image["turnId"] {
 		t.Fatal("same-thread continuation after file dispatch failed")
 	}

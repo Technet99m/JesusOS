@@ -25,6 +25,7 @@ type replyContext struct {
 	File    *replyFile
 }
 type cardRequest struct {
+	ModelSelection                                                       *cardModel `json:"modelSelection,omitempty"`
 	QuickTitle                                                           string
 	EnvironmentID, ThreadID, CommandID, MessageID, TurnID, Text, RouteID string
 	Attach                                                               bool
@@ -47,6 +48,9 @@ func parseReply(line []byte) (cardRequest, bool) {
 		return cardRequest{}, false
 	}
 	r := envelope.Reply
+	if r.ModelSelection != nil && (r.Attach || r.ThreadID != "" || !r.ModelSelection.valid()) {
+		return r, false
+	}
 	if len(r.RouteID) > 64 || !routeID.MatchString(r.EnvironmentID) || r.ThreadID != "" && !routeID.MatchString(r.ThreadID) {
 		return r, false
 	}
@@ -175,11 +179,11 @@ func (t *replyTarget) prepare(ctx context.Context, r *cardRequest, root string) 
 			}
 			return refused
 		}
-		r.ThreadID = relatedID(r.CommandID, "thread")
-		model := p.DefaultModelSelection
-		if len(model) == 0 || string(model) == "null" {
-			model = json.RawMessage(`{"instanceId":"codex","model":"gpt-6.3-astra"}`)
+		if r.ModelSelection != nil && !t.api.models(ctx).supports(*r.ModelSelection) {
+			return modelUnavailable
 		}
+		r.ThreadID = relatedID(r.CommandID, "thread")
+		model := r.creationModel(p.DefaultModelSelection)
 		title := "New thread"
 		if r.QuickTitle != "" {
 			title = r.QuickTitle
@@ -279,8 +283,11 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	t := &replyTarget{env: r.EnvironmentID, daemon: d}
 	w := &replyWriter{conn: conn, target: t, request: &r, clientPrompt: r.MessageID}
 	originalThread := r.ThreadID
-	reject := func() {
+	reject := func(err error) {
 		event := map[string]any{"state": "failed", "reason": "other"}
+		if err == modelUnavailable {
+			event["reason"] = "model_unavailable"
+		}
 		// A failed observation says nothing about the original dispatch.
 		if !r.Attach {
 			// A fresh thread ID may have been allocated before creation was
@@ -292,13 +299,13 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	}
 	api, release, err := d.replyAPI(ctx, "orchestration:read", "orchestration:operate")
 	if err != nil {
-		reject()
+		reject(err)
 		return
 	}
 	defer release()
 	t.api = api
 	if err = t.prepare(ctx, &r, d.work); err != nil {
-		reject()
+		reject(err)
 		return
 	}
 	// Once submission starts, detaching the card must not abort recording
@@ -310,7 +317,7 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	} else if !r.Attach {
 		cmd, prepareErr := r.message(submit, api)
 		if prepareErr != nil {
-			reject()
+			reject(prepareErr)
 			return
 		}
 		err = api.dispatch(submit, cmd)
@@ -319,8 +326,8 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 		if err != nil {
 			// Dispatch may already have committed. Only definitive refusals
 			// allow the card to offer resubmission as a new request.
-			if err == refused {
-				reject()
+			if err == refused || err == modelUnavailable {
+				reject(err)
 			} else {
 				w.emit(map[string]any{"state": "failed", "reason": "offline"})
 			}

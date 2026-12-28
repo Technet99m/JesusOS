@@ -44,7 +44,13 @@ const later = (n: number) => [
   `End of Studio reply ${n}.`,
 ];
 
-type Thread = { id: string; cwd: string; created: number; turns: number };
+type Thread = {
+  model: string;
+  id: string;
+  cwd: string;
+  created: number;
+  turns: number;
+};
 const args = process.argv.slice(2);
 const journey = args.includes("--draft");
 if (args.includes("--version") || args.includes("-V")) {
@@ -88,7 +94,7 @@ const view = (t: Thread) => ({
   projectId: null,
   historyMode: "legacy",
   modelProvider: "openai",
-  model: MODEL,
+  model: t.model,
   reasoningEffort: "low",
   createdAt: t.created,
   updatedAt: sec(),
@@ -108,7 +114,7 @@ const view = (t: Thread) => ({
 });
 const opened = (t: Thread) => ({
   thread: view(t),
-  model: MODEL,
+  model: t.model,
   modelProvider: "openai",
   serviceTier: null,
   disabledPluginIds: [],
@@ -241,31 +247,30 @@ for await (const line of createInterface({ input: process.stdin })) {
     case "model/list":
       reply({
         nextCursor: null,
-        data: [
-          {
-            id: MODEL,
-            model: MODEL,
-            upgrade: null,
-            upgradeInfo: null,
-            availabilityNux: null,
-            displayName: "Studio fixture (no model)",
-            description: "Fixed test replies",
-            modelSpecialty: null,
-            hidden: false,
-            supportedReasoningEfforts: [
-              { reasoningEffort: "low", description: "Fixture" },
-            ],
-            defaultReasoningEffort: "low",
-            inputModalities: ["text", "image"],
-            supportsPersonality: false,
-            multiAgentVersion: null,
-            additionalSpeedTiers: [],
-            serviceTiers: [],
-            defaultServiceTier: null,
-            availableAccessPrograms: null,
-            isDefault: true,
-          },
-        ],
+        data: [MODEL, "studio-vision"].map((model) => ({
+          id: model,
+          model,
+          upgrade: null,
+          upgradeInfo: null,
+          availabilityNux: null,
+          displayName: `Studio fixture (${model})`,
+          description: "Fixed test replies",
+          modelSpecialty: null,
+          hidden: false,
+          supportedReasoningEfforts: [
+            { reasoningEffort: "low", description: "Fixture" },
+            { reasoningEffort: "high", description: "Deep" },
+          ],
+          defaultReasoningEffort: "low",
+          inputModalities: ["text", "image"],
+          supportsPersonality: false,
+          multiAgentVersion: null,
+          additionalSpeedTiers: [],
+          serviceTiers: [],
+          defaultServiceTier: null,
+          availableAccessPrograms: null,
+          isDefault: model === MODEL,
+        })),
       });
       break;
     case "skills/list":
@@ -274,6 +279,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     case "thread/start": {
       const t = {
         id: uuid(),
+        model: p.model ?? MODEL,
         cwd: p.cwd || process.cwd(),
         created: sec(),
         turns: 0,
@@ -294,6 +300,11 @@ for await (const line of createInterface({ input: process.stdin })) {
       const t = load(p.threadId);
       if (!t) {
         fail(-32600, "thread not found");
+        break;
+      }
+      // Reject a missing override even when the thread's stored selection looks right.
+      if (t.model === "studio-vision" && p.effort !== "high") {
+        fail(-32600, "missing selected effort");
         break;
       }
       if (live.has(t.id)) {

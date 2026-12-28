@@ -416,10 +416,10 @@ func peerTitle(text string) string {
 	return words
 }
 
-// launch starts a thread with the project's own model, or the model that new
-// threads on the phone use when the project has none. Reusing id returns the
+// launch uses the validated choice or the project's default, falling back to
+// the phone default if the project has none. Reusing id returns the
 // same thread and run. After disconnected, only a retry with that id is safe.
-func (p *peerMCP) launch(ctx context.Context, env, project, text, id string) (peerRun, error) {
+func (p *peerMCP) launch(ctx context.Context, env, project, text, id string, selection *cardModel) (peerRun, error) {
 	title := peerTitle(text)
 	if !routeID.MatchString(project) || !peerText(text) || title == "" || !peerRequestID.MatchString(id) {
 		return peerRun{}, refused
@@ -433,7 +433,9 @@ func (p *peerMCP) launch(ctx context.Context, env, project, text, id string) (pe
 		return peerRun{}, refused
 	}
 	args := map[string]any{"projectId": project, "title": title, "message": text, "runtimeMode": peerAccess, "clientRequestId": id}
-	if model := list[i].DefaultModelSelection; len(model) == 0 || string(model) == "null" {
+	if selection != nil {
+		args["modelSelection"] = *selection
+	} else if model := list[i].DefaultModelSelection; len(model) == 0 || string(model) == "null" {
 		args["modelSelection"] = map[string]string{"instanceId": "codex", "model": "gpt-6.3-astra"}
 	}
 	var out struct{ ThreadID, ProjectID, RunID string }
