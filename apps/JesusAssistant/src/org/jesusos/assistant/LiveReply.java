@@ -485,7 +485,7 @@ final class LiveReply
             startOver();
             steps.ask();
             note = R.string.models_new_thread;
-            render();
+            changed();
             return;
         }
         Subject<Bitmap> about = Subject.forSend(subject, sheet != null || steps.pendingSheet());
