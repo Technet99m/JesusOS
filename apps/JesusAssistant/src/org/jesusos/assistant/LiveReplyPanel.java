@@ -100,7 +100,11 @@ public final class LiveReplyPanel extends LinearLayout {
                 ScrollView scroll = findViewById(R.id.live_scroll);
                 boolean inside = event.getY() >= frame.getTop() && event.getY() < frame.getBottom();
                 View page = ((ViewGroup) frame).getChildAt(1);
-                if (inside && page instanceof LiveReplyPage && ((LiveReplyPage) page).ready()) {
+                if (inside
+                        && scrolls
+                        && page instanceof LiveReplyPage
+                        && page.isShown()
+                        && ((LiveReplyPage) page).ready()) {
                     if (dy < 0 || !((LiveReplyPage) page).atTop()) return false;
                 } else if (inside && scrolls && scroll.canScrollVertically(dy > 0 ? -1 : 1))
                     return false;

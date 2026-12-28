@@ -75,6 +75,16 @@ final class LiveReplyState {
     /** Whether it runs on this phone. The ID alone doesn't say so once T3 has replaced it. */
     boolean local;
 
+    private String timelinePrompt = "";
+
+    void matchTimeline(String prompt, String id) {
+        if (!prompt.isEmpty() && prompt.equals(messageId) && !id.isEmpty()) timelinePrompt = id;
+    }
+
+    String pagePrompt() {
+        return local ? messageId : timelinePrompt;
+    }
+
     /** Whether the user has seen the current outcome. */
     boolean seen = true;
 
@@ -94,6 +104,7 @@ final class LiveReplyState {
         if (editable()) turns.remove(turns.size() - 1);
         repeated = false;
         command = next;
+        timelinePrompt = "";
         messageId = next.messageId;
         turns.add(new Turn(next.text));
         if (turns.size() > MAX_TURNS) turns.remove(0);

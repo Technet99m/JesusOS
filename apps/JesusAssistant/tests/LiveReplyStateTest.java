@@ -45,6 +45,15 @@ public final class LiveReplyStateTest {
 
     public static void main(String[] args) {
         promotion();
+        LiveReplyState peer = new LiveReplyState("studio", "thread");
+        peer.sent(new Command("c1", "m1", "Again"));
+        peer.matchTimeline("m1", "remote-1");
+        check(peer.pagePrompt().equals("remote-1"));
+        peer.sent(new Command("c2", "m2", "Again"));
+        peer.matchTimeline("m1", "remote-1");
+        check(peer.pagePrompt().isEmpty());
+        peer.matchTimeline("m2", "remote-2");
+        check(peer.pagePrompt().equals("remote-2"));
         // A new conversation takes its IDs from the first snapshot and then keeps them.
         LiveReplyState s = asked("");
         check(s.phase == Phase.SENDING && s.live() && !s.canReply() && s.messageId.equals("m1"));

@@ -799,6 +799,7 @@ final class LiveReply
                 string(s, "kind"),
                 refused,
                 s.optString("promptId", ""))) return;
+        state.matchTimeline(string(s, "promptId"), string(s, "timelinePromptId"));
         String title = name(s, "title"), machine = name(s, "environment");
         if (!title.isEmpty()) state.title = title;
         if (!machine.isEmpty()) state.machine = machine;
@@ -1980,7 +1981,7 @@ final class LiveReply
             ((ViewGroup) panel.findViewById(R.id.live_frame)).addView(page, inside);
         }
         if (page != null) page.setVisibility(wanted ? View.VISIBLE : View.GONE);
-        if (wanted) page.follow(state.turns.size(), !state.running(), state.messageId);
+        if (wanted) page.follow(state.turns.size(), !state.running(), state.pagePrompt());
         View text = panel.findViewById(R.id.live_scroll);
         if (text.getVisibility() != View.GONE)
             text.setVisibility(wanted && page.ready() ? View.INVISIBLE : View.VISIBLE);
