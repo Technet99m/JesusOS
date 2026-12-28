@@ -25,6 +25,7 @@ Chats started in Agents, file shares, and work explicitly sent to a linked proje
 Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen access is on, the prompt shows the picture that goes along, and **✕** beside it leaves the picture out. Send, and the reply is written into a small card while the app stays usable behind it.
 
 - **Read the whole answer:** tap the text, the arrows at the top or **Full answer**, or swipe the card up. This also works while you write a reply. What you wrote stays in the field.
+- **Tables, code and files:** the whole conversation is T3's own page of that thread, from the client on this phone. It shows wide tables, code, diagrams, checklists, pictures and attached files as Agents does, also while the answer arrives. Tables scroll sideways. A web link opens in the browser. Until the page has loaded, and if it can't, the card shows the same answer as plain text. The small card always uses plain text.
 - **Make it smaller:** Back, a swipe down or a tap beside the card goes from the whole conversation to the small card. The next swipe or Back, or **–** at any time, minimizes it to a tab at the edge of the screen. Tap the tab to bring everything back, including an unsent reply. The tab moves with your finger. Swipe it into the edge to leave only the mark in the status bar.
 - **Close it:** only **✕** ends the conversation on the card. It is not there during a run, and asks first if a reply isn't sent. The thread stays in Agents.
 - A small card you haven't touched since it opened leaves Back and the keyboard to the app. So does one you turn away from by touching the app.
@@ -38,6 +39,14 @@ Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen a
 - **Send again** repeats the same command, which T3 runs only once. It is offered only while the original command is available and delivery is unknown. After a restart, **Check status** can look up the saved message or turn. Check the chat before retyping a question because that creates a new request. A refused question returns to the field with its picture, and **New chat** asks it in a new thread.
 
 The card is an ordinary overlay window (`TYPE_APPLICATION_OVERLAY`), only as large as what it shows. The keyboard, status bar and notification shade stay above it. It leaves the screen while the phone is locked, while Agents is open, and while [Phone Use](../PhoneAgent/README.md) works, so the agent never sees or taps it. Only the mark in the status bar stays. The notification says that a reply is ready, never what it says.
+
+### T3's page in the card
+
+`LiveReplyPage` loads the unmodified client at `/<environment>/<thread>`. A linked machine's thread uses `/linked/<phone>/<environment>/<thread>`, which the phone's server fills over its own link. There is no second Markdown renderer and no change to the client.
+
+`res/raw/live_page.js` runs in that page. It hides the client's title bar, message field and actions that need them, because the card has its own. It also limits the page to reading: only an allowlist of read and subscribe requests reaches the socket, and Android refuses every HTTP request other than GET and HEAD. A stray tap can therefore not approve, send or edit anything. Approvals and questions are shown without their buttons and are answered in Agents. The page isn't visible or touchable until the script has confirmed all of this.
+
+The script relies on `data-` attributes and icon names in T3 0.1.18. Check them when the bundled client changes. If they no longer match, the card stays with plain text. Formulas follow **Render math** in T3's appearance settings, which is off by default. Downloads are not offered in the card.
 
 The camera’s **Ask** button opens the same prompt over the camera, with the photo. On screens where Android hides every overlay, such as permission dialogs and the contact editor, the gesture opens Agents.
 

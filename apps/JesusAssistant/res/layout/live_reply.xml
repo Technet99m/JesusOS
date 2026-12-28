@@ -67,25 +67,32 @@
             android:tint="@color/jos_text_muted" />
     </LinearLayout>
 
-    <ScrollView
-        android:id="@+id/live_scroll"
+    <!-- The whole conversation in T3's own page goes over the plain text once it is ready. -->
+    <FrameLayout
+        android:id="@+id/live_frame"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="0"
-        android:defaultFocusHighlightEnabled="false"
-        android:fadeScrollbars="true"
-        android:fadingEdgeLength="28dp"
-        android:requiresFadingEdge="vertical">
+        android:layout_weight="0">
 
-        <LinearLayout
-            android:id="@+id/live_body"
+        <ScrollView
+            android:id="@+id/live_scroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingBottom="@dimen/jos_space_1"
-            android:paddingHorizontal="@dimen/jos_space_4"
-            android:paddingTop="@dimen/jos_space_1" />
-    </ScrollView>
+            android:defaultFocusHighlightEnabled="false"
+            android:fadeScrollbars="true"
+            android:fadingEdgeLength="28dp"
+            android:requiresFadingEdge="vertical">
+
+            <LinearLayout
+                android:id="@+id/live_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="@dimen/jos_space_1"
+                android:paddingHorizontal="@dimen/jos_space_4"
+                android:paddingTop="@dimen/jos_space_1" />
+        </ScrollView>
+    </FrameLayout>
 
     <TextView
         android:id="@+id/live_more"

@@ -23,7 +23,6 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
@@ -63,11 +62,6 @@ public final class T3Activity extends Activity {
                     + "return [...c.getImageData(0,0,1,1).data].slice(0,3).join()})()";
     // The client applies its saved theme shortly after its first frame.
     private static final int[] PAINT_MS = {0, 600, 2_000, 5_000};
-
-    // The screen whose page uses the session cookie and the accepted certificate, which all pages
-    // share. Android can destroy an older screen after a newer one has opened its page, and the
-    // older one must not end that session. Main thread only.
-    private static T3Activity owner;
 
     // A restart can change the certificate. Only the signed socket peer can replace the pin.
     private static final long WATCH_MS = 30_000;
@@ -561,18 +555,10 @@ public final class T3Activity extends Activity {
         worker.execute(
                 () -> {
                     try {
-                        JSONObject reply =
-                                T3Runtime.call(getApplicationContext(), "web", null, null);
-                        String address = reply.getString("url");
-                        String pin = reply.getString("certificateSha256");
-                        String cookie = reply.getString("cookie");
-                        if (reply.length() != 3
-                                || !address.matches(
-                                        "https://127([.][0-9]{1,3}){3}:[1-9][0-9]{0,4}/")
-                                || !pin.matches("[a-f0-9]{64}")
-                                || !cookie.matches(
-                                        "__Host-jesusd=[a-f0-9]{64}; Path=/; Secure; HttpOnly; SameSite=Strict"))
-                            throw new SecurityException();
+                        T3Session session = T3Session.ask(this);
+                        String address = session.address;
+                        String pin = session.pin;
+                        String cookie = session.cookie;
                         Boolean account = AgentsStatus.signedIn();
                         boolean supportsHistory = AgentsStatus.quickChats();
                         runOnUiThread(
@@ -653,22 +639,10 @@ public final class T3Activity extends Activity {
         closePage();
         WebView page = new WebView(this);
         browser = page;
-        owner = this;
+        T3Session.open(this, address);
         origin = address;
         certificate = pin;
-        page.setSaveEnabled(false);
-        page.setSaveFromParentEnabled(false);
-        WebSettings settings = page.getSettings();
-        settings.setAllowContentAccess(false);
-        settings.setAllowFileAccess(false);
-        settings.setGeolocationEnabled(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        // Establish trust over HTTPS even on a cold start with a cached document.
-        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        CookieManager cookies = CookieManager.getInstance();
-        cookies.setAcceptThirdPartyCookies(page, false);
+        T3Session.restrict(page);
         page.setWebChromeClient(
                 new WebChromeClient() {
                     @Override
@@ -723,8 +697,7 @@ public final class T3Activity extends Activity {
         }
 
         private boolean local(Uri url) {
-            return "https".equals(url.getScheme())
-                    && Uri.parse(address).getEncodedAuthority().equals(url.getEncodedAuthority());
+            return T3Session.local(address, url);
         }
 
         @Override
@@ -735,30 +708,16 @@ public final class T3Activity extends Activity {
         @Override
         public WebResourceResponse shouldInterceptRequest(
                 WebView page, WebResourceRequest request) {
-            Uri url = request.getUrl();
-            if (local(url)) return null;
-            // Linked servers may use HTTPS. Never send the gateway cookie to another port.
-            if (!request.isForMainFrame()
-                    && "https".equals(url.getScheme())
-                    && !Uri.parse(address).getHost().equals(url.getHost())) return null;
+            if (T3Session.allows(address, request)) return null;
             return new WebResourceResponse(
                     "text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
         }
 
         @Override
         public void onReceivedSslError(WebView page, SslErrorHandler handler, SslError error) {
-            try {
-                if (page == browser
-                        && GatewayPin.matches(
-                                address,
-                                pin,
-                                error.getUrl(),
-                                error.getCertificate().getX509Certificate().getEncoded())) {
-                    handler.proceed();
-                    return;
-                }
-            } catch (Exception invalid) {
-                // A missing or malformed certificate is never trusted.
+            if (page == browser && T3Session.trusts(address, pin, error)) {
+                handler.proceed();
+                return;
             }
             handler.cancel();
             if (page == browser) recover(false);
@@ -827,15 +786,7 @@ public final class T3Activity extends Activity {
         inserting = false;
         WebView old = browser;
         browser = null;
-        if (owner == this) {
-            owner = null;
-            CookieManager.getInstance()
-                    .setCookie(
-                            origin,
-                            "__Host-jesusd=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0",
-                            null);
-            old.clearSslPreferences();
-        }
+        T3Session.close(this, old);
         origin = null;
         content.removeView(old);
         old.destroy();
