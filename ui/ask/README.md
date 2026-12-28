@@ -6,6 +6,7 @@ Apply these patches to the synced phone projects with or without the JesusOS the
 | ------------------------------ | ------------------------ | ------------------------------------------ |
 | `frameworks_base.patch`        | `frameworks/base`        | `a13cf5bff16adc794aabde96c1855f2851fcbd4f` |
 | `assistant_keyboard.patch`     | `frameworks/base`        | `a13cf5bff16adc794aabde96c1855f2851fcbd4f` |
+| `assistant_ime.patch`          | `frameworks/base`        | the same, after `assistant_keyboard.patch` |
 | `packages_apps_Aperture.patch` | `packages/apps/Aperture` | `767ab91bf6cb1f77928752f24994a6deede6467e` |
 | `packages_apps_Contacts.patch` | `packages/apps/Contacts` | `117939bb307da6953448ee26d08f65a2526862c9` |
 | `packages_apps_Settings.patch` | `packages/apps/Settings` | `3e01adbaf64049d4a67ee492739eed8257da0565` |
@@ -15,11 +16,13 @@ for p in frameworks/base packages/apps/Aperture packages/apps/Contacts packages/
   git -C PLATFORM/$p apply --check "$PWD/ui/ask/${p//\//_}.patch" &&
   git -C PLATFORM/$p apply "$PWD/ui/ask/${p//\//_}.patch"
 done
-git -C PLATFORM/frameworks/base apply --check "$PWD/ui/ask/assistant_keyboard.patch" &&
-git -C PLATFORM/frameworks/base apply "$PWD/ui/ask/assistant_keyboard.patch"
+for p in assistant_keyboard assistant_ime; do
+  git -C PLATFORM/frameworks/base apply --check "$PWD/ui/ask/$p.patch" &&
+  git -C PLATFORM/frameworks/base apply "$PWD/ui/ask/$p.patch"
+done
 ```
 
-Add `--reverse` to take them out. All four modules are already in the product image, so no `.mk` or
+Add `--reverse` to take them out, `assistant_ime.patch` first. All four modules are already in the product image, so no `.mk` or
 `Android.bp` changes are needed.
 
 ## Keyboard focus
@@ -38,20 +41,41 @@ then rejects Enter for the rest of the 5.5 s guard to avoid submitting a partial
 If the prompt never takes focus, typing during this interval is discarded. The guard ends
 on normal handoff or expiry. Always check the prompt and text before sending.
 
-This covers typing from the shortcut keyboard. It does not cover IME commits, another
+This covers typing from the shortcut keyboard. It does not cover another hardware
 keyboard, a long Power press, focus changes after dispatch policy returns or an assistant
 that takes longer than the guard. Ctrl+Space and Alt+Tab keep their normal behavior.
+
+### On-screen keyboard
+
+The on-screen keyboard writes straight to the editor it is connected to, so no key event
+passes the guard above. `assistant_ime.patch` drops touches on it instead, from any call to
+the built-in assistant (Meta+Space, Assist, long Power, or a gesture that only opens the
+session) until the keyboard reports that it types into another window. Usually that is the
+prompt. The drop input mode of the keyboard's container does this, so InputDispatcher
+discards each whole gesture that starts there. Nothing is replayed or passed to the app
+below. The status bar, navigation gestures and the app itself keep working. A touch that
+began before the call finishes normally, and an unfinished word stays in its editor.
+
+If no prompt appears, the keyboard works again 1.5 s after the assistant's session ends, and
+at the latest after the same 5.5 s. A letter tapped too early is lost, so check the prompt
+before sending. The mode reaches InputDispatcher with the next frame. A tap that lands with the
+call, within about 10 ms on the test guest, can still reach the old editor. Text that a keyboard commits without a new touch,
+such as dictation or a held key, is not covered, nor are keys pressed through an
+accessibility service.
+
+### Tests
 
 Run the timing tests from the manifest checkout with a JDK and a private temporary directory.
 
 ```bash
-patch="$PWD/ui/ask/assistant_keyboard.patch"
+ask="$PWD/ui/ask"
 tmp=$(mktemp -d)
-(cd "$tmp" && git apply --include='*/AssistantKeyHandoff.java' "$patch")
+(cd "$tmp" && git apply --include='*/AssistantKeyHandoff.java' "$ask/assistant_keyboard.patch" &&
+  git apply --include='*/AssistantImeGuard.java' "$ask/assistant_ime.patch")
 javac --release 11 -Xlint:all -Werror -d "$tmp" \
-  "$tmp/services/core/java/com/android/server/input/AssistantKeyHandoff.java" \
-  ui/ask/tests/AssistantKeyHandoffTest.java
+  $(find "$tmp" -name '*.java') "$ask"/tests/*.java
 java -cp "$tmp" com.android.server.input.AssistantKeyHandoffTest
+java -cp "$tmp" com.android.server.wm.AssistantImeGuardTest
 ```
 
 On a disposable guest, seed an unsent Draft Box message. Use Meta+Space and type
@@ -59,6 +83,10 @@ unique synthetic text immediately, then repeat after the prompt appears. Do this
 with both a cold and a warm assistant. Never tap the prompt to force focus or press
 Enter. Check the prompt contains the text exactly once, the saved message is unchanged,
 and no thread opened or received a message. Stop on the first mismatch.
+
+Repeat with taps on the on-screen keyboard's keys (`input tap`, not `input text`), with and
+without an earlier answer card on screen. Start tapping after the shortcut command returns.
+The editor must not change, and every tap after the prompt accepts the first one must arrive.
 
 ## Settings
 
