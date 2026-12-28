@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"golang.zx2c4.com/wireguard/conn"
+	"golang.zx2c4.com/wireguard/tun"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
 
@@ -407,15 +408,51 @@ func TestCancelledRunRemovesKeys(t *testing.T) {
 	}
 }
 
-func TestFourNetworks(t *testing.T) {
-	networks := networks(false, 4)
-	seen := make(map[netip.Addr]bool)
-	for _, n := range networks {
-		for family, address := range n.server {
-			if seen[address] || !n.routes[family].Contains(address) || !n.routes[family].Contains(n.client[family]) {
-				t.Fatal("invalid layout")
-			}
-			seen[address] = true
+type packetSink struct {
+	tun.Device
+	received int
+}
+
+func (s *packetSink) Write(packets [][]byte, offset int) (int, error) {
+	s.received += len(packets)
+	return len(packets), nil
+}
+
+func TestWrongDestination(t *testing.T) {
+	// The default peer must notice a packet meant for any split peer
+	// before the receiving netstack drops the foreign destination.
+	const offset = 16
+	sink := new(packetSink)
+	observer := &observedTun{Device: sink, local: probeNetworks[1].server}
+	packet := func(dst string) []byte {
+		addr := netip.MustParseAddr(dst)
+		p := make([]byte, offset+40)
+		if addr.Is4() {
+			p[offset] = 0x45
+			copy(p[offset+16:], addr.AsSlice())
+			return p[:offset+20]
+		}
+		p[offset] = 0x60
+		copy(p[offset+24:], addr.AsSlice())
+		return p
+	}
+	for _, tc := range []struct {
+		dst4, dst6 string
+		want       uint64
+	}{
+		{"10.73.2.1", "fd73:2::1", 0},
+		{"192.0.2.1", "2001:db8::1", 0},
+		{"10.73.1.1", "fd73:1::1", 2},
+		{"10.73.3.1", "fd73:3::1", 4},
+		{"10.73.4.1", "fd73:4::1", 6},
+	} {
+		before := sink.received
+		n, err := observer.Write([][]byte{packet(tc.dst4), packet(tc.dst6)}, offset)
+		if err != nil || n != 2 || sink.received != before+2 {
+			t.Fatal("observation changed delivery")
+		}
+		if got := observer.wrong.Load(); got != tc.want {
+			t.Fatalf("%s and %s: wrong_destination = %d, want %d", tc.dst4, tc.dst6, got, tc.want)
 		}
 	}
 }

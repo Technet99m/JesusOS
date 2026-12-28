@@ -18,13 +18,16 @@ import java.util.concurrent.TimeUnit;
 
 /** Eight concurrent streams from an app UID. Only the selected outage may time out. */
 public final class ConcurrentProbe extends Instrumentation {
+    private final CompletableFuture<Boolean> firstDnsRound = new CompletableFuture<>();
     private String outage;
+    private boolean coldDns;
     private int seconds;
 
     @Override
     public void onCreate(Bundle args) {
         super.onCreate(args);
         outage = args.getString("outage", "");
+        coldDns = "true".equals(args.getString("cold_dns"));
         seconds = Integer.parseInt(args.getString("seconds", "3"));
         start();
     }
@@ -37,7 +40,8 @@ public final class ConcurrentProbe extends Instrumentation {
                 Process.isApplicationUid(Process.myUid())
                         && seconds >= 1
                         && seconds <= 180
-                        && outage.matches("[abcd]?");
+                        && outage.matches("[abcd]?")
+                        && (!coldDns || outage.isEmpty());
         ExecutorService workers = Executors.newFixedThreadPool(8);
         try {
             if (ok) {
@@ -49,6 +53,18 @@ public final class ConcurrentProbe extends Instrumentation {
                         Stream stream = new Stream(i, family);
                         streams.put(stream.id + family, workers.submit(() -> stream.run(until)));
                     }
+                }
+                if (coldDns) {
+                    boolean cold = resolve();
+                    result.putBoolean("cold_android_dns", cold);
+                    ok &= cold;
+                }
+                if (outage.isEmpty()) {
+                    // The first B/IPv4 round proves this UID can reach the VPN DNS server.
+                    // Never retry a failed first round or an earlier cold resolver query.
+                    boolean early = firstDnsRound.get(10, TimeUnit.SECONDS) && resolve();
+                    result.putBoolean("early_android_dns", early);
+                    ok &= early;
                 }
                 for (String key : streams.keySet()) {
                     Stream stream = streams.get(key).get(seconds + 12, TimeUnit.SECONDS);
@@ -117,11 +133,13 @@ public final class ConcurrentProbe extends Instrumentation {
 
     private final class Stream {
         final String id, url;
+        final boolean dnsOwner;
         final InetAddress address;
         int ok, timeouts, errors, partial;
         boolean lastOK;
 
         Stream(int n, int family) {
+            dnsOwner = n == 2 && family == 4;
             id = String.valueOf((char) ('a' + n - 1));
             String host = family == 4 ? "10.73." + n + ".1" : "fd73:" + n + "::1";
             address = InetAddresses.parseNumericAddress(host);
@@ -144,6 +162,7 @@ public final class ConcurrentProbe extends Instrumentation {
                     errors++;
                     lastOK = false;
                 }
+                if (dnsOwner) firstDnsRound.complete(lastOK);
                 SystemClock.sleep(200);
             } while (SystemClock.elapsedRealtime() < until);
             return this;
