@@ -16,7 +16,10 @@ Settings are in Android’s **Settings → Agents**, under **Settings** when you
 
 Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen access is on, the prompt shows the picture that goes along, and **✕** beside it leaves the picture out. Send, and the reply is written into a small card while the app stays usable behind it.
 
-- **Drag the card** up for the whole conversation, down to fold it into the status bar. Tap the mark there, or its notification, to bring it back.
+- **Read the whole answer:** tap the text, the arrows at the top or **Full answer**, or swipe the card up. This also works while you write a reply. What you wrote stays in the field.
+- **Make it smaller:** Back, a swipe down or a tap beside the card goes from the whole conversation to the small card. The next swipe or Back, or **–** at any time, minimizes it to a tab at the edge of the screen. Tap the tab to bring everything back, including an unsent reply. The tab moves with your finger. Swipe it into the edge to leave only the mark in the status bar.
+- **Close it:** only **✕** ends the conversation on the card. It is not there during a run, and asks first if a reply isn't sent. The thread stays in Agents.
+- A small card you haven't touched since it opened leaves Back and the keyboard to the app. So does one you turn away from by touching the app.
 - **Reply** continues the same T3 thread. **Open chat** shows it in Agents. **Stop** ends the run and keeps what was written. If Stop is unconfirmed, **Check status** follows that exact run again without sending another message. If file access expired, pair it again under Settings → Agents before trying Stop again.
 - If the agent needs an approval or has a question, the card says so and leads to the chat. It never answers for the user, and takes no new message until then. Agents must also be paired with a linked machine to answer there. Otherwise answer on that machine.
 - **Use as draft** puts the reply in the empty field that had focus when you asked. It never sends the draft. **Replace draft** works only in that same conversation and field, while it still contains exactly what the card wrote. Use **Reply** or open the shortcut again over the field. A new shortcut checks the field again. The camera carries no draft access.
@@ -28,7 +31,7 @@ The card is an ordinary overlay window (`TYPE_APPLICATION_OVERLAY`), only as lar
 
 The camera’s **Ask** button opens the same prompt over the camera, with the photo. On screens where Android hides every overlay, such as permission dialogs and the contact editor, the gesture opens Agents.
 
-`LiveReply` owns the card and one `ReplyStream`. `LiveReplyState` decides what is shown and has no Android code. `ReplyService` keeps the process alive during a run. Only the environment, thread, turn and message IDs are saved, to return to the conversation after an update or restart, for up to six hours or until the card is dismissed. Questions, replies and pictures stay in memory.
+`LiveReply` owns the card and one `ReplyStream`. `LiveReplySteps` holds the rules for size, Back and swipes. `LiveReplyShield` takes the second half of a double tap, so that it doesn't press a key of the app behind. `LiveReplyState` decides what is shown and has no Android code. `ReplyService` keeps the process alive during a run. Only the environment, thread, turn and message IDs are saved, to return to the conversation after an update or restart, for up to six hours or until the card is dismissed. Questions, replies and pictures stay in memory.
 
 The microphone appears only if the phone has a speech recognizer. The current image has none, so questions are typed.
 
@@ -121,7 +124,7 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,ThreadHandoff,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplySource,LiveReplyState,HandsetProduct}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,ThreadHandoff,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplySource,LiveReplyState,LiveReplySteps,HandsetProduct}.java tests/*.java
 java -cp "$classes" org.jesusos.assistant.HandsetProductTest
 java -cp "$classes" org.jesusos.assistant.ChatRouteTest
 java -cp "$classes" org.jesusos.assistant.ThreadHandoffTest
@@ -129,6 +132,7 @@ java -cp "$classes" org.jesusos.assistant.GatewayPinTest
 java -cp "$classes" org.jesusos.assistant.LiveReplyTextTest
 java -cp "$classes" org.jesusos.assistant.LiveReplySourceTest
 java -cp "$classes" org.jesusos.assistant.LiveReplyStateTest
+java -cp "$classes" org.jesusos.assistant.LiveReplyStepsTest
 java -cp "$classes" org.jesusos.assistant.EntryPointTest
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest
 java -cp "$classes" org.jesusos.assistant.SendToAgentInputTest

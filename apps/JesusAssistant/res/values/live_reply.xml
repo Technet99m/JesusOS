@@ -55,6 +55,11 @@
     <string name="live_stop">Stop</string>
     <string name="live_dismiss">Close reply</string>
     <string name="live_fold">Fold into the status bar</string>
+    <string name="live_minimize">Minimize</string>
+    <string name="live_restore">Show the conversation</string>
+    <string name="live_full_answer">Full answer</string>
+    <string name="live_unsent">Unsent reply: %s</string>
+    <string name="live_discard">Your reply isn’t sent. Tap ✕ again to discard it and close.</string>
     <string name="live_expand">Show the whole conversation</string>
     <string name="live_collapse">Show less</string>
     <string name="live_speak">Speak</string>

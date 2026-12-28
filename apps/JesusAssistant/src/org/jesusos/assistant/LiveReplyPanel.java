@@ -5,6 +5,7 @@ import android.util.AttributeSet;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
+import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -26,7 +27,7 @@ public final class LiveReplyPanel extends LinearLayout {
     private final float fling;
     private Listener listener;
     private int limit = Integer.MAX_VALUE;
-    private boolean fill;
+    private boolean scrolls;
     private float downX, downY;
     private boolean dragging;
     private VelocityTracker velocity;
@@ -46,11 +47,14 @@ public final class LiveReplyPanel extends LinearLayout {
         listener = next;
     }
 
-    /** At most this tall, in pixels. The scrolling part gives way first. */
-    void limit(int pixels, boolean fillIt) {
-        if (limit == pixels && fill == fillIt) return;
+    /**
+     * At most this tall, in pixels. The scrolling part gives way first. Without {@code scrolling} a
+     * drag there moves the card.
+     */
+    void limit(int pixels, boolean scrolling) {
+        if (limit == pixels && scrolls == scrolling) return;
         limit = pixels;
-        fill = fillIt;
+        scrolls = scrolling;
         requestLayout();
     }
 
@@ -68,7 +72,7 @@ public final class LiveReplyPanel extends LinearLayout {
         max = Math.max(max, rest);
         if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED)
             max = Math.min(max, MeasureSpec.getSize(height));
-        if (getMeasuredHeight() <= max && !fill) return;
+        if (getMeasuredHeight() <= max) return;
         // Everything else keeps its height, and the text gets what is left.
         params.weight = 1;
         params.height = 0;
@@ -93,7 +97,13 @@ public final class LiveReplyPanel extends LinearLayout {
                 ScrollView scroll = findViewById(R.id.live_scroll);
                 boolean inside =
                         event.getY() >= scroll.getTop() && event.getY() < scroll.getBottom();
-                if (inside && fill && scroll.canScrollVertically(dy > 0 ? -1 : 1)) return false;
+                if (inside && scrolls && scroll.canScrollVertically(dy > 0 ? -1 : 1)) return false;
+                // So does a message that is longer than its field.
+                View field = findViewById(R.id.live_text), row = findViewById(R.id.live_compose);
+                if (row.getVisibility() == VISIBLE
+                        && event.getY() >= row.getTop()
+                        && (field.canScrollVertically(1) || field.canScrollVertically(-1)))
+                    return false;
                 dragging = true;
                 return true;
             default:
