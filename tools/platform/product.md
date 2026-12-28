@@ -19,7 +19,7 @@ ui/apply.sh apply "$PLATFORM"
 ui/apply.sh check "$PLATFORM"
 ```
 
-Apply once. The final check should show all six projects as applied. The theme uses a separate `vendor/jesus` product overlay that takes precedence over the unthemed workspace for new devices. Upgrades keep the existing workspace. Keep the platform patches and theme resources at the same revision as the [manifest checkout](../../ui/README.md). Use `ui/apply.sh revert "$PLATFORM"` with the same checkout to remove the theme before updating it.
+Apply once. The final check should show every listed project as applied. The theme uses a separate `vendor/jesus` product overlay that takes precedence over the unthemed workspace for new devices. Upgrades keep the existing workspace. See [Quick Settings](../../ui/quick-settings.md) for pull-down preferences and slider checks. Keep the platform patches and theme resources at the same revision as the [manifest checkout](../../ui/README.md). Use `ui/apply.sh revert "$PLATFORM"` with the same checkout to remove the theme before updating it.
 
 ## Stage and verify
 
