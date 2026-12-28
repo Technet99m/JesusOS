@@ -25,6 +25,7 @@ final class AppCatalog {
     private static final Set<String> BLOCKED =
             Set.of(
                     Access.ASSISTANT,
+                    MobileChat.PACKAGE,
                     ThemeScope.PACKAGE,
                     "com.android.systemui",
                     "com.android.keychain",

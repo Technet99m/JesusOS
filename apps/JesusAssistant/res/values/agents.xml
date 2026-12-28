@@ -31,6 +31,8 @@
     <string name="agents_check_model">model server</string>
 
     <string name="agents_advanced">Advanced</string>
+    <string name="agents_web">Web client</string>
+    <string name="agents_web_note">Open the built-in web version of Agents</string>
     <string name="agents_drafts">Saved drafts</string>
     <string name="agents_drafts_note">Text you shared or wrote offline</string>
     <string name="agents_machines">Linked machines</string>

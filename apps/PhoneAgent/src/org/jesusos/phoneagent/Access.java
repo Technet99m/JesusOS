@@ -48,17 +48,38 @@ final class Access {
     }
 
     static boolean assistant(Context context, int uid) {
+        return signed(context, ASSISTANT, uid, false);
+    }
+
+    /** Only for verifying the foreground chat. The native app never becomes a socket caller. */
+    static boolean mobile(Context context) {
+        try {
+            boolean testEmulator =
+                    "userdebug".equals(Build.TYPE)
+                            && "lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
+                            && "ranchu".equals(Build.HARDWARE);
+            int uid = context.getPackageManager().getPackageUid(MobileChat.PACKAGE, 0);
+            return context.getSystemService(UserManager.class).isUserForeground()
+                    && !context.getSystemService(KeyguardManager.class).isDeviceLocked()
+                    && signed(context, MobileChat.PACKAGE, uid, testEmulator);
+        } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    private static boolean signed(Context context, String name, int uid, boolean allowInstalled) {
         try {
             PackageManager pm = context.getPackageManager();
-            PackageInfo info = pm.getPackageInfo(ASSISTANT, 0);
+            PackageInfo info = pm.getPackageInfo(name, 0);
             String[] packages = pm.getPackagesForUid(uid);
             return info.applicationInfo.uid == uid
-                    && (info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                    && ((info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                            || allowInstalled)
                     && info.sharedUserId == null
                     && packages != null
                     && packages.length == 1
-                    && ASSISTANT.equals(packages[0])
-                    && pm.checkSignatures(context.getPackageName(), ASSISTANT)
+                    && name.equals(packages[0])
+                    && pm.checkSignatures(context.getPackageName(), name)
                             == PackageManager.SIGNATURE_MATCH;
         } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
             return false;

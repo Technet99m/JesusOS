@@ -13,6 +13,7 @@
             <category android:name="android.intent.category.HOME" />
         </intent>
         <package android:name="org.jesusos.assistant" />
+        <package android:name="org.jesusos.mobile" />
         <package android:name="org.jesusos.phonepractice" />
         <package android:name="org.jesusos.testparcel" />
         <package android:name="com.android.calculator2" />

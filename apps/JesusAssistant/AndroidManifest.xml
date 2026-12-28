@@ -5,6 +5,10 @@
     android:versionName="2.1">
 
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37" />
+    <permission
+        android:name="org.jesusos.assistant.permission.MOBILE"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="org.jesusos.assistant.permission.MOBILE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- The live reply: a card over other apps, its status bar chip, and speech input. -->
@@ -17,6 +21,7 @@
 
     <!-- Look up the label of the one foreground package supplied by Android. -->
     <queries>
+        <package android:name="org.jesusos.mobile" />
         <package android:name="org.jesusos.phoneagent" />
         <package android:name="org.lineageos.aperture" />
         <intent>
@@ -86,6 +91,19 @@
             android:exported="false"
             android:label="@string/provider_login_title"
             android:theme="@style/JosTheme" />
+        <activity
+            android:name=".MobileActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="true"
+            android:permission="org.jesusos.assistant.permission.MOBILE"
+            android:theme="@style/JosTheme"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+        <provider
+            android:name=".MobileProvider"
+            android:authorities="org.jesusos.assistant.mobile"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            android:permission="org.jesusos.assistant.permission.MOBILE" />
         <activity
             android:name=".LockAskActivity"
             android:configChanges="mcc|mnc|locale|layoutDirection|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|density|fontScale|fontWeightAdjustment|colorMode|uiMode"

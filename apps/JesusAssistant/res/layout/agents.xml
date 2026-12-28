@@ -70,6 +70,10 @@
                 layout="@layout/agents_row" />
 
             <include
+                android:id="@+id/agents_web"
+                layout="@layout/agents_row" />
+
+            <include
                 android:id="@+id/agents_diagnostics"
                 layout="@layout/agents_row"
                 android:visibility="gone" />

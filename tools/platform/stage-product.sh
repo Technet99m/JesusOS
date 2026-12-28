@@ -163,6 +163,16 @@ $(call inherit-product, vendor/extra/shortcut/product.mk)
 MAKE
 fi
 
+if [[ -v JESUSOS_MOBILE_APK || -v JESUSOS_MOBILE_SHA256 ]]; then
+  [[ -n ${JESUSOS_LOCAL:-} ]] || fail "JesusMobile requires JESUSOS_LOCAL"
+  python3 -IB "$manifest/tools/platform/native-client.py" "$stage/JesusMobile" "$goarch"
+  cat >>"$stage/product.mk" <<'MAKE'
+ifeq ($(TARGET_PRODUCT)-$(TARGET_BUILD_VARIANT),lineage_sdk_phone_x86_64-userdebug)
+PRODUCT_PACKAGES += JesusMobile
+endif
+MAKE
+fi
+
 if [[ -n ${JESUSOS_LOCAL:-} ]]; then
   [[ $action == apply || $action == verify ]] || fail "Unexpected action"
   (

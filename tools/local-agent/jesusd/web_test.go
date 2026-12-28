@@ -205,6 +205,17 @@ func TestRealWeb(t *testing.T) {
 	if _, err := d.auth(context.Background(), "revoke", w.session); err != nil {
 		t.Fatal(err)
 	}
+	// The native transport must recognize these responses before the next open.
+	if got := upgrade(cookie); !strings.Contains(got, " 401 ") {
+		t.Error("unexpected websocket response after revocation")
+	}
+	if resp, _ := do("POST", "/api/auth/websocket-ticket", map[string]string{"Cookie": cookie, "Origin": origin}); resp.StatusCode != 401 {
+		t.Errorf("revoked ticket request: %d", resp.StatusCode)
+	}
+	resp, body := do("GET", "/api/auth/session", ours)
+	if resp.StatusCode != 200 || !strings.Contains(body, `"authenticated":false`) {
+		t.Error("unexpected session probe after revocation")
+	}
 	if ask() != line || w.token == token {
 		t.Error("no new session after a revocation")
 	}
