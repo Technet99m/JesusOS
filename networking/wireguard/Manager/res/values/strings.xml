@@ -34,4 +34,5 @@
     <string name="deleted">Test profile deleted.</string>
     <string name="storage_problem">Storage error. Reopen the lab and check saved profiles.</string>
     <string name="full">All 32 profile slots are in use.</string>
+    <string name="reserved">Blocked · Routes reserved. Restart to retry.</string>
 </resources>

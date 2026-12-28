@@ -16,8 +16,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
+
 import org.jesusos.wireguard.ManagerSession;
 import org.jesusos.wireguard.ManagerSession.Action;
 import org.jesusos.wireguard.ManagerSession.Review;
@@ -25,10 +24,13 @@ import org.jesusos.wireguard.ManagerSession.Row;
 import org.jesusos.wireguard.ProfileException;
 import org.jesusos.wireguard.StoreException;
 
-/** Launcher for the offline test app. Intents never supply input or approve a change. */
-public final class ManagerActivity extends Activity {
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+
+/** Shared manager UI. Intents never supply input or approve a change. */
+public class ManagerActivity extends Activity {
     // Serialize disk operations across pauses, rotations and new instances of this activity.
-    private static final Executor WORK = Executors.newSingleThreadExecutor();
+    static final Executor WORK = Executors.newSingleThreadExecutor();
 
     private interface Task {
         int run(ManagerSession session) throws StoreException, ProfileException;
@@ -126,7 +128,35 @@ public final class ManagerActivity extends Activity {
             return;
         }
         foreground = new Object();
+        connect();
+    }
+
+    void connect() {
+        connected();
+    }
+
+    final void connected() {
         submit(null);
+    }
+
+    ManagerSession openSession() throws StoreException {
+        return new ManagerSession(new AndroidVault(getApplicationContext()));
+    }
+
+    boolean prepared(Row row, Action action) {
+        return true;
+    }
+
+    void details(Row row, TextView state) {}
+
+    final void refreshDetails() {
+        if (foreground == null || busy || session == null) return;
+        for (int i = 0; i < profiles.getChildCount(); i++) {
+            View card = profiles.getChildAt(i);
+            Row row = (Row) card.getTag();
+            if (row.state == ManagerSession.State.RUNNING)
+                details(row, card.findViewById(R.id.state));
+        }
     }
 
     @Override
@@ -169,7 +199,7 @@ public final class ManagerActivity extends Activity {
                     String notice;
                     try {
                         if (task == null) {
-                            model = new ManagerSession(new AndroidVault(getApplicationContext()));
+                            model = openSession();
                             notice = getString(R.string.ready);
                         } else {
                             notice = getString(task.run(model));
@@ -229,12 +259,18 @@ public final class ManagerActivity extends Activity {
 
     private void renderRow(Row row, boolean enabled) {
         View card = getLayoutInflater().inflate(R.layout.profile, profiles, false);
+        card.setTag(row);
         TextView name = card.findViewById(R.id.name);
         name.setText(getString(R.string.profile, row.number));
         TextView state = card.findViewById(R.id.state);
         switch (row.state) {
             case RUNNING:
                 state.setText(getString(R.string.running, row.run));
+                details(row, state);
+                break;
+            case FAILED:
+            case BLOCKED:
+                state.setText(R.string.reserved);
                 break;
             case STOPPED:
                 state.setText(R.string.stopped);
@@ -261,6 +297,7 @@ public final class ManagerActivity extends Activity {
         button.setOnClickListener(
                 v -> {
                     if (!interactive() || session.pending() != null) return;
+                    if (!prepared(row, action)) return;
                     if (action == Action.DELETE) {
                         confirmDeletion(row);
                     } else {

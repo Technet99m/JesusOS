@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** One foreground simulation. Access serially, off the UI thread. Only approved imports survive. */
+/** One manager session. Access serially, off the UI thread. Only approved imports survive. */
 public final class ManagerSession {
     public interface Vault {
         List<String> ids() throws StoreException;
@@ -20,6 +20,8 @@ public final class ManagerSession {
     public enum State {
         STOPPED,
         RUNNING,
+        FAILED,
+        BLOCKED,
         UNREADABLE,
         UNAVAILABLE
     }
@@ -51,7 +53,9 @@ public final class ManagerSession {
                     return state == State.STOPPED;
                 case RESTART:
                 case STOP:
-                    return state == State.RUNNING;
+                    return state == State.RUNNING
+                            || state == State.FAILED
+                            || state == State.BLOCKED;
                 case DELETE:
                     return state == State.STOPPED || state == State.UNREADABLE;
                 default:
@@ -98,12 +102,19 @@ public final class ManagerSession {
     };
 
     private final Vault vault;
-    private final TunnelController controller = new TunnelController(new Simulation());
+    private final TunnelController controller;
+    private final boolean simulated;
     private final Map<Integer, Row> rows = new TreeMap<>();
     private Review pending;
     private String source;
 
     public ManagerSession(Vault vault) throws StoreException {
+        this(vault, null);
+    }
+
+    public ManagerSession(Vault vault, TunnelController live) throws StoreException {
+        simulated = live == null;
+        controller = simulated ? new TunnelController(new Simulation()) : live;
         this.vault = vault;
         for (String id : vault.ids()) {
             if (!id.matches("lab-([1-9]|[12][0-9]|3[0-2])")) {
@@ -130,19 +141,36 @@ public final class ManagerSession {
                 return;
             }
         } catch (ProfileException invalid) {
-            // An incompatible profile must not participate in a simulation.
+            // An incompatible profile cannot be started.
         }
         rows.put(number, new Row(number, State.UNREADABLE, 0));
     }
 
     private void add(TunnelProfile profile) throws ProfileException {
-        for (TunnelProfile.Peer peer : profile.peers) {
-            boolean allowed = false;
-            for (TunnelPolicy.Prefix range : TEST_ENDPOINTS) {
-                if (range.contains(peer.endpointAddress.getAddress())) allowed = true;
+        if (!simulated) {
+            boolean v4 = false, v6 = false;
+            for (TunnelProfile.Address address : profile.addresses) {
+                boolean ipv4 = address.address.getAddress().length == 4;
+                if (ipv4 ? v4 : v6)
+                    throw new ProfileException(0, "Use one interface address per family");
+                if (ipv4) v4 = true;
+                else v6 = true;
             }
-            if (!allowed)
-                throw new ProfileException(0, "Use only documentation endpoints or 10.0.2.2");
+            for (TunnelPolicy.Prefix route : profile.routing.prefixes) {
+                if (!(route.network.getAddress().length == 4 ? v4 : v6))
+                    throw new ProfileException(0, "Missing interface address for route family");
+            }
+            if (profile.mtu != 0 && profile.mtu < 1280)
+                throw new ProfileException(0, "Minimum MTU is 1280");
+        } else {
+            for (TunnelProfile.Peer peer : profile.peers) {
+                boolean allowed = false;
+                for (TunnelPolicy.Prefix range : TEST_ENDPOINTS) {
+                    if (range.contains(peer.endpointAddress.getAddress())) allowed = true;
+                }
+                if (!allowed)
+                    throw new ProfileException(0, "Use only documentation endpoints or 10.0.2.2");
+            }
         }
         try {
             controller.add(profile);
@@ -216,7 +244,8 @@ public final class ManagerSession {
                     run++;
                     break;
                 case RESTART:
-                    controller.restart(id);
+                    if (row.state == State.FAILED) controller.retry(id);
+                    else controller.restart(id);
                     run++;
                     break;
                 case STOP:
@@ -235,13 +264,38 @@ public final class ManagerSession {
             }
         } catch (IllegalArgumentException conflict) {
             throw new ProfileException(
-                    0, "Another simulation already reserves these routes, DNS or port");
+                    0,
+                    simulated
+                            ? "Another simulation already reserves these routes, DNS or port"
+                            : "Another tunnel reserves these routes, DNS or port");
+        } catch (IllegalStateException failure) {
+            update(row.number, run);
+            throw new ProfileException(
+                    0, "VPN change failed. Check permission and current reservations.");
         }
-        State state =
-                controller.status(id).state == TunnelPolicy.State.UP
-                        ? State.RUNNING
-                        : State.STOPPED;
-        rows.put(row.number, new Row(row.number, state, run));
+        update(row.number, run);
         return true;
+    }
+
+    private void update(int number, int run) {
+        State state;
+        switch (controller.status(id(number)).state) {
+            case UP:
+                state = State.RUNNING;
+                break;
+            case STOPPED:
+                state = State.STOPPED;
+                break;
+            case BLOCKED:
+                state = State.BLOCKED;
+                break;
+            default:
+                state = State.FAILED;
+        }
+        rows.put(number, new Row(number, state, run));
+    }
+
+    public TunnelPolicy.Status status(Row row) {
+        return controller.status(id(row.number));
     }
 }
