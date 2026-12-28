@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/quick_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:accessibilityDataSensitive="yes"
+    android:background="@color/jos_surface"
+    android:focusableInTouchMode="true"
+    android:importantForAutofill="noExcludeDescendants"
+    android:importantForContentCapture="noExcludeDescendants"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/jos_space_1">
+
+        <ImageButton
+            android:id="@+id/quick_back"
+            style="@style/JosIconButton"
+            android:contentDescription="@string/agents_back"
+            android:src="@drawable/agents_ic_back" />
+
+        <EditText
+            android:id="@+id/quick_search"
+            style="@style/JosField"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="@dimen/jos_space_3"
+            android:hint="@string/quick_search"
+            android:imeOptions="actionDone|flagNoPersonalizedLearning|flagNoExtractUi"
+            android:inputType="text|textNoSuggestions"
+            android:maxLength="256"
+            android:saveEnabled="false"
+            android:singleLine="true" />
+    </LinearLayout>
+
+    <ListView
+        android:id="@+id/quick_results"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="@dimen/jos_space_2"
+        android:listSelector="@android:color/transparent"
+        android:paddingHorizontal="@dimen/jos_space_4"
+        android:paddingVertical="@dimen/jos_space_3" />
+</LinearLayout>

@@ -65,6 +65,7 @@ final class ReplyStream {
                             .put("messageId", uuid(request, "messageId"))
                             .put("text", text(request, "text", true));
             copy(request, reply, "routeId");
+            copy(request, reply, "quickTitle");
             JSONObject from = request.optJSONObject("context");
             if (from != null) {
                 JSONObject context = new JSONObject();

@@ -579,6 +579,14 @@ final class LiveReply
                             .put("commandId", command.commandId)
                             .put("messageId", command.messageId)
                             .put("text", prompt);
+            // Only a fresh local shortcut uses the short-lived inbox. An explicit
+            // remote project, an existing conversation and the main client stay ordinary.
+            if (about != null
+                    && state.local
+                    && state.threadId.isEmpty()
+                    && AgentsStatus.quickChats()) {
+                out.put("quickTitle", QuickChat.title(command.text));
+            }
             if (about == null || about.rewrite) return out;
             JSONObject context = new JSONObject();
             if (!about.from.label.isEmpty()) context.put("app", about.from.label);

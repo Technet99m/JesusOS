@@ -35,7 +35,7 @@ func TestThemeOnExistingPhone(t *testing.T) {
 	if json.Unmarshal(data, &spec) != nil || spec.Name != "JesusOS" || spec.Appearance != "dark" || spec.Colors["canvas"] != "#191724" || spec.Variants["light"]["canvas"] == "" {
 		t.Fatal("expected light and dark themes")
 	}
-	if got, err := os.ReadFile(settings); err != nil || string(got) != `{"custom":{"keep":true},"defaultAppearance":"system","defaultRuntimeMode":"full-access","defaultTheme":"jesusos"}` {
+	if got, err := os.ReadFile(settings); err != nil || string(got) != `{"custom":{"keep":true},"defaultAppearance":"system","defaultRuntimeMode":"full-access","defaultTheme":"jesusos","hiddenThreadTags":["jesusos-quick-chat"],"hideTaggedThreads":true}` {
 		t.Fatalf("settings: %s, %v", got, err)
 	}
 	if err := os.WriteFile(theme, []byte("edited"), 0600); err != nil {

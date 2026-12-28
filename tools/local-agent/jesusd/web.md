@@ -11,6 +11,22 @@ same until jesusd exits. Asking again is safe, and replaces T3's session if it i
 revoked. Errors are `server_unavailable` (try again), `auth_failed`, `web_missing` (no
 `client/index.html` beside `t3`), `bad_request` and `internal`.
 
+## Quick Chat links
+
+T3 0.1.18 redirects a direct link to a filtered conversation to the home screen.
+After checking every release asset, `product.py` adapts just that redirect in
+the staged ChatView file. An active, non-archived conversation that carries
+only `jesusos-quick-chat` and is not a subagent can open directly. Other hidden
+tags still take precedence, even on a Quick Chat. Sidebar filtering stays intact.
+The client cannot grant access to a conversation the server doesn't expose.
+
+The input inventory and the adapted digest are both pinned. On a T3 upgrade
+check the redirect and the thread projection again. Test a shortcut and an
+ordinary thread, restart, open the Quick Chat from History, reply, and promote
+it. Verify the same thread now appears in the sidebar and mixed hidden tags
+still redirect. Ship the client, daemon and peer guard together. On an older
+image, omitting the guard can prevent startup with an existing database.
+
 ## Client
 
 1. Set `cookie` for `url` with `CookieManager`, and load `url` from its callback. Never put

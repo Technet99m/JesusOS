@@ -161,15 +161,23 @@ func (d *daemon) prepare(home string) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return stage("settings refused")
 	}
+	marker := filepath.Join(state, ".quick-chats-seeded")
+	_, statErr := os.Lstat(marker)
+	first := os.IsNotExist(statErr)
+	seeded := first && seedQuickChats(values)
 	themed := seedTheme(state, values)
 	if _, set := values["defaultRuntimeMode"]; !set {
 		values["defaultRuntimeMode"] = json.RawMessage(`"approval-required"`)
-	} else if !themed {
+	} else if !themed && !seeded && !first {
 		return nil
 	}
 	data, err := json.Marshal(values)
 	if err != nil || publish(settings, data) != nil {
 		return stage("settings refused")
+	}
+	if first {
+		// Remember an explicit opt-out too, even if T3 later omits both defaults.
+		_ = publish(marker, []byte("1"))
 	}
 	return nil
 }
@@ -292,6 +300,16 @@ func (d *daemon) operations(w *web) func(context.Context, string, []byte) []byte
 				return []byte(`{"signedIn":true}` + "\n")
 			}
 			return []byte(`{"signedIn":false}` + "\n")
+		}
+		switch operation {
+		case "quickSupport":
+			return []byte("{\"available\":true}\n")
+		case "quickHistory", "quickPromote":
+			var r struct{ ThreadID string }
+			if json.Unmarshal(line, &r) != nil {
+				return failure(errRequest)
+			}
+			return d.quick(ctx, r.ThreadID)
 		}
 		if operation != "web" {
 			return d.call(ctx, operation, line)

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <CheckBox
+        android:id="@+id/quick_hide_finished"
+        style="@style/JosCheck"
+        android:filterTouchesWhenObscured="true"
+        android:saveEnabled="false"
+        android:text="@string/quick_hide_finished" />
+
+    <TextView
+        android:id="@+id/quick_empty"
+        style="@style/JosText.Note"
+        android:layout_margin="@dimen/jos_space_2"
+        android:accessibilityLiveRegion="polite"
+        android:visibility="gone" />
+</LinearLayout>

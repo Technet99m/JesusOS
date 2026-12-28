@@ -27,6 +27,23 @@ the runtime's files, including its link and client credentials.
   or pairing code goes in this index. T3 itself stores conversations and
   attachments in the chosen environment.
 
+## Quick Chats
+
+The signed app probes `quickSupport` before sending a fresh local shortcut.
+Only that path sets `quickTitle`. An existing thread, attach or explicit remote
+route cannot set it. The daemon creates the local thread as usual, then asks
+T3 to set the native `jesusos-quick-chat` tag before dispatch. If tagging fails,
+the conversation stays visible. Replaying a request does not reverse promotion.
+There is no separate transcript store.
+
+On first startup the daemon sets a local sidebar default or extends an active
+tag filter. It leaves disabled filters alone. `quickHistory` reads matching
+threads in the phone workspace from the unfiltered shell. `quickPromote`
+checks membership again and removes only this tag. Neither operation alters
+a remote environment. Linked launches through the shipped peer interface
+have no equivalent hidden-on-creation option, and changing the linked
+machine's sidebar preferences would affect unrelated clients.
+
 ## What the permissions cover
 
 T3 0.1.18 supports an approval-required link. The phone's service uses a

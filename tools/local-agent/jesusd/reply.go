@@ -25,6 +25,7 @@ type replyContext struct {
 	File    *replyFile
 }
 type cardRequest struct {
+	QuickTitle                                                           string
 	EnvironmentID, ThreadID, CommandID, MessageID, TurnID, Text, RouteID string
 	Attach                                                               bool
 	Context                                                              *replyContext
@@ -47,6 +48,9 @@ func parseReply(line []byte) (cardRequest, bool) {
 	}
 	r := envelope.Reply
 	if len(r.RouteID) > 64 || !routeID.MatchString(r.EnvironmentID) || r.ThreadID != "" && !routeID.MatchString(r.ThreadID) {
+		return r, false
+	}
+	if r.QuickTitle != "" && (r.Attach || r.ThreadID != "" || r.RouteID != "" || r.EnvironmentID != "local" || len(r.QuickTitle) > 512 || strings.TrimSpace(r.QuickTitle) == "" || strings.IndexFunc(r.QuickTitle, unicode.IsControl) >= 0) {
 		return r, false
 	}
 	if r.Attach {
@@ -176,7 +180,23 @@ func (t *replyTarget) prepare(ctx context.Context, r *cardRequest, root string) 
 		if len(model) == 0 || string(model) == "null" {
 			model = json.RawMessage(`{"instanceId":"codex","model":"gpt-6.3-astra"}`)
 		}
-		return t.api.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "create"), "threadId": r.ThreadID, "projectId": p.ID, "title": "New thread", "modelSelection": model, "runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"})
+		title := "New thread"
+		if r.QuickTitle != "" {
+			title = r.QuickTitle
+		}
+		err := t.api.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "create"), "threadId": r.ThreadID, "projectId": p.ID, "title": title, "modelSelection": model, "runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"})
+		if err != nil || r.QuickTitle == "" {
+			return err
+		}
+		// A replay of a card after promotion must not hide the thread again.
+		for _, th := range sh.Threads {
+			if th.ID == r.ThreadID {
+				return nil
+			}
+		}
+		// Failing to organize must not block a conversation or cause a second launch.
+		_ = t.api.quickTag(ctx, r.ThreadID, relatedID(r.CommandID, "quick"), true)
+		return nil
 	}
 	return refused
 }

@@ -1,6 +1,6 @@
 # Card test fixture
 
-Runs `TestCardRealServer` and `TestPeerCardRealServer` from [jesusd](../../jesusd) against
+Runs `TestCardRealServer`, `TestPeerCardRealServer` and `TestQuickRealServer` from [jesusd](../../jesusd) against
 the genuine T3 server. `provider.ts` stands in for Codex and answers with fixed text, so no
 account, model or network is used.
 
@@ -15,7 +15,7 @@ JESUSD_T3=/path/to/t3 FIXTURE_ROOT=/path/to/private/dir ./run.sh all
 | ----------- | ------------------------------------------------------------------------------- | ---------- |
 | `card`      | A reply on this phone: stream, replay, attach, interrupt                        | 140 s      |
 | `peer`      | The same through a second T3 server, linked and then unlinked                   | 140 s      |
-| `all`       | Both                                                                            | 280 s      |
+| `all`       | Both, plus Quick Chat classification, promotion and replay                      | 280 s      |
 | `slow`      | Optional. `card` with a reply that streams for over 5 minutes                   | 440 s      |
 | `slow-peer` | Remote stream over five minutes with an eight-second outage and recovery        | 440 s      |
 | `draft`     | Picture and app context, 99-second draft, outage, restart, replay and follow-up | 260 s      |

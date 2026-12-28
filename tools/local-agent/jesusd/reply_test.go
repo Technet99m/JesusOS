@@ -38,6 +38,7 @@ func TestCardRequest(t *testing.T) {
 	if _, ok := parseReply(cardLine(t, r)); !ok {
 		t.Fatal("valid request")
 	}
+	r.QuickTitle = "Ask about this picture"
 	r.Context = &replyContext{App: "Draft Box", Picture: testPicture(t)}
 	if _, ok := parseReply(cardLine(t, r)); !ok {
 		t.Fatal("photo")
@@ -117,6 +118,7 @@ func TestCardRealServer(t *testing.T) {
 		}
 	}
 	r := testCard()
+	r.QuickTitle = "Ask about this picture"
 	r.Context = &replyContext{App: "Draft Box", Picture: testPicture(t)}
 	slow := os.Getenv("JESUSD_SLOW") == "1"
 	if slow {
@@ -135,9 +137,19 @@ func TestCardRealServer(t *testing.T) {
 		t.Fatal("dispatch replay changed result")
 	}
 	r.ThreadID = first["threadId"].(string)
+	r.QuickTitle = ""
 	attached := run(cardRequest{Attach: true, EnvironmentID: "local", ThreadID: r.ThreadID, TurnID: first["turnId"].(string)}, false)
 	if attached["text"] != first["text"] {
 		t.Fatal("attach changed result")
+	}
+	var history struct {
+		Chats []struct {
+			ThreadID string
+			Finished bool
+		}
+	}
+	if json.Unmarshal(d.quick(context.Background(), ""), &history) != nil || len(history.Chats) != 1 || history.Chats[0].ThreadID != r.ThreadID || !history.Chats[0].Finished {
+		t.Fatalf("expected a single completed Quick Chat: %+v", history.Chats)
 	}
 	r.Text = "Make it shorter"
 	r.Context = nil

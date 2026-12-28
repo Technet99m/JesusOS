@@ -99,8 +99,7 @@ for src in sorted(client.rglob("*")):
     if src.is_file():
         add(src, str(src.relative_to(binaries)))
 
-# Check the installed bytes, including all native libraries, JS dependencies and
-# the web client.
+# Verify the entire original web client before adapting the phone's staged copy.
 pins = Path(__file__).with_name(PINS).read_text().splitlines()
 actual = []
 for target, source in sorted(zip(targets, sources)):
@@ -108,6 +107,21 @@ for target, source in sorted(zip(targets, sources)):
         actual.append(hashlib.file_digest(f, "sha256").hexdigest() + "  " + target)
 if actual != pins:
     raise ValueError("Unexpected product dependency or content")
+
+# In 0.1.18 the sidebar preference also redirects *direct* links to the home
+# screen. Let Open chat and History reach a Quick Chat while leaving sidebar
+# filtering and all other hidden threads alone. Recheck on every T3 upgrade.
+view = out / sources[targets.index("client/assets/ChatView-C7QGXF8Z.js")]
+original = view.read_bytes()
+redirect = b"B=p!==null&&P.has(tu(p)),ee="
+exception = (b'B=p!==null&&P.has(tu(p))&&!(m?.source?.tags?.length===1&&'
+             b'm.source.tags[0]==="jesusos-quick-chat"&&m.archivedAt===null&&'
+             b'm.deletedAt===null&&m.lineage.relationshipToParent!=="subagent"),ee=')
+adapted = original.replace(redirect, exception)
+if original.count(redirect) != 1 or hashlib.sha256(adapted).hexdigest() != (
+        "cde193cea49712eac2cee357d7c8b8b1b25e3cd39cbce464ce8b8f5e76829640"):
+    raise ValueError("Unexpected Quick Chat route")
+view.write_bytes(adapted)
 
 for name in ("jesusd", "t3bridge", "phone-mcp"):
     # A helper left at the default GOARCH would only fail on the device.

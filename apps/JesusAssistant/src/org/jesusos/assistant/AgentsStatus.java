@@ -102,6 +102,19 @@ final class AgentsStatus {
         }
     }
 
+    // Older phone images reject unknown reply fields. Check support before
+    // the first dispatch, never replay a prompt to negotiate a version.
+    static boolean quickChats() {
+        try (LocalSocket socket = connect()) {
+            socket.setSoTimeout(800);
+            socket.getOutputStream()
+                    .write("{\"operation\":\"quickSupport\"}\n".getBytes(StandardCharsets.UTF_8));
+            return Boolean.TRUE.equals(T3Runtime.read(socket.getInputStream()).opt("available"));
+        } catch (Exception unavailable) {
+            return false;
+        }
+    }
+
     static boolean systemApp(Context context) {
         return (context.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0;
     }
