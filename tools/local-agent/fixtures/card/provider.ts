@@ -1,6 +1,12 @@
 // Stands in for Codex CLI 0.180.0 behind a test T3 server. run.sh starts it with Bun.
 // Speaks `codex app-server` on stdio. No network, account or model: every answer is fixed text.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { createInterface } from "node:readline";
 
 const VERSION = "0.180.0",
@@ -40,6 +46,7 @@ const later = (n: number) => [
 
 type Thread = { id: string; cwd: string; created: number; turns: number };
 const args = process.argv.slice(2);
+const journey = args.includes("--draft");
 if (args.includes("--version") || args.includes("-V")) {
   console.log(`codex-cli ${VERSION}`);
   process.exit(0);
@@ -164,16 +171,32 @@ async function answer(
     });
   note("item/started", { ...ids, item: agent(""), startedAtMs: Date.now() });
   const slow = prompt.includes("SlowStudio906"); // Sent by TestCardRealServer with JESUSD_SLOW=1.
-  const parts = slow
-    ? Array.from({ length: 33 }, (_, i) => `LabPulse Studio ${i + 1}.`)
-    : n === 1
-      ? FIRST
-      : n === 2
-        ? SECOND
-        : later(n);
+  const draft = journey && /draft a reply to this/i.test(prompt);
+  const parts = draft
+    ? [
+        "Thanks for checking, Maya.",
+        "Thursday evening works well for me.",
+        "I can come by after dinner.",
+        "I'll bring my notes, too.",
+        "We can compare our favorite chapters.",
+        "I'd like to hear what you think.",
+        "If your schedule changes, just let me know.",
+        "I'm happy to find another time.",
+        "Thanks for setting this up.",
+        "See you soon!",
+      ]
+    : journey && /make it shorter/i.test(prompt)
+      ? ["Thanks, Maya! Thursday works."]
+      : slow
+        ? Array.from({ length: 33 }, (_, i) => `LabPulse Studio ${i + 1}.`)
+        : n === 1
+          ? FIRST
+          : n === 2
+            ? SECOND
+            : later(n);
   let text = "";
   for (const [i, part] of parts.entries()) {
-    await Bun.sleep(slow && i > 0 ? SLOW_STEP : STEP);
+    await Bun.sleep(i === 0 ? STEP : draft ? 11_000 : slow ? SLOW_STEP : STEP);
     if (stop.aborted) break;
     const delta = part + (i < parts.length - 1 ? "\n\n" : "");
     text += delta;
@@ -284,16 +307,27 @@ for await (const line of createInterface({ input: process.stdin })) {
       t.turns++;
       save(t);
       reply({ turn: turn(id, "inProgress", began) });
-      void answer(
-        t,
-        id,
-        (p.input ?? [])
-          .filter((i: any) => i.type === "text")
-          .map((i: any) => i.text)
-          .join(""),
-        began,
-        stop.signal,
-      );
+      const input = p.input ?? [];
+      const prompt = input
+        .filter((i: any) => i.type === "text")
+        .map((i: any) => i.text)
+        .join("");
+      if (journey) {
+        const seen = {
+          thread: t.id,
+          turn: t.turns,
+          draft: /draft a reply to this/i.test(prompt),
+          shorter: /make it shorter/i.test(prompt),
+          app: /Draft Box/i.test(prompt),
+          image: input.some(
+            (i: any) => i.type === "image" || i.type === "localImage",
+          ),
+        };
+        appendFileSync(dir + "/turns.jsonl", JSON.stringify(seen) + "\n", {
+          mode: 0o600,
+        });
+      }
+      void answer(t, id, prompt, began, stop.signal);
       break;
     }
     case "turn/interrupt":

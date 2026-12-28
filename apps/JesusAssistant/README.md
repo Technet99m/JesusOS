@@ -17,10 +17,12 @@ Settings are in Android’s **Settings → Agents**, under **Settings** when you
 Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen access is on, the prompt shows the picture that goes along, and **✕** beside it leaves the picture out. Send, and the reply is written into a small card while the app stays usable behind it.
 
 - **Drag the card** up for the whole conversation, down to fold it into the status bar. Tap the mark there, or its notification, to bring it back.
-- **Reply** continues the same T3 thread. **Open chat** shows it in Agents. **Stop** ends the run and keeps what was written. The card says **Stopping** until the agent’s machine confirms it, and says so if it never does.
-- **Use as draft** appears only if an empty text field had focus when the prompt was opened. It puts the reply into that field, never sends it and never replaces text the user wrote. Afterwards the button says **Replace draft** and only replaces its own text.
+- **Reply** continues the same T3 thread. **Open chat** shows it in Agents. **Stop** ends the run and keeps what was written. If Stop is unconfirmed, **Check status** follows that exact run again without sending another message. If file access expired, pair it again under Settings → Agents before trying Stop again.
+- If the agent needs an approval or has a question, the card says so and leads to the chat. It never answers for the user, and takes no new message until then. Agents must also be paired with a linked machine to answer there. Otherwise answer on that machine.
+- **Use as draft** puts the reply in the empty field that had focus when you asked. It never sends the draft. **Replace draft** works only in that same conversation and field, while it still contains exactly what the card wrote. Use **Reply** or open the shortcut again over the field. A new shortcut checks the field again. The camera carries no draft access.
+- After a restart, the card can no longer replace the existing draft. Ask over the app and tap **Copy reply** on the finished answer. The original stays in place until you choose where to paste. Copy is also available when access to the field expires.
 - If another machine is linked, a line above the field says where a new conversation runs. It starts on **This phone**. A conversation never moves. If the linked project changes while the user writes, nothing is sent until they check the new one.
-- **Send again** repeats the same command, which T3 runs only once. It is offered only when delivery is unknown. A refused question returns to the field with its picture, and **New chat** asks it in a new thread.
+- **Send again** repeats the same command, which T3 runs only once. It is offered only while the original command is available and delivery is unknown. After a restart, **Check status** can look up the saved message or turn. Check the chat before retyping a question because that creates a new request. A refused question returns to the field with its picture, and **New chat** asks it in a new thread.
 
 The card is an ordinary overlay window (`TYPE_APPLICATION_OVERLAY`), only as large as what it shows. The keyboard, status bar and notification shade stay above it. It leaves the screen while the phone is locked, while Agents is open, and while [Phone Use](../PhoneAgent/README.md) works, so the agent never sees or taps it. Only the mark in the status bar stays. The notification says that a reply is ready, never what it says.
 
@@ -119,10 +121,13 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplyState}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,ThreadHandoff,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplySource,LiveReplyState,HandsetProduct}.java tests/*.java
+java -cp "$classes" org.jesusos.assistant.HandsetProductTest
 java -cp "$classes" org.jesusos.assistant.ChatRouteTest
+java -cp "$classes" org.jesusos.assistant.ThreadHandoffTest
 java -cp "$classes" org.jesusos.assistant.GatewayPinTest
 java -cp "$classes" org.jesusos.assistant.LiveReplyTextTest
+java -cp "$classes" org.jesusos.assistant.LiveReplySourceTest
 java -cp "$classes" org.jesusos.assistant.LiveReplyStateTest
 java -cp "$classes" org.jesusos.assistant.EntryPointTest
 java -cp "$classes" org.jesusos.assistant.LocalThreadsTest

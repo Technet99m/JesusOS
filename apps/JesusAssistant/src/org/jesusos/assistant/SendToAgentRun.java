@@ -14,6 +14,9 @@ import org.json.JSONObject;
 final class SendToAgentRun {
     private static final int[] RETRY_MS = {1_000, 4_000, 10_000};
 
+    /** From the tap on Stop, however often the connection is lost until then. */
+    private static final long STOP_MS = 20_000;
+
     final String question, machine;
     final boolean remote;
     final LiveReplyState state;
@@ -26,6 +29,7 @@ final class SendToAgentRun {
 
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable unconfirmed = this::stopLost;
     private Runnable listener;
     private JSONObject request;
     private ReplyStream stream;
@@ -53,6 +57,7 @@ final class SendToAgentRun {
     /** Only from a tap on Send, or on Send again. */
     void dispatch() {
         if (stream != null) stream.close();
+        main.removeCallbacks(unconfirmed);
         lost = 0;
         stopping = false;
         stream = new ReplyStream(app, this::onSnapshot);
@@ -71,14 +76,28 @@ final class SendToAgentRun {
     void stop() {
         if (stopping || !state.live()) return;
         stopping = true;
+        state.stop();
         stream.cancel();
+        main.postDelayed(unconfirmed, STOP_MS);
+    }
+
+    /** Nobody confirmed Stop in time. A late answer still counts while the screen is open. */
+    private void stopLost() {
+        if (!state.stopping()) return;
+        state.stopLost();
+        request = null;
+        if (listener != null) listener.run();
+        if (left) handOver();
     }
 
     /** Opens this conversation in Agents. */
     void openChat(Context from) {
         if (state.threadId.isEmpty()) return;
         stream.openChat(from);
-        close();
+        // The user may open the thread to check a pending Stop. Keep delivering
+        // that request, including a scheduled reconnect, until the deadline.
+        if (state.stopping()) leave();
+        else close();
     }
 
     /** The user went somewhere else. The run goes on. */
@@ -144,9 +163,11 @@ final class SendToAgentRun {
                     s.optBoolean("truncated"),
                     s.optString("reason"),
                     s.optString("kind"),
-                    refused)) return;
+                    refused,
+                    s.optString("promptId", ""))) return;
             if (state.ended()) {
-                unsent = refused;
+                main.removeCallbacks(unconfirmed);
+                unsent = state.editable();
                 if (!canRetry()) request = null;
             }
         }
@@ -163,7 +184,8 @@ final class SendToAgentRun {
      */
     private boolean lost(JSONObject s, boolean refused) {
         if (!"failed".equals(s.optString("state"))) {
-            lost = 0;
+            // Each new connection says "working" again before a stop fails on it.
+            if (!stopping) lost = 0;
             return false;
         }
         if (!"other".equals(s.optString("reason"))
@@ -175,7 +197,7 @@ final class SendToAgentRun {
         ReplyStream ended = stream;
         main.postDelayed(
                 () -> {
-                    if (stream == ended) attach();
+                    if (stream == ended && state.live()) attach();
                 },
                 RETRY_MS[lost++]);
         return true;

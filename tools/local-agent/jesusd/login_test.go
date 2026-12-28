@@ -529,9 +529,19 @@ func TestRelay(t *testing.T) {
 	if _, err := c.Read(back); err == nil {
 		t.Error("relay outlived its context")
 	}
-	if c, err := net.Dial("tcp4", u.Host); err == nil {
+	// Context cancellation schedules the connection and listener closes
+	// independently. The EOF above can precede the listener close.
+	deadline := time.Now().Add(time.Second)
+	for {
+		c, err := net.DialTimeout("tcp4", u.Host, 100*time.Millisecond)
+		if err != nil {
+			break
+		}
 		c.Close()
-		t.Error("still listening")
+		if time.Now().After(deadline) {
+			t.Fatal("still listening")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 

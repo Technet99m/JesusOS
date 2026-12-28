@@ -2,12 +2,12 @@
 
 This static resource overlay changes three defaults in the `lineage_sdk_phone_x86_64` userdebug image. The first boot test checks the assistant role, voice service and effective Power behavior.
 
-| Input                 | LineageOS default         | With this overlay           |
-| --------------------- | ------------------------- | --------------------------- |
-| Default assistant     | None                      | `org.jesusos.assistant`     |
-| Hold Power for 500 ms | Power menu                | Assistant                   |
-| Power + Volume Up     | Mute shortcut, if enabled | Power menu                  |
-| Meta+Space            | Assistant                 | Assistant, no change needed |
+| Input                 | LineageOS default         | With this overlay       |
+| --------------------- | ------------------------- | ----------------------- |
+| Default assistant     | None                      | `org.jesusos.assistant` |
+| Hold Power for 500 ms | Power menu                | Assistant               |
+| Power + Volume Up     | Mute shortcut, if enabled | Power menu              |
+| Meta+Space            | Assistant                 | Assistant               |
 
 ## Installation
 
@@ -31,7 +31,7 @@ The overlay grants nothing itself, but holding the assistant role has effects:
 
 ## Meta+Space
 
-Android already assigns Meta+Space to the assistant, so there is no conflict and nothing to add. Ctrl+Space switches the keyboard layout. The shortcut works only when the phone is unlocked and set up. A focused window that captures system shortcuts receives it first. The computer running the emulator may also intercept Super+Space or Cmd+Space.
+Android already assigns Meta+Space to the assistant. The separate [keyboard focus patch](../../../ui/ask/README.md#keyboard-focus) protects early typing while the prompt opens. Ctrl+Space switches the keyboard layout. The shortcut works only when the phone is unlocked and set up. A focused window that captures system shortcuts receives it first. The computer running the emulator may also intercept Super+Space or Cmd+Space.
 
 ## Verify
 

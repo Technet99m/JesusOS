@@ -85,5 +85,9 @@ nine whose paths name the architecture. The highest symbol versions required are
 lower: glibc 2.30 and GLIBCXX 3.4.22 among the installed files. `t3-resource-monitor` is not
 installed on either architecture.
 
-The arm64 checks are static: hashes, ELF headers, needed libraries and symbol versions.
-None of these files has been run on an arm64 device.
+The automated arm64 checks cover hashes, ELF headers, needed libraries and symbol versions.
+In a separate Linux smoke test, the staged executables ran under QEMU user-mode emulation
+with a private filesystem and loopback-only networking. Ripgrep reported 16.0.0,
+the CLI app server initialized, Phone MCP listed five tools and T3 returned its
+0.1.18 environment information. These were separate startup probes. Running the
+stack together under Android init and SELinux on an arm64 device remains unverified.

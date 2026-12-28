@@ -28,6 +28,8 @@ type cardRequest struct {
 	EnvironmentID, ThreadID, CommandID, MessageID, TurnID, Text, RouteID string
 	Attach                                                               bool
 	Context                                                              *replyContext
+	// Only the persisted peer mapping may supply this, never the wire request.
+	originalTurn string
 }
 
 func parseReply(line []byte) (cardRequest, bool) {
@@ -119,7 +121,7 @@ type replyTarget struct {
 	route             *peerRoute
 	project           string
 	daemon            *daemon
-	client            *replyAPI
+	fileThread        bool
 }
 
 // This client can only open a thread from the phone's own project. Resolve
@@ -190,16 +192,22 @@ func terminalReply(m map[string]any) bool {
 // One owner writes complete, monotonically numbered replacements. Keeping
 // the most recent replacement avoids queuing every provider token on Android.
 type replyWriter struct {
-	conn    *net.UnixConn
-	seq     int64
-	target  *replyTarget
-	request *cardRequest
-	last    map[string]any
+	conn         *net.UnixConn
+	seq          int64
+	target       *replyTarget
+	request      *cardRequest
+	last         map[string]any
+	clientPrompt string // Android UUID, before the peer maps it to a T3 prompt
 }
 
 func (w *replyWriter) emit(m map[string]any) error {
 	w.seq++
 	out := maps.Clone(m)
+	// messageId identifies the answer. Only a projection matched to the
+	// original user message can attest to a move between runs.
+	if prompt, ok := out["promptId"].(string); ok && prompt == w.request.MessageID && w.clientPrompt != "" {
+		out["promptId"] = w.clientPrompt
+	}
 	out["seq"], out["threadId"], out["environmentId"] = w.seq, w.request.ThreadID, w.target.env
 	if w.target.label != "" {
 		out["environment"] = w.target.label
@@ -223,7 +231,12 @@ func (w *replyWriter) emit(m map[string]any) error {
 func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	r, ok := parseReply(line)
 	if !ok {
-		send(conn, []byte(`{"seq":1,"state":"failed","reason":"other"}`+"\n"))
+		// A refused attachment cannot say whether a previous send succeeded.
+		if r.Attach {
+			send(conn, []byte(`{"seq":1,"state":"failed","reason":"other"}`+"\n"))
+		} else {
+			send(conn, []byte(`{"seq":1,"state":"failed","reason":"other","accepted":false}`+"\n"))
+		}
 		return
 	}
 	ctx, closeStream := context.WithTimeout(context.Background(), 25*time.Minute)
@@ -241,11 +254,15 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 		closeStream()
 	}()
 	t := &replyTarget{env: r.EnvironmentID, daemon: d}
-	w := &replyWriter{conn: conn, target: t, request: &r}
+	w := &replyWriter{conn: conn, target: t, request: &r, clientPrompt: r.MessageID}
+	originalThread := r.ThreadID
 	reject := func() {
 		event := map[string]any{"state": "failed", "reason": "other"}
 		// A failed observation says nothing about the original dispatch.
 		if !r.Attach {
+			// A fresh thread ID may have been allocated before creation was
+			// refused. It isn't a destination for a corrected question.
+			r.ThreadID = originalThread
 			event["accepted"] = false
 		}
 		w.emit(event)

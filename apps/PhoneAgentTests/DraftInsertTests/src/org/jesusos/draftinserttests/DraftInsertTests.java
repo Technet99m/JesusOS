@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+
 import java.util.UUID;
 
 /** Signed test-only client. Only operates on the synthetic Draft Box on the disposable emulator. */

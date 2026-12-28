@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
-# Check the compiled SDK-only product and optional test variant. No guest access.
+# Check the product APK and optional emulator test variant. No guest access.
 set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd -P)
 tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/35.0.0"
 case ${JESUSOS_ARCH:-x86_64} in
-    x86_64) abi=x86_64; machine='Advanced Micro Devices X86-64' ;;
-    arm64) abi=arm64-v8a; machine=AArch64 ;;
-    *) echo 'Expected JESUSOS_ARCH x86_64 or arm64' >&2; exit 2 ;;
+    x86_64)
+        abi=x86_64
+        machine='Advanced Micro Devices X86-64'
+        ;;
+    arm64)
+        abi=arm64-v8a
+        machine=AArch64
+        ;;
+    *)
+        echo 'Expected JESUSOS_ARCH x86_64 or arm64' >&2
+        exit 2
+        ;;
 esac
 work=$(mktemp -d "$(dirname "${1:?PhoneAgent.apk required}")/peer-check.XXXXXXXX")
 for apk in "$1" "${2:-}"; do
@@ -22,6 +31,10 @@ for apk in "$1" "${2:-}"; do
         exit 1
     fi
     if [[ $apk == "$1" ]]; then
+        if ! jar tf "$apk" | grep -Fx "lib/$abi/libjesus_phone_peer.so" >/dev/null; then
+            echo "Missing $abi peer library in product" >&2
+            exit 1
+        fi
         unzip -p "$apk" "lib/$abi/libjesus_phone_peer.so" >"$work/peer.so"
         LC_ALL=C readelf -h "$work/peer.so" | grep -E "^ +Machine: +$machine$" >/dev/null || {
             echo "Phone Use native library does not match $abi" >&2

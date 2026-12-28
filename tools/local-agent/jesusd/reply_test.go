@@ -175,3 +175,24 @@ func TestCardSharedFile(t *testing.T) {
 		t.Fatal("multiple files accepted")
 	}
 }
+
+func TestOversizeLinkedPromptIsRefused(t *testing.T) {
+	r := testCard()
+	r.EnvironmentID = "studio"
+	r.Text = strings.Repeat("Ж", 8000)
+	if _, ok := parseReply(cardLine(t, r)); !ok {
+		t.Fatal("valid boundary")
+	}
+	r.Text += "a"
+	d := &daemon{}
+	s := newService(anyone, d.call)
+	s.stream = d.streamReply
+	c := listen(t, s)()
+	if _, err := c.Write(cardLine(t, r)); err != nil {
+		t.Fatal(err)
+	}
+	var result obj
+	if err := json.NewDecoder(c).Decode(&result); err != nil || result["state"] != "failed" || result["accepted"] != false {
+		t.Fatal("missing definitive refusal", err)
+	}
+}

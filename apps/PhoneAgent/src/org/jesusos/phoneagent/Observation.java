@@ -706,28 +706,41 @@ final class Observation {
                     replacement == null ? content(editor) : replacement);
             // A counter, accessory button or the number of rows above the keyboard can change.
             // Bind to a stable conversation header, never merely to a toolbar or the input itself.
-            boolean context = false;
-            for (AccessibilityNodeInfo node : nodes) {
-                if (node.isEditable()
-                        || node.isCheckable()
-                        || node.isClickable()
-                        || role(node).contains("button")) continue;
-                String id = text(node.getViewIdResourceName());
-                String title = content(node);
-                if (!Fields.conversation(node.isHeading(), id, title)) continue;
-                update(identity, id, title);
-                context = true;
-            }
-            return context ? identity.digest() : null;
+            int recipient = draftRecipient();
+            if (recipient < 0) return null;
+            AccessibilityNodeInfo header = nodes.get(recipient);
+            update(identity, text(header.getViewIdResourceName()), content(header));
+            return identity.digest();
         } catch (NoSuchAlgorithmException unavailable) {
             return null;
         }
     }
 
+    private int draftRecipient() {
+        int found = -1;
+        for (int i = 0; i < nodes.size(); i++) {
+            AccessibilityNodeInfo node = nodes.get(i);
+            // A chat title may open a profile when tapped.
+            if (node.isEditable()
+                    || node.isCheckable()
+                    || !Fields.conversation(text(node.getViewIdResourceName()), content(node)))
+                continue;
+            if (found >= 0) return -1;
+            found = i;
+        }
+        return found;
+    }
+
     /** Last local check before dispatch. Never redirect a pending edit to a replacement node. */
     boolean draftStillFocused() {
         int index = draftField();
-        if (index < 0 || !focused()) return false;
+        int recipient = draftRecipient();
+        if (index < 0 || recipient < 0 || !focused()) return false;
+        AccessibilityNodeInfo header = nodes.get(recipient);
+        if (!header.refresh()
+                || !header.isVisibleToUser()
+                || isSensitive(header)
+                || !print(header).equals(prints.get(recipient))) return false;
         AccessibilityNodeInfo field = nodes.get(index);
         return field.refresh()
                 && field.isVisibleToUser()

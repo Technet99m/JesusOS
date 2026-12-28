@@ -18,9 +18,9 @@ Run each case on an empty fixture. Start Draft Box's launcher activity with the 
 | `accessory` | A disabled accessory changes from Microphone to Send after typing | Only `Thanks $seed`     |
 | `keyboard`  | On `phase=keyboard`, close the soft keyboard with Back            | Only `Thanks $seed`     |
 | `long`      | A long incoming message exceeds the model label limit             | Only `Thanks $seed`     |
-| `controls`  | Only generic controls identify the screen                         | None                    |
+| `controls`  | Only generic controls and a Today heading identify the screen     | None                    |
 | `invalid`   | Submit only invisible joiners and try the consumed ID again       | None                    |
-| `switch`    | Recipient changes in the same activity before Insert              | None                    |
+| `switch`    | Clickable recipient changes while the Today heading stays fixed   | None                    |
 | `stale`     | The app restores local text before Insert                         | Only `Restored locally` |
 | `edited`    | The app changes the first insertion before shortening             | Only `Restored locally` |
 | `occupied`  | The field already contains a draft                                | Only `My own draft`     |
@@ -43,4 +43,4 @@ Use `fixture=delayed` for its edit counter and `phase=shortcut` for the normal t
 
 Launch with `fixture=switch` and start `phase=recapture` on the original empty editor within three seconds. The fixture changes the addressee without changing the activity or editable node. The client captures the second empty field with a new handle, then attempts the delayed first answer with the original handle. Require `recaptured=remembered`, `late=stale` and `lateWrite=stale`. A new question using the second handle must report `first=applied`, `short=applied` and `duplicate=stale`.
 
-Check the actual heading after the switch. Maya Reyes becomes Maya Reed. Maya Reed or Jonah Pike becomes Maya Reyes. Use the **new** recipient ID in the independent storage check and require exactly one `Thanks $seed` draft. The original conversation must have none. This case exercises controller handles. The card must still keep each answer with the handle captured for its own question.
+Check the clickable recipient after the switch. The separate **Today** heading stays fixed and must never identify the conversation. Maya Reyes becomes Maya Reed. Maya Reed or Jonah Pike becomes Maya Reyes. Use the **new** recipient ID in the independent storage check and require exactly one `Thanks $seed` draft. The original conversation must have none. This case exercises controller handles. The card must still keep each answer with the handle captured for its own question.

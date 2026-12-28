@@ -29,6 +29,23 @@ func bindPrompt(r *cardRequest, p *replyProjection, raw json.RawMessage) error {
 	if c.Projection == nil || c.Projection.Thread.ID != r.ThreadID {
 		return refused
 	}
+	// A promoted prompt is a user item in a run whose original
+	// userMessageId belongs to another question. On reconnect require
+	// explicit evidence in this thread, never just a new active run.
+	if p.promptID != "" {
+		previous := r.TurnID
+		if r.originalTurn != "" {
+			previous = r.originalTurn
+		}
+		run, err := promptDestination(c, p.promptID, previous)
+		if err != nil || r.originalTurn != "" && run != r.TurnID {
+			return refused
+		}
+		if run != "" {
+			r.TurnID = run
+			return nil
+		}
+	}
 	var selected replyRun
 	for _, run := range c.Projection.Runs {
 		if r.TurnID != "" && run.ID != r.TurnID || p.promptID != "" && run.Prompt != p.promptID {
@@ -50,6 +67,57 @@ func bindPrompt(r *cardRequest, p *replyProjection, raw json.RawMessage) error {
 	return nil
 }
 
+func promptDestination(c replyChunk, prompt, previous string) (string, error) {
+	s := c.Projection
+	var destination string
+	record := func(thread, id, run string) error {
+		if thread == s.Thread.ID && id == prompt && run != "" {
+			if destination != "" && destination != run {
+				return refused
+			}
+			destination = run
+		}
+		return nil
+	}
+	for _, m := range s.Messages {
+		if m.Role == "user" && record(m.ThreadID, m.ID, m.RunID) != nil {
+			return "", refused
+		}
+	}
+	item := func(i replyItem) error {
+		if i.Type == "user_message" {
+			return record(i.ThreadID, i.MessageID, i.RunID)
+		}
+		return nil
+	}
+	for _, i := range s.Items {
+		if item(i) != nil {
+			return "", refused
+		}
+	}
+	for _, row := range s.Visible {
+		if (row.Visibility == "local" || row.ThreadID == s.Thread.ID) && item(row.Item) != nil {
+			return "", refused
+		}
+	}
+	if destination == "" {
+		return "", nil
+	}
+	found, moved := false, previous == "" || previous == destination
+	for _, run := range s.Runs {
+		if run.ID == destination {
+			found = true
+		}
+		if run.ID == previous && run.Prompt == prompt && (run.Status == "cancelled" || run.Status == "queued") {
+			moved = true
+		}
+	}
+	if !found || !moved {
+		return "", refused
+	}
+	return destination, nil
+}
+
 func (w *replyWriter) watch(ctx context.Context, stop <-chan struct{}) {
 	r := w.request
 	p := newReplyProjection(r.ThreadID, r.MessageID)
@@ -63,8 +131,14 @@ func (w *replyWriter) watch(ctx context.Context, stop <-chan struct{}) {
 		if err == nil || ctx.Err() != nil {
 			return
 		}
-		if err == refused {
-			w.emit(map[string]any{"state": "failed", "reason": "other"})
+		if err == refused || err == unauthorized {
+			reason := "other"
+			if stopping {
+				// The original message may already be running. A refused
+				// interrupt is neither a dropped stream nor an unsent request.
+				reason = "stop_refused"
+			}
+			w.emit(map[string]any{"state": "failed", "reason": reason})
 			return
 		}
 		if err == renewPeer {
@@ -134,6 +208,7 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 		stop = nil
 	}
 	var interrupt <-chan error
+	var fileToken string
 	var sent bool
 	for {
 		if *stopping && !sent && p.promptRun != "" {
@@ -145,10 +220,18 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 			cmd := map[string]any{"type": "run.interrupt", "commandId": relatedID(run, "interrupt"), "threadId": r.ThreadID, "runId": run, "holdQueue": true}
 			if p.runs[run].Status == "queued" {
 				cmd["type"] = "queued-run.cancel"
+				cmd["commandId"] = relatedID(run, "cancel-queued")
 				delete(cmd, "holdQueue")
 			}
-			if t.client != nil {
-				go func() { result <- t.client.dispatch(ctx, cmd) }()
+			if t.fileThread {
+				// The session may have expired or been paired again since this
+				// stream opened. Without a current one, never use the link.
+				api := t.files(r.ThreadID)
+				if api == nil {
+					return refused
+				}
+				fileToken = api.token
+				go func() { result <- api.dispatch(ctx, cmd) }()
 			} else if t.peer {
 				queued := p.runs[run].Status == "queued"
 				go func() {
@@ -185,8 +268,12 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 			*stopping = true
 			stop = nil
 		case err := <-interrupt:
+			if err == unauthorized && t.fileThread {
+				// Expire only the token this Stop used, not a newer one.
+				return t.expireFiles(fileToken)
+			}
 			if err != nil && err != runEnded {
-				if err == refused {
+				if err == refused || err == unauthorized {
 					return err
 				}
 				return disconnected
@@ -231,7 +318,11 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 					}
 					// Count consecutive failures, not the number of reconnections
 					// during an otherwise healthy long-running conversation.
-					*attempts = 0
+					// A snapshot proves the subscription works, not that the
+					// pending interrupt reached the remote machine.
+					if !*stopping {
+						*attempts = 0
+					}
 					if t.peer && renew == nil && !sent {
 						renew = time.After(5 * time.Second)
 					}

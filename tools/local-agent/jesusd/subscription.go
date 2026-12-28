@@ -34,17 +34,18 @@ type replyProjection struct {
 	// queued turns that were cancelled. Set it before the first payload to find a prompt that may be old.
 	full bool
 
-	matched   bool // the prompt has been seen
-	deleted   bool
-	promptRun string // the run the prompt belongs to now; it changes when a queued prompt steers another
-	anchor    int64  // the prompt's timeline position, 0 if unknown
-	runs      map[string]replyRun
-	messages  map[string]*replyRecord // assistant messages by message ID
-	items     map[string]*replyRecord // assistant turn items by turn item ID
-	order     int64                   // arrival order of messages, which have no position of their own
-	waits     map[string]replyWait    // open requests by turn item ID
-	requests  map[string]string       // status by runtime request ID
-	streaming map[string]bool         // other turn items that can receive text deltas
+	matched    bool // the prompt has been seen
+	deleted    bool
+	promptRun  string // the run the prompt belongs to now; it changes when a queued prompt steers another
+	promptSeen bool   // actual user message or item, not just a run header
+	anchor     int64  // the prompt's timeline position, 0 if unknown
+	runs       map[string]replyRun
+	messages   map[string]*replyRecord // assistant messages by message ID
+	items      map[string]*replyRecord // assistant turn items by turn item ID
+	order      int64                   // arrival order of messages, which have no position of their own
+	waits      map[string]replyWait    // open requests by turn item ID
+	requests   map[string]string       // status by runtime request ID
+	streaming  map[string]bool         // other turn items that can receive text deltas
 
 	last map[string]any
 }
@@ -140,6 +141,7 @@ func newReplyProjection(threadID, messageID string) *replyProjection {
 
 func (p *replyProjection) reset() {
 	p.promptRun, p.anchor, p.order = "", 0, 0
+	p.promptSeen = false
 	p.runs = map[string]replyRun{}
 	p.messages = map[string]*replyRecord{}
 	p.items = map[string]*replyRecord{}
@@ -325,11 +327,11 @@ func (p *replyProjection) putMessage(m *replyMessage) error {
 	if m.ThreadID != p.threadID {
 		return nil
 	}
-	if m.ID == p.promptID && m.RunID != "" {
+	if m.Role == "user" && m.ID == p.promptID && m.RunID != "" {
 		if m.RunID != p.promptRun {
 			p.anchor = 0
 		}
-		p.matched, p.promptRun = true, m.RunID
+		p.matched, p.promptSeen, p.promptRun = true, true, m.RunID
 	}
 	if m.Role != "assistant" {
 		return nil
@@ -356,7 +358,7 @@ func (p *replyProjection) putItem(i *replyItem) error {
 	switch i.Type {
 	case "user_message":
 		if i.MessageID == p.promptID && i.RunID != "" {
-			p.matched, p.promptRun, p.anchor = true, i.RunID, i.Ordinal
+			p.matched, p.promptSeen, p.promptRun, p.anchor = true, true, i.RunID, i.Ordinal
 		}
 	case "assistant_message":
 		r := &replyRecord{messageID: i.MessageID, runID: i.RunID, position: i.Ordinal, phase: i.Phase,
@@ -545,6 +547,9 @@ func (p *replyProjection) changed() map[string]any {
 			return nil
 		}
 		out = map[string]any{"threadId": p.threadID, "turnId": run.ID}
+		if p.promptSeen {
+			out["promptId"] = p.promptID
+		}
 		state := "working"
 		switch run.Status {
 		case "queued":

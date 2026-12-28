@@ -94,6 +94,7 @@ arm64)
   product=device/oneplus/instantnoodlep/lineage_instantnoodlep.mk
   expected=instantnoodlep.xml
   goarch=arm64
+  [[ -n ${JESUSOS_LOCAL:-} ]] || fail "Handset staging requires JESUSOS_LOCAL with the arm64 runtime"
   ;;
 *) fail "Unsupported JESUSOS_ARCH" ;;
 esac
@@ -209,6 +210,7 @@ fi
 # Each stage selects exactly one userdebug product. Avoid installing the
 # emulator camera overlay or a host-ABI runtime on a handset.
 if [[ $goarch == arm64 ]]; then
+  python3 -IB "$manifest/tools/platform/handset.py" "$stage"
   for file in "$stage/product.mk" "$stage/shortcut/product.mk"; do
     [[ -f $file ]] || continue
     sed -i 's/lineage_sdk_phone_x86_64/lineage_instantnoodlep/g' "$file"

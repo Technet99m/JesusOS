@@ -124,6 +124,17 @@ for source, target in zip(sources, targets):
     parent, name = os.path.split(target)
     groups.setdefault(parent, []).append((source, name))
 with (out / "Android.bp").open("x") as bp:
+    shutil.copyfile(Path(__file__).with_name("peer_guard.c"), out / "peer_guard.c")
+    (out / "peer_guard.c").chmod(0o600)
+    bp.write("""cc_binary {
+    name: "jesus-peer-guard",
+    product_specific: true,
+    relative_install_path: "jos",
+    srcs: ["peer_guard.c"],
+    shared_libs: ["libsqlite"],
+    compile_multilib: "64",
+}
+""")
     names = ["JesusRuntime"] + [f"JesusRuntimePart{i}" for i in range(1, len(groups))]
     for module, (parent, files) in zip(names, groups.items()):
         bp.write("prebuilt_bin {\n")
@@ -132,7 +143,7 @@ with (out / "Android.bp").open("x") as bp:
         bp.write(f'    relative_install_path: "{directory}",\n')
         if not parent:
             bp.write('    init_rc: ["jesusd.rc"],\n')
-            bp.write("    required: " + json.dumps(names[1:]) + ",\n")
+            bp.write("    required: " + json.dumps(["jesus-peer-guard", *names[1:]]) + ",\n")
         for prop, items in zip(["srcs", "dsts"], zip(*files)):
             bp.write(f"    {prop}: [\n")
             for item in items:

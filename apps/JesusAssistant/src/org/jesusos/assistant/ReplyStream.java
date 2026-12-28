@@ -127,8 +127,7 @@ final class ReplyStream {
         new Thread(call, "reply-stream").start();
     }
 
-    private void deliver(Call from) {
-        JSONObject snapshot = from.take();
+    private void deliver(Call from, JSONObject snapshot) {
         if (from != call) return;
         String id = snapshot.optString("environmentId");
         if (!id.isEmpty()) environment = id;
@@ -246,7 +245,11 @@ final class ReplyStream {
                 // Not logged, because the message can quote the reply.
                 end = ending("failed", "other");
             }
-            publish(end);
+            // Keep the last progress snapshot ahead of the ending on the main queue.
+            // It may be the only notice that a new thread was accepted before a
+            // disconnect. Both surfaces need that ID to reattach without resending.
+            JSONObject terminal = end;
+            main.post(() -> deliver(this, terminal));
         }
 
         /** Returns the last snapshot. */
@@ -387,10 +390,7 @@ final class ReplyStream {
                 boolean posted = pending != null;
                 try {
                     // A skipped snapshot may be the only one that says it was accepted.
-                    if (posted
-                            && pending.has("accepted")
-                            && !snapshot.has("accepted")
-                            && !FINAL.contains(snapshot.optString("state")))
+                    if (posted && pending.has("accepted") && !snapshot.has("accepted"))
                         snapshot.put("accepted", pending.get("accepted"));
                 } catch (JSONException impossible) {
                     throw new IllegalStateException(impossible);
@@ -398,7 +398,7 @@ final class ReplyStream {
                 pending = snapshot;
                 if (posted) return;
             }
-            main.post(() -> deliver(this));
+            main.post(() -> deliver(this, take()));
         }
     }
 }

@@ -225,7 +225,7 @@ func TestReplyProjectionQueuedThenPromoted(t *testing.T) {
 	out := mustApply(t, p, runEvent(4, "R2", "U", "cancelled"),
 		event(5, "message.updated", messageRow("U", "R1", "user", "prompt")), event(6, "turn-item.updated", promptRow("U", "R1", 3)))
 	want(t, out, "working", "", "")
-	if out["turnId"] != "R1" {
+	if out["turnId"] != "R1" || out["promptId"] != "U" {
 		t.Fatalf("turn after promotion: %v", out)
 	}
 	if out := mustApply(t, p, runEvent(7, "R2", "U", "cancelled"), delta(8, "item:A1", 6, " more", true)); out != nil {
@@ -451,6 +451,47 @@ func TestReplyProjectionRecordedFrames(t *testing.T) {
 				}
 				t.Logf("%v, %d units, truncated %v, ends %q", states, len(utf16.Encode([]rune(text))), last["truncated"], text[max(0, len(text)-24):])
 			})
+		}
+	}
+}
+
+func TestAttachPromotedPrompt(t *testing.T) {
+	for _, test := range []struct {
+		previous, role, thread, run string
+		ok                          bool
+	}{
+		{"R2", "user", "T", "R1", true}, {"R1", "user", "T", "R1", true},
+		{"R3", "user", "T", "R1", false}, {"R1", "assistant", "T", "R1", false},
+		{"R1", "user", "other", "R1", false}, {"R1", "user", "T", "missing", false},
+	} {
+		msg := messageRow("U", test.run, test.role, "test")
+		msg["threadId"] = test.thread
+		raw, _ := json.Marshal(snap(6, false, []any{runRow("R1", "U1", "running"), runRow("R2", "U", "cancelled")}, []any{msg}, nil))
+		r := cardRequest{Attach: true, ThreadID: "T", MessageID: "U", TurnID: test.previous}
+		p := newReplyProjection("T", "U")
+		err := bindPrompt(&r, p, raw)
+		if (err == nil) != test.ok {
+			t.Fatalf("unexpected binding for %+v", test)
+		}
+		if test.ok {
+			out := mustApply(t, p, json.RawMessage(raw))
+			if r.TurnID != "R1" || out["turnId"] != "R1" || out["promptId"] != "U" {
+				t.Fatalf("lost promotion: %v", out)
+			}
+		}
+	}
+}
+
+func TestMappedPromotionRequiresOriginalQueue(t *testing.T) {
+	s := peerState{Prompts: []peerPrompt{{Thread: "T", Client: "client", Prompt: "U", Run: "R2"}}}
+	for _, status := range []string{"cancelled", "running"} {
+		r := cardRequest{Attach: true, ThreadID: "T", MessageID: "client", TurnID: "R1"}
+		if err := s.resolve(&r); err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(snap(7, false, []any{runRow("R1", "U1", "running"), runRow("R2", "U", status)}, nil, []any{promptRow("U", "R1", 2)}))
+		if err := bindPrompt(&r, newReplyProjection("T", r.MessageID), raw); (err == nil) != (status == "cancelled") {
+			t.Fatal("bad promotion from", status)
 		}
 	}
 }

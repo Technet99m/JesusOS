@@ -71,18 +71,19 @@ final class Fields {
     }
 
     /** A conversation title or addressee, never a generic toolbar action or field label. */
-    static boolean conversation(boolean heading, String viewId, String title) {
+    static boolean conversation(String viewId, String title) {
+        // Accessibility headings also include date separators, in any locale. Require
+        // the app to identify this view as a recipient or conversation title.
         String name = words(resource(viewId));
-        if (!heading
-                && !name.matches(
-                        "(recipient|contact|conversation|thread|chat|participant|addressee|to)"
-                                + "( display)?( name| title| header| heading| label)?( text)?"))
+        if (!name.matches(
+                "(recipient|contact|conversation|thread|chat|participant|addressee|to)"
+                        + "( display)?( name| title| header| heading| label)?( text)?"))
             return false;
         String value = words(title).trim();
         return visible(value)
                 && !value.matches(
                         "back|send|mic|microphone|more|message(s)?|reply|draft(s)?|compose|chat(s)?|new"
-                                + " message|conversation|cancel|search|subject|to:?");
+                                + " message|conversation|cancel|search|subject|to:?|today|yesterday|tomorrow");
     }
 
     /**

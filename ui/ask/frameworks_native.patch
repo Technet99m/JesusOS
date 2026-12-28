@@ -1,0 +1,171 @@
+--- a/services/inputflinger/dispatcher/InputDispatcher.cpp
++++ b/services/inputflinger/dispatcher/InputDispatcher.cpp
+@@ -5618,6 +5618,15 @@
+         return false;
+     }
+
++    // Reject new IME touches here, after hit testing. Never retarget the
++    // gesture to an app underneath or cancel a pointer that was already down.
++    if (info.displayId == ui::LogicalDisplayId::DEFAULT &&
++        info.layoutParamsType == WindowInfo::Type::INPUT_METHOD &&
++        MotionEvent::isTouchEvent(motionEntry.source, motionEntry.action) &&
++        now() < mAssistantImeUntil) {
++        return false;
++    }
++
+     // Drop touch events if requested by input feature
+     if (shouldDropInput(motionEntry, window, mWindowInfos)) {
+         return false;
+@@ -6062,6 +6071,28 @@
+                                     mWindowInfos.findWindowHandle(connectionToken);
+                             return isWindowOwnedBy(windowHandle, pid, uid);
+                         }) != interactionConnectionTokens.end();
++}
++
++void InputDispatcher::beginAssistantImeGuard(gui::Uid assistant) {
++    std::scoped_lock lock(mLock);
++    const auto focused = getFocusedWindowHandleLocked(ui::LogicalDisplayId::DEFAULT);
++    if (focused && focused->getInfo()->ownerUid != assistant) {
++        mTouchStates.beginAssistantImeGuard(assistant);
++    }
++}
++
++void InputDispatcher::DispatcherTouchState::beginAssistantImeGuard(gui::Uid assistant) {
++    // Cover the asynchronous WindowManager and SurfaceFlinger handoff only. The
++    // longer guard on the IME surface tracks the editor and session lifetime.
++    mAssistantUid = assistant;
++    mAssistantImeUntil = now() + ms2ns(100);
++}
++
++void InputDispatcher::DispatcherTouchState::onWindowFocused(gui::Uid uid) {
++    if (mAssistantUid == uid) {
++        mAssistantImeUntil = 0;
++        mAssistantUid.reset();
++    }
+ }
+
+ void InputDispatcher::setMaximumObscuringOpacityForTouch(float opacity) {
+@@ -7275,6 +7306,12 @@
+     }
+     if (changes.newFocus) {
+         resetNoFocusedWindowTimeoutLocked();
++        if (changes.displayId == ui::LogicalDisplayId::DEFAULT) {
++            const auto focused = mWindowInfos.findWindowHandle(changes.newFocus, changes.displayId);
++            if (focused) {
++                mTouchStates.onWindowFocused(focused->getInfo()->ownerUid);
++            }
++        }
+         enqueueFocusEventLocked(changes.newFocus, /*hasFocus=*/true, changes.reason);
+     }
+
+--- a/services/inputflinger/dispatcher/InputDispatcher.h
++++ b/services/inputflinger/dispatcher/InputDispatcher.h
+@@ -128,6 +128,7 @@
+     bool setInTouchMode(bool inTouchMode, gui::Pid pid, gui::Uid uid, bool hasPermission,
+                         ui::LogicalDisplayId displayId) override;
+     void setMaximumObscuringOpacityForTouch(float opacity) override;
++    void beginAssistantImeGuard(gui::Uid assistant) override;
+
+     bool transferTouchGesture(const sp<IBinder>& fromToken, const sp<IBinder>& toToken,
+                               bool isDragDrop, bool transferEntireGesture) override;
+@@ -399,6 +400,9 @@
+             const ftl::Flags<InputTarget::Flags> targetFlags;
+         };
+
++        void beginAssistantImeGuard(gui::Uid assistant);
++        void onWindowFocused(gui::Uid uid);
++
+         DispatcherTouchState(const DispatcherWindowInfo& windowInfos,
+                              const ConnectionManager& connections);
+
+@@ -548,6 +552,8 @@
+                 bool isSplit);
+
+         const DispatcherWindowInfo& mWindowInfos;
++        std::optional<gui::Uid> mAssistantUid;
++        nsecs_t mAssistantImeUntil = 0;
+         const ConnectionManager& mConnectionManager;
+     };
+
+--- a/services/inputflinger/dispatcher/include/InputDispatcherInterface.h
++++ b/services/inputflinger/dispatcher/include/InputDispatcherInterface.h
+@@ -142,6 +142,9 @@
+      */
+     virtual void setMaximumObscuringOpacityForTouch(float opacity) = 0;
+
++    /** Briefly drop new default-display keyboard taps during assistant invocation. */
++    virtual void beginAssistantImeGuard(gui::Uid assistant) = 0;
++
+     /**
+      * Transfers a touch gesture from one window to another window. Transferring touch will not
+      * have any effect on the focused window.
+--- a/services/inputflinger/tests/InputDispatcher_test.cpp
++++ b/services/inputflinger/tests/InputDispatcher_test.cpp
+@@ -6297,6 +6297,44 @@
+     window->assertNoEvents();
+     secondWindow->consumeMotionMove();
+     thirdWindow->consumeMotionDown();
++}
++
++TEST_F(InputDispatcherTest, AssistantImeHandoffDoesNotRetargetKeyboardTaps) {
++    const auto display = ui::LogicalDisplayId::DEFAULT;
++    auto app = std::make_shared<FakeApplicationHandle>();
++    auto editor = sp<FakeWindowHandle>::make(app, mDispatcher, "Editor", display);
++    editor->setFrame(Rect(0, 0, 200, 200));
++    editor->setFocusable(true);
++    editor->setOwnerInfo(gui::Pid{1}, gui::Uid{101});
++    auto keyboard = sp<FakeWindowHandle>::make(app, mDispatcher, "Keyboard", display);
++    keyboard->setFrame(Rect(0, 100, 200, 200));
++    keyboard->setFocusable(false);
++    keyboard->setTrustedOverlay(true);
++    auto ime = *keyboard->getInfo();
++    ime.layoutParamsType = WindowInfo::Type::INPUT_METHOD;
++    mDispatcher->onWindowInfosChanged({{ime, *editor->getInfo()}, {}, 0, 0});
++    setFocusedWindow(editor);
++    editor->consumeFocusEvent(true);
++
++    mDispatcher->beginAssistantImeGuard(gui::Uid{202});
++    EXPECT_EQ(InputEventInjectionResult::FAILED,
++              injectMotionDown(*mDispatcher, AINPUT_SOURCE_TOUCHSCREEN, display, {50, 150}));
++    injectMotionUp(*mDispatcher, AINPUT_SOURCE_TOUCHSCREEN, display, {50, 150});
++    ASSERT_EQ(InputEventInjectionResult::SUCCEEDED,
++              injectMotionDown(*mDispatcher, AINPUT_SOURCE_TOUCHSCREEN, display, {50, 50}));
++    editor->consumeMotionDown();
++    injectMotionUp(*mDispatcher, AINPUT_SOURCE_TOUCHSCREEN, display, {50, 50});
++    editor->consumeMotionUp();
++
++    // No follow-up from WindowManager. Both the deadline and the already
++    // focused assistant case must leave the keyboard usable.
++    std::this_thread::sleep_for(120ms);
++    mDispatcher->beginAssistantImeGuard(gui::Uid{101});
++    ASSERT_EQ(InputEventInjectionResult::SUCCEEDED,
++              injectMotionDown(*mDispatcher, AINPUT_SOURCE_TOUCHSCREEN, display, {50, 150}));
++    keyboard->consumeMotionDown();
++    injectMotionUp(*mDispatcher, AINPUT_SOURCE_TOUCHSCREEN, display, {50, 150});
++    keyboard->consumeMotionUp();
+ }
+
+ TEST_F(InputDispatcherTest, OnWindowInfosChanged_RemoveAllWindowsOnDisplay) {
+--- a/services/inputflinger/tests/FakeInputDispatcherPolicy.h
++++ b/services/inputflinger/tests/FakeInputDispatcherPolicy.h
+@@ -247,7 +247,7 @@
+     void notifySwitch(nsecs_t when, uint32_t switchValues, uint32_t switchMask,
+                       uint32_t policyFlags) override;
+     void pokeUserActivity(nsecs_t eventTime, int32_t eventType,
+-                          ui::LogicalDisplayId displayId) override;
++                          ui::LogicalDisplayId displayId, int32_t keyCode) override;
+     bool isStaleEvent(nsecs_t currentTime, nsecs_t eventTime) override;
+     void onPointerDownOutsideFocus(const sp<IBinder>& newToken) override;
+     void setPointerCapture(const PointerCaptureRequest& request) override;
+--- a/services/inputflinger/tests/FakeInputDispatcherPolicy.cpp
++++ b/services/inputflinger/tests/FakeInputDispatcherPolicy.cpp
+@@ -577,7 +577,8 @@
+ }
+
+ void FakeInputDispatcherPolicy::pokeUserActivity(nsecs_t eventTime, int32_t eventType,
+-                                                 ui::LogicalDisplayId displayId) {
++                                                 ui::LogicalDisplayId displayId,
++                                                 int32_t /*keyCode*/) {
+     std::scoped_lock lock(mLock);
+     mNotifyUserActivity.notify_all();
+     mUserActivityPokeEvents.push({eventTime, eventType, displayId});

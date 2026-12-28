@@ -3,9 +3,18 @@
 set -euo pipefail
 umask 077
 case ${JESUSOS_ARCH:-x86_64} in
-    x86_64) abi=x86_64; target=x86_64-linux-android34 ;;
-    arm64) abi=arm64-v8a; target=aarch64-linux-android34 ;;
-    *) echo 'Expected JESUSOS_ARCH x86_64 or arm64' >&2; exit 2 ;;
+    x86_64)
+        abi=x86_64
+        target=x86_64-linux-android34
+        ;;
+    arm64)
+        abi=arm64-v8a
+        target=aarch64-linux-android34
+        ;;
+    *)
+        echo 'Expected JESUSOS_ARCH x86_64 or arm64' >&2
+        exit 2
+        ;;
 esac
 out=$(realpath -m "${1:?private APK directory required}")
 here=$(cd "$(dirname "$0")" && pwd -P)

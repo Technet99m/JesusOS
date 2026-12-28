@@ -41,6 +41,14 @@ public final class ComposeActivity extends Activity {
                                 : recipient == Recipient.MAYA_REED ? R.string.reed : R.string.pike);
         message = findViewById(R.id.message);
         String fixture = getIntent().getStringExtra("fixture");
+        if ("switch".equals(fixture) || "controls".equals(fixture)) {
+            // A tappable profile title can change while a date separator stays the same.
+            findViewById(R.id.to).setClickable(true);
+            TextView date = new TextView(this);
+            date.setAccessibilityHeading(true);
+            date.setText("Today");
+            ((ViewGroup) message.getParent()).addView(date, 1);
+        }
         if ("accessory".equals(fixture) || "controls".equals(fixture)) {
             Button accessory = new Button(this);
             accessory.setEnabled(false);

@@ -29,6 +29,8 @@ final class JesusVoiceSession extends VoiceInteractionSession {
     private static final long TIMEOUT_MS = 3_000;
     // The prompt must not feel slow. Without an answer by then, it can't offer to add a draft.
     private static final long FIELD_MS = 1_500;
+    // How long an earlier card takes to disappear. It would hide the field from Phone Use.
+    private static final long ASIDE_MS = 300;
     private static final int CONTEXT = SHOW_WITH_ASSIST | SHOW_WITH_SCREENSHOT;
     // KEY_FOREGROUND_ACTIVITIES, which SDK 35 doesn't have.
     private static final String FOREGROUND = "android.service.voice.FOREGROUND_ACTIVITIES";
@@ -203,7 +205,9 @@ final class JesusVoiceSession extends VoiceInteractionSession {
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
             return;
         }
-        Bitmap taken = ScreenCapture.take();
+        LiveReply reply = LiveReply.get(getContext());
+        boolean covered = reply.onScreen();
+        Bitmap taken = reply.stepAside(ScreenCapture.take());
         String label = ScreenCapture.source().replace(" (" + name + ")", "");
         String[] field = new String[1];
         Runnable show =
@@ -211,20 +215,34 @@ final class JesusVoiceSession extends VoiceInteractionSession {
                     asking = null;
                     picture = null;
                     hide();
-                    LiveReply.get(getContext()).compose(taken, label, name, field[0], false);
+                    reply.compose(taken, label, name, field[0], false);
                 };
         asking = show;
         picture = taken;
         handler.postDelayed(show, FIELD_MS);
         // Phone Use looks for an empty text field now, before the prompt takes the focus from it.
+        handler.postDelayed(
+                () -> {
+                    if (asking == show) find(show, name, field);
+                },
+                covered ? ASIDE_MS : 0);
+    }
+
+    private void find(Runnable show, String name, String[] field) {
+        LiveReply reply = LiveReply.get(getContext());
+        String previous = reply.field(name);
         DraftPermit.remember(
                 getContext(),
                 name,
+                previous,
                 found -> {
                     // Another gesture, the lock screen or the timeout came first.
                     if (asking != show) return;
                     handler.removeCallbacks(show);
-                    field[0] = found;
+                    // A delayed confirmation belongs only to the conversation that asked.
+                    if (previous == null
+                            || !previous.equals(found)
+                            || previous.equals(reply.field(name))) field[0] = found;
                     show.run();
                 });
     }

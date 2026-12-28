@@ -12,13 +12,14 @@ case ${1-} in
 card) tests=(TestCardRealServer) limit=140 slow=0 ;;
 peer) tests=(TestPeerCardRealServer) limit=140 slow=0 ;;
 all) tests=(TestCardRealServer TestPeerCardRealServer) limit=280 slow=0 ;;
+draft) tests=(TestPeerCardRealServer) limit=260 slow=0 ;;
 slow-peer) tests=(TestPeerCardRealServer) limit=440 slow=0 ;;
 slow) tests=(TestCardRealServer) limit=440 slow=1 ;; # One reply takes over 5 minutes.
-*) die "usage: run.sh card|peer|all|slow|slow-peer" ;;
+*) die "usage: run.sh card|peer|all|slow|slow-peer|draft" ;;
 esac
 
 if [[ ${2-} != --inside ]]; then
-  [[ $# == 1 ]] || die "usage: run.sh card|peer|all|slow|slow-peer"
+  [[ $# == 1 ]] || die "usage: run.sh card|peer|all|slow|slow-peer|draft"
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
   # Messages name the variable, never its value.
   for name in JESUSD_T3 BUN GO; do
@@ -49,7 +50,7 @@ if [[ ${2-} != --inside ]]; then
     PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 HOME="$run" TMPDIR="$run" \
     GOCACHE="$root/cache" GOPATH="$run/gopath" GOENV=off GOPROXY=off GOTOOLCHAIN=local \
     GOTELEMETRY=off GOFLAGS=-buildvcs=false CGO_ENABLED=0 \
-    JESUSD_T3="$JESUSD_T3" BUN="$BUN" GO="$GO" FIXTURE_DIR="$here" \
+    JESUSD_T3="$JESUSD_T3" JESUSD_PEER_GUARD="${JESUSD_PEER_GUARD:-}" BUN="$BUN" GO="$GO" FIXTURE_DIR="$here" \
     unshare "${spaces[@]}" "$BASH" "$here/run.sh" "$1" --inside
   exit
 fi
@@ -66,7 +67,12 @@ fi
   ip link set lo up
 } 2>/dev/null || die "cannot set up the sandbox"
 
-printf '#!/bin/bash\nexec %q --no-install %q "$@"\n' "$BUN" "$FIXTURE_DIR/provider.ts" >"$TMPDIR/provider"
+mode=()
+if [[ $1 == draft ]]; then
+  export JESUSD_DRAFT_PEER=1
+  mode=(--draft)
+fi
+printf '#!/bin/bash\nexec %q --no-install %q %s "$@"\n' "$BUN" "$FIXTURE_DIR/provider.ts" "${mode[*]}" >"$TMPDIR/provider"
 chmod 700 "$TMPDIR/provider"
 if [[ $1 == slow-peer ]]; then export JESUSD_SLOW_PEER=1; fi
 export JESUSD_BRIDGE=$TMPDIR/t3bridge JESUSD_REPLY_FIXTURE=$TMPDIR/provider JESUSD_SLOW=$slow

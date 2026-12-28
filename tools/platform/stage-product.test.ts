@@ -291,9 +291,170 @@ test("ARM64 requires an explicit matching OnePlus manifest and only selects its 
   );
   expect(stage("arm").exitCode).not.toBe(0);
   expect(stage("x86_64").exitCode).not.toBe(0);
-  expect(stage("arm64").exitCode).toBe(0);
+  const empty = stage("arm64");
+  expect(empty.exitCode).not.toBe(0);
+  expect(empty.stderr.toString()).toContain("requires JESUSOS_LOCAL");
+  expect(existsSync(staged)).toBe(false);
+});
+
+test("handset apps and SELinux use a dedicated signer and reject public keys", () => {
+  const manifest = join(root, "manifest");
+  const keys = join(cwd, "vendor/lineage-priv/keys/jesusos");
+  const security = join(cwd, "build/make/target/product/security");
+  const name = "jesusos_client";
+  const pub = join(keys, name + ".x509.pem");
+  const priv = join(keys, name + ".pk8");
+  const template = "handset-certificate.bp.example";
+  const tools = join(manifest, "tools");
+  const copy = (source: string) => {
+    const destination = join(manifest, source);
+    mkdirSync(dirname(destination), { recursive: true });
+    copyFileSync(join(import.meta.dir, "../..", source), destination);
+  };
+  for (const path of [
+    "tools/platform/handset.py",
+    "tools/platform/" + template,
+    "tools/platform/jesusd.rc",
+    "tools/platform/runtime-policy/keys.conf",
+    "tools/platform/runtime-policy/seapp_contexts",
+    "tools/platform/runtime-policy/mac_permissions.xml",
+    "tools/platform/runtime-policy/jesus_runtime.te",
+    "tools/phone-agent/jesus_phone.te",
+    "tools/phone-agent/stage.sh",
+    "tools/phone-agent/build-mcp.sh",
+    "apps/PhoneAgent/Android.bp",
+    "apps/PhoneAgent/AndroidManifest.xml",
+    "apps/PhoneAgent/native/peer.c",
+    "apps/PhoneAgent/src/org/jesusos/phoneagent/AgentService.java",
+  ])
+    copy(path);
+  file(join(manifest, "apps/PhoneAgent/res/values/test.xml"), "<resources/>");
+  for (const grid of ["4x5", "5x5"]) {
+    file(
+      join(
+        manifest,
+        "ui/home/overlay/packages/apps/Launcher3/res/xml/default_workspace_" +
+          grid +
+          ".xml",
+      ),
+    );
+  }
+  file(join(cwd, "device/oneplus/instantnoodlep/lineage_instantnoodlep.mk"));
+  file(
+    join(cwd, ".repo/manifest.xml"),
+    '<manifest><include name="instantnoodlep.xml"/></manifest>',
+  );
+  // Isolate product selection from the separate full runtime inventory check.
+  for (const helper of ["jesusd", "t3bridge"])
+    mkdirSync(join(tools, "local-agent", helper), { recursive: true });
+  file(
+    join(tools, "local-agent/product.py"),
+    "import pathlib, sys\npathlib.Path(sys.argv[2]).mkdir()\n",
+  );
+  file(join(root, "go"), '#!/bin/sh\ntest "$GOARCH" = arm64\n');
+  chmodSync(join(root, "go"), 0o700);
+  const arm = (action = "apply") =>
+    run(action, evidence, [
+      "env",
+      "PATH=" + root + ":/usr/bin:/bin",
+      "JESUSOS_ARCH=arm64",
+      "JESUSOS_LOCAL=" + join(root, "runtime"),
+    ]);
+  expect(arm().stderr.toString()).toContain(
+    "private handset signing directory",
+  );
+  mkdirSync(keys, { recursive: true, mode: 0o700 });
+  mkdirSync(security, { recursive: true });
+  copyFileSync(join(dirname(script), template), join(keys, "Android.bp"));
+  const disposable = () => {
+    const result = Bun.spawnSync([
+      "openssl",
+      "req",
+      "-x509",
+      "-newkey",
+      "ec",
+      "-pkeyopt",
+      "ec_paramgen_curve:prime256v1",
+      "-nodes",
+      "-subj",
+      "/CN=Fixture",
+      "-days",
+      "1",
+      "-keyout",
+      priv,
+      "-out",
+      pub,
+    ]);
+    expect(result.exitCode).toBe(0);
+    chmodSync(priv, 0o600);
+  };
+  disposable();
+  copyFileSync(pub, join(security, "testkey.x509.pem"));
+  expect(arm().stderr.toString()).toContain("Public Android signing keys");
+  const reissued = Bun.spawnSync([
+    "openssl",
+    "req",
+    "-new",
+    "-x509",
+    "-key",
+    priv,
+    "-subj",
+    "/CN=Reissued",
+    "-days",
+    "1",
+    "-out",
+    pub,
+  ]);
+  expect(reissued.exitCode).toBe(0);
+  expect(readFileSync(pub, "utf8")).not.toBe(
+    readFileSync(join(security, "testkey.x509.pem"), "utf8"),
+  );
+  expect(arm().stderr.toString()).toContain("Public Android signing keys");
+  file(pub, readFileSync(pub, "utf8").repeat(2));
+  expect(arm().stderr.toString()).toContain("one public X.509 certificate");
+  file(join(keys, "Android.bp"), "android_app_certificate {}");
+  expect(arm().stderr.toString()).toContain(
+    "unmodified handset certificate module",
+  );
+  copyFileSync(join(dirname(script), template), join(keys, "Android.bp"));
+  expect(existsSync(staged)).toBe(false);
+  disposable();
+  chmodSync(priv, 0o644);
+  expect(arm().stderr.toString()).toContain("owner-only");
+  chmodSync(priv, 0o600);
+  const result = arm();
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
   const mk = readFileSync(join(staged, "product.mk"), "utf8");
   expect(mk).toContain("ifeq ($(TARGET_PRODUCT),lineage_instantnoodlep)");
   expect(mk).toContain("ifeq ($(TARGET_BUILD_VARIANT),userdebug)");
   expect(mk).not.toContain("lineage_sdk_phone_x86_64");
+  expect(mk).toContain("lineage_instantnoodlep-userdebug");
+  expect(mk).toContain("PRODUCT_PACKAGES += JesusRuntime");
+  expect(mk).toContain("PRODUCT_PACKAGES += JesusPhoneAgent");
+  expect(mk).toContain(
+    "PRODUCT_PRIVATE_SEPOLICY_DIRS += vendor/extra/runtime-policy",
+  );
+  expect(existsSync(join(staged, "overlay-home/packages/apps/Aperture"))).toBe(
+    false,
+  );
+  for (const app of ["JesusAssistant", "JesusPhoneAgent"]) {
+    expect(readFileSync(join(staged, app, "Android.bp"), "utf8")).toContain(
+      'certificate: ":jesusos_client"',
+    );
+  }
+  const controller = readFileSync(
+    join(staged, "JesusPhoneAgent/Android.bp"),
+    "utf8",
+  ).split("cc_library_shared {")[0];
+  expect(controller).toContain('jni_libs: ["libjesus_phone_peer"]');
+  expect(controller).toContain("jni_uses_platform_apis: true");
+  expect(controller).toContain("use_embedded_native_libs: true");
+  const policy = readFileSync(join(staged, "runtime-policy/keys.conf"), "utf8");
+  expect(policy).toContain(
+    "USERDEBUG : vendor/lineage-priv/keys/jesusos/jesusos_client.x509.pem",
+  );
+  expect(policy).not.toContain("testkey");
+  expect(arm("verify").exitCode).toBe(0);
+  disposable();
+  expect(arm("verify").exitCode).not.toBe(0);
 });

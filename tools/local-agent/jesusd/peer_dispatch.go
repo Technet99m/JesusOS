@@ -13,6 +13,25 @@ func (t *replyTarget) authorized(thread string) bool {
 	return t.route != nil && t.route.lifetime.Err() == nil && h.route == t.route && h.state.ProjectID == t.project && h.state.EnvironmentID == t.env && h.state.thread(thread) != nil
 }
 
+// files returns the attachment client as it is now, or nil unless this target
+// is still the active selection and the client created the thread. The copy
+// has its own token, so a later pairing can't change a command in flight.
+func (t *replyTarget) files(thread string) *replyAPI {
+	h := &t.daemon.peers
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	s := h.state
+	if t.route == nil || h.route != t.route || t.route.lifetime.Err() != nil || s.Removing || s.EnvironmentID != t.env || s.ProjectID != t.project || s.FileToken == "" {
+		return nil
+	}
+	if known := s.thread(thread); known == nil || !known.Client {
+		return nil
+	}
+	api := *t.route.api
+	api.token = s.FileToken
+	return &api
+}
+
 func (s peerState) thread(id string) *peerThread {
 	for i := range s.Threads {
 		if s.Threads[i].ID == id {
@@ -28,10 +47,14 @@ func (s peerState) resolve(r *cardRequest) error {
 	}
 	for _, pair := range s.Prompts {
 		if pair.Thread == r.ThreadID && pair.Client == r.MessageID {
-			if r.TurnID != "" && pair.Run != r.TurnID {
-				return refused
+			// A queued prompt may already have moved. bindPrompt verifies
+			// the requested turn against the server's user message.
+			r.MessageID = pair.Prompt
+			if r.TurnID == "" {
+				r.TurnID = pair.Run
+			} else if r.TurnID != pair.Run {
+				r.originalTurn = pair.Run
 			}
-			r.MessageID, r.TurnID = pair.Prompt, pair.Run
 			return nil
 		}
 	}
@@ -76,14 +99,10 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 	fresh := r.ThreadID == ""
 	file := r.Context != nil && (len(r.Context.Picture) > 0 || r.Context.File != nil)
 	client := fresh && file || thread != nil && thread.Client
-	if client {
-		if s.FileToken == "" {
-			return refused
-		}
-		copy := *route.api
-		copy.token = s.FileToken
-		t.client = &copy
-	}
+	// Read through the link even when file access has expired. A missing
+	// session must never change the authority used for Stop or a follow-up.
+	// Stop looks up the current session itself, as this stream can outlive it.
+	t.fileThread = client
 	if r.Attach {
 		if r.MessageID == "" && r.TurnID == "" {
 			return refused
@@ -107,19 +126,8 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 		direct := *route.api
 		direct.token = s.FileToken
 		if err := t.dispatchFiles(ctx, r, &direct); err != nil {
-			// An authenticated shell read happens before the dispatch. Only
-			// a confirmed 401 should force the user to enter a new code.
 			if err == unauthorized {
-				h.mu.Lock()
-				defer h.mu.Unlock()
-				current := h.state
-				if h.route == route && current.FileToken == s.FileToken && !current.Removing {
-					current.FileToken = ""
-					if t.daemon.savePeer(current) != nil {
-						return disconnected
-					}
-				}
-				return refused
+				return t.expireFiles(direct.token)
 			}
 			return err
 		}
@@ -148,6 +156,22 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 		r.ThreadID, r.TurnID, r.MessageID = run.ThreadID, run.RunID, run.MessageID
 	}
 	return t.remember(r, original, s.RouteID, fresh, client)
+}
+
+// Only a definitive 401 invalidates the attachment session. An old stream
+// cannot discard credentials paired while its Stop was in flight.
+func (t *replyTarget) expireFiles(token string) error {
+	h := &t.daemon.peers
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	current := h.state
+	if h.route == t.route && current.FileToken == token && !current.Removing {
+		current.FileToken = ""
+		if t.daemon.savePeer(current) != nil {
+			return disconnected
+		}
+	}
+	return refused
 }
 
 func (t *replyTarget) remember(r *cardRequest, original, selection string, fresh, client bool) error {
@@ -237,6 +261,9 @@ func (t *replyTarget) dispatchFiles(ctx context.Context, r *cardRequest, direct 
 			model = json.RawMessage(`{"instanceId":"codex","model":"gpt-6.3-astra"}`)
 		}
 		if err := direct.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "remote-create"), "threadId": r.ThreadID, "projectId": t.project, "title": "From phone", "modelSelection": model, "runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"}); err != nil {
+			// The deterministic ID is still available to a replay, but a
+			// lost acknowledgement is not proof that the thread exists.
+			r.ThreadID = ""
 			return err
 		}
 	} else if !allowed() {

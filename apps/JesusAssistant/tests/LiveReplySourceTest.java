@@ -1,0 +1,129 @@
+package org.jesusos.assistant;
+
+public final class LiveReplySourceTest {
+    private static final String APP = "org.example.chat";
+
+    private static void check(boolean passed) {
+        if (!passed) throw new AssertionError();
+    }
+
+    private static LiveReplySource chat(String field) {
+        return new LiveReplySource(APP, "Chat", field);
+    }
+
+    private static LiveReplyState reply(String phase, String text, boolean cut) {
+        LiveReplyState state = new LiveReplyState("studio", "thread");
+        state.sent(new LiveReplyState.Command("c", "m", "Make it shorter"));
+        check(state.apply(1, "studio", "thread", "turn", phase, text, cut, "", "", false));
+        return state;
+    }
+
+    private static void copyAfterRestart() {
+        LiveReplySource occupied = chat(null).next(null);
+        LiveReplySource editable = chat("field");
+        String shortText = "Thanks, Maya! Thursday works.";
+        LiveReplyState done =
+                reply("complete", "Here you go\n```text\n" + shortText + "\n```", false);
+        check(shortText.equals(occupied.copyText(done, false)));
+        check(occupied.field == null && done.turns.size() == 1);
+        check(editable.copyText(done, false) == null);
+        check(shortText.equals(editable.insertText(done)));
+        check(occupied.insertText(done) == null);
+        check(editable.insertText(reply("complete", shortText, true)) == null);
+        done.reconnect();
+        check(editable.insertText(done) == null);
+        done.reconnecting = false;
+        check(shortText.equals(editable.copyText(done, true)));
+        check(LiveReplySource.NONE.copyText(done, false) == null);
+
+        for (String phase :
+                new String[] {"queued", "working", "waiting", "failed", "interrupted"}) {
+            LiveReplyState partial = reply(phase, shortText, false);
+            check(occupied.copyText(partial, false) == null);
+            check(editable.insertText(partial) == null);
+            check(editable.copyText(partial, true) == null);
+        }
+        check(occupied.copyText(reply("complete", shortText, true), false) == null);
+        LiveReplyState preview = reply("working", "Preview", false);
+        check(preview.apply(2, "studio", "thread", "turn", "complete", "", false, "", "", false));
+        check(occupied.copyText(preview, false) == null);
+        check(editable.insertText(preview) == null);
+        LiveReplyState stopped = reply("working", "Preview", false);
+        stopped.stop();
+        check(
+                stopped.apply(
+                        2,
+                        "studio",
+                        "thread",
+                        "turn",
+                        "complete",
+                        shortText,
+                        false,
+                        "",
+                        "",
+                        false));
+        check(occupied.copyText(stopped, false) == null);
+        check(editable.insertText(stopped) == null);
+
+        for (String text :
+                new String[] {
+                    "",
+                    "  ",
+                    "\u00a0\u200d",
+                    "a\u202eb",
+                    "a\u0000b",
+                    "a\ud800",
+                    "a\ue000",
+                    "a\u2028b",
+                    "x".repeat(2001)
+                }) {
+            check(occupied.copyText(reply("complete", text, false), false) == null);
+            check(editable.insertText(reply("complete", text, false)) == null);
+        }
+        for (String text : new String[] {"x".repeat(2000), "Yes\nThursday", "👩‍💻"}) {
+            check(text.equals(occupied.copyText(reply("complete", text, false), false)));
+        }
+    }
+
+    public static void main(String[] args) {
+        copyAfterRestart();
+        check(!LiveReplySource.sameDisclosure(true, false, true));
+        check(!LiveReplySource.sameDisclosure(true, true, false));
+        check(LiveReplySource.sameDisclosure(true, false, false));
+        check(LiveReplySource.sameDisclosure(true, true, true));
+        check(LiveReplySource.sameDisclosure(false, false, true));
+        LiveReplySource a = LiveReplySource.NONE.next(chat("field-a"));
+        check("field-a".equals(a.field));
+        // A gesture over the same draft may cross an expiry, unlink or New chat.
+        LiveReplySource expired = a.withoutReplacement("field-a");
+        check(expired.field == null && APP.equals(expired.name) && "Chat".equals(expired.label));
+        check(a.withoutReplacement("another-field") == a);
+        check(a.withoutReplacement(null) == a);
+        check(expired.withoutReplacement("field-a") == expired);
+
+        // "Make it shorter", typed in the card, still belongs to the first chat.
+        check(a.next(null) == a);
+        check(a.next(null).next(null) == a);
+
+        // Another chat in the same app, whose field is in use or can't be read.
+        LiveReplySource b = a.next(chat(null));
+        check(b.field == null && APP.equals(b.name));
+        // Nor does the first field come back with a reply typed in the card after that.
+        check(b.next(null).field == null);
+
+        // Another chat in the same app with an empty field.
+        check("field-b".equals(a.next(chat("field-b")).field));
+        check("field-b".equals(b.next(chat("field-b")).field));
+
+        // An unknown app, and the camera, which has no app at all.
+        check(a.next(new LiveReplySource("", "", null)).field == null);
+        check(a.next(new LiveReplySource("org.example.mail", "Mail", null)).field == null);
+
+        // A refused question goes back into the prompt with its own place, and is sent again.
+        LiveReplySource refused = chat("field-b");
+        check("field-b".equals(a.next(refused).next(refused).field));
+
+        check(LiveReplySource.NONE.next(null).field == null);
+        System.out.println("Live reply source checks passed");
+    }
+}

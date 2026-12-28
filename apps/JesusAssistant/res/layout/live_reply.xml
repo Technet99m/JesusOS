@@ -59,7 +59,9 @@
         android:layout_height="wrap_content"
         android:layout_weight="0"
         android:defaultFocusHighlightEnabled="false"
-        android:fadeScrollbars="true">
+        android:fadeScrollbars="true"
+        android:fadingEdgeLength="28dp"
+        android:requiresFadingEdge="vertical">
 
         <LinearLayout
             android:id="@+id/live_body"
@@ -121,6 +123,7 @@
             android:id="@+id/live_offer"
             style="@style/JosButton.Primary"
             android:layout_marginHorizontal="@dimen/jos_space_1"
+            android:layout_marginTop="@dimen/jos_space_1"
             android:filterTouchesWhenObscured="true"
             android:maxLines="1"
             android:paddingHorizontal="@dimen/jos_space_3"
@@ -168,20 +171,21 @@
             android:padding="1dp"
             android:scaleType="centerCrop" />
 
-        <TextView
-            android:id="@+id/live_picture_note"
-            style="@style/JosText.Label"
-            android:layout_width="0dp"
-            android:layout_marginStart="@dimen/jos_space_3"
-            android:layout_weight="1"
-            android:fontFamily="sans-serif" />
-
+        <!-- Keep removal next to the preview, clear of the floating accessibility shortcut. -->
         <ImageButton
             android:id="@+id/live_picture_remove"
             style="@style/JosIconButton"
             android:contentDescription="@string/live_picture_remove"
             android:src="@drawable/jos_ic_close"
             android:tint="@color/jos_text_muted" />
+
+        <TextView
+            android:id="@+id/live_picture_note"
+            style="@style/JosText.Label"
+            android:layout_width="0dp"
+            android:layout_marginEnd="@dimen/jos_space_3"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif" />
     </LinearLayout>
 
     <TextView
@@ -226,6 +230,7 @@
             android:minHeight="52dp"
             android:paddingHorizontal="@dimen/jos_space_3"
             android:paddingVertical="@dimen/jos_space_3"
+            android:privateImeOptions="com.android.inputmethod.latin.noMicrophoneKey"
             android:textColor="@color/jos_text"
             android:textColorHint="@color/jos_text_muted"
             android:textSize="16sp" />
