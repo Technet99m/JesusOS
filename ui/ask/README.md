@@ -111,7 +111,8 @@ window belongs to the system Settings app and checks this marker on every
 read. The [supported pages](../../apps/PhoneAgent/src/org/jesusos/phoneagent/SettingsScope.java)
 include Display, Sound, Battery and Date & time. Unrecognized screens,
 permission management and Settings dialogs require a manual handoff. The
-separate [theme patch](../patches/packages_apps_Settings.patch) changes only resources.
+separate [Settings patch](../patches/packages_apps_Settings.patch) updates theme
+resources and adds WireGuard controls to the VPN screen.
 
 ## Contacts
 

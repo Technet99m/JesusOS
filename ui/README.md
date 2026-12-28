@@ -37,7 +37,7 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
 - **Home layout:** an overlay with the summary widget and Agents on the first screen.
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
   [home](home/README.md).
-- **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours.
+- **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md).
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
 
 ## Upgrading a phone that is already set up
