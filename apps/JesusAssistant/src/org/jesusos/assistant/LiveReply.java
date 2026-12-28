@@ -267,11 +267,11 @@ final class LiveReply
         if (state != null
                 && draft == null
                 && state.settled()
-                && SystemClock.elapsedRealtime() - endedAt > KEEP_MS) forget();
+                && SystemClock.elapsedRealtime() - endedAt > KEEP_MS) forget(false);
         remote = false;
         peer = PeerSettings.selected(app);
         if (unasked()) startOver();
-        else if (unlinked()) forget();
+        else if (unlinked()) forget(false);
         steps.ask();
         opening = true;
         closing = false;
@@ -295,7 +295,8 @@ final class LiveReply
     /** The user can then choose the machine again. */
     private void startOver() {
         remote = !state.local && peer != null;
-        forget();
+        // A refused question is still the user's editable prompt.
+        forget(true);
     }
 
     /** Whether the question goes to a linked machine. */
@@ -382,14 +383,15 @@ final class LiveReply
     /** {@code message} names the run if T3 hasn't given it a turn yet. */
     void follow(String environment, String thread, String turn, String message, boolean local) {
         if (environment.isEmpty() || thread.isEmpty()) return;
-        if (state != null && live() && thread.equals(state.threadId)) return;
+        boolean same = state != null && state.sameConversation(environment, thread, local);
+        if (same && live()) return;
         if (draft != null) draft.cancel();
         draft = null;
         listen(false);
         closeStream();
         dropPicture();
         subject = null;
-        forget();
+        forget(same);
         state = new LiveReplyState(environment, thread);
         state.local = local;
         state.attached(turn);
@@ -824,6 +826,7 @@ final class LiveReply
 
     void show() {
         if (state == null) return;
+        closing = false;
         locked = locked();
         steps.restore();
         changed();
@@ -894,16 +897,21 @@ final class LiveReply
         if (host != null) LiveReplyShield.cover(host, was);
     }
 
-    void dismiss() {
+    /** The notification has no discard prompt. Leave unsent text available on the card. */
+    void dismissFromNotification() {
+        if (written.trim().isEmpty()) dismiss();
+        else if (state != null) minimize();
+    }
+
+    private void dismiss() {
         listen(false);
         if (draft != null) draft.cancel();
         draft = null;
         closeStream();
         main.removeCallbacks(unconfirmed);
-        forget();
+        forget(false);
         dropPicture();
         subject = null;
-        written = "";
         steps.fold();
         changed();
     }
@@ -924,6 +932,7 @@ final class LiveReply
     @Override
     public void onDragUp() {
         if (!steps.up(hasText())) return;
+        closing = false;
         // Reading needs the room. A tap on the field brings the keyboard back.
         opening = false;
         if (typing && panel != null)
@@ -933,6 +942,7 @@ final class LiveReply
 
     @Override
     public void onDragDown() {
+        closing = false;
         if (steps.full()) {
             steps.down(state != null);
             render();
@@ -943,6 +953,7 @@ final class LiveReply
     public boolean onBack() {
         boolean writing = steps.writing();
         if (!steps.back(state != null)) return false;
+        closing = false;
         if (writing) {
             listen(false);
             leavePrompt();
@@ -1166,7 +1177,8 @@ final class LiveReply
         return app.getSharedPreferences("live", Context.MODE_PRIVATE);
     }
 
-    private void forget() {
+    private void forget(boolean keepPrompt) {
+        if (!keepPrompt) written = spokenAfter = "";
         // A prompt already on screen can outlive its conversation.
         if (subject != null && inserted != null) {
             subject =
@@ -1232,8 +1244,12 @@ final class LiveReply
             if (activity instanceof CameraAskActivity) return;
             if (open) screens.add(activity);
             else screens.remove(activity);
-            if (open && activity instanceof T3Activity) steps.fold();
-            render();
+            if (open
+                    && activity instanceof T3Activity
+                    && steps.place() != LiveReplySteps.Place.CHIP) {
+                steps.fold();
+                changed();
+            } else render();
         }
 
         @Override
@@ -1420,6 +1436,8 @@ final class LiveReply
     }
 
     private void remove() {
+        // A discard confirmation belongs only to the visible card that asked for it.
+        closing = false;
         if (panel == null) return;
         LiveReplyPanel old = panel;
         View host = (View) old.getParent();
@@ -1488,6 +1506,7 @@ final class LiveReply
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             if (event.getActionMasked() == MotionEvent.ACTION_OUTSIDE) {
+                closing = false;
                 steps.leave();
                 if (panel != null) LiveReply.this.draw();
                 return true;
