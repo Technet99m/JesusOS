@@ -33,7 +33,10 @@ final class QuickHistory extends BaseAdapter {
             Consumer<QuickChat> promote) {
         Dialog dialog = new Dialog(activity, R.style.JosTheme);
         dialog.setTitle(R.string.quick_chats);
-        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        // The disposable phone is viewed through a mirrored display.
+        if (!ProviderLoginSession.testEmulator()) {
+            dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
         dialog.getWindow().setDecorFitsSystemWindows(false);
         dialog.setContentView(R.layout.quick_history);
         dialog.findViewById(R.id.quick_root)

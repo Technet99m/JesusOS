@@ -240,9 +240,7 @@ final class ProviderLoginSession {
 
     /** Whether this is the disposable test emulator, never a phone or a release build. */
     static boolean testEmulator() {
-        return "lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
-                && "ranchu".equals(Build.HARDWARE)
-                && "userdebug".equals(Build.TYPE);
+        return HandsetProduct.testEmulator(Build.PRODUCT, Build.HARDWARE, Build.TYPE);
     }
 
     /** The same limits as T3Runtime, and the phone must not be locked. */
