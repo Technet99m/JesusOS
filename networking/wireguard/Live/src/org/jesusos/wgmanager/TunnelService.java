@@ -257,7 +257,7 @@ public final class TunnelService extends VpnService implements TunnelBackend {
                             Os.write(inputs[0].fd, buffer, 0, n);
                         }
                     } catch (IOException | ErrnoException dropped) {
-                        // Nonblocking datagram I/O. Never retry through another device.
+                        // Nonblocking packet I/O. Never retry through another device.
                     }
                 }
             }

@@ -52,9 +52,10 @@ final class NativeDevice {
         FileDescriptor other = new FileDescriptor();
         boolean ready = false;
         try {
+            // Preserve packet boundaries and signal POLLHUP on native close, even when idle.
             Os.socketpair(
                     OsConstants.AF_UNIX,
-                    OsConstants.SOCK_DGRAM | OsConstants.SOCK_NONBLOCK,
+                    OsConstants.SOCK_SEQPACKET | OsConstants.SOCK_NONBLOCK,
                     0,
                     channel,
                     other);
