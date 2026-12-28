@@ -2,7 +2,7 @@ package android.view.accessibility;
 
 /** Host fixture with no text, actions or Android runtime. */
 public final class AccessibilityNodeInfo {
-    public String owner = "org.jesusos.mobile";
+    public CharSequence owner = "org.jesusos.mobile";
     public boolean visible = true;
     public int window = 42;
     public AccessibilityNodeInfo[] children;

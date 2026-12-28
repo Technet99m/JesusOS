@@ -348,18 +348,14 @@ diff --git a/apps/mobile/src/native/jesusPhone.ts b/apps/mobile/src/native/jesus
 new file mode 100644
 --- /dev/null
 +++ b/apps/mobile/src/native/jesusPhone.ts
-@@ -0,0 +1,82 @@
-+import type { EnvironmentId } from "@t3tools/contracts";
+@@ -0,0 +1,86 @@
++import { mSource, msg } from "gt-react-native";
 +import { Alert, AppState, DeviceEventEmitter, NativeModules } from "react-native";
 +
 +import { environmentCatalog } from "../connection/catalog";
 +import { whenRootNavigationReady } from "../lib/rootNavigation";
 +import { appAtomRegistry } from "../state/atom-registry";
-+
-+interface PhoneRoute {
-+  readonly environmentId: string;
-+  readonly threadId: string;
-+}
++import { pendingPhoneRoute, type PhoneRoute } from "./pendingPhoneRoute";
 +
 +interface PhoneBridge {
 +  takeRoute(): Promise<PhoneRoute | null>;
@@ -376,29 +372,33 @@ new file mode 100644
 +  if (!phone) return () => {};
 +
 +  let disposed = false;
-+  let pending: PhoneRoute | null = null;
-+
-+  // Wait for the saved catalog before deciding whether the target needs pairing.
-+  const openPending = () => {
-+    if (!pending || disposed) return;
-+    const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
-+    if (!catalog.isReady) return;
-+    const { environmentId, threadId } = pending;
-+    pending = null;
-+    if (!catalog.entries.get(environmentId as EnvironmentId)?.enabled) {
++  const pending = pendingPhoneRoute(
++    () => appAtomRegistry.get(environmentCatalog.catalogValueAtom),
++    ({ environmentId, threadId }, result) => {
++      if (result === "open") {
++        // Like a T3 notification, open the existing thread directly. Tag filters apply to lists.
++        navigate(`/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`);
++        return;
++      }
 +      Alert.alert(
-+        "Environment unavailable",
-+        "Enable this environment or pair it again in Settings → Environments to open this chat.",
++        mSource(msg("Environment unavailable")),
++        result === "timeout"
++          ? mSource(msg("This chat is still unavailable. Try again or open it in the web app."))
++          : mSource(
++              msg(
++                "Enable this environment or pair it again in Settings → Environments to open this chat.",
++              ),
++            ),
 +        [
-+          { text: "Cancel", style: "cancel" },
-+          { text: "Open in web app", onPress: () => phone.webThread(environmentId, threadId) },
++          { text: mSource(msg("Cancel")), style: "cancel" },
++          {
++            text: mSource(msg("Open in web app")),
++            onPress: () => phone.webThread(environmentId, threadId),
++          },
 +        ],
 +      );
-+      return;
-+    }
-+    // Like a T3 notification, open the existing thread directly. Tag filters apply to lists.
-+    navigate(`/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`);
-+  };
++    },
++  );
 +
 +  // The native mailbox is one-shot. Serialize activity and event reads to preserve tap order.
 +  let reads = Promise.resolve();
@@ -408,16 +408,19 @@ new file mode 100644
 +        if (disposed) return;
 +        const route = await phone.takeRoute();
 +        if (!route?.environmentId || !route.threadId || disposed) return;
-+        pending = route;
-+        openPending();
++        pending.accept(route);
 +      })
 +      .catch(() => {
-+        if (!disposed) Alert.alert("Couldn’t open chat", "Try opening the chat again.");
++        if (!disposed)
++          Alert.alert(
++            mSource(msg("Couldn’t open chat")),
++            mSource(msg("Try opening the chat again.")),
++          );
 +      });
 +  };
 +  const unsubscribeCatalog = appAtomRegistry.subscribe(
 +    environmentCatalog.catalogValueAtom,
-+    openPending,
++    pending.onCatalog,
 +  );
 +  const events = DeviceEventEmitter.addListener("jesusRoute", takeRoute);
 +  const appState = AppState.addEventListener("change", (state) => {
@@ -426,9 +429,168 @@ new file mode 100644
 +  whenRootNavigationReady(takeRoute);
 +  return () => {
 +    disposed = true;
++    pending.clear();
 +    unsubscribeCatalog();
 +    events.remove();
 +    appState.remove();
++  };
++}
+diff --git a/apps/mobile/src/native/pendingPhoneRoute.test.ts b/apps/mobile/src/native/pendingPhoneRoute.test.ts
+new file mode 100644
+--- /dev/null
++++ b/apps/mobile/src/native/pendingPhoneRoute.test.ts
+@@ -0,0 +1,98 @@
++import {
++  BearerConnectionTarget,
++  PrimaryConnectionTarget,
++} from "@t3tools/client-runtime/connection";
++import { EnvironmentId } from "@t3tools/contracts";
++import * as Option from "effect/Option";
++import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
++
++import { pendingPhoneRoute } from "./pendingPhoneRoute";
++
++const local = { environmentId: EnvironmentId.make("local"), threadId: "chat" };
++const saved = { environmentId: EnvironmentId.make("saved"), threadId: "next" };
++const machine = new BearerConnectionTarget({
++  environmentId: saved.environmentId,
++  label: "Saved",
++  connectionId: "saved",
++});
++const phone = new PrimaryConnectionTarget({
++  environmentId: local.environmentId,
++  label: "This phone",
++  httpBaseUrl: "https://127.1.2.3:12345",
++  wsBaseUrl: "wss://127.1.2.3:12345",
++});
++
++function setup() {
++  const results: string[] = [];
++  const targets: (typeof machine | typeof phone)[] = [machine];
++  const pending = pendingPhoneRoute(
++    () => ({
++      isReady: true,
++      entries: new Map(
++        targets.map((target) => [
++          target.environmentId,
++          { target, enabled: true, profile: Option.none() },
++        ]),
++      ),
++    }),
++    (route, result) => results.push(result + "/" + route.threadId),
++  );
++  pending.accept(local);
++  return {
++    pending,
++    results,
++    register() {
++      targets.push(phone);
++      pending.onCatalog();
++    },
++  };
++}
++
++beforeEach(() => {
++  vi.useFakeTimers();
++});
++afterEach(() => {
++  vi.useRealTimers();
++});
++
++it("opens a cold card once when phone registration follows the ready saved catalog", () => {
++  const { pending, results, register } = setup();
++  vi.advanceTimersByTime(32_000);
++  pending.onCatalog();
++  expect(results).toEqual([]);
++  register();
++  pending.onCatalog();
++  expect(vi.getTimerCount()).toBe(0);
++  expect(results).toEqual(["open/chat"]);
++});
++
++it("times out without a pairing diagnosis or a late open", () => {
++  const { results, register } = setup();
++  vi.advanceTimersByTime(90_000);
++  register();
++  expect(results).toEqual(["timeout/chat"]);
++});
++
++it("lets a newer saved route replace a pending card without a stale timeout", () => {
++  const { pending, results, register } = setup();
++  pending.accept(saved);
++  expect(results).toEqual(["open/next"]);
++  register();
++  vi.runAllTimers();
++  expect(results).toEqual(["open/next"]);
++});
++
++it("keeps the pairing fallback for a missing linked machine after registration", () => {
++  const { pending, results, register } = setup();
++  register();
++  pending.accept({ environmentId: "missing", threadId: "other" });
++  expect(results).toEqual(["open/chat", "unavailable/other"]);
++});
++
++it("drops the pending route and its deadline on disposal", () => {
++  const { pending, results, register } = setup();
++  pending.clear();
++  expect(vi.getTimerCount()).toBe(0);
++  register();
++  expect(results).toEqual([]);
++});
+diff --git a/apps/mobile/src/native/pendingPhoneRoute.ts b/apps/mobile/src/native/pendingPhoneRoute.ts
+new file mode 100644
+--- /dev/null
++++ b/apps/mobile/src/native/pendingPhoneRoute.ts
+@@ -0,0 +1,50 @@
++import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
++import type { EnvironmentId } from "@t3tools/contracts";
++
++export interface PhoneRoute {
++  readonly environmentId: string;
++  readonly threadId: string;
++}
++
++export function pendingPhoneRoute(
++  readCatalog: () => EnvironmentCatalogState,
++  finish: (route: PhoneRoute, result: "open" | "unavailable" | "timeout") => void,
++) {
++  let pending: PhoneRoute | undefined;
++  let deadline: ReturnType<typeof setTimeout> | undefined;
++  function clear() {
++    clearTimeout(deadline);
++    deadline = undefined;
++    pending = undefined;
++  }
++
++  // Saved machines can be ready before the platform fiber installs This phone.
++  // Wait for the actual catalog entry, not just the native session promise.
++  function resolve(expired: boolean) {
++    if (!pending) return;
++    const catalog = readCatalog();
++    const entry = catalog.entries.get(pending.environmentId as EnvironmentId);
++    const waiting =
++      !catalog.isReady ||
++      (!entry &&
++        !Array.from(catalog.entries.values()).some(
++          ({ target }) => target._tag === "PrimaryConnectionTarget",
++        ));
++    if (waiting && !expired) return;
++    const route = pending;
++    clear();
++    finish(route, waiting ? "timeout" : entry?.enabled ? "open" : "unavailable");
++  }
++
++  return {
++    accept(route: PhoneRoute) {
++      clear();
++      pending = route;
++      // Allow a minute-long cold start and a bridge retry, even without catalog updates.
++      deadline = setTimeout(() => resolve(true), 75_000);
++      resolve(false);
++    },
++    onCatalog: () => resolve(false),
++    clear,
 +  };
 +}
 diff --git a/packages/client-runtime/src/connection/supervisor.ts b/packages/client-runtime/src/connection/supervisor.ts
