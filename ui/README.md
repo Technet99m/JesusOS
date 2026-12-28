@@ -42,7 +42,7 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
 
 ## Home screen widgets
 
-Touch and hold the home screen → **Widgets** → **JesusOS**. All three belong to `vendor/fetch` and use the colours of the current palette. They can be resized and show fewer rows or shorter texts when there is less room.
+Touch and hold the home screen → **Widgets** and search for **System info** or **System monitor**. In the list they are under **JesusOS**, or still under the old name **System summary** on a phone upgraded from an earlier build, because the launcher keeps the name it cached. All three belong to `vendor/fetch` and use the colours of the current palette. They can be resized and show fewer rows or shorter texts when there is less room.
 
 | Widget            | Shows                                                                                                 | Tap opens                                                    |
 | ----------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -69,7 +69,7 @@ Nothing is reset. What changes depends on what the user chose before:
 | Home screen icons and widgets                                         | Kept. The new layout is only used on first boot                                             |
 
 To opt in to the rest: **Wallpaper & style** → the Rosé Pine preset for colours, and touch and hold
-the home screen → **Widgets** → **JesusOS**. The previous T3 shortcut opens Agents. Long-press it for Settings.
+the home screen → **Widgets** → **System summary** or **JesusOS**. The previous T3 shortcut opens Agents. Long-press it for Settings.
 
 ## Verification
 
