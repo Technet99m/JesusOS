@@ -128,6 +128,15 @@ final class LiveReplyState {
         phase = Phase.WORKING;
     }
 
+    /** A text-only fallback can still observe this turn, but cannot restore or replay its input. */
+    void discardRequest() {
+        command = null;
+    }
+
+    boolean hasRequest() {
+        return command != null;
+    }
+
     /** The same command goes out once more, so the question isn't listed twice. */
     Command retry() {
         if (offer() != Offer.SEND_AGAIN) return null;

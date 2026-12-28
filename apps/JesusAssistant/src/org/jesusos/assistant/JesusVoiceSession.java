@@ -19,10 +19,9 @@ import java.util.List;
 
 /**
  * Receives the one screenshot Android takes for an assistant gesture, before any assistant window
- * is on screen. It opens {@link AskActivity} if one eligible app activity was visible. Otherwise it
- * drops the screenshot and opens the conversation in {@link T3Activity}. Only the app's identity,
- * capture time, displays and secure markers are read from the assist data, never its text. All
- * callbacks arrive on the main thread.
+ * is on screen. It offers a screenshot only for one eligible activity. Otherwise it opens the
+ * prompt without one. Only the app's identity, capture time, displays and secure markers are read
+ * from the assist data, never its text. All callbacks arrive on the main thread.
  */
 final class JesusVoiceSession extends VoiceInteractionSession {
     // Android gives up on an app's assist data after two seconds.
@@ -248,7 +247,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
                 });
     }
 
-    /** The gesture asked about a screen that could not be read. Says so, then opens the chat. */
+    /** The gesture asked about a screen that could not be read. Opens a text prompt. */
     private void openWithoutScreen() {
         if (ScreenCapture.unlocked(getContext()))
             Toast.makeText(getContext(), R.string.agent_capture_unavailable, Toast.LENGTH_SHORT)
@@ -258,19 +257,10 @@ final class JesusVoiceSession extends VoiceInteractionSession {
 
     /** The prompt without a picture, over the current app. */
     private void ask() {
-        if (!LiveReply.available(getContext()) || !ScreenCapture.unlocked(getContext())) {
-            openChat();
-            return;
-        }
         drop();
+        if (ScreenCapture.unlocked(getContext()))
+            LiveReply.get(getContext()).compose(null, LiveReplySource.NONE, false);
         hide();
-        LiveReply.get(getContext()).compose(null, "", "", null, false);
-    }
-
-    private void openChat() {
-        drop();
-        if (ScreenCapture.unlocked(getContext())) open(new Intent(getContext(), T3Activity.class));
-        else hide();
     }
 
     private void open(Intent intent) {

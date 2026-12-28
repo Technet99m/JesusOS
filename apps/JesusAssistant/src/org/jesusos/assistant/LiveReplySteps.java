@@ -15,6 +15,24 @@ final class LiveReplySteps {
 
     private Place place = Place.CHIP;
     private boolean writing, full, held;
+    private boolean pendingSheet;
+
+    /** Only the current, still-unfocused prompt may transfer to a dialog, once. */
+    boolean requestSheet(boolean focused) {
+        if (!writing() || focused || pendingSheet) return false;
+        pendingSheet = true;
+        return true;
+    }
+
+    boolean pendingSheet() {
+        return pendingSheet;
+    }
+
+    boolean takeSheet() {
+        boolean ready = pendingSheet && writing();
+        pendingSheet = false;
+        return ready;
+    }
 
     Place place() {
         return place;
@@ -49,6 +67,7 @@ final class LiveReplySteps {
 
     /** A new prompt over an app. */
     void ask() {
+        pendingSheet = false;
         place = Place.CARD;
         writing = true;
         full = false;
@@ -61,12 +80,14 @@ final class LiveReplySteps {
     }
 
     void sent() {
+        pendingSheet = false;
         writing = false;
         held = false;
     }
 
     /** Brings the card back the way it was left. The message field opens with a tap. */
     void restore() {
+        pendingSheet = false;
         place = Place.CARD;
         writing = false;
         held = true;
@@ -81,6 +102,7 @@ final class LiveReplySteps {
 
     /** Out of the way for another screen, or after the conversation was closed. */
     void fold() {
+        pendingSheet = false;
         held = false;
         place = Place.CHIP;
         writing = false;
