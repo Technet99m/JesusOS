@@ -95,14 +95,15 @@ public final class LiveReplySourceTest {
             check(undo.canUndo(target, "one"));
             check(!undo.canUndo(other, "one") && !undo.canUndo(chat("one"), "one"));
             check(!Edit.INSERT.canUndo(target, "one")); // A new reply in the same editor.
-            for (String refusal : new String[] {"stopped", "busy", "unavailable"}) {
+            for (String refusal : new String[] {"stopped", "busy", "unavailable", "protected"}) {
                 undo = undo.prepared(refusal);
                 check(undo == Edit.UNDO && undo.canUndo(target, "one"));
             }
-            for (String reason :
-                    new String[] {"stale", "protected", "invalid", "disabled", "duplicate", ""}) {
+            for (String reason : new String[] {"stale", "invalid", "disabled", "duplicate", ""}) {
                 check(undo.prepared(reason) == Edit.CLOSED);
             }
+            check(Edit.INSERT.prepared("protected") == Edit.INSERT);
+            check(Edit.CLOSED.prepared("protected") == Edit.CLOSED);
             Edit dispatched = undo.prepared("ready");
             check(dispatched == Edit.CLOSED && dispatched.prepared("stopped") == Edit.CLOSED);
             for (String result : new String[] {"stale", "unverified", "stopped", "unavailable"}) {

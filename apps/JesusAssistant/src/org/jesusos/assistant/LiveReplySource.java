@@ -20,6 +20,7 @@ final class LiveReplySource {
         Edit prepared(String result) {
             switch (result) {
                 case "busy":
+                case "protected": // An overlay can temporarily prevent inspection.
                 case "unavailable":
                     return this;
                 case "stopped":
