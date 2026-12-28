@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Phone Use</string>
+    <string name="description">Open supported apps, read the screen, enter text and make changes without asking again. Manage app access in Agents. The model receives app controls and may receive window images. On this development phone agents can switch apps, edit data, download files and change ordinary settings. Touch the screen or press Stop to take over.</string>
+    <string name="back_to_chat">Back to chat</string>
+    <string name="apps_title">App access</string>
+    <string name="apps_done">Done</string>
+    <string name="apps_note">Phone Use can open these apps when enabled. Turn off any app you want to exclude. New supported apps are allowed by default. Screen access is separate.</string>
+    <string name="apps_loading">Loading apps…</string>
+    <string name="apps_empty">No supported apps found.</string>
+    <string name="apps_save_failed">This change may be lost after a restart. Try again.</string>
+</resources>

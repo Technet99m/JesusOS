@@ -1,0 +1,40 @@
+# On-phone runtime: /product/bin/jos/jesusd and its children, UID 5901.
+# Started by init for the unlocked owner. No capabilities, binder services,
+# app data or shared storage.
+# mlstrustedsubject: the client keeps its per-app and per-user MLS categories,
+# so the kernel compares s0 with them on connectto. Type rules still apply.
+type jesus_runtime, domain, coredomain, mlstrustedsubject;
+type jesus_runtime_exec, system_file_type, exec_type, file_type;
+type jesus_runtime_file, system_file_type, file_type;
+type jesus_runtime_data_file, file_type, data_file_type, core_data_file_type;
+type jesus_runtime_tmpfs, file_type;
+
+init_daemon_domain(jesus_runtime)
+tmpfs_domain(jesus_runtime)
+net_domain(jesus_runtime)
+
+# init only searches /product directories of its known types.
+allow init jesus_runtime_file:dir search;
+
+# Bundled read-only programs, glibc and node modules.
+r_dir_file(jesus_runtime, jesus_runtime_file)
+allow jesus_runtime jesus_runtime_file:file rx_file_perms;
+
+# Bun's JIT uses anonymous executable memory. Private data is never executable.
+allow jesus_runtime self:process execmem;
+
+# Credential-encrypted state, workspaces and Unix sockets under them.
+allow jesus_runtime jesus_runtime_data_file:dir create_dir_perms;
+allow jesus_runtime jesus_runtime_data_file:{ file lnk_file sock_file } create_file_perms;
+# T3 atomically publishes private state with link(2) inside this one data type.
+allow jesus_runtime jesus_runtime_data_file:file link;
+
+allow jesus_runtime proc_meminfo:file r_file_perms;
+
+# Only the signed assistant package may reach the runtime's Unix sockets.
+# su is the userdebug root shell, which the platform already allows.
+neverallow { domain -jesus_runtime -jesus_client userdebug_or_eng(`-su') } jesus_runtime:unix_stream_socket connectto;
+neverallow { domain -init } jesus_runtime:process { transition dyntransition };
+neverallow jesus_runtime data_file_type:file { execute execute_no_trans };
+neverallow jesus_runtime self:global_capability_class_set *;
+neverallow { appdomain userdebug_or_eng(`-su') } jesus_runtime_data_file:dir_file_class_set *;

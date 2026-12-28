@@ -1,0 +1,7 @@
+# Only the preinstalled controller signed with the assistant's emulator key.
+type jesus_phone, domain, coredomain;
+app_domain(jesus_phone)
+untrusted_app_domain(jesus_phone)
+
+# Abstract local socket. Both endpoints check kernel peer credentials.
+allow jesus_runtime jesus_phone:unix_stream_socket connectto;

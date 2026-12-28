@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="diagnostic_preview" type="id" />
+    <item name="diagnostic_notice" type="id" />
+    <item name="diagnostic_build" type="id" />
+    <item name="diagnostic_approve" type="id" />
+    <item name="diagnostic_retry" type="id" />
+    <item name="diagnostic_cancel" type="id" />
+</resources>

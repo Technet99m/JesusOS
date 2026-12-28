@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Themes -->
+    <style name="JosTheme" parent="JosBase">
+        <item name="android:windowBackground">@color/jos_surface</item>
+        <item name="android:colorAccent">@color/jos_accent</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <!-- For the panel that floats above another app -->
+    <style name="JosTheme.Overlay" parent="JosDialogBase">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimAmount">0.4</item>
+        <item name="android:colorAccent">@color/jos_accent</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+
+    <!-- Type. The system names resolve to JetBrains Mono on JesusOS and to the default font
+         elsewhere. Anything a person or model wrote uses JosText.Prose, which stays sans. -->
+    <style name="JosText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">variable-body-medium</item>
+        <item name="android:textColor">@color/jos_text</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+    <style name="JosText.Title">
+        <item name="android:fontFamily">variable-title-large-emphasized</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+    <style name="JosText.Label">
+        <item name="android:fontFamily">variable-label-medium-emphasized</item>
+        <item name="android:textColor">@color/jos_text_muted</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="JosText.Note">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/jos_text_muted</item>
+    </style>
+    <style name="JosText.Prose">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineSpacingExtra">4dp</item>
+    </style>
+
+    <!-- Containers -->
+    <style name="JosOverlay">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/jos_overlay</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">@dimen/jos_space_4</item>
+    </style>
+    <style name="JosCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/jos_card</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">@dimen/jos_space_3</item>
+    </style>
+    <!-- Failure text. Say what happened, whether anything was sent, and what to do next. -->
+    <style name="JosCard.Error">
+        <item name="android:background">@drawable/jos_card_error</item>
+    </style>
+    <!-- Screenshot or photo. The border keeps its edges visible on any background. -->
+    <style name="JosPreview">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:adjustViewBounds">true</item>
+        <item name="android:background">@drawable/jos_card</item>
+        <item name="android:maxHeight">480dp</item>
+        <item name="android:padding">@dimen/jos_space_1</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+    <style name="JosField">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/jos_field</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:gravity">top|start</item>
+        <item name="android:minHeight">@dimen/jos_touch</item>
+        <item name="android:padding">@dimen/jos_space_3</item>
+        <item name="android:textColor">@color/jos_text</item>
+        <item name="android:textColorHint">@color/jos_text_muted</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="JosCheck">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:buttonTint">@color/jos_check_tint</item>
+        <item name="android:fontFamily">variable-body-medium</item>
+        <item name="android:minHeight">@dimen/jos_touch</item>
+        <item name="android:paddingStart">@dimen/jos_space_2</item>
+        <item name="android:textColor">@color/jos_text</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- State chips. The icon shape and the words carry the state, colour only repeats it. -->
+    <style name="JosChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/jos_chip</item>
+        <item name="android:drawablePadding">6dp</item>
+        <item name="android:fontFamily">variable-label-medium-emphasized</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">28dp</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:paddingVertical">4dp</item>
+        <item name="android:textColor">@color/jos_text</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="JosChip.Source">
+        <item name="android:drawableStart">@drawable/jos_ic_app</item>
+        <item name="android:drawableTint">@color/jos_text_muted</item>
+    </style>
+    <style name="JosChip.Pending">
+        <item name="android:drawableStart">@drawable/jos_ic_pending</item>
+        <item name="android:drawableTint">@color/jos_info</item>
+    </style>
+    <style name="JosChip.Done">
+        <item name="android:drawableStart">@drawable/jos_ic_done</item>
+        <item name="android:drawableTint">@color/jos_accent</item>
+    </style>
+    <style name="JosChip.Error">
+        <item name="android:drawableStart">@drawable/jos_ic_error</item>
+        <item name="android:drawableTint">@color/jos_error</item>
+    </style>
+
+    <!-- Agent testing mode is on. Stays visible and always sits next to a Stop button. -->
+    <style name="JosChip.Active">
+        <item name="android:background">@null</item>
+        <item name="android:drawableStart">@drawable/jos_ic_active</item>
+        <item name="android:drawableTint">@color/jos_error</item>
+    </style>
+    <style name="JosActiveBar">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/jos_active_bar</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <!-- Buttons. One Primary per screen. -->
+    <style name="JosButton" parent="@android:style/Widget.Material.Button.Borderless">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/jos_button_text</item>
+        <item name="android:fontFamily">variable-label-large-emphasized</item>
+        <item name="android:minWidth">@dimen/jos_touch</item>
+        <item name="android:minHeight">@dimen/jos_touch</item>
+        <item name="android:paddingHorizontal">@dimen/jos_space_3</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/jos_button_text_color</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="JosButton.Primary">
+        <item name="android:background">@drawable/jos_button_primary</item>
+        <item name="android:paddingHorizontal">20dp</item>
+        <item name="android:textColor">@color/jos_button_primary_text</item>
+    </style>
+    <style name="JosButton.Secondary">
+        <item name="android:background">@drawable/jos_button_secondary</item>
+        <item name="android:paddingHorizontal">@dimen/jos_space_4</item>
+    </style>
+    <style name="JosButton.Danger">
+        <item name="android:textColor">@color/jos_error</item>
+    </style>
+    <style name="JosIconButton">
+        <item name="android:layout_width">@dimen/jos_touch</item>
+        <item name="android:layout_height">@dimen/jos_touch</item>
+        <item name="android:background">@drawable/jos_button_text</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:tint">@color/jos_text</item>
+    </style>
+</resources>

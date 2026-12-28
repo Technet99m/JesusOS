@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="agents_icon_base">#191724</color>
+    <string name="agents_title">Agents</string>
+    <string name="agents_summary">Account, phone access, connection</string>
+    <string name="agents_back">Back</string>
+
+    <string name="agents_account">Account</string>
+    <string name="agents_signed_in">Signed in</string>
+    <string name="agents_signed_out">Signed out</string>
+    <string name="agents_waiting">Waiting for you</string>
+    <string name="agents_manage">Manage</string>
+
+    <string name="agents_access_note">Lets agents see and use this phone when you ask for something on it</string>
+    <string name="agents_on">On</string>
+    <string name="agents_off">Off</string>
+    <string name="agents_unfinished">Finish setup</string>
+    <string name="agents_unsupported">Not available</string>
+
+    <string name="agents_service">Connection</string>
+    <string name="agents_checking">Checking</string>
+    <string name="agents_running">Running</string>
+    <string name="agents_no_answer">No answer</string>
+    <string name="agents_check_hint">Tap to test</string>
+    <string name="agents_check_running">Testing…</string>
+    <string name="agents_check_passed">Everything answered</string>
+    <string name="agents_check_failed">The test didn’t finish. Tap to try again.</string>
+    <string name="agents_check_silent">No answer from: %1$s. Check the network, then tap to try again.</string>
+    <string name="agents_check_runtime">this phone’s service</string>
+    <string name="agents_check_auth">sign-in server</string>
+    <string name="agents_check_model">model server</string>
+
+    <string name="agents_advanced">Advanced</string>
+    <string name="agents_web">Web client</string>
+    <string name="agents_web_note">Open the built-in web version of Agents</string>
+    <string name="agents_drafts">Saved drafts</string>
+    <string name="agents_drafts_note">Text you shared or wrote offline</string>
+    <string name="agents_machines">Linked machines</string>
+    <string name="agents_machines_note">Add a T3 environment with its HTTPS address and pairing code, or manage connections</string>
+    <string name="agents_lan_off">Local network access is off. To reach nearby machines, allow it in App info.</string>
+    <string name="share_chat">Use in T3 chat</string>
+    <string name="quote_hint">Open a chat and tap its message box</string>
+    <string name="quote_insert">Insert quote</string>
+    <string name="quote_added">Quote added. Check the destination and message before sending.</string>
+    <string name="quote_retry">Open the message box in a conversation first.</string>
+</resources>

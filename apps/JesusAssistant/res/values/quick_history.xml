@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_chats">Quick Chats</string>
+    <string name="quick_history">History</string>
+    <string name="quick_search">Search Quick Chats</string>
+    <string name="quick_hide_finished">Hide finished chats after 30 days</string>
+    <string name="quick_hidden">Search or turn off the filter to see older chats.</string>
+    <string name="quick_empty">No Quick Chats yet.</string>
+    <string name="quick_no_matches">No matching Quick Chats.</string>
+    <string name="quick_untitled">Untitled chat</string>
+    <string name="quick_details">%1$s · %2$s</string>
+    <string name="quick_promote">Promote to thread</string>
+    <string name="quick_loading">Working…</string>
+    <string name="quick_failed">Couldn’t update Quick Chats. Reopen History to check.</string>
+    <string name="quick_promoted">Promoted to a thread in the same project.</string>
+</resources>

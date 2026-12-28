@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Rosé Pine. The seed selects the full scheme in SystemUI's NamedPalette. -->
+    <string-array name="theming_defaults">
+        <item>*|TONAL_SPOT|#C4A7E7</item>
+    </string-array>
+    <!-- Dark until the user changes it -->
+    <integer name="config_defaultNightMode">2</integer>
+    <!-- Room for bordered status bar modules -->
+    <dimen name="status_bar_height_default">32dp</dimen>
+    <dimen name="status_bar_height_portrait">32dp</dimen>
+    <!-- Corners -->
+    <dimen name="config_dialogCornerRadius">14dp</dimen>
+    <dimen name="config_bottomDialogCornerRadius">14dp</dimen>
+    <dimen name="config_buttonCornerRadius">10dp</dimen>
+    <dimen name="config_progressBarCornerRadius">2dp</dimen>
+    <string name="config_icon_mask" translatable="false">"M50,0L88,0 C94.4,0 100,5.4 100 12 L100,88 C100,94.6 94.6 100 88 100 L12,100 C5.4,100 0,94.6 0,88 L0 12 C0 5.4 5.4 0 12 0 L50,0 Z"</string>
+</resources>

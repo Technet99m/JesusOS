@@ -1,0 +1,68 @@
+--- a/services/core/java/com/android/server/input/InputManagerService.java
++++ b/services/core/java/com/android/server/input/InputManagerService.java
+@@ -1002,6 +1002,11 @@
+         }
+     }
+
++    /** Protect the keyboard while the asynchronous window transaction takes effect. */
++    public void beginAssistantImeGuard(int assistantUid) {
++        mNative.beginAssistantImeGuard(assistantUid);
++    }
++
+     /**
+      * Set the state of the touch mode.
+      *
+--- a/services/core/java/com/android/server/input/NativeInputManagerService.java
++++ b/services/core/java/com/android/server/input/NativeInputManagerService.java
+@@ -77,6 +77,8 @@
+
+     void setInputFilterEnabled(boolean enable);
+
++    void beginAssistantImeGuard(int assistantUid);
++
+     /**
+      * Set the touch mode state for the display passed as argument.
+      *
+@@ -436,6 +438,9 @@
+         public native void setInputFilterEnabled(boolean enable);
+
+         @Override
++        public native void beginAssistantImeGuard(int assistantUid);
++
++        @Override
+         public native boolean setInTouchMode(boolean inTouchMode, int pid, int uid,
+                 boolean hasPermission, int displayId);
+
+--- a/services/core/jni/com_android_server_input_InputManagerService.cpp
++++ b/services/core/jni/com_android_server_input_InputManagerService.cpp
+@@ -2722,6 +2722,12 @@
+                                                                  ui::LogicalDisplayId{displayId});
+ }
+
++static void nativeBeginAssistantImeGuard(JNIEnv* env, jobject nativeImplObj, jint uid) {
++    NativeInputManager* im = getNativeInputManager(env, nativeImplObj);
++    im->getInputManager()->getDispatcher().beginAssistantImeGuard(
++            gui::Uid{static_cast<uid_t>(uid)});
++}
++
+ static void nativeSetMaximumObscuringOpacityForTouch(JNIEnv* env, jobject nativeImplObj,
+                                                      jfloat opacity) {
+     NativeInputManager* im = getNativeInputManager(env, nativeImplObj);
+@@ -3700,6 +3706,7 @@
+         {"pilferPointers", "(Landroid/os/IBinder;)V", (void*)nativePilferPointers},
+         {"setInputFilterEnabled", "(Z)V", (void*)nativeSetInputFilterEnabled},
+         {"setInTouchMode", "(ZIIZI)Z", (void*)nativeSetInTouchMode},
++        {"beginAssistantImeGuard", "(I)V", (void*)nativeBeginAssistantImeGuard},
+         {"setMaximumObscuringOpacityForTouch", "(F)V",
+          (void*)nativeSetMaximumObscuringOpacityForTouch},
+         {"injectInputEvent", "(Landroid/view/InputEvent;ZIIII)I", (void*)nativeInjectInputEvent},
+--- a/services/core/java/com/android/server/wm/WindowManagerService.java
++++ b/services/core/java/com/android/server/wm/WindowManagerService.java
+@@ -8632,6 +8632,7 @@
+
+         @Override
+         public void beginAssistantImeGuard(int assistantUid) {
++            mInputManager.beginAssistantImeGuard(assistantUid);
+             // Callers include the input dispatcher's thread, which must not wait for our lock.
+             final long now = SystemClock.uptimeMillis();
+             mH.postAtFrontOfQueue(() -> {

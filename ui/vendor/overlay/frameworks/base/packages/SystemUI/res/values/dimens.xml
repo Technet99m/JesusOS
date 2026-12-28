@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Status bar modules -->
+    <dimen name="status_bar_icon_container_height">22sp</dimen>
+    <dimen name="status_bar_clock_size">13sp</dimen>
+    <dimen name="status_bar_padding_start">8dp</dimen>
+    <dimen name="status_bar_padding_end">8dp</dimen>
+    <dimen name="status_bar_icons_padding_start">8dp</dimen>
+    <dimen name="status_bar_icons_padding_end">8dp</dimen>
+    <!-- Quick Settings -->
+    <dimen name="common_tile_default_active_icon_corner_radius">8dp</dimen>
+    <dimen name="common_tile_default_active_tile_corner_radius">12dp</dimen>
+    <dimen name="common_tile_default_inactive_icon_corner_radius">8dp</dimen>
+    <dimen name="common_tile_default_inactive_tile_corner_radius">12dp</dimen>
+    <dimen name="focus_ring_wide_corner_radius">14dp</dimen>
+    <dimen name="overlay_shade_panel_shape_radius">16dp</dimen>
+    <dimen name="qs_corner_radius">14dp</dimen>
+    <!-- Notifications and panels -->
+    <dimen name="notification_corner_radius">12dp</dimen>
+    <dimen name="notification_corner_radius_small">3dp</dimen>
+    <dimen name="notification_scrim_corner_radius">16dp</dimen>
+    <dimen name="notification_2025_smart_reply_button_corner_radius">10dp</dimen>
+    <dimen name="animated_action_button_corner_radius">10dp</dimen>
+    <dimen name="volume_dialog_background_corner_radius">16dp</dimen>
+    <dimen name="volume_dialog_floating_slider_background_corner_radius">14dp</dimen>
+    <dimen name="volume_dialog_horizontal_background_corner_radius">16dp</dimen>
+    <dimen name="volume_dialog_ringer_selected_button_background_radius">10dp</dimen>
+    <dimen name="volume_dialog_slider_corner_radius">10dp</dimen>
+    <dimen name="bottom_sheet_corner_radius">16dp</dimen>
+    <dimen name="global_actions_corner_radius">14dp</dimen>
+    <dimen name="overlay_button_corner_radius">10dp</dimen>
+    <dimen name="overlay_action_container_corner_radius">12dp</dimen>
+    <dimen name="ongoing_appops_chip_bg_corner_radius">8dp</dimen>
+    <dimen name="biometric_prompt_content_corner_radius">14dp</dimen>
+</resources>

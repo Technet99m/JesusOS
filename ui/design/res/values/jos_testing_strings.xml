@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Agent testing mode. Keep what is shared, where it goes and how to stop in every version. -->
+<resources>
+    <string name="jos_testing_title">Agent testing mode</string>
+    <string name="jos_testing_lead">This is a test phone. If you turn this on, assume the agent can access anything on it at any time.</string>
+    <string name="jos_testing_access_label">What it can access</string>
+    <string name="jos_testing_access">Your screen, apps and their data. It won’t ask each time.</string>
+    <string name="jos_testing_sent_label">Where it goes</string>
+    <string name="jos_testing_sent">Screen and app data may be sent to the connected host and the AI model provider. They may keep it, and you can’t delete it from this phone.</string>
+    <string name="jos_testing_data_label">Use test data only</string>
+    <string name="jos_testing_data">Don’t sign in to personal accounts or open private messages, photos or payment apps.</string>
+    <string name="jos_testing_stop_hint">An “Agent access on” label stays visible while this is on. Tap Stop next to it at any time.</string>
+    <string name="jos_testing_enable">Enable</string>
+    <string name="jos_testing_off">Keep off</string>
+    <string name="jos_testing_active">Agent access on</string>
+    <string name="jos_testing_stop">Stop</string>
+    <string name="jos_testing_stop_description">Stop agent access</string>
+    <string name="jos_testing_stopped">Agent access is off. Data already sent may still be kept by the host and the model provider.</string>
+</resources>

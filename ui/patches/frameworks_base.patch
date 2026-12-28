@@ -1,0 +1,822 @@
+diff --git a/packages/SystemUI/res/drawable/notification_material_bg.xml b/packages/SystemUI/res/drawable/notification_material_bg.xml
+index eb8d70c232672a03644cfc7bd7cd46cab6c2818e..e28d7cdb7978357951ce8ca47053aeacb82a9730 100644
+--- a/packages/SystemUI/res/drawable/notification_material_bg.xml
++++ b/packages/SystemUI/res/drawable/notification_material_bg.xml
+@@ -21,6 +21,8 @@
+     <item>
+         <shape>
+             <solid android:color="@color/materialColorSurfaceContainerHigh" />
++            <stroke android:width="@dimen/jesus_border_width"
++                android:color="@color/materialColorOutlineVariant" />
+         </shape>
+     </item>
+     <item>
+diff --git a/packages/SystemUI/res/drawable/status_bar_module.xml b/packages/SystemUI/res/drawable/status_bar_module.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..9d3f629e13c585675889c7a2362d4efe542fd803
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/status_bar_module.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="#1FFFFFFF" />
++    <stroke android:width="1dp" android:color="#33FFFFFF" />
++    <corners android:radius="@dimen/status_bar_module_radius" />
++</shape>
+diff --git a/packages/SystemUI/res/layout/status_bar.xml b/packages/SystemUI/res/layout/status_bar.xml
+index 799ac531193ca9aeb6c3fb5164b018c40e82ba2d..549a94d4c08b62f4015d42f85dd022c76af00c97 100644
+--- a/packages/SystemUI/res/layout/status_bar.xml
++++ b/packages/SystemUI/res/layout/status_bar.xml
+@@ -91,14 +91,15 @@
+ 
+                     <com.android.systemui.statusbar.policy.Clock
+                         android:id="@+id/clock"
++                        android:background="@drawable/status_bar_module"
+                         android:layout_width="wrap_content"
+                         android:layout_height="wrap_content"
+                         android:minHeight="@dimen/status_bar_icon_container_height"
+                         android:layout_gravity="center_vertical"
+                         android:textAppearance="@style/TextAppearance.StatusBar.Default"
+                         android:singleLine="true"
+-                        android:paddingStart="@dimen/status_bar_left_clock_starting_padding"
+-                        android:paddingEnd="@dimen/status_bar_left_clock_end_padding"
++                        android:paddingStart="@dimen/status_bar_module_padding"
++                        android:paddingEnd="@dimen/status_bar_module_padding"
+                         android:gravity="center_vertical|start"
+                     />
+ 
+diff --git a/packages/SystemUI/res/values/jesus_dimens.xml b/packages/SystemUI/res/values/jesus_dimens.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..4450a11c47f4a62475ab7c1634c15534e97fb540
+--- /dev/null
++++ b/packages/SystemUI/res/values/jesus_dimens.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Bordered modules behind the status bar clock and system icons -->
++    <dimen name="status_bar_module_radius">6dp</dimen>
++    <dimen name="status_bar_module_padding">8dp</dimen>
++    <!-- Hairline around tiles and notifications -->
++    <dimen name="jesus_border_width">1dp</dimen>
++</resources>
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
+index 2d6145d17d761cb163bc8ddf90ad6ab350da2a3e..abedd4732d0fa7171022f296fd3d0c42d3220d0b 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
+@@ -28,6 +28,7 @@ import androidx.compose.animation.animateColorAsState
+ import androidx.compose.animation.core.animateDpAsState
+ import androidx.compose.foundation.ExperimentalFoundationApi
+ import androidx.compose.foundation.background
++import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.combinedClickable
+ import androidx.compose.foundation.gestures.Orientation
+@@ -59,6 +60,7 @@ import androidx.compose.ui.graphics.Shape
+ import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.platform.LocalResources
++import androidx.compose.ui.res.dimensionResource
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.semantics.role
+@@ -369,6 +371,11 @@ private fun TileExpandable(
+         modifier =
+             modifier
+                 .clip(shape)
++                .border(
++                    dimensionResource(R.dimen.jesus_border_width),
++                    MaterialTheme.colorScheme.outlineVariant,
++                    shape,
++                )
+                 .motionTestValues { squishiness() exportAs TileMotionTestKeys.Squishness }
+                 .verticalSquish(squishiness),
+         useModifierBasedImplementation = true,
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarViewController.kt b/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarViewController.kt
+index 2d3f497b38d6c014b71089f3d17fd9fc6fc2fa3e..2c4b51931f57be0039eea86d3d922c3c2c20af5e 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarViewController.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarViewController.kt
+@@ -94,6 +94,14 @@ private constructor(
+     private lateinit var startSideContainer: View
+     private lateinit var endSideContainer: View
+ 
++    /** Keeps the module behind the system icons the same colour as the icons inside it. */
++    private val endSideModuleTinter =
++        DarkIconDispatcher.DarkReceiver { areas, _, tint ->
++            endSideContainer.background
++                ?.mutate()
++                ?.setTint(DarkIconDispatcher.getTint(areas, endSideContainer, tint))
++        }
++
+     private val shadeInvocationSplitRatio: Float =
+         resources.getFloat(R.dimen.config_invocationGestureSplitRatio)
+ 
+@@ -197,6 +205,8 @@ private constructor(
+         }
+ 
+         addCursorSupportToIconContainers()
++        endSideContainer.setBackgroundResource(R.drawable.status_bar_module)
++        darkIconDispatcher.addDarkReceiver(endSideModuleTinter)
+ 
+         if (!StatusBarEventForwardingModernization.isEnabled) {
+             mView.setLongPressGestureDetector(statusBarLongPressGestureDetector.get())
+@@ -258,6 +268,7 @@ private constructor(
+     @VisibleForTesting
+     public override fun onViewDetached() {
+         removeDarkReceivers()
++        darkIconDispatcher.removeDarkReceiver(endSideModuleTinter)
+         startSideContainer.setOnHoverListener(null)
+         endSideContainer.setOnHoverListener(null)
+         progressProvider?.setReadyToHandleTransition(false)
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/shared/ui/BatteryColors.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/shared/ui/BatteryColors.kt
+index a1675766ba04019028accb93ea517658f9759e30..0087a1363077cd9afd93f7c1f85ed8cbff44ae20 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/shared/ui/BatteryColors.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/shared/ui/BatteryColors.kt
+@@ -64,7 +64,9 @@ sealed interface BatteryColors {
+         }
+ 
+         data object Charging : LightTheme() {
+-            override val fill = Color(0xFF18CC47)
++            override val glyph = Color.White.copy(alpha = 0.9f)
++            override val fill = Color.Black
++            override val backgroundWithGlyph = highAlphaBg
+         }
+ 
+         data object Error : LightTheme() {
+@@ -100,7 +102,7 @@ sealed interface BatteryColors {
+         }
+ 
+         data object Charging : DarkTheme() {
+-            override val fill = Color(0xFF18CC47)
++            override val fill = Color.White
+         }
+ 
+         data object Error : DarkTheme() {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
+index 0922292e6fe5894946d4d08bfc1bf1cdf5777b9a..d67e954dc768fc8230857e5f416095e6ccce4d6d 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
+@@ -309,6 +309,9 @@ public class Clock extends TextView implements
+     public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
+         mNonAdaptedColor = DarkIconDispatcher.getTint(areas, this, tint);
+         setTextColor(mNonAdaptedColor);
++        if (getBackground() != null) {
++            getBackground().mutate().setTint(mNonAdaptedColor);
++        }
+     }
+ 
+     // Update text color based when shade scrim changes color.
+diff --git a/packages/SystemUI/src/com/android/systemui/theme/NamedPalette.java b/packages/SystemUI/src/com/android/systemui/theme/NamedPalette.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..2df3ad5a571779823ad0382e1bde6baf01718188
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/theme/NamedPalette.java
+@@ -0,0 +1,152 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.systemui.theme;
++
++import android.annotation.ColorInt;
++import android.annotation.Nullable;
++
++import com.android.internal.graphics.ColorUtils;
++
++import java.util.HashMap;
++import java.util.Map;
++
++/**
++ * Hand-picked colour schemes that replace the generated Material roles with published hex values.
++ *
++ * <p>A scheme is selected by its accent, the same seed colour the "Wallpaper &amp; style" presets
++ * store in {@code THEME_CUSTOMIZATION_OVERLAY_PACKAGES}. Any other seed keeps stock Material You.
++ * Roles that a scheme does not name (fixed colours, tonal ramps) stay generated from that seed.
++ */
++final class NamedPalette {
++    /** Contrast every text role must reach on the surfaces it is drawn on (WCAG AA). */
++    static final double TEXT_CONTRAST = 4.5;
++
++    // Order: lowest, base, low, container, high, highest, text, subtext, outline, border,
++    //        primary, secondary, tertiary, error.
++    static final Map<Integer, NamedPalette> BY_SEED = new HashMap<>();
++
++    static {
++        // Rosé Pine / Dawn
++        add(0xC4A7E7,
++                new int[] {0x14121F, 0x191724, 0x1D1B2A, 0x1F1D2E, 0x26233A, 0x312E49, 0xE0DEF4,
++                        0x908CAA, 0x6E6A86, 0x403D52, 0xC4A7E7, 0x9CCFD8, 0xEBBCBA, 0xEB6F92},
++                new int[] {0xFFFAF3, 0xFAF4ED, 0xF7F0E8, 0xF4EDE8, 0xF2E9E1, 0xE9DFD7, 0x575279,
++                        0x797593, 0x9893A5, 0xDFDAD9, 0x907AA9, 0x56949F, 0xD7827E, 0xB4637A});
++        // Catppuccin Mocha / Latte
++        add(0xCBA6F7,
++                new int[] {0x11111B, 0x1E1E2E, 0x232334, 0x282839, 0x313244, 0x45475A, 0xCDD6F4,
++                        0xA6ADC8, 0x7F849C, 0x45475A, 0xCBA6F7, 0x89B4FA, 0x94E2D5, 0xF38BA8},
++                new int[] {0xF7F9FB, 0xEFF1F5, 0xEAEDF2, 0xE6E9EF, 0xDCE0E8, 0xCCD0DA, 0x4C4F69,
++                        0x6C6F85, 0x8C8FA1, 0xBCC0CC, 0x8839EF, 0x1E66F5, 0x179299, 0xD20F39});
++        // Tokyo Night / Day
++        add(0x7AA2F7,
++                new int[] {0x16161E, 0x1A1B26, 0x1E1F2C, 0x222433, 0x292E42, 0x343A55, 0xC0CAF5,
++                        0xA9B1D6, 0x565F89, 0x3B4261, 0x7AA2F7, 0x7DCFFF, 0xBB9AF7, 0xF7768E},
++                new int[] {0xE9EAEE, 0xE1E2E7, 0xDBDDE4, 0xD5D9E4, 0xD0D5E3, 0xC4C8DA, 0x3760BF,
++                        0x6172B0, 0x848CB5, 0xA8AECB, 0x2E7DE9, 0x007197, 0x9854F1, 0xF52A65});
++        // Gruvbox
++        add(0xFABD2F,
++                new int[] {0x1D2021, 0x282828, 0x2D2C2B, 0x32302F, 0x3C3836, 0x504945, 0xEBDBB2,
++                        0xBDAE93, 0x928374, 0x504945, 0xFABD2F, 0x8EC07C, 0xFE8019, 0xFB4934},
++                new int[] {0xF9F5D7, 0xFBF1C7, 0xF7EBC2, 0xF2E5BC, 0xEBDBB2, 0xD5C4A1, 0x3C3836,
++                        0x665C54, 0x928374, 0xD5C4A1, 0xB57614, 0x427B58, 0xAF3A03, 0x9D0006});
++        // Nord
++        add(0x88C0D0,
++                new int[] {0x272C36, 0x2E3440, 0x333A47, 0x3B4252, 0x434C5E, 0x4C566A, 0xECEFF4,
++                        0xD8DEE9, 0x7B88A1, 0x4C566A, 0x88C0D0, 0x81A1C1, 0xA3BE8C, 0xBF616A},
++                new int[] {0xF7F9FB, 0xECEFF4, 0xE8ECF2, 0xE5E9F0, 0xDEE3EC, 0xD8DEE9, 0x2E3440,
++                        0x4C566A, 0x7B88A1, 0xC8D0DE, 0x5E81AC, 0x81A1C1, 0xA3BE8C, 0xBF616A});
++        // Everforest
++        add(0xA7C080,
++                new int[] {0x232A2E, 0x2D353B, 0x31393F, 0x343F44, 0x3D484D, 0x475258, 0xD3C6AA,
++                        0x9DA9A0, 0x859289, 0x4F585E, 0xA7C080, 0x7FBBB3, 0xDBBC7F, 0xE67E80},
++                new int[] {0xFFFBEF, 0xFDF6E3, 0xF9F3DE, 0xF4F0D9, 0xEFEBD4, 0xE6E2CC, 0x5C6A72,
++                        0x829181, 0x939F91, 0xE0DCC7, 0x8DA101, 0x3A94C5, 0xDFA000, 0xF85552});
++    }
++
++    private final Map<String, Integer> mDark;
++    private final Map<String, Integer> mLight;
++
++    private NamedPalette(int[] dark, int[] light) {
++        mDark = roles(dark);
++        mLight = roles(light);
++    }
++
++    private static void add(int seed, int[] dark, int[] light) {
++        BY_SEED.put(seed, new NamedPalette(dark, light));
++    }
++
++    /**
++     * Returns the scheme for a seed colour. A raised contrast setting wins over the exact hex
++     * values, so it returns null and leaves the accessible generated scheme in place.
++     */
++    @Nullable
++    static NamedPalette forSeed(@ColorInt int seed, double contrast) {
++        return contrast > 0 ? null : BY_SEED.get(seed & 0xFFFFFF);
++    }
++
++    /** Returns this scheme's value for a Material role, or the generated value if it has none. */
++    @ColorInt
++    int resolve(String role, boolean dark, @ColorInt int generated) {
++        return (dark ? mDark : mLight).getOrDefault(role, generated);
++    }
++
++    private static Map<String, Integer> roles(int[] c) {
++        final int[] p = new int[c.length];
++        for (int i = 0; i < c.length; i++) p[i] = 0xFF000000 | c[i];
++        final int lowest = p[0], base = p[1], high = p[4], highest = p[5], text = p[6];
++        final int outline = p[8], border = p[9];
++
++        final Map<String, Integer> r = new HashMap<>();
++        r.put("background", base);
++        r.put("surface", base);
++        r.put("surface_dim", lowest);
++        r.put("surface_bright", highest);
++        r.put("surface_container_lowest", lowest);
++        r.put("surface_container_low", p[2]);
++        r.put("surface_container", p[3]);
++        r.put("surface_container_high", high);
++        r.put("surface_container_highest", highest);
++        r.put("surface_variant", high);
++        r.put("on_background", legible(text, highest, text));
++        r.put("on_surface", legible(text, highest, text));
++        r.put("on_surface_variant", legible(p[7], high, text));
++        r.put("outline", outline);
++        r.put("outline_variant", border);
++        r.put("inverse_surface", text);
++        r.put("inverse_on_surface", base);
++        accent(r, "primary", p[10], base, high, text);
++        accent(r, "secondary", p[11], base, high, text);
++        accent(r, "tertiary", p[12], base, high, text);
++        accent(r, "error", p[13], base, high, text);
++        r.put("surface_tint", r.get("primary"));
++        return r;
++    }
++
++    private static void accent(Map<String, Integer> r, String name, int accent, int base, int high,
++            int text) {
++        // Accents double as text and icons. Shade the few that need it towards black or white,
++        // not towards the text colour, so they keep their hue.
++        final int color = legible(accent, high, accent);
++        final int container = ColorUtils.blendARGB(base, color, 0.24f);
++        r.put(name, color);
++        r.put("on_" + name, base);
++        r.put(name + "_container", container);
++        r.put("on_" + name + "_container", legible(color, container, color));
++    }
++
++    /** Moves {@code color} towards {@code via}, then black or white, until it is readable. */
++    private static int legible(int color, int on, int via) {
++        final int extreme = ColorUtils.calculateLuminance(on) < 0.18 ? 0xFFFFFFFF : 0xFF000000;
++        for (int target : new int[] {via, extreme}) {
++            for (float t = 0f; t <= 1f; t += 0.05f) {
++                final int candidate = ColorUtils.blendARGB(color, target, t);
++                if (ColorUtils.calculateContrast(candidate, on) >= TEXT_CONTRAST) return candidate;
++            }
++        }
++        return extreme;
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java b/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
+--- a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
++++ b/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
+@@ -53,6 +53,7 @@
+ import android.graphics.Color;
+ import android.net.Uri;
+ import android.os.Handler;
++import android.os.ParcelFileDescriptor;
+ import android.os.UserHandle;
+ import android.os.UserManager;
+ import android.provider.Settings;
+@@ -65,6 +66,7 @@
+ import android.util.SparseIntArray;
+ 
+ import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
+ import androidx.annotation.VisibleForTesting;
+ 
+ import com.android.systemui.CoreStartable;
+@@ -100,6 +102,7 @@
+ import org.json.JSONException;
+ import org.json.JSONObject;
+ 
++import java.io.IOException;
+ import java.io.PrintWriter;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+@@ -156,6 +159,8 @@
+     protected ColorScheme mColorScheme;
+     // If fabricated overlays were already created for the current theme.
+     private boolean mNeedsOverlayCreation;
++    // Exact colours for a known preset seed, or null for a fully generated scheme.
++    private NamedPalette mNamedPalette;
+     // Dominant color extracted from wallpaper, NOT the color used on the overlay
+     protected int mMainWallpaperColor = Color.TRANSPARENT;
+     // UI contrast as reported by UiModeManager
+@@ -655,8 +660,11 @@
+ 
+     private void reevaluateSystemTheme(boolean forceReload) {
+         final WallpaperColors currentColors = mCurrentColors.get(mUserTracker.getUserId());
++        final Integer builtInSeed = getBuiltInWallpaperSeed();
+         final int mainColor;
+-        if (currentColors == null) {
++        if (builtInSeed != null) {
++            mainColor = builtInSeed;
++        } else if (currentColors == null) {
+             mainColor = Color.TRANSPARENT;
+         } else {
+             mainColor = getNeutralColor(currentColors);
+@@ -681,6 +689,28 @@
+     }
+ 
+     /**
++     * Returns the product's own seed colour while its built-in wallpaper is showing, or null once
++     * the user has picked a wallpaper. An upgraded phone never sees the first-boot default, and the
++     * colours extracted from the image only come close to it. Presets still win over this.
++     */
++    @Nullable
++    private Integer getBuiltInWallpaperSeed() {
++        final Pair<Integer, String> setting = getHardwareColorSetting();
++        if (setting.second == null || !setting.second.startsWith("#")
++                || mWallpaperManager.getWallpaperInfo(
++                        WallpaperManager.FLAG_SYSTEM, mUserTracker.getUserId()) != null) {
++            return null;
++        }
++        try (ParcelFileDescriptor picked = mWallpaperManager.getWallpaperFile(
++                WallpaperManager.FLAG_SYSTEM, mUserTracker.getUserId())) {
++            return picked == null ? Color.parseColor(setting.second) : null;
++        } catch (IOException | IllegalArgumentException e) {
++            Log.w(TAG, "Could not tell which wallpaper is showing", e);
++            return null;
++        }
++    }
++
++    /**
+      * Return the main theme color from a given {@link WallpaperColors} instance.
+      */
+     protected int getNeutralColor(@NonNull WallpaperColors wallpaperColors) {
+@@ -709,6 +739,7 @@
+     }
+ 
+     private void createOverlays(int color) {
++        mNamedPalette = NamedPalette.forSeed(color, mContrast);
+         mDarkColorScheme = new ColorScheme(color, true /* isDark */, mThemeStyle, mContrast);
+         mLightColorScheme = new ColorScheme(color, false /* isDark */, mThemeStyle, mContrast);
+         mColorScheme = isNightMode() ? mDarkColorScheme : mLightColorScheme;
+@@ -734,10 +765,16 @@
+             String prefix = "android:color/system_" + p.first;
+ 
+             overlay.setResourceValue(prefix + "_light", TYPE_INT_COLOR_ARGB8,
+-                    p.second.getArgb(mLightColorScheme.getMaterialScheme()), null);
++                    resolveColor(p.first, p.second, false /* dark */), null);
+             overlay.setResourceValue(prefix + "_dark", TYPE_INT_COLOR_ARGB8,
+-                    p.second.getArgb(mDarkColorScheme.getMaterialScheme()), null);
++                    resolveColor(p.first, p.second, true /* dark */), null);
+         });
++    }
++
++    private int resolveColor(String name, DynamicColor color, boolean dark) {
++        final int generated = color.getArgb(
++                (dark ? mDarkColorScheme : mLightColorScheme).getMaterialScheme());
++        return mNamedPalette == null ? generated : mNamedPalette.resolve(name, dark, generated);
+     }
+ 
+     /**
+@@ -764,15 +801,13 @@
+                     && res.getColor(android.R.color.system_neutral2_500, theme)
+                     == mColorScheme.getNeutral2().getS500()
+                     && res.getColor(android.R.color.system_outline_variant_dark, theme)
+-                    == dynamicColors.outlineVariant().getArgb(mDarkColorScheme.getMaterialScheme())
++                    == resolveColor("outline_variant", dynamicColors.outlineVariant(), true)
+                     && res.getColor(android.R.color.system_outline_variant_light, theme)
+-                    == dynamicColors.outlineVariant().getArgb(mLightColorScheme.getMaterialScheme())
++                    == resolveColor("outline_variant", dynamicColors.outlineVariant(), false)
+                     && res.getColor(android.R.color.system_primary_container_dark, theme)
+-                    == dynamicColors.primaryContainer().getArgb(
+-                    mDarkColorScheme.getMaterialScheme())
++                    == resolveColor("primary_container", dynamicColors.primaryContainer(), true)
+                     && res.getColor(android.R.color.system_primary_container_light, theme)
+-                    == dynamicColors.primaryContainer().getArgb(
+-                    mLightColorScheme.getMaterialScheme())
++                    == resolveColor("primary_container", dynamicColors.primaryContainer(), false)
+                     && res.getColor(android.R.color.system_primary_fixed, theme)
+                     == dynamicColors.primaryFixed().getArgb(
+                     mLightColorScheme.getMaterialScheme()))) {
+@@ -793,6 +828,18 @@
+         if (!TextUtils.isEmpty(overlayPackageJson)) {
+             try {
+                 JSONObject object = new JSONObject(overlayPackageJson);
++                // Old hardware defaults have no picker timestamp or colour index. For
++                // that exact preset only, keep the overlays just computed from the
++                // built-in wallpaper. Do not write back to the user's settings.
++                if (COLOR_SOURCE_PRESET.equals(object.optString(OVERLAY_COLOR_SOURCE))
++                        && "63A3AD".equalsIgnoreCase(object.optString(OVERLAY_CATEGORY_SYSTEM_PALETTE))
++                        && "63A3AD".equalsIgnoreCase(object.optString(OVERLAY_CATEGORY_ACCENT_COLOR))
++                        && "TONAL_SPOT".equals(object.optString(OVERLAY_CATEGORY_THEME_STYLE))
++                        && !object.has(OVERLAY_COLOR_INDEX) && !object.has(TIMESTAMP_FIELD)
++                        && getBuiltInWallpaperSeed() != null) {
++                    object.remove(OVERLAY_CATEGORY_SYSTEM_PALETTE);
++                    object.remove(OVERLAY_CATEGORY_ACCENT_COLOR);
++                }
+                 for (String category : ThemeOverlayApplier.THEME_CATEGORIES) {
+                     if (object.has(category)) {
+                         OverlayIdentifier identifier =
+diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
+index 140bb805af522ea0a29cbc1ff4e754227d67f5fc..d27daa0d5e03ce9f3b5df5087da6cea21a8047b5 100644
+--- a/packages/SystemUI/res/values/config.xml
++++ b/packages/SystemUI/res/values/config.xml
+@@ -80,22 +80,18 @@
+ 
+     <!-- The default tiles to display in QuickSettings-->
+     <string name="quick_settings_tiles_default" translatable="false">
+-        internet,bt,dnd,cast,flashlight,airplane,rotation,wallet,alarm,controls,screenrecord,battery
++        internet,bt,dnd,flashlight,rotation,airplane,battery,dark,screenrecord,hotspot,location,night,cast,wallet,alarm,controls
+     </string>
+ 
+     <!-- The default tiles to display in QuickSettings after the internet tile split-->
+     <string name="quick_settings_tiles_default_split" translatable="false">
+-        wifi,bt,cell,cast,dnd,wallet,airplane,rotation,flashlight,battery,alarm,controls,screenrecord
++        wifi,bt,cell,dnd,flashlight,rotation,airplane,battery,dark,screenrecord,hotspot,location,night,cast,wallet,alarm,controls
+     </string>
+ 
+     <!-- The default large tiles in Quick Settings after the internet tile split -->
+     <string-array name="quick_settings_large_tiles_default_split" translatable="false">
+         <item>wifi</item>
+         <item>bt</item>
+-        <item>cell</item>
+-        <item>cast</item>
+-        <item>dnd</item>
+-        <item>wallet</item>
+     </string-array>
+     <!-- The class path of the Safety Quick Settings Tile -->
+     <string name="safety_quick_settings_tile_class" translatable="false">
+diff --git a/packages/SystemUI/res/values/shade_dimens.xml b/packages/SystemUI/res/values/shade_dimens.xml
+index 01ba1d035c2a9f236ba8692161faa893da81dd8f..281e08f99dbbefa949f1f820a7f4c1f9ab96c576 100644
+--- a/packages/SystemUI/res/values/shade_dimens.xml
++++ b/packages/SystemUI/res/values/shade_dimens.xml
+@@ -36,8 +36,8 @@
+     <dimen name="common_tile_default_inactive_tile_corner_radius">@dimen/common_tile_default_inactive_icon_corner_radius</dimen>
+     <dimen name="common_tile_default_large_tile_icon_size">28dp</dimen>
+     <dimen name="common_tile_default_start_padding">8dp</dimen>
+-    <dimen name="common_tile_default_tile_height">72dp</dimen>
+-    <dimen name="common_tile_default_toggle_target_size">56dp</dimen>
++    <dimen name="common_tile_default_tile_height">60dp</dimen>
++    <dimen name="common_tile_default_toggle_target_size">48dp</dimen>
+ 
+     <!-- QS shade overlay brightness bar -->
+     <dimen name="overlay_qs_layout_brightness_icon_size">28dp</dimen>
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+index 7e5adc5b30bf6d1292705bc25047c53f9810eb40..4ff25bcae76d09a414ffb42c10dc3674f9b9964f 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+@@ -24,6 +24,7 @@ import android.graphics.Canvas
+ import android.graphics.Path
+ import android.graphics.PointF
+ import android.graphics.Rect
++import android.media.AudioManager
+ import android.os.Bundle
+ import android.os.Trace
+ import android.os.UserHandle
+@@ -62,6 +63,7 @@ import androidx.compose.runtime.mutableFloatStateOf
+ import androidx.compose.runtime.mutableIntStateOf
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
+ import androidx.compose.runtime.setValue
+ import androidx.compose.runtime.snapshotFlow
+ import androidx.compose.ui.Alignment
+@@ -112,6 +114,7 @@ import com.android.compose.modifiers.height
+ import com.android.compose.modifiers.padding
+ import com.android.compose.modifiers.thenIf
+ import com.android.compose.theme.PlatformTheme
++import com.android.settingslib.volume.shared.model.AudioStream
+ import com.android.systemui.Dumpable
+ import com.android.systemui.Flags
+ import com.android.systemui.Flags.notificationShadeBlur
+@@ -150,6 +153,7 @@ import com.android.systemui.qs.panels.ui.compose.EditMode
+ import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
+ import com.android.systemui.qs.panels.ui.compose.TileGrid
+ import com.android.systemui.qs.shared.ui.QuickSettings.Elements
++import com.android.systemui.qs.tiles.dialog.AudioStreamVolumeSlider
+ import com.android.systemui.qs.ui.composable.QuickSettingsShade
+ import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
+ import com.android.systemui.qs.ui.composable.QuickSettingsTheme
+@@ -162,6 +166,7 @@ import com.android.systemui.util.asIndenting
+ import com.android.systemui.util.kotlin.pairwise
+ import com.android.systemui.util.printSection
+ import com.android.systemui.util.println
++import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
+ import java.io.PrintWriter
+ import java.util.function.Consumer
+ import javax.inject.Inject
+@@ -181,6 +186,7 @@ import lineageos.providers.LineageSettings
+ class QSFragmentCompose
+ @Inject
+ constructor(
++    private val volumeFactory: AudioStreamSliderViewModel.Factory,
+     private val qsFragmentComposeViewModelFactory: QSFragmentComposeViewModel.Factory,
+     @QSFragmentComposeClippingTableLog private val qsClippingTableLogBuffer: TableLogBuffer,
+     private val dumpManager: DumpManager,
+@@ -902,6 +908,9 @@ constructor(
+                                     )
+                         ) {
+                             QuickSettingsLayout(
++                                volume = {
++                                    MediaVolumeSlider(isListening(), layoutState)
++                                },
+                                 brightness =
+                                     if (viewModel.isBrightnessSliderVisible) {
+                                         BrightnessSlider
+@@ -928,6 +937,32 @@ constructor(
+         }
+     }
+ 
++    @Composable
++    private fun MediaVolumeSlider(listening: Boolean, layoutState: SceneTransitionLayoutState) {
++        // The shade may stay composed when closed. Dispose the stream collector with the tiles.
++        Box(
++            Modifier.fillMaxWidth()
++                .requiredHeightIn(min = 60.dp)
++                .sysuiResTag("qs_media_volume")
++                .systemGestureExclusionInShade(
++                    enabled = { layoutState.transitionState is TransitionState.Idle }
++                )
++        ) {
++            if (listening) {
++                val scope = rememberCoroutineScope()
++                val volume = remember(scope) {
++                    volumeFactory.create(
++                        AudioStreamSliderViewModel.FactoryAudioStreamWrapper(
++                            AudioStream(AudioManager.STREAM_MUSIC)
++                        ),
++                        scope,
++                    )
++                }
++                AlwaysDarkMode { AudioStreamVolumeSlider(volume) }
++            }
++        }
++    }
++
+     @Composable
+     private fun BrightnessSlider(
+         viewModel: QSFragmentComposeViewModel,
+@@ -1481,6 +1516,7 @@ fun QuickSettingsLayout(
+     tiles: @Composable () -> Unit,
+     media: @Composable () -> Unit,
+     mediaInRow: Boolean,
++    volume: (@Composable () -> Unit)? = null,
+ ) {
+     val brightnessSettings = rememberQsBrightnessSettings()
+     val sliderAtTop = brightnessSettings.sliderAtTop
+@@ -1490,8 +1526,18 @@ fun QuickSettingsLayout(
+         verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical)),
+         horizontalAlignment = Alignment.CenterHorizontally
+     ) {
+-        if (showSlider != 0 && sliderAtTop) {
+-            brightness()
++        if (showSlider != 0 && sliderAtTop && volume != null) {
++            Row(
++                modifier = Modifier.fillMaxWidth(),
++                horizontalArrangement = spacedBy(8.dp),
++                verticalAlignment = Alignment.CenterVertically,
++            ) {
++                Box(Modifier.weight(1f)) { brightness() }
++                Box(Modifier.weight(1f)) { volume() }
++            }
++        } else {
++            if (showSlider != 0 && sliderAtTop) brightness()
++            volume?.invoke()
+         }
+ 
+         if (mediaInRow) {
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt
+index 9f4d35f60578dafaf0661f43e58c315d3ca84537..42f1cd42feb4c76ef07b04bfa767a54d104bded8 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt
+@@ -44,8 +44,6 @@ class DefaultLargeTilesRepositoryImpl @Inject constructor(@Main resources: Resou
+             setOf(
+                 TileSpec.create("internet"),
+                 TileSpec.create("bt"),
+-                TileSpec.create("dnd"),
+-                TileSpec.create("cast"),
+             )
+         }
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt b/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt
+index f7baf0860ef908db01075a45ce021bb6b378fd90..dbe0c2ff27da20e9e359475fde4318f1553eaddb 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt
+@@ -175,7 +175,7 @@ fun VolumePanelComposeScope.AudioContentsDefaultPage(
+ }
+ 
+ @Composable
+-private fun AudioStreamVolumeSlider(viewModel: AudioStreamSliderViewModel) {
++internal fun AudioStreamVolumeSlider(viewModel: AudioStreamSliderViewModel) {
+     val volumeSliderState by viewModel.slider.collectAsStateWithLifecycle()
+     VolumeSlider(
+         showLabel = false,
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/QuickPulldown.java b/packages/SystemUI/src/com/android/systemui/shade/QuickPulldown.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..432d637e2651a375c3bfb060d11bcc3c2453350c
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/shade/QuickPulldown.java
+@@ -0,0 +1,19 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.systemui.shade;
++
++/** Physical display coordinates, independent of RTL, cutout padding and tile layout. */
++final class QuickPulldown {
++    static final int RIGHT = 1;
++    static final int LEFT = 2;
++
++    private QuickPulldown() {}
++
++    static boolean matches(int side, float x, int width) {
++        if (!(x >= 0 && x < width)) return false;
++        return side == (x >= width / 2f ? RIGHT : LEFT);
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java b/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
+index aca00f2446cd11703b5b8dd01555e0750c13fd63..4fd2d804b07418041cabbba5d46139c79e209dde 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/shade/QuickSettingsControllerImpl.java
+@@ -177,6 +177,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+     private final ActiveNotificationsInteractor mActiveNotificationsInteractor;
+     private final Lazy<CommunalTransitionViewModel> mCommunalTransitionViewModelLazy;
+     private final JavaAdapter mJavaAdapter;
++    private final SelectedUserInteractor mSelectedUserInteractor;
+     private final FalsingManager mFalsingManager;
+     private final AccessibilityManager mAccessibilityManager;
+     private final MetricsLogger mMetricsLogger;
+@@ -298,7 +299,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+     /** The duration of the notification bounds animation. */
+     private long mNotificationBoundsAnimationDuration;
+ 
+-    private int mOneFingerQuickSettingsIntercept;
++    private volatile int mOneFingerQuickSettingsIntercept;
+     private final ContentObserver mOneFingerQuickSettingsInterceptObserver;
+ 
+     private final Region mInterceptRegion = new Region();
+@@ -421,6 +422,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+         mActiveNotificationsInteractor = activeNotificationsInteractor;
+         mCommunalTransitionViewModelLazy = communalTransitionViewModelLazy;
+         mJavaAdapter = javaAdapter;
++        mSelectedUserInteractor = selectedUserInteractor;
+ 
+         mLockscreenShadeTransitionController.addCallback(new LockscreenShadeTransitionCallback());
+ 
+@@ -429,8 +431,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+             public void onChange(boolean selfChange) {
+                 mOneFingerQuickSettingsIntercept = LineageSettings.System.getIntForUser(
+                         mPanelView.getContext().getContentResolver(),
+-                        LineageSettings.System.STATUS_BAR_QUICK_QS_PULLDOWN, 0,
+-                        selectedUserInteractor.getSelectedUserId());
++                        LineageSettings.System.STATUS_BAR_QUICK_QS_PULLDOWN, QuickPulldown.RIGHT,
++                        mSelectedUserInteractor.getSelectedUserId());
+             }
+         };
+ 
+@@ -506,6 +508,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+     // TODO (b/265054088): move this and others to a CoreStartable
+     void init() {
+         initNotificationStackScrollLayoutController();
++        // Switching users need not change a setting or recreate the QS fragment.
++        mJavaAdapter.alwaysCollectFlowInBackground(mSelectedUserInteractor.getSelectedUser(),
++                ignored -> mOneFingerQuickSettingsInterceptObserver.onChange(false));
+         mJavaAdapter.alwaysCollectFlow(
+                 mShadeInteractor.isExpandToQsEnabled(), this::setExpansionEnabledPolicy);
+         mJavaAdapter.alwaysCollectFlow(
+@@ -633,20 +638,14 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+                         MotionEvent.BUTTON_SECONDARY) || event.isButtonPressed(
+                         MotionEvent.BUTTON_TERTIARY));
+ 
+-        final float w = mQs.getView().getMeasuredWidth();
+-        final float x = event.getX();
+-        float region = w * 1.f / 4.f; // TODO overlay region fraction?
+-        boolean showQsOverride = false;
+-
+-        switch (mOneFingerQuickSettingsIntercept) {
+-            case 1: // Right side pulldown
+-                showQsOverride = mQs.getView().isLayoutRtl() ? x < region : w - region < x;
+-                break;
+-            case 2: // Left side pulldown
+-                showQsOverride = mQs.getView().isLayoutRtl() ? w - region < x : x < region;
+-                break;
+-        }
+-        showQsOverride &= mBarState == StatusBarState.SHADE;
++        // Only DOWN can request the shortcut. The existing immediate-expansion latch
++        // owns the rest of the gesture, even if the finger crosses the midpoint.
++        boolean showQsOverride = action == MotionEvent.ACTION_DOWN && pointerCount == 1
++                && event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
++                && mBarState == StatusBarState.SHADE && !mSplitShadeEnabled
++                && !mAccessibilityManager.isTouchExplorationEnabled()
++                && QuickPulldown.matches(mOneFingerQuickSettingsIntercept,
++                        event.getRawX(), mPanelView.getRootView().getWidth());
+ 
+         return twoFingerDrag || showQsOverride || stylusButtonClickDrag || mouseButtonClickDrag;
+     }
+@@ -1746,7 +1745,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
+         if (action == MotionEvent.ACTION_DOWN && isFullyCollapsed && isExpansionEnabled()) {
+             mTwoFingerExpandPossible = true;
+         }
+-        if (mTwoFingerExpandPossible && isOpenQsEvent(event) && isInStatusBar) {
++        if (mTwoFingerExpandPossible && isInStatusBar
++                && (action != MotionEvent.ACTION_DOWN || (isFullyCollapsed && expansionEnabled))
++                && isOpenQsEvent(event)) {
+             mMetricsLogger.count(COUNTER_PANEL_OPEN_QS, 1);
+             setExpandImmediate(true);
+             mNotificationStackScrollLayoutController.setShouldShowShelfOnly(!mSplitShadeEnabled);
+diff --git a/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml b/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..be613b1b95cebc28a8f49b2d2c9c55890c2caacc
+--- /dev/null
++++ b/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Taller landscape displays have room for the regular grid. -->
++    <dimen name="qs_panel_padding_top">@dimen/qqs_layout_margin_top</dimen>
++    <dimen name="overlay_qs_layout_vertical_padding">16dp</dimen>
++    <dimen name="qs_tile_margin_vertical">@dimen/qs_tile_margin_horizontal</dimen>
++    <dimen name="common_tile_default_tile_height">60dp</dimen>
++</resources>
+diff --git a/packages/SystemUI/res/values-land/dimens.xml b/packages/SystemUI/res/values-land/dimens.xml
+index 7fedb7b1f50125c47e112c33071f5f2b66db244b..ef6cf9527e45616254db96fcd33a42ff1699eb19 100644
+--- a/packages/SystemUI/res/values-land/dimens.xml
++++ b/packages/SystemUI/res/values-land/dimens.xml
+@@ -56,7 +56,12 @@
+ 
+     <dimen name="large_dialog_width">348dp</dimen>
+ 
+-    <dimen name="qs_panel_padding_top">@dimen/qqs_layout_margin_top</dimen>
++    <!-- Keep both tile rows and the 48dp pager/edit bar above the fixed footer
++         on short landscape phones. The header and touch targets keep their size. -->
++    <dimen name="qs_panel_padding_top">0dp</dimen>
++    <dimen name="overlay_qs_layout_vertical_padding">8dp</dimen>
++    <dimen name="qs_tile_margin_vertical">4dp</dimen>
++    <dimen name="common_tile_default_tile_height">52dp</dimen>
+ 
+     <dimen name="controls_header_horizontal_padding">12dp</dimen>
+     <dimen name="controls_content_margin_horizontal">16dp</dimen>

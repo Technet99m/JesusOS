@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.jesusos.rewritetests">
+    <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="35" />
+    <instrumentation android:name=".RewriteTests"
+        android:targetPackage="org.jesusos.assistant" />
+    <application android:testOnly="true" android:allowBackup="false" />
+</manifest>

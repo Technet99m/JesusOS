@@ -1,0 +1,236 @@
+diff --git a/services/core/java/com/android/server/input/AssistantKeyHandoff.java b/services/core/java/com/android/server/input/AssistantKeyHandoff.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..5643fc150de1aebd12b33a4daedba9dd18e200ef
+--- /dev/null
++++ b/services/core/java/com/android/server/input/AssistantKeyHandoff.java
+@@ -0,0 +1,60 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.server.input;
++
++/**
++ * Let InputDispatcher retry a typing key while the assistant prompt takes focus. The dispatcher
++ * retains its pending event and supplies fresh focus on each retry. Never save or reinject input.
++ */
++final class AssistantKeyHandoff {
++    // Delaying one key stalls the whole queue, including touch. Share one budget across all keys.
++    static final long WAIT_MS = 500;
++    // During a cold launch the editor can already have lost focus while the prompt draws.
++    static final long DRAW_MS = 1000;
++    // Cover slow assist data and field checks without blocking touch or navigation.
++    static final long GUARD_MS = 5500;
++    private static final long RETRY_MS = 10;
++    private static final long DROP = -1;
++
++    final int deviceId;
++    final int uid;
++    private final long mStarted;
++    private volatile boolean mCancelled;
++    private boolean mLostText;
++
++    AssistantKeyHandoff(int deviceId, int uid, long now) {
++        this.deviceId = deviceId;
++        this.uid = uid;
++        mStarted = now;
++    }
++
++    boolean predates(long downTime) {
++        return downTime <= mStarted;
++    }
++
++    boolean expired(long now, long downTime, boolean initialDown) {
++        // Do not let a delayed queue flush early input to the previous app after the deadline.
++        return (initialDown && downTime == 0 ? now : downTime) >= mStarted + GUARD_MS;
++    }
++
++    void cancel() {
++        mCancelled = true;
++    }
++
++    boolean lostText() {
++        return mLostText;
++    }
++
++    /** Zero resumes normal key policy. Negative consumes. Positive retries in ms. */
++    long intercept(long now, boolean noFocus, boolean prompt, boolean submit) {
++        if (!mCancelled && prompt) return submit && mLostText ? DROP : 0;
++        if (submit) return DROP;
++        // Focus can transiently pass through another window as system dialogs close.
++        long remaining = mStarted + (noFocus ? DRAW_MS : WAIT_MS) - now;
++        if (!mCancelled && remaining > 0) return Math.min(remaining, RETRY_MS);
++        mLostText = true;
++        return DROP;
++    }
++}
+diff --git a/services/core/java/com/android/server/input/InputManagerInternal.java b/services/core/java/com/android/server/input/InputManagerInternal.java
+index 8f37f41fc7b712989ae3374e1c41814d77e603b4..3f3067c87ca9f4cc6014c383c2b9aeeeb94e3a4e 100644
+--- a/services/core/java/com/android/server/input/InputManagerInternal.java
++++ b/services/core/java/com/android/server/input/InputManagerInternal.java
+@@ -269,6 +269,9 @@ public abstract class InputManagerInternal {
+      */
+     public abstract void handleKeyGestureInKeyGestureController(@NonNull KeyGestureEvent event);
+
++    /** Give a keyboard-invoked assistant a short, bounded interval to take focus. */
++    public abstract void beginAssistantKeyHandoff(IBinder origin, int deviceId, int uid);
++
+     /**
+      * Sets the magnification scale factor for pointer icons.
+      *
+diff --git a/services/core/java/com/android/server/input/InputManagerService.java b/services/core/java/com/android/server/input/InputManagerService.java
+index fae546b85a8a40253091fbc4d00062c887f93b20..e993b7dceceeca504c1e527cd8545b0113283cd4 100644
+--- a/services/core/java/com/android/server/input/InputManagerService.java
++++ b/services/core/java/com/android/server/input/InputManagerService.java
+@@ -4242,6 +4242,11 @@ public class InputManagerService extends IInputManager.Stub
+                     gestureType);
+         }
+
++        @Override
++        public void beginAssistantKeyHandoff(IBinder origin, int deviceId, int uid) {
++            mKeyGestureController.beginAssistantKeyHandoff(origin, deviceId, uid);
++        }
++
+         @Override
+         public void handleKeyGestureInKeyGestureController(@NonNull KeyGestureEvent event) {
+             mKeyGestureController.handleKeyGesture(event.getDeviceId(), event.getKeycodes(),
+diff --git a/services/core/java/com/android/server/input/KeyGestureController.java b/services/core/java/com/android/server/input/KeyGestureController.java
+index e195f1c2f6c0bd256cf0e199925b2213cd29d3f5..5b269dbd0da97d79821427f4b0ad9a0cb674e5a1 100644
+--- a/services/core/java/com/android/server/input/KeyGestureController.java
++++ b/services/core/java/com/android/server/input/KeyGestureController.java
+@@ -644,6 +644,10 @@ final class KeyGestureController {
+     //     - Custom shortcuts added by the user
+     //     - All non-Meta system shortcuts like Ctrl+Space, etc.
+     public long interceptKeyBeforeDispatching(IBinder focus, KeyEvent event, int policyFlags) {
++        if (mAssistantKeys != null) {
++            long result = interceptAssistantTyping(focus, event);
++            if (result != KEY_INTERCEPT_RESULT_NOT_CONSUMED) return result;
++        }
+         final int keyCode = event.getKeyCode();
+
+         // Cancel any pending meta actions if we see any other keys being pressed between the
+@@ -716,6 +720,72 @@ final class KeyGestureController {
+         return KEY_INTERCEPT_RESULT_NOT_CONSUMED;
+     }
+
++    // Armed synchronously by the keyboard gesture handler, before the next key is dispatched.
++    private volatile AssistantKeyHandoff mAssistantKeys;
++
++    void beginAssistantKeyHandoff(IBinder origin, int deviceId, int uid) {
++        KeyInterceptionInfo source = mWindowManagerInternal.getKeyInterceptionInfoFromToken(origin);
++        if (source != null && source.windowOwnerUid == uid) {
++            mAssistantKeys = null;
++            return;
++        }
++        mAssistantKeys = new AssistantKeyHandoff(deviceId, uid, SystemClock.uptimeMillis());
++    }
++
++    private long interceptAssistantTyping(IBinder focus, KeyEvent event) {
++        AssistantKeyHandoff keys = mAssistantKeys;
++        if (keys == null || event.getDeviceId() != keys.deviceId
++                || (event.getDisplayId() != Display.INVALID_DISPLAY
++                        && event.getDisplayId() != DEFAULT_DISPLAY)) {
++            return KEY_INTERCEPT_RESULT_NOT_CONSUMED;
++        }
++        long now = SystemClock.uptimeMillis();
++        if (keys.expired(now, event.getDownTime(),
++                event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)) {
++            mAssistantKeys = null;
++            return KEY_INTERCEPT_RESULT_NOT_CONSUMED;
++        }
++        int code = event.getKeyCode();
++        // Let the shortcut itself finish, including both modifier and Space releases.
++        if (event.isMetaPressed() || (event.isAltPressed() && code == KeyEvent.KEYCODE_TAB)
++                || (event.getAction() == KeyEvent.ACTION_UP
++                        && keys.predates(event.getDownTime()))
++                || (code == KeyEvent.KEYCODE_SPACE && event.isCtrlPressed())) {
++            return KEY_INTERCEPT_RESULT_NOT_CONSUMED;
++        }
++        boolean dismiss = code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE;
++        boolean leave = code == KeyEvent.KEYCODE_HOME || code == KeyEvent.KEYCODE_POWER;
++        boolean submit = code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
++        if (!dismiss && !leave && !submit
++                && code != KeyEvent.KEYCODE_DEL && code != KeyEvent.KEYCODE_FORWARD_DEL
++                && code != KeyEvent.KEYCODE_SPACE && code != KeyEvent.KEYCODE_PASTE
++                && code != KeyEvent.KEYCODE_TAB && !event.isPrintingKey()) {
++            return KEY_INTERCEPT_RESULT_NOT_CONSUMED;
++        }
++        if (event.isCanceled() || mWindowManagerCallbacks.isKeyguardLocked(DEFAULT_DISPLAY)) {
++            keys.cancel();
++        }
++        KeyInterceptionInfo info = focus == null ? null
++                : mWindowManagerInternal.getKeyInterceptionInfoFromToken(focus);
++        boolean prompt = info != null && info.windowOwnerUid == keys.uid
++                && info.layoutParamsType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
++                && "Agents reply".equals(info.windowTitle);
++        if (dismiss || leave) {
++            if (prompt && dismiss) {
++                mAssistantKeys = null;
++            } else {
++                keys.cancel();
++            }
++            return KEY_INTERCEPT_RESULT_NOT_CONSUMED;
++        }
++        long result = keys.intercept(now, focus == null, prompt, submit);
++        // If we lost a prefix, block submission by Enter until the guard expires.
++        if (result == KEY_INTERCEPT_RESULT_NOT_CONSUMED && !keys.lostText()) {
++            mAssistantKeys = null;
++        }
++        return result;
++    }
++
+     private boolean shouldInterceptShortcuts(IBinder focusedToken) {
+         KeyInterceptionInfo info =
+                 mWindowManagerInternal.getKeyInterceptionInfoFromToken(focusedToken);
+@@ -1401,6 +1471,8 @@ final class KeyGestureController {
+
+     @MainThread
+     public void setCurrentUserId(@UserIdInt int userId) {
++        AssistantKeyHandoff keys = mAssistantKeys;
++        if (keys != null) keys.cancel();
+         synchronized (mUserLock) {
+             mCurrentUserId = userId;
+         }
+diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.java b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+index e17c6ae561d5bc1bf4310de92333acfdafe0b32c..5bd7b3f39b1257ebb403873ecaa1d3c71a9689bc 100644
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -4112,6 +4112,14 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+                 boolean isPowerLongPress = isLongPress && isPowerKeyPressed;
+                 boolean shouldLaunchAssist = complete && (canLaunchApp || isLongPress);
+                 if (shouldLaunchAssist) {
++                    if (!isLongPress && focusedToken != null
++                            && mTopFocusedDisplayId == DEFAULT_DISPLAY
++                            && (displayId == INVALID_DISPLAY || displayId == DEFAULT_DISPLAY)
++                            && event.getKeycodes().length == 1
++                            && event.getKeycodes()[0] == KeyEvent.KEYCODE_SPACE
++                            && (modifierState & KeyEvent.META_META_ON) != 0) {
++                        prepareAssistantKeyboard(focusedToken, deviceId);
++                    }
+                     launchAssistAction(
+                             isLongPress ? null : Intent.EXTRA_ASSIST_INPUT_HINT_KEYBOARD,
+                             deviceId, event.getDisplayId(), mInjector.getUptimeMillis(),
+@@ -4648,6 +4656,23 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         launchAssistAction(hint, deviceId, INVALID_DISPLAY, eventTime, invocationType);
+     }
+
++    private void prepareAssistantKeyboard(IBinder origin, int deviceId) {
++        if (mCurrentUserId != UserHandle.USER_SYSTEM) return;
++        ComponentName assistant = mAssistUtils.getAssistComponentForUser(mCurrentUserId);
++        if (assistant == null || !"org.jesusos.assistant".equals(assistant.getPackageName())) return;
++        try {
++            ApplicationInfo app = mPackageManager.getApplicationInfoAsUser(
++                    assistant.getPackageName(), PackageManager.MATCH_SYSTEM_ONLY, mCurrentUserId);
++            if ((app.isSystemApp() || app.isUpdatedSystemApp())
++                    && mAppOpsManager.checkOpNoThrow(OP_SYSTEM_ALERT_WINDOW, app.uid,
++                            app.packageName) == AppOpsManager.MODE_ALLOWED) {
++                mInputManagerInternal.beginAssistantKeyHandoff(origin, deviceId, app.uid);
++            }
++        } catch (PackageManager.NameNotFoundException ignored) {
++            // The role or package changed during the gesture.
++        }
++    }
++
+     private void launchAssistAction(String hint, int deviceId, int displayId, long eventTime,
+             int invocationType) {
+         sendCloseSystemWindows(SYSTEM_DIALOG_REASON_ASSIST);

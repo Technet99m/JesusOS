@@ -1,0 +1,151 @@
+diff --git a/apps/mobile/android/app/build.gradle b/apps/mobile/android/app/build.gradle
+--- a/apps/mobile/android/app/build.gradle
++++ b/apps/mobile/android/app/build.gradle
+@@ -93,7 +93,7 @@
+
+     namespace 'com.t3tools.t3code.preview'
+     defaultConfig {
+-        applicationId 'com.t3tools.t3code.preview'
++        applicationId 'org.jesusos.mobile'
+         minSdkVersion rootProject.ext.minSdkVersion
+         targetSdkVersion rootProject.ext.targetSdkVersion
+         versionCode 1
+diff --git a/apps/mobile/android/app/src/main/AndroidManifest.xml b/apps/mobile/android/app/src/main/AndroidManifest.xml
+--- a/apps/mobile/android/app/src/main/AndroidManifest.xml
++++ b/apps/mobile/android/app/src/main/AndroidManifest.xml
+@@ -8,17 +8,20 @@
+   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" tools:replace="android:maxSdkVersion"/>
+   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+-  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
++  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove"/>
+   <uses-permission android:name="android.permission.VIBRATE"/>
+   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" tools:replace="android:maxSdkVersion"/>
++  <uses-permission android:name="org.jesusos.assistant.permission.MOBILE"/>
++  <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>
+   <queries>
++    <package android:name="org.jesusos.assistant"/>
+     <intent>
+       <action android:name="android.intent.action.VIEW"/>
+       <category android:name="android.intent.category.BROWSABLE"/>
+       <data android:scheme="https"/>
+     </intent>
+   </queries>
+-  <application android:name=".MainApplication" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="true" android:theme="@style/AppTheme" android:supportsRtl="true" android:enableOnBackInvokedCallback="true" android:networkSecurityConfig="@xml/network_security_config" android:fullBackupContent="@xml/secure_store_backup_rules" android:dataExtractionRules="@xml/secure_store_data_extraction_rules">
++  <application android:name=".MainApplication" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false" android:theme="@style/AppTheme" android:supportsRtl="true" android:enableOnBackInvokedCallback="true" android:networkSecurityConfig="@xml/network_security_config" android:fullBackupContent="@xml/secure_store_backup_rules" android:dataExtractionRules="@xml/secure_store_data_extraction_rules">
+     <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification_icon_color"/>
+     <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/notification_icon"/>
+     <meta-data android:name="expo.modules.notifications.default_notification_color" android:resource="@color/notification_icon_color"/>
+@@ -34,48 +37,7 @@
+         <action android:name="androidx.media3.session.MediaSessionService"/>
+       </intent-filter>
+     </service>
+-    <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize|assetsPaths" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true">
+-      <intent-filter>
+-        <action android:name="android.intent.action.MAIN"/>
+-        <category android:name="android.intent.category.LAUNCHER"/>
+-      </intent-filter>
+-      <intent-filter>
+-        <action android:name="android.intent.action.VIEW"/>
+-        <category android:name="android.intent.category.DEFAULT"/>
+-        <category android:name="android.intent.category.BROWSABLE"/>
+-        <data android:scheme="t3code-preview"/>
+-        <data android:scheme="exp+t3-code"/>
+-      </intent-filter>
+-      <intent-filter android:autoVerify="true" data-generated="true">
+-        <action android:name="android.intent.action.VIEW"/>
+-        <data android:scheme="https" android:host="app.t3.codes" android:pathPrefix="/threads/"/>
+-        <category android:name="android.intent.category.BROWSABLE"/>
+-        <category android:name="android.intent.category.DEFAULT"/>
+-      </intent-filter>
+-      <intent-filter>
+-        <action android:name="android.intent.action.VIEW"/>
+-        <category android:name="android.intent.category.DEFAULT"/>
+-        <category android:name="android.intent.category.BROWSABLE"/>
+-        <data android:scheme="clerk" android:host="com.t3tools.t3code.preview.hosted-callback"/>
+-      </intent-filter>
+-      <intent-filter android:autoVerify="false" expo-sharing-intent-filters="true">
+-        <action android:name="android.intent.action.SEND"/>
+-        <data android:mimeType="*/*"/>
+-        <category android:name="android.intent.category.DEFAULT"/>
+-      </intent-filter>
+-      <intent-filter android:autoVerify="false" expo-sharing-intent-filters="true">
+-        <action android:name="android.intent.action.SEND_MULTIPLE"/>
+-        <data android:mimeType="*/*"/>
+-        <category android:name="android.intent.category.DEFAULT"/>
+-      </intent-filter>
++    <activity android:name=".MainActivity" android:permission="org.jesusos.assistant.permission.MOBILE" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize|assetsPaths" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true">
+     </activity>
+-    <receiver android:name=".SubscriptionUsageProvider" android:exported="true" android:label="@string/subscription_usage_display_name">
+-      <intent-filter>
+-        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+-        <action android:name="expo.modules.widgets.ACTION_WIDGET_INTERACTION"/>
+-      </intent-filter>
+-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/subscription_usage_info"/>
+-      <meta-data android:name="expo.modules.widgets.NAME" android:value="SubscriptionUsage"/>
+-    </receiver>
+   </application>
+ </manifest>
+\ No newline at end of file
+diff --git a/apps/mobile/android/app/src/main/java/com/t3tools/t3code/preview/MainActivity.kt b/apps/mobile/android/app/src/main/java/com/t3tools/t3code/preview/MainActivity.kt
+--- a/apps/mobile/android/app/src/main/java/com/t3tools/t3code/preview/MainActivity.kt
++++ b/apps/mobile/android/app/src/main/java/com/t3tools/t3code/preview/MainActivity.kt
+@@ -108,7 +108,15 @@
+     )
+   }
+
++  override fun onNewIntent(intent: Intent) {
++    super.onNewIntent(intent)
++    setIntent(intent)
++    (application as MainApplication).reactHost.currentReactContext?.emitDeviceEvent("jesusRoute", null)
++  }
++
+   override fun onCreate(savedInstanceState: Bundle?) {
++    window.setHideOverlayWindows(true)
++    setRecentsScreenshotEnabled(false)
+     applyTabletOrientation()
+     dropReplayedLaunchIntent(savedInstanceState)
+     // Set the theme to AppTheme BEFORE onCreate to support
+diff --git a/apps/mobile/android/app/src/main/java/com/t3tools/t3code/preview/MainApplication.kt b/apps/mobile/android/app/src/main/java/com/t3tools/t3code/preview/MainApplication.kt
+--- a/apps/mobile/android/app/src/main/java/com/t3tools/t3code/preview/MainApplication.kt
++++ b/apps/mobile/android/app/src/main/java/com/t3tools/t3code/preview/MainApplication.kt
+@@ -22,6 +22,7 @@
+       context = applicationContext,
+       packageList =
+         PackageList(this).packages.apply {
++          add(PhonePackage())
+           // Packages that cannot be autolinked yet can be added manually here, for example:
+           // add(MyReactNativePackage())
+         }
+@@ -43,6 +44,7 @@
+     }
+     loadReactNative(this)
+     ApplicationLifecycleDispatcher.onApplicationCreate(this)
++    PhoneTransport.install(this)
+   }
+
+   override fun onConfigurationChanged(newConfig: Configuration) {
+diff --git a/apps/mobile/android/app/src/main/res/values/strings.xml b/apps/mobile/android/app/src/main/res/values/strings.xml
+--- a/apps/mobile/android/app/src/main/res/values/strings.xml
++++ b/apps/mobile/android/app/src/main/res/values/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-  <string name="app_name">T3 Code Preview</string>
++  <string name="app_name">Agents</string>
+   <string name="expo_runtime_version">file:fingerprint</string>
+   <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
+   <string name="share_into_scheme" translatable="false">t3code-preview</string>
+diff --git a/apps/mobile/android/app/src/main/res/xml/network_security_config.xml b/apps/mobile/android/app/src/main/res/xml/network_security_config.xml
+--- a/apps/mobile/android/app/src/main/res/xml/network_security_config.xml
++++ b/apps/mobile/android/app/src/main/res/xml/network_security_config.xml
+@@ -1,9 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <network-security-config>
+-  <base-config cleartextTrafficPermitted="true">
+-    <trust-anchors>
+-      <certificates src="system" />
+-      <certificates src="user" />
+-    </trust-anchors>
+-  </base-config>
++  <base-config cleartextTrafficPermitted="false" />
+ </network-security-config>

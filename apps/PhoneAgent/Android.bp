@@ -1,0 +1,28 @@
+android_app {
+    name: "JesusPhoneAgent",
+    product_specific: true,
+    jni_libs: ["libjesus_phone_peer"],
+    // The product-only peer has no SDK variant. Select it explicitly on
+    // devices that leave product partition interface enforcement off.
+    jni_uses_platform_apis: true,
+    use_embedded_native_libs: true,
+    srcs: ["src/**/*.java"],
+    sdk_version: "current",
+    min_sdk_version: "34",
+    target_sdk_version: "37",
+}
+
+cc_library_shared {
+    name: "libjesus_phone_peer",
+    product_specific: true,
+    srcs: ["native/peer.c"],
+    header_libs: ["jni_headers"],
+    sdk_version: "current",
+    min_sdk_version: "34",
+    stl: "none",
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}

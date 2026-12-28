@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingStart="@dimen/jos_space_4" android:paddingEnd="@dimen/jos_space_1" android:minHeight="56dp">
+<TextView style="@style/JosText.Title" android:layout_width="0dp" android:layout_weight="1" android:text="Ask about this screen" />
+<ImageButton style="@style/JosIconButton" android:src="@drawable/jos_ic_close" android:contentDescription="@string/close" />
+</LinearLayout>
+<ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="@dimen/jos_space_4" android:paddingBottom="@dimen/jos_space_4">
+<TextView style="@style/JosChip.Pending" android:text="Received. Waiting for an answer" />
+<LinearLayout style="@style/JosCard" android:layout_marginTop="@dimen/jos_space_3">
+<TextView style="@style/JosText.Label" android:text="Question" />
+<TextView style="@style/JosText.Prose" android:text="Which train leaves first, and from which platform?" android:layout_marginTop="@dimen/jos_space_1" />
+</LinearLayout>
+<TextView style="@style/JosText.Note" android:text="Closing this screen doesn’t cancel the request." android:layout_marginTop="@dimen/jos_space_3" />
+</LinearLayout>
+</ScrollView>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end" android:padding="@dimen/jos_space_3">
+<Button style="@style/JosButton.Secondary" android:text="Stop waiting" />
+</LinearLayout>
+</LinearLayout>

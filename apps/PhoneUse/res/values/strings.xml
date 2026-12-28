@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone Use demo</string>
+    <string name="consent_title">Let Phone Use fill in the form?</string>
+    <string name="consent_scope">For up to 2 minutes, Phone Use can read the form in Feedback Lab, enter the text below and press Submit after you confirm. It cannot control any other app.</string>
+    <string name="consent_stop">Touch Feedback Lab or press Stop to end the session. Leaving the app or locking the phone also ends it.</string>
+    <string name="consent_demo">This demo follows a fixed script. No AI model is connected, and nothing is sent.</string>
+    <string name="text_label">Test text to enter</string>
+    <string name="text_default">Please add larger buttons</string>
+    <string name="text_invalid">Enter up to 240 visible characters on one line.</string>
+    <string name="start">Allow for 2 minutes</string>
+    <string name="need_notifications">Allow notifications for this app so that Stop stays available, then try again.</string>
+    <string name="confirm_title">Submit this feedback?</string>
+    <string name="confirm_target">Feedback Lab (org.jesusos.testtarget), Feedback form</string>
+    <string name="confirm_effect">Presses Submit once and clears the form. This is a simulation, so nothing is sent.</string>
+    <string name="confirm_text_label">Exact text</string>
+    <string name="confirm_approve">Submit simulation</string>
+    <string name="confirm_deny">Stop without submitting</string>
+    <string name="channel">Active Phone Use session</string>
+    <string name="notification_title">Phone Use is active</string>
+    <string name="notification_text">Limited to the form in Feedback Lab</string>
+    <string name="stop">Stop</string>
+</resources>

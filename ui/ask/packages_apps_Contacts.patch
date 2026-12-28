@@ -1,0 +1,110 @@
+diff --git a/src/com/android/contacts/ContactsUtils.java b/src/com/android/contacts/ContactsUtils.java
+index 69a824311166a269aba3ada3c52e28addadf19ab..d88bdf1f51d0efda509b3031a51b19d362d8ff64 100644
+--- a/src/com/android/contacts/ContactsUtils.java
++++ b/src/com/android/contacts/ContactsUtils.java
+@@ -48,6 +48,9 @@ public class ContactsUtils {
+ 
+     public static final boolean FLAG_N_FEATURE = Build.VERSION.SDK_INT >= 24;
+ 
++    public static final boolean DEVELOPMENT_EMULATOR =
++            "userdebug".equals(Build.TYPE) && "lineage_sdk_phone_x86_64".equals(Build.PRODUCT);
++
+     // TODO find a proper place for the canonical version of these
+     public interface ProviderNames {
+         String YAHOO = "Yahoo";
+diff --git a/src/com/android/contacts/activities/PeopleActivity.java b/src/com/android/contacts/activities/PeopleActivity.java
+index 62dc48ef447ac1f952ad586d40c554e44f4f924a..f2e8c1b37610f8adb68eb9e29386901f1e275b4d 100644
+--- a/src/com/android/contacts/activities/PeopleActivity.java
++++ b/src/com/android/contacts/activities/PeopleActivity.java
+@@ -60,6 +60,7 @@ import android.widget.Toast;
+ 
+ import com.android.contacts.AppCompatContactsActivity;
+ import com.android.contacts.ContactSaveService;
++import com.android.contacts.ContactsUtils;
+ import com.android.contacts.R;
+ import com.android.contacts.compat.CompatUtils;
+ import com.android.contacts.drawer.DrawerFragment;
+@@ -411,7 +412,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
+ 
+         createViewsAndFragments();
+ 
+-        if (!PermissionsUtil.hasPermission(this, Manifest.permission.POST_NOTIFICATIONS)) {
++        if (!ContactsUtils.DEVELOPMENT_EMULATOR
++                && !PermissionsUtil.hasPermission(this, Manifest.permission.POST_NOTIFICATIONS)) {
+             requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
+         }
+ 
+diff --git a/src/com/android/contacts/editor/ContactEditorFragment.java b/src/com/android/contacts/editor/ContactEditorFragment.java
+index d7d164f0af4268312a6a3462dfff2fbe39ea317e..5f80492947e47ea54c649bcc7768954d90dfb866 100755
+--- a/src/com/android/contacts/editor/ContactEditorFragment.java
++++ b/src/com/android/contacts/editor/ContactEditorFragment.java
+@@ -61,6 +61,7 @@ import android.widget.Toast;
+ import androidx.appcompat.widget.Toolbar;
+ 
+ import com.android.contacts.ContactSaveService;
++import com.android.contacts.ContactsUtils;
+ import com.android.contacts.GroupMetaDataLoader;
+ import com.android.contacts.R;
+ import com.android.contacts.activities.ContactEditorActivity;
+@@ -1068,6 +1069,16 @@ public class ContactEditorFragment extends Fragment
+         }
+ 
+         final List<AccountWithDataSet> accounts = AccountInfo.extractAccounts(mWritableAccounts);
++        if (ContactsUtils.DEVELOPMENT_EMULATOR && Intent.ACTION_INSERT.equals(mAction)) {
++            // An empty device can omit the local account until the first contact is saved.
++            // Use it for this insert only. Leave the system default and account picker intact.
++            AccountWithDataSet local = AccountWithDataSet.getLocalAccount(mContext);
++            if ((accounts.isEmpty() || (accounts.size() == 1 && local.equals(accounts.get(0))))
++                    && !new ContactsPreferences(mContext).isDefaultAccountSet()) {
++                createContact(local);
++                return;
++            }
++        }
+         // If there is no default account or the accounts have changed such that we need to
+         // prompt the user again, then launch the account prompt.
+         if (mEditorUtils.shouldShowAccountChangedNotification(accounts)) {
+diff --git a/src/com/android/contacts/preference/DisplayOptionsPreferenceFragment.java b/src/com/android/contacts/preference/DisplayOptionsPreferenceFragment.java
+index d18579517e71a06becc7662f13b8dde1ab9ab8e2..1a63c803191e6f20545024fb31db2c059a70db38 100644
+--- a/src/com/android/contacts/preference/DisplayOptionsPreferenceFragment.java
++++ b/src/com/android/contacts/preference/DisplayOptionsPreferenceFragment.java
+@@ -16,6 +16,7 @@
+ 
+ package com.android.contacts.preference;
+ 
++import android.Manifest;
+ import android.app.Activity;
+ import android.app.LoaderManager;
+ import android.content.BroadcastReceiver;
+@@ -65,6 +66,7 @@ import com.android.contacts.model.account.AccountWithDataSet;
+ import com.android.contacts.model.account.AccountsLoader;
+ import com.android.contacts.util.AccountFilterUtil;
+ import com.android.contacts.util.ImplicitIntentsUtil;
++import com.android.contacts.util.PermissionsUtil;
+ import com.android.contactsbind.HelpUtils;
+ 
+ import com.google.android.material.snackbar.Snackbar;
+@@ -81,6 +83,7 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
+ 
+     private static final int REQUEST_CODE_CUSTOM_CONTACTS_FILTER = 0;
+     private static final int REQUEST_CODE_SET_DEFAULT_ACCOUNT_CP2 = 1;
++    private static final int REQUEST_TRANSFER_NOTIFICATIONS = 2;
+ 
+     private static final String ARG_CONTACTS_AVAILABLE = "are_contacts_available";
+     private static final String ARG_NEW_LOCAL_PROFILE = "new_local_profile";
+@@ -369,6 +372,16 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
+     public boolean onPreferenceClick(Preference p) {
+         final String prefKey = p.getKey();
+ 
++        // Import and export can show progress notifications. Both work if the user declines.
++        if (ContactsUtils.DEVELOPMENT_EMULATOR
++                && (KEY_IMPORT.equals(prefKey) || KEY_EXPORT.equals(prefKey))
++                && !PermissionsUtil.hasPermission(
++                        getActivity(), Manifest.permission.POST_NOTIFICATIONS)) {
++            getActivity().requestPermissions(
++                    new String[] {Manifest.permission.POST_NOTIFICATIONS},
++                    REQUEST_TRANSFER_NOTIFICATIONS);
++        }
++
+         if (KEY_ABOUT.equals(prefKey)) {
+             ((ContactsPreferenceActivity) getActivity()).showAboutFragment();
+             return true;

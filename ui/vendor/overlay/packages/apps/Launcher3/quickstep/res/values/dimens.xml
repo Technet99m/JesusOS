@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <dimen name="task_corner_radius_override">14dp</dimen>
+    <dimen name="task_menu_corner_radius">14dp</dimen>
+    <dimen name="app_chip_round_corner_radius">10dp</dimen>
+    <dimen name="overview_actions_button_radius">10dp</dimen>
+    <dimen name="recents_clear_all_outline_radius">10dp</dimen>
+</resources>

@@ -1,0 +1,9 @@
+# org.jesusos.assistant with the signer in keys.conf. This is the untrusted_app
+# base with network access for the T3 WebView and one connection to the runtime.
+type jesus_client, domain, coredomain;
+
+app_domain(jesus_client)
+untrusted_app_domain(jesus_client)
+net_domain(jesus_client)
+
+allow jesus_client jesus_runtime:unix_stream_socket connectto;

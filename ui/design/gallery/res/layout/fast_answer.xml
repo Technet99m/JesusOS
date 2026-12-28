@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/sample">
+    <LinearLayout style="@style/JosActiveBar" android:layout_gravity="top|center_horizontal" android:layout_marginTop="@dimen/jos_space_2">
+        <TextView style="@style/JosChip.Active" android:text="@string/jos_testing_active" />
+        <Button style="@style/JosButton.Danger" android:contentDescription="@string/jos_testing_stop_description" android:text="@string/jos_testing_stop" />
+    </LinearLayout>
+    <LinearLayout style="@style/JosOverlay" android:layout_gravity="bottom" android:layout_margin="@dimen/jos_space_2">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <TextView style="@style/JosChip.Source" android:text="Timetable · this screen" />
+            <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            <ImageButton style="@style/JosIconButton" android:contentDescription="@string/close" android:src="@drawable/jos_ic_close" />
+        </LinearLayout>
+        <TextView style="@style/JosText.Label" android:layout_marginTop="@dimen/jos_space_2" android:text="Which train leaves first?" />
+        <TextView style="@style/JosText.Prose" android:layout_marginTop="@dimen/jos_space_2" android:text="The 09:42 to Harbour, from platform 3." android:textIsSelectable="true" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/jos_space_3" android:gravity="bottom">
+            <EditText style="@style/JosField" android:layout_width="0dp" android:layout_weight="1" android:hint="Ask a follow-up" android:maxLines="5" android:text="" />
+            <Button style="@style/JosButton.Primary" android:layout_marginStart="@dimen/jos_space_2" android:text="Send" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

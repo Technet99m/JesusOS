@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Fast checks that need only a JDK: palette contrast, the widgets' numbers, and that apply.sh round-trips.
+set -euo pipefail
+ui=$(cd "$(dirname "$0")/.." && pwd) work=$(mktemp -d)
+trap 'find "$work" -delete' EXIT
+
+# The launcher's side of the widgets, as it is really applied
+git -C "$work" apply --include='*/widget/LiveWidgets.java' "$ui/patches/packages_apps_Launcher3.patch"
+
+mkdir "$work/platform" "$work/classes"
+# Take the palette and gesture policy out of the patch, so the test covers what is really applied.
+git init -q "$work/base"
+git -C "$work/base" apply --include='*/theme/NamedPalette.java' --include='*/shade/QuickPulldown.java' "$ui/patches/frameworks_base.patch"
+find "$work/base/packages" "$ui/tests" -name '*.java' -print0 |
+  xargs -0 javac -encoding UTF-8 -d "$work/classes" \
+    "$ui"/vendor/fetch/src/org/jesusos/fetch/{ProcStat,History,Units,Sampler,Live}.java \
+    "$work/src/com/android/launcher3/widget/LiveWidgets.java"
+java -cp "$work/classes" com.android.systemui.theme.PaletteCheck
+java -cp "$work/classes" org.jesusos.fetch.ReadingsTest
+java -cp "$work/classes" org.jesusos.fetch.LiveTest
+java -cp "$work/classes" com.android.systemui.shade.QuickPulldownCheck
+
+# With a platform tree, also apply and revert against copies of the files the patches touch.
+if (($#)); then
+  for patch in "$ui"/patches/*.patch; do
+    case $(basename "$patch" .patch) in
+      frameworks_base) project=frameworks/base ;;
+      packages_overlays_Lineage) project=packages/overlays/Lineage ;;
+      packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
+      packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
+      packages_apps_Settings) project=packages/apps/Settings ;;
+      packages_apps_LineageParts) project=packages/apps/LineageParts ;;
+      lineage-sdk) project=lineage-sdk ;;
+      vendor_lineage) project=vendor/lineage ;;
+      *)
+        echo "Unknown project patch: $patch" >&2
+        exit 1
+        ;;
+    esac
+    git init -q "$work/platform/$project"
+    while read -r _ _ path; do
+      git -C "$1/$project" cat-file -e "HEAD:$path" 2>/dev/null || continue
+      mkdir -p "$(dirname "$work/platform/$project/$path")"
+      git -C "$1/$project" show "HEAD:$path" >"$work/platform/$project/$path"
+    done < <(git -C "$work/base" apply --numstat "$patch")
+  done
+  sum() { (cd "$work/platform" && find . -type f -not -path '*/.git/*' | sort | xargs sha256sum); }
+  before=$(sum)
+  "$ui/apply.sh" apply "$work/platform" >/dev/null
+  java -cp "$work/classes" com.android.settings.vpn2.WireGuardScreenCheck "$work/platform"
+  if "$ui/apply.sh" apply "$work/platform" >/dev/null 2>&1; then
+    echo "applied twice" >&2
+    exit 1
+  fi
+  "$ui/apply.sh" check "$work/platform"
+  java -cp "$work/classes" com.android.systemui.shade.QuickSettingsResourcesCheck "$work/platform"
+  "$ui/apply.sh" revert "$work/platform" >/dev/null
+  [[ $(sum) == "$before" && ! -e $work/platform/vendor/jesus ]] || {
+    echo "revert left changes" >&2
+    exit 1
+  }
+  echo "apply and revert round-trip"
+fi

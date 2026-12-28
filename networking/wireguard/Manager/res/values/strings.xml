@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tunnel lab</string>
+    <string name="simulation">Offline simulation</string>
+    <string name="warning">Testing only · No VPN traffic</string>
+    <string name="import_title">Paste configuration</string>
+    <string name="instructions">Use a documentation endpoint or 10.0.2.2. Leaving stops simulations and clears unsaved input.</string>
+    <string name="hint">Paste test configuration</string>
+    <string name="validate">Validate</string>
+    <string name="clear">Clear</string>
+    <string name="discard">Discard</string>
+    <string name="save">Save encrypted</string>
+    <string name="summary">Test profile %1$d\nPeers %2$d · Routes %3$d\nSave the full configuration, including its keys, on this device?</string>
+    <string name="profiles_title">Saved test profiles</string>
+    <string name="empty">No saved profiles yet.</string>
+    <string name="profile">Test profile %1$d</string>
+    <string name="running">Simulated · Running · Run %1$d</string>
+    <string name="stopped">Simulated · Stopped</string>
+    <string name="unreadable">Unreadable. Check that you have a replacement before deleting.</string>
+    <string name="unavailable">Storage unavailable. Reopen the lab to retry.</string>
+    <string name="start">Start</string>
+    <string name="restart">Restart</string>
+    <string name="stop">Stop</string>
+    <string name="delete">Delete</string>
+    <string name="action">%1$s test profile %2$d</string>
+    <string name="confirm_delete">Delete test profile %1$d and its storage key from this device?</string>
+    <string name="working">Working…</string>
+    <string name="ready">Ready. All simulations start stopped.</string>
+    <string name="valid">Valid test profile. Nothing saved yet.</string>
+    <string name="saved">Saved on this device. Simulation stopped.</string>
+    <string name="discarded">Input cleared.</string>
+    <string name="changed">Profile changed. Check its current state.</string>
+    <string name="updated">Simulation updated. Device networking stays unchanged.</string>
+    <string name="deleted">Test profile deleted.</string>
+    <string name="storage_problem">Storage error. Reopen the lab and check saved profiles.</string>
+    <string name="full">All 32 profile slots are in use.</string>
+    <string name="reserved">Blocked · Routes reserved. Restart to retry.</string>
+</resources>

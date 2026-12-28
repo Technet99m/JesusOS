@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Card"
+    android:padding="0dp">
+
+    <Button
+        android:id="@+id/file"
+        style="@style/PreferenceRow"
+        android:drawableStart="@drawable/ic_file"
+        android:text="@string/file" />
+
+    <View style="@style/Divider" />
+
+    <Button
+        android:id="@+id/qr"
+        style="@style/PreferenceRow"
+        android:drawableStart="@drawable/ic_qr"
+        android:text="@string/qr" />
+
+    <View style="@style/Divider" />
+
+    <Button
+        android:id="@+id/paste"
+        style="@style/PreferenceRow"
+        android:drawableStart="@drawable/ic_paste"
+        android:text="@string/paste" />
+</LinearLayout>
