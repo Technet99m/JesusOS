@@ -51,6 +51,7 @@ public final class InfoWidget extends AppWidgetProvider {
     // "JesusOS" and "6.12.18" always fit.
     private static final int LEAST = 7;
     private static final int WARN = 90;
+    private static final float TEXT_MIN_SP = 6;
     // With room to spare, rows and letters grow up to these sizes, while this many letters fit.
     private static final float ROW_MAX_SP = 26, TEXT_MAX_SP = 15.5f;
     private static final int ENOUGH = 23;
@@ -91,23 +92,20 @@ public final class InfoWidget extends AppWidgetProvider {
         int room = (int) ((wide - LABEL_GAP - LABEL_CHARS * letter) / letter);
         boolean names = room >= NARROW;
 
-        float text = TEXT_SP;
+        float height = ROW_SP, text = TEXT_SP;
         if (names && palette) {
-            float height = ROW_SP * (free - PALETTE) / ((count + 1) * row);
-            float width = TEXT_SP * (wide - LABEL_GAP) / ((LABEL_CHARS + ENOUGH) * letter);
-            text = Math.max(TEXT_SP, Math.min(TEXT_MAX_SP, Math.min(width, height * CHAR)));
+            float high = ROW_SP * (free - PALETTE) / ((count + 1) * row);
+            float broad = TEXT_SP * (wide - LABEL_GAP) / ((LABEL_CHARS + ENOUGH) * letter);
+            height = Math.max(ROW_SP, Math.min(ROW_MAX_SP, high));
+            text = Math.max(TEXT_SP, Math.min(TEXT_MAX_SP, Math.min(broad, high * CHAR)));
             room = (int) ((wide - LABEL_GAP) / (sp(context, text) * CHAR)) - LABEL_CHARS;
-            grow(views, Math.max(ROW_SP, Math.min(ROW_MAX_SP, height)), text);
-        }
-
-        if (!names) {
+        } else if (!names) {
             room = (int) (wide / letter);
             // Very large text in a narrow widget
-            text = TEXT_SP * Math.min(1, room / (float) LEAST);
+            text = Math.max(TEXT_MIN_SP, TEXT_SP * Math.min(1, room / (float) LEAST));
             room = Math.max(room, LEAST);
-            for (int[] ids : ROWS)
-                views.setTextViewTextSize(ids[2], TypedValue.COMPLEX_UNIT_SP, text);
         }
+        measure(views, height, text);
 
         for (int[] ids : ROWS) {
             int shown = ids[3] < count ? View.VISIBLE : View.GONE;
@@ -174,7 +172,8 @@ public final class InfoWidget extends AppWidgetProvider {
         return views;
     }
 
-    private static void grow(RemoteViews views, float row, float text) {
+    /** For every size, because a resized widget keeps its views and what an earlier size set. */
+    private static void measure(RemoteViews views, float row, float text) {
         for (int[] ids : ROWS) {
             views.setViewLayoutHeight(ids[0], row, TypedValue.COMPLEX_UNIT_SP);
             views.setViewLayoutHeight(ids[2], row, TypedValue.COMPLEX_UNIT_SP);
