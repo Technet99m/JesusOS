@@ -71,6 +71,10 @@ It cannot tell who wrote a draft or which steps were taken. Check those in the P
 
 The [signed controller test](../PhoneAgentTests/DraftInsertTests/README.md) uses optional `fixture` extras to change this test app's UI. Normal launches omit the extra. The simulated accessory has no click action or transport, even when it reads Send.
 
+### Rotate after a recipient switch
+
+Start with empty drafts and launch with `--es fixture switch`. Choose Maya Reyes and wait for the heading to change to Maya Reed. Type a draft, rotate the screen and wait another six seconds. Check that the heading still says **To: Maya Reed** and the text is intact. Edit the draft and go Back. Use the storage check above to verify that only `maya_reed` has a draft and that it contains the edited text.
+
 ### Counting text actions
 
 For a long reply, start the launcher activity with `--es fixture delayed` before choosing the recipient. The foreground editor keeps the screen awake and shows **Text actions 0** below the message. Its accessibility delegate counts every Android text replacement request, including two requests for identical text. It does not count typing on the keyboard or capture any text.

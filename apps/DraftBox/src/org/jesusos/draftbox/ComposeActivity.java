@@ -26,7 +26,13 @@ public final class ComposeActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        recipient = Recipient.find(getIntent().getStringExtra(RECIPIENT));
+        // The switch fixture can change the recipient after launch. Restore the owner of
+        // the editor text that Android will restore, even if the launch intent says otherwise.
+        recipient =
+                Recipient.find(
+                        state == null
+                                ? getIntent().getStringExtra(RECIPIENT)
+                                : state.getString(RECIPIENT));
         if (recipient == null) {
             finish();
             return;
@@ -136,6 +142,12 @@ public final class ComposeActivity extends Activity {
             Toast.makeText(this, R.string.not_read, Toast.LENGTH_LONG).show();
             finish();
         }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (recipient != null) state.putString(RECIPIENT, recipient.id);
     }
 
     @Override
