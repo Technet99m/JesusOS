@@ -57,42 +57,54 @@ final class ReplyStream {
     /** Sends a message, in a new thread if {@code threadId} is empty, and follows its reply. */
     void start(JSONObject request) {
         try {
-            JSONObject reply =
-                    new JSONObject()
-                            .put("environmentId", text(request, "environmentId", false))
-                            .put("threadId", text(request, "threadId", true))
-                            .put("commandId", uuid(request, "commandId"))
-                            .put("messageId", uuid(request, "messageId"))
-                            .put("text", text(request, "text", true));
-            copy(request, reply, "routeId");
-            copy(request, reply, "quickTitle");
-            if (request.has("modelSelection")) {
-                JSONObject pick = request.getJSONObject("modelSelection");
-                reply.put(
-                        "modelSelection",
-                        new JSONObject()
-                                .put("instanceId", text(pick, "instanceId", false))
-                                .put("model", text(pick, "model", false)));
-            }
-            JSONObject from = request.optJSONObject("context");
-            if (from != null) {
-                JSONObject context = new JSONObject();
-                if (!from.optString("app").isEmpty()) copy(from, context, "app");
-                copy(from, context, "picture");
-                if (from.has("file")) {
-                    JSONObject source = from.getJSONObject("file");
-                    JSONObject file = new JSONObject();
-                    for (String key : List.of("name", "mimeType", "data")) {
-                        file.put(key, text(source, key, false));
-                    }
-                    context.put("file", file);
-                }
-                if (context.length() > 0) reply.put("context", context);
-            }
-            open(reply, true);
+            open(message(request), true);
         } catch (JSONException malformed) {
             throw new IllegalArgumentException("Malformed reply request");
         }
+    }
+
+    static JSONObject message(JSONObject request) throws JSONException {
+        JSONObject reply =
+                new JSONObject()
+                        .put("environmentId", text(request, "environmentId", false))
+                        .put("threadId", text(request, "threadId", true))
+                        .put("commandId", uuid(request, "commandId"))
+                        .put("messageId", uuid(request, "messageId"))
+                        .put("text", text(request, "text", true));
+        copy(request, reply, "routeId");
+        copy(request, reply, "quickTitle");
+        if (request.has("modelSelection")) {
+            if (!reply.getString("threadId").isEmpty()) throw new JSONException("modelSelection");
+            JSONObject pick = request.getJSONObject("modelSelection");
+            String provider = text(pick, "instanceId", false);
+            String model = text(pick, "model", false);
+            JSONObject selection = new JSONObject().put("instanceId", provider).put("model", model);
+            String effort = "";
+            if (pick.has("options")) {
+                JSONObject options = pick.getJSONObject("options");
+                if (options.length() != 1) throw new JSONException("options");
+                effort = text(options, "reasoningEffort", false);
+                selection.put("options", new JSONObject().put("reasoningEffort", effort));
+            }
+            ScenarioModels.encode(provider, model, effort);
+            reply.put("modelSelection", selection);
+        }
+        JSONObject from = request.optJSONObject("context");
+        if (from != null) {
+            JSONObject context = new JSONObject();
+            if (!from.optString("app").isEmpty()) copy(from, context, "app");
+            copy(from, context, "picture");
+            if (from.has("file")) {
+                JSONObject source = from.getJSONObject("file");
+                JSONObject file = new JSONObject();
+                for (String key : List.of("name", "mimeType", "data")) {
+                    file.put(key, text(source, key, false));
+                }
+                context.put("file", file);
+            }
+            if (context.length() > 0) reply.put("context", context);
+        }
+        return reply;
     }
 
     /** Follows a reply without sending anything. */
@@ -162,6 +174,14 @@ final class ReplyStream {
 
     private static void copy(JSONObject from, JSONObject to, String key) throws JSONException {
         if (!from.isNull(key)) to.put(key, text(from, key, false));
+    }
+
+    static byte[] line(JSONObject request) throws IOException, JSONException {
+        JSONObject envelope = new JSONObject().put("operation", "reply").put("reply", request);
+        byte[] line = (envelope + "\n").getBytes(StandardCharsets.UTF_8);
+        if (line.length > MAX_REQUEST) throw new IOException();
+
+        return line;
     }
 
     /** One connection with one request. */
@@ -264,9 +284,7 @@ final class ReplyStream {
         /** Returns the last snapshot. */
         private JSONObject follow() throws IOException, JSONException {
             if (!RuntimeProduct.owner(app)) throw new SecurityException();
-            JSONObject envelope = new JSONObject().put("operation", "reply").put("reply", request);
-            byte[] line = (envelope + "\n").getBytes(StandardCharsets.UTF_8);
-            if (line.length > MAX_REQUEST) throw new IOException();
+            byte[] line = line(request);
 
             LocalSocket connection = connect();
             if (connection == null) return ending("interrupted", "stopped");

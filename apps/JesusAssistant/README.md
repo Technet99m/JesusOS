@@ -181,6 +181,8 @@ java -cp "$classes" org.jesusos.assistant.LabPixelsTest
 
 For the Android document picker tests, run `tests/files/check.sh "$ANDROID_JAR" "$ANDROID_ALL_JAR" "$PRIVATE_OUTPUT"` with the Android 37 SDK jar, Robolectric’s Android 13 android-all jar and a private directory outside Git.
 
+To test the socket payload after building the assistant, run `tests/reply/check.sh "$APP_CLASSES_JAR" "$ANDROID_ALL_JAR" "$PRIVATE_OUTPUT"`. Use the `classes.jar` in the intermediate directory printed by [the SDK build](../Assistant/build.sh).
+
 ### Linked chat smoke test
 
 Use an isolated T3 server, a throwaway project with a streaming test provider and a disposable phone. Keep codes, pairing URLs, tokens and request headers out of screenshots and logs.
