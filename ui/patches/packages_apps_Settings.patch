@@ -89,15 +89,18 @@ index 0d374c755187d6539d22bd4a3e83de0aecf6b2f8..4f2972b877c51644f1e10a71ea3fff7f
 +        settings:isPreferenceVisible="false" />
  </PreferenceScreen>
 diff --git a/src/com/android/settings/vpn2/VpnSettings.java b/src/com/android/settings/vpn2/VpnSettings.java
-index 47743a5daff68d021057612953f8d11e1041a800..69eee8688b27de75dbdee8b29018caa31979e8d0 100644
+index 47743a5daff68d021057612953f8d11e1041a800..3703668614a7a4fb5dfddd6e02fc800c2628d0b7 100644
 --- a/src/com/android/settings/vpn2/VpnSettings.java
 +++ b/src/com/android/settings/vpn2/VpnSettings.java
-@@ -215,6 +215,13 @@ public class VpnSettings extends RestrictedDashboardFragment implements
+@@ -215,6 +215,16 @@ public class VpnSettings extends RestrictedDashboardFragment implements
              getEmptyTextView().setText(R.string.vpn_no_vpns_added);
          }
  
 +        // A previous admin restriction may have cleared the entire screen.
 +        if (getPreferenceScreen().getPreferenceCount() == 0) {
++            // Cached VPN rows still belong to the detached preference groups.
++            mLegacyVpnPreferences.clear();
++            mAppPreferences.clear();
 +            addPreferencesFromResource(getPreferenceScreenResId());
 +            mPreferenceScreen = getPreferenceScreen();
 +        }
@@ -106,7 +109,7 @@ index 47743a5daff68d021057612953f8d11e1041a800..69eee8688b27de75dbdee8b29018caa3
          // Start monitoring
          mConnectivityManager.registerNetworkCallback(VPN_REQUEST, mNetworkCallback);
  
-@@ -383,14 +390,18 @@ public class VpnSettings extends RestrictedDashboardFragment implements
+@@ -383,14 +393,18 @@ public class VpnSettings extends RestrictedDashboardFragment implements
  
      @VisibleForTesting
      public boolean canAddPreferences() {
