@@ -43,6 +43,14 @@
         android:supportsRtl="true"
         android:theme="@style/PanelTheme">
         <activity
+            android:name=".ReplySheetActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+        <activity
             android:name=".PeerSettingsActivity"
             android:label="@string/peer_title"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"

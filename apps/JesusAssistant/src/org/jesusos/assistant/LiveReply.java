@@ -140,6 +140,7 @@ final class LiveReply
 
     private DraftPermit draft;
     private Covered covered;
+    private ReplySheetActivity sheet;
 
     /** The linked machine from the settings, or null. Only a new conversation can choose it. */
     private JSONObject peer;
@@ -257,11 +258,8 @@ final class LiveReply
     }
 
     void compose(Bitmap picture, LiveReplySource editor, boolean photo) {
-        // In this app's own screens, the chat itself is the place to ask.
-        boolean here = !photo && !screens.isEmpty();
-        if (locked() || here) {
+        if (locked()) {
             if (picture != null) picture.recycle();
-            if (here && !locked()) start(new Intent(app, T3Activity.class));
             return;
         }
         locked = false;
@@ -280,7 +278,9 @@ final class LiveReply
         opening = true;
         closing = false;
         render();
-        if (panel != null) new Covered(panel).watch();
+        if (sheet != null || phone.active() || draft != null) return;
+        if (panel == null) fallback();
+        else new Covered(panel).watch();
     }
 
     /** Whether the first question of a conversation was refused, so there is no conversation. */
@@ -934,7 +934,7 @@ final class LiveReply
         }
         change.run();
         movedAt = SystemClock.uptimeMillis();
-        if (host != null) LiveReplyShield.cover(host, was);
+        if (host != null && !(host instanceof ReplySheetActivity)) LiveReplyShield.cover(host, was);
     }
 
     void dismiss() {
@@ -998,7 +998,11 @@ final class LiveReply
 
     private boolean goBack() {
         boolean writing = steps.writing();
-        if (!steps.back(state != null)) return false;
+        if (!steps.back(state != null)) {
+            if (sheet == null) return false;
+            fold();
+            return true;
+        }
         if (writing) {
             listen(false);
             leavePrompt();
@@ -1285,17 +1289,16 @@ final class LiveReply
     private final class Chat implements Application.ActivityLifecycleCallbacks {
         private void seen(Activity activity, boolean open) {
             // The camera hands its photo to the card and closes.
-            if (activity instanceof CameraAskActivity) return;
+            if (activity instanceof CameraAskActivity || activity instanceof ReplySheetActivity)
+                return;
             if (open) screens.add(activity);
-            else screens.remove(activity);
+            else if (!screens.remove(activity)) return;
             if (open && activity instanceof T3Activity) steps.fold();
             render();
         }
 
         @Override
-        public void onActivityStarted(Activity activity) {
-            seen(activity, true);
-        }
+        public void onActivityStarted(Activity activity) {}
 
         @Override
         public void onActivityStopped(Activity activity) {
@@ -1306,16 +1309,22 @@ final class LiveReply
         public void onActivityCreated(Activity activity, Bundle state) {}
 
         @Override
-        public void onActivityResumed(Activity activity) {}
+        public void onActivityResumed(Activity activity) {
+            seen(activity, true);
+        }
 
         @Override
-        public void onActivityPaused(Activity activity) {}
+        public void onActivityPaused(Activity activity) {
+            seen(activity, false);
+        }
 
         @Override
         public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
 
         @Override
-        public void onActivityDestroyed(Activity activity) {}
+        public void onActivityDestroyed(Activity activity) {
+            seen(activity, false);
+        }
     }
 
     // Window
@@ -1326,7 +1335,7 @@ final class LiveReply
 
     /** Whether nothing else needs the screen for itself. */
     private boolean clear() {
-        return !locked && screens.isEmpty() && draft == null && !phone.active();
+        return !locked && (sheet != null || screens.isEmpty()) && draft == null && !phone.active();
     }
 
     /** The word beside the mark on the tab, as in the status bar. */
@@ -1337,6 +1346,12 @@ final class LiveReply
     }
 
     private void render() {
+        if (steps.pendingSheet()) return;
+        if (sheet != null && !wanted()) {
+            remove();
+            sheet.finish();
+            sheet = null;
+        }
         if (steps.place() == LiveReplySteps.Place.TAB && state != null && clear()) tab.show(news());
         else tab.hide();
         if (!wanted()) {
@@ -1351,7 +1366,7 @@ final class LiveReply
     /**
      * A few system screens, such as permission dialogs and the contact editor, make Android hide
      * every overlay, and it doesn't tell this app. The prompt then never gets focus. What the user
-     * types would go to the screen behind it, so open Agents instead.
+     * types would go to the screen behind it, so move only the typed prompt to a regular dialog.
      */
     private final class Covered implements Runnable {
         private final LiveReplyPanel prompt;
@@ -1380,15 +1395,33 @@ final class LiveReply
             main.removeCallbacks(this);
             if (covered != this) return;
             covered = null;
-            if (panel != prompt || !steps.writing() || panel.hasWindowFocus()) return;
-            if (state == null) {
-                dismiss();
-                start(new Intent(app, T3Activity.class));
-            } else {
-                fold();
-                if (state.named()) T3Activity.openThread(app, state.environmentId, state.threadId);
-            }
+            if (panel == prompt) fallback();
         }
+    }
+
+    private void fallback() {
+        if (locked() || !steps.requestSheet(panel != null && panel.hasWindowFocus())) return;
+        listen(false);
+        dropPicture();
+        ScreenCapture.clear();
+        // Never carry a screenshot, editor handle, selection or rewrite into the fallback.
+        subject = new Subject(LiveReplySource.NONE, null, false);
+        remove();
+        start(new Intent(app, ReplySheetActivity.class));
+    }
+
+    void attach(ReplySheetActivity activity) {
+        if (!steps.takeSheet() || locked() || phone.active() || draft != null) {
+            activity.finish();
+            return;
+        }
+        sheet = activity;
+        opening = true;
+        render();
+    }
+
+    void detach(ReplySheetActivity activity) {
+        if (sheet == activity) fold();
     }
 
     private void rebuild() {
@@ -1403,11 +1436,14 @@ final class LiveReply
         Display display =
                 app.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
         window =
-                new ContextThemeWrapper(
-                        app.createDisplayContext(display)
-                                .createWindowContext(
-                                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null),
-                        R.style.JosTheme);
+                sheet != null
+                        ? sheet
+                        : new ContextThemeWrapper(
+                                app.createDisplayContext(display)
+                                        .createWindowContext(
+                                                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                                                null),
+                                R.style.JosTheme);
         FrameHost host = new FrameHost(window);
         panel =
                 (LiveReplyPanel)
@@ -1443,6 +1479,11 @@ final class LiveReply
                                 : 0);
         wire();
         place();
+        if (sheet != null) {
+            sheet.setContentView(host);
+            AssistActivity.placePanel(sheet);
+            return true;
+        }
         try {
             window.getSystemService(WindowManager.class).addView(host, params);
             return true;
@@ -1485,7 +1526,7 @@ final class LiveReply
         growing = null;
         typing = false;
         old.listen(null);
-        window.getSystemService(WindowManager.class).removeViewImmediate(host);
+        if (sheet == null) window.getSystemService(WindowManager.class).removeViewImmediate(host);
         window = null;
         params = null;
     }
@@ -1709,8 +1750,9 @@ final class LiveReply
         boolean compose = steps.writing(), full = steps.full();
         params.flags = flags();
         place();
-        window.getSystemService(WindowManager.class)
-                .updateViewLayout((View) panel.getParent(), params);
+        if (sheet == null)
+            window.getSystemService(WindowManager.class)
+                    .updateViewLayout((View) panel.getParent(), params);
         panel.setAccessibilityPaneTitle(
                 app.getString(
                         compose && state == null ? R.string.live_pane_ask : R.string.live_pane));
@@ -1879,6 +1921,7 @@ final class LiveReply
         int line = 0;
         if (compose) {
             if (listening) line = R.string.live_listening;
+            else if (sheet != null && note == 0 && !held()) line = R.string.live_text_only;
         } else if (state.stopping()) {
             line = R.string.live_stopping;
         } else if (state.reconnecting) {

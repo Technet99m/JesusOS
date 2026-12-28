@@ -87,4 +87,5 @@
     <string name="live_replace_message">Replace message</string>
     <string name="live_undo">Undo</string>
     <string name="live_undone">Restored your draft in %s. Nothing was sent.</string>
+    <string name="live_text_only">Text only · Screen not shared</string>
 </resources>

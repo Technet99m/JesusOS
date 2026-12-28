@@ -112,7 +112,29 @@ public final class LiveReplyStepsTest {
         at(s, Place.CARD, false, false);
     }
 
+    private static void coveredPrompt() {
+        LiveReplySteps s = new LiveReplySteps();
+        s.ask();
+        check(!s.requestSheet(true));
+        check(!s.pendingSheet());
+        check(s.requestSheet(false));
+        check(!s.requestSheet(false));
+        check(s.takeSheet() && !s.takeSheet());
+        at(s, Place.CARD, true, false);
+        s.sent();
+        check(!s.requestSheet(false));
+        s.write();
+        check(s.requestSheet(false));
+        s.fold();
+        check(!s.takeSheet());
+        s.ask();
+        check(s.requestSheet(false));
+        s.ask();
+        check(!s.takeSheet());
+    }
+
     public static void main(String[] args) {
+        coveredPrompt();
         backKeepsTheAnswer();
         leavesTheAppAlone();
         fullWhileWriting();
