@@ -16,33 +16,33 @@ TARGETS = {
 }
 
 
-def copy_apk(destination):
-    raw = os.environ.get("JESUSOS_MOBILE_APK", "")
-    digest = os.environ.get("JESUSOS_MOBILE_SHA256", "")
+def copy_apk(destination, prefix="JESUSOS_MOBILE"):
+    raw = os.environ.get(prefix + "_APK", "")
+    digest = os.environ.get(prefix + "_SHA256", "")
     if not re.fullmatch("[0-9a-f]{64}", digest):
-        sys.exit("Set JESUSOS_MOBILE_SHA256 to the lowercase release APK digest")
+        sys.exit(f"Set {prefix}_SHA256 to the lowercase release APK digest")
     source = Path(raw)
     if not source.is_absolute() or str(source.resolve(strict=True)) != raw:
-        sys.exit("JESUSOS_MOBILE_APK must be an absolute path without symlinks")
+        sys.exit(f"{prefix}_APK must be an absolute path without symlinks")
     before = source.lstat()
     if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
-        sys.exit("Expected a regular, unlinked mobile APK")
+        sys.exit("Expected a regular, unlinked APK")
     with os.fdopen(os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as src:
         if not os.path.samestat(before, os.fstat(src.fileno())):
-            sys.exit("Mobile APK changed before staging")
+            sys.exit("APK changed before staging")
         with destination.open("xb") as out:
             shutil.copyfileobj(src, out)
     after = source.lstat()
     if (not os.path.samestat(before, after) or before.st_ctime_ns != after.st_ctime_ns
             or str(source.resolve(strict=True)) != raw):
-        sys.exit("Mobile APK changed during staging")
+        sys.exit("APK changed during staging")
     # Inspect the same bytes that Soong will consume.
     actual = hashlib.sha256()
     with destination.open("rb") as staged:
         for block in iter(lambda: staged.read(1024 * 1024), b""):
             actual.update(block)
     if actual.hexdigest() != digest:
-        sys.exit("Mobile APK SHA-256 mismatch")
+        sys.exit("APK SHA-256 mismatch")
 
 
 def check_apk(apk, abi, machine):
@@ -61,20 +61,56 @@ def check_apk(apk, abi, machine):
                     or int.from_bytes(header[18:20], "little") != machine):
                 sys.exit(f"Expected a {abi} mobile native library")
 
-    aapt = os.environ.get("JESUSOS_AAPT2")
-    if not aapt:
-        home = os.environ.get("ANDROID_HOME")
-        if not home:
-            sys.exit("Set ANDROID_HOME for Build Tools 35.0.0 or JESUSOS_AAPT2 for JesusMobile")
-        aapt = Path(home) / "build-tools/35.0.0/aapt2"
-    manifest = subprocess.check_output(
-        [aapt, "dump", "xmltree", apk, "--file", "AndroidManifest.xml"], text=True
-    )
+    manifest = manifest_tree(apk)
     if (re.findall(r'^\s*A: package="([^"]+)"', manifest, re.M) != ["org.jesusos.mobile"]
             or not re.search(r"^\s*E: application\b", manifest, re.M)
             or re.search(r"^\s*E: instrumentation\b|^\s*A: .*:sharedUserId\(", manifest, re.M)
             or re.search(r"^\s*A: .*:(?:debuggable|testOnly)\([^)]+\)=(?!false$)", manifest, re.M)):
         sys.exit("Expected the org.jesusos.mobile release application")
+
+
+def manifest_tree(apk):
+    aapt = os.environ.get("JESUSOS_AAPT2")
+    if not aapt:
+        home = os.environ.get("ANDROID_HOME")
+        if not home:
+            sys.exit("Set ANDROID_HOME for Build Tools 35.0.0 or JESUSOS_AAPT2")
+        aapt = Path(home) / "build-tools/35.0.0/aapt2"
+    return subprocess.check_output(
+        [aapt, "dump", "xmltree", apk, "--file", "AndroidManifest.xml"], text=True
+    )
+
+
+def stage_wireguard(module):
+    module.mkdir()
+    apk = module / "Live.apk"
+    copy_apk(apk, "JESUSOS_WG")
+    with ZipFile(apk) as archive:
+        names = archive.namelist()
+        native = "lib/arm64-v8a/libwg.so"
+        if (len(set(names)) != len(names) or "classes.dex" not in names
+                or [n for n in names if n.endswith(".so")] != [native]
+                or archive.getinfo(native).compress_type != 0):
+            sys.exit("Expected only the stored ARM64 WireGuard library")
+        with archive.open(native) as library:
+            header = library.read(20)
+            if not header.startswith(b"\x7fELF\x02\x01") or header[16:20] != b"\x03\x00\xb7\x00":
+                sys.exit("Expected an ARM64 WireGuard shared object")
+
+    manifest = manifest_tree(apk)
+    if (re.findall(r'^\s*A: package="([^"]+)"', manifest, re.M) != ["org.jesusos.wgmanager"]
+            or re.search(r"^\s*E: instrumentation\b|^\s*A: .*:sharedUserId\(", manifest, re.M)
+            or not re.search(r':name\([^)]+\)="\.LiveActivity"', manifest)
+            or not re.search(r":extractNativeLibs\([^)]+\)=false$", manifest, re.M)
+            or not re.search(r":testOnly\([^)]+\)=true$", manifest, re.M)):
+        sys.exit("Expected the standalone WireGuard Live test application")
+    (module / "Android.bp").write_text('''android_app_import {
+    name: "JesusWireGuard",
+    apk: "Live.apk",
+    product_specific: true,
+    certificate: ":jesusos_wg",
+}
+''')
 
 
 def stage(module, target):
@@ -100,6 +136,9 @@ def stage(module, target):
 
 if __name__ == "__main__":
     try:
-        stage(Path(sys.argv[1]), sys.argv[2])
+        if sys.argv[2] == "wireguard-arm64":
+            stage_wireguard(Path(sys.argv[1]))
+        else:
+            stage(Path(sys.argv[1]), sys.argv[2])
     except (OSError, BadZipFile, subprocess.CalledProcessError) as error:
-        sys.exit(f"Cannot stage JesusMobile: {error}")
+        sys.exit(f"Cannot stage application: {error}")

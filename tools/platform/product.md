@@ -69,7 +69,7 @@ Handset images require a dedicated app signing identity. Keep it outside version
 - `jesusos_client.x509.pem`, the public X.509 certificate
 - `jesusos_client.pk8`, its matching Android signing key, readable only by the build user
 
-Staging checks the public key against the AOSP signing certificates under `build/make/target/product/security`. It binds all staged app modules and the two SELinux package labels to the same identity. It checks the private file's permissions without reading or copying its contents. Soong needs the key to sign the apps. After building, compare each installed APK signer digest from `apksigner verify --print-certs` with the intended certificate and verify the signer and both package labels in `product/etc/selinux/product_mac_permissions.xml`. App signing alone does not secure the rest of the image.
+Staging checks the public key against the AOSP signing certificates under `build/make/target/product/security`. It binds JesusAssistant, JesusPhoneAgent, optional JesusMobile and the two SELinux package labels to the same identity. It checks the private file's permissions without reading or copying its contents. Soong needs the key to sign the apps. After building, compare each installed APK signer digest from `apksigner verify --print-certs` with the intended certificate and verify the signer and both package labels in `product/etc/selinux/product_mac_permissions.xml`. App signing alone does not secure the rest of the image.
 
 From the handset platform root, repeat the staging commands above with these exports in place of the emulator runtime setting.
 
@@ -78,9 +78,22 @@ export JESUSOS_ARCH=arm64
 export JESUSOS_LOCAL=/path/to/private/arm64
 ```
 
-Keep both variables and any [private trust inputs](trust.md) unchanged between `apply` and `verify`. This selects `lineage_instantnoodlep-userdebug` for the app, Power shortcut, runtime and Phone Use controller. It omits the emulator camera overlay. The emulator build wrapper, platform patches and boot tests above are specific to the emulator. A successful stage leaves the device build, signing, SELinux checks and hardware validation outstanding.
+Keep both variables and any [private trust inputs](trust.md) unchanged between `apply` and `verify`. This selects `lineage_instantnoodlep-userdebug` for the app, Power shortcut, runtime and Phone Use controller. It omits the emulator camera overlay. The emulator wrapper and boot tests are specific to the emulator. Apply the same theme and system controls to the matching handset platform projects. A successful stage leaves the device build, signing, SELinux checks and hardware validation outstanding.
 
 Run `verify` immediately before every handset build. Keep the signing files unchanged through the build and ensure `PRODUCT_CERTIFICATE_OVERRIDES` does not replace any app's signer. Run `apply` again after any certificate change. The policy build tracks the certificate digest in the staged `keys.conf` and can otherwise reuse a stale signer on an incremental build. Always check the resulting APKs and policy together.
+
+### Include the ARM64 WireGuard test app
+
+Build the [WireGuard Live](../../networking/wireguard/Live/README.md) APK with only the stored `lib/arm64-v8a/libwg.so`. Verify its checksum independently. Set both values for `apply` and `verify`, or leave both unset to omit the app.
+
+```bash
+export JESUSOS_WG_APK=/absolute/private/path/to/Live.apk
+export JESUSOS_WG_SHA256='replace-with-verified-lowercase-sha256'
+```
+
+Provide a separate owner-only `vendor/lineage-priv/keys/wireguard/` directory (mode 700). Use the [certificate template](handset-certificate.bp.example) as `Android.bp` with both occurrences of `jesusos_client` replaced by `jesusos_wg`. Supply `jesusos_wg.x509.pem` and owner-only `jesusos_wg.pk8`. Keep the private signing material outside Git. Never reuse the assistant, platform or public development keys. Soong re-signs this ordinary product app. It must have no assistant signature permissions, shared UID or privileged grants. The APK retains `testOnly=true` and still needs VPN consent.
+
+After assembly verify the signer with `apksigner verify --print-certs` and check `zipalign -c -P 16 4` on `product/app/JesusWireGuard/JesusWireGuard.apk`. Confirm the library is still stored uncompressed and byte-identical to the input. See the [handset readiness checklist](instantnoodlep.md) before considering a hardware test.
 
 ### Check the handset components
 
@@ -91,7 +104,7 @@ source build/envsetup.sh
 breakfast instantnoodlep userdebug
 test "$TARGET_PRODUCT" = lineage_instantnoodlep && test "$TARGET_BUILD_VARIANT" = userdebug || exit 1
 "$stage" verify "$receipts" || exit 1
-m -j4 JesusAssistant JesusPhoneAgent ${JESUSOS_MOBILE_APK:+JesusMobile} JesusShortcutOverlay JesusRuntime selinux_policy precompiled_sepolicy
+m -j4 JesusAssistant JesusPhoneAgent ${JESUSOS_MOBILE_APK:+JesusMobile} ${JESUSOS_WG_APK:+JesusWireGuard} JesusShortcutOverlay JesusRuntime selinux_policy precompiled_sepolicy
 ```
 
 The peer is a product-only JNI library. Soong must select its product variant even on devices with product interface enforcement off. Use a private scratch directory outside the platform checkout for the APK check. Set `test_dir` to its absolute path and make the SDK and JDK available.

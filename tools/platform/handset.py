@@ -10,8 +10,6 @@ import sys
 
 KEYS = Path("vendor/lineage-priv/keys/jesusos")
 PUBLIC = KEYS / "jesusos_client.x509.pem"
-PRIVATE = KEYS / "jesusos_client.pk8"
-MODULE = KEYS / "Android.bp"
 TEMPLATE = Path(__file__).with_name("handset-certificate.bp.example")
 
 
@@ -22,23 +20,26 @@ def public_key(cert):
     )
 
 
-def check_identity():
-    if (KEYS.resolve() != KEYS.absolute() or not KEYS.is_dir()
-            or KEYS.stat().st_uid != os.geteuid() or stat.S_IMODE(KEYS.stat().st_mode) != 0o700):
-        sys.exit(f"Provide a private handset signing directory at {KEYS} (mode 700)")
-    for path in (MODULE, PUBLIC, PRIVATE):
+def check_identity(keys=KEYS, name="jesusos_client"):
+    module = keys / "Android.bp"
+    public = keys / f"{name}.x509.pem"
+    private = keys / f"{name}.pk8"
+    if (keys.resolve() != keys.absolute() or not keys.is_dir()
+            or keys.stat().st_uid != os.geteuid() or stat.S_IMODE(keys.stat().st_mode) != 0o700):
+        sys.exit(f"Provide a private handset signing directory at {keys} (mode 700)")
+    for path in (module, public, private):
         if path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1:
             sys.exit(f"Missing or linked signing input: {path}")
     # Soong alone reads the private key. Never copy it to the product or a receipt.
-    if (PRIVATE.stat().st_uid != os.geteuid() or PRIVATE.stat().st_mode & 0o077
-            or not PRIVATE.stat().st_size):
+    if (private.stat().st_uid != os.geteuid() or private.stat().st_mode & 0o077
+            or not private.stat().st_size):
         sys.exit("Expected a nonempty, owner-only handset signing key")
-    if MODULE.read_bytes() != TEMPLATE.read_bytes():
+    if module.read_bytes() != TEMPLATE.read_bytes().replace(b"jesusos_client", name.encode()):
         sys.exit("Expected the unmodified handset certificate module")
-    pem = PUBLIC.read_bytes().strip()
+    pem = public.read_bytes().strip()
     if not re.fullmatch(rb"-----BEGIN CERTIFICATE-----[a-zA-Z0-9+/=\r\n]+-----END CERTIFICATE-----", pem):
         sys.exit("Expected one public X.509 certificate")
-    key = public_key(PUBLIC)
+    key = public_key(public)
     security = Path("build/make/target/product/security")
     if not (security / "testkey.x509.pem").is_file():
         sys.exit("Cannot check the AOSP test certificate")
@@ -62,6 +63,15 @@ def bind(stage, digest):
 
 if __name__ == "__main__":
     try:
-        bind(Path(sys.argv[1]), check_identity())
+        stage = Path(sys.argv[1])
+        bind(stage, check_identity())
+        if (stage / "JesusWireGuard").is_dir():
+            keys = KEYS.parent / "wireguard"
+            digest = check_identity(keys, "jesusos_wg")
+            signer = public_key(keys / "jesusos_wg.x509.pem")
+            if any(signer == public_key(cert) for cert in [PUBLIC, *KEYS.parent.glob("*.x509.pem")]):
+                sys.exit("WireGuard requires a separate signing identity")
+            with (stage / "JesusWireGuard/Android.bp").open("a") as bp:
+                bp.write(f"// WireGuard certificate sha256 {digest}\n")
     except (OSError, subprocess.CalledProcessError):
         sys.exit("Could not verify the handset signing inputs or stage the certificate reference")
