@@ -607,3 +607,117 @@ diff --git a/packages/client-runtime/src/connection/supervisor.ts b/packages/cli
        yield* followServerLabel(options.followLabel, connectedLease).pipe(Effect.forkScoped);
      }
      yield* setState({
+diff --git a/packages/client-runtime/src/state/presentation.ts b/packages/client-runtime/src/state/presentation.ts
+--- a/packages/client-runtime/src/state/presentation.ts
++++ b/packages/client-runtime/src/state/presentation.ts
+@@ -263,6 +263,7 @@
+    * state, so a workspace does not wait for it or report it.
+    */
+   readonly isExpectedOffline?: boolean;
++  readonly isPhonePrimary?: boolean;
+ }
+
+ export function projectEnvironmentConnectionSummary(
+@@ -283,6 +284,9 @@
+       : { i18nConnectionError: environment.connection.i18nError }),
+     connectionErrorTraceId: environment.connection.traceId,
+     isExpectedOffline: isExpectedOffline(environment),
++    isPhonePrimary:
++      environment.entry.target._tag === "PrimaryConnectionTarget" &&
++      /^https:[/][/]127([.][0-9]{1,3}){3}:[0-9]{4,5}$/.test(environment.entry.target.httpBaseUrl),
+   };
+ }
+
+@@ -349,6 +353,7 @@
+         previous.connectionState === next.connectionState &&
+         previous.connectionError === next.connectionError &&
+         previous.connectionErrorTraceId === next.connectionErrorTraceId &&
++        previous.isPhonePrimary === next.isPhonePrimary &&
+         previous.isExpectedOffline === next.isExpectedOffline
+       )
+         return previous;
+diff --git a/packages/client-runtime/src/state/workspace.ts b/packages/client-runtime/src/state/workspace.ts
+--- a/packages/client-runtime/src/state/workspace.ts
++++ b/packages/client-runtime/src/state/workspace.ts
+@@ -107,6 +107,11 @@
+   const reportedEnvironments = activeEnvironments.filter(
+     (environment) => !leftOut.has(environment.environmentId),
+   );
++  // The device can lose its network while its own authenticated loopback session stays up.
++  // Keep reporting the actual network state. A cached shell alone never establishes readiness.
++  const phoneConnected = activeEnvironments.some(
++    (environment) => environment.isPhonePrimary && environment.connectionState === "connected",
++  );
+   const failedEnvironment = reportedEnvironments.find(
+     (environment) => environment.connectionError !== null,
+   );
+@@ -120,11 +125,14 @@
+     isLoadingConnections: !input.isReady,
+     hasConnections: input.environments.length > 0,
+     hasReadyEnvironment:
+-      input.networkStatus !== "offline" &&
+-      activeEnvironments.some((environment) => environment.connectionState === "connected"),
++      phoneConnected ||
++      (input.networkStatus !== "offline" &&
++        activeEnvironments.some((environment) => environment.connectionState === "connected")),
+     hasConnectingEnvironment: connectingEnvironments.length > 0,
+     connectingEnvironments,
+-    connectionState: overallConnectionState(reportedEnvironments, input.networkStatus),
++    connectionState: phoneConnected
++      ? "connected"
++      : overallConnectionState(reportedEnvironments, input.networkStatus),
+     connectionError: failedEnvironment?.connectionError ?? null,
+     ...(failedEnvironment?.i18nConnectionError !== undefined
+       ? { i18nConnectionError: failedEnvironment.i18nConnectionError }
+diff --git a/apps/mobile/src/state/workspaceModel.test.ts b/apps/mobile/src/state/workspaceModel.test.ts
+--- a/apps/mobile/src/state/workspaceModel.test.ts
++++ b/apps/mobile/src/state/workspaceModel.test.ts
+@@ -2,6 +2,7 @@
+ import {
+   BearerConnectionProfile,
+   BearerConnectionTarget,
++  PrimaryConnectionTarget,
+ } from "@t3tools/client-runtime/connection";
+ import { EnvironmentId } from "@t3tools/contracts";
+ import { describe, expect, it } from "@effect/vitest";
+@@ -63,6 +64,40 @@
+ };
+
+ describe("mobile workspace projection", () => {
++  it("keeps only a connected local primary ready when Android reports offline", () => {
++    const project = (connected: boolean, enabled: boolean, host: string) => {
++      const value = environment(connected ? "connected" : "reconnecting");
++      const phone = projectWorkspaceEnvironment(ENVIRONMENT_ID, {
++        ...value,
++        entry: {
++          target: new PrimaryConnectionTarget({
++            environmentId: ENVIRONMENT_ID,
++            label: "This phone",
++            httpBaseUrl: `https://${host}:12345`,
++            wsBaseUrl: `wss://${host}:12345`,
++          }),
++          profile: Option.none(),
++          enabled,
++        },
++      });
++      return projectWorkspaceState({
++        isReady: true,
++        networkStatus: "offline",
++        environments: [phone],
++        shellSummary: CACHED_SHELL_SUMMARY,
++        hasSyncingConnectedEnvironment: false,
++      });
++    };
++    const local = "127.4.5.6";
++    const state = project(true, true, local);
++    expect(state.connectionState).toBe("connected");
++    expect(state.networkStatus).toBe("offline");
++    expect(state.hasReadyEnvironment).toBe(true);
++    expect(project(false, true, local).hasReadyEnvironment).toBe(false);
++    expect(project(true, false, local).hasReadyEnvironment).toBe(false);
++    expect(project(true, true, "127.1.1.1.example.test").hasReadyEnvironment).toBe(false);
++  });
++
+   it("reports offline before stale connected presentations", () => {
+     const environments = [projectWorkspaceEnvironment(ENVIRONMENT_ID, environment("connected"))];
+     const state = projectWorkspaceState({
