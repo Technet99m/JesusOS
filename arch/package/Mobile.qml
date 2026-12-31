@@ -119,6 +119,7 @@ Scope {
 
     Layer {
         id: backdrop
+        readonly property bool small: width < 390 || height < 430
         WlrLayershell.namespace: "jesus-welcome"
         WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -128,7 +129,7 @@ Scope {
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.round(parent.height * 0.31 - height / 2)
+            y: Math.max(64, Math.round(parent.height * 0.31 - height / 2))
             width: Math.min(parent.width - 40, 400)
             height: terminal.implicitHeight + 44
             radius: 18
@@ -151,14 +152,14 @@ Scope {
                     text: "jesus@arch  ~  $  fetch"
                     color: mobile.teal
                     font.weight: Font.DemiBold
-                    font.pixelSize: backdrop.width < 390 ? 14 : 16
+                    font.pixelSize: backdrop.small ? 14 : 16
                 }
                 Row {
-                    spacing: backdrop.width < 390 ? 16 : 32
+                    spacing: backdrop.small ? 16 : 32
                     Label {
                         text: "   ##   \n   ##   \n########\n########\n   ##   \n   ##   \n   ##   \n   ##   \n   ##   "
                         color: mobile.amber
-                        font.pixelSize: backdrop.width < 390 ? 14 : 17
+                        font.pixelSize: backdrop.small ? 14 : 17
                         font.weight: Font.Bold
                         lineHeight: 0.74
                     }
@@ -169,7 +170,7 @@ Scope {
                             Label {
                                 required property string modelData
                                 text: modelData
-                                font.pixelSize: backdrop.width < 390 ? 13 : 16
+                                font.pixelSize: backdrop.small ? 13 : 16
                             }
                         }
                         Row {
@@ -179,7 +180,7 @@ Scope {
                                 model: ["#497576", "#87d5d3", "#bce6d8", "#ffda94", "#febc01", "#ffb4ab"]
                                 Rectangle {
                                     required property string modelData
-                                    width: backdrop.width < 390 ? 16 : 21
+                                    width: backdrop.small ? 16 : 21
                                     height: 10
                                     radius: 2
                                     color: modelData
@@ -548,6 +549,10 @@ Scope {
 
     Layer {
         id: drawer
+        // With little space above the keyboard, put search beside Cancel
+        // and scroll the matches sideways.
+        readonly property bool compact: mobile.sheet === "launcher" && height < 280 && width >= 580
+        readonly property int padding: compact ? (height < 108 ? 3 : 6) : 16
         exclusionMode: mobile.sheet === "launcher" ? ExclusionMode.Normal : ExclusionMode.Ignore
         visible: !!mobile.sheet && !mobile.locked
         WlrLayershell.namespace: "jesus-drawer"
@@ -561,21 +566,43 @@ Scope {
         Rectangle {
             x: 10
             width: parent.width - 20
-            y: mobile.sheet === "launcher" ? parent.height - height - 12 : 54
-            height: contents.height + 40
+            y: mobile.sheet === "launcher" ? parent.height - height - (drawer.compact ? 0 : 12) : 54
+            height: contents.height + (drawer.compact ? 2 * drawer.padding : 40)
             color: "#fa232e30"
             border.color: "#4487d5d3"
             radius: 22
             MouseArea {
                 anchors.fill: parent
             }
+            Rectangle {
+                id: dismiss
+                anchors.right: parent.right
+                anchors.rightMargin: 20
+                y: contents.y
+                z: 1
+                width: drawer.compact ? 88 : 48
+                height: drawer.compact ? launcher.fieldHeight : 48
+                radius: 14
+                color: "#304447"
+                Accessible.name: "Dismiss"
+                Accessible.role: Accessible.Button
+                Label {
+                    anchors.centerIn: parent
+                    text: drawer.compact ? "Cancel" : "×"
+                    font.pixelSize: drawer.compact ? 16 : 24
+                }
+                TapHandler {
+                    onTapped: mobile.sheet = ""
+                }
+            }
             Column {
                 id: contents
                 x: 20
-                y: 16
+                y: drawer.padding
                 spacing: 14
                 width: parent.width - 40
                 Item {
+                    visible: !drawer.compact
                     width: parent.width
                     height: 48
                     Label {
@@ -584,28 +611,14 @@ Scope {
                         font.weight: Font.DemiBold
                         font.pixelSize: 21
                     }
-                    Rectangle {
-                        anchors.right: parent.right
-                        width: 48
-                        height: 48
-                        radius: 14
-                        color: "#304447"
-                        Accessible.name: "Dismiss"
-                        Accessible.role: Accessible.Button
-                        Label {
-                            anchors.centerIn: parent
-                            text: "×"
-                            font.pixelSize: 24
-                        }
-                        TapHandler {
-                            onTapped: mobile.sheet = ""
-                        }
-                    }
                 }
                 Launcher {
+                    id: launcher
+                    dismissWidth: dismiss.width
                     visible: mobile.sheet === "launcher"
                     width: parent.width
-                    availableHeight: drawer.height - 136
+                    compact: drawer.compact
+                    availableHeight: drawer.height - (compact ? 2 * drawer.padding : 136)
                     mono: mobile.mono
                     entries: mobile.choices
                     onLaunch: app => {

@@ -7,11 +7,14 @@ Column {
     required property var entries
     required property string mono
     required property real availableHeight
+    required property bool compact
+    required property real dismissWidth
+    readonly property real fieldHeight: compact ? Math.min(48, Math.max(0, Math.floor((availableHeight - spacing) / 2))) : 52
     signal launch(var app)
     signal cancel
     readonly property string query: search.text.trim().toLowerCase()
     readonly property var matches: entries.filter(app => !query || (app.name + " " + (app.keywords || "")).toLowerCase().includes(query))
-    spacing: 14
+    spacing: compact ? 4 : 14
 
     onVisibleChanged: {
         search.clear()
@@ -20,8 +23,8 @@ Column {
     }
     TextField {
         id: search
-        width: parent.width
-        height: 52
+        width: parent.width - (launcher.compact ? launcher.dismissWidth + 8 : 0)
+        height: launcher.fieldHeight
         font.family: launcher.mono
         font.pixelSize: 16
         leftPadding: 38
@@ -70,7 +73,9 @@ Column {
         id: list
         width: parent.width
         // Keep the field still while typing, even when only one match remains.
-        height: Math.max(0, Math.min(launcher.availableHeight - search.height - launcher.spacing, launcher.entries.length * 68 - spacing))
+        orientation: launcher.compact ? ListView.Horizontal : ListView.Vertical
+        height: Math.max(0, Math.min(launcher.availableHeight - search.height - launcher.spacing, launcher.compact ? 60 : launcher.entries.length * 68 - spacing))
+        onOrientationChanged: positionViewAtBeginning()
         spacing: 8
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -87,8 +92,8 @@ Column {
         delegate: Rectangle {
             id: row
             required property var modelData
-            width: ListView.view.width
-            height: 60
+            width: launcher.compact ? Math.min(288, ListView.view.width * 0.45) : ListView.view.width
+            height: launcher.compact ? ListView.view.height : 60
             radius: 12
             color: tap.pressed ? "#3c6666" : "#304447"
             border.color: "#2487d5d3"

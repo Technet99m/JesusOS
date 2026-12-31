@@ -269,12 +269,15 @@ ShellRoot {
     PanelWindow {
         screen: root.phone
         visible: !root.blocked && !root.showing && root.chats.length > 0 && !delay.running && !capture.running
-        anchors { right: true; bottom: true }
-        margins { right: 12; bottom: 108 }
+        // The space above a landscape keyboard can be shorter than the
+        // floating button's bottom margin. Use the gap beside the clock.
+        readonly property bool inBar: root.mobileMode && screen.width > screen.height && screen.width >= 620
+        anchors { right: true; top: inBar; bottom: !inBar }
+        margins { right: inBar ? 162 : 12; top: inBar ? 3 : 0; bottom: inBar ? 0 : 108 }
         implicitWidth: root.mobileMode ? 72 : 58
         implicitHeight: 48
         color: "transparent"
-        exclusionMode: root.mobileMode ? ExclusionMode.Normal : ExclusionMode.Ignore
+        exclusionMode: root.mobileMode && !inBar ? ExclusionMode.Normal : ExclusionMode.Ignore
         WlrLayershell.namespace: "jesus-chats"
         WlrLayershell.layer: WlrLayer.Top
         Chip {
@@ -291,10 +294,10 @@ ShellRoot {
         visible: !root.blocked && !root.showing && (!root.mobileMode || session.item.apps.length > 0)
         anchors { bottom: true; left: !rightEdge; right: rightEdge }
         readonly property bool typing: root.mobileMode && !!session.item?.keyboardOpen
-        // The keyboard's bottom margin scales with the display width.
+        // The keyboard scales with width, capped by the screen height.
         // Leave the entire last row, including ?123 and Return, tappable.
         implicitWidth: 40
-        implicitHeight: typing ? Math.min(16, Math.floor(screen.width / 30)) : 36
+        implicitHeight: typing ? Math.min(16, Math.floor(screen.width / 30), Math.floor(screen.height / 40)) : 36
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.namespace: "jesus-corner"
@@ -329,7 +332,7 @@ ShellRoot {
         id: chip
         required property string title
         signal tapped()
-        implicitHeight: 44
+        implicitHeight: Math.min(44, card.rowHeight)
         radius: 13
         color: touch.pressed ? (root.mobileMode ? "#3c6666" : "#584972") : (root.mobileMode ? "#304447" : "#393546")
         Accessible.role: Accessible.Button
@@ -349,6 +352,11 @@ ShellRoot {
             font.weight: Font.Medium
         }
         TapHandler { id: touch; onTapped: chip.tapped() }
+    }
+
+    function dismissPrompt() {
+        if (heading && heading !== "Quick Chats" && current.draft) heading = ""
+        else hide()
     }
 
     PanelWindow {
@@ -379,29 +387,41 @@ ShellRoot {
         Rectangle {
             id: card
             opacity: panel.waiting ? 0 : 1
-            width: Math.min(560, parent.width - 32)
+            // A landscape keyboard may leave only two touch rows. Keep the
+            // same text field mounted and focused as the columns reflow.
+            readonly property bool compact: root.mobileMode && panel.height < 300 && panel.width >= 580
+            readonly property int inset: compact ? (panel.height < 108 ? 3 : 6) : 16
+            readonly property int rowHeight: compact ? Math.min(48, Math.max(0, Math.floor((panel.height - 2 * inset - layout.rowSpacing) / 2))) : 48
+            width: compact ? Math.min(848, parent.width - 20) : Math.min(560, parent.width - 32)
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.max(8, (parent.height - height) * 0.40)
-            height: layout.implicitHeight + 32
+            y: Math.max(compact ? 0 : 8, (parent.height - height) * 0.40)
+            height: layout.implicitHeight + inset * 2
             radius: 24
             color: (root.mobileMode ? "#fa232e30" : "#fa24212f")
             border.color: (root.mobileMode ? "#507476" : "#5e566f")
-            Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on height { enabled: !card.compact; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             MouseArea { anchors.fill: parent }
-            ColumnLayout {
+            GridLayout {
                 id: layout
-                x: 16
-                y: 16
-                width: parent.width - 32
-                spacing: 12
+                x: card.inset
+                y: card.inset
+                width: parent.width - 2 * card.inset
+                columns: card.compact && !root.heading ? 2 : 1
+                rowSpacing: card.compact ? 4 : 12
+                columnSpacing: 8
                 RowLayout {
+                    id: promptTitle
                     Layout.fillWidth: true
+                    Layout.maximumWidth: layout.columns === 2 ? layout.width * 0.4 : Infinity
                     Caption {
                         Layout.fillWidth: true
-                        text: root.heading || (root.current.app ? "T3 Code   /   " + root.current.app : "T3 Code")
+                        Layout.leftMargin: card.compact ? 10 : 0
+                        text: root.heading || (card.compact && statusLine.text) || (root.current.app ? "T3 Code   /   " + root.current.app : "T3 Code")
                         textFormat: Text.PlainText
                         color: root.accent
-                        font.pixelSize: 15
+                        font.pixelSize: card.compact ? 14 : 15
+                        maximumLineCount: card.compact ? 2 : 1
+                        wrapMode: card.compact ? Text.Wrap : Text.NoWrap
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
@@ -415,19 +435,17 @@ ShellRoot {
                         }
                     }
                     Chip {
+                        visible: !card.compact || !!root.heading
                         Layout.preferredWidth: 44
                         title: "✕"
-                        onTapped: {
-                            if (root.heading && root.heading !== "Quick Chats" && root.current.draft) root.heading = ""
-                            else root.hide()
-                        }
+                        onTapped: root.dismissPrompt()
                     }
                 }
                 ListView {
                     id: chooser
                     visible: !!root.heading
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(contentHeight, panel.height * 0.48)
+                    Layout.preferredHeight: Math.min(contentHeight, panel.height * 0.48, Math.max(0, panel.height - 2 * card.inset - layout.rowSpacing - promptTitle.implicitHeight))
                     clip: true
                     spacing: 6
                     model: root.menu
@@ -446,7 +464,7 @@ ShellRoot {
                     Layout.fillWidth: true
                     Chip {
                         Layout.fillWidth: true
-                        title: root.simulated ? (card.width < 400 ? "Offline" : "Offline simulator") : root.current.destination + (root.current.thread ? "" : "  ▾")
+                        title: root.simulated ? (card.width < 400 || (card.compact && root.chats.length) ? "Offline" : "Offline simulator") : root.current.destination + (root.current.thread ? "" : "  ▾")
                         enabled: !root.simulated && !root.current.thread && !root.current.busy && !root.current.dispatching
                         onTapped: root.destinations()
                     }
@@ -462,13 +480,20 @@ ShellRoot {
                         title: "Attach current screen"
                         onTapped: { root.showing = false; delay.start() }
                     }
+                    Chip {
+                        visible: card.compact
+                        Layout.preferredWidth: 44
+                        title: "✕"
+                        onTapped: root.dismissPrompt()
+                    }
                 }
                 RowLayout {
+                    id: contextRow
                     visible: !root.heading && !root.current.busy && (!!root.current.screen || !!root.current.selection)
                     Layout.fillWidth: true
                     Rectangle {
                         visible: !!root.current.screen
-                        Layout.preferredHeight: 64
+                        Layout.preferredHeight: card.compact ? card.rowHeight : 64
                         Layout.preferredWidth: 78
                         radius: 10
                         color: (root.mobileMode ? "#142021" : "#14121c")
@@ -493,9 +518,10 @@ ShellRoot {
                     }
                 }
                 Flickable {
-                    visible: !root.heading && !!root.current.answer
+                    id: response
+                    visible: !root.heading && !!root.current.answer && (!card.compact || !contextRow.visible)
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(reply.implicitHeight, Math.max(64, panel.height * 0.36))
+                    Layout.preferredHeight: card.compact ? card.rowHeight : Math.min(reply.implicitHeight, Math.max(64, panel.height * 0.36))
                     clip: true
                     contentHeight: reply.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
@@ -512,8 +538,9 @@ ShellRoot {
                     }
                 }
                 Caption {
+                    id: statusLine
                     Layout.fillWidth: true
-                    visible: !root.heading && !!text
+                    visible: !card.compact && !root.heading && !!text
                     text: root.current.error || (root.current.state === "waiting" ? "Open T3 Code to respond." :
                           root.current.busy ? "Working…" : "")
                     textFormat: Text.PlainText
@@ -524,11 +551,12 @@ ShellRoot {
                 RowLayout {
                     Layout.fillWidth: true
                     visible: !root.heading
+                    Layout.columnSpan: contextRow.visible || response.visible ? 1 : layout.columns
                     TextField {
                         id: entry
                         font.family: root.uiFont
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 48
+                        Layout.preferredHeight: card.rowHeight
                         enabled: !root.current.busy && !root.current.dispatching
                         placeholderText: root.current.thread ? "Follow up…" : "Ask anything…"
                         background: Rectangle { radius: 14; color: (root.mobileMode ? "#162224" : "#181620") }

@@ -12,10 +12,13 @@ Canvas {
         sky.addColorStop(1, "#112126")
         ctx.fillStyle = sky
         ctx.fillRect(0, 0, w, h)
+        // Keep the bright disk clear of the centered wordmark on short screens.
+        const sunX = w > h ? w * 0.8 : w * 0.55
+        const scale = Math.min(w, h)
         for (let i = 4; i >= 0; i--) {
             ctx.fillStyle = i ? "rgba(255,228,168,0.035)" : "#ffcf77"
             ctx.beginPath()
-            ctx.arc(w * 0.55, h * 0.656, w * (0.17 + i * 0.102), 0, Math.PI * 2)
+            ctx.arc(sunX, h * 0.656, scale * (0.17 + i * 0.102), 0, Math.PI * 2)
             ctx.fill()
         }
 
