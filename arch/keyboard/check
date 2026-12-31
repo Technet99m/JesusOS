@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Compare the package's reusable layouts with the simulator's XDG tree.
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+tmp=$(mktemp -d)
+trap 'find "$tmp" -depth -delete' EXIT
+
+# Exercise package() without downloading or running an ARM payload.
+startdir=$tmp/recipe
+pkgdir=$tmp/root
+mkdir -p "$startdir/runtime"
+cp -a ../package/. ../touch ../keyboard "$startdir/"
+touch "$startdir"/{T3-LICENSE,LICENSE,NOTICE}
+(
+    # shellcheck source=/dev/null
+    source "$startdir/PKGBUILD"
+    package
+)
+
+# Run the real setup but stop before schema compilation and the Wayland client.
+mkdir "$tmp/bin"
+ln -s /usr/bin/true "$tmp/bin/glib-compile-schemas"
+ln -s /usr/bin/true "$tmp/bin/squeekboard"
+XDG_RUNTIME_DIR=$tmp/run PATH="$tmp/bin:$PATH" ./osk
+sim=$tmp/run/osk/data/squeekboard/keyboards
+# The installed tree must still work after relocation.
+assets=$tmp/layouts
+mv "$pkgdir/usr/lib/jesusos/keyboard" "$assets"
+for purpose in . number email url pin terminal; do
+    file=$assets/$purpose/us.yaml
+    cmp "$sim/$purpose/us.yaml" "$file"
+    [[ $(realpath "$file") == "$assets/"* ]] || { echo "Layout points outside package: $file" >&2; exit 1; }
+done
+cmp us.yaml "$assets/us.yaml"
+cmp number.yaml "$assets/number/us.yaml"
+grep -q 'Separator: .*text: "@"' "$assets/email/us.yaml"
+grep -q 'Separator: .*text: "/"' "$assets/url/us.yaml"
+echo "ok - simulator and package keyboard layouts"

@@ -26,18 +26,8 @@ if [[ ${2:-} == resize ]]; then
     exit 0
 fi
 
-layouts=$XDG_DATA_HOME/squeekboard/keyboards
-mkdir -p "$layouts"/{email,url,number,pin,terminal} "$state/schemas" "$state/config/gtk-3.0" "$state/config/glib-2.0/settings"
-
-# Squeekboard selects a directory by Wayland input purpose. LatinIME
-# changes just the comma key for email addresses and URLs.
-for purpose in . pin terminal; do
-    ln -sfn "$src/us.yaml" "$layouts/$purpose/us.yaml"
-done
-ln -sfn "$src/number.yaml" "$layouts/number/us.yaml"
-sed '/Separator:/s|","|"@"|g' "$src/us.yaml" > "$layouts/email/us.yaml"
-sed '/Separator:/s|","|"/"|g' "$src/us.yaml" > "$layouts/url/us.yaml"
-
+"$src/install-layouts" "$XDG_DATA_HOME/squeekboard/keyboards"
+mkdir -p "$state/schemas" "$state/config/gtk-3.0" "$state/config/glib-2.0/settings"
 mkdir -p "$state/data/icons/hicolor/scalable"
 ln -sfn "$src/icons" "$state/data/icons/hicolor/scalable/actions"
 ln -sfn "$src/style.css" "$state/config/gtk-3.0/gtk.css"

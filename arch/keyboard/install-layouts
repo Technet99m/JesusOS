@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Stage the same self-contained Squeekboard tree in the package and simulator.
+set -euo pipefail
+dest=${1:?Usage: ./install-layouts DESTDIR}
+[[ $dest == /* && $dest != / ]] || { echo "Use an absolute staging directory" >&2; exit 1; }
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+install -Dm644 -t "$dest" us.yaml number.yaml
+# Like LatinIME, change the comma key on both alphabetic views.
+sed '/Separator:/s|","|"@"|g' us.yaml > "$dest/email.yaml"
+sed '/Separator:/s|","|"/"|g' us.yaml > "$dest/url.yaml"
+chmod 644 "$dest"/{email,url}.yaml
+
+# Squeekboard selects a directory by Wayland input purpose. Keep the links
+# relative so the staged tree can move independently of the source checkout.
+for purpose in number email url pin terminal; do
+    layout=$purpose
+    case $purpose in pin|terminal) layout=us ;; esac
+    install -d "$dest/$purpose"
+    ln -sfn "../$layout.yaml" "$dest/$purpose/us.yaml"
+done
