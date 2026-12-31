@@ -1,3 +1,0 @@
-/(product|system/product)/bin/jos(/.*)?         u:object_r:jesus_runtime_file:s0
-/(product|system/product)/bin/jos/jesusd        u:object_r:jesus_runtime_exec:s0
-/data/misc_ce/0/jesusos(/.*)?                   u:object_r:jesus_runtime_data_file:s0

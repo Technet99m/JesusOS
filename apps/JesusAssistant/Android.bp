@@ -1,8 +1,0 @@
-android_app {
-    name: "JesusAssistant",
-    product_specific: true,
-    srcs: ["src/**/*.java"],
-    sdk_version: "current",
-    min_sdk_version: "33",
-    target_sdk_version: "37",
-}

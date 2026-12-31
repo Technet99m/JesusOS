@@ -1,8 +1,0 @@
-# org.jesusos.fetch, the home screen widgets. Like any untrusted app without network access, but it
-# may read how busy the processor is. That file has no information about single apps.
-type jesus_widgets, domain, coredomain;
-
-app_domain(jesus_widgets)
-
-allow jesus_widgets { proc_loadavg proc_stat }:file r_file_perms;
-allow jesus_widgets { app_api_service system_api_service }:service_manager find;

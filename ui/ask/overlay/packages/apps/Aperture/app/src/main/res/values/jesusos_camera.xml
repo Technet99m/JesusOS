@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Goldfish assigns virtual scene and image sources IDs starting at 10.
-         Aperture otherwise considers only 0 and 1 on this emulator. -->
-    <bool name="config_enableAuxCameras">true</bool>
-</resources>

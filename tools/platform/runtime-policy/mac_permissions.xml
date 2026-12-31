@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<policy>
-    <signer signature="@JESUS_CLIENT" >
-      <package name="org.jesusos.assistant">
-        <seinfo value="jesus_client" />
-      </package>
-    </signer>
-</policy>

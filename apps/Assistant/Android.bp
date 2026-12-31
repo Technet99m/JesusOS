@@ -1,7 +1,0 @@
-// Build only as a test fixture. Do not add this module to PRODUCT_PACKAGES.
-android_test_helper_app {
-    name: "JesusAssistantFixture",
-    srcs: ["src/**/*.java"],
-    sdk_version: "current",
-    min_sdk_version: "29",
-}

@@ -1,8 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.jesusos.wgseed">
-    <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35" />
-    <instrumentation
-        android:name="org.jesusos.wgmanager.Seed"
-        android:targetPackage="org.jesusos.wgmanager" />
-    <application android:allowBackup="false" android:testOnly="true" />
-</manifest>

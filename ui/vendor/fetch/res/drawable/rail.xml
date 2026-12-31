@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!--
-     SPDX-FileCopyrightText: The JesusOS Project
-     SPDX-License-Identifier: Apache-2.0
--->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <stroke android:width="1.5dp" android:color="@color/w_text" />
-    <corners android:radius="6dp" />
-</shape>

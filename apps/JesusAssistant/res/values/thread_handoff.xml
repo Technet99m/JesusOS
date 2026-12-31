@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="thread_missed_title">That chat didn’t open</string>
-    <string name="thread_missed_body">The request to open it is no longer valid. Go back and open the chat again, or continue to Agents.</string>
-    <string name="thread_missed_continue">Continue to Agents</string>
-</resources>
