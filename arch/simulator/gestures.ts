@@ -38,3 +38,44 @@ export class TouchSequence {
     this.done = remaining
   }
 }
+
+// The simulator's single contact uses output fractions, independent of the
+// phone resolution and the scale or letterboxing of the viewer.
+export function contact(
+  action: "d" | "m" | "u" | "c",
+  point: Point,
+  rect: Pick<DOMRect, "left" | "top" | "width" | "height">,
+) {
+  function fraction(value: number) {
+    return Math.round(Math.max(0, Math.min(value, 1)) * 65535)
+      .toString(16)
+      .padStart(4, "0")
+  }
+  return (
+    action +
+    fraction((point.clientX - rect.left) / rect.width) +
+    fraction((point.clientY - rect.top) / rect.height)
+  )
+}
+
+// Keep different viewers from finishing or moving each other's contact.
+export class ContactWriter {
+  private owner?: object
+
+  constructor(private write: (packet: Uint8Array) => void) {}
+
+  receive(peer: object, data: string) {
+    if (data.length !== 9 || !/^[dmuc][0-9a-f]{8}$/.test(data)) return
+    const action = data[0]
+    if (action === "d" ? !!this.owner : this.owner !== peer) return
+    const packet = new Uint8Array(5)
+    packet[0] = data.charCodeAt(0)
+    packet.set(Uint8Array.fromHex(data.slice(1)), 1)
+    this.write(packet)
+    this.owner = action === "u" || action === "c" ? undefined : peer
+  }
+
+  release(peer: object) {
+    if (this.owner === peer) this.receive(peer, "c00000000")
+  }
+}

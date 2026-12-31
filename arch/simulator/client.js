@@ -1,8 +1,9 @@
 import RFB from "@novnc/novnc"
-import { direction, TouchSequence } from "./gestures"
+import { contact, direction, TouchSequence } from "./gestures"
 
 const screen = document.querySelector("main")
-const rfb = new RFB(screen, "ws://" + location.host + "/display")
+const socket = new WebSocket("ws://" + location.host + "/display")
+const rfb = new RFB(screen, socket)
 rfb.scaleViewport = true
 rfb.showDotCursor = true
 rfb.addEventListener("disconnect", () => {
@@ -37,6 +38,7 @@ for (const type of ["mousedown", "mousemove", "mouseup"]) {
 }
 window.addEventListener("blur", () => {
   drag = undefined
+  cancel(false)
 })
 
 // Defer a single pointer until a tap or real movement. A second finger
@@ -55,6 +57,18 @@ function mouse(type, touch) {
     }),
   )
 }
+// Taps stay on the pointer path for controls that ignore wl_touch, notably
+// Ardia's toolbar. A drag belongs to exactly one device until lift or cancel.
+function finger(action, point) {
+  if (socket.readyState === WebSocket.OPEN)
+    socket.send(contact(action, point, canvas.getBoundingClientRect()))
+}
+function cancel(remaining) {
+  if (pointer === "touch") finger("c", last)
+  else if (pointer) mouse("mouseup", last)
+  sequence.cancel(remaining)
+  first = pointer = undefined
+}
 for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
   screen.addEventListener(
     type,
@@ -62,16 +76,9 @@ for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
       e.preventDefault()
       e.stopImmediatePropagation()
       const touches = Array.from(e.touches)
-      if (type === "touchcancel") {
-        if (pointer) mouse("mouseup", last)
-        sequence.cancel(touches.length > 0)
-        first = pointer = undefined
+      if (type === "touchcancel" || (touches.length > 1 && pointer)) {
+        cancel(touches.length > 0)
         return
-      }
-      if (touches.length > 1 && pointer) {
-        mouse("mouseup", last)
-        pointer = false
-        sequence.cancel()
       }
       swipe(sequence.update(touches, scale()))
       if (touches.length > 1) {
@@ -80,16 +87,20 @@ for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
         first = last = touches[0]
       } else if (first) {
         const t = touches[0] ?? e.changedTouches[0]
-        if (
-          !pointer &&
-          (type === "touchend" ||
-            Math.hypot(t.clientX - first.clientX, t.clientY - first.clientY) > 10 * scale())
-        ) {
-          mouse("mousedown", first)
-          pointer = true
+        const end = type === "touchend"
+        if (!pointer) {
+          const moved =
+            Math.hypot(t.clientX - first.clientX, t.clientY - first.clientY) > 10 * scale()
+          if (!end && !moved) return
+          pointer = SIM_TOUCH && moved ? "touch" : "mouse"
+          if (pointer === "touch") finger("d", first)
+          else mouse("mousedown", first)
         }
+        if (pointer === "touch") {
+          if (!end || t.clientX !== last.clientX || t.clientY !== last.clientY) finger("m", t)
+          if (end) finger("u", t)
+        } else mouse(end ? "mouseup" : "mousemove", t)
         last = t
-        if (pointer) mouse(type === "touchend" ? "mouseup" : "mousemove", t)
         if (type === "touchend") first = pointer = undefined
       }
     },

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { direction, TouchSequence } from "./gestures"
+import { contact, ContactWriter, direction, TouchSequence } from "./gestures"
 
 function pair(x: number, y: number) {
   return [0, 1].map((identifier) => ({ identifier, clientX: x + identifier * 32, clientY: y }))
@@ -45,4 +45,37 @@ test("reject pinches, three fingers, cancellation, and ordinary app scrolling", 
   swipe.update([start[0]], 1)
   swipe.update([pair(0, 160)[0]], 1)
   expect(swipe.update([], 1)).toBeUndefined()
+})
+
+test("single contact coordinates follow a scaled and letterboxed screen", () => {
+  const rect = { left: 15, top: 2, width: 360, height: 840 }
+  expect(contact("d", { clientX: 195, clientY: 422 }, rect)).toBe("d80008000")
+  expect(contact("m", { clientX: -1, clientY: 920 }, rect)).toBe("m0000ffff")
+})
+
+test("the viewer forwards one complete contact and cancels on disconnect", () => {
+  const packets: number[][] = []
+  const writer = new ContactWriter((packet) => packets.push([...packet]))
+  const a = {},
+    b = {}
+  for (const data of ["", "d0000000", "d0000ffff!", "dnotvalid", "m00000000", "u00000000"])
+    writer.receive(a, data)
+  writer.receive(a, "d0000ffff")
+  writer.receive(b, "d00000000")
+  writer.receive(b, "m00000000")
+  writer.receive(b, "u00000000")
+  writer.release(b)
+  writer.receive(a, "m12345678")
+  writer.release(a)
+  writer.receive(a, "u00000000")
+  writer.receive(b, "d80004000")
+  writer.receive(b, "u80004000")
+  writer.release(b)
+  expect(packets).toEqual([
+    ["d".charCodeAt(0), 0, 0, 255, 255],
+    ["m".charCodeAt(0), 18, 52, 86, 120],
+    ["c".charCodeAt(0), 0, 0, 0, 0],
+    ["d".charCodeAt(0), 128, 0, 64, 0],
+    ["u".charCodeAt(0), 128, 0, 64, 0],
+  ])
 })

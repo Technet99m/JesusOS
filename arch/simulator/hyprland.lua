@@ -20,6 +20,7 @@ swipe("ALT + RIGHT", "left")
 swipe("ALT + Q", "down")
 hl.bind("ALT + RETURN", hl.dsp.exec_cmd("foot -c /sim/foot.ini"))
 hl.on("hyprland.start", function()
-    hl.exec_cmd("wayvnc -R -u /run/phone/vnc")
+    -- Finish registering the touch device before the viewer connects.
+    hl.exec_cmd("if test -p /run/phone/touch; then hyprctl plugin load /run/phone/touch.so; fi; exec wayvnc -R -u /run/phone/vnc")
     hl.exec_cmd("quickshell -p /package/shell.qml > /run/phone/mobile.log 2>&1")
 end)

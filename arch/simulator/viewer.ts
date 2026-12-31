@@ -1,7 +1,25 @@
+import { constants, openSync, writeSync } from "node:fs"
 import { createConnection, type Socket } from "node:net"
+import { dirname, join } from "node:path"
+import { ContactWriter } from "./gestures"
 
 const socket = process.argv[2]
-const bundle = await Bun.build({ entrypoints: [import.meta.dir + "/client.js"], target: "browser" })
+// Only the private guest plugin opens the read end. No new network port.
+let touch: ContactWriter | undefined
+try {
+  const fd = openSync(
+    join(dirname(socket), "touch"),
+    constants.O_WRONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW,
+  )
+  touch = new ContactWriter((packet) => writeSync(fd, packet))
+} catch {
+  console.warn("Simulator touchscreen unavailable. Using VNC pointer drags.")
+}
+const bundle = await Bun.build({
+  entrypoints: [import.meta.dir + "/client.js"],
+  target: "browser",
+  define: { SIM_TOUCH: String(!!touch) },
+})
 if (!bundle.success) throw new AggregateError(bundle.logs)
 const client = await bundle.outputs[0].text()
 const port = Number(process.env.SIM_PORT ?? 4876)
@@ -42,9 +60,12 @@ Bun.serve({
       ws.data.peer?.resume()
     },
     message(ws, data) {
-      ws.data.peer?.write(data)
+      // noVNC sends only binary frames. Text is reserved for a single contact.
+      if (typeof data === "string") touch?.receive(ws.data, data)
+      else ws.data.peer?.write(data)
     },
     close(ws) {
+      touch?.release(ws.data)
       ws.data.peer?.destroy()
     },
   },

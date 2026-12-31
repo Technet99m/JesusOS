@@ -20,6 +20,14 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 0' INT TERM
+# Match the installed Hyprland ABI. The plugin and FIFO live for one
+# isolated session only. Without development headers, retain VNC drags.
+if command -v g++ >/dev/null && flags=$(pkg-config --cflags hyprland aquamarine); then
+    read -r -a cflags <<< "$flags"
+    if g++ -std=c++26 -shared -fPIC "${cflags[@]}" touch.cpp -o "$runtime/touch.so"; then
+        mkfifo -m 600 "$runtime/touch"
+    fi
+fi
 ./session "$runtime" &
 session=$!
 children+=("$session")
