@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="camera_ask_title">Ask about this photo</string>
+    <string name="camera_ask_captured">Photo captured</string>
     <string name="camera_ask_close">Close</string>
     <string name="camera_ask_image">Photo to send</string>
     <string name="camera_ask_question_label">Question</string>

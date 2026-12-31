@@ -284,7 +284,11 @@ final class LiveReply
         changed();
         if (sheet != null || phone.active() || draft != null) return;
         if (panel == null) fallback();
-        else new Covered(panel).watch();
+        else {
+            if (photo && readable != null)
+                CameraAskActivity.confirmCapture(panel.findViewById(R.id.camera_ask_captured));
+            new Covered(panel).watch();
+        }
     }
 
     /** Whether the first question of a conversation was refused, so there is no conversation. */
@@ -1903,6 +1907,7 @@ final class LiveReply
         boolean picture = compose && subject != null && subject.picture != null;
         boolean cramped = cramped();
         visible(R.id.live_picture_row, picture && !cramped);
+        visible(R.id.camera_ask_captured, picture && subject.photo);
         ImageView shown = panel.findViewById(R.id.live_picture);
         shown.setImageBitmap(picture ? subject.picture : null);
         shown.setAlpha(pictureAllowed() ? 1 : .4f);
