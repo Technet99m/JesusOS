@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eu
+case ${1:-prompt} in
+    capture) exec /package/jesus-t3 capture focused ;;
+    discard) exec /package/jesus-t3 discard "$2" ;;
+    request) read -r _; echo '{"error":"Simulator offline. No message sent."}' ;;
+    prompt|settings) exec quickshell ipc -p /package/shell.qml call prompt "${1:-prompt}" ;;
+esac

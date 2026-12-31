@@ -2,6 +2,7 @@
 # Check the touch integration without a phone.
 #   ./check [KERNEL_TREE]   with a tree, also check that the patch applies or is in it
 set -euo pipefail
+unset JESUSOS_MOBILE
 tree=${1:+$(realpath -- "$1")}
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 fail() { echo "not ok - $*" >&2; exit 1; }
@@ -38,6 +39,11 @@ if command -v Hyprland >/dev/null; then
   out=$(XDG_RUNTIME_DIR=$tmp/run Hyprland --verify-config -c "$tmp/verify.lua" 2>&1) || fail "Hyprland: $out"
   grep -q 'config ok' <<<"$out" || fail "Hyprland: $out"
   echo "ok - Hyprland parses touch.lua"
+  sed "s|/usr/lib/jesusos/mobile.lua|$PWD/../package/mobile.lua|" "$tmp/verify.lua" > "$tmp/mobile.lua"
+  out=$(JESUSOS_MOBILE=1 XDG_RUNTIME_DIR=$tmp/run Hyprland --verify-config -c "$tmp/mobile.lua" 2>&1) ||
+    fail "mobile layout: $out"
+  grep -q 'config ok' <<<"$out" || fail "mobile layout: $out"
+  echo "ok - Hyprland parses the mobile layout"
   sed "s|/usr/share/jesusos/hypr/touch.lua|$PWD/touch.lua|" ../probe/session.lua > "$tmp/session.lua"
   out=$(XDG_RUNTIME_DIR=$tmp/run Hyprland --verify-config -c "$tmp/session.lua" 2>&1) || fail "RAM session: $out"
   grep -q 'config ok' <<<"$out" || fail "RAM session: $out"

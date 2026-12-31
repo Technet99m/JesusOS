@@ -9,3 +9,7 @@ hl.config({ input = { touchdevice = { output = "DSI-1" } } })
 if o.cmd_present("jesus-t3") then
   o.bind("SUPER + SHIFT + SPACE", "Quick Chat", "/usr/bin/jesus-t3")
 end
+
+if os.getenv("JESUSOS_MOBILE") == "1" then
+  dofile("/usr/lib/jesusos/mobile.lua")
+end

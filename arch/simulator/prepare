@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Local Arch dependencies only. The simulator never installs packages on the host.
+set -euo pipefail
+cd "$(dirname "$0")"
+bun install --frozen-lockfile
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/jesusos-simulator
+mkdir -p "$cache"
+cd "$cache"
+fetch() {
+    local sum=$1 url=$2 file=${2##*/}
+    if [[ ! -f $file ]] || ! sha256sum -c --status <<<"$sum  $file"; then
+        curl -fLsS --retry 2 "$url" -o "$file"
+        sha256sum -c <<<"$sum  $file"
+    fi
+}
+deps=$(mktemp -d "$cache/deps.XXXXXXXX")
+pacman -Sp --print-format '%h %l' sway wayvnc foot quickshell |
+    while read -r sum url; do
+        fetch "$sum" "$url"
+        bsdtar -C "$deps" -xf "${url##*/}" usr
+    done
+
+# Aquamarine 0.16 binds xdg_wm_base v6 unconditionally. Sway 1.12 offers v5.
+# Negotiate the advertised version in a private copy for nested Hyprland only.
+if [[ $(pkg-config --modversion aquamarine) == 0.16.0 ]]; then
+    fetch 42339c3096c9de6582c0d71bc86b7e63334a3faf6a2b917d385ad093caf66c3c \
+        https://codeload.github.com/hyprwm/aquamarine/tar.gz/refs/tags/v0.16.0
+    bsdtar -xf v0.16.0
+    sed -i 's/\&xdg_wm_base_interface, 6/\&xdg_wm_base_interface, std::min(version, 6u)/' \
+        aquamarine-0.16.0/src/backend/Wayland.cpp
+    cmake -S aquamarine-0.16.0 -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --target aquamarine -j 4
+    cp -a build/libaquamarine.so* "$deps/usr/lib/"
+fi
+ln -sfn "$deps/usr" current

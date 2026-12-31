@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+deps=${XDG_CACHE_HOME:-$HOME/.cache}/jesusos-simulator/current
+render=${SIM_RENDER_NODE:-/dev/dri/renderD128}
+# A nested backend still needs DMA-BUF. Never bind a card, input, sound or
+# backlight device, a desktop socket, a system bus, or the caller's home.
+gpu=(--dev-bind "$render" "$render" --ro-bind /sys /sys)
+if grep -q '^DRIVER=nvidia$' "/sys/class/drm/${render##*/}/device/uevent"; then
+    gpu+=(--dev-bind /dev/nvidiactl /dev/nvidiactl --dev-bind /dev/nvidia0 /dev/nvidia0
+          --dev-bind /dev/nvidia-uvm /dev/nvidia-uvm --setenv GBM_BACKEND nvidia-drm
+          --ro-bind /proc/driver/nvidia /proc/driver/nvidia)
+fi
+exec bwrap --unshare-all --die-with-parent --new-session --clearenv \
+    --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib /lib64 --symlink usr/bin /bin \
+    --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/localtime /etc/localtime \
+    --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/passwd /etc/passwd \
+    --ro-bind /etc/group /etc/group --ro-bind /etc/machine-id /etc/machine-id \
+    --tmpfs /usr/share/dbus-1/services \
+    --dev /dev --proc /proc --tmpfs /tmp --tmpfs /home --dir /home/phone \
+    "${gpu[@]}" --bind "$1" /run/phone --ro-bind "$deps" /deps \
+    --ro-bind "$PWD" /sim --ro-bind "$PWD/../package" /package \
+    --setenv LD_LIBRARY_PATH /deps/lib --setenv PATH /sim:/deps/bin:/usr/bin \
+    --setenv SHELL /bin/bash --setenv USER phone --setenv HOME /home/phone --chdir /home/phone \
+    --setenv XDG_RUNTIME_DIR /run/phone --setenv LANG C.UTF-8 \
+    --setenv GSETTINGS_BACKEND memory --setenv QT_QPA_PLATFORM wayland --setenv QT_QUICK_BACKEND software \
+    --setenv WLR_BACKENDS headless --setenv WLR_RENDERER gles2 --setenv WLR_RENDER_DRM_DEVICE "$render" \
+    --setenv JESUSOS_MOBILE 1 --setenv JESUSOS_SIMULATOR 1 \
+    dbus-run-session -- sway --unsupported-gpu -c /sim/sway.conf

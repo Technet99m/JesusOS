@@ -8,15 +8,30 @@ import Quickshell.Wayland
 ShellRoot {
     id: root
     property bool showing: false
+    readonly property bool mobileMode: Quickshell.env("JESUSOS_MOBILE") === "1"
+    readonly property bool simulated: Quickshell.env("JESUSOS_SIMULATOR") === "1"
+    readonly property string uiFont: !mobileMode ? Qt.application.font.family :
+        (Qt.fontFamilies().includes("JetBrains Mono") ? "JetBrains Mono" : "JetBrainsMono Nerd Font")
+    readonly property bool blocked: mobileMode && (!session.item || session.item.locked || !!session.item.sheet)
+    Loader {
+        id: session
+        active: root.mobileMode
+        source: active ? "Mobile.qml" : ""
+        onLoaded: {
+            item.mono = root.uiFont
+            item.promptOpen = Qt.binding(() => root.showing || delay.running || capture.running)
+            item.cornerRequested.connect(() => root.open("corner"))
+        }
+    }
     readonly property var phone: Quickshell.screens.find(s => s.name === "DSI-1") || Quickshell.screens[0]
     property string output: ""
     property var chats: []
     property var current: fresh("corner")
     property var menu: []
     property string heading: ""
-    readonly property color ink: "#f4f1ff"
-    readonly property color muted: "#b8b3c8"
-    readonly property color accent: "#cdb4ff"
+    readonly property color ink: (root.mobileMode ? "#e2f4f1" : "#f4f1ff")
+    readonly property color muted: (root.mobileMode ? "#a8c6c4" : "#b8b3c8")
+    readonly property color accent: (root.mobileMode ? "#87d5d3" : "#cdb4ff")
 
     function fresh(shortcut) {
         return {shortcut, title: "", draft: "", answer: "", state: "", thread: "", app: "",
@@ -45,6 +60,7 @@ ShellRoot {
         showing = true
     }
     function open(gesture) {
+        if (blocked) return
         if (showing) { hide(); return }
         if (capture.running || delay.running) return
         current = fresh(gesture)
@@ -223,8 +239,9 @@ ShellRoot {
     IpcHandler {
         target: "prompt"
         function prompt(): void { root.open("keyboard") }
-        function settings(): void { root.settings() }
+        function settings(): void { if (!root.blocked) root.settings() }
         function ask(shortcut: string, text: string): void {
+            if (root.blocked) return
             const chat = root.fresh(shortcut)
             chat.draft = text
             root.output = ""
@@ -248,7 +265,7 @@ ShellRoot {
     }
     PanelWindow {
         screen: root.phone
-        visible: !root.showing && root.chats.length > 0 && !delay.running && !capture.running
+        visible: !root.blocked && !root.showing && root.chats.length > 0 && !delay.running && !capture.running
         anchors { right: true; bottom: true }
         margins { right: 12; bottom: 108 }
         implicitWidth: 58
@@ -268,7 +285,7 @@ ShellRoot {
         id: corner
         required property bool rightEdge
         screen: root.phone
-        visible: !root.showing
+        visible: !root.blocked && !root.showing && (!root.mobileMode || session.item.apps.length > 0)
         anchors { bottom: true; left: !rightEdge; right: rightEdge }
         implicitWidth: 40
         implicitHeight: 36
@@ -298,17 +315,21 @@ ShellRoot {
     Corner { rightEdge: false }
     Corner { rightEdge: true }
 
+    component Caption: Text {
+        font.family: root.uiFont
+    }
+
     component Chip: Rectangle {
         id: chip
         required property string title
         signal tapped()
         implicitHeight: 44
         radius: 13
-        color: touch.pressed ? "#584972" : "#393546"
+        color: touch.pressed ? (root.mobileMode ? "#3c6666" : "#584972") : (root.mobileMode ? "#304447" : "#393546")
         Accessible.role: Accessible.Button
         Accessible.name: title
         Accessible.onPressAction: tapped()
-        Text {
+        Caption {
             anchors.fill: parent
             anchors.leftMargin: 12
             anchors.rightMargin: 12
@@ -330,7 +351,7 @@ ShellRoot {
         visible: root.showing
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Normal
-        color: "#48070611"
+        color: (root.mobileMode ? "#48071111" : "#48070611")
         WlrLayershell.namespace: "jesus-prompt"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
@@ -345,8 +366,8 @@ ShellRoot {
             y: Math.max(8, (parent.height - height) * 0.40)
             height: layout.implicitHeight + 32
             radius: 24
-            color: "#fa24212f"
-            border.color: "#5e566f"
+            color: (root.mobileMode ? "#fa232e30" : "#fa24212f")
+            border.color: (root.mobileMode ? "#507476" : "#5e566f")
             Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             MouseArea { anchors.fill: parent }
             ColumnLayout {
@@ -357,7 +378,7 @@ ShellRoot {
                 spacing: 12
                 RowLayout {
                     Layout.fillWidth: true
-                    Text {
+                    Caption {
                         Layout.fillWidth: true
                         text: root.heading || (root.current.app ? "T3 Code   /   " + root.current.app : "T3 Code")
                         textFormat: Text.PlainText
@@ -367,7 +388,7 @@ ShellRoot {
                         elide: Text.ElideRight
                     }
                     Chip {
-                        visible: !root.heading
+                        visible: !root.heading && !root.simulated
                         Layout.preferredWidth: 94
                         title: "Open  ↗"
                         onTapped: {
@@ -407,8 +428,8 @@ ShellRoot {
                     Layout.fillWidth: true
                     Chip {
                         Layout.fillWidth: true
-                        title: root.current.destination + (root.current.thread ? "" : "  ▾")
-                        enabled: !root.current.thread && !root.current.busy && !root.current.dispatching
+                        title: root.simulated ? "Offline simulator" : root.current.destination + (root.current.thread ? "" : "  ▾")
+                        enabled: !root.simulated && !root.current.thread && !root.current.busy && !root.current.dispatching
                         onTapped: root.destinations()
                     }
                     Chip {
@@ -432,7 +453,7 @@ ShellRoot {
                         Layout.preferredHeight: 64
                         Layout.preferredWidth: 78
                         radius: 10
-                        color: "#14121c"
+                        color: (root.mobileMode ? "#142021" : "#14121c")
                         Image {
                             anchors.fill: parent
                             anchors.margins: 3
@@ -441,7 +462,7 @@ ShellRoot {
                             cache: false
                             sourceSize.height: 220
                         }
-                        Text { anchors.right: parent.right; anchors.margins: 6; text: "×"; color: root.ink; font.pixelSize: 20 }
+                        Caption { anchors.right: parent.right; anchors.margins: 6; text: "×"; color: root.ink; font.pixelSize: 20 }
                         Accessible.name: "Remove screenshot"
                         Accessible.role: Accessible.Button
                         TapHandler { onTapped: root.clearFrame(root.current) }
@@ -461,7 +482,7 @@ ShellRoot {
                     contentHeight: reply.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollBar {}
-                    Text {
+                    Caption {
                         id: reply
                         width: parent.width - 8
                         text: root.current.answer
@@ -472,7 +493,7 @@ ShellRoot {
                         lineHeight: 1.25
                     }
                 }
-                Text {
+                Caption {
                     Layout.fillWidth: true
                     visible: !root.heading && !!text
                     text: root.current.error || (root.current.state === "waiting" ? "Open T3 Code to respond." :
@@ -487,11 +508,12 @@ ShellRoot {
                     visible: !root.heading
                     TextField {
                         id: entry
+                        font.family: root.uiFont
                         Layout.fillWidth: true
                         Layout.preferredHeight: 48
                         enabled: !root.current.busy && !root.current.dispatching
                         placeholderText: root.current.thread ? "Follow up…" : "Ask anything…"
-                        background: Rectangle { radius: 14; color: "#181620" }
+                        background: Rectangle { radius: 14; color: (root.mobileMode ? "#162224" : "#181620") }
                         leftPadding: 14
                         font.pixelSize: 17
                         color: root.ink
