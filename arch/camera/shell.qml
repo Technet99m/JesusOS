@@ -18,6 +18,11 @@ ShellRoot {
         function set(key: string, value: string): void {
             camera[key] = JSON.parse(value)
         }
+        function resize(w: int, h: int): void {
+            const window = camera.contentItem.Window.window
+            window.width = w
+            window.height = h
+        }
         function state(): string {
             if (root.destroyed)
                 return JSON.stringify({
@@ -31,7 +36,9 @@ ShellRoot {
                 photos,
                 pictures
             } = camera
+            const view = camera.contentItem.children.find(item => item.objectName === "viewfinder")
             return JSON.stringify({
+                preview: [view.width, view.height],
                 available,
                 mode,
                 left,

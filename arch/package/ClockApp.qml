@@ -6,6 +6,7 @@ FloatingWindow {
     id: app
     required property string mono
     required property ClockState clockState
+    readonly property bool wide: width >= 560 && width > height
     property string page: "Clock"
     title: "Clock"
     color: "#1a282b"
@@ -68,7 +69,9 @@ FloatingWindow {
     Row {
         id: tabs
         width: parent.width
-        height: 64
+        // Leave the label and Save reachable while the keyboard is up.
+        visible: !alarms.compact
+        height: !visible ? 0 : app.wide ? 48 : 64
         Repeater {
             model: ["Alarm", "Clock", "Timer", "Stopwatch"]
             Item {
@@ -111,10 +114,10 @@ FloatingWindow {
             visible: app.page === "Clock"
             Item {
                 id: dial
-                width: Math.min(parent.width - 48, parent.height * 0.6, 400)
+                width: app.wide ? Math.min(parent.height - 20, parent.width * 0.44, 360) : Math.min(parent.width - 48, parent.height * 0.6, 400)
                 height: width
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.max(16, parent.height * 0.08)
+                x: (parent.width * (app.wide ? 0.5 : 1) - width) / 2
+                y: app.wide ? (parent.height - height) / 2 : Math.max(16, parent.height * 0.08)
                 readonly property int second: clock.seconds
                 Repeater {
                     model: 60
@@ -146,18 +149,15 @@ FloatingWindow {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: Qt.formatDateTime(clock.date, app.clockState.hour24 ? "ddd d MMM" : "ap · ddd d MMM")
                         color: "#87d5d3"
-                        font.pixelSize: 17
+                        font.pixelSize: Math.min(17, dial.width / 12)
                     }
                 }
             }
             Card {
                 id: upcoming
-                anchors {
-                    top: dial.bottom
-                    topMargin: 32
-                    horizontalCenter: parent.horizontalCenter
-                }
-                width: parent.width - 40
+                x: app.wide ? parent.width / 2 : 20
+                y: app.wide ? (parent.height - height) / 2 : dial.y + dial.height + 32
+                width: parent.width - x - 20
                 height: 76
                 readonly property real at: {
                     void clock.minutes
@@ -194,6 +194,9 @@ FloatingWindow {
         }
 
         ClockAlarms {
+            id: alarms
+            compact: app.wide && app.height < 244 && visible && !!draft
+            wide: app.wide
             anchors.fill: parent
             visible: app.page === "Alarm"
             mono: app.mono
@@ -202,6 +205,7 @@ FloatingWindow {
         }
 
         ClockTimers {
+            wide: app.wide
             anchors.fill: parent
             visible: app.page === "Timer"
             mono: app.mono
@@ -221,12 +225,12 @@ FloatingWindow {
             }
             Row {
                 id: total
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.max(24, parent.height * 0.12)
+                x: (parent.width * (app.wide ? 0.46 : 1) - width) / 2
+                y: app.wide ? (actions.y - height) / 2 : Math.max(24, parent.height * 0.12)
                 Label {
                     id: seconds
                     text: Time.duration(stopwatch.elapsed)
-                    font.pixelSize: Math.min(84, (stopwatch.width - 40) / (0.62 * (text.length + 1.6)))
+                    font.pixelSize: Math.min(84, (stopwatch.width * (app.wide ? 0.46 : 1) - 40) / (0.62 * (text.length + 1.6)))
                     font.weight: Font.Light
                 }
                 Label {
@@ -238,13 +242,14 @@ FloatingWindow {
             }
             ListView {
                 anchors {
-                    top: total.bottom
-                    topMargin: 28
+                    top: app.wide ? parent.top : total.bottom
+                    topMargin: app.wide ? 10 : 28
                     bottom: actions.top
-                    bottomMargin: 16
-                    horizontalCenter: parent.horizontalCenter
+                    bottomMargin: app.wide ? 10 : 16
+                    right: parent.right
+                    rightMargin: 20
                 }
-                width: parent.width - 40
+                width: parent.width * (app.wide ? 0.54 : 1) - (app.wide ? 20 : 40)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: app.clockState.laps
@@ -287,7 +292,7 @@ FloatingWindow {
                 id: actions
                 anchors {
                     bottom: parent.bottom
-                    bottomMargin: 28
+                    bottomMargin: app.wide ? 12 : 28
                     horizontalCenter: parent.horizontalCenter
                 }
                 spacing: 12

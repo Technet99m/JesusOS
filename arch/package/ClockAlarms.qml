@@ -7,6 +7,8 @@ Item {
     required property string mono
     required property ClockState clockState
     required property int minute
+    required property bool wide
+    required property bool compact
     // The alarm in the editor, or null for the list.
     property var draft: null
 
@@ -23,7 +25,7 @@ Item {
         required property int initial
         property var format: n => Time.two(n)
         readonly property alias value: tumbler.currentIndex
-        width: 120
+        width: page.wide ? 102 : 120
         spacing: 4
         function step(by) {
             tumbler.currentIndex = (tumbler.currentIndex + by + count) % count
@@ -38,7 +40,7 @@ Item {
         Tumbler {
             id: tumbler
             width: parent.width
-            height: 180
+            height: page.wide ? Math.min(180, Math.max(88, page.height - 120)) : 180
             model: wheel.count
             visibleItemCount: 3
             wrap: true
@@ -47,7 +49,7 @@ Item {
             delegate: Label {
                 required property int index
                 text: wheel.format(index)
-                font.pixelSize: page.clockState.hour24 || wheel.count === 60 ? 46 : 30
+                font.pixelSize: Math.min(tumbler.height / 3.6, page.clockState.hour24 || wheel.count === 60 ? 46 : 30)
                 font.weight: Font.Light
                 opacity: Math.max(0.15, 1 - Math.abs(Tumbler.displacement) * 0.7)
                 horizontalAlignment: Text.AlignHCenter
@@ -74,9 +76,9 @@ Item {
         anchors {
             fill: parent
             leftMargin: 20
-            rightMargin: 20
-            topMargin: 20
-            bottomMargin: 108
+            rightMargin: page.wide ? 104 : 20
+            topMargin: page.wide ? 12 : 20
+            bottomMargin: page.wide ? 12 : 108
         }
         spacing: 12
         clip: true
@@ -186,11 +188,8 @@ Item {
     ClockButton {
         id: add
         visible: !page.draft
-        anchors {
-            bottom: parent.bottom
-            bottomMargin: 28
-            horizontalCenter: parent.horizontalCenter
-        }
+        x: page.wide ? parent.width - width - 20 : (parent.width - width) / 2
+        y: page.wide ? (parent.height - height) / 2 : parent.height - height - 28
         width: 64
         height: 64
         radius: 32
@@ -214,47 +213,60 @@ Item {
         sourceComponent: Item {
             id: editor
             property var days: page.draft.days
+            // Above the landscape keyboard only the label and its actions fit.
+            readonly property bool typing: page.compact
+            function remove() {
+                const id = page.draft.id
+                page.draft = null
+                page.clockState.removeAlarm(id)
+            }
             Flickable {
                 id: scroll
                 // The keyboard resizes the window after the field takes focus.
                 // Keep the alarm label above the fixed Save and Cancel row.
                 function revealLabel() {
-                    if (label.activeFocus)
+                    if (page.wide)
+                        contentY = 0
+                    else if (label.activeFocus)
                         contentY = Math.max(0, form.y + label.y + label.height + 20 - height)
                 }
                 onHeightChanged: Qt.callLater(revealLabel)
                 anchors {
                     fill: parent
-                    bottomMargin: 108
+                    bottomMargin: page.wide ? 0 : 108
                 }
-                contentHeight: form.height + 40
+                contentHeight: page.wide ? height : form.y + form.height + 20
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                Row {
+                    id: wheels
+                    visible: !editor.typing
+                    x: page.wide ? 12 : (editor.width - width) / 2
+                    y: page.wide ? (editor.height - height) / 2 : 20
+                    spacing: 16
+                    Wheel {
+                        id: hour
+                        name: "Hour"
+                        count: 24
+                        initial: page.draft.hour
+                        format: n => page.clockState.hour24 ? Time.two(n) : (n % 12 || 12) + (n < 12 ? " am" : " pm")
+                    }
+                    Wheel {
+                        id: minute
+                        name: "Minute"
+                        count: 60
+                        initial: page.draft.minute
+                    }
+                }
                 Column {
                     id: form
-                    x: 20
-                    y: 20
-                    width: parent.width - 40
-                    spacing: 26
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: 16
-                        Wheel {
-                            id: hour
-                            name: "Hour"
-                            count: 24
-                            initial: page.draft.hour
-                            format: n => page.clockState.hour24 ? Time.two(n) : (n % 12 || 12) + (n < 12 ? " am" : " pm")
-                        }
-                        Wheel {
-                            id: minute
-                            name: "Minute"
-                            count: 60
-                            initial: page.draft.minute
-                        }
-                    }
+                    x: page.wide && !editor.typing ? wheels.x + wheels.width + 16 : 20
+                    y: !page.wide ? wheels.y + wheels.height + 26 : editor.typing ? (editor.height - height) / 2 : (buttons.y - height) / 2
+                    width: editor.typing ? editor.width - 300 : editor.width - x - 20
+                    spacing: page.wide ? 8 : 26
                     Row {
                         id: week
+                        visible: !editor.typing
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 5
                         Repeater {
@@ -273,6 +285,7 @@ Item {
                     }
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        visible: !editor.typing
                         text: Time.dayNames(editor.days)
                         color: "#87d5d3"
                         font.pixelSize: 14
@@ -297,37 +310,42 @@ Item {
                         }
                     }
                     ClockButton {
-                        visible: page.draft.id > 0
+                        visible: !page.wide && page.draft.id > 0
                         width: parent.width
                         height: 56
                         mono: page.mono
                         label: "Delete alarm"
                         border.color: "#88ffb4ab"
-                        onTapped: {
-                            const id = page.draft.id
-                            page.draft = null
-                            page.clockState.removeAlarm(id)
-                        }
+                        onTapped: editor.remove()
                     }
                 }
             }
             Row {
-                anchors {
-                    bottom: parent.bottom
-                    bottomMargin: 28
-                    horizontalCenter: parent.horizontalCenter
-                }
+                id: buttons
+                readonly property bool deletable: page.wide && !editor.typing && page.draft.id > 0
+                readonly property real part: (width - (deletable ? 2 : 1) * spacing) / (deletable ? 3 : 2)
+                x: editor.typing ? editor.width - width - 20 : form.x
+                y: editor.typing ? (editor.height - height) / 2 : editor.height - height - (page.wide ? 8 : 28)
+                width: editor.typing ? 248 : form.width
                 spacing: 12
                 ClockButton {
-                    width: (editor.width - 52) / 2
-                    height: 64
+                    visible: buttons.deletable
+                    width: buttons.part
+                    mono: page.mono
+                    label: "Delete"
+                    border.color: "#88ffb4ab"
+                    onTapped: editor.remove()
+                }
+                ClockButton {
+                    width: buttons.part
+                    height: page.wide ? 48 : 64
                     mono: page.mono
                     label: "Cancel"
                     onTapped: page.draft = null
                 }
                 ClockButton {
-                    width: (editor.width - 52) / 2
-                    height: 64
+                    width: buttons.part
+                    height: page.wide ? 48 : 64
                     mono: page.mono
                     label: "Save"
                     primary: true

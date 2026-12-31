@@ -149,6 +149,20 @@ class Camera(unittest.TestCase):
         self.start()
         self.become(photos=newest)
 
+    def test_rotation_keeps_the_preview_and_a_single_capture(self):
+        self.start()
+        self.call("resize 630 260")
+        self.become(mode="live", preview=[195, 260])
+        self.do("shutter")
+        self.become(mode="review", preview=[195, 260])
+        self.call("resize 450 980")
+        self.become(mode="review", preview=[450, 600])
+        self.do("keep")
+        self.do("keep")
+        self.become(mode="live", error="")
+        self.assertEqual(len(self.files()), 1)
+        self.clean()
+
     def test_a_failed_save_keeps_the_photo_for_a_retry(self):
         self.pictures.mkdir(mode=0o500)
         self.start()

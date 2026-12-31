@@ -11,6 +11,7 @@ PanelWindow {
     required property string text
     required property int more
     required property string againLabel
+    readonly property bool wide: width >= 560 && width > height
     signal stopped
     signal again
     screen: Quickshell.screens.find(s => s.name === "DSI-1") || Quickshell.screens[0]
@@ -44,9 +45,9 @@ PanelWindow {
     }
     Column {
         x: 24
-        y: parent.height * 0.2
-        width: parent.width - 48
-        spacing: 18
+        y: alert.wide ? (parent.height - height) / 2 : parent.height * 0.2
+        width: alert.wide ? parent.width * 0.55 - 36 : parent.width - 48
+        spacing: alert.wide ? 8 : 18
         Label {
             text: alert.title
             color: "#87d5d3"
@@ -54,7 +55,7 @@ PanelWindow {
         }
         Label {
             text: Qt.formatDateTime(now.date, alert.hour24 ? "HH:mm" : "h:mm ap")
-            font.pixelSize: Math.min(92, width / (alert.hour24 ? 3.4 : 5.2))
+            font.pixelSize: Math.min(alert.wide ? 68 : 92, width / (alert.hour24 ? 3.4 : 5.2))
             font.weight: Font.Light
         }
         Label {
@@ -69,13 +70,9 @@ PanelWindow {
         }
     }
     Column {
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-            margins: 24
-            bottomMargin: 48
-        }
+        x: alert.wide ? parent.width * 0.55 + 12 : 24
+        y: alert.wide ? (parent.height - height) / 2 : parent.height - height - 48
+        width: parent.width - x - 24
         spacing: 14
         ClockButton {
             width: parent.width

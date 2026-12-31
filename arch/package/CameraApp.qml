@@ -135,14 +135,19 @@ FloatingWindow {
         textFormat: Text.PlainText
     }
 
+    // Keep the same 3:4 capture through a turn. In landscape, reserve a
+    // column for controls so the preview can use the full window height.
+    readonly property bool wide: width >= 560 && width > height
+    readonly property real controlsWidth: wide ? Math.max(320, Math.min(480, width * 0.52)) : Math.min(width, 480)
+    readonly property real controlX: wide ? (width - controlsWidth) : (width - controlsWidth) / 2
     readonly property bool reviewing: mode === "review" || mode === "saving"
     readonly property bool finding: !reviewing && mode !== "photos"
 
     Item {
         id: top
         z: 1
-        x: 16
-        width: parent.width - 32
+        x: app.wide ? app.controlX + 16 : 16
+        width: (app.wide ? app.controlsWidth : parent.width) - 32
         height: 64
         Row {
             visible: app.finding && app.available
@@ -202,11 +207,13 @@ FloatingWindow {
 
     Rectangle {
         id: view
-        // The photo keeps its shape. Short windows get a narrower preview.
-        width: Math.round(Math.min(parent.width, Math.max(0, parent.height - top.height - 196) * 0.75))
+        objectName: "viewfinder"
+        readonly property real areaWidth: app.wide ? app.controlX : parent.width
+        readonly property real areaHeight: app.wide ? parent.height : Math.max(0, parent.height - top.height - 196)
+        width: Math.round(Math.min(areaWidth, areaHeight * 0.75))
         height: Math.round(width / 0.75)
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: top.height + Math.max(0, Math.round((parent.height - top.height - height - 236) / 3))
+        x: Math.round((areaWidth - width) / 2)
+        y: app.wide ? Math.round((areaHeight - height) / 2) : top.height + Math.max(0, Math.round((parent.height - top.height - height - 236) / 3))
         color: "#0d1719"
 
         Loader {
@@ -243,8 +250,8 @@ FloatingWindow {
         Column {
             visible: !app.available && app.mode !== "photos"
             anchors.centerIn: parent
-            width: parent.width - 64
-            spacing: 18
+            width: parent.width - (app.wide ? 12 : 64)
+            spacing: app.wide ? 6 : 18
             Shape {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 72
@@ -399,12 +406,10 @@ FloatingWindow {
 
     Item {
         id: bottom
-        anchors {
-            top: view.bottom
-            bottom: parent.bottom
-            horizontalCenter: parent.horizontalCenter
-        }
-        width: Math.min(parent.width, 480)
+        x: app.controlX
+        y: app.wide ? top.height : view.y + view.height
+        width: app.controlsWidth
+        height: parent.height - y
 
         Column {
             visible: app.finding
@@ -458,6 +463,7 @@ FloatingWindow {
                     function open() {
                         if (!enabled)
                             return
+                        notice.visible = false
                         app.mode = "photos"
                         album.positionViewAtBeginning()
                     }
