@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Quick Chat Settings
+Exec=jesus-t3 settings
+Icon=org.jesusos.T3
+Categories=Settings;
+Actions=Login;Files;
+
+[Desktop Action Login]
+Name=Sign in to Codex
+Exec=foot -H codex login --device-auth
+
+[Desktop Action Files]
+Name=Pair a linked machine for screenshots
+Exec=foot -H jesus-t3 link

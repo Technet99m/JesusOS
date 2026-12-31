@@ -1,0 +1,16 @@
+#!/bin/bash
+# Load touch.lua from the user's Hyprland config, once. Runs at each login.
+set -euo pipefail
+
+lua=/usr/share/jesusos/hypr/touch.lua
+hypr=${XDG_CONFIG_HOME:-$HOME/.config}/hypr
+
+# The same choice of file as omamobile-setup-user makes for phone.lua.
+target=$hypr/looknfeel.lua
+if [[ -f $hypr/hyprland.lua ]] && ! grep -q looknfeel "$hypr/hyprland.lua"; then
+  target=$hypr/hyprland.lua
+fi
+[[ -f $target ]] || { echo "jesusos-touch-setup: no $target yet; trying again at the next login" >&2; exit 0; }
+grep -qF "$lua" "$target" && exit 0
+# pcall: removing the file must not break the session's config.
+printf '\n-- JesusOS touch settings\npcall(dofile, "%s")\n' "$lua" >>"$target"

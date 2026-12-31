@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Build in a private workspace. No adb, fastboot or device access.
+set -euo pipefail
+src=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+out=${JESUSOS_OUT:?Set JESUSOS_OUT to an absolute build directory outside the checkout}
+[[ $out == /* && $out != / ]] || exit 2
+mkdir -p "$out"
+out=$(realpath "$out")
+[[ $out != "$src" && $out != "$src/"* ]] || exit 2
+cd "$out"
+device=instantnoodlep
+port=b93a72f9f886cef10073952277a922e9429e06b3
+oma=c4623572be1c141d602cf99a83ae0bf9e3eea09c
+linux=32be298676d2d4bd190c6e84f573b801f77d9015
+export ALARM_CACHE="$out/cache"
+
+checkout() {
+  local dir=$1 repo=$2 rev=$3
+  if [[ ! -d $dir/.git ]]; then
+    git init -q "$dir"
+    git -C "$dir" fetch --depth=1 "https://github.com/$repo.git" "$rev"
+    git -C "$dir" switch --detach "$rev"
+  fi
+  [[ $(git -C "$dir" rev-parse HEAD) == "$rev" && -z $(git -C "$dir" status --porcelain) ]] ||
+    { echo "Expected clean $repo at $rev in $dir" >&2; exit 1; }
+}
+
+sources() {
+  checkout port inumineq/omamobile-instantnoodlep "$port"
+  checkout oma omamobile/omamobile "$oma"
+}
+
+kernel() {
+  sources
+  checkout kernel inumineq/linux-omarchy-mobile "$linux"
+  local config
+  config=$(mktemp -d "$out/config.XXXXXXXX")
+  make -C kernel O="$config" ARCH=arm64 LLVM=1 defconfig
+  mv "$config/.config" "$config/base.config"
+  echo CONFIG_WIREGUARD=m > "$config/jesus.config"
+  if [[ ${ram_only:-0} == 1 ]]; then
+    cat "$src/arch/ram.config" >> "$config/jesus.config"
+  fi
+  (cd "$config" && "$out/kernel/scripts/kconfig/merge_config.sh" -m -Q -O . base.config \
+    "$out/port/device/$device/kernel-daily.config" jesus.config)
+  make -C kernel O="$config" ARCH=arm64 LLVM=1 olddefconfig
+  grep -qx 'CONFIG_WIREGUARD=m' "$config/.config"
+  grep -qx 'CONFIG_TOUCHSCREEN_S6SY761=y' "$config/.config"
+  # The port exports a Git tree. Include the input fix in that tree without
+  # modifying the pinned checkout or depending on an uncommitted diff.
+  local patched
+  patched=$(
+    cd kernel
+    export GIT_INDEX_FILE="$config/index"
+    git read-tree "$linux"
+    git apply --cached "$src/arch/touch/0001-Input-s6sy761-report-BTN_TOUCH.patch"
+    export GIT_AUTHOR_DATE=2000-01-01T00:00:00Z GIT_COMMITTER_DATE=2000-01-01T00:00:00Z
+    git -c user.name=JesusOS -c user.email=build@jesusos.invalid commit-tree "$(git write-tree)" -p "$linux" -m 'Report touch frame state on OnePlus 8 Pro'
+  )
+  if [[ ${ram_only:-0} == 1 ]]; then
+    grep -qx '# CONFIG_SCSI_UFSHCD is not set' "$config/.config"
+    grep -qx '# CONFIG_BLK_DEV_SD is not set' "$config/.config"
+  fi
+  mkdir -p host/scripts
+  ln -sfn "$out/port/device" host/device
+  # shellcheck disable=SC2016
+  sed 's|^rm -f -- .*|for link in "$out/staging/lib/modules/$release/"{build,source}; do if [[ -L $link ]]; then unlink "$link"; fi; done|' \
+    port/scripts/build-kernel > host/scripts/build-kernel
+  cp port/scripts/compare-kernel-build host/scripts/
+  bash host/scripts/build-kernel "$@" "$out/kernel" "$patched" "$config/.config" "$out/daily"
+  local release
+  release=$(cat daily/build/include/config/kernel.release)
+  # Omamobile extracts this under /usr/lib/modules, the port archives from /.
+  tar -C daily/staging/lib/modules -cf - "$release" | zstd -T0 -o "daily/build/modules-$release.tar.zst"
+}
+
+initramfs() {
+  sources
+  # Alpine replaces packages in place. Refresh the two pins from the port's
+  # original 2.14.13 to 2.14.15, retaining upstream signature verification.
+  mkdir -p init-tools/scripts
+  sed -e 's/^APK_TOOLS_VERSION=.*/APK_TOOLS_VERSION=2.14.15-r0/' \
+      -e 's/^APK_TOOLS_SHA256=.*/APK_TOOLS_SHA256=1e3f3ef9b817b148990ebd266c3560b200741773b91cc6bfdb484bd929dce854/' \
+      -e 's/^APK_STATIC_SHA256=.*/APK_STATIC_SHA256=4b6985d248e89cc263d264cf46d71ea7982578403903f43d8dd37a5cdf1f496e/' \
+    port/scripts/prepare-initramfs-root.sh > init-tools/scripts/prepare.sh
+  sh init-tools/scripts/prepare.sh --root "$out/initramfs" --kernel-build "$out/daily/build"
+}
+
+boot() {
+  local input
+  for input in "${JESUSOS_SSH_KEY:?provide an SSH public key}" "${JESUSOS_STOCK_OVERLAY:?provide the matching stock DTBO entry}" "${MKBOOTIMG:?provide the path to mkbootimg.py}"; do
+    [[ $input == /* && -f $input ]] || { echo 'Boot inputs must be absolute file paths.' >&2; exit 2; }
+  done
+  initramfs
+  port/tools/build-instantnoodlep-probe --boot 2 --root userdata --enforce-size-ceiling \
+    --kernel daily/artifacts/Image.gz --dtb daily/artifacts/sm8250-oneplus-instantnoodlep.dtb \
+    --omarchy-mobile "$out/oma" --initramfs-root "$out/initramfs" --ssh-key "$JESUSOS_SSH_KEY" \
+    --stock-overlay "$JESUSOS_STOCK_OVERLAY" --mkbootimg "$MKBOOTIMG" --out "$out/boot.img"
+}
+
+# shellcheck source=arch/assemble
+source "$src/arch/assemble"
+case ${1:-} in
+  kernel) shift; kernel "$@" ;;
+  probe-kernel) shift; ram_only=1; kernel "$@" ;;
+  probe) initramfs; "$src/arch/probe/build" ;;
+  sources) sources ;;
+  t3) t3_package ;;
+  initramfs) initramfs ;;
+  boot) boot ;;
+  compose) compose ;;
+  repository) repository ;;
+  image)
+    tree=$(cat "$out/composition")
+    export KERNEL_OUT="$out/daily/build"
+    "$tree/tools/build-rootfs" --local "$device" --channel local
+    ;;
+  *) echo 'Usage: arch/build sources | kernel | probe-kernel | probe | t3 | compose | repository | image | initramfs | boot' >&2; exit 2 ;;
+esac

@@ -1,0 +1,514 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+
+ShellRoot {
+    id: root
+    property bool showing: false
+    readonly property var phone: Quickshell.screens.find(s => s.name === "DSI-1") || Quickshell.screens[0]
+    property string output: ""
+    property var chats: []
+    property var current: fresh("corner")
+    property var menu: []
+    property string heading: ""
+    readonly property color ink: "#f4f1ff"
+    readonly property color muted: "#b8b3c8"
+    readonly property color accent: "#cdb4ff"
+
+    function fresh(shortcut) {
+        return {shortcut, title: "", draft: "", answer: "", state: "", thread: "", app: "",
+                environment: "", project: "", destination: "This phone", selection: "", screen: "",
+                busy: false, error: "", requestId: "", dispatching: false, run: ""}
+    }
+    function refresh(chat) {
+        chats = chats.slice()
+        if (current === chat) currentChanged()
+    }
+    function clearFrame(chat) {
+        if (chat.screen) Quickshell.execDetached(["jesus-t3", "discard", chat.screen])
+        chat.screen = ""
+        refresh(chat)
+    }
+    function hide() {
+        showing = false
+        heading = ""
+        menu = []
+        if (!chats.includes(current) && !current.busy) clearFrame(current)
+    }
+    function selectChat(chat) {
+        hide()
+        current = chat
+        entry.text = chat.draft
+        showing = true
+    }
+    function open(gesture) {
+        if (showing) { hide(); return }
+        if (capture.running || delay.running) return
+        current = fresh(gesture)
+        output = ""
+        entry.text = ""
+        delay.start()
+    }
+    function present(title, options) {
+        heading = title
+        menu = options
+        chooser.contentY = 0
+        showing = true
+    }
+    function listChats() {
+        output = ""
+        const ordered = chats.slice().sort((a,b) => Number(b.state === "waiting") - Number(a.state === "waiting"))
+        present("Quick Chats", ordered.map(chat => ({
+            label: (chat.error ? "Retry" : chat.state === "waiting" ? "Needs input" : chat.busy ? "Working" : "Done")
+                   + "   ·   " + chat.title,
+            action: () => selectChat(chat)
+        })))
+    }
+    function request(data, receive, failed) {
+        const worker = processFactory.createObject(root, {payload: JSON.stringify(data), receive, failed})
+        worker.running = true
+    }
+    Component {
+        id: processFactory
+        Process {
+            id: job
+            property string payload
+            property var receive
+            property var failed
+            property bool received: false
+            command: ["jesus-t3", "request"]
+            stdinEnabled: true
+            onStarted: { write(payload + "\n"); payload = "" }
+            stdout: SplitParser {
+                onRead: line => {
+                    job.received = true
+                    job.receive(JSON.parse(line))
+                }
+            }
+            onExited: code => {
+                if (code !== 0 || !received) failed()
+                destroy()
+            }
+        }
+    }
+    function options(title, req, map) {
+        const chat = current
+        present(title, [])
+        request(req, result => {
+            if (current === chat && heading === title && showing)
+                present(result.error || title, result.error ? [] : map(result))
+        }, () => {
+            if (current === chat && showing && heading === title)
+                present("Could not load choices. Check T3 Code.", [])
+        })
+    }
+    function projects(id, machine) {
+        options(machine + " projects", {op:"projects", environment:id}, r => r.projects.map(project => ({
+            label: project.name,
+            action: () => {
+                current.environment = id
+                current.project = project.id
+                current.destination = machine + "  /  " + project.name
+                current.requestId = ""
+                heading = ""
+                refresh(current)
+            }
+        })))
+    }
+    function destinations() {
+        options("New chat on", {op:"destinations"}, r =>
+            [{id:"", name:"This phone", online:true}].concat(r.links).map(link => ({
+                label: link.name + (link.online ? "" : "   ·   unavailable"),
+                action: link.online ? () => projects(link.id, link.name) : null
+            })))
+    }
+    function modelMenu(shortcut, result, resume) {
+        const chat = current
+        const choices = resume ? result.choices : [null].concat(result.choices)
+        present(choices.length ? "Model and reasoning" : "Sign in to a provider in T3 Code", choices.map(choice => ({
+            label: (JSON.stringify(result.current || null) === JSON.stringify(choice) ? "✓  " : "") +
+                   (!choice ? "Use project default" : choice.model + "   ·   " +
+                    (choice.options?.[0]?.value || "Default") + "   /   " + choice.instanceId),
+            action: () => {
+                heading = ""
+                request({op:"save", shortcut, choice}, () => {
+                    if (resume) submit(chat)
+                    else hide()
+                }, () => { chat.error = "Could not save shortcut"; refresh(chat) })
+            }
+        })))
+    }
+    function settings() {
+        selectChat(fresh("corner"))
+        const shortcuts = {corner:"Corner swipe", keyboard:"Meta + Shift + Space", home:"Home", voice:"Voice Ask"}
+        present("Quick Chat shortcuts", Object.keys(shortcuts).map(shortcut => ({
+            label: shortcuts[shortcut],
+            action: () => {
+                present("Loading models…", [])
+                request({op:"settings",shortcut}, result => {
+                    if (showing && heading === "Loading models…") modelMenu(shortcut, result, false)
+                }, () => present("Check T3 Code sign-in", []))
+            }
+        })))
+    }
+    function submit(chat, resume = false) {
+        if (chat.busy || chat.dispatching || (!resume && !chat.draft.trim())) return
+        chat.busy = true
+        chat.error = ""
+        if (!chat.title) chat.title = chat.draft.trim().slice(0,72)
+        chats = [chat].concat(chats.filter(c => c !== chat))
+        refresh(chat)
+        let accepted = resume
+        request({op:resume ? "resume" : "turn", shortcut:chat.shortcut, text:chat.draft.trim(),
+                 selection:chat.selection, app:chat.app, screen:chat.screen, project:chat.project,
+                 environment:chat.environment, thread:chat.thread, requestId:chat.requestId, run:chat.run},
+            event => {
+                if (event.requestId) chat.requestId = event.requestId
+                if (event.dispatching) chat.dispatching = true
+                if (event.choices) {
+                    chat.busy = false
+                    chat.error = "Choose a model to continue"
+                    if (chat === current && showing) modelMenu(chat.shortcut, event, true)
+                }
+                if (event.error) {
+                    chat.error = event.error
+                    chat.busy = resume
+                    if (resume) reconnect.createObject(root, {chat}).start()
+                }
+                if (event.warning) chat.error = event.warning
+                if (event.thread) {
+                    if (!accepted) {
+                        accepted = true
+                        chat.dispatching = false
+                        chat.thread = event.thread
+                        chat.run = event.run
+                        chat.requestId = ""
+                        chat.draft = ""
+                        if (current === chat) entry.text = ""
+                        chat.app = ""
+                        chat.selection = ""
+                        clearFrame(chat)
+                    }
+                    chat.state = event.state
+                    chat.answer = event.text
+                    chat.busy = ["running","queued","preparing","starting","waiting"].includes(event.state)
+                    if (event.state === "failed") chat.error = "Task failed. Open T3 Code for details."
+                }
+                refresh(chat)
+            },
+            () => {
+                chat.busy = false
+                if (accepted && chat.thread && chat.run && chat.state !== "completed") {
+                    chat.busy = true
+                    chat.error = "Reconnecting…"
+                    reconnect.createObject(root,{chat}).start()
+                } else if (!accepted) {
+                    chat.error = chat.dispatching ? "Delivery uncertain. Check T3 before sending again." :
+                        "Could not send. Check the connection or sign-in and retry."
+                }
+                refresh(chat)
+            })
+    }
+    Component {
+        id: reconnect
+        Timer {
+            required property var chat
+            interval: 5000
+            onTriggered: { chat.busy = false; root.submit(chat, true); destroy() }
+        }
+    }
+    IpcHandler {
+        target: "prompt"
+        function prompt(): void { root.open("keyboard") }
+        function settings(): void { root.settings() }
+        function ask(shortcut: string, text: string): void {
+            const chat = root.fresh(shortcut)
+            chat.draft = text
+            root.output = ""
+            root.selectChat(chat)
+            root.submit(chat)
+        }
+    }
+    Timer { id: delay; interval: 240; onTriggered: capture.running = true }
+    Process {
+        id: capture
+        command: ["jesus-t3", "capture", root.current.shortcut === "keyboard" ? "focused" : "DSI-1"]
+        stdout: StdioCollector { id: context; waitForEnd: true }
+        onExited: code => {
+            const data = code === 0 && context.text ? JSON.parse(context.text) : {}
+            root.output = data.output || ""
+            Object.assign(root.current, data)
+            if (code !== 0 || (data.app && !data.screen)) root.current.error = "Screen capture unavailable"
+            root.refresh(root.current)
+            root.showing = true
+        }
+    }
+    PanelWindow {
+        screen: root.phone
+        visible: !root.showing && root.chats.length > 0 && !delay.running && !capture.running
+        anchors { right: true; bottom: true }
+        margins { right: 12; bottom: 108 }
+        implicitWidth: 58
+        implicitHeight: 48
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "jesus-chats"
+        WlrLayershell.layer: WlrLayer.Top
+        Chip {
+            anchors.fill: parent
+            title: (root.chats.some(c => c.state === "waiting") ? "!  " : "✦  ") + root.chats.length
+            onTapped: root.listChats()
+        }
+    }
+    // Only the two bottom corners take touches while the prompt is hidden.
+    component Corner: PanelWindow {
+        id: corner
+        required property bool rightEdge
+        screen: root.phone
+        visible: !root.showing
+        anchors { bottom: true; left: !rightEdge; right: rightEdge }
+        implicitWidth: 40
+        implicitHeight: 36
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        WlrLayershell.namespace: "jesus-corner"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+        Item {
+            anchors.fill: parent
+            DragHandler {
+                target: null
+                property bool armed: false
+                onActiveTranslationChanged: {
+                    const inward = activeTranslation.x * (corner.rightEdge ? -1 : 1)
+                    const up = -activeTranslation.y
+                    armed = inward >= 32 && up >= 32 && inward < up * 3 && up < inward * 3
+                }
+                onActiveChanged: {
+                    if (active) armed = false
+                    else if (armed) root.open("corner")
+                }
+            }
+        }
+    }
+    Corner { rightEdge: false }
+    Corner { rightEdge: true }
+
+    component Chip: Rectangle {
+        id: chip
+        required property string title
+        signal tapped()
+        implicitHeight: 44
+        radius: 13
+        color: touch.pressed ? "#584972" : "#393546"
+        Accessible.role: Accessible.Button
+        Accessible.name: title
+        Accessible.onPressAction: tapped()
+        Text {
+            anchors.fill: parent
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            text: chip.title
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: root.ink
+            font.pixelSize: 14
+            font.weight: Font.Medium
+        }
+        TapHandler { id: touch; onTapped: chip.tapped() }
+    }
+
+    PanelWindow {
+        id: panel
+        screen: Quickshell.screens.find(s => s.name === root.output) || root.phone
+        visible: root.showing
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Normal
+        color: "#48070611"
+        WlrLayershell.namespace: "jesus-prompt"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        onVisibleChanged: if (visible) Qt.callLater(() => entry.forceActiveFocus())
+
+        MouseArea { anchors.fill: parent; onClicked: root.hide() }
+
+        Rectangle {
+            id: card
+            width: Math.min(560, parent.width - 32)
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Math.max(8, (parent.height - height) * 0.40)
+            height: layout.implicitHeight + 32
+            radius: 24
+            color: "#fa24212f"
+            border.color: "#5e566f"
+            Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            MouseArea { anchors.fill: parent }
+            ColumnLayout {
+                id: layout
+                x: 16
+                y: 16
+                width: parent.width - 32
+                spacing: 12
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.heading || (root.current.app ? "T3 Code   /   " + root.current.app : "T3 Code")
+                        textFormat: Text.PlainText
+                        color: root.accent
+                        font.pixelSize: 15
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    Chip {
+                        visible: !root.heading
+                        Layout.preferredWidth: 94
+                        title: "Open  ↗"
+                        onTapped: {
+                            Quickshell.execDetached(["jesus-t3", "open", root.current.thread, root.current.environment])
+                            root.hide()
+                        }
+                    }
+                    Chip {
+                        Layout.preferredWidth: 44
+                        title: "✕"
+                        onTapped: {
+                            if (root.heading && root.heading !== "Quick Chats" && root.current.draft) root.heading = ""
+                            else root.hide()
+                        }
+                    }
+                }
+                ListView {
+                    id: chooser
+                    visible: !!root.heading
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(contentHeight, panel.height * 0.48)
+                    clip: true
+                    spacing: 6
+                    model: root.menu
+                    delegate: Chip {
+                        required property var modelData
+                        width: chooser.width
+                        title: modelData.label
+                        enabled: !!modelData.action
+                        opacity: enabled ? 1 : 0.5
+                        onTapped: modelData.action()
+                    }
+                    ScrollBar.vertical: ScrollBar {}
+                }
+                RowLayout {
+                    visible: !root.heading
+                    Layout.fillWidth: true
+                    Chip {
+                        Layout.fillWidth: true
+                        title: root.current.destination + (root.current.thread ? "" : "  ▾")
+                        enabled: !root.current.thread && !root.current.busy && !root.current.dispatching
+                        onTapped: root.destinations()
+                    }
+                    Chip {
+                        visible: root.chats.length && !root.chats.includes(root.current)
+                        Layout.preferredWidth: 144
+                        title: "Reopen last chat"
+                        onTapped: root.selectChat(root.chats[0])
+                    }
+                    Chip {
+                        visible: !!root.current.thread && !root.current.busy && !root.current.screen
+                        Layout.preferredWidth: 172
+                        title: "Attach current screen"
+                        onTapped: { root.showing = false; delay.start() }
+                    }
+                }
+                RowLayout {
+                    visible: !root.heading && !root.current.busy && (!!root.current.screen || !!root.current.selection)
+                    Layout.fillWidth: true
+                    Rectangle {
+                        visible: !!root.current.screen
+                        Layout.preferredHeight: 64
+                        Layout.preferredWidth: 78
+                        radius: 10
+                        color: "#14121c"
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            source: root.current.screen ? "file://" + root.current.screen : ""
+                            fillMode: Image.PreserveAspectFit
+                            cache: false
+                            sourceSize.height: 220
+                        }
+                        Text { anchors.right: parent.right; anchors.margins: 6; text: "×"; color: root.ink; font.pixelSize: 20 }
+                        Accessible.name: "Remove screenshot"
+                        Accessible.role: Accessible.Button
+                        TapHandler { onTapped: root.clearFrame(root.current) }
+                    }
+                    Chip {
+                        visible: !!root.current.selection
+                        Layout.fillWidth: true
+                        title: "×   “" + root.current.selection.replace(/\s+/g, " ") + "”"
+                        onTapped: { root.current.selection = ""; root.refresh(root.current) }
+                    }
+                }
+                Flickable {
+                    visible: !root.heading && !!root.current.answer
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(reply.implicitHeight, Math.max(64, panel.height * 0.36))
+                    clip: true
+                    contentHeight: reply.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar {}
+                    Text {
+                        id: reply
+                        width: parent.width - 8
+                        text: root.current.answer
+                        textFormat: Text.PlainText
+                        color: root.ink
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 16
+                        lineHeight: 1.25
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: !root.heading && !!text
+                    text: root.current.error || (root.current.state === "waiting" ? "Open T3 Code to respond." :
+                          root.current.busy ? "Working…" : "")
+                    textFormat: Text.PlainText
+                    color: root.muted
+                    font.pixelSize: 14
+                    wrapMode: Text.Wrap
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !root.heading
+                    TextField {
+                        id: entry
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 48
+                        enabled: !root.current.busy && !root.current.dispatching
+                        placeholderText: root.current.thread ? "Follow up…" : "Ask anything…"
+                        background: Rectangle { radius: 14; color: "#181620" }
+                        leftPadding: 14
+                        font.pixelSize: 17
+                        color: root.ink
+                        placeholderTextColor: root.muted
+                        onTextEdited: root.current.draft = text
+                        onAccepted: root.submit(root.current)
+                        Keys.onEscapePressed: root.hide()
+                    }
+                    Chip {
+                        Layout.preferredWidth: 70
+                        title: "Send"
+                        enabled: !root.current.busy && !root.current.dispatching && !!entry.text.trim()
+                        opacity: enabled ? 1 : 0.55
+                        onTapped: root.submit(root.current)
+                    }
+                }
+            }
+        }
+    }
+}

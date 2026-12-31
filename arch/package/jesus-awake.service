@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep local T3 work running while locked
+BindsTo=jesus-t3.service
+After=jesus-t3.service
+
+[Service]
+ExecStart=/usr/bin/python /usr/lib/jesusos/awake.py
+Restart=on-failure
+RestartSec=5

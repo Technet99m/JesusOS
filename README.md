@@ -1,90 +1,61 @@
-# JesusOS
+# JesusOS for OnePlus 8 Pro
 
-JesusOS is an independent Android project based on [LineageOS 24.0](https://github.com/LineageOS/android/tree/lineage-24.0) (Android 17). Development starts in the **x86_64 Android Emulator**. The OnePlus 8 Pro (`instantnoodlep`) is the first physical target.
+This branch builds Arch Linux ARM for the OnePlus 8 Pro (`instantnoodlep`, IN2023). It combines [OmaMobile](https://github.com/omamobile/omamobile), [the OnePlus port](https://github.com/inumineq/omamobile-instantnoodlep) and a patched mainline Linux kernel. The previous LineageOS implementation is available at [e90db5d](https://github.com/Technet99m/JesusOS/tree/e90db5d).
 
-The goal is a touch-first Android phone for everyday use and a Linux workspace for its owner and their agents. T3 Code should be on the first Home screen and in the app list, connected to **This phone** at first unlock. On an unlocked phone, hold Power or press Meta+Space to ask a question over the current app. The prompt starts without a screenshot until you enable screen access. Choose a linked project explicitly when the work belongs on a computer.
+**Hardware validation is pending.** There are two separate outputs. Use only the RAM test for initial hardware evaluation. The full desktop root expects exclusive use of the phone's shared `userdata` partition. Installing it would destroy Android data on both slots. No command here boots or flashes a device.
 
-The [MVP plan](PLAN.md) has two acceptance paths.
+## RAM hardware test
 
-1. **Daily driver and T3 hub.** Send selected context to a new or existing thread, open a terminal in the same private project, and let the agent operate the phone with a temporary grant. Local threads and tools must work without a paired computer. A model turn can still require internet access and provider sign-in.
-2. **App integration testing.** A PC development thread sends a build and test request. The phone runs the test and returns scoped evidence to that thread. After a fix, the same task records a second build and a verified rerun without manual forwarding.
+The first test uses an Arch ARM shell, Wi-Fi utilities and firmware in the boot image, with BusyBox and Dropbear from the port's signed Alpine rescue environment. It has no desktop. The kernel omits the UFS host and SCSI disk drivers. Its board tree disables UFS and remote processors. PID 1 mounts only kernel and RAM filesystems, starts key-only SSH over USB NCM, and requests a normal reboot after five minutes. No disk discovery, filesystem growth, slot selection, partition mounts, NFS or root handoff run here.
 
-**Working.** Both the baseline and assistant images passed [two clean boots](tools/emulator/README.md), Home, Settings, Jelly, reboot and snapshot restore with test provisioning. The role-assigned assistant opened from Home, Settings and Jelly.
-
-**Local T3 on x86_64.** The [on-device T3 service](tools/local-agent/README.md) starts after owner unlock. Open [**Agents**](apps/JesusAssistant/README.md) for a full conversation. It uses the signed native client when available. To open the bundled T3 Code web client directly, touch and hold **Agents** and choose **Settings → Advanced → Web client**. Ask questions or request [a phone action](apps/PhoneAgent/README.md) in the same local conversation. Long-press the icon for setup and diagnostics. The local server and client ship together. A network-isolated test guest sent a message through the composer and received a scripted provider reply. This is an unofficial development integration for a private emulator.
-
-**Experimental.** The [live linked lab](tools/emulator/live-t3.md) delivered synthetic context and a follow-up through an authenticated host. The emulator work also exercises local Linux processes and phone tools. A host-driven test or a scripted model response proves only the steps it actually runs.
-
-**Planned acceptance.** Verify authenticated cloud turns from the phone, a shared terminal, and the complete two-way app test on the integrated image before hardware work.
-
-## Working with the source
-
-This Git repository contains the Android Repo manifest. Cloning it is enough to edit the project definition and roadmap. The platform source lives in a separate workspace managed by [Repo](https://source.android.com/docs/setup/reference/repo).
-
-- `jesus-24.0` is the JesusOS development base. Open pull requests against this branch in this fork.
-- `lineage-24.0` preserves the initial upstream branch. Track subsequent changes from [LineageOS/android](https://github.com/LineageOS/android) and review them before integration.
-- [Upstream notes](UPSTREAM.mkdn) describe LineageOS itself. Use the JesusOS URL below for this project.
-
-### Initialize a platform workspace
-
-Start with the default manifest on an x86_64 Linux host with KVM. Follow the [LineageOS host setup instructions](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for build packages. Use an empty directory on an SSD separate from this Git checkout. Plan for 64 GB RAM and about 500 GiB free for one target including cache and headroom.
-
-```sh
-repo init -u https://github.com/Technet99m/JesusOS.git -b jesus-24.0 --git-lfs --no-clone-bundle --depth=1
-repo list -a -p | grep -E '^(device/generic/goldfish|prebuilts/android-emulator|vendor/lineage)$'
-```
-
-Check that all three paths appear. The next command downloads the Android source tree and can take hours.
-
-```sh
-repo sync -c -j4 --no-tags --retry-fetches=2
-```
-
-This uses a shallow checkout. Rerun the same sync after a transient failure to reuse completed downloads. Wait for a successful exit and inspect `repo status` before building. If a WebView APK is still a Git LFS pointer, resolve the LFS download before continuing.
-
-### Build and test the phone
-
-Start in a fresh Bash shell at the root of the synced platform. Set the paths to this manifest checkout and a private evidence directory outside both trees. Put Repo on `PATH`. Use a single build at a time and choose a job count that leaves capacity for other work.
+Build on an Arch Linux host with Git, make, Clang and LLD 23.1.3, LLVM tools, bc, bison, flex, OpenSSL, libelf, Python, curl, cpio, gzip, zstd, bsdtar, dtc, kmod, OpenSSH and the [AOSP boot image tools](https://android.googlesource.com/platform/system/tools/mkbootimg/+/refs/tags/android-15.0.0_r1/). Keep the two Python tools and the gki directory together. Use a new output directory outside this checkout. The port requires a fresh kernel output and supports an explicit `--allow-toolchain-mismatch` flag for local builds.
 
 ```bash
-manifest=/path/to/JesusOS
-evidence=/path/to/private/evidence
-JOBS=4 "$manifest/tools/platform/build-phone.sh" "$evidence"
+export JESUSOS_OUT="$HOME/.cache/jesusos-ram"
+export JESUSOS_DTBO=/absolute/path/to/matching/lineage/dtbo.img
+export JESUSOS_SSH_KEY="$HOME/.ssh/id_ed25519.pub"
+export MKBOOTIMG=/absolute/path/to/mkbootimg.py
+arch/build probe-kernel
+arch/build probe
 ```
 
-The script saves the manifest commit and project revisions, selects `lineage_sdk_phone_x86_64` in userdebug mode with `breakfast`, checks the build graph and runs `m`. Each attempt has a separate log. A successful run records the product output path, fingerprint, QEMU image hashes and the presence or inventory of any local product additions. The resolved manifest records Git commits only. Keep a separate record of any local patches. Rerun the same command to reuse incremental outputs.
+The builder selects the unique overlay with board selector 0x4d63 and PCB range 0–0x38. Entry numbers vary between ROMs. It enforces the port's estimated kernel size ceiling, unpacks the finished image, compares the payloads, applies the overlay with fdtoverlay and also uses ufdt_apply_overlay if installed. The verified-probe file points to the output directory. Keep the build workspace private. Only the public SSH key enters the image.
 
-Use the output path from the second line of the run’s `target` file. The example assumes the standard output directory. Put Android SDK Platform-Tools on `PATH` if the build did not supply `adb`.
+### Recovery before testing
+
+Verify the exact model, installed ROM and selected DTBO against the saved build, the unlocked bootloader, the current slot and successful, unbootable and retry flags for **both** slots. Confirm that the current LineageOS slot is successful and bootable. Verify a separate personal-data backup, matching boot and recovery images and ROM checksums, and a known route back to LineageOS through the physical buttons and bootloader. A ROM archive does not back up personal data. Never unlock the bootloader as part of this test.
+
+The normal exit is a reboot to the unchanged active LineageOS slot. If Linux hangs, the [port's RAM runbook](https://github.com/inumineq/omamobile-instantnoodlep/blob/b93a72f9f886cef10073952277a922e9429e06b3/docs/runbooks/M1-RAM-RUNBOOK.md) describes holding Power and Volume Up for 10–30 seconds. [LineageOS lists both volume buttons and Power](https://github.com/LineageOS/lineage_wiki/blob/main/_data/devices/instantnoodlep.yml) for entering the bootloader from power-off. Confirm these on the actual handset first. If a RAM boot is refused, stop and restart the bootloader before any further attempt. The port observed a second attempt in the same session marking a slot unbootable. Compare both slots again before returning to LineageOS. Stop if flags changed. Do not switch slots, flash a partition or wipe data to recover from a refusal.
+
+After a separately authorized RAM boot, the display should show a test banner and touch events. With the host USB network interface on 172.16.42.2/24, the phone accepts USB SSH at 172.16.42.1. Verify the ephemeral host key for that session. Check the following while attended.
+
+- Confirm there are no SCSI disks or internal mounts in the kernel's block and mount lists.
+- Check panel output and press, drag and release. `probe touch` shows 24-byte input events. Type 0001 and code 014a indicate BTN_TOUCH. Verify both 1 and 0.
+- Run `probe report` for panel state, battery and charging telemetry and wireless interfaces. Check temperature and current over time. Stop on unusual heating or an unstable supply. The test does not set charging limits.
+- Run `probe wifi` to count visible access points with a passive scan. Association, throughput and suspend need separate tests.
+
+## Full Arch desktop
+
+Use a **different** build directory. The desktop build additionally needs makepkg, base-devel, GnuPG, repo-add, Docker with ARM64 execution, desktop-file-utils, squashfs-tools, Node and the asar CLI from @electron/asar 4.0.1.
 
 ```bash
-run="$evidence/phone-REPLACE_WITH_BUILD_RUN"
-export ANDROID_PRODUCT_OUT="$(sed -n '2p' "$run/target")"
-export PATH="$PWD/prebuilts/android-emulator/linux-x86_64:$PWD/out/host/linux-x86/bin:$PATH"
-emulator -accel-check
-bun "$manifest/tools/emulator/smoke.ts" --kind lineage --out "$evidence" --checksums "$run/images.sha256" --provision --restore-snapshot
+export JESUSOS_OUT="$HOME/.cache/jesusos-desktop"
+arch/build kernel
+arch/build repository
+arch/build image
 ```
 
-`--provision` skips first-run setup on disposable emulator data. See the [smoke test guide](tools/emulator/README.md) for the exact checks, reset, diagnostics and separate stock SDK mode. For app tests, build the [three fixture APKs](apps/FixtureTests/README.md) into one private directory and add `--fixtures "$out"` to the smoke command. The APKs are installed after the last reboot. They stay out of the system image.
+The composition file points to the private build tree. Its out/instantnoodlep directory contains the signed local package repository, compressed ext4 root and manifest. Keep the local signing key private. The full image still requires owner setup, matching device firmware and a separately prepared persistent boot image. The `boot` build target enables UFS and allows writes to userdata. It is unsuitable for a temporary test.
 
-After the baseline passes, [prepare the local runtime](tools/local-agent/README.md), [stage the product](tools/platform/product.md), rebuild and run the isolated `--this-phone` check. Use the separate `--panel` checks for the local draft panel. The unprivileged system app keeps drafts on this phone and supports a one-time local clock request. The panel also lets you preview explicitly shared text before creating a new thread with a read-only quote and a separate instruction field.
+### Quick Chat
 
-The following optional suites stay outside the product image. Use a fresh emulator for each suite and keep all generated files private.
+[Maria's t3code-bin package](https://aur.archlinux.org/packages/t3code-bin) supplies T3 Code Desktop. A small Electron launch hook keeps its window hidden at login and on close, and opens a specific local or linked conversation. Quit exits the app. Desktop owns the local server. The T3 CLI and Codex CLI are installed system-wide. Sign in through T3 or use `codex login --device-auth`. Credentials are never built into the image.
 
-| Suite                                                        | What it checks                                                                                                                           |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [Linked requests](apps/LinkedTests/README.md)                | A synthetic host drops both launch and follow-up replies. Three Android processes recover one thread with one delivered follow-up.       |
-| [Phone Use](apps/PhoneUse/README.md)                         | A signed test app controls one simulated feedback form, with explicit consent, cancellation and separate submission approval.            |
-| [WireGuard profiles](networking/wireguard/Manager/README.md) | The test app imports synthetic configurations, encrypts them and exercises simulated start, restart and stop controls.                   |
-| [Live WireGuard lab](networking/wireguard/Live/README.md)    | One Android VPN service runs four independent tunnels on x86_64. App probes check dual-stack traffic during individual restarts.         |
-| [WireGuard networking](networking/wireguard/README.md)       | A userdebug guest helper sets up two kernel interfaces for an ordinary app UID. The probe checks HTTP and direct DNS over IPv4 and IPv6. |
+- Swipe diagonally inward from either bottom corner for a fresh prompt on the phone. Meta+Shift+Space uses the focused output. Meta+Space remains the Omarchy menu. Remove the screenshot or primary selection before sending if needed.
+- Each new prompt starts on This phone in the home directory. Choose a project on this phone or a linked machine to change the destination. Local Quick Chats are tagged and hidden from the normal list. Use Open for full T3 controls and approvals.
+- Dismiss to keep work running. Tap the count to return to a chat or use Reopen last chat. The picker is session-local. T3 owns conversation history. Follow-ups only capture new context when explicitly requested.
+- Home prompts and Voice Ask send immediately. Search and dictation remain separate. Quick Chat Settings stores the provider, model and effort per shortcut. Without an override, project defaults apply. If neither exists, the shell asks on first use.
+- Link machines in T3 first. For images, run `jesus-t3 link` with a separate pairing code and a trusted HTTPS origin or loopback tunnel. The bridge verifies the peer identity before upload. An upload failure keeps the draft, destination and image. Check T3 before retrying any turn whose delivery is uncertain.
+- Local work requests a logind sleep inhibitor. Locking and display power remain under OmaMobile control. Linked work can continue while the phone sleeps.
 
-Run `bun test tools` for host tests with simulated command-line tools. Keep credentials, proprietary files, signing keys, logs, screenshots and build outputs outside this public repository.
-
-### OnePlus 8 Pro
-
-After the [emulator acceptance tests](PLAN.md#oneplus-8-pro-sign-off), select the device manifest below and repeat the sync. It includes the same platform plus the device tree, shared hardware and kernel. Follow the [device build guide](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for vendor extraction and hardware builds.
-
-```sh
-repo init -u https://github.com/Technet99m/JesusOS.git -b jesus-24.0 -m instantnoodlep.xml --git-lfs --no-clone-bundle
-repo list -a -p | grep -E '^(device/oneplus/|hardware/(oneplus|oplus)$|kernel/oneplus/)'
-```
+Run `arch/check "$JESUSOS_OUT/kernel"` with ShellCheck, Lua, Ruff, Node, desktop-file-utils, python-mcp, python-httpx2 and python-websockets installed. With Hyprland installed, this also checks the touch configuration. The shell package runs its upstream tests during packaging.

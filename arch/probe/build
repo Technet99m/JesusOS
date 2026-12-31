@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Called by arch/build from a separate probe-kernel output directory.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+out=$PWD
+stage=$(mktemp -d "$out/probe.XXXXXXXX")
+root=$stage/root
+art=$out/daily/artifacts
+pkg=$ALARM_CACHE/pkg
+mkdir -p "$root"/{usr/{bin,sbin,lib},lib/firmware,etc,bin,sbin,root,tmp} "$stage"/{initramfs,alarm}
+cp "$here/init" "$stage/initramfs/init"
+install -m755 "$here/probe" "$root/usr/bin/probe"
+for setting in SCSI_UFSHCD BLK_DEV_SD; do
+  grep -Fxq "# CONFIG_$setting is not set" "$art/kernel.config"
+done
+for setting in QCOM_WDT TOUCHSCREEN_S6SY761 INPUT_EVDEV DRM_PANEL_SAMSUNG_AMS678UW01 USB_CONFIGFS_NCM; do
+  grep -Fxq "CONFIG_$setting=y" "$art/kernel.config"
+done
+# Pull only missing packages. Hash checks also cover a prepopulated pacman cache.
+mkdir -p "$pkg"
+while read -r digest package; do
+  if [[ ! -f $pkg/$package ]]; then
+    case $package in
+      glibc-*) repo=https://pkgs.omarchy.org/stable/aarch64 ;;
+      *) repo=https://de3.mirror.archlinuxarm.org/aarch64/core ;;
+    esac
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
+      "$repo/$package" -o "$pkg/$package"
+  fi
+  echo "$digest  $pkg/$package" | sha256sum -c
+  bsdtar -xf "$pkg/$package" -C "$stage/alarm" --include 'usr/*'
+done < "$here/packages.sha256"
+alarm=$stage/alarm/usr
+cp "$alarm/bin/"{bash,iw} "$root/bin/"
+cp "$alarm/lib/os-release" "$root/etc/"
+cp "$alarm/lib/ld-linux-aarch64.so.1" "$root/lib/"
+for lib in libgcc_s.so.1 libc.so.6 libm.so.6 libreadline.so.8 libncursesw.so.6 libtinfo.so.6 libnl-3.so.200 libnl-genl-3.so.200; do
+  cp -L "$alarm/lib/$lib" "$root/usr/lib/$lib"
+done
+cp -a "$alarm/lib/firmware"/regulatory.db* "$root/lib/firmware/"
+mkdir -p "$root/lib/firmware/ath11k"
+cp -a "$alarm/lib/firmware/ath11k/QCA6390" "$root/lib/firmware/ath11k/"
+# Use the port's verified Alpine rescue tools without storage helpers or startup files.
+cp initramfs/bin/busybox "$root/bin/"
+cp initramfs/usr/sbin/dropbear "$root/usr/sbin/"
+cp -a initramfs/lib/*musl* "$root/lib/"
+cp -a initramfs/usr/lib/{libz.so.1*,libutmps.so.*,libskarnet.so.*} "$root/usr/lib/"
+cp initramfs/etc/{group,passwd,shadow} "$root/etc/"
+ln -s bash "$root/bin/sh"
+for applet in awk cat dmesg echo grep head hostname insmod ip ln ls lsmod mkdir modprobe mount od reboot sleep uname watchdog; do
+  ln -s busybox "$root/bin/$applet"
+done
+mkdir "$root/etc/dropbear"
+release=$(cat daily/build/include/config/kernel.release)
+depmod -b "$out/daily/staging" "$release"
+mkdir -p "$root/lib/modules/$release"
+for mod in qcom_spmi_adc5 qcom_spmi_temp_alarm qcom_spmi_adc_tm5 qcom_pm8150b_charger \
+           phy_qcom_qmp_pcie pwrseq_qcom_wcn pci_pwrctrl_pwrseq qrtr_mhi ath11k_pci; do
+  modprobe -C /dev/null -d "$out/daily/staging" -S "$release" --show-depends "$mod"
+done | awk '$1 == "insmod" && !seen[$2]++ {print $2}' |
+while read -r file; do
+  target=/lib/modules/$release/${file##*/}
+  llvm-strip --strip-debug "$file" -o "$root$target"
+  echo "$target"
+done > "$root/etc/probe.modules"
+python "$here/overlay.py" "${JESUSOS_DTBO:?Provide the matching LineageOS dtbo.img}" "$stage/selected.dtbo"
+port/tools/build-instantnoodlep-probe --boot 1 --root none --enforce-size-ceiling \
+  --kernel "$art/Image.gz" --dtb "$art/sm8250-oneplus-instantnoodlep.dtb" \
+  --omarchy-mobile "$stage" --initramfs-root "$root" --ssh-key "${JESUSOS_SSH_KEY:?Provide an SSH public key}" \
+  --stock-overlay "$stage/selected.dtbo" --mkbootimg "${MKBOOTIMG:?Provide AOSP mkbootimg.py}" --out "$stage/ram.img"
+"$here/check" "$stage" "$art"
+echo "$stage" > "$out/verified-probe"

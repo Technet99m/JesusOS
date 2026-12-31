@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Read the packed bytes back independently and inspect the overlaid device tree.
+set -euo pipefail
+stage=$1
+art=$2
+verify=$(mktemp -d "$stage/readback.XXXXXXXX")
+python "$(dirname "$MKBOOTIMG")/unpack_bootimg.py" --boot_img "$stage/ram.img" --out "$verify" > "$verify/header"
+grep -q 'command line args: .*omamobile.initramfs' "$verify/header"
+! grep -Eq 'root=|skip_initramfs|userdata|systemd.debug' "$verify/header" || exit 1
+cmp "$art/Image.gz" "$verify/kernel"
+fdtoverlay -i "$verify/dtb" -o "$verify/applied.dtb" "$stage/selected.dtbo"
+trees=("$verify/dtb" "$verify/applied.dtb")
+if command -v ufdt_apply_overlay >/dev/null; then
+  ufdt_apply_overlay "$verify/dtb" "$stage/selected.dtbo" "$verify/android.dtb"
+  trees+=("$verify/android.dtb")
+fi
+for dtb in "${trees[@]}"; do
+  [[ $(stat -c %s "$dtb") -le 2101248 ]]
+  [[ $(fdtget "$dtb" / compatible) == "oneplus,instantnoodlep qcom,sm8250" ]]
+  [[ $(fdtget "$dtb" /soc@0/ufshc@1d84000 status) == disabled ]]
+done
+cd "$verify"
+mkdir root
+cd root
+gzip -dc ../ramdisk | cpio --quiet -idm --no-absolute-filenames
+sed '/^# SM8250.s watchdog keeps running/,/^fi$/d' init | cmp - "$stage/initramfs/init"
+for file in bin/bash bin/iw usr/bin/probe etc/probe.modules etc/os-release root/.ssh/authorized_keys \
+            lib/firmware/ath11k/QCA6390/hw2.0/{amss,m3,board-2}.bin; do
+  test -s "$file"
+done
+cmp root/.ssh/authorized_keys "$JESUSOS_SSH_KEY"
+while read -r module; do test -s ".$module"; done < etc/probe.modules
+if compgen -G 'etc/omamobile-ufs*' || compgen -G 'etc/omamobile-*root*' ||
+   grep -Eq 'userdata|switch_root|/dev/(sd|block)|sysrq|set_active|resize2fs|mkfs|e2fsck' init; then
+  exit 1
+fi
+grep '^mount ' init | awk '$2 != "-t" || $3 !~ /^(proc|sysfs|devtmpfs|devpts|configfs|tmpfs)$/ {exit 1}'
+sha256sum "$stage/ram.img"

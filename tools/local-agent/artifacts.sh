@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fetch, verify and stage the pinned Linux T3 Code and Codex executables.
 # Never runs them, never reads host configuration and never replaces or deletes a
-# staged file. See ARTIFACTS.md.
+# staged file.
 #
 # Usage: artifacts.sh [fetch|check]   (default: fetch, which also checks)
 # JESUSOS_ARCH selects x86_64 (default) or arm64. arm64 needs its own JESUSOS_LOCAL.
@@ -15,7 +15,7 @@ fail() {
 arch=${JESUSOS_ARCH:-x86_64}
 case $arch in
 x86_64)
-  root=${JESUSOS_LOCAL:-/root/dev/JesusOS-local}
+  root=${JESUSOS_LOCAL:-$HOME/.cache/jesusos-x86_64}
   t3_arch=x64
   t3_sha=f0e117ca1fd9319a6161db432f99db7f51ef26d59e1efdb5dd3001eab97f75b2
   codex_arch=x86_64

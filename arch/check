@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+shellcheck -x arch/build arch/package/{desktop-install,jesus-t3} arch/probe/{init,probe,check,build} \
+  arch/touch/{check,install,jesusos-touch-setup} tools/local-agent/artifacts.sh
+bash -n arch/assemble
+bash -n arch/package/PKGBUILD
+node --check arch/package/desktop.cjs
+desktop-file-validate arch/package/*.desktop
+ruff check arch
+ruff format --check arch
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=arch/package python arch/test_quick.py
+arch/touch/check "${1:-}"

@@ -1,0 +1,66 @@
+#!/bin/bash
+# Check the touch integration without a phone.
+#   ./check [KERNEL_TREE]   with a tree, also check that the patch applies or is in it
+set -euo pipefail
+tree=${1:+$(realpath -- "$1")}
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+fail() { echo "not ok - $*" >&2; exit 1; }
+tmp=$(mktemp -d)
+trap 'find "$tmp" -depth -delete' EXIT
+
+bash -n install; bash -n jesusos-touch-setup
+
+# touch.lua against a recorder, with and without the T3 Code launcher
+cat >"$tmp/mock.lua" <<'LUA'
+local present, log = arg[2] == "yes", {}
+hl = {
+  config = function(c) log[#log + 1] = "output " .. c.input.touchdevice.output end,
+  unbind = function(k) log[#log + 1] = "unbind " .. k end,
+}
+o = {
+  cmd_present = function() return present end,
+  bind = function(k, _, c) log[#log + 1] = "bind " .. k .. " " .. c end,
+}
+dofile(arg[1])
+print(table.concat(log, "\n"))
+LUA
+[[ $(lua "$tmp/mock.lua" touch.lua no) == "output DSI-1" ]] || fail "touch.lua without T3"
+[[ $(lua "$tmp/mock.lua" touch.lua yes) == $'output DSI-1\nbind SUPER + SHIFT + SPACE /usr/bin/jesus-t3' ]] ||
+  fail "touch.lua with T3"
+echo "ok - touch.lua"
+
+# the real Hyprland accepts the option and the key
+if command -v Hyprland >/dev/null; then
+  { echo 'o = { cmd_present = function() return true end, bind = function(k, d, c) hl.bind(k, hl.dsp.exec_cmd(c), { description = d }) end }'
+    cat touch.lua; } >"$tmp/verify.lua"
+  mkdir -m700 "$tmp/run"
+  out=$(XDG_RUNTIME_DIR=$tmp/run Hyprland --verify-config -c "$tmp/verify.lua" 2>&1) || fail "Hyprland: $out"
+  grep -q 'config ok' <<<"$out" || fail "Hyprland: $out"
+  echo "ok - Hyprland parses touch.lua"
+else
+  echo "skip - no Hyprland here"
+fi
+
+# staging, and the per-user include
+./install "$tmp/root"
+[[ -x $tmp/root/usr/bin/jesusos-touch-setup && -f $tmp/root/usr/share/jesusos/hypr/touch.lua &&
+  -e $tmp/root/usr/lib/systemd/user/graphical-session-pre.target.wants/jesusos-touch-setup.service ]] || fail "installed paths"
+setup() { XDG_CONFIG_HOME=$tmp/$1 "$tmp/root/usr/bin/jesusos-touch-setup"; }
+includes() { grep -cF 'pcall(dofile, "/usr/share/jesusos/hypr/touch.lua")' "$1" || true; }
+mkdir -p "$tmp/a/hypr" "$tmp/b/hypr" "$tmp/c/hypr"
+echo 'require("hypr.looknfeel")' >"$tmp/a/hypr/hyprland.lua"; echo '-- mine' >"$tmp/a/hypr/looknfeel.lua"
+echo '-- own config' >"$tmp/b/hypr/hyprland.lua"
+setup a; setup a
+[[ $(includes "$tmp/a/hypr/looknfeel.lua") == 1 && $(head -n1 "$tmp/a/hypr/looknfeel.lua") == "-- mine" ]] || fail "include once in looknfeel.lua"
+setup b; [[ $(includes "$tmp/b/hypr/hyprland.lua") == 1 ]] || fail "include in a hyprland.lua without looknfeel"
+setup c 2>/dev/null; [[ ! -e $tmp/c/hypr/looknfeel.lua ]] || fail "no config: nothing is created"
+echo "ok - install and setup"
+
+if [[ -n $tree ]]; then
+  patch=$PWD/0001-Input-s6sy761-report-BTN_TOUCH.patch
+  if git -C "$tree" apply --check "$patch" 2>/dev/null; then echo "ok - the kernel patch applies"
+  elif git -C "$tree" apply --reverse --check "$patch" 2>/dev/null; then echo "ok - the kernel patch is already in"
+  else fail "the kernel patch does not apply to $tree"; fi
+else
+  echo "skip - no kernel tree given"
+fi

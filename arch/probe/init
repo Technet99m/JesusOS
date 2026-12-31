@@ -1,0 +1,51 @@
+#!/bin/bash
+# Dedicated temporary root. No discovery, mount or handoff to a disk root.
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts
+mount -t configfs configfs /sys/kernel/config
+mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
+exec </dev/null >/dev/tty1 2>&1
+# The port injects the hardware watchdog feeder immediately before hostname.
+hostname omamobile
+echo "JesusOS    Arch Linux ARM    /    OnePlus 8 Pro"
+echo "RAM test    $(uname -r)"
+if compgen -G '/sys/class/block/sd*' || ! grep -qw omamobile.initramfs /proc/cmdline; then
+  echo "Unexpected boot state. Rebooting."
+  reboot -f
+  while :; do sleep 60; done
+fi
+# A normal reboot is the exit, including if USB never enumerates.
+(sleep 300; reboot -f) &
+echo "Automatic restart in five minutes"
+# USB NCM only. No unauthenticated shell on the display or serial console.
+g=/sys/kernel/config/usb_gadget/g1
+mkdir -p "$g/strings/0x409" "$g/configs/c.1/strings/0x409" "$g/functions/ncm.usb0"
+echo 0x1d6b > "$g/idVendor"
+echo 0x0104 > "$g/idProduct"
+echo JesusOS > "$g/strings/0x409/manufacturer"
+echo "OnePlus 8 Pro RAM test" > "$g/strings/0x409/product"
+echo ramtest > "$g/strings/0x409/serialnumber"
+echo NCM > "$g/configs/c.1/strings/0x409/configuration"
+ln -s "$g/functions/ncm.usb0" "$g/configs/c.1/"
+(
+  for ((i=0; i<30; i++)); do
+    for ctl in /sys/class/udc/*; do
+      [[ -e $ctl ]] || continue
+      echo "${ctl##*/}" > "$g/UDC" || continue
+      ip addr add 172.16.42.1/24 dev usb0 || continue
+      ip link set usb0 up || continue
+      dropbear -R -s -j -k -p 172.16.42.1:22 && echo "USB SSH available at 172.16.42.1"
+      exit
+    done
+    sleep 1
+  done
+) &
+# Do not override the charger's voltage, current or thermal limits.
+while read -r module; do insmod "$module" || echo "Failed to load $module"; done < /etc/probe.modules
+probe report
+probe touch &
+while :; do sleep 60; done

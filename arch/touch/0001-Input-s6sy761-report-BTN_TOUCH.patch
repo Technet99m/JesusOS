@@ -1,0 +1,27 @@
+Subject: [PATCH] Input: s6sy761 - report BTN_TOUCH
+
+The driver sets up its slots with INPUT_MT_DIRECT, so the input core
+advertises BTN_TOUCH, ABS_X and ABS_Y, but the press, move and release
+paths never call input_mt_sync_frame() and those events are never sent.
+Programs that read evdev directly and wait for BTN_TOUCH see no touches.
+
+End each reported frame with input_mt_sync_frame(), as the driver's
+s6sy761_release_all() already does.
+
+---
+diff --git a/drivers/input/touchscreen/s6sy761.c b/drivers/input/touchscreen/s6sy761.c
+index 21a3b15..1e0dd2d 100644
+--- a/drivers/input/touchscreen/s6sy761.c
++++ b/drivers/input/touchscreen/s6sy761.c
+@@ -387,3 +387,4 @@ static void s6sy761_report_coordinates(struct s6sy761_data *sdata,
+
+-	input_sync(sdata->input);
++	input_mt_sync_frame(sdata->input);
++	input_sync(sdata->input);
+ }
+@@ -396,3 +397,4 @@ static void s6sy761_report_release(struct s6sy761_data *sdata,
+
+-	input_sync(sdata->input);
++	input_mt_sync_frame(sdata->input);
++	input_sync(sdata->input);
+ }

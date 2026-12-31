@@ -1,0 +1,10 @@
+[Unit]
+Description=Load JesusOS touch settings in Hyprland
+After=omamobile-setup-user.service omamobile-instantnoodlep-scaling.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/jesusos-touch-setup
+
+[Install]
+WantedBy=graphical-session-pre.target

@@ -1,0 +1,18 @@
+[Unit]
+Description=T3 Code on this phone
+PartOf=graphical-session.target
+Wants=jesus-awake.service
+ConditionUser=!root
+
+[Service]
+ExecStartPre=/usr/bin/jesus-t3 setup
+ExecStart=/usr/bin/t3code --jesus-background
+Restart=on-failure
+RestartSec=3
+UMask=0077
+# T3 prints a one-time pairing URL at startup.
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=graphical-session.target

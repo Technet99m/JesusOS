@@ -1,0 +1,96 @@
+diff --git a/packages/omamobile-shell/plugins/omamobile.home/HomeModel.js b/packages/omamobile-shell/plugins/omamobile.home/HomeModel.js
+index f46ae9e..b3a989a 100644
+--- a/packages/omamobile-shell/plugins/omamobile.home/HomeModel.js
++++ b/packages/omamobile-shell/plugins/omamobile.home/HomeModel.js
+@@ -191,7 +191,7 @@ function portPlacements(raw) {
+
+ // What a fresh home gets, before the user changes anything: a clock and the
+ // first of these apps that are installed along the bottom row.
+-var DEFAULT_APPS = ["chromium", "Alacritty", "org.gnome.Nautilus", "omarchy-menu", "org.omarchy.settings",
++var DEFAULT_APPS = ["t3code", "chromium", "Alacritty", "org.gnome.Nautilus", "omarchy-menu", "org.omarchy.settings",
+                     "foot", "org.gnome.Calculator", "omawrite", "nvim", "localsend"]
+
+ function clampInt(value, lo, hi, fallback) {
+diff --git a/packages/omamobile-shell/plugins/omamobile.launcher/Launcher.qml b/packages/omamobile-shell/plugins/omamobile.launcher/Launcher.qml
+index 40753cc..0f69a2c 100644
+--- a/packages/omamobile-shell/plugins/omamobile.launcher/Launcher.qml
++++ b/packages/omamobile-shell/plugins/omamobile.launcher/Launcher.qml
+@@ -67,10 +67,10 @@ Item {
+   // omarchy-default-agent stores it in ~/.config/omarchy/defaults/agent and
+   // leaves it unset until the user picks one. Read it live so a choice made
+   // in Omarchy's menu shows up here at once.
+-  property string agentId: ""
++  property string agentId: "t3"
+   readonly property string agentName: LauncherModel.agentName(agentId)
+   readonly property bool hasAgent: agentId.length > 0
+-  readonly property string agentIcon: hasAgent
++  readonly property string agentIcon: agentId === "t3" ? "file:///usr/share/icons/hicolor/scalable/apps/org.jesusos.T3.svg" : hasAgent
+     ? Util.fileUrl(omarchyPath + "/shell/plugins/agents/assets/" + agentId + ".svg") : ""
+
+   FileView {
+@@ -78,8 +78,8 @@ Item {
+     watchChanges: true
+     printErrors: false
+     onFileChanged: reload()
+-    onLoaded: root.agentId = LauncherModel.agentId(text())
+-    onLoadFailed: root.agentId = ""
++    onLoaded: root.agentId = LauncherModel.agentId(text()) || "t3"
++    onLoadFailed: root.agentId = "t3"
+   }
+
+   readonly property int columns: Math.max(3, Math.min(6, Number(settings.columns) || 4))
+@@ -166,7 +166,8 @@ Item {
+       dismiss()
+       return "pick-agent"
+     }
+-    Util.execArgv(LauncherModel.promptArgv(text))
++    if (agentId === "t3") Quickshell.execDetached(["jesus-t3", "home", text])
++    else Util.execArgv(LauncherModel.promptArgv(text))
+     dismiss()
+     return "ok"
+   }
+diff --git a/packages/omamobile-shell/plugins/omamobile.launcher/LauncherModel.js b/packages/omamobile-shell/plugins/omamobile.launcher/LauncherModel.js
+index 745fdfb..a5c9f69 100644
+--- a/packages/omamobile-shell/plugins/omamobile.launcher/LauncherModel.js
++++ b/packages/omamobile-shell/plugins/omamobile.launcher/LauncherModel.js
+@@ -58,6 +58,7 @@ function looksLikePrompt(query, appMatches, sentenceWords) {
+ // Display names for the agents omarchy-default-agent knows, as Omarchy
+ // names them. Anything else shows its id.
+ var AGENT_NAMES = {
++  t3: "T3 Code",
+   pi: "Pi", omp: "Oh My Pi", opencode: "OpenCode", claude: "Claude Code",
+   codex: "Codex", crush: "Crush", grok: "Grok", gemini: "Gemini",
+   openclaw: "OpenClaw", hermes: "Hermes", copilot: "GitHub Copilot",
+diff --git a/packages/omamobile-shell/plugins/omamobile.voice/Voice.qml b/packages/omamobile-shell/plugins/omamobile.voice/Voice.qml
+index e6aec1c..fd5892b 100644
+--- a/packages/omamobile-shell/plugins/omamobile.voice/Voice.qml
++++ b/packages/omamobile-shell/plugins/omamobile.voice/Voice.qml
+@@ -123,7 +123,7 @@ Item {
+   // The agent, as the launcher reads it: Omarchy's default agent
+   // (omarchy-default-agent writes ~/.config/omarchy/defaults/agent), unset
+   // until the user picks one.
+-  property string agentId: ""
++  property string agentId: "t3"
+   readonly property string agentName: LauncherModel.agentName(agentId)
+   readonly property bool hasAgent: agentId.length > 0
+
+@@ -132,8 +132,8 @@ Item {
+     watchChanges: true
+     printErrors: false
+     onFileChanged: reload()
+-    onLoaded: root.agentId = LauncherModel.agentId(text())
+-    onLoadFailed: root.agentId = ""
++    onLoaded: root.agentId = LauncherModel.agentId(text()) || "t3"
++    onLoadFailed: root.agentId = "t3"
+   }
+
+   // Where the bar sits on the home screen: above the dock, which reserves
+@@ -505,6 +505,7 @@ Item {
+   function sendAsk(text) {
+     var t = VoiceModel.cleanTranscript(text)
+     if (!t) return
+-    if (hasAgent) Util.execArgv(LauncherModel.promptArgv(t))
++    if (agentId === "t3") Quickshell.execDetached(["jesus-t3", "voice", t])
++    else if (hasAgent) Util.execArgv(LauncherModel.promptArgv(t))
+     else Util.execArgv(LauncherModel.PICK_AGENT_ARGV)
+   }

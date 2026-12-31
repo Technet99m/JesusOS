@@ -1,0 +1,39 @@
+# The host stages the pinned ARM64 releases.
+pkgname=jesusos-t3
+pkgver=0.1.18
+pkgrel=2
+pkgdesc="T3 Code and the local provider CLI for OnePlus 8 Pro"
+arch=(aarch64)
+license=(MIT Apache-2.0)
+depends=(bash glibc git ca-certificates t3code-bin=0.1.18 jq curl util-linux
+         python-mcp python-websockets python-httpx2
+         foot quickshell grim wl-clipboard systemd wireguard-tools omamobile-device-instantnoodlep omamobile-shell)
+options=(!strip !debug !lto)
+
+check() {
+  cd "$startdir"
+  for name in t3 codex codex-code-mode-host codex-resources/bwrap rg; do
+    test -x "runtime/$name" && LC_ALL=C readelf -h "runtime/$name" | grep -q 'Machine:.*AArch64' || return 1
+  done
+  test -f runtime/client/index.html
+  desktop-file-validate ./*.desktop
+}
+
+package() {
+  cd "$startdir"
+  local lib="$pkgdir/usr/lib/jesusos" units="$pkgdir/usr/lib/systemd/user"
+  install -d "$lib" "$pkgdir/usr/bin" "$units/graphical-session.target.wants"
+  cp -a runtime/. "$lib/"
+  install -m755 jesus-t3 "$lib/"
+  for name in jesus-t3 codex t3; do
+    ln -s "../lib/jesusos/$name" "$pkgdir/usr/bin/$name"
+  done
+  install -m644 ./*.py ./*.qml "$lib/"
+  install -m644 ./*.service "$units/"
+  ln -s ../jesus-t3.service "$units/graphical-session.target.wants/jesus-t3.service"
+  ln -s ../jesus-prompt.service "$units/graphical-session.target.wants/jesus-prompt.service"
+  install -Dm644 -t "$pkgdir/usr/share/applications" ./*.desktop
+  install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/scalable/apps" ./*.svg
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" T3-LICENSE LICENSE NOTICE
+  ./touch/install "$pkgdir"
+}

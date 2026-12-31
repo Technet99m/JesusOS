@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Install the pinned Desktop bundle unpacked, adding only the mobile launch hook.
+set -euo pipefail
+resources=$1
+asar extract "$resources/app.asar" "$resources/app"
+boot=$resources/app/apps/desktop/dist-electron/boot.cjs
+grep -Fxq 'require("./main.cjs");' "$boot"
+install -m644 "$2" "$(dirname "$boot")/jesus.cjs"
+sed -i '/^require(".\/main.cjs");/i require("./jesus.cjs");' "$boot"
+mv "$resources/app.asar" "$resources/app.asar.unpacked" "$3/"

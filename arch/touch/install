@@ -1,0 +1,13 @@
+#!/bin/bash
+# Stage the touch integration into a root: ./install DESTDIR
+set -euo pipefail
+dest=${1:?Usage: ./install DESTDIR}
+[[ $dest == /* && $dest != / ]] || { echo "Use an absolute staging directory" >&2; exit 1; }
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+units=$dest/usr/lib/systemd/user
+install -Dm644 touch.lua "$dest/usr/share/jesusos/hypr/touch.lua"
+install -Dm755 jesusos-touch-setup "$dest/usr/bin/jesusos-touch-setup"
+install -Dm644 jesusos-touch-setup.service "$units/jesusos-touch-setup.service"
+install -d "$units/graphical-session-pre.target.wants"
+ln -sfn ../jesusos-touch-setup.service "$units/graphical-session-pre.target.wants/jesusos-touch-setup.service"

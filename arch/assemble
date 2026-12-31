@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Run from arch/build, in the private output directory. Build only data packages
+# and already cross-compiled payloads on the host. No host binaries go in them.
+set -euo pipefail
+
+make_package() {
+  local recipe=$1
+  local conf=$out/makepkg.conf
+  printf '%s\n' 'source /etc/makepkg.conf' 'CARCH=aarch64' 'COMPRESSZST=(zstd -c -T4 -5)' > "$conf"
+  (cd "$recipe" && PKGDEST="$packages" makepkg --config "$conf" --nodeps --force)
+}
+
+desktop_package() {
+  local desktop
+  desktop=$(mktemp -d "$out/desktop.XXXXXXXX")
+  curl -fsSL --proto '=https' --retry 3 \
+    'https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=t3code-bin' -o "$desktop/PKGBUILD"
+  echo "a5da5291ef5e4bf9b6c78326893df3555ac9c11493a145afc3976379d1e870cd  $desktop/PKGBUILD" | sha256sum -c
+  # Extract the verified ARM64 SquashFS payload without executing it on the host.
+  # shellcheck disable=SC2016
+  sed -i '58,59c\  unsquashfs -no-progress -o 936456 "$srcdir/$_appimage"' "$desktop/PKGBUILD"
+  cp "$src/arch/package/desktop.cjs" "$src/arch/package/desktop-install" "$desktop/"
+  sed -i 's/^package() {/package_upstream() {/' "$desktop/PKGBUILD"
+  cat >> "$desktop/PKGBUILD" <<'EOF'
+package() {
+  package_upstream
+  "$startdir/desktop-install" "$pkgdir/opt/$pkgname/resources" "$startdir/desktop.cjs" "$srcdir"
+}
+EOF
+  make_package "$desktop"
+}
+
+t3_package() {
+  local input="$out/arm64" recipe file
+  packages=$(mktemp -d "$out/packages.XXXXXXXX")
+  desktop_package
+  recipe=$(mktemp -d "$out/t3.XXXXXXXX")
+  cp -a "$src/arch/package/." "$src/arch/touch" "$src/tools/local-agent/T3-LICENSE" "$recipe/"
+  JESUSOS_ARCH=arm64 JESUSOS_LOCAL="$input" bash "$src/tools/local-agent/artifacts.sh" fetch
+  mkdir "$recipe/runtime"
+  # Copy only the release files. Never package the cache or a user's home.
+  for file in t3 lib client node_modules resource-monitor codex codex-code-mode-host codex-resources rg; do
+    cp -a "$input/bin/$file" "$recipe/runtime/"
+  done
+  for file in LICENSE NOTICE; do
+    curl -fsSL --proto '=https' "https://raw.githubusercontent.com/openai/codex/rust-v0.180.0/$file" -o "$recipe/$file"
+  done
+  (cd "$recipe" && sha256sum -c <<'SUMS'
+d17f227e4df5da1600391338865ce0f3055211760a36688f816941d58232d8dc  LICENSE
+9d71575ecfd9a843fc1677b0efb08053c6ba9fd686a0de1a6f5382fd3c220915  NOTICE
+SUMS
+  )
+  make_package "$recipe"
+}
+
+compose() {
+  sources
+  # Keep upstream checkouts pristine. Each composition has a new local repo.
+  tree=$(mktemp -d "$out/jesusos.XXXXXXXX")
+  git clone -q --local --no-checkout oma "$tree"
+  git -C "$tree" checkout -q --detach "$oma"
+  cp -a "port/device/$device" "$tree/device/"
+  cp -a "port/packages/omamobile-device-$device" "$tree/packages/"
+  cp -a port/tools/instantnoodlep-pm-sample "$tree/tools/"
+  for patch in "$out"/port/patches/000[1-4]-*.patch; do
+    git -C "$tree" apply "$patch"
+  done
+  git -C "$tree" apply "$src/arch/shell.patch"
+  # Use ALARM's Mesa + Turnip. Omamobile's published Mesa is Mali-only.
+  sed -i '/^mesa$/d; /^vulkan-panfrost$/d' "$tree/rootfs/packages.omamobile"
+  sed -i 's/^ROOTFS_PACKAGES=.*/ROOTFS_PACKAGES="jesusos-t3"/' "$tree/device/$device/device.conf"
+  printf '\nmesa\nvulkan-freedreno\n' >> "$tree/rootfs/packages.base"
+  printf '%s\n' "$tree" > "$out/composition"
+}
+
+repository() {
+  compose
+  t3_package
+  for recipe in omamobile-omarchy omamobile-shell "omamobile-device-$device"; do
+    make_package "$tree/packages/$recipe"
+  done
+  "$tree/tools/local-key-init" "$device"
+  local imported="$tree/published"
+  "$tree/tools/fetch-published" --channel stable "$imported"
+  index
+}
+
+index() {
+  local imported="$tree/published" file
+  mkdir "$tree/selected"
+  for file in "$imported"/*.pkg.tar.*; do
+    case ${file##*/} in
+      hyprland-*|hyprpm-*|mesa-*|vulkan-*|omamobile-shell-*|omamobile-omarchy-*|linux-omamobile-*|omamobile-device-*) continue ;;
+    esac
+    ln "$file" "$tree/selected/"
+  done
+  # The published mobile build wants libhyprgraphics.so.7. Arch ARM has
+  # .8, so use the matching Arch ARM compositor with its detached signature.
+  local compositor=hyprland-0.57.2-6-aarch64.pkg.tar.xz
+  for file in "$compositor" "$compositor.sig"; do
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
+      "https://de3.mirror.archlinuxarm.org/aarch64/extra/$file" -o "$tree/selected/$file"
+  done
+  echo "fe1d05156ae1003be6939feb72e89895cc15a6d2d0d7428f70e10ef94b86d9e0  $tree/selected/$compositor" | sha256sum -c
+  "$tree/tools/build-packages" --local "$device" --import "$tree/selected" --import "$packages"
+}

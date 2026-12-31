@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+lib=$(dirname "$(readlink -f "$0")")
+runtime=${XDG_RUNTIME_DIR:?}/jesus-t3
+data=${T3CODE_HOME:-$HOME/.t3}/userdata
+mkdir -p "$runtime"
+
+ready() {
+  systemctl --user start jesus-t3.service
+  for ((i=0; i<90; i++)); do
+    if [[ -s $data/server-runtime.json && -s $data/environment-id ]]; then return; fi
+    sleep 0.5
+  done
+  return 1
+}
+
+capture() {
+  local output app="" screen="" monitor
+  monitor=$(hyprctl -j monitors | jq -cer --arg target "$1" \
+    'first(.[]|select(if $target == "focused" then .focused else .name == $target end))')
+  output=$(jq -r .name <<<"$monitor")
+  app=$(hyprctl -j clients | jq -r --argjson m "$monitor" '
+    map(select(.mapped and (.hidden|not) and .monitor == $m.id and
+      .workspace.id == (if $m.specialWorkspace.id != 0 and $m.specialWorkspace.id != null
+                        then $m.specialWorkspace.id else $m.activeWorkspace.id end))) |
+    min_by(.focusHistoryID).class // empty')
+  if [[ -n $app ]]; then
+    screen=$(mktemp --suffix=.jpg "$runtime/frame.XXXXXXXX")
+    if ! grim -o "$output" -t jpeg -q 84 -s 0.75 "$screen"; then
+      unlink "$screen"
+      screen=""
+    fi
+  fi
+  {
+    if [[ -n $app && $(jq -r .focused <<<"$monitor") == true ]]; then
+      timeout 1 wl-paste --primary --no-newline --type text 2>/dev/null | head -c 8192 || true
+    fi
+  } | jq -Rsc --arg app "$app" --arg screen "$screen" --arg output "$output" \
+      '{app:$app,screen:$screen,output:$output,selection:.}'
+}
+
+case ${1:-prompt} in
+  setup)
+    mkdir -p "$data"
+    file=$data/settings.json
+    tmp=$(mktemp "$data/settings.XXXXXXXX")
+    { if [[ -f $file ]]; then cat "$file"; else echo '{}'; fi; } |
+      jq '.hideTaggedThreads=true | .hiddenThreadTags=((.hiddenThreadTags // [])+["jesusos-quick-chat"]|unique)' > "$tmp"
+    mv "$tmp" "$file"
+    ;;
+  prompt|settings) exec quickshell ipc -p "$lib/shell.qml" call prompt "${1:-prompt}" ;;
+  home|voice) exec quickshell ipc -p "$lib/shell.qml" call prompt ask "$1" "$2" ;;
+  capture) capture "$2" ;;
+  discard) [[ ${2%/*} == "$runtime" && ${2##*/} == frame.????????.jpg ]] && unlink "$2" ;;
+  request) ready; exec python "$lib/quick.py" ;;
+  link) ready; exec python "$lib/quick.py" link ;;
+  open)
+    ready
+    if [[ -z ${2:-} ]]; then exec t3code; fi
+    via=$(cat "$data/environment-id")
+    if [[ -n ${3:-} ]]; then via="linked/$via/$3"; fi
+    exec t3code "--jesus-thread=$via/$2"
+    ;;
+  *) exit 2 ;;
+esac
