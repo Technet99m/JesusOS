@@ -6,6 +6,26 @@ src=$(dirname "$(readlink -f "$0")")
 squeekboard=$(command -v squeekboard)
 schemas=${squeekboard%/bin/*}/share/glib-2.0/schemas
 state=${XDG_RUNTIME_DIR:?}/osk
+export GSETTINGS_BACKEND=keyfile GSETTINGS_SCHEMA_DIR=$state/schemas
+export XDG_CONFIG_HOME=$state/config XDG_DATA_HOME=$state/data
+
+# The headless output has no physical dimensions. Squeekboard uses its
+# vertical setting even when the guest is wider than it is tall. At scale
+# 1 the landscape panel takes half the screen. Match LatinIME's 45% here.
+landscape=0.90
+scale=1.1
+if [[ ${1:-} == landscape ]]; then scale=$landscape; fi
+if [[ ${2:-} == resize ]]; then
+    [[ -f $state/config/glib-2.0/settings/keyfile ]] || exit 0
+    gsettings set sm.puri.Squeekboard scale-in-vertical-screen-orientation "$scale"
+    # Reapply the geometry of an open panel without dismissing it or
+    # summoning a keyboard the user has already hidden.
+    if [[ $(quickshell ipc -p /package/shell.qml call keyboard state) == open ]]; then
+        quickshell ipc -p /package/shell.qml call keyboard open
+    fi
+    exit 0
+fi
+
 mkdir -p "$state/data/squeekboard/keyboards" "$state/schemas" "$state/config/gtk-3.0" "$state/config/glib-2.0/settings"
 
 # squeekboard prefers a built-in layout made for the field's purpose.
@@ -19,14 +39,13 @@ ln -sfn "$src/style.css" "$state/config/gtk-3.0/gtk.css"
 glib-compile-schemas --targetdir="$state/schemas" "$schemas"
 
 # The session's memory backend cannot turn on automatic show and hide.
-cat > "$state/config/glib-2.0/settings/keyfile" <<'SETTINGS'
+cat > "$state/config/glib-2.0/settings/keyfile" <<SETTINGS
 [org/gnome/desktop/a11y/applications]
 screen-keyboard-enabled=true
 [sm/puri/Squeekboard]
-scale-in-vertical-screen-orientation=1.1
+scale-in-vertical-screen-orientation=$scale
+scale-in-horizontal-screen-orientation=$landscape
 [org/gnome/desktop/input-sources]
 sources=[('xkb', 'us')]
 SETTINGS
-export GSETTINGS_BACKEND=keyfile GSETTINGS_SCHEMA_DIR=$state/schemas
-export XDG_CONFIG_HOME=$state/config XDG_DATA_HOME=$state/data
 exec "$squeekboard"

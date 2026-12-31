@@ -10,6 +10,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { runInNewContext } from "node:vm"
 
 const root = mkdtempSync(join(tmpdir(), "jesus-browser-"))
 const ardia = join(root, "ardia")
@@ -93,6 +94,42 @@ test("sets phone hints on secure origins, main pages included", () => {
 })
 
 afterAll(() => rmSync(root, { recursive: true }))
+
+test("rechecks a covered input as the keyboard settles after rotation", () => {
+  const scrolls: string[] = []
+  const box = { left: 10, top: 0, width: 200, height: 52 }
+  const field = {
+    matches: () => true,
+    getBoundingClientRect: () => box,
+    contains: (node: unknown) => node === field,
+    scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+  }
+  let resize!: () => void
+  const page = {
+    innerHeight: 460,
+    document: {
+      activeElement: field,
+      elementFromPoint: (_x: number, y: number) => (y < 40 ? {} : field),
+    },
+    addEventListener: (event: string, callback: () => void) => {
+      if (event === "resize") resize = callback
+    },
+  }
+  runInNewContext(
+    readFileSync(join(import.meta.dir, "../../keyboard/reveal/reveal.js"), "utf8"),
+    page,
+  )
+  page.innerHeight = 28 // Shorter than the field during rotation.
+  resize()
+  expect(scrolls).toEqual(["nearest"])
+  page.innerHeight = 97 // The field now fits but sits behind the header.
+  resize()
+  expect(scrolls).toEqual(["nearest", "end"])
+  box.top = 45
+  page.innerHeight = 259 // Dismissing the keyboard leaves the visible field alone.
+  resize()
+  expect(scrolls).toEqual(["nearest", "end"])
+})
 
 test("the fixture serves by request headers, not window size", async () => {
   const fixture = Bun.spawn(
