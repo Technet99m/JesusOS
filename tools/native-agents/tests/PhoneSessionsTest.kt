@@ -32,7 +32,7 @@ fun main() {
     .addInterceptor { chain ->
       attempts++
       val request = chain.request()
-      if (request.url.host == "linked.invalid") {
+      if (!request.url.host.startsWith("127.")) {
         check(request.header("Authorization") == "linked" && request.header("Cookie") == null)
       } else {
         check(request.header("Cookie") == "__Host-jesusd=fixture")
@@ -75,6 +75,25 @@ fun main() {
   check(attempts == 3)
   code = 401
   fetch("https://linked.invalid/")
+  code = 200
+  for (host in listOf("10.0.0.1", "172.16.0.1", "172.31.255.254", "192.168.1.2:3773")) {
+    fetch("http://$host/")
+    fetch("ws://$host/ws")
+  }
+  val beforeDenied = attempts
+  for (host in listOf(
+    "linked.invalid", "8.8.8.8", "9.255.255.255", "11.0.0.1", "172.15.0.1", "172.32.0.1", "192.167.1.1",
+    "192.169.1.1", "100.64.0.1", "169.254.1.1", "0.0.0.0", "10.0.0.1.example.com", "192.168.1.2.nip.io",
+    "localhost", "[::1]", "[fd00::1]", "10.0.0.1@8.8.8.8",
+  )) {
+    for (scheme in listOf("http", "ws")) {
+      check(runCatching { fetch("$scheme://$host/") }.exceptionOrNull()?.message == "HTTP needs a private IP address")
+    }
+  }
+  check(attempts == beforeDenied)
+  for (host in listOf("", "10", "10.1", "10.0.0", "10.0.0.256", "010.0.0.1", "10.0.0.1.", "10.0.0.+1", "0x0a.0.0.1")) {
+    check(!isPrivateIpv4(host))
+  }
   code = 503
   fetch()
   code = 200

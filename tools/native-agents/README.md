@@ -24,8 +24,14 @@ For a disposable x86_64 emulator with the matching runtime, re-sign the three AP
 
 - The launcher still belongs to JesusAssistant. A signature permission guards the mobile entry point, the Binder provider and the assistant callbacks. The provider checks the app identity again after startup. Only the environment ID and phone origin reach the React Native connection catalog. The native transport pins the loopback leaf, adds the session cookie for the exact HTTPS origin, and refuses redirects. The catalog's placeholder bearer value has no server authority.
 - The existing sidebar tag filter hides shortcut conversations. The clock opens the assistant's searchable Quick Chat history. Promotion removes the tag in place. The card sends only conversation identifiers to the signed client. Phone Use still requires its own consent and accessibility service. The foreground check identifies a local chat window, not the requesting thread.
-- Sign in from Settings → This phone. The assistant owns the provider login. Never enter provider credentials into a chat. Use Settings → Environments to pair a trusted HTTPS machine separately. The mobile app does not import WebView cookies, pairing secrets, drafts or UI preferences. A missing linked route offers the web client. Previously saved server conversations stay on their original server.
+- Sign in from Settings → This phone. The assistant owns the provider login. Never enter provider credentials into a chat. Use Settings → Environments to pair a trusted machine separately, over HTTPS or [private HTTP](#pair-over-private-http). The mobile app does not import WebView cookies, pairing secrets, drafts or UI preferences. A missing linked route offers the web client. Previously saved server conversations stay on their original server.
 - Settings → This phone → Open web app returns to the existing web client. Android's assistant settings also offer the web client if mobile startup fails. A build omitting both mobile inputs retains the web launcher path. Disable a separately installed mobile package for that user to force rollback. Do not clear app storage or reset the emulator.
+
+## Pair over private HTTP
+
+The app accepts HTTP and WebSocket connections without TLS to literal IPv4 addresses in `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`. Host names, public addresses, IPv6 and `100.64.0.0/10` still need HTTPS. The app cannot tell whether a VPN carries the traffic. Without one, the pairing code, session and messages cross that network unencrypted.
+
+Android's network security config cannot express address ranges, so it permits cleartext and the shared React Native client enforces the ranges. This covers fetch, WebSockets and images. Native file transfers, media players and WebViews use their own clients and are not restricted. A build with `JESUSOS_TRUST` replaces this config and stays HTTPS-only.
 
 ## Pair through a private HTTPS proxy
 

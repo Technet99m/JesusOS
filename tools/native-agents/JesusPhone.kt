@@ -39,6 +39,16 @@ internal class PhoneSession(val url: String, val id: String, val pin: String, va
       .joinToString("") { "%02x".format(it) } == pin
 }
 
+// Literal RFC 1918 addresses only. A name could resolve to a public address.
+internal fun isPrivateIpv4(host: String): Boolean {
+  val parts = host.split('.')
+  if (parts.size != 4 || parts.any { !Regex("0|[1-9][0-9]{0,2}").matches(it) }) return false
+  val octets = parts.map(String::toInt)
+  if (octets.any { it > 255 }) return false
+  return octets[0] == 10 || (octets[0] == 172 && octets[1] in 16..31) ||
+    (octets[0] == 192 && octets[1] == 168)
+}
+
 // jesusd checks its 48-hour bearer on open and renews it after 12 hours. Reopen
 // on demand, including after sleep, without interrupting an established socket.
 internal class PhoneSessions(private val elapsedMs: () -> Long) {
@@ -76,7 +86,10 @@ internal class PhoneSessions(private val elapsedMs: () -> Long) {
   fun intercept(chain: Interceptor.Chain, load: () -> PhoneSession): Response {
     val request = chain.request()
     val url = request.url
-    if (!url.host.startsWith("127.")) return chain.proceed(request)
+    if (!url.host.startsWith("127.")) {
+      if (!url.isHttps && !isPrivateIpv4(url.host)) throw IOException("HTTP needs a private IP address")
+      return chain.proceed(request)
+    }
     val session = acquire(load)
     if (!url.isHttps || session.origin.host != url.host || session.origin.port != url.port ||
       url.username.isNotEmpty() || url.password.isNotEmpty()) throw IOException("Invalid phone address")
