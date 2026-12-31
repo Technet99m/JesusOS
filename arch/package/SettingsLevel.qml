@@ -83,7 +83,47 @@ Rectangle {
             width: 28
             height: 28
             radius: 14
-            color: slider.pressed || slider.visualFocus ? "#febc01" : "#e2f4f1"
+            color: track.adjusting || slider.pressed || slider.visualFocus ? "#febc01" : "#e2f4f1"
+        }
+        // A Slider normally jumps on press, even when the finger intends
+        // to scroll the surrounding Flickable. Wait for a tap or horizontal
+        // drag. Keyboard and accessibility actions still use the Slider.
+        MouseArea {
+            id: track
+            anchors.fill: parent
+            property point start
+            property bool adjusting: false
+            property bool scrolling: false
+            preventStealing: adjusting
+            function adjust(x) {
+                const span = slider.availableWidth - slider.handle.width
+                const fraction = (x - slider.leftPadding - slider.handle.width / 2) / span
+                const position = Math.max(0, Math.min(1, fraction))
+                const value = Math.round(slider.valueAt(slider.mirrored ? 1 - position : position))
+                if (value !== level.percent)
+                    level.set(value)
+            }
+            onPressed: mouse => {
+                start = Qt.point(mouse.x, mouse.y)
+                adjusting = scrolling = false
+            }
+            onPositionChanged: mouse => {
+                if (!pressed || scrolling)
+                    return
+                const dx = Math.abs(mouse.x - start.x), dy = Math.abs(mouse.y - start.y)
+                if (!adjusting && Math.max(dx, dy) >= Qt.styleHints.startDragDistance) {
+                    adjusting = dx > dy
+                    scrolling = !adjusting
+                }
+                if (adjusting)
+                    adjust(mouse.x)
+            }
+            onReleased: mouse => {
+                if (!scrolling)
+                    adjust(mouse.x)
+                adjusting = false
+            }
+            onCanceled: adjusting = false
         }
     }
     Item {

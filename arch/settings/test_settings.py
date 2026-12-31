@@ -322,6 +322,10 @@ class Settings(unittest.TestCase):
         # 792 less the bar, sheet header, margins, spacing and Settings row.
         self.assertLessEqual(state["panel"], 550)
         self.assertGreater(state["panel"], 300)
+        self.assertEqual(state["landscapeWidth"], 580)
+        # Both levels and two rows of switches must fit together at 640x320.
+        self.assertLessEqual(state["landscapeHeight"], 192)
+        self.assertGreaterEqual(state["landscapeHeight"], 88 + 2 * 48)
         self.assertNotRegex(self.text(), r"WARN.*\.qml|ERROR|Binding loop")
 
 

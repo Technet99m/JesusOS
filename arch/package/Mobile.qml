@@ -552,7 +552,8 @@ Scope {
         // With little space above the keyboard, put search beside Cancel
         // and scroll the matches sideways.
         readonly property bool compact: mobile.sheet === "launcher" && height < 280 && width >= 580
-        readonly property int padding: compact ? (height < 108 ? 3 : 6) : 16
+        readonly property bool wide: mobile.sheet !== "launcher" && width >= 600 && width > height
+        readonly property int padding: compact ? (height < 108 ? 3 : 6) : wide ? 5 : 16
         exclusionMode: mobile.sheet === "launcher" ? ExclusionMode.Normal : ExclusionMode.Ignore
         visible: !!mobile.sheet && !mobile.locked
         WlrLayershell.namespace: "jesus-drawer"
@@ -567,7 +568,7 @@ Scope {
             x: 10
             width: parent.width - 20
             y: mobile.sheet === "launcher" ? parent.height - height - (drawer.compact ? 0 : 12) : 54
-            height: contents.height + (drawer.compact ? 2 * drawer.padding : 40)
+            height: contents.height + (drawer.compact || drawer.wide ? 2 * drawer.padding : 40)
             color: "#fa232e30"
             border.color: "#4487d5d3"
             radius: 22
@@ -597,19 +598,42 @@ Scope {
             }
             Column {
                 id: contents
+                // Leave a small gap below the sheet. On wide displays the
+                // Settings action shares the title row instead of the footer.
+                readonly property int availableHeight: drawer.height - 54 - 2 * drawer.padding - drawerTitle.height - spacing - 8
                 x: 20
                 y: drawer.padding
-                spacing: 14
+                spacing: drawer.wide ? 8 : 14
                 width: parent.width - 40
                 Item {
+                    id: drawerTitle
                     visible: !drawer.compact
                     width: parent.width
                     height: 48
-                    Label {
+                    LaunchRow {
+                        id: openSettings
+                        visible: drawer.wide && mobile.sheet === "controls"
+                        anchors.right: parent.right
+                        anchors.rightMargin: dismiss.width + 8
+                        width: 158
+                        height: parent.height
+                        label: "Settings"
+                        onTapped: mobile.settings()
+                    }
+                    Column {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: mobile.sheet === "launcher" ? "Open app" : mobile.sheet === "controls" ? "Quick settings" : "Notifications"
-                        font.weight: Font.DemiBold
-                        font.pixelSize: 21
+                        width: parent.width - dismiss.width - 8 - (openSettings.visible ? openSettings.width + 8 : 0)
+                        Label {
+                            text: mobile.sheet === "launcher" ? "Open app" : mobile.sheet === "controls" ? "Quick settings" : "Notifications"
+                            font.weight: Font.DemiBold
+                            font.pixelSize: 21
+                        }
+                        SettingsStatus {
+                            visible: drawer.wide && mobile.sheet === "controls"
+                            width: parent.width
+                            device: mobile.deviceState
+                            mono: mobile.mono
+                        }
                     }
                 }
                 Launcher {
@@ -630,20 +654,22 @@ Scope {
                 Flickable {
                     visible: mobile.sheet === "controls"
                     width: parent.width
-                    height: Math.min(contentHeight, drawer.height - 242)
+                    height: Math.min(contentHeight, drawer.wide ? contents.availableHeight : drawer.height - 242)
                     contentHeight: controls.height
                     boundsBehavior: Flickable.StopAtBounds
                     clip: true
                     onVisibleChanged: contentY = 0
                     ControlPanel {
                         id: controls
+                        wide: drawer.wide
+                        availableHeight: contents.availableHeight
                         width: parent.width
                         device: mobile.deviceState
                         mono: mobile.mono
                     }
                 }
                 LaunchRow {
-                    visible: mobile.sheet === "controls"
+                    visible: !drawer.wide && mobile.sheet === "controls"
                     width: parent.width
                     label: "Settings"
                     onTapped: mobile.settings()
@@ -659,7 +685,7 @@ Scope {
                     id: notices
                     visible: mobile.sheet === "notifications" && count > 0
                     width: parent.width
-                    availableHeight: drawer.height - 170
+                    availableHeight: drawer.wide ? contents.availableHeight : drawer.height - 170
                     mono: mobile.mono
                     model: notifications.active ? notifications.item?.trackedNotifications : null
                     onInvoked: mobile.sheet = ""

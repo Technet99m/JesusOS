@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Load the shipped state with quick settings on the 360 wide phone.
+// Load the shipped state at portrait and short landscape sizes.
 ShellRoot {
     id: root
     DeviceControls {
@@ -23,6 +23,14 @@ ShellRoot {
         id: small
         implicitWidth: 360
     }
+    Phone {
+        id: landscape
+        implicitWidth: 640
+        implicitHeight: 320
+        panel.wide: true
+        // Subtract the bar, title, padding, row spacing and bottom gap.
+        panel.availableHeight: height - 54 - 48 - 10 - 8 - 8
+    }
     Settings {
         device: phone
         mono: "JetBrains Mono"
@@ -39,6 +47,8 @@ ShellRoot {
             const all = {
                 panel: small.panel.height,
                 width: small.panel.width,
+                landscapeHeight: landscape.panel.height,
+                landscapeWidth: landscape.panel.width,
                 error: phone.error,
                 busy: phone.busy,
                 network: phone.network,
