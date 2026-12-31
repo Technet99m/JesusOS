@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Stage Telegram into a root: ./install DESTDIR
+set -euo pipefail
+dest=${1:?Usage: ./install DESTDIR}
+[[ $dest == /* && $dest != / ]] || { echo "Use an absolute staging directory" >&2; exit 1; }
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+install -Dm755 jesus-telegram "$dest/usr/bin/jesus-telegram"
+install -Dm644 -t "$dest/usr/share/applications" org.jesusos.Telegram.desktop
+install -Dm644 -t "$dest/usr/share/icons/hicolor/scalable/apps" org.jesusos.Telegram.svg

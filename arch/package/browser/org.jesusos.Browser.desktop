@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Browser
+Comment=Browse the web with Ardia
+Exec=jesus-browser %u
+TryExec=ardia
+Icon=ardia
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=ardia

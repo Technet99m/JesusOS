@@ -1,13 +1,14 @@
 # The host stages the pinned ARM64 releases.
 pkgname=jesusos-t3
 pkgver=0.1.18
-pkgrel=4
+pkgrel=5
 pkgdesc="T3 Code and the local provider CLI for OnePlus 8 Pro"
 arch=(aarch64)
 license=(MIT Apache-2.0)
 depends=(bash glibc git ca-certificates t3code-bin=0.1.18 jq curl util-linux
          python-mcp python-websockets python-httpx2
-         foot quickshell grim wl-clipboard systemd wireguard-tools omamobile-device-instantnoodlep omamobile-shell)
+         foot quickshell grim wl-clipboard systemd wireguard-tools omamobile-device-instantnoodlep omamobile-shell
+         libnotify pipewire-audio sound-theme-freedesktop squeekboard chromium)
 options=(!strip !debug !lto)
 
 check() {
@@ -28,7 +29,10 @@ package() {
   for name in jesus-t3 codex t3; do
     ln -s "../lib/jesusos/$name" "$pkgdir/usr/bin/$name"
   done
-  install -m644 ./*.py ./*.qml mobile.lua "$lib/"
+  install -m644 ./*.py ./*.qml ClockTime.js mobile.lua "$lib/"
+  install -Dm644 -t "$lib/keyboard" keyboard/us.yaml keyboard/style.css
+  install -Dm644 -t "$lib/keyboard/icons" keyboard/icons/*.svg
+  install -Dm644 -t "$lib/keyboard/reveal" keyboard/reveal/{manifest.json,reveal.js}
   install -m644 ./*.service "$units/"
   ln -s ../jesus-t3.service "$units/graphical-session.target.wants/jesus-t3.service"
   ln -s ../jesus-prompt.service "$units/graphical-session.target.wants/jesus-prompt.service"
@@ -36,4 +40,6 @@ package() {
   install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/scalable/apps" ./*.svg
   install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" T3-LICENSE LICENSE NOTICE
   ./touch/install "$pkgdir"
+  ./telegram/install "$pkgdir"
+  ./browser/install "$pkgdir"
 }

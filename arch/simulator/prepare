@@ -14,7 +14,7 @@ fetch() {
     fi
 }
 deps=$(mktemp -d "$cache/deps.XXXXXXXX")
-pacman -Sp --print-format '%h %l' sway wayvnc foot quickshell |
+pacman -Sp --print-format '%h %l' sway wayvnc foot quickshell squeekboard chromium ttf-liberation vulkan-swrast |
     while read -r sum url; do
         fetch "$sum" "$url"
         bsdtar -C "$deps" -xf "${url##*/}" usr

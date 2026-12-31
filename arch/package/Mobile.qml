@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Notifications
@@ -9,22 +10,72 @@ Scope {
     property bool locked: true
     property bool promptOpen: false
     signal cornerRequested
+    signal shortcutRequested
     property string sheet: ""
     readonly property var phone: Quickshell.screens.find(s => s.name === "DSI-1") || Quickshell.screens[0]
-    readonly property var apps: ToplevelManager.toplevels.values.filter(app => Quickshell.screens.length === 1 || app.screens.includes(phone))
+    // Foreign toplevels arrive in protocol order. Keep the bar's numbers in
+    // the same left-to-right order as the scrolling columns, even after an
+    // app is inserted between two existing windows.
+    readonly property var apps: ToplevelManager.toplevels.values.filter(app => Quickshell.screens.length === 1 || app.screens.includes(phone)).sort((a, b) => columnX(a) - columnX(b))
     readonly property var current: ToplevelManager.activeToplevel
+    function columnX(app) {
+        return app.HyprlandToplevel.handle?.lastIpcObject.at?.[0] ?? 0
+    }
+    onCurrentChanged: updateColumns.restart()
+    Timer {
+        id: updateColumns
+        interval: 180
+        onTriggered: Hyprland.refreshToplevels()
+    }
     readonly property color ink: "#e2f4f1"
     readonly property color teal: "#87d5d3"
     readonly property color amber: "#febc01"
     readonly property color surface: "#232e30"
     property string mono: "JetBrains Mono"
+    Connections {
+        target: Quickshell
+        function onReloadCompleted() {
+            Quickshell.inhibitReloadPopup()
+        }
+    }
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
     }
+    GlobalShortcut {
+        appid: "jesusos"
+        name: "quick-chat"
+        description: "Open Quick Chat"
+        onPressed: mobile.shortcutRequested()
+    }
+    ClockState {
+        id: timekeeping
+        mono: mobile.mono
+        locked: mobile.locked
+        hour24: device.hour24
+    }
+    readonly property bool ringing: timekeeping.ringing.length > 0
+    Component {
+        id: clockWindow
+        ClockApp {
+            mono: mobile.mono
+            clockState: timekeeping
+        }
+    }
+    function openClock() {
+        clockWindow.createObject(mobile, {
+            visible: true
+        })
+    }
+    Component {
+        id: cameraWindow
+        CameraApp {
+            mono: mobile.mono
+        }
+    }
 
     function swipe(direction) {
-        if (locked || promptOpen || sheet)
+        if (locked || ringing || promptOpen || sheet)
             return
         if (direction === "up")
             sheet = "launcher"
@@ -166,11 +217,19 @@ Scope {
             property point start
             onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
             onReleased: mouse => {
-                if (mobile.locked || mobile.promptOpen || mobile.sheet)
+                if (mobile.locked || mobile.ringing || mobile.sheet)
                     return
                 if (start.y <= bar.height && Math.hypot(mouse.x - start.x, mouse.y - start.y) < 12) {
+                    if (!mobile.promptOpen && start.x >= timeLabel.x - 8 && start.x <= timeLabel.x + timeLabel.width + 8) {
+                        mobile.openClock()
+                        return
+                    }
                     const row = start.x < width / 2 ? indicators : buttons
-                    row.childAt(start.x - row.x, row.height / 2)?.trigger?.()
+                    const target = row.childAt(start.x - row.x, row.height / 2)
+                    if (!mobile.promptOpen || target === keyboardButton)
+                        target?.trigger?.()
+                } else if (mobile.promptOpen) {
+                    return
                 } else if (start.y <= bar.height && mouse.y - start.y >= 54) {
                     mobile.sheet = start.x < bar.width / 2 ? "notifications" : "controls"
                     if (mobile.sheet === "controls")
@@ -185,10 +244,19 @@ Scope {
         }
         Rectangle {
             id: bar
-            readonly property int capacity: width < 355 ? 1 : width < 430 ? 2 : 3
+            readonly property int capacity: width < 350 ? 1 : width < 456 ? 2 : 3
             width: parent.width
             height: 54
             color: mobile.surface
+            Rectangle {
+                visible: notices.count > 0
+                x: 36
+                y: 24
+                width: 7
+                height: 7
+                radius: 4
+                color: mobile.amber
+            }
             Row {
                 id: indicators
                 x: 48
@@ -201,7 +269,7 @@ Scope {
                         readonly property int number: index + Math.max(0, mobile.apps.indexOf(mobile.current) - bar.capacity + 1)
                         readonly property var app: mobile.apps[number]
                         readonly property bool focused: app === mobile.current
-                        width: bar.width < 410 ? 32 : 40
+                        width: bar.width < 410 ? 40 : 44
                         height: 38
                         radius: 9
                         color: focused ? "#3387d5d3" : "#1087d5d3"
@@ -232,9 +300,16 @@ Scope {
                 }
             }
             Label {
-                anchors.centerIn: parent
-                text: Qt.formatDateTime(clock.date, device.hour24 ? "HH:mm" : "h:mm ap")
-                font.pixelSize: bar.width < 355 ? 14 : 16
+                id: timeLabel
+                Accessible.name: "Open Clock"
+                Accessible.role: Accessible.Button
+                Accessible.onPressAction: mobile.openClock()
+                readonly property bool compact: buttons.x - indicators.x - indicators.width < 94
+                anchors.verticalCenter: parent.verticalCenter
+                x: Math.min((bar.width - width) / 2, buttons.x - width - 12)
+                horizontalAlignment: Text.AlignHCenter
+                text: Qt.formatDateTime(clock.date, device.hour24 ? "HH:mm" : compact ? "h:mm\nap" : "h:mm ap")
+                font.pixelSize: compact ? 14 : 16
                 font.weight: Font.DemiBold
             }
             Row {
@@ -245,6 +320,11 @@ Scope {
                     verticalCenter: parent.verticalCenter
                 }
                 spacing: 4
+                KeyboardButton {
+                    id: keyboardButton
+                    keyboard: osk
+                    visible: osk.available && (mobile.apps.length || mobile.promptOpen)
+                }
                 Repeater {
                     model: ["lock", "new"]
                     Rectangle {
@@ -300,13 +380,42 @@ Scope {
         }
     }
 
+    readonly property bool keyboardOpen: osk.open
+    Keyboard {
+        id: osk
+        // A manually raised keyboard can outlive the last app. The welcome
+        // surface has neither a text field nor a keyboard toggle.
+        readonly property bool hasTarget: mobile.sheet ? mobile.sheet === "launcher" : mobile.promptOpen || mobile.apps.length > 0
+        blocked: mobile.locked || mobile.ringing || !hasTarget
+    }
     DeviceControls {
         id: device
     }
-    NotificationServer {
+    // Omarchy may still own the notification name in an opt-in phone
+    // session. Don't replace that service. A reload sees our own PID.
+    Process {
+        id: ownerCheck
+        property bool available: false
+        running: !device.simulated
+        command: ["gdbus", "call", "--session", "--dest", "org.freedesktop.DBus", "--object-path", "/org/freedesktop/DBus", "--method", "org.freedesktop.DBus.GetConnectionUnixProcessID", "org.freedesktop.Notifications"]
+        stdout: StdioCollector {
+            id: owner
+        }
+        stderr: StdioCollector {
+            id: failure
+        }
+        onExited: {
+            available = failure.text.includes("NameHasNoOwner") || Number(owner.text.match(/uint32 (\d+)/)?.[1]) === Quickshell.processId
+        }
+    }
+    LazyLoader {
         id: notifications
-        bodySupported: true
-        onNotification: notification => notification.tracked = true
+        active: device.simulated || ownerCheck.available
+        NotificationServer {
+            bodySupported: true
+            actionsSupported: true
+            onNotification: notification => notification.tracked = true
+        }
     }
     Component {
         id: settingsWindow
@@ -324,34 +433,80 @@ Scope {
             visible: true
         })
     }
+    Process {
+        id: ardia
+        property bool installed: false
+        running: !device.simulated
+        command: ["test", "-x", (Quickshell.env("JESUSOS_ARDIA") || "/usr") + "/bin/ardia"]
+        onExited: code => installed = code === 0
+    }
     readonly property var choices: {
         const entries = [
             {
+                name: "Camera",
+                keywords: "photo picture",
+                glyph: "M4 7H8L10 4H14L16 7H20V19H4Z M8.5 13a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0",
+                open: () => cameraWindow.createObject(mobile, {
+                        visible: true
+                    })
+            },
+            {
+                name: "Clock",
+                keywords: "alarm timer stopwatch",
+                glyph: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M12 6V12L16 14",
+                open: () => mobile.openClock()
+            },
+            {
                 name: "Settings",
+                keywords: "brightness volume sound display",
+                glyph: "M3 6H7 M11 6H21 M3 12H14 M18 12H21 M3 18H6 M10 18H21 M7 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M14 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
                 open: () => mobile.settings()
             }
         ]
         if (device.simulated) {
+            if (Quickshell.env("JESUSOS_ARDIA")) {
+                entries.push({
+                    name: "Browser",
+                    keywords: "Ardia web internet",
+                    glyph: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M2 12H22 M12 2C6 6 6 18 12 22C18 18 18 6 12 2",
+                    open: () => Quickshell.execDetached(["env", "VK_DRIVER_FILES=/deps/share/vulkan/icd.d/lvp_icd.json", "/package/browser/jesus-browser"])
+                })
+            }
+            entries.push({
+                name: "Telegram",
+                detail: "Offline",
+                keywords: "chat messages",
+                glyph: "M3 11L21 3L17 21L11 16L8 19V14Z M8 14L16 8L11 16",
+                open: () => Quickshell.execDetached(["/package/telegram/jesus-telegram"])
+            })
             if (DesktopEntries.applications.values.some(app => app.id === "org.gnome.TextEditor")) {
                 entries.push({
                     name: "Text Editor",
+                    keywords: "write notes",
+                    glyph: "M5 3H14L19 8V21H5Z M14 3V8H19 M9 12H15 M9 16H14",
                     open: () => Quickshell.execDetached(["env", "GSK_RENDERER=cairo", "gnome-text-editor", "--standalone"])
                 })
             }
             entries.push({
                 name: "Terminal",
+                keywords: "foot shell",
+                glyph: "M3 5H21V19H3Z M7 9L10 12L7 15 M13 15H17",
                 open: () => Quickshell.execDetached(["foot", "-c", "/sim/foot.ini"])
             })
         } else {
-            for (const app of DesktopEntries.applications.values.slice().sort((a, b) => a.name.localeCompare(b.name))) {
-                if (!app.noDisplay)
-                    entries.push({
-                        name: app.name,
-                        open: () => app.execute()
-                    })
+            for (const app of DesktopEntries.applications.values) {
+                if (app.noDisplay || app.id === "org.omamobile.Settings")
+                    continue
+                if (app.id === (ardia.installed ? "ardia" : "org.jesusos.Browser"))
+                    continue
+                entries.push({
+                    name: app.name,
+                    keywords: [app.genericName, ...app.keywords].join(" "),
+                    open: () => app.execute()
+                })
             }
         }
-        return entries
+        return entries.sort((a, b) => a.name.localeCompare(b.name))
     }
 
     component LaunchRow: Rectangle {
@@ -393,6 +548,7 @@ Scope {
 
     Layer {
         id: drawer
+        exclusionMode: mobile.sheet === "launcher" ? ExclusionMode.Normal : ExclusionMode.Ignore
         visible: !!mobile.sheet && !mobile.locked
         WlrLayershell.namespace: "jesus-drawer"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -446,28 +602,32 @@ Scope {
                         }
                     }
                 }
-                ListView {
+                Launcher {
                     visible: mobile.sheet === "launcher"
                     width: parent.width
-                    height: Math.min(drawer.height * 0.62, contentHeight)
-                    spacing: 10
-                    clip: true
-                    model: mobile.choices
-                    delegate: LaunchRow {
-                        required property var modelData
-                        width: ListView.view.width
-                        label: modelData.name
-                        onTapped: {
-                            mobile.sheet = ""
-                            modelData.open()
-                        }
+                    availableHeight: drawer.height - 136
+                    mono: mobile.mono
+                    entries: mobile.choices
+                    onLaunch: app => {
+                        mobile.sheet = ""
+                        app.open()
                     }
+                    onCancel: mobile.sheet = ""
                 }
-                ControlPanel {
+                Flickable {
                     visible: mobile.sheet === "controls"
                     width: parent.width
-                    device: mobile.deviceState
-                    mono: mobile.mono
+                    height: Math.min(contentHeight, drawer.height - 242)
+                    contentHeight: controls.height
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+                    onVisibleChanged: contentY = 0
+                    ControlPanel {
+                        id: controls
+                        width: parent.width
+                        device: mobile.deviceState
+                        mono: mobile.mono
+                    }
                 }
                 LaunchRow {
                     visible: mobile.sheet === "controls"
@@ -476,46 +636,20 @@ Scope {
                     onTapped: mobile.settings()
                 }
                 Label {
-                    text: "No notifications"
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: notifications.active ? "No notifications" : "Another service handles notifications"
                     color: mobile.teal
                     visible: mobile.sheet === "notifications" && !notices.count
                 }
-                ListView {
+                NotificationList {
                     id: notices
                     visible: mobile.sheet === "notifications" && count > 0
                     width: parent.width
-                    height: Math.min(drawer.height * 0.65, contentHeight)
-                    spacing: 10
-                    clip: true
-                    model: notifications.trackedNotifications
-                    delegate: Rectangle {
-                        id: notice
-                        required property var modelData
-                        width: ListView.view.width
-                        height: message.height + 32
-                        color: "#304447"
-                        radius: 14
-                        Label {
-                            id: message
-                            x: 16
-                            y: 16
-                            width: parent.width - 72
-                            wrapMode: Text.Wrap
-                            text: notice.modelData.summary + "\n" + notice.modelData.body
-                        }
-                        Label {
-                            anchors.right: parent.right
-                            width: 48
-                            height: 48
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            text: "×"
-                            font.pixelSize: 23
-                            TapHandler {
-                                onTapped: notice.modelData.dismiss()
-                            }
-                        }
-                    }
+                    availableHeight: drawer.height - 170
+                    mono: mobile.mono
+                    model: notifications.active ? notifications.item?.trackedNotifications : null
+                    onInvoked: mobile.sheet = ""
                 }
             }
         }

@@ -35,7 +35,7 @@ t3_package() {
   packages=$(mktemp -d "$out/packages.XXXXXXXX")
   desktop_package
   recipe=$(mktemp -d "$out/t3.XXXXXXXX")
-  cp -a "$src/arch/package/." "$src/arch/touch" "$src/tools/local-agent/T3-LICENSE" "$recipe/"
+  cp -a "$src/arch/package/." "$src/arch/touch" "$src/arch/keyboard" "$src/tools/local-agent/T3-LICENSE" "$recipe/"
   JESUSOS_ARCH=arm64 JESUSOS_LOCAL="$input" bash "$src/tools/local-agent/artifacts.sh" fetch
   mkdir "$recipe/runtime"
   # Copy only the release files. Never package the cache or a user's home.

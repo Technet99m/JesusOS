@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Check the launcher with stand-ins for Chromium and Hyprland. No network or account.
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+fail() { echo "not ok - $*" >&2; exit 1; }
+tmp=$(mktemp -d)
+trap 'find "$tmp" -depth -delete' EXIT
+
+desktop-file-validate org.jesusos.Telegram.desktop
+./install "$tmp/root"
+launch=$tmp/root/usr/bin/jesus-telegram entry=$tmp/root/usr/share/applications/org.jesusos.Telegram.desktop
+[[ -x $launch && -f $tmp/root/usr/share/icons/hicolor/scalable/apps/$(sed -n 's/^Icon=//p' "$entry").svg ]] ||
+  fail "staged files"
+if ./install relative 2>/dev/null; then fail "install accepted a relative directory"; fi
+echo "ok - staging"
+
+mkdir "$tmp/bin" "$tmp/home"
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$LOG"\n' > "$tmp/bin/chromium"
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nif [ "$1" = -j ]; then echo "$CLIENTS"; else printf "%%s\\n" "$@" > "$LOG"; fi\n' > "$tmp/bin/hyprctl"
+chmod +x "$tmp/bin/"*
+run() { env -u XDG_DATA_HOME HOME="$tmp/home" PATH="$tmp/bin:/usr/bin" LOG="$tmp/log" CLIENTS="$1" "$launch" --test-unused; }
+
+class=$(sed -n 's/^StartupWMClass=//p' "$entry")
+profile=$tmp/home/.local/share/jesus-telegram
+run '[{"class":"foot"}]'
+grep -Fxq -- '--app=https://web.telegram.org/a/' "$tmp/log" || fail "client address"
+grep -Fxq -- "--user-data-dir=$profile" "$tmp/log" || fail "own profile"
+if grep -Eq -- 'sandbox|web-security|certificate|remote-debugging|password-store|test-unused' "$tmp/log"; then fail "unexpected browser flags"; fi
+[[ $(stat -c %a "$profile") == 700 ]] || fail "profile is readable by others"
+jq -e '.browser.custom_chrome_frame == false' "$profile/Default/Preferences" >/dev/null || fail "title bar"
+echo '{"kept":1}' > "$profile/Default/Preferences"
+run ''
+grep -q kept "$profile/Default/Preferences" || fail "overwrote preferences"
+echo "ok - first launch and profile"
+
+run "[{\"class\":\"$class\"}]"
+[[ $(<"$tmp/log") == $'dispatch\nhl.dsp.focus({ window = "class:^('"$class"$')$" })' ]] || fail "second launch: $(<"$tmp/log")"
+echo "ok - second launch returns to the open window"

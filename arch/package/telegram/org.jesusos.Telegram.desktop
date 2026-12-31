@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Telegram
+Comment=Messages and calls
+Exec=jesus-telegram
+Icon=org.jesusos.Telegram
+Categories=Network;InstantMessaging;
+Keywords=chat;message;messenger;
+StartupWMClass=chrome-web.telegram.org__a_-Default

@@ -1,0 +1,329 @@
+"""Run the shipped settings against fake tools, with no device, bus or network."""
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PACKAGE = HERE.parent / "package"
+CACHE = Path(os.getenv("XDG_CACHE_HOME", Path.home() / ".cache"))
+DEPS = CACHE / "jesusos-simulator/current"
+TOOLS = [
+    "brightnessctl",
+    "wpctl",
+    "nmcli",
+    "rfkill",
+    "powerprofilesctl",
+    "systemd-inhibit",
+]
+DEFAULTS = {
+    "brightness": "40",
+    "torch": "0",
+    "volume": "0.30",
+    "muted": "",
+    "mic": "",
+    "wifi": "enabled",
+    "bluetooth": "blocked unblocked",
+    "profile": "balanced",
+}
+
+
+@unittest.skipUnless(
+    (DEPS / "bin/quickshell").exists() and shutil.which("bwrap"),
+    "needs arch/simulator/prepare and bwrap",
+)
+class Settings(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="jos-settings.")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for name in ("bin", "fake", "home", "run", "shell", "power/battery"):
+            (self.root / name).mkdir(parents=True)
+        for name, value in DEFAULTS.items():
+            (self.root / "fake" / name).write_text(value + "\n")
+        for name, value in {
+            "type": "Battery",
+            "capacity": 64,
+            "status": "Charging",
+        }.items():
+            (self.root / "power/battery" / name).write_text(f"{value}\n")
+        for name in ("sh", "cat", "sleep", "timeout"):
+            (self.root / "bin" / name).symlink_to(f"/usr/bin/{name}")
+        for file in PACKAGE.glob("*.qml"):
+            if file.name.startswith(("Settings", "ControlPanel", "DeviceControls")):
+                shutil.copy(file, self.root / "shell")
+        shutil.copy(HERE / "shell.qml", self.root / "shell")
+        self.shell = None
+        self.addCleanup(self.stop)
+
+    def install(self, *tools):
+        for name in tools:
+            shutil.copy(HERE / "fake", self.root / "bin" / name)
+
+    def start(self, simulated=False):
+        root = self.root
+        command = [
+            *[
+                "bwrap",
+                "--unshare-all",
+                "--die-with-parent",
+                "--new-session",
+                "--clearenv",
+            ],
+            *[
+                "--ro-bind",
+                "/usr",
+                "/usr",
+                "--symlink",
+                "usr/lib",
+                "/lib",
+                "--symlink",
+                "usr/lib",
+                "/lib64",
+            ],
+            *[
+                "--ro-bind",
+                "/etc/fonts",
+                "/etc/fonts",
+                "--dev",
+                "/dev",
+                "--proc",
+                "/proc",
+                "--tmpfs",
+                "/tmp",
+            ],
+            *("--ro-bind", DEPS, "/deps", "--ro-bind", root / "shell", "/shell"),
+            *("--ro-bind", root / "bin", "/bin", "--bind", root / "fake", "/fake"),
+            *("--bind", root / "home", "/home", "--bind", root / "run", "/run"),
+            *("--ro-bind", root / "power", "/sys/class/power_supply"),
+            *[
+                "--setenv",
+                "PATH",
+                "/bin",
+                "--setenv",
+                "HOME",
+                "/home",
+                "--setenv",
+                "FAKE",
+                "/fake",
+            ],
+            *["--setenv", "XDG_RUNTIME_DIR", "/run", "--setenv", "LANG", "C.UTF-8"],
+            *[
+                "--setenv",
+                "LD_LIBRARY_PATH",
+                "/deps/lib",
+                "--setenv",
+                "QT_QUICK_BACKEND",
+                "software",
+            ],
+            *["--setenv", "QT_QPA_PLATFORM", "offscreen"],
+        ]
+        if simulated:
+            command += ["--setenv", "JESUSOS_SIMULATOR", "1"]
+        # IPC finds the shell by process id, so its client runs in the same sandbox.
+        script = """/deps/bin/quickshell -p /shell/shell.qml > /run/log 2>&1 &
+        while read -r line; do
+          echo "$(/deps/bin/quickshell ipc --any-display -p /shell/shell.qml call test $line 2>&1)"
+        done"""
+        self.shell = subprocess.Popen(
+            [*command, "/bin/sh", "-c", script],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+        self.wait(lambda: "Configuration Loaded" in self.text(), "load")
+
+    def stop(self):
+        if self.shell:
+            self.shell.terminate()
+            self.shell.communicate(timeout=10)
+            self.shell = None
+            (self.root / "run/log").unlink()
+
+    def text(self):
+        log = self.root / "run/log"
+        return log.read_text() if log.exists() else ""
+
+    def call(self, line):
+        self.shell.stdin.write(line + "\n")
+        return self.shell.stdout.readline().strip()
+
+    def state(self):
+        return json.loads(self.call("state"))
+
+    def change(self, key, value):
+        self.assertEqual(self.call(f"change {key} {json.dumps(value)}"), "")
+
+    def calls(self):
+        log = self.root / "fake/calls"
+        return log.read_text().splitlines() if log.exists() else []
+
+    def become(self, **expected):
+        def ready():
+            state = self.state()
+            return not state["busy"] and expected.items() <= state.items()
+
+        self.wait(ready, f"{expected}")
+
+    def wait(self, ready, what):
+        until = time.monotonic() + 12
+        while time.monotonic() < until:
+            if ready():
+                return
+            time.sleep(0.05)
+        self.fail(f"Timed out: {what}\n{self.call('state')}\n{self.text()}")
+
+    def saved(self):
+        return list((self.root / "home").rglob("device.json"))
+
+    def test_reads_and_writes_the_phone(self):
+        self.install(*TOOLS)
+        self.start()
+        self.become(
+            brightness=40,
+            volume=30,
+            muted=False,
+            wifi=1,
+            bluetooth=0,
+            torch=0,
+            microphone=1,
+            saver=0,
+            awake=0,
+            battery=64,
+            charging=True,
+            network="Test:Net",
+            error="",
+        )
+        for key, value, command in (
+            ("wifi", 0, "nmcli radio wifi off"),
+            ("bluetooth", 1, "rfkill unblock bluetooth"),
+            ("torch", 1, "brightnessctl -d white:torch set 100%"),
+            ("microphone", 0, "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1"),
+            ("saver", 1, "powerprofilesctl set power-saver"),
+            ("muted", True, "wpctl set-mute @DEFAULT_AUDIO_SINK@ 1"),
+            ("volume", 71, "wpctl set-volume @DEFAULT_AUDIO_SINK@ 71%"),
+            ("brightness", 0, "brightnessctl -c backlight set 1%"),
+        ):
+            with self.subTest(key):
+                self.change(key, value)
+                self.become(**{key: 1 if key == "brightness" else value})
+                self.assertIn(command, self.calls())
+        self.assertFalse((self.root / "fake/unexpected").exists())
+
+    def test_a_drag_keeps_only_the_last_waiting_value(self):
+        self.install(*TOOLS)
+        self.start()
+        self.become(brightness=40)
+        for value in range(41, 91):
+            self.change("brightness", value)
+        self.become(brightness=90)
+        self.wait(
+            lambda: (self.root / "fake/brightness").read_text() == "90\n", "write"
+        )
+        writes = [
+            c for c in self.calls() if c.startswith("brightnessctl -c backlight set")
+        ]
+        self.assertLess(len(writes), 45)
+
+    def test_missing_hardware_stays_unavailable(self):
+        (self.root / "power/battery/type").write_text("Mains\n")
+        self.start()
+        time.sleep(1)
+        keys = "brightness volume wifi bluetooth torch microphone saver awake battery"
+        missing = {key: -1 for key in keys.split()}
+        self.become(**missing)
+        for key in keys.split()[:-1]:
+            self.change(key, 1)
+        self.change("muted", True)
+        self.become(**missing, muted=False, error="")
+
+    def test_a_refused_change_shows_the_real_value(self):
+        self.install(*TOOLS)
+        self.start()
+        self.become(brightness=40, wifi=1)
+        for tool, key, value, old, title in (
+            ("nmcli", "wifi", 0, -1, "Wi-Fi"),
+            ("brightnessctl", "brightness", 80, -1, "Brightness"),
+        ):
+            with self.subTest(key):
+                (self.root / f"fake/fail-{tool}").touch()
+                self.change(key, value)
+                self.become(**{key: old, "error": f"{title} could not be changed"})
+
+    def test_keep_awake_lasts_as_long_as_its_lock(self):
+        self.install(*TOOLS)
+        self.start()
+        self.become(awake=0)
+        self.change("awake", 1)
+        self.become(awake=1, error="")
+        self.assertTrue(any("--what=idle:sleep" in c for c in self.calls()))
+        self.change("awake", 0)
+        self.become(awake=0, error="")
+        (self.root / "fake/fail-systemd-inhibit").touch()
+        self.change("awake", 1)
+        self.become(awake=0, error="Keep awake could not be changed")
+
+    def test_only_the_clock_is_saved_on_the_phone(self):
+        self.install(*TOOLS)
+        self.start()
+        self.become(wifi=1, hour24=True)
+        self.change("hour24", False)
+        self.change("torch", 1)
+        self.become(torch=1)
+        self.wait(self.saved, "save")
+        self.assertEqual(json.loads(self.saved()[0].read_text()), {"hour24": False})
+        self.stop()
+        self.start()
+        self.become(hour24=False)
+
+    def test_simulator_saves_its_state_and_runs_no_tool(self):
+        self.install(*TOOLS)
+        self.start(simulated=True)
+        wanted = {"brightness": 35, "volume": 0, "muted": True, "wifi": 0, "torch": 1}
+        wanted |= {
+            "bluetooth": 1,
+            "microphone": 0,
+            "saver": 1,
+            "awake": 1,
+            "hour24": False,
+        }
+        for key, value in wanted.items():
+            self.change(key, value)
+        self.call("refresh")
+        self.become(**wanted)
+        self.wait(
+            lambda: self.saved() and "false" in self.saved()[0].read_text(), "save"
+        )
+        self.stop()
+        self.start(simulated=True)
+        self.become(**wanted)
+        self.stop()
+        self.saved()[0].write_text(
+            '{"brightness": 0, "volume": 900, "wifi": "on", "torch": 1}'
+        )
+        self.start(simulated=True)
+        self.become(brightness=100, volume=55, wifi=1, torch=1)
+        self.stop()
+        self.saved()[0].write_text("not json")
+        self.start(simulated=True)
+        self.become(brightness=100, volume=55, torch=0)
+        self.assertEqual(self.calls(), [])
+
+    def test_quick_settings_fit_the_small_phone(self):
+        self.start(simulated=True)
+        state = self.state()
+        self.assertEqual(state["width"], 300)
+        # 792 less the bar, sheet header, margins, spacing and Settings row.
+        self.assertLessEqual(state["panel"], 550)
+        self.assertGreater(state["panel"], 300)
+        self.assertNotRegex(self.text(), r"WARN.*\.qml|ERROR|Binding loop")
+
+
+if __name__ == "__main__":
+    unittest.main()

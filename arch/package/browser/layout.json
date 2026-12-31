@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "tabLayout": "top",
+    "windowButtons": "hidden",
+    "autoHideTabs": true,
+    "openLinksInLittleArdia": false,
+    "newTabLinksOpenIn": "tab",
+    "popupsOpenAsTabs": true,
+    "pageFrame": 0,
+    "pageFrameZeroWhenTabsHidden": true
+  }
+}

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Unmodified Ardia as a phone browser: jesus-browser [url]
+#
+# Chromium on Linux calls itself a desktop at any window size, so sites send
+# their desktop pages. The switches set the phone's user agent and touch input
+# before the first request. The identity extension makes client hints agree.
+# JESUSOS_ARDIA is the prefix Ardia is installed in.
+set -euo pipefail
+umask 077
+if (( $# > 1 )) || [[ ${1-} == -* ]]; then
+  echo "Usage: jesus-browser [url]" >&2
+  exit 2
+fi
+here=$(dirname "$(readlink -f "$0")")
+ardia=${JESUSOS_ARDIA:-/usr}
+data=${XDG_DATA_HOME:-$HOME/.local/share}/jesus-browser
+
+# Sites compare this with the engine's own client hints, so it must be exact.
+major=$(jq -re '.chromium_version | capture("^(?<major>[0-9]+)\\.").major' "$ardia/lib/ardia/manifest.json")
+agent="Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Mobile Safari/537.36"
+
+# Chromium compiles the rules beside the extension, so it needs a writable copy.
+mkdir -p "$data/config" "$data/identity"
+cp "$here"/identity/* "$data/identity/"
+# Only a starting point. Changes made in Ardia's settings are kept.
+[[ -e $data/config/config.json ]] || cp "$here/layout.json" "$data/config/config.json"
+
+extensions=$data/identity
+reveal=${JESUSOS_OSK:-/usr/lib/jesusos/keyboard}/reveal
+if [[ -f $reveal/manifest.json ]]; then
+  extensions+=",$reveal"
+fi
+
+# Pointer type 2 is coarse and hover type 1 is none, as on any touchscreen.
+exec "$ardia/bin/ardia" --data-dir="$data" --no-onboarding \
+  --user-agent="$agent" --load-extension="$extensions" --touch-events=enabled \
+  --blink-settings=maxTouchPoints=5,primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1 \
+  "$@"

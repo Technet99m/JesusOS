@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Telegram's official web client in its own Chromium window and profile.
+set -euo pipefail
+umask 077
+class=chrome-web.telegram.org__a_-Default
+
+# Chromium would open a second copy, so go back to the running one.
+if hyprctl -j clients 2>/dev/null | jq -e --arg class "$class" 'any(.[]; .class == $class)' >/dev/null; then
+  exec hyprctl dispatch "hl.dsp.focus({ window = \"class:^($class)\$\" })"
+fi
+
+profile=${XDG_DATA_HOME:-$HOME/.local/share}/jesus-telegram
+prefs=$profile/Default/Preferences
+mkdir -p "${prefs%/*}"
+# The shell frames windows and closes them, so drop Chromium's title bar.
+[[ -s $prefs ]] || echo '{"browser":{"custom_chrome_frame":false}}' > "$prefs"
+
+exec chromium --user-data-dir="$profile" --app=https://web.telegram.org/a/ \
+  --load-extension="${JESUSOS_OSK:-/usr/lib/jesusos/keyboard}/reveal" \
+  --ozone-platform=wayland --no-first-run --no-default-browser-check

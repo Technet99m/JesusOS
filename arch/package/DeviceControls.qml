@@ -5,76 +5,252 @@ import Quickshell.Io
 Scope {
     id: state
     readonly property bool simulated: Quickshell.env("JESUSOS_SIMULATOR") === "1"
+    // Levels are 0-100 and switches 0 or 1. -1 means the phone has no such
+    // hardware or service, which leaves its control disabled.
     property int brightness: simulated ? 100 : -1
     property int volume: simulated ? 55 : -1
     property bool muted: false
+    property int wifi: simulated ? 1 : -1
+    property int bluetooth: simulated ? 0 : -1
+    property int torch: simulated ? 0 : -1
+    property int microphone: simulated ? 1 : -1
+    property int saver: simulated ? 0 : -1
+    property int awake: simulated ? 0 : -1
+    property int battery: simulated ? 82 : -1
+    property bool charging: false
+    property string network: ""
     property bool hour24: true
     property string error: ""
+    // The switch being written. It keeps its old state until a read confirms.
+    readonly property string busy: write.running ? write.key : ""
 
-    // Read the actual device on open and after writes. Missing services leave
-    // their controls disabled. The viewer never starts either hardware tool.
+    readonly property var names: ({
+            brightness: "Brightness",
+            volume: "Volume",
+            muted: "Mute",
+            wifi: "Wi-Fi",
+            bluetooth: "Bluetooth",
+            torch: "Torch",
+            microphone: "Microphone",
+            saver: "Battery saver",
+            awake: "Keep awake",
+            hour24: "24-hour clock"
+        })
+
+    function available(key) {
+        return key === "muted" ? volume >= 0 : key === "hour24" || state[key] >= 0
+    }
+
+    // The clock choice is the shell's own, so it is saved everywhere. The other
+    // values belong to the hardware. Only the simulator saves those, in its guest.
+    FileView {
+        id: store
+        path: Quickshell.statePath("device.json")
+        blockLoading: true
+        printErrors: false
+    }
+    property bool restored: false
+    onHour24Changed: save()
+    function save() {
+        if (!restored)
+            return
+        const saved = {
+            hour24
+        }
+        if (simulated) {
+            for (const key in names)
+                saved[key] = state[key]
+        }
+        store.setText(JSON.stringify(saved))
+    }
+    function restore() {
+        let saved
+        try {
+            saved = JSON.parse(store.text()) || {}
+        } catch (e) {
+            saved = {}
+        }
+        if (typeof saved.hour24 === "boolean")
+            hour24 = saved.hour24
+        if (simulated) {
+            for (const key in names) {
+                const value = saved[key]
+                if (key === "muted" ? typeof value === "boolean" : key !== "hour24" && Number.isInteger(value) && value >= (key === "brightness" ? 1 : 0) && value <= (key === "brightness" || key === "volume" ? 100 : 1))
+                    state[key] = value
+            }
+        }
+        restored = true
+    }
+    Component.onCompleted: restore()
+
+    // Read the phone when a panel opens, while it stays open and after writes.
+    // The simulator returns before any of these tools can start.
     function refresh() {
         if (simulated)
             return
-        light.running = true
-        sound.running = true
+        for (const read of [light, sound, mic, radio, link, blue, lamp, profile, inhibit, power])
+            read.poll()
     }
-    Process {
+
+    function percent(text) {
+        const n = parseInt(text.split(",")[3])
+        return isFinite(n) ? n : -1
+    }
+    SettingsRead {
         id: light
-        command: ["brightnessctl", "-c", "backlight", "-m", "info"]
-        stdout: SplitParser {
-            onRead: line => {
-                const n = parseInt(line.split(",")[3])
-                if (isFinite(n))
-                    state.brightness = n
-            }
-        }
-        onExited: code => {
-            if (code !== 0)
-                state.brightness = -1
-        }
+        stale: write.running
+        tool: ["brightnessctl", "-c", "backlight", "-m", "info"]
+        apply: text => state.brightness = state.percent(text)
     }
-    Process {
+    SettingsRead {
+        id: lamp
+        stale: write.running
+        tool: ["brightnessctl", "-d", "white:torch", "-m", "info"]
+        apply: text => state.torch = Math.min(1, state.percent(text))
+    }
+    SettingsRead {
         id: sound
-        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
-        stdout: SplitParser {
-            onRead: line => {
-                const level = line.match(/Volume:\s+([\d.]+)/)
-                if (level) {
-                    state.volume = Math.round(Number(level[1]) * 100)
-                    state.muted = line.includes("[MUTED]")
-                }
-            }
-        }
-        onExited: code => {
-            if (code !== 0)
-                state.volume = -1
+        stale: write.running
+        tool: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
+        apply: text => {
+            const level = text.match(/Volume:\s+([\d.]+)/)
+            state.volume = level ? Math.round(Number(level[1]) * 100) : -1
+            state.muted = text.includes("[MUTED]")
         }
     }
+    SettingsRead {
+        id: mic
+        stale: write.running
+        tool: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"]
+        apply: text => state.microphone = !text.includes("Volume:") ? -1 : text.includes("[MUTED]") ? 0 : 1
+    }
+    SettingsRead {
+        id: radio
+        stale: write.running
+        tool: ["nmcli", "-t", "-f", "WIFI-HW,WIFI", "radio"]
+        apply: text => {
+            const [hardware, on] = text.trim().split(":")
+            state.wifi = hardware !== "enabled" ? -1 : on === "enabled" ? 1 : 0
+        }
+    }
+    SettingsRead {
+        id: link
+        stale: write.running
+        tool: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"]
+        apply: text => {
+            const line = text.split("\n").find(line => line.startsWith("wifi:connected:"))
+            state.network = line ? line.slice(15).replace(/\\(.)/g, "$1") : ""
+        }
+    }
+    SettingsRead {
+        id: blue
+        stale: write.running
+        tool: ["rfkill", "-rn", "-o", "TYPE,SOFT,HARD"]
+        apply: text => {
+            const radios = text.split("\n").map(line => line.split(" ")).filter(r => r[0] === "bluetooth" && r[2] === "unblocked")
+            state.bluetooth = !radios.length ? -1 : radios.some(r => r[1] === "unblocked") ? 1 : 0
+        }
+    }
+    SettingsRead {
+        id: profile
+        stale: write.running
+        tool: ["powerprofilesctl", "get"]
+        apply: text => state.saver = !text.trim() ? -1 : text.trim() === "power-saver" ? 1 : 0
+    }
+    SettingsRead {
+        id: inhibit
+        stale: write.running
+        tool: ["systemd-inhibit", "--list", "--no-legend", "--no-pager"]
+        // Success prints nothing when no program holds a lock.
+        apply: () => {}
+        onExited: code => state.awake = code !== 0 ? -1 : hold.running ? 1 : 0
+    }
+    SettingsRead {
+        id: power
+        stale: write.running
+        tool: ["sh", "-c", 'for d in /sys/class/power_supply/*; do [ "$(cat "$d/type" 2>/dev/null)" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] && cat "$d/capacity" "$d/status" 2>/dev/null && exit; done; exit 1']
+        apply: text => {
+            const [level, status] = text.split("\n")
+            const n = parseInt(level)
+            state.battery = isFinite(n) ? n : -1
+            state.charging = status === "Charging"
+        }
+    }
+
+    // One write at a time. A newer value for a waiting key replaces it, so a
+    // slider can follow the finger without a backlog.
+    property var queue: []
     function change(key, value) {
+        if (!available(key))
+            return
+        if (key === "hour24") {
+            hour24 = value
+            return
+        }
+        error = ""
         if (simulated) {
             state[key] = value
+            save()
             return
         }
-        if (write.running)
+        if (key === "awake") {
+            // Ignore a tap while the last lock is still closing.
+            if (hold.running === (awake === 1)) {
+                hold.running = !!value
+                awake = value ? 1 : 0
+            }
             return
-        error = ""
-        if (key === "brightness")
-            write.command = ["brightnessctl", "-c", "backlight", "set", Math.max(1, value) + "%"]
-        else if (key === "volume")
-            write.command = ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", value + "%"]
-        else if (key === "muted")
-            write.command = ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", value ? "1" : "0"]
-        else
+        }
+        // Follow the finger. The read after the write corrects a refused level.
+        if (key === "brightness" || key === "volume")
+            state[key] = value
+        queue = queue.filter(item => item[0] !== key).concat([[key, value]])
+        next()
+    }
+    function next() {
+        if (write.running || !queue.length)
             return
+        const [key, value] = queue[0]
+        queue = queue.slice(1)
+        write.key = key
+        write.command = ["timeout", "10"].concat({
+            brightness: ["brightnessctl", "-c", "backlight", "set", Math.max(1, value) + "%"],
+            volume: ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", value + "%"],
+            muted: ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", value ? "1" : "0"],
+            microphone: ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", value ? "0" : "1"],
+            wifi: ["nmcli", "radio", "wifi", value ? "on" : "off"],
+            bluetooth: ["rfkill", value ? "unblock" : "block", "bluetooth"],
+            torch: ["brightnessctl", "-d", "white:torch", "set", value ? "100%" : "0"],
+            saver: ["powerprofilesctl", "set", value ? "power-saver" : "balanced"]
+        }[key])
         write.running = true
     }
     Process {
         id: write
+        property string key: ""
         onExited: code => {
             if (code !== 0)
-                state.error = "Could not apply change"
-            state.refresh()
+                state.error = state.names[key] + " could not be changed"
+        }
+        onRunningChanged: if (!running)
+            Qt.callLater(() => {
+                if (state.queue.length)
+                    state.next()
+                else
+                    state.refresh()
+            })
+    }
+
+    // The lock lasts exactly as long as this process, so a crashed or closed
+    // shell never leaves the phone awake.
+    Process {
+        id: hold
+        command: ["systemd-inhibit", "--what=idle:sleep", "--mode=block", "--who=JesusOS", "--why=Keep awake", "cat"]
+        stdinEnabled: true
+        onExited: {
+            if (state.awake === 1)
+                state.error = state.names.awake + " could not be changed"
+            state.awake = 0
         }
     }
 }

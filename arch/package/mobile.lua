@@ -1,4 +1,11 @@
+-- Override Omarchy Mobile's earlier blanket maximize rule. A full-width
+-- scrolling column already fills the usable area, including above the OSK.
+hl.window_rule({ match = { class = ".*" }, maximize = false })
+-- Deliver the shortcut to the running shell without spawning an IPC client.
+hl.unbind("SUPER + SHIFT + SPACE")
+hl.bind("SUPER + SHIFT + SPACE", hl.dsp.global("jesusos:quick-chat"), { description = "Quick Chat" })
 hl.config({
+    misc = { exit_window_retains_fullscreen = false },
     general = {
         layout = "scrolling", gaps_in = 2, gaps_out = 2, border_size = 1,
         col = {

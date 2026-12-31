@@ -1,0 +1,64 @@
+/* Glass Green over squeekboard's own stylesheet. Classes are the layout's
+   outlines. A key's touch target also covers the gap drawn around it. */
+sq_view {
+  background-color: #162224;
+  font-family: "JetBrains Mono", "JetBrainsMono Nerd Font";
+}
+sq_view sq_button {
+  color: #e2f4f1;
+  background-color: #33494c;
+  background-image: none;
+  box-shadow: none;
+  border: none;
+  border-radius: 8px;
+  font-size: 22px;
+  font-weight: 500;
+}
+sq_view sq_button.action,
+sq_view sq_button.low,
+sq_view sq_button.side,
+sq_view sq_button.lowside,
+sq_view sq_button.tool {
+  background-color: #213437;
+  color: #a9d6d3;
+}
+sq_view sq_button.action,
+sq_view sq_button.low {
+  font-size: 15px;
+}
+sq_view sq_button.side,
+sq_view sq_button.lowside {
+  font-size: 20px;
+}
+sq_view sq_button.tool {
+  font-size: 13px;
+}
+sq_view sq_button.space,
+sq_view sq_button.lowspace {
+  color: #a8c6c4;
+  font-size: 14px;
+}
+sq_view sq_button.enter,
+sq_view sq_button.lowenter {
+  background-color: #87d5d3;
+  color: #10292b;
+  border-radius: 30px;
+}
+sq_view sq_button:active,
+sq_view sq_button.pressed {
+  background-color: #54787a;
+  color: #ffffff;
+}
+sq_view sq_button.enter:active {
+  background-color: #bce6d8;
+  color: #10292b;
+}
+sq_view sq_button.latched,
+sq_view sq_button.locked,
+sq_view sq_button#ToolsOff {
+  background-color: #bce6d8;
+  color: #10292b;
+}
+sq_view sq_button.locked {
+  background-color: #87d5d3;
+}

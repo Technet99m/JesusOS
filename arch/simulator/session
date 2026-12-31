@@ -3,6 +3,14 @@ set -euo pipefail
 cd "$(dirname "$0")"
 deps=${XDG_CACHE_HOME:-$HOME/.cache}/jesusos-simulator/current
 render=${SIM_RENDER_NODE:-/dev/dri/renderD128}
+ardia=${SIM_ARDIA:-/opt/ardia}
+web=()
+if [[ -x $ardia/bin/ardia ]]; then
+    web+=(--ro-bind "$ardia" /opt/ardia --setenv JESUSOS_ARDIA /opt/ardia)
+fi
+if [[ -d $deps/share/fonts/liberation ]]; then
+    web+=(--ro-bind "$deps/share/fonts/liberation" /home/phone/.local/share/fonts/liberation)
+fi
 # A nested backend still needs DMA-BUF. Never bind a card, input, sound or
 # backlight device, a desktop socket, a system bus, or the caller's home.
 gpu=(--dev-bind "$render" "$render" --ro-bind /sys /sys)
@@ -18,12 +26,16 @@ exec bwrap --unshare-all --die-with-parent --new-session --clearenv \
     --ro-bind /etc/group /etc/group --ro-bind /etc/machine-id /etc/machine-id \
     --tmpfs /usr/share/dbus-1/services \
     --dev /dev --proc /proc --tmpfs /tmp --tmpfs /home --dir /home/phone \
-    "${gpu[@]}" --bind "$1" /run/phone --ro-bind "$deps" /deps \
+    --file 3 /home/phone/.config/glib-2.0/settings/keyfile \
+    --ro-bind "$PWD/gtk.css" /home/phone/.config/gtk-4.0/gtk.css \
+    --ro-bind "$PWD/settings.ini" /home/phone/.config/gtk-4.0/settings.ini \
+    "${gpu[@]}" "${web[@]}" --bind "$1" /run/phone --ro-bind "$deps" /deps \
     --ro-bind "$PWD" /sim --ro-bind "$PWD/../package" /package \
-    --setenv LD_LIBRARY_PATH /deps/lib --setenv PATH /sim:/deps/bin:/usr/bin \
+    --ro-bind "$PWD/../keyboard" /keyboard \
+    --setenv LD_LIBRARY_PATH /deps/lib --setenv PATH /sim:/deps/lib/chromium:/deps/bin:/usr/bin:/opt/ardia/bin:/package/telegram:/package/browser \
     --setenv SHELL /bin/bash --setenv USER phone --setenv HOME /home/phone --chdir /home/phone \
     --setenv XDG_RUNTIME_DIR /run/phone --setenv LANG C.UTF-8 \
-    --setenv GSETTINGS_BACKEND memory --setenv QT_QPA_PLATFORM wayland --setenv QT_QUICK_BACKEND software \
+    --setenv GSETTINGS_BACKEND keyfile --setenv QT_QPA_PLATFORM wayland --setenv QT_QUICK_BACKEND software \
     --setenv WLR_BACKENDS headless --setenv WLR_RENDERER gles2 --setenv WLR_RENDER_DRM_DEVICE "$render" \
-    --setenv JESUSOS_MOBILE 1 --setenv JESUSOS_SIMULATOR 1 \
-    dbus-run-session -- sway --unsupported-gpu -c /sim/sway.conf
+    --setenv JESUSOS_MOBILE 1 --setenv JESUSOS_SIMULATOR 1 --setenv JESUSOS_OSK /keyboard \
+    dbus-run-session -- sway --unsupported-gpu -c /sim/sway.conf 3< "$PWD/keyfile"

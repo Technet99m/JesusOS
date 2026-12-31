@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# squeekboard for the simulator. The phone's session starts its own copy,
+# with Omarchy Mobile's layouts and theme.
+set -euo pipefail
+src=$(dirname "$(readlink -f "$0")")
+squeekboard=$(command -v squeekboard)
+schemas=${squeekboard%/bin/*}/share/glib-2.0/schemas
+state=${XDG_RUNTIME_DIR:?}/osk
+mkdir -p "$state/data/squeekboard/keyboards" "$state/schemas" "$state/config/gtk-3.0" "$state/config/glib-2.0/settings"
+
+# squeekboard prefers a built-in layout made for the field's purpose.
+for purpose in . email url number pin terminal; do
+    mkdir -p "$state/data/squeekboard/keyboards/$purpose"
+    ln -sfn "$src/us.yaml" "$state/data/squeekboard/keyboards/$purpose/us.yaml"
+done
+mkdir -p "$state/data/icons/hicolor/scalable"
+ln -sfn "$src/icons" "$state/data/icons/hicolor/scalable/actions"
+ln -sfn "$src/style.css" "$state/config/gtk-3.0/gtk.css"
+glib-compile-schemas --targetdir="$state/schemas" "$schemas"
+
+# The session's memory backend cannot turn on automatic show and hide.
+cat > "$state/config/glib-2.0/settings/keyfile" <<'SETTINGS'
+[org/gnome/desktop/a11y/applications]
+screen-keyboard-enabled=true
+[sm/puri/Squeekboard]
+scale-in-vertical-screen-orientation=1.1
+[org/gnome/desktop/input-sources]
+sources=[('xkb', 'us')]
+SETTINGS
+export GSETTINGS_BACKEND=keyfile GSETTINGS_SCHEMA_DIR=$state/schemas
+export XDG_CONFIG_HOME=$state/config XDG_DATA_HOME=$state/data
+exec "$squeekboard"

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Stage the browser launcher into a root: ./install DESTDIR
+set -euo pipefail
+dest=${1:?Usage: ./install DESTDIR}
+[[ $dest == /* && $dest != / ]] || { echo "Use an absolute staging directory" >&2; exit 1; }
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+lib=$dest/usr/lib/jesusos/browser
+install -Dm755 -t "$lib" jesus-browser
+install -Dm644 -t "$lib" layout.json
+install -Dm644 -t "$lib/identity" identity/*
+install -d "$dest/usr/bin"
+ln -sf ../lib/jesusos/browser/jesus-browser "$dest/usr/bin/jesus-browser"
+install -Dm644 -t "$dest/usr/share/applications" org.jesusos.Browser.desktop

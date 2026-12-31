@@ -1,0 +1,32 @@
+#!/bin/sh
+# Stand in for every hardware tool the settings use. State lives in $FAKE.
+name=${0##*/}
+echo "$name $*" >> "$FAKE/calls"
+[ -e "$FAKE/fail-$name" ] && exit 1
+get() { cat "$FAKE/$1"; }
+put() { echo "$2" > "$FAKE/$1"; }
+case "$name $*" in
+  "brightnessctl -c backlight -m info") echo "panel,backlight,0,$(get brightness)%,100" ;;
+  "brightnessctl -d white:torch -m info") echo "white:torch,leds,0,$(get torch)%,100" ;;
+  "brightnessctl -c backlight set "*) sleep .1; put brightness "${4%\%}" ;;
+  "brightnessctl -d white:torch set "*) put torch "${4%\%}" ;;
+  "wpctl get-volume @DEFAULT_AUDIO_SINK@") echo "Volume: $(get volume)$(get muted)" ;;
+  "wpctl get-volume @DEFAULT_AUDIO_SOURCE@") echo "Volume: 1.00$(get mic)" ;;
+  "wpctl set-volume "*) n=${3%\%}; [ "$n" = 100 ] && put volume 1.00 || put volume "0.$(printf %02d "$n")" ;;
+  "wpctl set-mute @DEFAULT_AUDIO_SINK@ 1") put muted " [MUTED]" ;;
+  "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0") put muted "" ;;
+  "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1") put mic " [MUTED]" ;;
+  "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0") put mic "" ;;
+  "nmcli -t -f WIFI-HW,WIFI radio") echo "enabled:$(get wifi)" ;;
+  "nmcli -t -f TYPE,STATE,CONNECTION device") printf 'loopback:connected (externally):lo\nwifi:connected:Test\\:Net\n' ;;
+  "nmcli radio wifi on") put wifi enabled ;;
+  "nmcli radio wifi off") put wifi disabled ;;
+  "rfkill -rn -o TYPE,SOFT,HARD") printf 'wlan unblocked unblocked\nbluetooth %s\n' "$(get bluetooth)" ;;
+  "rfkill block bluetooth") put bluetooth "blocked unblocked" ;;
+  "rfkill unblock bluetooth") put bluetooth "unblocked unblocked" ;;
+  "powerprofilesctl get") get profile ;;
+  "powerprofilesctl set "*) put profile "$2" ;;
+  "systemd-inhibit --list "*) ;;
+  "systemd-inhibit "*) exec cat ;;
+  *) echo "Unexpected: $name $*" >> "$FAKE/unexpected"; exit 2 ;;
+esac

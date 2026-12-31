@@ -1,0 +1,111 @@
+# Proportions follow Android's LatinIME: ten equal columns, an inset second
+# row, 15% Shift, Backspace, 123 and Enter.
+# Tools swaps in one row of terminal keys. Hide sends a keysym that
+# keyboard.lua binds, because squeekboard cannot run commands.
+---
+margins: { top: 6, side: 2, bottom: 10 }
+
+outlines:
+    default: { width: 36, height: 48 }
+    action:  { width: 54, height: 48 }
+    side:    { width: 36, height: 48 }
+    space:   { width: 144, height: 48 }
+    enter:   { width: 54, height: 48 }
+    tool:    { width: 45, height: 36 }
+    short:   { width: 36, height: 39 }
+    low:     { width: 54, height: 39 }
+    lowside: { width: 36, height: 39 }
+    lowspace: { width: 144, height: 39 }
+    lowenter: { width: 54, height: 39 }
+
+views:
+    base:
+        - "q w e r t y u i o p"
+        - "a s d f g h j k l"
+        - "Shift z x c v b n m BackSpace"
+        - "Numbers , Tools space . Return"
+    upper:
+        - "Q W E R T Y U I O P"
+        - "A S D F G H J K L"
+        - "Shift Z X C V B N M BackSpace"
+        - "Numbers , Tools space . Return"
+    numbers:
+        - "1 2 3 4 5 6 7 8 9 0"
+        - "@ # $ _ & - + ( ) /"
+        - "Symbols * \" ' : ; ! ? BackSpace"
+        - "Letters , Tools space . Return"
+    symbols:
+        - "~ ` | • √ π ÷ × § ∆"
+        - "£ ¢ € ¥ ^ ° = { } \\"
+        - "Numbers % © ® ™ ✓ [ ] BackSpace"
+        - "Letters < Tools space > Return"
+    tools:
+        - "Esc Tab Ctrl ← ↑ ↓ → Hide"
+        - "tq tw te tr tt ty tu ti to tp"
+        - "ta ts td tf tg th tj tk tl"
+        - "tShift tz tx tc tv tb tn tm tBackSpace"
+        - "tNumbers t, ToolsOff tspace t. tReturn"
+
+buttons:
+    Shift:
+        action:
+            locking:
+                lock_view: "upper"
+                unlock_view: "base"
+        outline: "action"
+        icon: "osk-shift-symbolic"
+    BackSpace: { outline: "action", icon: "osk-backspace-symbolic", action: "erase" }
+    Return: { outline: "enter", icon: "osk-enter-symbolic", keysym: "Return" }
+    Numbers: { outline: "action", label: "?123", action: { set_view: "numbers" } }
+    Symbols: { outline: "action", label: "=\\<", action: { set_view: "symbols" } }
+    Letters: { outline: "action", label: "ABC", action: { set_view: "base" } }
+    Tools: { outline: "side", icon: "osk-tools-symbolic", action: { set_view: "tools" } }
+    ToolsOff: { outline: "lowside", icon: "osk-tools-symbolic", action: { set_view: "base" } }
+    ",": { outline: "side" }
+    ".": { outline: "side" }
+    "<": { outline: "side" }
+    ">": { outline: "side" }
+    space: { outline: "space", label: "English", text: " " }
+    Esc: { outline: "tool", keysym: "Escape", label: "esc" }
+    Tab: { outline: "tool", keysym: "Tab", label: "tab" }
+    Ctrl: { outline: "tool", modifier: "Control", label: "ctrl" }
+    ←: { outline: "tool", keysym: "Left" }
+    ↑: { outline: "tool", keysym: "Up" }
+    ↓: { outline: "tool", keysym: "Down" }
+    →: { outline: "tool", keysym: "Right" }
+    Hide: { outline: "tool", icon: "osk-hide-symbolic", keysym: "XF86Keyboard" }
+
+    # The tools page again needs every key, at the height that leaves room.
+    tShift: { outline: "low", icon: "osk-shift-symbolic", action: { set_view: "upper" } }
+    tBackSpace: { outline: "low", icon: "osk-backspace-symbolic", action: "erase" }
+    tReturn: { outline: "lowenter", icon: "osk-enter-symbolic", keysym: "Return" }
+    tNumbers: { outline: "low", label: "?123", action: { set_view: "numbers" } }
+    tspace: { outline: "lowspace", label: "English", text: " " }
+    "t,": { outline: "lowside", label: ",", text: "," }
+    "t.": { outline: "lowside", label: ".", text: "." }
+    tq: { outline: "short", label: "q", text: "q" }
+    tw: { outline: "short", label: "w", text: "w" }
+    te: { outline: "short", label: "e", text: "e" }
+    tr: { outline: "short", label: "r", text: "r" }
+    tt: { outline: "short", label: "t", text: "t" }
+    ty: { outline: "short", label: "y", text: "y" }
+    tu: { outline: "short", label: "u", text: "u" }
+    ti: { outline: "short", label: "i", text: "i" }
+    to: { outline: "short", label: "o", text: "o" }
+    tp: { outline: "short", label: "p", text: "p" }
+    ta: { outline: "short", label: "a", text: "a" }
+    ts: { outline: "short", label: "s", text: "s" }
+    td: { outline: "short", label: "d", text: "d" }
+    tf: { outline: "short", label: "f", text: "f" }
+    tg: { outline: "short", label: "g", text: "g" }
+    th: { outline: "short", label: "h", text: "h" }
+    tj: { outline: "short", label: "j", text: "j" }
+    tk: { outline: "short", label: "k", text: "k" }
+    tl: { outline: "short", label: "l", text: "l" }
+    tz: { outline: "short", label: "z", text: "z" }
+    tx: { outline: "short", label: "x", text: "x" }
+    tc: { outline: "short", label: "c", text: "c" }
+    tv: { outline: "short", label: "v", text: "v" }
+    tb: { outline: "short", label: "b", text: "b" }
+    tn: { outline: "short", label: "n", text: "n" }
+    tm: { outline: "short", label: "m", text: "m" }

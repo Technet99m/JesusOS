@@ -1,0 +1,20 @@
+:root {
+  --window-bg-color: #1a282b;
+  --window-fg-color: #e2f4f1;
+  --headerbar-bg-color: #232e30;
+  --headerbar-fg-color: #e2f4f1;
+  --dialog-bg-color: #232e30;
+  --view-bg-color: #162224;
+  --view-fg-color: #e2f4f1;
+  --accent-bg-color: #87d5d3;
+  --accent-fg-color: #162224;
+  --accent-color: #87d5d3;
+  font-family: "JetBrains Mono";
+}
+
+window textview.view,
+window textview.view > text {
+  background-color: var(--view-bg-color);
+  color: var(--view-fg-color);
+  caret-color: var(--accent-color);
+}

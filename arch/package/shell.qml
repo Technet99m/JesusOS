@@ -8,11 +8,12 @@ import Quickshell.Wayland
 ShellRoot {
     id: root
     property bool showing: false
+    property bool keyboardWasOpen: false
     readonly property bool mobileMode: Quickshell.env("JESUSOS_MOBILE") === "1"
     readonly property bool simulated: Quickshell.env("JESUSOS_SIMULATOR") === "1"
     readonly property string uiFont: !mobileMode ? Qt.application.font.family :
         (Qt.fontFamilies().includes("JetBrains Mono") ? "JetBrains Mono" : "JetBrainsMono Nerd Font")
-    readonly property bool blocked: mobileMode && (!session.item || session.item.locked || !!session.item.sheet)
+    readonly property bool blocked: mobileMode && (!session.item || session.item.locked || session.item.ringing || !!session.item.sheet)
     Loader {
         id: session
         active: root.mobileMode
@@ -21,6 +22,7 @@ ShellRoot {
             item.mono = root.uiFont
             item.promptOpen = Qt.binding(() => root.showing || delay.running || capture.running)
             item.cornerRequested.connect(() => root.open("corner"))
+            item.shortcutRequested.connect(() => root.open("keyboard"))
         }
     }
     readonly property var phone: Quickshell.screens.find(s => s.name === "DSI-1") || Quickshell.screens[0]
@@ -63,6 +65,7 @@ ShellRoot {
         if (blocked) return
         if (showing) { hide(); return }
         if (capture.running || delay.running) return
+        keyboardWasOpen = mobileMode && session.item.keyboardOpen
         current = fresh(gesture)
         output = ""
         entry.text = ""
@@ -268,10 +271,10 @@ ShellRoot {
         visible: !root.blocked && !root.showing && root.chats.length > 0 && !delay.running && !capture.running
         anchors { right: true; bottom: true }
         margins { right: 12; bottom: 108 }
-        implicitWidth: 58
+        implicitWidth: root.mobileMode ? 72 : 58
         implicitHeight: 48
         color: "transparent"
-        exclusionMode: ExclusionMode.Ignore
+        exclusionMode: root.mobileMode ? ExclusionMode.Normal : ExclusionMode.Ignore
         WlrLayershell.namespace: "jesus-chats"
         WlrLayershell.layer: WlrLayer.Top
         Chip {
@@ -287,8 +290,11 @@ ShellRoot {
         screen: root.phone
         visible: !root.blocked && !root.showing && (!root.mobileMode || session.item.apps.length > 0)
         anchors { bottom: true; left: !rightEdge; right: rightEdge }
+        readonly property bool typing: root.mobileMode && !!session.item?.keyboardOpen
+        // The keyboard's bottom margin scales with the display width.
+        // Leave the entire last row, including ?123 and Return, tappable.
         implicitWidth: 40
-        implicitHeight: 36
+        implicitHeight: typing ? Math.min(16, Math.floor(screen.width / 30)) : 36
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.namespace: "jesus-corner"
@@ -348,19 +354,31 @@ ShellRoot {
     PanelWindow {
         id: panel
         screen: Quickshell.screens.find(s => s.name === root.output) || root.phone
-        visible: root.showing
+        // Take focus before the screenshot delay. Otherwise the first keys
+        // after the shortcut go into the previously focused application.
+        readonly property bool waiting: root.mobileMode && !root.showing && (delay.running || capture.running)
+        visible: root.showing || waiting
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Normal
-        color: (root.mobileMode ? "#48071111" : "#48070611")
+        color: waiting ? "transparent" : (root.mobileMode ? "#48071111" : "#48070611")
         WlrLayershell.namespace: "jesus-prompt"
         WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-        onVisibleChanged: if (visible) Qt.callLater(() => entry.forceActiveFocus())
+        WlrLayershell.keyboardFocus: root.mobileMode ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+        onVisibleChanged: if (visible) Qt.callLater(() => (waiting && !root.keyboardWasOpen ? guard : entry).forceActiveFocus())
+        onWaitingChanged: if (!waiting && root.showing) Qt.callLater(() => entry.forceActiveFocus())
 
-        MouseArea { anchors.fill: parent; onClicked: root.hide() }
+        // Keep an open OSK connected to a real text field. Otherwise forward
+        // physical keys without summoning the keyboard in the screenshot.
+        Item {
+            id: guard
+            Keys.forwardTo: [entry]
+        }
+        MouseArea { anchors.fill: parent; z: 1; visible: panel.waiting }
+        MouseArea { anchors.fill: parent; onClicked: if (!panel.waiting) root.hide() }
 
         Rectangle {
             id: card
+            opacity: panel.waiting ? 0 : 1
             width: Math.min(560, parent.width - 32)
             anchors.horizontalCenter: parent.horizontalCenter
             y: Math.max(8, (parent.height - height) * 0.40)
@@ -428,14 +446,14 @@ ShellRoot {
                     Layout.fillWidth: true
                     Chip {
                         Layout.fillWidth: true
-                        title: root.simulated ? "Offline simulator" : root.current.destination + (root.current.thread ? "" : "  ▾")
+                        title: root.simulated ? (card.width < 400 ? "Offline" : "Offline simulator") : root.current.destination + (root.current.thread ? "" : "  ▾")
                         enabled: !root.simulated && !root.current.thread && !root.current.busy && !root.current.dispatching
                         onTapped: root.destinations()
                     }
                     Chip {
                         visible: root.chats.length && !root.chats.includes(root.current)
                         Layout.preferredWidth: 144
-                        title: "Reopen last chat"
+                        title: root.mobileMode ? "Reopen chat" : "Reopen last chat"
                         onTapped: root.selectChat(root.chats[0])
                     }
                     Chip {
@@ -519,7 +537,7 @@ ShellRoot {
                         color: root.ink
                         placeholderTextColor: root.muted
                         onTextEdited: root.current.draft = text
-                        onAccepted: root.submit(root.current)
+                        onAccepted: if (!panel.waiting) root.submit(root.current)
                         Keys.onEscapePressed: root.hide()
                     }
                     Chip {

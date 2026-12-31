@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-if [[ ! -x ${XDG_CACHE_HOME:-$HOME/.cache}/jesusos-simulator/current/bin/quickshell ||
+deps=${XDG_CACHE_HOME:-$HOME/.cache}/jesusos-simulator/current/bin
+if [[ ! -x $deps/quickshell || ! -x $deps/squeekboard || ! -x $deps/chromium ||
+      ! -f $deps/../share/vulkan/icd.d/lvp_icd.json ||
       ! -d node_modules/@novnc/novnc ]]; then
     ./prepare
 fi
