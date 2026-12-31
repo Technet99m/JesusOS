@@ -13,9 +13,30 @@ install -m755 "$here/probe" "$root/usr/bin/probe"
 for setting in SCSI_UFSHCD BLK_DEV_SD; do
   grep -Fxq "# CONFIG_$setting is not set" "$art/kernel.config"
 done
-for setting in QCOM_WDT TOUCHSCREEN_S6SY761 INPUT_EVDEV DRM_PANEL_SAMSUNG_AMS678UW01 USB_CONFIGFS_NCM; do
+for setting in QCOM_WDT TOUCHSCREEN_S6SY761 INPUT_EVDEV DRM_PANEL_SAMSUNG_AMS678UW01 USB_CONFIGFS_NCM THERMAL QCOM_TSENS; do
   grep -Fxq "CONFIG_$setting=y" "$art/kernel.config"
 done
+if [[ -n ${JESUSOS_GPU_DIR:-} ]]; then
+  for setting in DRM_MSM SM_GPUCC_8250 QCOM_SCM QCOM_MDT_LOADER ARM_SMMU_QCOM INTERCONNECT_QCOM_SM8250; do
+    grep -Fxq "CONFIG_$setting=y" "$art/kernel.config"
+  done
+  (cd "$JESUSOS_GPU_DIR" && sha256sum -c "$here/gpu.sha256")
+  fw=$root/lib/firmware/qcom
+  install -Dm644 -t "$fw" "$JESUSOS_GPU_DIR"/{a650_sqe.fw,a650_gmu.bin}
+  install -Dm644 "$JESUSOS_GPU_DIR/a650_zap.elf" "$fw/sm8250/OnePlus/instantnoodlep/a650_zap.mbn"
+fi
+if [[ -n ${JESUSOS_DESKTOP:-} ]]; then
+  [[ -n ${JESUSOS_GPU_DIR:-} && -s $JESUSOS_DESKTOP ]]
+  for setting in NET_NS USER_NS SECCOMP_FILTER TMPFS; do
+    grep -Fxq "CONFIG_$setting=y" "$art/kernel.config"
+  done
+  size=$(stat -c %s "$JESUSOS_DESKTOP")
+  ((size < 1024*1024*1024))
+  echo "$size" > "$root/etc/desktop.size"
+  sha256sum < "$JESUSOS_DESKTOP" | awk '{print $1 "  desktop.tar.gz"}' > "$root/etc/desktop.sha256"
+  install -m755 "$here/desktop" "$root/usr/bin/probe-desktop"
+  for applet in chmod chroot setsid sha256sum tar; do ln -s busybox "$root/bin/$applet"; done
+fi
 # Pull only missing packages. Hash checks also cover a prepopulated pacman cache.
 mkdir -p "$pkg"
 while read -r digest package; do

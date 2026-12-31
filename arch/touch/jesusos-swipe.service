@@ -1,0 +1,13 @@
+[Unit]
+Description=Forward OnePlus two-finger swipes to the mobile shell
+PartOf=jesus-prompt.service
+After=jesus-prompt.service
+ConditionEnvironment=JESUSOS_MOBILE=1
+
+[Service]
+ExecStart=/usr/bin/python /usr/lib/jesusos/swipe.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=jesus-prompt.service

@@ -1,6 +1,51 @@
 #!/bin/bash
 # These diagnostics read the running kernel's view of the phone.
 case ${1:-report} in
+  power)
+    read -r seconds _ < /proc/uptime
+    printf 't=%s' "$seconds"
+    for supply in /sys/class/power_supply/*; do
+      [[ -d $supply ]] || continue
+      printf ' %s' "${supply##*/}"
+      for key in online status health usb_type charging_enabled input_current_limit current_max \
+                 voltage_now current_now capacity charge_now charge_full temp; do
+        [[ -r $supply/$key ]] || continue
+        read -r value < "$supply/$key" || value=unavailable
+        printf ' %s=%s' "$key" "${value// /_}"
+      done
+    done
+    hottest=
+    name=unknown
+    for zone in /sys/class/thermal/thermal_zone*; do
+      [[ -r $zone/temp ]] || continue
+      read -r temp < "$zone/temp" || continue
+      if [[ $temp =~ ^-?[0-9]+$ ]] && [[ -z $hottest || $temp -gt $hottest ]]; then
+        hottest=$temp
+        read -r name < "$zone/type"
+      fi
+    done
+    printf ' hottest=%s millidegrees=%s\n' "$name" "${hottest:-unavailable}"
+    ;;
+  diagnostics)
+    ls -l /dev/dri
+    dmesg | grep -iE 'adreno|gmu|a650|zap.shader|drm|smmu|dsi|clk.c|framebuffer|qcom.pon|watchdog|psci|misaligned|deferred|charger|battery|thermal|WARNING:'
+    if [[ -f /run/desktop.log ]]; then
+      grep -iE 'renderer:|vendor:|llvmpipe|softpipe|freedreno|adreno|egl|failed' /run/desktop.log || true
+      for process in /proc/[0-9]*; do
+        [[ -r $process/comm ]] || continue
+        read -r name < "$process/comm" || continue
+        case $name in
+          Hyprland|quickshell|t3code)
+            echo "$name"
+            for fd in "$process"/fd/*; do
+              target=$(/bin/busybox readlink "$fd") || continue
+              if [[ $target == /dev/dri/* ]]; then echo "$target"; fi
+            done ;;
+        esac
+      done
+    fi
+    ;;
+  desktop) exec /usr/bin/probe-desktop ;;
   report)
     head -1 /etc/os-release
     for file in /sys/class/drm/*DSI*/status /sys/class/graphics/fb*/virtual_size; do

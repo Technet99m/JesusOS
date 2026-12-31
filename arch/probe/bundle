@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Use a pristine, unpacked JesusOS ARM image. Never import home or machine state.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+source_root=$(realpath "${1:?unpacked Arch Linux ARM root}")
+out=$(realpath "${2:?new output directory}")
+mkdir -m700 "$out"
+root=$out/root
+mkdir "$root"
+cd "$source_root"
+LC_ALL=C readelf -h usr/bin/Hyprland | grep -q 'Machine:.*AArch64'
+cp -a --parents bin lib sbin etc/fonts etc/os-release opt/t3code-bin \
+  usr/bin/{bash,sh,env,cat,head,dirname,readlink,timeout,mktemp,mkdir,mv,sleep,unlink,chown,chmod,true,which} \
+  usr/bin/{Hyprland,hyprctl,quickshell,dbus-daemon,dbus-run-session,dbus-uuidgen,ip,seatd,setpriv,unshare,udevadm} \
+  usr/bin/{jesus-t3,t3,t3code,codex,jq,grim,wl-paste,python,python3,python3.14} \
+  usr/lib/{os-release,jesusos,python3.14,qt6/plugins,qt6/qml,gdk-pixbuf-2.0,gio,gbm,dri} \
+  usr/lib/{libproxy,ossl-modules,pkcs11/p11-kit-trust.so,pulseaudio/libpulsecommon-*.so,gvfs/libgvfscommon.so} \
+  usr/lib/systemd/{systemd-udevd,libsystemd-shared-*.so} usr/lib/udev/{hwdb.bin,libinput-device-group} \
+  usr/lib/udev/rules.d/{50-udev-default,60-drm,60-input-id,71-seat,80-libinput-device-groups}.rules \
+  usr/share/{dbus-1/session.conf,X11/xkb,xkeyboard-config-2,X11/locale,libinput,libdrm,drirc.d,glvnd,vulkan/icd.d} \
+  usr/share/{glib-2.0/schemas,mime,fontconfig,icons/Adwaita,fonts/liberation,fonts/TTF/JetBrainsMonoNerdFont-*.ttf} \
+  usr/share/fonts/noto/NotoSans-{Regular,Bold}.ttf "$root"
+# Runtime-loaded backends, followed by the transitive dependencies of all ELFs.
+cp -a usr/lib/{libEGL*,libGL*.so*,libgbm.so*,libgallium*.so,libvulkan*.so*,libgtk-*.so*,libsoftokn3.so,libfreebl*.so,libnssckbi.so} "$root/usr/lib/"
+python - "$root" <<'PY'
+import os, re, shutil, subprocess, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+queue = list(root.rglob("*"))
+while queue:
+    file = queue.pop()
+    if file.is_symlink() or not file.is_file():
+        continue
+    with file.open("rb") as stream:
+        if stream.read(4) != b"\x7fELF":
+            continue
+    info = subprocess.check_output(["readelf", "-d", file], env=dict(os.environ, LC_ALL="C"))
+    for name in re.findall(rb"\(NEEDED\).*?\[(.*?)\]", info):
+        lib = Path("usr/lib") / name.decode()
+        dest = root / lib
+        if not dest.exists() and lib.is_file():
+            shutil.copy2(lib, dest)
+            queue.append(dest)
+PY
+install -Dm644 "$here/../touch/touch.lua" "$root/usr/share/jesusos/hypr/touch.lua"
+install -m755 "$here/../package/jesus-t3" "$root/usr/lib/jesusos/"
+install -m755 "$here/session" "$root/session"
+install -m644 "$here/session.lua" "$root/session.lua"
+cat > "$root/etc/passwd" <<'USERS'
+root:x:0:0:root:/root:/bin/bash
+probe:x:1000:1000:Probe:/home/probe:/bin/bash
+USERS
+cat > "$root/etc/group" <<'GROUPS'
+root:x:0:
+tty:x:5:
+users:x:1000:
+video:x:1001:probe
+render:x:1002:probe
+input:x:1003:probe
+GROUPS
+echo '127.0.0.1 localhost omamobile' > "$root/etc/hosts"
+(( $(du -sb "$root" | cut -f1) < 3000000000 ))
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='a-s' --hard-dereference -C "$root" -cf - . |
+  gzip -1n > "$out/desktop.tar.gz"
+sha256sum "$out/desktop.tar.gz"

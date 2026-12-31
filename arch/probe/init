@@ -9,8 +9,11 @@ mount -t devpts devpts /dev/pts
 mount -t configfs configfs /sys/kernel/config
 mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
 exec </dev/null >/dev/tty1 2>&1
-# The port injects the hardware watchdog feeder immediately before hostname.
+# The port injects a modprobe and feeder before hostname. Our WDT is built in.
+# shellcheck disable=SC2317,SC2329
+modprobe() { [[ $1 == qcom_wdt && -c /dev/watchdog0 ]] || /bin/modprobe "$@"; }
 hostname omamobile
+unset -f modprobe
 echo "JesusOS    Arch Linux ARM    /    OnePlus 8 Pro"
 echo "RAM test    $(uname -r)"
 if compgen -G '/sys/class/block/sd*' || ! grep -qw omamobile.initramfs /proc/cmdline; then
@@ -46,6 +49,8 @@ ln -s "$g/functions/ncm.usb0" "$g/configs/c.1/"
 ) &
 # Do not override the charger's voltage, current or thermal limits.
 while read -r module; do insmod "$module" || echo "Failed to load $module"; done < /etc/probe.modules
+# Sample independently of SSH and the compositor, across the 5 s policy cycle.
+(while :; do probe power; sleep 2; done) > /run/power.log &
 probe report
-probe touch &
+if [[ ! -e /etc/desktop.sha256 ]]; then probe touch & fi
 while :; do sleep 60; done

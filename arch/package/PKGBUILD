@@ -1,7 +1,7 @@
 # The host stages the pinned ARM64 releases.
 pkgname=jesusos-t3
 pkgver=0.1.18
-pkgrel=2
+pkgrel=3
 pkgdesc="T3 Code and the local provider CLI for OnePlus 8 Pro"
 arch=(aarch64)
 license=(MIT Apache-2.0)

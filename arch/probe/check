@@ -18,17 +18,49 @@ for dtb in "${trees[@]}"; do
   [[ $(stat -c %s "$dtb") -le 2101248 ]]
   [[ $(fdtget "$dtb" / compatible) == "oneplus,instantnoodlep qcom,sm8250" ]]
   [[ $(fdtget "$dtb" /soc@0/ufshc@1d84000 status) == disabled ]]
+  if [[ -n ${JESUSOS_GPU_DIR:-} ]]; then
+    [[ $(fdtget "$dtb" /soc@0/gpu@3d00000/zap-shader firmware-name) == qcom/sm8250/OnePlus/instantnoodlep/a650_zap.mbn ]]
+  fi
 done
 cd "$verify"
 mkdir root
 cd root
 gzip -dc ../ramdisk | cpio --quiet -idm --no-absolute-filenames
 sed '/^# SM8250.s watchdog keeps running/,/^fi$/d' init | cmp - "$stage/initramfs/init"
+grep -Fxq '  watchdog -t 5 -T 30 /dev/watchdog0' init
+grep -Fxq '(sleep 300; reboot -f) &' init
+if [[ -n ${JESUSOS_GPU_DIR:-} ]]; then
+  for file in a650_sqe.fw a650_gmu.bin; do cmp "lib/firmware/qcom/$file" "$JESUSOS_GPU_DIR/$file"; done
+  cmp lib/firmware/qcom/sm8250/OnePlus/instantnoodlep/a650_zap.mbn "$JESUSOS_GPU_DIR/a650_zap.elf"
+fi
+if [[ -n ${JESUSOS_DESKTOP:-} ]]; then
+  cmp usr/bin/probe-desktop "$stage/root/usr/bin/probe-desktop"
+  [[ $(cat etc/desktop.size) == "$(stat -c %s "$JESUSOS_DESKTOP")" ]]
+  [[ $(cat etc/desktop.sha256) == "$(sha256sum < "$JESUSOS_DESKTOP" | cut -d' ' -f1)  desktop.tar.gz" ]]
+else
+  [[ ! -e usr/bin/probe-desktop && ! -e etc/desktop.sha256 ]]
+fi
 for file in bin/bash bin/iw usr/bin/probe etc/probe.modules etc/os-release root/.ssh/authorized_keys \
             lib/firmware/ath11k/QCA6390/hw2.0/{amss,m3,board-2}.bin; do
   test -s "$file"
 done
 cmp root/.ssh/authorized_keys "$JESUSOS_SSH_KEY"
+# Exercise the packed sampler with a zero battery current and an online supply.
+mkdir -p fixtures/{power_supply/{gauge,usb},thermal/thermal_zone{0,1}}
+echo 'Not charging' > fixtures/power_supply/gauge/status
+echo 0 > fixtures/power_supply/gauge/current_now
+echo Charging > fixtures/power_supply/usb/status
+echo 1 > fixtures/power_supply/usb/online
+echo 430000 > fixtures/power_supply/usb/current_now
+echo 1500000 > fixtures/power_supply/usb/input_current_limit
+echo cpu > fixtures/thermal/thermal_zone0/type
+echo 36400 > fixtures/thermal/thermal_zone0/temp
+echo battery > fixtures/thermal/thermal_zone1/type
+echo 28800 > fixtures/thermal/thermal_zone1/temp
+sample=$(sed 's|/sys/class/|fixtures/|g' usr/bin/probe | bash -s power)
+[[ $sample == *'gauge status=Not_charging current_now=0'* ]]
+[[ $sample == *'usb online=1 status=Charging input_current_limit=1500000 current_now=430000'* ]]
+[[ $sample == *'hottest=cpu millidegrees=36400' ]]
 while read -r module; do test -s ".$module"; done < etc/probe.modules
 if compgen -G 'etc/omamobile-ufs*' || compgen -G 'etc/omamobile-*root*' ||
    grep -Eq 'userdata|switch_root|/dev/(sd|block)|sysrq|set_active|resize2fs|mkfs|e2fsck' init; then

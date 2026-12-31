@@ -1,0 +1,35 @@
+#!/bin/bash
+# Inside the disposable ARM desktop root. No system manager or disk services.
+set -euo pipefail
+case ${1:-root} in
+  root)
+    dbus-uuidgen --ensure=/etc/machine-id
+    /usr/lib/systemd/systemd-udevd --daemon
+    udevadm trigger --action=add --subsystem-match=drm --subsystem-match=input --subsystem-match=graphics
+    udevadm settle --timeout=10
+    mkdir -m700 /run/user-probe
+    chown probe:users /run/user-probe /home/probe
+    seatd -g video &
+    for ((i=0; i<50; i++)); do [[ -S /run/seatd.sock ]] && break; sleep 0.1; done
+    [[ -S /run/seatd.sock ]]
+    exec unshare --net /session offline
+    ;;
+  offline)
+    ip link set lo up
+    export HOME=/home/probe USER=probe LOGNAME=probe SHELL=/bin/bash LANG=C.UTF-8
+    export XDG_RUNTIME_DIR=/run/user-probe XDG_SESSION_TYPE=wayland LIBSEAT_BACKEND=seatd
+    export JESUSOS_RAM_SESSION=1 QT_QPA_PLATFORM=wayland ELECTRON_OZONE_PLATFORM_HINT=wayland
+    cd "$HOME"
+    exec setpriv --reuid=probe --regid=users --init-groups --no-new-privs \
+      dbus-run-session -- Hyprland -c /session.lua
+    ;;
+  clients)
+    umask 077
+    hyprctl -j monitors > "$XDG_RUNTIME_DIR/monitors.json"
+    hyprctl -j devices > "$XDG_RUNTIME_DIR/devices.json"
+    quickshell -p /usr/lib/jesusos/shell.qml &
+    jesus-t3 setup
+    # Keep pairing URLs out of the diagnostic log.
+    exec t3code --ozone-platform=wayland >/dev/null 2>&1
+    ;;
+esac

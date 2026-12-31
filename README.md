@@ -1,8 +1,8 @@
 # JesusOS for OnePlus 8 Pro
 
-This branch builds Arch Linux ARM for the OnePlus 8 Pro (`instantnoodlep`, IN2023). It combines [OmaMobile](https://github.com/omamobile/omamobile), [the OnePlus port](https://github.com/inumineq/omamobile-instantnoodlep) and a patched mainline Linux kernel. The previous LineageOS implementation is available at [e90db5d](https://github.com/Technet99m/JesusOS/tree/e90db5d).
+This branch builds Arch Linux ARM for the OnePlus 8 Pro (`instantnoodlep`). It combines [OmaMobile](https://github.com/omamobile/omamobile), [the OnePlus port](https://github.com/inumineq/omamobile-instantnoodlep) and a patched mainline Linux kernel. The previous LineageOS implementation is available at [e90db5d](https://github.com/Technet99m/JesusOS/tree/e90db5d).
 
-**Hardware validation is pending.** There are two separate outputs. Use only the RAM test for initial hardware evaluation. The full desktop root expects exclusive use of the phone's shared `userdata` partition. Installing it would destroy Android data on both slots. No command here boots or flashes a device.
+**The initial RAM test on IN2020 confirmed 1440×3168 display output, touch events, Wi-Fi scanning and automatic return to JesusOS L.** Charging behavior and graphics acceleration still need testing. Use only the RAM test for initial hardware evaluation. The full desktop root expects exclusive use of the phone's shared `userdata` partition. Installing it would destroy Android data on both slots. No command here boots or flashes a device.
 
 ## RAM hardware test
 
@@ -33,6 +33,23 @@ After a separately authorized RAM boot, the display should show a test banner an
 - Check panel output and press, drag and release. `probe touch` shows 24-byte input events. Type 0001 and code 014a indicate BTN_TOUCH. Verify both 1 and 0.
 - Run `probe report` for panel state, battery and charging telemetry and wireless interfaces. Check temperature and current over time. Stop on unusual heating or an unstable supply. The test does not set charging limits.
 - Run `probe wifi` to count visible access points with a passive scan. Association, throughput and suspend need separate tests.
+
+### Power and graphics diagnostics
+
+Capture `/run/power.log` over USB before the five-minute restart. Each sample records uptime, the gauge and USB supply separately, and the hottest thermal zone. Compare battery current and voltage with USB input current, limits and health. The charger can report Charging while the gauge measures zero current. Run the plain probe first to establish a baseline without desktop load.
+
+For a separate graphics test, use an unpacked pristine ARM root from the desktop build and the three matching vendor files listed in `arch/probe/gpu.sha256`. Keep firmware and output private. Reuse the RAM build directory and its environment.
+
+```bash
+arch/probe/bundle /absolute/path/to/pristine-root "$JESUSOS_OUT/graphics"
+export JESUSOS_GPU_DIR=/absolute/path/to/vendor-firmware
+export JESUSOS_DESKTOP="$JESUSOS_OUT/graphics/desktop.tar.gz"
+arch/build probe
+```
+
+The boot image pins the archive size and SHA-256. After a separately authorized RAM boot, check `probe diagnostics`, then stream the archive to `probe desktop` on standard input over authenticated USB SSH within the first 150 seconds. The temporary desktop uses a fresh user, loopback networking and a 4 GiB RAM filesystem. It starts T3 and the corner prompt directly. The restart timer continues during transfer and extraction.
+
+Check `probe diagnostics` again for firmware errors, Hyprland's renderer and open DRM devices. Look for Adreno 650 or FD650. A render node alone cannot confirm acceleration. LLVMpipe and softpipe are software renderers. Verify DSI-1, the touchscreen and both Quick Chat corners before the automatic restart.
 
 ## Full Arch desktop
 

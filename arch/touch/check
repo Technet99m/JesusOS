@@ -9,6 +9,7 @@ tmp=$(mktemp -d)
 trap 'find "$tmp" -depth -delete' EXIT
 
 bash -n install; bash -n jesusos-touch-setup
+PYTHONDONTWRITEBYTECODE=1 python test_swipe.py
 
 # touch.lua against a recorder, with and without the T3 Code launcher
 cat >"$tmp/mock.lua" <<'LUA'
@@ -37,12 +38,17 @@ if command -v Hyprland >/dev/null; then
   out=$(XDG_RUNTIME_DIR=$tmp/run Hyprland --verify-config -c "$tmp/verify.lua" 2>&1) || fail "Hyprland: $out"
   grep -q 'config ok' <<<"$out" || fail "Hyprland: $out"
   echo "ok - Hyprland parses touch.lua"
+  sed "s|/usr/share/jesusos/hypr/touch.lua|$PWD/touch.lua|" ../probe/session.lua > "$tmp/session.lua"
+  out=$(XDG_RUNTIME_DIR=$tmp/run Hyprland --verify-config -c "$tmp/session.lua" 2>&1) || fail "RAM session: $out"
+  grep -q 'config ok' <<<"$out" || fail "RAM session: $out"
+  echo "ok - Hyprland parses the RAM session"
 else
   echo "skip - no Hyprland here"
 fi
 
 # staging, and the per-user include
 ./install "$tmp/root"
+[[ -f $tmp/root/usr/lib/jesusos/swipe.py && -e $tmp/root/usr/lib/systemd/user/jesus-prompt.service.wants/jesusos-swipe.service ]] || fail "swipe service"
 [[ -x $tmp/root/usr/bin/jesusos-touch-setup && -f $tmp/root/usr/share/jesusos/hypr/touch.lua &&
   -e $tmp/root/usr/lib/systemd/user/graphical-session-pre.target.wants/jesusos-touch-setup.service ]] || fail "installed paths"
 setup() { XDG_CONFIG_HOME=$tmp/$1 "$tmp/root/usr/bin/jesusos-touch-setup"; }

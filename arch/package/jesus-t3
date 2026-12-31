@@ -7,7 +7,8 @@ data=${T3CODE_HOME:-$HOME/.t3}/userdata
 mkdir -p "$runtime"
 
 ready() {
-  systemctl --user start jesus-t3.service
+  # The temporary RAM session launches Desktop itself, without a user manager.
+  if [[ ${JESUSOS_RAM_SESSION:-} != 1 ]]; then systemctl --user start jesus-t3.service; fi
   for ((i=0; i<90; i++)); do
     if [[ -s $data/server-runtime.json && -s $data/environment-id ]]; then return; fi
     sleep 0.5

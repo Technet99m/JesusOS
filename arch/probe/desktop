@@ -1,0 +1,38 @@
+#!/bin/bash
+# Read a bounded, pinned payload over the authenticated USB session.
+set -euo pipefail
+[[ -c /dev/watchdog0 && -c /dev/dri/renderD128 && -s /etc/desktop.sha256 ]]
+# CONFIG_WATCHDOG_SYSFS is off. Confirm a feeder still holds the device.
+feeding=false
+for fd in /proc/[0-9]*/fd/*; do
+  if [[ $fd -ef /dev/watchdog0 ]]; then feeding=true; break; fi
+done
+[[ $feeding == true ]]
+grep -qw omamobile.initramfs /proc/cmdline
+grep -q '^tmpfs /run tmpfs ' /proc/mounts
+if compgen -G '/sys/class/block/sd*'; then exit 1; fi
+read -r uptime _ < /proc/uptime
+((${uptime%.*} < 150))
+awk '/^MemAvailable:/ {available=$2} END {exit !(available >= 5000000)}' /proc/meminfo
+
+cd /run
+mkdir desktop
+mount -t tmpfs -o size=4G,mode=0755,nodev,nosuid tmpfs desktop
+cd desktop
+head -c "$(cat /etc/desktop.size)" > desktop.tar.gz
+sha256sum -c /etc/desktop.sha256
+mkdir root
+tar -xzf desktop.tar.gz -C root
+: > desktop.tar.gz
+cd root
+mkdir -p dev proc sys run tmp var/tmp home/probe
+chmod 1777 tmp var/tmp
+mount -o bind /dev dev
+mount -o bind /dev/pts dev/pts
+mount -t proc proc proc
+mount -t sysfs sysfs sys
+mkdir -p dev/shm
+mount -t tmpfs -o nosuid,nodev,mode=1777,size=256M tmpfs dev/shm
+# Keep the app session alive if the USB connection drops.
+setsid chroot . /usr/bin/env -i PATH=/usr/bin HOME=/root /session </dev/null >/run/desktop.log 2>&1 &
+echo "Session starting. Check /run/desktop.log and probe diagnostics."
