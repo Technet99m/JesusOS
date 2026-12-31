@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Load the compact layout only in this guest editor, never in its children.
+if [[ ${JESUSOS_SIMULATOR:-} == 1 && -f /run/phone/chooser.so ]]; then
+    exec ld.so --preload /run/phone/chooser.so /usr/bin/gnome-text-editor "$@"
+fi
+exec /usr/bin/gnome-text-editor "$@"

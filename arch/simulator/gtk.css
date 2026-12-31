@@ -18,3 +18,12 @@ window textview.view > text {
   color: var(--view-fg-color);
   caret-color: var(--accent-color);
 }
+
+window.filechooser headerbar button.text-button {
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 9px;
+}
+window.filechooser headerbar entry {
+  padding: 0 6px;
+}

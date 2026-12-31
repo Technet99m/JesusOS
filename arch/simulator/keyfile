@@ -8,3 +8,7 @@ style-variant='dark'
 use-system-font=false
 custom-font='JetBrains Mono 12'
 recolor-window=false
+
+[org/gtk/gtk4/settings/file-chooser]
+show-size-column=false
+show-type-column=false

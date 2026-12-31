@@ -28,6 +28,12 @@ if command -v g++ >/dev/null && flags=$(pkg-config --cflags hyprland aquamarine)
         mkfifo -m 600 "$runtime/touch"
     fi
 fi
+if [[ -x /usr/bin/gnome-text-editor ]] && command -v cc >/dev/null && flags=$(pkg-config --cflags --libs gtk4); then
+    read -r -a gtk <<< "$flags"
+    if cc -shared -fPIC chooser.c -o "$runtime/editor.so" "${gtk[@]}"; then
+        mv "$runtime/editor.so" "$runtime/chooser.so"
+    fi
+fi
 ./session "$runtime" &
 session=$!
 children+=("$session")

@@ -6,6 +6,32 @@ hl.config({
     xwayland = { enabled = false },
 })
 
+local chooser = io.open("/run/phone/chooser.so")
+if chooser then
+    chooser:close()
+    -- A floating GTK chooser covers other apps when the user scrolls away.
+    -- Give it a column and remember the originating editor before it gets focus.
+    hl.window_rule({ match = { class = "^gnome-text-editor$" }, tile = true })
+    local editors = {}
+    hl.on("window.open_early", function(window)
+        if window.class ~= "gnome-text-editor" then return end
+        local parent = hl.get_active_window()
+        if parent and parent.class == "org.gnome.TextEditor" and parent.pid == window.pid then
+            editors[window.address] = parent.address
+        end
+    end)
+    hl.on("window.close", function(window)
+        local parent = editors[window.address]
+        if not parent then return end
+        editors[window.address] = nil
+        if not window.active then return end
+        -- Wait for scrolling to finish its normal focus transfer on removal.
+        hl.timer(function()
+            hl.dispatch(hl.dsp.focus({ window = "address:" .. parent }))
+        end, { timeout = 1, type = "oneshot" })
+    end)
+end
+
 local function swipe(key, direction)
     local command = "quickshell ipc -p /package/shell.qml call mobile swipe " .. direction
     hl.bind(key, hl.dsp.exec_cmd(command))
