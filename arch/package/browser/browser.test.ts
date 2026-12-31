@@ -95,6 +95,67 @@ test("sets phone hints on secure origins, main pages included", () => {
 
 afterAll(() => rmSync(root, { recursive: true }))
 
+const reveal = readFileSync(join(import.meta.dir, "../../keyboard/reveal/reveal.js"), "utf8")
+
+function resizeComposer(field: { scrollTop: number }, selection?: object) {
+  const editor = {
+    matches: () => true,
+    getBoundingClientRect: () => ({ top: 7, height: 83 }),
+    ...field,
+  }
+  let resize!: () => void
+  runInNewContext(reveal, {
+    innerHeight: 97,
+    document: {
+      activeElement: editor,
+      getSelection: () => selection,
+      elementFromPoint: () => null,
+    },
+    addEventListener: (_event: string, callback: () => void) => {
+      resize = callback
+    },
+  })
+  resize()
+  return editor.scrollTop
+}
+
+test("a fixed rich editor reveals a clipped caret, including an empty line after Enter", () => {
+  const line = { getBoundingClientRect: () => ({ top: 111, bottom: 134, height: 23 }) }
+  const selection = {
+    isCollapsed: true,
+    rangeCount: 1,
+    anchorNode: line,
+    getRangeAt: () => ({ getBoundingClientRect: () => ({ height: 0 }) }),
+  }
+  const field = {
+    isContentEditable: true,
+    contains: (node: unknown) => node === line,
+    clientTop: 1,
+    clientHeight: 81,
+    scrollHeight: 160,
+    scrollTop: 20,
+  }
+  expect(resizeComposer(field, selection)).toBe(65)
+  const above = { getBoundingClientRect: () => ({ top: 2, bottom: 24, height: 22 }) }
+  expect(resizeComposer(field, { ...selection, getRangeAt: () => above })).toBe(14)
+  expect(resizeComposer(field, { ...selection, isCollapsed: false })).toBe(20)
+  expect(resizeComposer(field, { ...selection, anchorNode: {} })).toBe(20)
+})
+
+test("a textarea follows the end of a draft without pulling a middle edit to the bottom", () => {
+  const field = {
+    localName: "textarea",
+    textLength: 50,
+    selectionStart: 12,
+    clientHeight: 81,
+    scrollHeight: 160,
+    scrollTop: 10,
+  }
+  expect(resizeComposer(field)).toBe(10)
+  field.selectionStart = field.textLength
+  expect(resizeComposer(field)).toBe(field.scrollHeight)
+})
+
 test("rechecks a covered input as the keyboard settles after rotation", () => {
   const scrolls: string[] = []
   const box = { left: 10, top: 0, width: 200, height: 52 }
@@ -115,10 +176,7 @@ test("rechecks a covered input as the keyboard settles after rotation", () => {
       if (event === "resize") resize = callback
     },
   }
-  runInNewContext(
-    readFileSync(join(import.meta.dir, "../../keyboard/reveal/reveal.js"), "utf8"),
-    page,
-  )
+  runInNewContext(reveal, page)
   page.innerHeight = 28 // Shorter than the field during rotation.
   resize()
   expect(scrolls).toEqual(["nearest"])
