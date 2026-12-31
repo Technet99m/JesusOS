@@ -1,0 +1,25 @@
+# Squeekboard uses one layout for numbers, digits and telephone numbers.
+# Split the top two side keys so phone punctuation needs no second page.
+---
+margins: { top: 6, side: 2, bottom: 10 }
+
+outlines:
+    default: { width: 90, height: 48 }
+    side:    { width: 45, height: 48 }
+    action:  { width: 90, height: 48 }
+    enter:   { width: 90, height: 48 }
+
+views:
+    base:
+        - "1 2 3 + -"
+        - "4 5 6 * #"
+        - "7 8 9 BackSpace"
+        - ", 0 . Return"
+
+buttons:
+    "+": { outline: "side" }
+    "-": { outline: "side" }
+    "*": { outline: "side" }
+    "#": { outline: "side" }
+    BackSpace: { outline: "action", icon: "osk-backspace-symbolic", action: "erase" }
+    Return: { outline: "enter", icon: "osk-enter-symbolic", keysym: "Return" }
