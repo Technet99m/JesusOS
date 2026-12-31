@@ -200,13 +200,30 @@
             android:src="@drawable/jos_ic_close"
             android:tint="@color/jos_text_muted" />
 
-        <TextView
-            android:id="@+id/live_picture_note"
-            style="@style/JosText.Label"
+        <LinearLayout
             android:layout_width="0dp"
+            android:layout_height="wrap_content"
             android:layout_marginEnd="@dimen/jos_space_3"
             android:layout_weight="1"
-            android:fontFamily="sans-serif" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/camera_ask_captured"
+                style="@style/JosText"
+                android:accessibilityLiveRegion="polite"
+                android:drawableStart="@drawable/jos_ic_done"
+                android:drawablePadding="@dimen/jos_space_1"
+                android:drawableTint="@color/jos_accent"
+                android:gravity="center_vertical"
+                android:text="@string/camera_ask_captured"
+                android:textColor="@color/jos_accent"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/live_picture_note"
+                style="@style/JosText.Label"
+                android:fontFamily="sans-serif" />
+        </LinearLayout>
     </LinearLayout>
 
     <Button

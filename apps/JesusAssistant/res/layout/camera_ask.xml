@@ -20,11 +20,16 @@
         android:paddingEnd="@dimen/jos_space_1">
 
         <TextView
+            android:id="@+id/camera_ask_captured"
             style="@style/JosText.Title"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:paddingVertical="@dimen/jos_space_2"
-            android:text="@string/camera_ask_title" />
+            android:drawableStart="@drawable/jos_ic_done"
+            android:drawablePadding="@dimen/jos_space_2"
+            android:drawableTint="@color/jos_accent"
+            android:text="@string/camera_ask_captured"
+            android:textColor="@color/jos_accent" />
 
         <ImageButton
             android:id="@+id/camera_ask_close"

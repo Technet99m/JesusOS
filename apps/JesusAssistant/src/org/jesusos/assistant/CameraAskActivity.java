@@ -16,6 +16,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.os.UserManager;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
@@ -162,6 +163,7 @@ public final class CameraAskActivity extends Activity {
         question = findViewById(R.id.camera_ask_question);
         include = findViewById(R.id.camera_ask_include);
         image.setImageBitmap(bitmap);
+        if (held == null) confirmCapture(findViewById(R.id.camera_ask_captured));
         rejectCoveredTouches(include);
         on(R.id.camera_ask_send, this::send);
         on(R.id.camera_ask_refresh, this::refresh);
@@ -185,6 +187,15 @@ public final class CameraAskActivity extends Activity {
             question.setText(session.draft);
         }
         render();
+    }
+
+    /** Only a fresh camera handoff gets a tick. Wait for the confirmation view to attach. */
+    static void confirmCapture(View confirmation) {
+        confirmation.post(
+                () -> {
+                    if (confirmation.isShown())
+                        confirmation.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+                });
     }
 
     @Override

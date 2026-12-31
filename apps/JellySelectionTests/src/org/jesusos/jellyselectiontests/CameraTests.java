@@ -248,6 +248,7 @@ public final class CameraTests extends Instrumentation {
 
     /** This only shows that an image is laid out. The pixels can't be read here. */
     private void checkPhoto() {
+        require(has("captured", "Photo captured"));
         reveal(id("image"));
         AccessibilityNodeInfo image = node(APP, id("image"));
         require(image != null);
