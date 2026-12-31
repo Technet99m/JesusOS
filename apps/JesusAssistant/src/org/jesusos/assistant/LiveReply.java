@@ -255,7 +255,7 @@ final class LiveReply
             if (picture != null) picture.recycle();
             return;
         }
-        // A second invocation cannot add context to a pending or visible text-only dialog.
+        // A second invocation cannot add context to a pending or visible dialog.
         if (steps.pendingSheet() || sheet != null) {
             if (picture != null) picture.recycle();
             if (sheet != null && !steps.writing()) write();
@@ -1437,6 +1437,8 @@ final class LiveReply
     private void render() {
         if (steps.pendingSheet()) return;
         if (sheet != null && !wanted()) {
+            // While the panel can still let go of it.
+            dropPicture();
             remove();
             // The dialog belongs to one invocation. Never pair its unsent text with
             // a different app's screenshot on the next gesture.
@@ -1495,11 +1497,11 @@ final class LiveReply
     private void fallback() {
         if (locked() || !steps.requestSheet(panel != null && panel.hasWindowFocus())) return;
         listen(false);
-        dropPicture();
         ScreenCapture.clear();
-        // Never carry a screenshot, editor handle, selection or rewrite into the fallback.
+        // Never carry an editor handle, selection or rewrite into the fallback.
         clearContext();
-        // Preserve only which shortcut was invoked, for its model preference.
+        // Keep the picture of this prompt, which the dialog shows with its Remove button, and
+        // which shortcut was invoked, for its model preference.
         if (subject != null) subject = Subject.forSend(subject, true);
         remove();
         start(new Intent(app, ReplySheetActivity.class));
@@ -2022,7 +2024,10 @@ final class LiveReply
         int line = 0;
         if (compose) {
             if (listening) line = R.string.live_listening;
-            else if (sheet != null && note == 0 && !held()) line = R.string.live_text_only;
+            else if (sheet != null
+                    && note == 0
+                    && !held()
+                    && (subject == null || subject.picture == null)) line = R.string.live_text_only;
         } else if (state.stopping()) {
             line = R.string.live_stopping;
         } else if (state.reconnecting) {
