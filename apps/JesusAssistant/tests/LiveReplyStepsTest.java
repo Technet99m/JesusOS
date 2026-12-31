@@ -153,13 +153,17 @@ public final class LiveReplyStepsTest {
         check(destination == LiveReplySource.NONE && destination.field == null);
         check(destination.prompt("Question", false).equals("Question"));
 
-        // A prior selection or picture cannot enter the dialog, even if supplied again.
+        // A prior selection cannot enter the dialog, even if supplied again. The picture taken for
+        // this prompt can, without the editor behind it.
         Subject<String> rewrite = new Subject<>(editor, null, false);
         rewrite.rewrite = true;
         Subject<String> picture = new Subject<>(editor, "image", true);
         for (Subject<String> stale : java.util.List.of(rewrite, picture)) {
             plain = Subject.forSend(stale, dialog);
-            check(plain.from == LiveReplySource.NONE && plain.picture == null && !plain.rewrite);
+            check(plain.picture == stale.picture && !plain.rewrite);
+            check((plain.from == LiveReplySource.NONE) == (stale.picture == null));
+            check(plain.from.field == null && plain.from.excerpt == null && !plain.from.selection);
+            check(stale.picture == null || plain.from.label.equals("Chat"));
             check(plain.photo == stale.photo); // The invocation still selects its model.
             check(Subject.forSend(stale, false) == stale);
         }

@@ -22,9 +22,18 @@ final class LiveReplySource {
             this.photo = photo;
         }
 
-        /** A dialog has no capture rights, even when Back cleared the pending subject. */
-        static <P> Subject<P> forSend(Subject<P> pending, boolean textOnly) {
-            return textOnly ? new Subject<>(NONE, null, pending != null && pending.photo) : pending;
+        /**
+         * A dialog keeps only the picture its own prompt was opened with, and the name of that app.
+         * It has no editor behind it, even when Back cleared the pending subject.
+         */
+        static <P> Subject<P> forSend(Subject<P> pending, boolean dialog) {
+            if (!dialog) return pending;
+            if (pending == null) return new Subject<>(NONE, null, false);
+            LiveReplySource from =
+                    pending.picture == null
+                            ? NONE
+                            : new LiveReplySource(pending.from.name, pending.from.label, null);
+            return new Subject<>(from, pending.picture, pending.photo);
         }
 
         static LiveReplySource destination(LiveReplySource previous, Subject<?> about) {
