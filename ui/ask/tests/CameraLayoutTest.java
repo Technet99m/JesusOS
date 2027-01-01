@@ -7,6 +7,8 @@ package org.lineageos.aperture.models;
 /** The camera's controls in windows of every height, without a device. */
 public final class CameraLayoutTest {
     private static final int SETTINGS = 62, SHUTTER = 88, MODES = 56;
+    /** About what three lines of text need. */
+    private static final int DRAWER = 120;
 
     public static void main(String[] args) {
         phone();
@@ -17,7 +19,7 @@ public final class CameraLayoutTest {
 
     /** Nothing covers the picture on a phone, and the frame is as wide as it can be. */
     private static void phone() {
-        CameraLayout layout = CameraLayout.Companion.of(412, 915, 24, 24, 4f / 3, 1);
+        CameraLayout layout = CameraLayout.Companion.of(412, 915, 24, 24, 4f / 3, 1, DRAWER);
         check(layout.getPictureWidth() == 380 && layout.getPictureHeight() == 507, layout);
         check(layout.getPictureTop() == 52 && layout.getOverlap() == 0, layout);
         check(layout.getSettingsTop() == 52 + 507 && layout.getHasTitle(), layout);
@@ -35,33 +37,49 @@ public final class CameraLayoutTest {
     /** What goes first when the window gets shorter, and that all of it comes back. */
     private static void shortWindows() {
         // The lens buttons are where the title would be
-        CameraLayout layout = CameraLayout.Companion.of(412, 320, 24, 24, 4f / 3, 1);
+        CameraLayout layout = CameraLayout.Companion.of(412, 320, 24, 24, 4f / 3, 1, DRAWER);
         check(layout.getSettingsTop() == 82 && layout.getLensesTop() == 25, layout);
         check(!layout.getHasTitle() && layout.getZoomTop() == null, layout);
         check(layout.getExposureTop() == null, layout);
 
         // Then there is no room for them either, and they must not go behind the status bar
-        layout = CameraLayout.Companion.of(412, 310, 24, 24, 4f / 3, 1);
+        layout = CameraLayout.Companion.of(412, 310, 24, 24, 4f / 3, 1, DRAWER);
         check(layout.getSettingsTop() != null && layout.getLensesTop() == null, layout);
 
-        layout = CameraLayout.Companion.of(412, 250, 24, 24, 4f / 3, 1);
+        layout = CameraLayout.Companion.of(412, 250, 24, 24, 4f / 3, 1, DRAWER);
         check(layout.getSettingsTop() == null, layout);
 
-        int before = -1;
-        for (int height = 220; height <= 1000; height++) {
-            layout = CameraLayout.Companion.of(412, height, 24, 24, 4f / 3, 1);
-            int all = 0;
-            if (layout.getLensesTop() != null) all++;
-            if (layout.getHasTitle()) all++;
-            if (layout.getZoomTop() != null) all++;
-            if (layout.getExposureTop() != null) all++;
-            // Settings appear in the place of the lens buttons, so only what is above that counts
-            if (height >= 320) {
-                check(all >= before, layout);
-                before = all;
-            }
+        // The title stays away as long as there are no lens buttons
+        for (int height = 311; height <= 318; height++) {
+            layout = CameraLayout.Companion.of(412, height, 24, 24, 4f / 3, 1, DRAWER);
+            check(layout.getLensesTop() == null && !layout.getHasTitle(), layout);
         }
-        check(before == 4, layout);
+
+        // Here the sliders would cover each other, so CameraActivity only shows one at a time
+        layout = CameraLayout.Companion.of(412, 506, 24, 24, 4f / 3, 1, DRAWER);
+        check(layout.getZoomTop() == 150 && layout.getExposureTop() == 76, layout);
+        check(layout.getExposureHeight() == 111 && layout.getHasTitle(), layout);
+
+        for (int drawer : new int[] {60, DRAWER, 220}) growing(drawer);
+    }
+
+    /** In a taller window, nothing goes that was there in a shorter one. */
+    private static void growing(int drawer) {
+        boolean[] before = new boolean[5];
+        for (int height = 220; height <= 1000; height++) {
+            CameraLayout layout =
+                    CameraLayout.Companion.of(412, height, 24, 24, 4f / 3, 1, drawer);
+            boolean[] now = {
+                layout.getSettingsTop() != null,
+                layout.getLensesTop() != null,
+                layout.getHasTitle(),
+                layout.getZoomTop() != null,
+                layout.getExposureTop() != null,
+            };
+            for (int i = 0; i < now.length; i++) check(now[i] || !before[i], layout);
+            before = now;
+        }
+        for (boolean shown : before) if (!shown) throw new AssertionError(drawer);
     }
 
     private static void everyHeight() {
@@ -78,7 +96,8 @@ public final class CameraLayoutTest {
         int w = px(width, density), h = px(height, density);
         int insetTop = px(top, density), end = h - px(bottom, density);
         CameraLayout layout =
-                CameraLayout.Companion.of(w, h, insetTop, h - end, ratio, density);
+                CameraLayout.Companion.of(
+                        w, h, insetTop, h - end, ratio, density, px(DRAWER, density));
         int shutterEnd = layout.getShutterTop() + layout.getShutterHeight();
 
         // The modes and the shutter row are there, between the system bars and not on each other
@@ -113,11 +132,11 @@ public final class CameraLayoutTest {
         int end = pictureEnd - layout.getOverlap();
         check(end <= controls, layout);
 
-        int free = insetTop;
-        if (layout.getHasTitle()) {
-            free = layout.getPictureTop() + px(24, density);
-            check(free <= end, layout);
-        }
+        int title = layout.getPictureTop() + px(24, density);
+        int free = layout.getHasTitle() ? title : insetTop;
+        // The title is only there with the lens buttons, and its drawer doesn't cover it
+        if (layout.getHasTitle())
+            check(layout.getLensesTop() != null && end - px(DRAWER, density) >= title, layout);
 
         int lenses = end;
         if (layout.getLensesTop() != null) {
