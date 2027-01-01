@@ -23,7 +23,7 @@ final class VisualOutbox {
     }
 
     static String reply(String id) {
-        String origin = "browser".equals(id) ? "Browser (org.lineageos.jelly): " : "";
+        String origin = "browser".equals(id) ? "Browser (Jelly): " : "";
         return origin + "red,yellow,magenta,green,blue";
     }
 

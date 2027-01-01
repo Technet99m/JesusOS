@@ -13,7 +13,7 @@
     <string name="visual_caption_sent">The image you approved.</string>
     <string name="visual_remove">Remove image</string>
     <string name="visual_source">Include source: %1$s</string>
-    <string name="visual_source_browser">Browser (org.lineageos.jelly)</string>
+    <string name="visual_source_browser">Browser (Jelly)</string>
     <string name="visual_source_picker">System photo picker</string>
     <string name="visual_instruction_label">Instruction</string>
     <string name="visual_instruction">Name the colors from left to right.</string>
