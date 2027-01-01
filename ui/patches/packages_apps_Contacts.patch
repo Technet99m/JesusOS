@@ -1,3 +1,17 @@
+diff --git a/res/color/contact_list_name_text_color.xml b/res/color/contact_list_name_text_color.xml
+index 2327e2a..34bedba 100644
+--- a/res/color/contact_list_name_text_color.xml
++++ b/res/color/contact_list_name_text_color.xml
+@@ -14,6 +14,6 @@
+      limitations under the License.
+ -->
+ <selector xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item android:color="@color/disabled_contact_list_name_text" android:state_enabled="false" />
+-    <item android:color="@color/primary_text_color" />
++    <item android:color="@color/ct_text" android:alpha="0.38" android:state_enabled="false" />
++    <item android:color="@color/ct_text" />
+ </selector>
+\ No newline at end of file
 diff --git a/res/drawable/contact_picker_frame.xml b/res/drawable/contact_picker_frame.xml
 new file mode 100644
 index 0000000..f5f4f38
@@ -34,7 +48,7 @@ index 0000000..487b83a
 +</ripple>
 diff --git a/res/drawable/contacts_outline.xml b/res/drawable/contacts_outline.xml
 new file mode 100644
-index 0000000..d8ee688
+index 0000000..af37ddf
 --- /dev/null
 +++ b/res/drawable/contacts_outline.xml
 @@ -0,0 +1,7 @@
@@ -43,7 +57,7 @@ index 0000000..d8ee688
 +     SPDX-License-Identifier: Apache-2.0 -->
 +<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
 +    <stroke android:width="1dp" android:color="@color/ct_accent"/>
-+    <corners android:radius="10dp"/>
++    <corners android:radius="@dimen/expanding_entry_card_card_corner_radius"/>
 +</shape>
 diff --git a/res/drawable/contacts_primary.xml b/res/drawable/contacts_primary.xml
 new file mode 100644
@@ -63,11 +77,44 @@ index 0000000..431cf82
 +        </shape>
 +    </item>
 +</ripple>
+diff --git a/res/layout-land/people_activity_toolbar.xml b/res/layout-land/people_activity_toolbar.xml
+index 15f12f6..b0a9f55 100644
+--- a/res/layout-land/people_activity_toolbar.xml
++++ b/res/layout-land/people_activity_toolbar.xml
+@@ -29,7 +29,8 @@
+         android:id="@+id/toolbar_frame"
+         android:layout_width="match_parent"
+         android:layout_height="?attr/actionBarSize"
+-        android:background="?attr/colorPrimary">
++        android:forceDarkAllowed="false"
++        android:background="@color/ct_header">
+ 
+         <!-- the attribute padding removes the gap between this Toolbar and its parent FrameLayout on tablet -->
+         <androidx.appcompat.widget.Toolbar
+@@ -37,7 +38,7 @@
+             android:layout_height="?attr/actionBarSize"
+             android:id="@+id/toolbar"
+             android:padding="0dp"
+-            style="@style/ContactsToolbarStyle" />
++            style="@style/ContactListToolbar" />
+ 
+     </FrameLayout>
+ 
 diff --git a/res/layout/contact_list_content.xml b/res/layout/contact_list_content.xml
-index f728d36..1262235 100644
+index f728d36..0fcebc2 100644
 --- a/res/layout/contact_list_content.xml
 +++ b/res/layout/contact_list_content.xml
-@@ -103,4 +103,19 @@
+@@ -26,7 +26,8 @@
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+     android:visibility="gone"
+-    android:background="?attr/contact_browser_background" >
++    android:forceDarkAllowed="false"
++    android:background="@color/ct_surface" >
+ 
+     <LinearLayout
+         android:id="@+id/alert_container"
+@@ -103,4 +104,19 @@
              android:visibility="gone" />
      </FrameLayout>
  
@@ -143,10 +190,92 @@ index 0000000..c5b1139
 +    android:textColor="@color/ct_text"
 +    android:textDirection="ltr"
 +    android:textSize="16sp"/>
+diff --git a/res/layout/expanding_entry_card_item.xml b/res/layout/expanding_entry_card_item.xml
+index dbbeee5..86e796f 100644
+--- a/res/layout/expanding_entry_card_item.xml
++++ b/res/layout/expanding_entry_card_item.xml
+@@ -36,6 +36,7 @@
+         android:layout_marginTop="@dimen/expanding_entry_card_item_icon_margin_top" />
+ 
+     <TextView
++        android:fontFamily="variable-body-medium"
+         android:id="@+id/header"
+         android:textSize="@dimen/expanding_entry_card_title_text_size"
+         android:layout_width="wrap_content"
+@@ -49,6 +50,7 @@
+         android:layout_marginBottom="@dimen/expanding_entry_card_header_margin_bottom" />
+ 
+     <TextView
++        android:fontFamily="variable-body-medium"
+         android:id="@+id/sub_header"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+@@ -68,6 +70,7 @@
+         android:layout_marginBottom="@dimen/expanding_entry_card_item_sub_header_icon_margin_bottom" />
+ 
+     <TextView
++        android:fontFamily="variable-body-medium"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+         android:id="@+id/text"
+diff --git a/res/layout/expanding_entry_card_view.xml b/res/layout/expanding_entry_card_view.xml
+index 7eacd1f..76aef10 100644
+--- a/res/layout/expanding_entry_card_view.xml
++++ b/res/layout/expanding_entry_card_view.xml
+@@ -20,6 +20,7 @@
+     android:id="@+id/container">
+ 
+     <TextView
++        android:fontFamily="variable-label-large-emphasized"
+         android:id="@+id/title"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+@@ -34,7 +35,7 @@
+         android:id="@+id/title_separator"
+         android:layout_width="match_parent"
+         android:layout_height="@dimen/divider_line_height"
+-        android:background="@color/divider_line_color_light"
++        android:background="@color/ct_border"
+         android:visibility="gone" />
+ 
+     <LinearLayout
+diff --git a/res/layout/people_activity_toolbar.xml b/res/layout/people_activity_toolbar.xml
+index 4e8ea2f..7c75c69 100644
+--- a/res/layout/people_activity_toolbar.xml
++++ b/res/layout/people_activity_toolbar.xml
+@@ -25,7 +25,8 @@
+         android:id="@+id/toolbar_frame"
+         android:layout_width="match_parent"
+         android:layout_height="?attr/actionBarSize"
+-        android:background="?attr/colorPrimary">
++        android:forceDarkAllowed="false"
++        android:background="@color/ct_header">
+ 
+         <!-- the attribute padding removes the gap between this Toolbar and its parent FrameLayout on tablet -->
+         <androidx.appcompat.widget.Toolbar
+@@ -33,7 +34,7 @@
+             android:layout_height="?attr/actionBarSize"
+             android:id="@+id/toolbar"
+             android:padding="0dp"
+-            style="@style/ContactsToolbarStyle" />
++            style="@style/ContactListToolbar" />
+ 
+     </FrameLayout>
+ </LinearLayout>
+\ No newline at end of file
 diff --git a/res/layout/quickcontact_content.xml b/res/layout/quickcontact_content.xml
-index b6cff4b..2027951 100644
+index b6cff4b..fc39c47 100644
 --- a/res/layout/quickcontact_content.xml
 +++ b/res/layout/quickcontact_content.xml
+@@ -20,7 +20,7 @@
+     android:layout_height="match_parent"
+     android:fillViewport="true"
+     android:id="@+id/content_scroller"
+-    android:background="@color/card_margin_color">
++    android:background="@color/ct_surface">
+ 
+     <!-- All the cards should be inserted into this LinearLayout -->
+     <LinearLayout
 @@ -30,36 +30,95 @@
          android:paddingTop="@dimen/first_card_marginTop"
          android:id="@+id/card_container" >
@@ -243,6 +372,102 @@ index b6cff4b..2027951 100644
          <include layout="@layout/quickcontact_collapsed_suggestion_card" />
          <include layout="@layout/quickcontact_expand_suggestion_card" />
  
+diff --git a/res/layout/quickcontact_expanding_entry_card_button.xml b/res/layout/quickcontact_expanding_entry_card_button.xml
+index c7f95ee..ff47a52 100644
+--- a/res/layout/quickcontact_expanding_entry_card_button.xml
++++ b/res/layout/quickcontact_expanding_entry_card_button.xml
+@@ -23,7 +23,7 @@
+     <View
+         android:layout_width="match_parent"
+         android:layout_height="@dimen/divider_line_height"
+-        android:background="@color/divider_line_color_light" />
++        android:background="@color/ct_border" />
+ 
+     <LinearLayout
+         android:layout_width="match_parent"
+@@ -40,6 +40,7 @@
+             android:paddingTop="@dimen/expanding_entry_card_button_padding_vertical"/>
+ 
+         <TextView
++            android:fontFamily="variable-label-large-emphasized"
+             android:id="@+id/text"
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+diff --git a/res/layout/quickcontact_title_and_phoneticname.xml b/res/layout/quickcontact_title_and_phoneticname.xml
+index 350c5e9..86ffe33 100644
+--- a/res/layout/quickcontact_title_and_phoneticname.xml
++++ b/res/layout/quickcontact_title_and_phoneticname.xml
+@@ -23,10 +23,11 @@
+     android:layout_marginEnd="@dimen/quickcontact_title_initial_margin"
+     android:layout_marginBottom="@dimen/quickcontact_title_initial_bottom_margin">
+     <TextView
++        android:fontFamily="variable-title-large-emphasized"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+         android:layout_gravity="top|start"
+-        android:textColor="@color/actionbar_text_color"
++        android:textColor="@color/ct_on_header"
+         android:maxLines="@integer/quickcontact_title_lines"
+         android:textSize="@dimen/quickcontact_maximum_title_size"
+         android:textAlignment="viewStart"
+@@ -35,10 +36,11 @@
+         android:id="@+id/large_title"/>
+ 
+     <TextView
++        android:fontFamily="variable-title-large-emphasized"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+         android:layout_below="@+id/large_title"
+-        android:textColor="@color/actionbar_text_color"
++        android:textColor="@color/ct_on_header"
+         android:maxLines="@integer/quickcontact_title_lines"
+         android:textSize="@dimen/quickcontact_maximum_phonetic_name_size"
+         android:textAlignment="viewStart"
+diff --git a/res/layout/quickcontact_title_placeholder.xml b/res/layout/quickcontact_title_placeholder.xml
+index 31d83ff..16c7071 100644
+--- a/res/layout/quickcontact_title_placeholder.xml
++++ b/res/layout/quickcontact_title_placeholder.xml
+@@ -21,6 +21,7 @@
+ 
+     <!-- Marks the location and size of the Activity title -->
+     <TextView
++        android:fontFamily="variable-title-large-emphasized"
+         android:id="@+id/placeholder_textview"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+diff --git a/res/layout/search_bar_expanded.xml b/res/layout/search_bar_expanded.xml
+index 9f90bc7..3df2ba1 100644
+--- a/res/layout/search_bar_expanded.xml
++++ b/res/layout/search_bar_expanded.xml
+@@ -39,7 +39,7 @@
+         android:layout_weight="1"
+         android:layout_marginLeft="@dimen/search_box_text_left_margin"
+         android:textSize="@dimen/search_text_size"
+-        android:fontFamily="@string/search_font_family"
++        android:fontFamily="variable-body-medium"
+         android:textColor="@color/searchbox_text_color"
+         android:textColorHint="@color/searchbox_hint_text_color"
+         android:textCursorDrawable="@drawable/searchedittext_custom_cursor"
+diff --git a/res/values-night/colors.xml b/res/values-night/colors.xml
+index fc5bb30..6a9c31a 100644
+--- a/res/values-night/colors.xml
++++ b/res/values-night/colors.xml
+@@ -4,15 +4,8 @@
+  * Copyright (C) 2020 The LineageOS Project
+ -->
+ <resources>
+-    <!-- Background color of pinned header items. -->
+-    <color name="list_item_pinned_header_color">@*android:color/system_neutral1_900</color>
+-
+-    <!-- Color of contact name in list. -->
+-    <color name="contact_list_name_text_color">#dadada</color>
+-
+     <!-- Color of the background of the contact detail and editor pages -->
+     <color name="background_primary">@*android:color/system_neutral1_900</color>
+-    <color name="contact_all_list_background_color">@*android:color/system_neutral1_900</color>
+ 
+     <color name="fab_color">@android:color/system_accent1_100</color>
+ </resources>
 diff --git a/res/values-night/ct_palette.xml b/res/values-night/ct_palette.xml
 new file mode 100644
 index 0000000..321a23d
@@ -261,12 +486,54 @@ index 0000000..321a23d
 +    <color name="ct_accent">@android:color/system_primary_dark</color>
 +    <color name="ct_on_accent">@android:color/system_on_primary_dark</color>
 +</resources>
+diff --git a/res/values/colors.xml b/res/values/colors.xml
+index 429695e..f37d84c 100644
+--- a/res/values/colors.xml
++++ b/res/values/colors.xml
+@@ -25,8 +25,8 @@
+     <!-- 38% black -->
+     <color name="quantum_black_hint_text">#61000000</color>
+ 
+-    <color name="quickcontact_entry_sub_header_text_color">#737373</color>
+-    <color name="quickcontact_entry_header_text_color">#202020</color>
++    <color name="quickcontact_entry_sub_header_text_color">@color/ct_muted</color>
++    <color name="quickcontact_entry_header_text_color">@color/ct_text</color>
+ 
+     <color name="action_bar_background">@*android:color/system_accent1_600</color>
+ 
+@@ -68,7 +68,7 @@
+     <color name="call_arrow_red">#ff2e58</color>
+ 
+     <!-- Background color of pinned header items. -->
+-    <color name="list_item_pinned_header_color">@color/background_primary</color>
++    <color name="list_item_pinned_header_color">@color/ct_surface</color>
+ 
+     <!-- Color of the mime-type icons inside the editor. 50% black. -->
+     <color name="editor_icon_color">#7f7f7f</color>
+@@ -97,7 +97,7 @@
+     <color name="secondary_text_color">@color/dialtacts_secondary_text_color</color>
+ 
+     <!-- Text color for section header. -->
+-    <color name="section_header_text_color">@color/dialtacts_theme_color</color>
++    <color name="section_header_text_color">@color/ct_accent</color>
+ 
+     <!-- Color of the theme of the People app -->
+     <color name="people_app_theme_color">@*android:color/system_neutral1_800</color>
+@@ -197,7 +197,7 @@
+ 
+     <!-- Color of the background of the contact detail and editor pages -->
+     <color name="background_primary">@*android:color/system_neutral1_50</color>
+-    <color name="contact_all_list_background_color">@*android:color/system_neutral1_0</color>
++    <color name="contact_all_list_background_color">@color/ct_surface</color>
+ 
+     <!-- Text color used for character counter when the max limit has been exceeded -->
+     <color name="call_subject_limit_exceeded">#d1041c</color>
 diff --git a/res/values/contacts_actions.xml b/res/values/contacts_actions.xml
 new file mode 100644
-index 0000000..c376533
+index 0000000..8d792d4
 --- /dev/null
 +++ b/res/values/contacts_actions.xml
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,40 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- SPDX-FileCopyrightText: The JesusOS Project
 +     SPDX-License-Identifier: Apache-2.0 -->
@@ -274,11 +541,19 @@ index 0000000..c376533
 +    <string name="contacts_message">Message</string>
 +    <string name="contacts_dnd">Do Not Disturb settings (device-wide)</string>
 +    <string name="contacts_search_prompt">&gt; %1$s</string>
++    <style name="ContactListToolbar" parent="ContactsToolbarStyle">
++        <item name="titleTextAppearance">@style/ContactListTitle</item>
++        <item name="titleTextColor">@color/ct_on_header</item>
++    </style>
++    <style name="ContactListTitle" parent="ContactsActionBarTitleTextAppCompat">
++        <item name="android:fontFamily">variable-title-large-emphasized</item>
++    </style>
 +    <style name="ContactActionTile" parent="@android:style/Widget.Material.Button.Borderless">
 +        <item name="android:layout_width">0dp</item>
 +        <item name="android:layout_height">wrap_content</item>
 +        <item name="android:layout_weight">1</item>
 +        <item name="android:layout_margin">4dp</item>
++        <item name="android:fontFamily">variable-label-large-emphasized</item>
 +        <item name="android:minHeight">68dp</item>
 +        <item name="android:textSize">14sp</item>
 +        <item name="android:padding">6dp</item>
@@ -291,6 +566,8 @@ index 0000000..c376533
 +    <style name="ContactActionRow" parent="@android:style/Widget.Material.Button.Borderless">
 +        <item name="android:layout_width">match_parent</item>
 +        <item name="android:layout_height">wrap_content</item>
++        <item name="android:fontFamily">variable-body-medium</item>
++        <item name="android:textColor">@color/ct_text</item>
 +        <item name="android:minHeight">48dp</item>
 +        <item name="android:gravity">start|center_vertical</item>
 +        <item name="android:paddingHorizontal">16dp</item>
@@ -299,10 +576,10 @@ index 0000000..c376533
 +</resources>
 diff --git a/res/values/ct_palette.xml b/res/values/ct_palette.xml
 new file mode 100644
-index 0000000..e20e195
+index 0000000..fcb8b84
 --- /dev/null
 +++ b/res/values/ct_palette.xml
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,15 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- SPDX-FileCopyrightText: The JesusOS Project
 +     SPDX-License-Identifier: Apache-2.0 -->
@@ -314,7 +591,62 @@ index 0000000..e20e195
 +    <color name="ct_muted">@android:color/system_on_surface_variant_light</color>
 +    <color name="ct_accent">@android:color/system_primary_light</color>
 +    <color name="ct_on_accent">@android:color/system_on_primary_light</color>
++    <!-- The toolbar icons and photo scrim use light foregrounds in both modes. -->
++    <color name="ct_header">@android:color/system_surface_container_dark</color>
++    <color name="ct_on_header">@android:color/system_on_surface_dark</color>
 +</resources>
+diff --git a/res/values/dimens.xml b/res/values/dimens.xml
+index 9bd8bbe..33b2bf5 100644
+--- a/res/values/dimens.xml
++++ b/res/values/dimens.xml
+@@ -160,7 +160,7 @@
+     <dimen name="expanding_entry_card_item_icon_margin_right">12dp</dimen>
+     <dimen name="expanding_entry_card_item_header_only_margin_top">6dp</dimen>
+ 
+-    <dimen name="expanding_entry_card_card_corner_radius">28dp</dimen>
++    <dimen name="expanding_entry_card_card_corner_radius">10dp</dimen>
+     <dimen name="expanding_entry_card_header_margin_bottom">2dp</dimen>
+     <!-- The top margin when the sub header and text views are both gone -->
+     <dimen name="expanding_entry_card_item_header_only_margin_bottom">2dp</dimen>
+diff --git a/res/values/styles.xml b/res/values/styles.xml
+index a4c10b8..940fe41 100644
+--- a/res/values/styles.xml
++++ b/res/values/styles.xml
+@@ -23,6 +23,7 @@
+     </style>
+ 
+     <style name="Theme.QuickContact" parent="@style/PeopleTheme">
++        <item name="android:forceDarkAllowed">false</item>
+         <item name="android:windowBackground">@android:color/transparent</item>
+         <item name="android:colorBackgroundCacheHint">@null</item>
+         <item name="android:windowFrame">@null</item>
+@@ -295,7 +296,7 @@
+ 
+     <style name="ExpandingEntryCardStyle">
+         <item name="android:elevation">@dimen/expanding_entry_card_elevation</item>
+-        <item name="android:background">@color/expanding_entry_card_background_color</item>
++        <item name="cardBackgroundColor">@color/ct_card</item>
+         <item name="android:layout_marginBottom">@dimen/expanding_entry_card_marginBottom</item>
+         <item name="android:layout_marginEnd">@dimen/expanding_entry_card_marginStartEnd</item>
+         <item name="android:layout_marginStart">@dimen/expanding_entry_card_marginStartEnd</item>
+@@ -402,6 +403,7 @@
+     </style>
+ 
+     <style name="SectionHeaderStyle" parent="@android:style/TextAppearance.Large">
++        <item name="android:fontFamily">variable-label-medium-emphasized</item>
+         <item name="android:textSize">16sp</item>
+         <item name="android:textAllCaps">true</item>
+         <item name="android:textColor">@color/section_header_text_color</item>
+@@ -442,7 +444,8 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
+ 
+     <style name="TextAppearanceSmall" parent="@android:style/TextAppearance.Small">
+         <item name="android:textSize">14sp</item>
+-        <item name="android:textColor">#737373</item>
++        <item name="android:fontFamily">variable-body-medium</item>
++        <item name="android:textColor">@color/ct_muted</item>
+     </style>
+ 
+     <style name="ListViewStyle" parent="@android:style/Widget.Material.Light.ListView">
 diff --git a/src/com/android/contacts/activities/ActionBarAdapter.java b/src/com/android/contacts/activities/ActionBarAdapter.java
 index e6f29a4..24a35df 100644
 --- a/src/com/android/contacts/activities/ActionBarAdapter.java
@@ -419,6 +751,83 @@ index e6f29a4..24a35df 100644
          mSearchContainer.setAlpha(1);
      }
  
+diff --git a/src/com/android/contacts/activities/PeopleActivity.java b/src/com/android/contacts/activities/PeopleActivity.java
+index 62dc48e..b32722a 100644
+--- a/src/com/android/contacts/activities/PeopleActivity.java
++++ b/src/com/android/contacts/activities/PeopleActivity.java
+@@ -1041,8 +1041,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
+     // Reset toolbar and status bar color to Contacts theme color.
+     private void resetToolBarStatusBarColor() {
+         findViewById(R.id.toolbar_frame).setBackgroundColor(
+-                ContextCompat.getColor(this, R.color.primary_color));
+-        updateStatusBarBackground(ContextCompat.getColor(this, R.color.primary_color_dark));
++                ContextCompat.getColor(this, R.color.ct_header));
++        updateStatusBarBackground(ContextCompat.getColor(this, R.color.ct_header));
+     }
+ 
+     protected DefaultContactBrowseListFragment getListFragment() {
+diff --git a/src/com/android/contacts/list/ContactListItemView.java b/src/com/android/contacts/list/ContactListItemView.java
+index aafe5b1..ff68101 100644
+--- a/src/com/android/contacts/list/ContactListItemView.java
++++ b/src/com/android/contacts/list/ContactListItemView.java
+@@ -192,8 +192,6 @@ public class ContactListItemView extends ViewGroup
+     private ImageView mVideoCallIcon;
+     private ImageView mWorkProfileIcon;
+ 
+-    private ColorStateList mSecondaryTextColor;
+-
+     private int mDefaultPhotoViewSize = 0;
+     /**
+      * Can be effective even when {@link #mPhotoView} is null, as we want to have horizontal padding
+@@ -342,12 +340,6 @@ public class ContactListItemView extends ViewGroup
+ 
+         mTextHighlighter = new TextHighlighter(Typeface.BOLD);
+ 
+-        if (R.styleable.Theme != null) {
+-            a = getContext().obtainStyledAttributes(R.styleable.Theme);
+-            mSecondaryTextColor = a.getColorStateList(R.styleable.Theme_android_textColorSecondary);
+-            a.recycle();
+-        }
+-
+         mHeaderWidth =
+                 getResources().getDimensionPixelSize(R.dimen.contact_list_section_header_width);
+ 
+@@ -1154,6 +1146,7 @@ public class ContactListItemView extends ViewGroup
+     public TextView getNameTextView() {
+         if (mNameTextView == null) {
+             mNameTextView = new TextView(getContext());
++            mNameTextView.setTypeface(Typeface.create("variable-body-medium", Typeface.NORMAL));
+             mNameTextView.setSingleLine(true);
+             mNameTextView.setEllipsize(getTextEllipsis());
+             mNameTextView.setTextColor(ResourcesCompat.getColorStateList(getResources(),
+@@ -1196,7 +1189,7 @@ public class ContactListItemView extends ViewGroup
+             mPhoneticNameTextView = new TextView(getContext());
+             mPhoneticNameTextView.setSingleLine(true);
+             mPhoneticNameTextView.setEllipsize(getTextEllipsis());
+-            mPhoneticNameTextView.setTextAppearance(getContext(), android.R.style.TextAppearance_Small);
++            mPhoneticNameTextView.setTextAppearance(getContext(), R.style.TextAppearanceSmall);
+             mPhoneticNameTextView.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+             mPhoneticNameTextView.setTypeface(mPhoneticNameTextView.getTypeface(), Typeface.BOLD);
+             mPhoneticNameTextView.setActivated(isActivated());
+@@ -1412,7 +1405,7 @@ public class ContactListItemView extends ViewGroup
+             mSnippetView = new TextView(getContext());
+             mSnippetView.setSingleLine(true);
+             mSnippetView.setEllipsize(getTextEllipsis());
+-            mSnippetView.setTextAppearance(getContext(), android.R.style.TextAppearance_Small);
++            mSnippetView.setTextAppearance(getContext(), R.style.TextAppearanceSmall);
+             mSnippetView.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+             mSnippetView.setActivated(isActivated());
+             addView(mSnippetView);
+@@ -1428,8 +1421,7 @@ public class ContactListItemView extends ViewGroup
+             mStatusView = new TextView(getContext());
+             mStatusView.setSingleLine(true);
+             mStatusView.setEllipsize(getTextEllipsis());
+-            mStatusView.setTextAppearance(getContext(), android.R.style.TextAppearance_Small);
+-            mStatusView.setTextColor(mSecondaryTextColor);
++            mStatusView.setTextAppearance(getContext(), R.style.TextAppearanceSmall);
+             mStatusView.setActivated(isActivated());
+             mStatusView.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+             addView(mStatusView);
 diff --git a/src/com/android/contacts/list/DefaultContactBrowseListFragment.java b/src/com/android/contacts/list/DefaultContactBrowseListFragment.java
 index e8d1661..8bf1c80 100644
 --- a/src/com/android/contacts/list/DefaultContactBrowseListFragment.java
@@ -449,8 +858,21 @@ index e8d1661..8bf1c80 100644
  
          final boolean showSelectedContactOptions =
                  mActionBarAdapter.isSelectionMode() && getSelectedContactIds().size() != 0;
+diff --git a/src/com/android/contacts/quickcontact/ExpandingEntryCardView.java b/src/com/android/contacts/quickcontact/ExpandingEntryCardView.java
+index d462a0e..46a0034 100644
+--- a/src/com/android/contacts/quickcontact/ExpandingEntryCardView.java
++++ b/src/com/android/contacts/quickcontact/ExpandingEntryCardView.java
+@@ -460,7 +460,7 @@ public class ExpandingEntryCardView extends CardView {
+         Resources res = getResources();
+ 
+         separator.setBackgroundColor(res.getColor(
+-                R.color.divider_line_color_light));
++                R.color.ct_border));
+         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(
+                 ViewGroup.LayoutParams.MATCH_PARENT, mDividerLineHeightPixels);
+         // The separator is aligned with the text in the entry. This is offset by a default
 diff --git a/src/com/android/contacts/quickcontact/QuickContactActivity.java b/src/com/android/contacts/quickcontact/QuickContactActivity.java
-index eeaf115..48000bc 100644
+index eeaf115..df9e7f7 100644
 --- a/src/com/android/contacts/quickcontact/QuickContactActivity.java
 +++ b/src/com/android/contacts/quickcontact/QuickContactActivity.java
 @@ -286,6 +286,7 @@ public class QuickContactActivity extends ContactsActivity {
@@ -580,7 +1002,38 @@ index eeaf115..48000bc 100644
  
          if (contactCardEntries.size() > 0) {
              mContactCard.initialize(
-@@ -2467,6 +2573,7 @@ public class QuickContactActivity extends ContactsActivity {
+@@ -2309,15 +2415,16 @@ public class QuickContactActivity extends ContactsActivity {
+     }
+ 
+     private void setThemeColor(MaterialPalette palette) {
+-        // If the color is invalid, use the predefined default
++        // Keep the contact palette for saved state and the editor handoff.
+         mColorFilterColor = palette.mPrimaryColor;
+-        mScroller.setHeaderTintColor(mColorFilterColor);
++        mScroller.setHeaderTintColor(getColor(R.color.ct_header));
+         mStatusBarColor = palette.mSecondaryColor;
+         updateStatusBarColor();
+ 
+-        mColorFilter = new PorterDuffColorFilter(mColorFilterColor, PorterDuff.Mode.SRC_ATOP);
+-        mContactCard.setColorAndFilter(mColorFilterColor, mColorFilter);
+-        mAboutCard.setColorAndFilter(mColorFilterColor, mColorFilter);
++        final int accent = getColor(R.color.ct_accent);
++        mColorFilter = new PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_ATOP);
++        mContactCard.setColorAndFilter(accent, mColorFilter);
++        mAboutCard.setColorAndFilter(accent, mColorFilter);
+     }
+ 
+     private void updateStatusBarColor() {
+@@ -2327,7 +2434,7 @@ public class QuickContactActivity extends ContactsActivity {
+         final int desiredStatusBarColor;
+         // Only use a custom status bar color if QuickContacts touches the top of the viewport.
+         if (mScroller.getScrollNeededToBeFullScreen() <= 0) {
+-            desiredStatusBarColor = mStatusBarColor;
++            desiredStatusBarColor = getColor(R.color.ct_header);
+         } else {
+             desiredStatusBarColor = Color.TRANSPARENT;
+         }
+@@ -2467,6 +2574,7 @@ public class QuickContactActivity extends ContactsActivity {
  
      @Override
      public void onDestroy() {
@@ -588,3 +1041,24 @@ index eeaf115..48000bc 100644
          LocalBroadcastManager.getInstance(this).unregisterReceiver(mListener);
          super.onDestroy();
      }
+diff --git a/src/com/android/contacts/util/MaterialColorMapUtils.java b/src/com/android/contacts/util/MaterialColorMapUtils.java
+index c1616ce..b6cc316 100644
+--- a/src/com/android/contacts/util/MaterialColorMapUtils.java
++++ b/src/com/android/contacts/util/MaterialColorMapUtils.java
+@@ -189,7 +189,7 @@ public class MaterialColorMapUtils {
+                 && ((PeopleActivity) activity).isGroupView();
+         return isGroupView
+                 ? ContextCompat.getColor(activity, R.color.group_primary_color_dark)
+-                : ContextCompat.getColor(activity, R.color.primary_color_dark);
++                : ContextCompat.getColor(activity, R.color.ct_header);
+     }
+ 
+     /**
+@@ -200,6 +200,6 @@ public class MaterialColorMapUtils {
+                 && ((PeopleActivity) activity).isGroupView();
+         return isGroupView
+                 ? ContextCompat.getColor(activity, R.color.group_primary_color)
+-                : ContextCompat.getColor(activity, R.color.primary_color);
++                : ContextCompat.getColor(activity, R.color.ct_header);
+     }
+ }
