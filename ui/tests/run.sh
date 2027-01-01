@@ -40,6 +40,7 @@ if (($#)); then
       packages_apps_Messaging) project=packages/apps/Messaging ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
       packages_apps_LineageParts) project=packages/apps/LineageParts ;;
+      packages_apps_DeskClock) project=packages/apps/DeskClock ;;
       packages_apps_ExactCalculator) project=packages/apps/ExactCalculator ;;
       packages_apps_Updater) project=packages/apps/Updater ;;
       packages_apps_SetupWizard) project=packages/apps/SetupWizard ;;

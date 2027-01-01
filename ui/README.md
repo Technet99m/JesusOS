@@ -51,6 +51,9 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
   [home](home/README.md).
 - **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md).
+- **DeskClock:** alarms as framed rows under a picture of a clock, whose hands always show three o'clock.
+  Tapping an alarm opens a page to change it, and an alarm can get louder slowly on its own. **World
+  clock** is in the menu. Clock is always dark and follows the chosen palette.
 - **ExactCalculator:** a running log above a 4 by 5 keypad. Finished calculations stay above the
   prompt, and tapping an earlier result puts its exact value into the current calculation. **f(x)**
   shows the scientific keys and the overflow menu clears the log. Colours are system roles, so it

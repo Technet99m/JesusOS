@@ -43,6 +43,7 @@ files() { # Product files, as "source<TAB>path under vendor/jesus"
 }
 
 projects+=(packages/apps/Dialer)
+projects+=(packages/apps/DeskClock)
 
 # Look at every project before touching any, so a conflict never leaves half a theme.
 failed=0
