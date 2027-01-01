@@ -69,7 +69,7 @@ The `hardlink` field distinguishes a successful attempt to create a second link 
 
 `IsolationTests` checks that the owner (user 0) and one secondary user can each save a profile named `isolation` without seeing or changing the other's. It runs one phase per invocation, and the host chooses the user. `ProfileTests` does not run it.
 
-Use the [emulator runner](../../../tools/emulator/README.md) with the checksummed Lineage image and the APK directory from the build step.
+Use the [emulator runner](../../../tools/emulator/README.md) with the checksummed JesusOS image and the APK directory from the build step.
 
 ```sh
 bun tools/emulator/smoke.ts --kind lineage --out "$evidence" --provision \

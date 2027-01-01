@@ -133,7 +133,7 @@ async function invoke(mode: string, ...options: string[]) {
   };
 }
 
-test("two separate Lineage wipes, reboot each, retain bounded evidence", async () => {
+test("two separate JesusOS wipes, reboot each, retain bounded evidence", async () => {
   const r = await invoke("pass", "--provision", "--restore-snapshot");
   expect(r.code, r.err).toBe(0);
   expect(r.summary.passed).toBe(2);
@@ -282,7 +282,7 @@ test("fail when provisioning did not persist without disabling the wizard again"
   );
 }, 45000);
 
-test("reject mixed, unverified or ambiguous Lineage debug requests before launch", async () => {
+test("reject mixed, unverified or ambiguous JesusOS debug requests before launch", async () => {
   const probe = ["--wireguard", "DIR", "--debug-settings", "DIR"];
   const suite = [...probe, "--boots", "1", "--provision", "--checksums", "DIR"];
   for (const args of [
@@ -333,7 +333,7 @@ for (const flag of [
   "jelly-selection",
   "wg-users",
 ])
-  test("require dedicated Lineage guest for --" + flag, async () => {
+  test("require dedicated JesusOS guest for --" + flag, async () => {
     const probe =
       flag === "wg-users"
         ? ["--wg-users", "--wireguard", "DIR", "--debug-settings", "DIR"]

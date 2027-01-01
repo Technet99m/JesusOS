@@ -114,7 +114,7 @@ function guest(
     );
   return { run, actions, events };
 }
-test("require the same authenticated, enforcing Lineage shell before any change", async () => {
+test("require the same authenticated, enforcing JesusOS shell before any change", async () => {
   for (const bad of [
     identity.replace(boot, "other"),
     identity.replace("2000", "0"),
@@ -162,7 +162,7 @@ test("do not swallow a failure before the disable tap or lose the probe error", 
   expect(g.events.at(-1)).toBe("Debug settings cleanup failed");
 });
 
-test("verify the same authenticated Lineage boot after the root transition", async () => {
+test("verify the same authenticated JesusOS boot after the root transition", async () => {
   const rooted = identity.replace(" 2000 ", " 0 ");
   await checkLineageShell(async () => rooted, boot, 0);
   for (const incorrect of [

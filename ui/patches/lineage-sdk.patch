@@ -1,3 +1,56 @@
+diff --git a/packages/LineageSettingsProvider/res/values/strings.xml b/packages/LineageSettingsProvider/res/values/strings.xml
+--- a/packages/LineageSettingsProvider/res/values/strings.xml
++++ b/packages/LineageSettingsProvider/res/values/strings.xml
+@@ -5,4 +5,5 @@
+ -->
+ <resources>
++    <!-- Modified for JesusOS -->
+-    <string name="app_name">Lineage Settings Storage</string>
++    <string name="app_name">JesusOS Settings Storage</string>
+ </resources>
+diff --git a/lineage/res/res/values/strings.xml b/lineage/res/res/values/strings.xml
+--- a/lineage/res/res/values/strings.xml
++++ b/lineage/res/res/values/strings.xml
+@@ -7,5 +7,6 @@
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- Label for the LineageOS system components when they are shown to the user. -->
++    <!-- Modified for JesusOS -->
+-    <string name="lineageos_system_label">LineageOS System</string>
++    <string name="lineageos_system_label">JesusOS System</string>
+ 
+     <!-- Labels for the MODIFY_PROFILES permission. -->
+@@ -15,13 +16,13 @@
+     <!-- Labels for the HARDWARE_ABSTRACTION_ACCESS permission. -->
+     <string name="permlab_useHardwareFramework">use hardware framework</string>
+-    <string name="permdesc_useHardwareFramework">Allows an app access to the Lineage hardware framework.</string>
++    <string name="permdesc_useHardwareFramework">Allows an app access to the JesusOS hardware framework.</string>
+ 
+     <!-- Labels for the WRITE_SETTINGS permission -->
+-    <string name="permlab_writeSettings">modify Lineage system settings</string>
+-    <string name="permdesc_writeSettings">Allows an app to modify Lineage system settings.</string>
++    <string name="permlab_writeSettings">modify JesusOS system settings</string>
++    <string name="permdesc_writeSettings">Allows an app to modify JesusOS system settings.</string>
+ 
+     <!-- Labels for the WRITE_SECURE_SETTINGS permission -->
+-    <string name="permlab_writeSecureSettings">modify Lineage secure system settings</string>
+-    <string name="permdesc_writeSecureSettings">Allows an app to modify Lineage secure system settings. Not for use by normal apps.</string>
++    <string name="permlab_writeSecureSettings">modify JesusOS secure system settings</string>
++    <string name="permdesc_writeSecureSettings">Allows an app to modify JesusOS secure system settings. Not for use by normal apps.</string>
+ 
+     <!-- Profiles -->
+@@ -86,9 +87,9 @@
+     <string name="build_date">Build date</string>
+     <!-- About device screen, LineageOS API Level -->
+-    <string name="lineage_api_level">LineageOS API level</string>
++    <string name="lineage_api_level">JesusOS API level</string>
+     <!-- About device screen, LineageOS updates -->
+-    <string name="lineage_updates">LineageOS updates</string>
++    <string name="lineage_updates">JesusOS updates</string>
+     <!-- About device screen, LineageOS version -->
+-    <string name="lineage_version">LineageOS version</string>
++    <string name="lineage_version">JesusOS version</string>
+     <!-- About device screen, vendor security patch -->
+     <string name="lineage_vendor_security_patch">Vendor security patch level</string>
 diff --git a/packages/LineageSettingsProvider/res/values/defaults.xml b/packages/LineageSettingsProvider/res/values/defaults.xml
 index 1d59bacdfb3488a84eb17f2125f5dce3ec36f336..ea3dacef481b46702f28e9bb1ec7eb022486c1da 100644
 --- a/packages/LineageSettingsProvider/res/values/defaults.xml

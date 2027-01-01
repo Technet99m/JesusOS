@@ -2,7 +2,7 @@
 
 This static resource overlay changes three defaults in the `lineage_sdk_phone_x86_64` userdebug image. The first boot test checks the assistant role, voice service and effective Power behavior.
 
-| Input                 | LineageOS default         | With this overlay       |
+| Input                 | Upstream default          | With this overlay       |
 | --------------------- | ------------------------- | ----------------------- |
 | Default assistant     | None                      | `org.jesusos.assistant` |
 | Hold Power for 500 ms | Power menu                | Assistant               |

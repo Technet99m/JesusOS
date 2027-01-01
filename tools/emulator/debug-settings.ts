@@ -1,4 +1,4 @@
-// Optional, isolated Lineage userdebug test. Never attach to an existing phone.
+// Optional, isolated JesusOS userdebug test. Never attach to an existing phone.
 import { join } from "node:path";
 import { checkLineageShell, GuestIdentityError } from "./identity";
 import { AdbFailure } from "./host";
