@@ -215,9 +215,7 @@ final class NotificationActions {
                         note.key,
                         note.uid,
                         note.digest,
-                        reply.index,
-                        reply.label,
-                        reply.input.getResultKey(),
+                        reply.facts(),
                         reply.intent.getCreatorPackage());
     }
 
@@ -231,7 +229,8 @@ final class NotificationActions {
         if (!note.messages.isEmpty()) {
             NotificationNote.Message latest = note.messages.get(note.messages.size() - 1);
             last = latest.text;
-            from = latest.from.isEmpty() ? "" : NotificationNote.line(latest.from, 40) + ": ";
+            from = NotificationNote.name(latest.from, 40);
+            if (!from.isEmpty()) from += ": ";
         }
         if (!last.isEmpty())
             out.append("Answers: “")

@@ -12,22 +12,36 @@ import java.util.Set;
 
 /** Takes the text and the reply out of a notification. Anything in it can be wrong or hostile. */
 final class NotificationReader {
+    private static final int MAX_LABEL = 40;
+
     /** The one place in a notification that accepts a typed answer. */
     static final class Reply {
         final PendingIntent intent;
         final RemoteInput input;
         final int index;
+
+        /** The name of the button, as the user sees it. */
         final String label;
 
-        private Reply(PendingIntent intent, RemoteInput input, int index, String label) {
+        private final String name; // All of it, as the app wrote it.
+
+        private Reply(PendingIntent intent, RemoteInput input, int index, String name) {
             this.intent = intent;
             this.input = input;
             this.index = index;
-            this.label = label;
+            this.name = name;
+            label = NotificationNote.name(name, MAX_LABEL);
         }
 
-        private String facts() {
-            return index + " " + input.getResultKey() + " " + label;
+        /** The user can read the whole name. */
+        private boolean named() {
+            return !label.isEmpty() && NotificationNote.whole(name, MAX_LABEL);
+        }
+
+        /** All of it that the app can change, also what is too long to show. */
+        String facts() {
+            String key = text(input.getResultKey());
+            return index + " " + key.length() + " " + key + " " + name;
         }
     }
 
@@ -78,8 +92,8 @@ final class NotificationReader {
      * Null unless exactly one button is a reply and would hand its text to the app that posted the
      * notification. A text field can also be for a note or a search, so the app has to mark the
      * reply. Older apps don't. For them it must be the only text field of a conversation, without
-     * any other meaning, and have a name that the user can check. A button that opens a screen
-     * isn't used, because this runs in the background.
+     * any other meaning, and have a name that the user can read in full. A button that opens a
+     * screen isn't used, because this runs in the background.
      */
     static Reply reply(StatusBarNotification posted) {
         Notification.Action[] actions = posted.getNotification().actions;
@@ -98,7 +112,7 @@ final class NotificationReader {
                                     actions[i].actionIntent,
                                     inputs[0],
                                     i,
-                                    NotificationNote.name(text(actions[i].title), 40))
+                                    text(actions[i].title))
                             : null;
             all++;
             int meaning = actions[i].getSemanticAction();
@@ -112,7 +126,7 @@ final class NotificationReader {
         if (replies > 0) return replies == 1 ? marked : null;
         return all == 1
                         && unmarked != null
-                        && !unmarked.label.isEmpty()
+                        && unmarked.named()
                         && conversation(posted.getNotification())
                 ? unmarked
                 : null;
@@ -144,8 +158,8 @@ final class NotificationReader {
     }
 
     /**
-     * Returns whether the title is somebody who wrote to the owner. Android uses the owner's name if
-     * the writers have none.
+     * Returns whether the title is somebody who wrote to the owner. Android uses the owner's name
+     * if the writers have none.
      */
     private static boolean messages(Bundle extras, NotificationNote.Draft into) {
         Parcelable[] saved =

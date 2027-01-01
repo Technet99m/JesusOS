@@ -112,7 +112,7 @@ final class NotificationNote {
         groupChat = draft.groupChat;
         title = redacted || !draft.titled ? "" : name(draft.title, MAX_TITLE);
         detail = redacted ? "" : line(draft.detail, MAX_TITLE);
-        clear = !title.isEmpty() && whole(draft.title) && whole(draft.detail);
+        clear = !title.isEmpty() && whole(draft.title, MAX_TITLE) && whole(draft.detail, MAX_TITLE);
         List<Message> kept = new ArrayList<>();
         if (!redacted) {
             int from = Math.max(0, draft.messages.size() - MAX_MESSAGES);
@@ -180,18 +180,21 @@ final class NotificationNote {
         return cut(line(value), limit);
     }
 
-    /** The same for a name. Empty if nobody could see it. */
+    /** The same for a name. Empty if nobody could see any of what is left of it. */
     static String name(String value, int limit) {
-        String line = line(value, limit);
-        return Fields.visible(BLANK.matcher(line).replaceAll("")) ? line : "";
+        String name = line(value, limit);
+        // The mark of the cut isn't part of the name.
+        String seen = whole(value, limit) ? name : name.substring(0, name.length() - 1);
+        return Fields.visible(BLANK.matcher(seen).replaceAll("")) ? name : "";
     }
 
     private static String line(String value) {
         return Fields.clean(value).replaceAll("[\\s\\p{Z}]+", " ").trim();
     }
 
-    private static boolean whole(String value) {
-        return line(value).length() <= MAX_TITLE;
+    /** Whether {@link #line} keeps all of it. */
+    static boolean whole(String value, int limit) {
+        return line(value).length() <= limit;
     }
 
     private static String cut(String value, int limit) {

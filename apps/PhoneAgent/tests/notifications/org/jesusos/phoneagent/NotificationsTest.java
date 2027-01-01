@@ -52,6 +52,7 @@ public final class NotificationsTest {
         refused();
         stale();
         unusable();
+        shortened();
         groups();
         failures();
         System.out.println("Notification checks passed");
@@ -784,6 +785,24 @@ public final class NotificationsTest {
             {true, false, new Action[] {nameless}},
             {true, false, new Action[] {invisible}},
         };
+        // The whole name has to be seen. A cut one could end in anything.
+        String joiners = "\u200d".repeat(41), longest = "A".repeat(40);
+        for (String name :
+                new String[] {
+                    joiners, joiners + "Note", "\u3164".repeat(41), longest + "A", longest + " to all"
+                }) {
+            reset();
+            PendingIntent intent = intent(CHAT);
+            same(null, post(field(name, "key", Action.SEMANTIC_ACTION_NONE, intent)));
+            same(0, intent.sent.size());
+        }
+        reset();
+        ok(
+                "notifications.reply",
+                reply(
+                        post(field(longest, "key", Action.SEMANTIC_ACTION_NONE, intent(CHAT))),
+                        "x"));
+        same(true, asked.text.contains("Button: " + longest + "\n"));
         for (Object[] one : cases) {
             boolean conversation = (boolean) one[0], works = (boolean) one[1];
             reset();
@@ -807,6 +826,76 @@ public final class NotificationsTest {
             same(true, asked.text.contains("Button: Answer\n"));
             same(1, unmarked.actionIntent.sent.size());
         }
+    }
+
+    /** A message from Anna with one text field. */
+    private static StatusBarNotification field(
+            String name, String key, int meaning, PendingIntent intent) {
+        StatusBarNotification posted = people(null, intent, false, new Person("Anna", "1"));
+        posted.getNotification().actions =
+                new Action[] {new Action(name, intent, meaning, new RemoteInput(key, true))};
+        return posted;
+    }
+
+    /** What doesn't fit into the question still belongs to what the user approves. */
+    private static void shortened() throws Exception {
+        String shown = "x".repeat(39);
+        String[][] versions = { // The name and key before and after.
+            {shown + "1".repeat(9), "key", shown + "2".repeat(9), "key"},
+            {shown + "1", "key", shown + "12", "key"},
+            {"Reply", "key", "Reply\u200b", "key"},
+            {"b c", "a", "c", "a b"},
+        };
+        for (String[] one : versions) {
+            for (boolean late : new boolean[] {false, true}) {
+                reset();
+                PendingIntent intent = intent(CHAT);
+                int meaning = Action.SEMANTIC_ACTION_REPLY;
+                StatusBarNotification after = field(one[2], one[3], meaning, intent);
+                String id = post(field(one[0], one[1], meaning, intent));
+                if (late) {
+                    Plan plan =
+                            actions()
+                                    .get("notifications.reply")
+                                    .plan(new JSONObject(reply(id, "x")));
+                    show(after);
+                    refused("stale", plan);
+                } else {
+                    meanwhile = () -> show(after);
+                    error("stale", "notifications.reply", reply(id, "x"));
+                    same(true, asked != null);
+                }
+                same(0, intent.sent.size());
+            }
+        }
+
+        // An app that marks its reply may call it anything. A cut name says so, an unseen one isn't
+        // shown at all.
+        String joiners = "\u200d".repeat(41);
+        for (String name : new String[] {shown + "12", joiners, joiners + "Note"}) {
+            reset();
+            PendingIntent intent = intent(CHAT);
+            ok(
+                    "notifications.reply",
+                    reply(
+                            post(field(name, "key", Action.SEMANTIC_ACTION_REPLY, intent)),
+                            "x"));
+            same(name.startsWith("x"), asked.text.contains("Button: " + shown + "…\n"));
+            same(name.startsWith("x"), asked.text.contains("Button: "));
+            same(1, intent.sent.size());
+        }
+
+        // The same for who wrote, and for the chat.
+        String many = "\u200d".repeat(201);
+        reset();
+        unclear(people(many, intent(CHAT), false, new Person(many, "1")));
+        JSONObject read = only(ok("notifications.list", "{}"));
+        same(false, read.has("title"));
+        same(true, read.getJSONArray("messages").getJSONObject(0).get("unknown_sender"));
+        reset();
+        Person late = new Person(joiners + "Anna", "1");
+        ok("notifications.reply", reply(post(people("Lunch", intent(CHAT), false, late)), "x"));
+        same(true, asked.text.contains("\nAnswers: “Hi”\n"));
     }
 
     /** In a group the title of the notification can be whoever wrote last. */
