@@ -908,6 +908,24 @@ index 0000000000000000000000000000000000000000..217f18da6fb7bfbcb228431a4d1a1d6c
 +        android:width="@dimen/jesus_border_width"
 +        android:color="@color/materialColorPrimary" />
 +</shape>
+diff --git a/packages/SystemUI/res/drawable/jesus_corner_window_alert.xml b/packages/SystemUI/res/drawable/jesus_corner_window_alert.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..194cf10ab0d453cfafb694ab71da1b55aed1430f
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/jesus_corner_window_alert.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <corners android:radius="@dimen/notification_corner_radius" />
++    <solid android:color="@color/materialColorSurface" />
++    <stroke
++        android:width="@dimen/jesus_border_width"
++        android:color="@color/materialColorError" />
++</shape>
 diff --git a/packages/SystemUI/res/drawable/jesus_menu_row.xml b/packages/SystemUI/res/drawable/jesus_menu_row.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..0b5cd7f424885435827338788ffb9e8b89427d5e
@@ -1729,10 +1747,10 @@ index 0000000000000000000000000000000000000000..e513910818effdc6faa77c0bc4a96c6d
 +</resources>
 diff --git a/packages/SystemUI/res/values/jesus_strings.xml b/packages/SystemUI/res/values/jesus_strings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..2a4511f81000173d4a18a843054ba0bdc76e76f4
+index 0000000000000000000000000000000000000000..bc00540614c285a9687c5b21b415c199129d67f4
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_strings.xml
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,50 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -1779,6 +1797,9 @@ index 0000000000000000000000000000000000000000..2a4511f81000173d4a18a843054ba0bd
 +    <!-- Power menu, shown in the row after the first tap -->
 +    <string name="jesus_power_off_again">tap again to power off</string>
 +    <string name="jesus_restart_again">tap again to restart</string>
++    <!-- Small window at 15 and 5 percent -->
++    <string name="jesus_battery">Battery</string>
++    <string name="jesus_battery_left">%s left</string>
 +</resources>
 diff --git a/packages/SystemUI/res/values/shade_dimens.xml b/packages/SystemUI/res/values/shade_dimens.xml
 index 01ba1d035c2a9f236ba8692161faa893da81dd8f..41a71ef4c9ae446d68e5b2dacaf544cffc36a7b4 100644
@@ -4280,6 +4301,34 @@ index 0000000000000000000000000000000000000000..785636b67f0678f380adb8f100b84ebe
 +        return shown;
 +    }
 +}
+diff --git a/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java b/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java
+index 378e4f1a80ecb81d86fd381d37654e8f2cefe170..b4b7e0a75411a2bf404c4bbb5d16d20103c076b7 100644
+--- a/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java
++++ b/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java
+@@ -76,6 +76,7 @@ import com.android.systemui.plugins.ActivityStarter;
+ import com.android.systemui.res.R;
+ import com.android.systemui.settings.UserTracker;
+ import com.android.systemui.statusbar.notification.NotificationUtils;
++import com.android.systemui.statusbar.notification.row.CornerWindow;
+ import com.android.systemui.statusbar.phone.SystemUIDialog;
+ import com.android.systemui.statusbar.policy.BatteryController;
+ import com.android.systemui.util.NotificationChannels;
+@@ -333,9 +334,14 @@ public class PowerNotificationWarnings implements PowerUI.WarningsUI {
+                         .setDeleteIntent(pendingBroadcast(ACTION_DISMISSED_WARNING))
+                         .setStyle(new Notification.BigTextStyle().bigText(contentText))
+                         .setVisibility(Notification.VISIBILITY_PUBLIC)
++                        .addExtras(CornerWindow.alert(
++                                mContext.getString(R.string.jesus_battery),
++                                mContext.getString(R.string.jesus_battery_left, percentage)))
+                         .extend(new Notification.TvExtender()
+                                 .setChannelId(BATTERY_NOTIF_CHANNEL_ID_TV));
+-        if (hasBatterySettings()) {
++        if (!mPowerMan.isPowerSaveMode()) {
++            nb.setContentIntent(pendingBroadcast(ACTION_START_SAVER));
++        } else if (hasBatterySettings()) {
+             nb.setContentIntent(pendingBroadcast(ACTION_SHOW_BATTERY_SAVER_SETTINGS));
+         }
+         // Make the notification red if the percentage goes below a certain amount or the time
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 index 7e5adc5b30bf6d1292705bc25047c53f9810eb40..05b54502dc5990f4d4d26205113944233a01606e 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
@@ -6616,10 +6665,10 @@ index 857a8916f2cea877c725b026e5b0b31aa57d87f6..89212ffb5bb14b5501f73ed6a5e8b2ab
              view.repeatWhenAttached {
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/CornerWindow.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/CornerWindow.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..ec39fbcdecc17c7e03f59dd5d9477fefd6a94cd5
+index 0000000000000000000000000000000000000000..f29b1a96b6ed0d80480f366b20987062778cacdf
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/CornerWindow.kt
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,103 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -6628,7 +6677,10 @@ index 0000000000000000000000000000000000000000..ec39fbcdecc17c7e03f59dd5d9477fef
 +
 +import android.app.Notification
 +import android.content.Context
++import android.os.Bundle
++import android.service.notification.StatusBarNotification
 +import android.widget.RemoteViews
++import com.android.internal.R as InternalR
 +import com.android.systemui.res.R
 +
 +/**
@@ -6639,6 +6691,16 @@ index 0000000000000000000000000000000000000000..ec39fbcdecc17c7e03f59dd5d9477fef
 +    /** More than fits, without copying a whole mail. */
 +    private const val MAX_CHARS = 200
 +    private val WHITESPACE = Regex("\\s+")
++    private const val EXTRA_ALERT_NAME = "jesus.alertName"
++    private const val EXTRA_ALERT_TEXT = "jesus.alertText"
++
++    /** Makes the window of a system warning pink, with its own short words. */
++    @JvmStatic
++    fun alert(name: String, text: String) =
++        Bundle().apply {
++            putString(EXTRA_ALERT_NAME, name)
++            putString(EXTRA_ALERT_TEXT, text)
++        }
 +
 +    /**
 +     * Null if Android's own view has to be shown, because its buttons or its look matter.
@@ -6649,9 +6711,10 @@ index 0000000000000000000000000000000000000000..ec39fbcdecc17c7e03f59dd5d9477fef
 +    @JvmStatic
 +    fun create(
 +        context: Context,
-+        notification: Notification,
++        sbn: StatusBarNotification,
 +        hasExpandedView: () -> Boolean,
 +    ): RemoteViews? {
++        val notification = sbn.notification
 +        @Suppress("DEPRECATION")
 +        val hasOwnView =
 +            notification.contentView != null ||
@@ -6668,11 +6731,30 @@ index 0000000000000000000000000000000000000000..ec39fbcdecc17c7e03f59dd5d9477fef
 +        ) {
 +            return null
 +        }
-+        val text = notification.oneLine()
++        val extras = notification.extras
++        // Apps can set any extra, so only the system's own warnings count
++        val alert =
++            extras.getString(EXTRA_ALERT_TEXT)?.takeIf { sbn.packageName == context.packageName }
++        val text = alert ?: notification.oneLine()
 +        if (text.isEmpty()) return null
 +        if (!notification.actions.isNullOrEmpty() && !hasExpandedView()) return null
 +        return RemoteViews(context.packageName, R.layout.jesus_corner_window).apply {
-+            setTextViewText(R.id.jesus_corner_window_app, notification.loadHeaderAppName(context))
++            setTextViewText(
++                R.id.jesus_corner_window_app,
++                if (alert != null) extras.getString(EXTRA_ALERT_NAME)
++                else notification.loadHeaderAppName(context),
++            )
++            if (alert != null) {
++                setTextColor(
++                    R.id.jesus_corner_window_app,
++                    context.getColor(InternalR.color.materialColorError),
++                )
++                setInt(
++                    R.id.jesus_corner_window_text,
++                    "setBackgroundResource",
++                    R.drawable.jesus_corner_window_alert,
++                )
++            }
 +            setTextViewText(R.id.jesus_corner_window_text, text)
 +        }
 +    }
@@ -6874,7 +6956,7 @@ index 3c4032f156efef1d3eb049f764e053f99dd82be0..8d851f68777993125f90d128f3259794
              if (viewHeight <= getViewHeight(VISIBLE_TYPE_HEADSUP) || noExpandedChild) {
                  return VISIBLE_TYPE_HEADSUP;
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt
-index 3e6e38ac6e2556f9e6537facb2a763feebc74d4a..4647cd091851ba18f28d29b3ce7b8661c2102496 100644
+index 3e6e38ac6e2556f9e6537facb2a763feebc74d4a..3f5bc6e03c55c333bfa6d9434a05c17c3e990e5c 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt
 @@ -859,7 +859,12 @@ constructor(
@@ -6883,7 +6965,7 @@ index 3e6e38ac6e2556f9e6537facb2a763feebc74d4a..4647cd091851ba18f28d29b3ce7b8661
                          } else {
 -                            @Suppress("DEPRECATION") builder.createHeadsUpContentView()
 +                            @Suppress("DEPRECATION")
-+                            CornerWindow.create(systemUiContext, entry.sbn.notification) {
++                            CornerWindow.create(systemUiContext, entry.sbn) {
 +                                expanded != null ||
 +                                    createExpandedView(builder, bindParams.isMinimized) != null
 +                            }
@@ -7448,6 +7530,19 @@ index 6c20ebc232253d7dd882cbc1b0b9ab2d316c8e03..165f810d8dc6c7a769230f09de3c715f
          @Override
          public boolean shouldBlendWithMainColor() {
              return !Flags.bouncerUiRevamp();
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt
+index 2391244829ee0ee4a2063c53ce694434d9ab63c1..12d434125aa6417a447194c40f6f95c0943b9d86 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt
+@@ -128,7 +128,7 @@ class BatteryInteractor @Inject constructor(
+ 
+     companion object {
+         /** Level below which we consider to be critically low */
+-        private const val CRITICAL_LEVEL = 20
++        private const val CRITICAL_LEVEL = 15
+ 
+         fun isBatteryFull(level: Int?) = level != null && level >= 100
+     }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
 index 7366cbce90812c3cbbc3541abfebcf7265585f22..0244b6052a52ff5815b6c30a74d0eb761ca5e0e0 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt

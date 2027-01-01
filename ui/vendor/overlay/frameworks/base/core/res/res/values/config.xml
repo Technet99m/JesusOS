@@ -13,6 +13,9 @@
     <!-- Room for bordered status bar modules -->
     <dimen name="status_bar_height_default">32dp</dimen>
     <dimen name="status_bar_height_portrait">32dp</dimen>
+    <!-- The low battery window appears at these two levels -->
+    <integer name="config_lowBatteryWarningLevel">15</integer>
+    <integer name="config_criticalBatteryWarningLevel">5</integer>
     <!-- Corners -->
     <dimen name="config_dialogCornerRadius">14dp</dimen>
     <dimen name="config_bottomDialogCornerRadius">14dp</dimen>
