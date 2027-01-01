@@ -742,7 +742,7 @@ final class AskFirst {
             "(?<![\\p{L}\\p{Pd}])(not|\\p{L}+n['’]t|never|nobody|no[ -]one|no longer"
                     + "|no(?=.{0,80}(?<!\\p{L})(is|are|be|will|can|your)(?!\\p{L}))"
                     + "|no(?= ((se|te|le|les|lo|la|los|nos|me|ha|han|hay)(?!\\p{L})"
-                    + "|(ser|est[aáé]|ver|podr|pued|mostr|compart|cambi|afect)))"
+                    + "|(ser|est[aáé]|ver|podr|pued|mostr|compart|cambi|afect|s[oó]lo)))"
                     + "|не|ні|ніхто|ніколи|никто|никогда"
                     + "|nicht|kein\\p{L}*|niemand(en|em)?|nie|ne|n['’]\\p{L}+|pas|aucun\\p{L}*|nadie"
                     + "|nunca|ningún|não|ninguém|nenhum|non|nessuno|mai|nikt|nigdy|niet|geen|nooit)"
@@ -757,6 +757,12 @@ final class AskFirst {
                     + "|crittograf|sicur|bloccat|ukryt|prywatn|chronion|zaszyfrowan"
                     + "|bezpieczn|zablokowan|beschermd|versleuteld|beveiligd"
                     + "|vergrendeld)\\p{L}*)(?!\\p{L})";
+    /** Names something private, whatever the sentence says about it. */
+    private static final Pattern PERSONAL =
+            Pattern.compile(
+                    "(?<!\\p{L})(hidden|прихован|скрыт|versteckt|verborgen|masqué|caché|privé|ocult"
+                            + "|privad|escondid|nascost|ukryt)",
+                    FLAGS);
     /** Others can see it. */
     private static final String OPEN =
             "(?<!\\p{L})(visib|public|shared|sharing|видим|видн[аоіыу]|публічн|публичн|sichtbar"
@@ -771,7 +777,13 @@ final class AskFirst {
                     + "|rim\\p{L}+|pozosta\\p{L}*|zachow\\p{L}*|blij(ft|ven)|behoudt|houdt)(?!\\p{L})";
     /** "Stays hidden from the public", and not "stays visible in your private group". */
     private static final Pattern STAYS_HIDDEN =
-            Pattern.compile(STAYS + "( (?!" + OPEN + ")[^ ]+){0,2} " + HIDDEN, FLAGS);
+            Pattern.compile(
+                    STAYS + "( (?!" + OPEN + "|\\p{L}+ing(?!\\p{L}))[^ ]+){0,2} " + HIDDEN
+                            // Not "keep seeing your private photos".
+                            + "(?=$| (from|for|to|on|in|at|від|для|на|у|в|от|с|vor|für|auf|bei|aux?"
+                            + "|à|pour|sur|dans|para|de|en|a|em|per|su|da|przed|dla|w|voor|op)"
+                            + "(?!\\p{L}))",
+                    FLAGS);
 
     /** What keeps others out. Without it, something private is open. */
     private static final Pattern PROTECTS =
@@ -848,6 +860,8 @@ final class AskFirst {
                             + "( (or|nor|або|чи|или|oder|ou|o|lub|of)( " + AUX + "){0,3} (" + SEES
                             + "|" + SHOWN + "))?",
                     FLAGS);
+    private static final Pattern YOU =
+            Pattern.compile("(you|ви|вы|du|sie|vous|jij|u)(?!\\p{L})", FLAGS);
     private static final Pattern UNAFFECTED =
             Pattern.compile(
                     "(?<!\\p{L})(unchanged|(not|\\p{L}+n['’]t)( be)? (change|affect)(d|s|ed)?"
@@ -863,12 +877,16 @@ final class AskFirst {
                     "(?<!\\p{L})(only|just|merely|always|yet|immediately|лише|тільки|только|лишь|nur"
                             + "|bloß|immer|seulement|uniquement|toujours|solo|sólo|solamente|siempre"
                             + "|só|somente|apenas|sempre|soltanto|tylko|zawsze|alleen|slechts|altijd"
-                            + ")(?!\\p{L})",
+                            // For some time.
+                            + "|now|today|tonight|tomorrow|зараз|сьогодні|завтра|сейчас|сегодня"
+                            + "|heute|morgen|jetzt|aujourd['’]hui|demain|maintenant|hoy|mañana"
+                            + "|ahora|hoje|amanhã|agora|oggi|domani|ora|dzisiaj|dziś|jutra|teraz"
+                            + "|vandaag|nu|\\d+)(?!\\p{L})",
                     FLAGS);
     private static final Pattern EXCEPT =
             Pattern.compile(
                     "(?<!\\p{L})(except|excluding|besides|apart from|aside from|other than|unless"
-                            + "|until|outside|beyond|крім|окрім|поза|кроме|außer|ausser|ausgenommen"
+                            + "|until|before|до|avant|antes|prima|tot|outside|beyond|крім|окрім|поза|кроме|außer|ausser|ausgenommen"
                             + "|bis|sauf|hormis|excepté|à part|jusqu\\p{L}*|excepto|salvo|menos"
                             + "|hasta|exceto|até|tranne|eccetto|meno|fino|oprócz|poza|chyba|dopóki"
                             + "|behalve|tenzij|totdat)(?!\\p{L})",
@@ -884,8 +902,17 @@ final class AskFirst {
                     + "|enquanto|quem|(?<!(no|não|non) )s[ei]|mentre|sebbene|che|chi|perché|jeśli"
                     + "|jeżeli|gdy|kiedy|choć|chociaż|że|żeby|kto|któr\\p{L}+|bo|als|wanneer"
                     + "|terwijl|hoewel|omdat|dat|wie)(?!\\p{L})";
+    private static final String EVEN_IF =
+            "((?<!\\p{L})(even|навіть|даже|auch|selbst|même|incluso|mesmo|anche|nawet|ook|zelfs) )?";
+    private static final Pattern CONDITION =
+            Pattern.compile(
+                    EVEN_IF
+                            + "(if|when|whenever|якщо|коли|если|когда|wenn|falls|si|quand|lorsqu\\p{L}*"
+                            + "|aunque|cuando|se|quando|jeśli|jeżeli|gdy|kiedy|als|wanneer)"
+                            + "(?!\\p{L})",
+                    FLAGS);
     private static final Pattern CLAUSES =
-            Pattern.compile("\\s*[,;:–—()]+\\s*|\\s+(?=" + JOINS + ")", FLAGS);
+            Pattern.compile("\\s*[,;:–—()]+\\s*|\\s+(?=" + EVEN_IF + JOINS + ")", FLAGS);
     /** "It isn't certain that …" */
     private static final Pattern THAT =
             Pattern.compile("^(that|що|что|dass|que|qu['’]|che|że|dat)(?!\\p{L}).*", FLAGS);
@@ -1339,14 +1366,24 @@ final class AskFirst {
             boolean not = NEGATED.matcher(clause).find();
             // "Nobody who isn't a friend", and "Don't forget that …", whatever that is.
             if (not && says && WHO.matcher(clause).matches() && !denies(clause)) return true;
-            // "Not with strangers, just friends."
-            if (!not && says && PARTLY.matcher(clause).lookingAt()) return true;
             boolean doubted = denied && THAT.matcher(clause).matches();
             List<String> parts = new ArrayList<>(List.of(ANDS.split(clause)));
             // "Your friends and your family" share what follows.
             while (parts.size() > 1 && thing(parts.get(0))) parts.remove(0);
             for (String part : parts) {
-                if (!open(part) || thing(part)) continue;
+                if (thing(part)) {
+                    // "Not with strangers, just friends."
+                    if (says && part == parts.get(0) && part.contains(" ") && !not) return true;
+                    continue;
+                }
+                if (!open(part)) {
+                    // What follows can take it back: "while friends get it". Only when it applies
+                    // doesn't.
+                    if (says
+                            && !NEGATED.matcher(part).find()
+                            && !CONDITION.matcher(part).lookingAt()) return true;
+                    if (!SHOWS.matcher(part).find()) continue;
+                }
                 says = true;
                 if (doubted || !calms(part)) return true;
             }
@@ -1369,6 +1406,7 @@ final class AskFirst {
     /** The same without the words for what is private. The slowest pattern comes last. */
     private static boolean opens(String text) {
         return OPENS.matcher(text).find()
+                || PERSONAL.matcher(text).find()
                 || UNHIDES.matcher(text).find()
                 || NEGATED.matcher(text).find() && PROTECTS.matcher(text).find();
     }
@@ -1387,12 +1425,15 @@ final class AskFirst {
         boolean same = found.find();
         if (!same && !(found = DENIES.matcher(clause)).find()) return false;
         String before = clause.substring(0, found.start()), after = clause.substring(found.end());
+        // What you don't see yourself says nothing about others.
+        if (!same && YOU.matcher(clause).lookingAt() && !OPENS.matcher(found.group()).find())
+            return false;
         // "We can't promise that it isn't shared", and "won't be shared securely".
         // French has a second word for it: "ne verront pas".
         String more = after.replaceFirst("^ (pas|plus|jamais)(?!\\p{L})", "");
         return !NEGATED.matcher(before).find()
                 && !NEGATED.matcher(more).find()
-                && !Pattern.compile("(?<!\\p{L})" + SEES, FLAGS).matcher(before).find()
+                && !SHOWS.matcher(before).find()
                 && !SHOWS.matcher(after).find()
                 && (same || !PROTECTS.matcher(after).find());
     }
