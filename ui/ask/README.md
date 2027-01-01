@@ -208,7 +208,11 @@ uses the phone's own palette and font.
 Pro only shows what the camera reports. Sensitivity and exposure time need `MANUAL_SENSOR`. Most
 cameras can't measure one of them when the other is set. Then the other stays at its last value, and
 **auto** on either one returns both. Flash and exposure compensation are off while both are set by
-hand. Exposures stop at one second, because the preview can't be faster than that. The settings last
-until another camera or mode is chosen.
+hand, and a torch that was on goes off. Exposures stop at one second, even if the sensor can expose
+longer, because the preview can't be faster than that. Sensitivity and exposure time last until
+another camera or mode is chosen. Exposure compensation returns to 0 each time the camera starts
+again, for example after a look at the last photo or a new aspect ratio.
+
+An app that asks for one photo or video gets that mode, and a swipe doesn't change it.
 
 `tests/ProExposureTest.java` checks these rules. Compile it against Aperture's classes.

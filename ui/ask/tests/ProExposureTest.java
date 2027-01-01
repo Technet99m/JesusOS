@@ -4,8 +4,11 @@
  */
 package org.lineageos.aperture.models;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import kotlin.Pair;
 import kotlin.ranges.IntRange;
 import kotlin.ranges.LongRange;
 
@@ -19,6 +22,9 @@ public final class ProExposureTest {
         withoutPriority();
         withPriority();
         text();
+        binding();
+        flash();
+        modes();
         System.out.println("ProExposureTest passed");
     }
 
@@ -87,6 +93,46 @@ public final class ProExposureTest {
         equal(ProExposure.Companion.formatEv(-0.01f), "0.0");
         equal(ProExposure.Companion.formatEv(-0.6667f), "-0.7");
         equal(ProExposure.Companion.formatEv(1.3333f), "+1.3");
+    }
+
+    /** Nothing that was set for one camera or mode may reach another one. */
+    private static void binding() {
+        ProExposure manual = new ProExposure(400, SECOND / 60), auto = new ProExposure(null, null);
+        Pair<Object, CameraMode> pro = new Pair<>("back", CameraMode.PRO);
+        equal(manual.afterBinding(pro, new Pair<>("back", CameraMode.PRO)), manual);
+        equal(manual.afterBinding(pro, new Pair<>("front", CameraMode.PRO)), auto);
+        equal(manual.afterBinding(null, pro), auto);
+        for (CameraMode mode : CameraMode.values()) {
+            if (mode == CameraMode.PRO) continue;
+            Pair<Object, CameraMode> other = new Pair<>("back", mode);
+            equal(manual.afterBinding(pro, other), auto);
+            equal(manual.afterBinding(other, other), auto);
+            equal(manual.afterBinding(other, pro), auto);
+        }
+    }
+
+    private static void flash() {
+        Set<FlashMode> all = EnumSet.of(FlashMode.OFF, FlashMode.AUTO, FlashMode.ON);
+        ProExposure manual = new ProExposure(400, SECOND / 60), auto = new ProExposure(null, null);
+        // Without automatic exposure there is none, not even the torch that was on before
+        equal(manual.flash(FlashMode.ON, all, false), FlashMode.OFF);
+        equal(manual.flash(FlashMode.ON, all, true), FlashMode.OFF);
+
+        for (ProExposure measured : List.of(auto, new ProExposure(400, null))) {
+            equal(measured.flash(FlashMode.ON, all, false), FlashMode.ON);
+            equal(measured.flash(FlashMode.ON, all, true), FlashMode.TORCH);
+            equal(measured.flash(FlashMode.SCREEN, all, false), FlashMode.OFF);
+        }
+    }
+
+    /** An app that asked for a photo must not get a video. */
+    private static void modes() {
+        for (CameraMode now : CameraMode.values()) {
+            for (CameraMode wanted : CameraMode.values()) {
+                equal(now.switchTo(wanted, true), now);
+                equal(now.switchTo(wanted, false), wanted);
+            }
+        }
     }
 
     private static ManualExposure camera(boolean isoAlone, boolean shutterAlone) {
