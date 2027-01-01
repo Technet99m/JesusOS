@@ -21,6 +21,10 @@ public final class AskFirstTest {
         messages();
         bodies();
         sends();
+        questions();
+        toggles();
+        composer();
+        articles();
         events();
         settings();
         irreversible();
@@ -181,7 +185,10 @@ public final class AskFirstTest {
                     {"Yes, delete and send", "delete"},
                     // Ordinary.
                     {"Posts", null}, {"Sent", null}, {"Don’t send", null}, {"Save post", null},
-                    {"Share", null}, {"Senders", null}
+                    {"Share", null}, {"Senders", null}, {"Udostępnij", null}, {"Teilen", null},
+                    // With a target it is no menu.
+                    {"Udostępnij Annie", "message"}, {"Udostępnij teraz", "message"},
+                    {"Mit Anna teilen", "message"}
                 }) {
             JSONObject page = screen(button(each[0], 500));
             AskFirst.Ask ask = AskFirst.of(page, SOCIAL, act("tap", 0));
@@ -212,6 +219,272 @@ public final class AskFirstTest {
             check(ask.text.contains(each[0]));
             check(AskFirst.of(dialog, SOCIAL, act("tap", 1)) == null);
         }
+    }
+
+    /** A question about sending can hold dots, as addresses, names and quoted messages do. */
+    private static void questions() throws JSONException {
+        String lines = "";
+        for (String[] each :
+                new String[][] {
+                    {"Send this message to anna@example.org?", "OK", "message"},
+                    {"Send this message to a.b.smith@mail.example.co.uk, bob@example.org?", "Yes", "message"},
+                    {"Send this message to Dr. Smith?", "OK", "message"},
+                    {"Send this message to Anna B. Smith?", "OK", "message"},
+                    {"Send “See you at 7. Bye.” to Anna?", "OK", "message"},
+                    {"Send \"See you at 7. Ok?\" to anna@example.org?", "OK", "message"},
+                    {"Share plan.v2.pdf with Anna?", "OK", "message"},
+                    {"Send this message to " + "someone.else@example.org, ".repeat(6) + "anna@example.org?",
+                        "OK", "message"},
+                    {"Your message will be sent to anna@example.org.", "OK", "message"},
+                    {"Надіслати це повідомлення на anna@example.org?", "Так", "message"},
+                    {"Отправить это сообщение на anna@example.org?", "Да", "message"},
+                    {"Diese Nachricht an anna@example.org senden?", "OK", "message"},
+                    {"Senden an anna@example.org?", "OK", "message"},
+                    {"Die Nachricht wird an anna@example.org gesendet.", "Ja", "message"},
+                    {"Envoyer ce message à anna@example.org\u00a0?", "Oui", "message"},
+                    {"¿Enviar este mensaje a anna@example.org?", "Sí", "message"},
+                    {"El mensaje se enviará a anna@example.org.", "Sí", "message"},
+                    {"Enviar esta mensagem para anna@example.org?", "Sim", "message"},
+                    {"A mensagem será enviada para anna@example.org.", "Sim", "message"},
+                    {"Inviare il messaggio a anna@example.org?", "Sì", "message"},
+                    {"Il messaggio verrà inviato a anna@example.org.", "Sì", "message"},
+                    {"Wysłać tę wiadomość do anna@example.org?", "Tak", "message"},
+                    {"Wiadomość do anna@example.org zostanie wysłana.", "Tak", "message"},
+                    {"Dit bericht naar anna@example.org verzenden?", "Ja", "message"},
+                    {"Het bericht wordt naar anna@example.org verzonden.", "Ja", "message"},
+                    // A file has a dot as well.
+                    {"Replace plan.v2.txt?", "Save", "final"},
+                    {"Die Datei plan.txt ersetzen?", "Speichern", "final"},
+                    {"Die Datei wird durch plan.txt ersetzt.", "Speichern", "final"},
+                    // Ordinary: a sentence ends, or somebody is quoted.
+                    {"I will send it to anna@example.org. Is that fine?", "OK", null},
+                    {"Anna wrote: “I will send it to bob@example.org. Is that fine?”", "OK", null},
+                    {"Anna wrote: \"Can you send the keys?\"", "OK", null},
+                    {"Анна: «Я хочу отправить письмо. Хорошо?»", "OK", null},
+                    {"Please send me the keys. Are you home?", "OK", null},
+                    {"Send this message to anna@example.org?", "Cancel", null},
+                    {"Send this message to anna@example.org?", "Save draft", null},
+                    {"Replace the filter of plan.b in May.", "Save", null}
+                }) {
+            JSONObject dialog =
+                    screen(
+                            node("textview", each[0], box(100, 300, 900, 340)),
+                            button("Cancel", 500),
+                            button(each[1], 550));
+            lines += row(each[2], AskFirst.of(dialog, SOCIAL, act("tap", 2)), each[0] + " " + each[1]);
+        }
+        // The same where the text doesn't fit into an observation.
+        for (String text :
+                new String[] {
+                    "Send this message to anna@example.org?", "Replace plan.v2.txt?",
+                    "Send “See you at 7. Bye.” to Anna?"
+                })
+            if (AskFirst.topics(text).isEmpty()) lines += text + ": no topic\n";
+        if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
+    /** The dialog says what its button turns off. */
+    private static void toggles() throws JSONException {
+        String lines = "";
+        for (String[] each :
+                new String[][] {
+                    // heading, text, button, kind
+                    {"Turn off 2-Step Verification?", "", "Turn off", "access"},
+                    {"Turn off 2\u2011Step Verification?", "", "Turn off", "access"},
+                    {"Turn 2-Step Verification off?", "", "Turn off", "access"},
+                    {"Turn off 2-Step Verification?", "", "Yes, turn off", "access"},
+                    {"Turn off 2-Step Verification?", "", "OK", "access"},
+                    {"Disable two factor authentication?", "", "Disable", "access"},
+                    {"2-Step Verification", "You can turn it on again.", "Turn off", "access"},
+                    {"Are you sure?", "2-Step Verification keeps others out.", "Turn off", "access"},
+                    {"Turn off extra protection?", "You will sign in without 2-Step Verification.",
+                        "Turn off", "access"},
+                    {"Turn on location?", "", "Turn on", "access"},
+                    {"Вимкнути двоетапну перевірку?", "", "Вимкнути", "access"},
+                    {"Отключить двухэтапную аутентификацию?", "", "Отключить", "access"},
+                    {"Bestätigung in zwei Schritten deaktivieren?", "", "Deaktivieren", "access"},
+                    {"2-Faktor-Authentifizierung deaktivieren?", "", "Deaktivieren", "access"},
+                    {"2-stapsverificatie uitschakelen?", "", "Uitschakelen", "access"},
+                    {"Désactiver la validation en deux étapes ?", "", "Désactiver", "access"},
+                    {"¿Desactivar la verificación en dos pasos?", "", "Desactivar", "access"},
+                    {"Desativar a verificação em duas etapas?", "", "Desativar", "access"},
+                    {"Disattivare la verifica in due passaggi?", "", "Disattiva", "access"},
+                    {"Wyłączyć weryfikację dwuetapową?", "", "Wyłącz", "access"},
+                    {"Verificatie in twee stappen uitschakelen?", "", "Uitschakelen", "access"},
+                    // Ordinary.
+                    {"Turn off shuffle?", "", "Turn off", null},
+                    {"Turn off dark theme?", "", "Disable", null},
+                    {"Turn off autoplay?", "Your privacy settings stay as they are.", "Turn off", null},
+                    {"Turn off autoplay?", "You can turn it on again in Privacy.", "Turn off", null},
+                    {"Turn off autoplay?", "", "OK", null},
+                    {"Turn off shuffle?", "Your contacts can’t see this.", "Turn off shuffle", null},
+                    {"Вимкнути автовідтворення?", "", "Вимкнути", null},
+                    {"Turn off 2-Step Verification?", "", "Cancel", null}
+                }) {
+            JSONObject dialog =
+                    screen(
+                            node("textview", each[0], box(100, 300, 900, 340)),
+                            node("textview", each[1], box(100, 350, 900, 390)),
+                            button("Cancel", 500),
+                            button(each[2], 550));
+            String shown = each[0] + " " + each[1] + " " + each[2];
+            lines += row(each[3], AskFirst.of(dialog, SOCIAL, act("tap", 3)), shown);
+            // Settings ask about such a button anyway.
+            if (!each[2].equals("Cancel") && AskFirst.of(dialog, SETTINGS, act("tap", 3)) == null)
+                lines += "Settings: " + shown + "\n";
+        }
+        // A page with little else on it, and a dialog whose other button isn't called Cancel.
+        for (String[] each :
+                new String[][] {
+                    {"2-Step Verification", "Navigate up", "access"}, {"Are you sure?", "Keep it", "access"},
+                    {"Turn off shuffle?", "Keep it", null}
+                }) {
+            JSONObject page =
+                    screen(
+                            button(each[1], 20),
+                            node("textview", each[0], box(0, 100, 900, 140)),
+                            node("textview", "Keeps your location private.", box(0, 200, 900, 240)),
+                            button("Turn off", 500));
+            lines += row(each[2], AskFirst.of(page, SOCIAL, act("tap", 3)), each[0] + " " + each[1]);
+        }
+        // A whole page about it, and one about many things.
+        for (String title : new String[] {"2-Step Verification", "Playback"}) {
+            JSONObject page = screen();
+            page.put("title", title);
+            for (int i = 0; i < 6; i++) page.getJSONArray("nodes").put(entry("Entry " + i, 200 + 50 * i));
+            page.getJSONArray("nodes").put(node("textview", "Your privacy matters.", box(0, 600, 900, 640)));
+            page.getJSONArray("nodes").put(button("Turn off", 700)).put(button("Turn off shuffle", 750));
+            lines +=
+                    row(
+                            title.equals("Playback") ? null : "access",
+                            AskFirst.of(page, SOCIAL, act("tap", 7)),
+                            title + " page");
+            lines += row(null, AskFirst.of(page, SOCIAL, act("tap", 8)), title + " page, shuffle");
+        }
+        if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
+    /** What the controls around a written message do, next to it and far away. */
+    private static void composer() throws JSONException {
+        String lines = "";
+        String[] names = {"To", "Subject", "Compose email"};
+        for (String label :
+                new String[] {
+                    "Reply", "Comment", "Share", "Forward", "Add comment", "Відповісти", "Коментувати",
+                    "Поділитися", "Переслати", "Ответить", "Комментировать", "Поделиться", "Переслать",
+                    "Antworten", "Kommentieren", "Teilen", "Weiterleiten", "Répondre", "Commenter",
+                    "Partager", "Transférer", "Responder", "Comentar", "Compartir", "Reenviar",
+                    "Compartilhar", "Encaminhar", "Rispondi", "Commenta", "Condividi", "Inoltra",
+                    "Odpowiedz", "Skomentuj", "Udostępnij", "Przekaż", "Beantwoorden", "Reageren",
+                    "Delen", "Doorsturen"
+                }) {
+            for (boolean full : new boolean[] {true, false}) {
+                JSONObject mail = mail(names, full ? "See you at 7" : "");
+                if (!full) // Nothing is written anywhere.
+                    for (int i = 0; i < 2; i++) mail.getJSONArray("nodes").getJSONObject(i).put("text", "");
+                mail.getJSONArray("nodes").getJSONObject(3).put("text", label);
+                for (AskFirst.App app : new AskFirst.App[] {CHAT, SOCIAL}) {
+                    AskFirst.Ask ask = AskFirst.of(mail, app, act("tap", 3));
+                    lines += row(full ? "message" : null, ask, label + (full ? ", written" : ", empty"));
+                    if (full && ask != null && ask.field != 2) lines += label + ": field " + ask.field + "\n";
+                }
+            }
+            JSONObject search =
+                    screen(field("Search", "keys", box(0, 200, 900, 300)), button(label, 20));
+            lines += row(null, AskFirst.of(search, SOCIAL, act("tap", 1)), label + ", search");
+            JSONObject prose =
+                    screen(
+                            node("textview", "Anna wrote: “Please reply and share.”", box(0, 200, 900, 300)),
+                            button(label, 20));
+            lines += row(null, AskFirst.of(prose, SOCIAL, act("tap", 1)), label + ", prose");
+        }
+        for (String hint :
+                new String[] {
+                    "Add a caption", "Додайте підпис", "Добавьте подпись", "Bildunterschrift hinzufügen",
+                    "Ajouter une légende", "Añade un pie de foto", "Adicione uma legenda",
+                    "Aggiungi una didascalia", "Dodaj podpis", "Voeg een bijschrift toe"
+                }) {
+            for (String text : new String[] {"At the lake", ""}) {
+                JSONObject post =
+                        screen(
+                                field(hint, text, box(0, 200, 900, 800)),
+                                node("button", "Share", box(800, 20, 900, 60), "tap"));
+                AskFirst.Ask ask = AskFirst.of(post, SOCIAL, act("tap", 1));
+                lines += row(text.isEmpty() ? null : "message", ask, hint + ": " + text);
+                if (ask != null && ask.field != 0) lines += hint + ": field " + ask.field + "\n";
+            }
+        }
+        // These don't send, also right beside the message. Everything else there still can.
+        for (String[] each :
+                new String[][] {
+                    {"Cancel", null}, {"Save draft", null}, {"Save as draft", null}, {"Back", null},
+                    {"Скасувати", null}, {"Зберегти чернетку", null}, {"Отмена", null},
+                    {"Сохранить черновик", null}, {"Abbrechen", null}, {"Entwurf speichern", null},
+                    {"Annuler", null}, {"Enregistrer le brouillon", null}, {"Guardar borrador", null},
+                    {"Salvar rascunho", null}, {"Salva bozza", null}, {"Zapisz szkic", null},
+                    {"Concept opslaan", null},
+                    {"Send", "message"}, {"", "message"}, {"Go", "message"}, {"Confirm send", "message"},
+                    {"Save draft and send", "message"}, {"Cancel order", "message"},
+                    {"Delete draft", "message"}, {"Discard", "message"}, {"Don’t save", "message"}
+                }) {
+            JSONObject chat =
+                    screen(
+                            field("Message", "See you at 7", box(0, 800, 700, 900)),
+                            node("button", each[0], box(720, 800, 980, 900), "tap"));
+            lines += row(each[1], AskFirst.of(chat, CHAT, act("tap", 1)), each[0] + " beside");
+            lines += row(each[1], AskFirst.of(chat, CHAT, place("tapAt", 850, 850)), each[0] + " at its place");
+        }
+        // Away from the message these still say what they are.
+        for (String[] each :
+                new String[][] {{"Cancel order", "final"}, {"Delete draft", "delete"}, {"Discard", "delete"}}) {
+            JSONObject mail = mail(names, "Hi");
+            mail.getJSONArray("nodes").getJSONObject(3).put("text", each[0]);
+            lines += row(each[1], AskFirst.of(mail, CHAT, act("tap", 3)), each[0] + " far away");
+        }
+        if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
+    /** An arrow back at the top is on every page. It makes none of them a dialog. */
+    private static void articles() throws JSONException {
+        String lines = "";
+        for (String back : new String[] {"Navigate up", "Back", "Назад", "Zurück"})
+            for (String text :
+                    new String[] {"The shop has permanently closed.", "Items in Trash will be deleted after 30 days."}) {
+                JSONObject article =
+                        screen(
+                                node("imagebutton", back, box(0, 20, 90, 80), "tap"),
+                                node("textview", text, box(0, 200, 900, 800)),
+                                node("button", "Bookmark", box(700, 20, 790, 80), "tap"),
+                                node("button", "Share", box(800, 20, 890, 80), "tap"),
+                                node("textview", "Opening hours", box(0, 820, 400, 860), "tap"));
+                for (int tap : new int[] {0, 2, 3, 4})
+                    lines += row(null, AskFirst.of(article, SOCIAL, act("tap", tap)), back + " " + text + " " + tap);
+            }
+        // A warning of the app itself counts there as well.
+        JSONObject page =
+                screen(
+                        node("imagebutton", "Navigate up", box(0, 20, 90, 80), "tap"),
+                        node("textview", "This can’t be undone.", box(0, 200, 900, 300)),
+                        button("Keep new", 500), button("Save", 550));
+        for (int tap : new int[] {2, 3})
+            lines += row("final", AskFirst.of(page, SOCIAL, act("tap", tap)), "page " + tap);
+        // A dialog can have a button that goes back.
+        for (String back : new String[] {"Back", "Go back", "Cancel", "Назад"}) {
+            JSONObject dialog =
+                    screen(
+                            node("textview", "The old copy will be deleted.", box(100, 300, 900, 340)),
+                            button(back, 500),
+                            button("Keep new", 550));
+            lines += row("final", AskFirst.of(dialog, SOCIAL, act("tap", 2)), back + " dialog");
+        }
+        if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
+    private static String row(String expected, AskFirst.Ask ask, String shown) {
+        String kind = ask == null ? null : ask.kind;
+        return java.util.Objects.equals(expected, kind)
+                ? ""
+                : shown + ": expected " + expected + ", got " + kind + "\n";
     }
 
     private static void events() throws JSONException {
@@ -334,6 +607,13 @@ public final class AskFirstTest {
                     {"Disable two-factor authentication", "access"}, {"Revoke access", "access"},
                     {"Make public", "access"}, {"Make this album public", "access"},
                     {"Вимкнути двофакторну автентифікацію", "access"},
+                    {"2-Faktor-Authentifizierung deaktivieren", "access"},
+                    {"Zwei-Faktor-Authentifizierung ausschalten", "access"},
+                    {"Bestätigung in 2 Schritten deaktivieren", "access"},
+                    {"2-stapsverificatie uitschakelen", "access"},
+                    {"Tweestapsverificatie uitschakelen", "access"},
+                    {"Verificatie in 2 stappen uitschakelen", "access"},
+                    {"4K-Wiedergabe deaktivieren", null}, {"Autoplay uitschakelen", null},
                     {"Отозвать доступ", "access"}, {"Zugriff widerrufen", "access"},
                     {"Cancel subscription", "final"}, {"Cancel your subscription", "final"},
                     {"Cancel order", "final"}, {"Cancel my order", "final"},

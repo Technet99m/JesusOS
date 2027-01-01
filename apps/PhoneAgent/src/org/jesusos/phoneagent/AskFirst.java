@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -300,39 +301,39 @@ final class AskFirst {
                             + "|can ?not|won.t be able to|no way to) (undo|reverse|restore|recover"
                             + "|get (it|them|this) back)|no undo|irreversib|irrevocab|already exists"
                             + "|will (also )?(overwrite|replace)|will be (\\p{L}+ )?(lost|overwritten"
-                            + "|replaced|discarded)|(overwrite|replace)[^.\\n]{0,80}\\?"
+                            + "|replaced|discarded)|(overwrite|replace)[^.\\n]{0,300}\\?"
                             + "|не(можливо| можна)( буде)? (скасувати|відмінити|повернути|відновити)"
                             + "|незворотн|безповоротн|(вже|уже) існує|буд(е|уть) (\\p{L}+ )?(втрачен"
-                            + "|замінен|перезаписан)|(перезаписати|замінити)[^.\\n]{0,80}\\?"
+                            + "|замінен|перезаписан)|(перезаписати|замінити)[^.\\n]{0,300}\\?"
                             + "|не(возможно|льзя)( будет)? (отменить|восстановить|вернуть)|необратим"
                             + "|безвозвратн|уже существует|буд(ет|ут) (\\p{L}+ )?(потерян|утерян"
-                            + "|замен[её]н|перезаписан)|(перезаписать|заменить)[^.\\n]{0,80}\\?"
+                            + "|замен[её]н|перезаписан)|(перезаписать|заменить)[^.\\n]{0,300}\\?"
                             + "|nicht (mehr )?(rückgängig|wiederherge|widerruf)|unwiderruflich"
                             + "|(existiert|vorhanden|gibt es) bereits|bereits (vorhanden|existiert)"
-                            + "|(wird|werden|gehen|geht) [^.\\n]{0,40}(überschrieben|ersetzt|verloren)"
-                            + "|(überschreiben|ersetzen)[^.\\n]{0,80}\\?"
+                            + "|(wird|werden|gehen|geht) [^.\\n]{0,200}(überschrieben|ersetzt|verloren)"
+                            + "|(überschreiben|ersetzen)[^.\\n]{0,300}\\?"
                             + "|irréversib|irrévocab|ne (peut|pourra|pourrez|pouvez"
                             + "|peuvent)[^.\\n]{0,40}(annul|récupér|restaur)|existe déjà|(sera"
                             + "|seront) [^.\\n]{0,30}(perdu|écrasé|remplacé)|(écraser"
-                            + "|remplacer)[^.\\n]{0,80}\\?"
+                            + "|remplacer)[^.\\n]{0,300}\\?"
                             + "|no se (puede|podrá|pueden|podrán) (deshacer|revertir|recuperar)"
                             + "|ya existe|se (perder|sobrescribir|sobreescribir|reemplazar)(á|án)"
-                            + "|(sobrescribir|reemplazar|sustituir)[^.\\n]{0,80}\\?"
+                            + "|(sobrescribir|reemplazar|sustituir)[^.\\n]{0,300}\\?"
                             + "|irreversív|irrevogáv|não (pode|poderá|podem"
                             + "|é possível)[^.\\n]{0,30}(desf|revert|recuper)|já existe|(será"
                             + "|serão) [^.\\n]{0,30}(perdid|substituíd|sobrescrit)|(sobrescrever"
-                            + "|substituir)[^.\\n]{0,80}\\?"
+                            + "|substituir)[^.\\n]{0,300}\\?"
                             + "|non (può|possono|potrà|potranno|è possibile)[^.\\n]{0,30}(annull"
                             + "|ripristin|recuper)|esiste già|(verrà|verranno|sarà"
                             + "|saranno) [^.\\n]{0,30}(pers[oaie]|sovrascritt|sostituit)"
-                            + "|(sovrascrivere|sostituire)[^.\\n]{0,80}\\?"
+                            + "|(sovrascrivere|sostituire)[^.\\n]{0,300}\\?"
                             + "|nieodwracaln|nieodwołaln|nie (można|będzie można"
                             + "|da się)[^.\\n]{0,30}(cofn|odzysk|przywr)|już istnieje|zostan(ie"
                             + "|ą) [^.\\n]{0,30}(utracon|nadpisan|zastąpion)|(nadpisać"
-                            + "|zastąpić)[^.\\n]{0,80}\\?"
+                            + "|zastąpić)[^.\\n]{0,300}\\?"
                             + "|onomkeerbaar|onherroepelijk|niet (meer )?(ongedaan|herstel|terug)"
                             + "|bestaat al|(wordt|worden|gaat|gaan) [^.\\n]{0,30}(overschreven"
-                            + "|vervangen|verloren)|(overschrijven|vervangen)[^.\\n]{0,80}\\?",
+                            + "|vervangen|verloren)|(overschrijven|vervangen)[^.\\n]{0,300}\\?",
                     FLAGS);
 
     /** Says it less clearly. Ordinary messages do too, so this counts only in a dialog. */
@@ -351,19 +352,42 @@ final class AskFirst {
                             + "|worden) [^.\\n]{0,30}(verwijderd|gewist)",
                     FLAGS);
 
-    /** A dialog that asks whether to send something. */
+    /** A dialog that asks whether to send something. {@link #find} prepares the text. */
     private static final Pattern SENT =
             Pattern.compile(
-                    "(send|publish|submit|share|forward)[^.\\n]{0,80}\\?|post (this|it|your"
-                            + "|now|to)[^.\\n]{0,80}\\?|will be (sent|published|posted|shared)"
-                            + "|(надіслати|відправити|опублікувати|отправить|опубликовать|senden"
-                            + "|abschicken|veröffentlichen|envoyer|publier|enviar|publicar|inviare"
-                            + "|pubblicare|wysłać|opublikować|verzenden|versturen"
-                            + "|publiceren)[^.\\n]{0,80}\\?|буд(е|уть|ет|ут) (надіслан|відправлен"
-                            + "|опублікован|отправлен|опубликован)|(wird"
-                            + "|werden) [^.\\n]{0,40}(gesendet|veröffentlicht)|(sera"
-                            + "|seront) [^.\\n]{0,30}(envoyé|publié)",
+                    "(send|publish|submit|share|forward)[^.\\n]{0,300}\\?|post (this|it|your"
+                            + "|now|to)[^.\\n]{0,300}\\?|will (now )?be (sent|published|posted"
+                            + "|shared)|(надіслати|відправити|опублікувати|переслати|отправить"
+                            + "|опубликовать|переслать|senden|abschicken|veröffentlichen"
+                            + "|weiterleiten|envoyer|publier|transférer|enviar|publicar|reenviar"
+                            + "|encaminhar|inviare|\\binvia\\b|pubblicare|inoltrare|wysłać"
+                            + "|\\bwyślij\\b|opublikować|verzenden|versturen|publiceren"
+                            + "|doorsturen)[^.\\n]{0,300}\\?|буд(е|уть|ет|ут) (надіслан"
+                            + "|відправлен|опублікован|отправлен|опубликован)|(wird"
+                            + "|werden) [^.\\n]{0,200}(gesendet|veröffentlicht)|(sera"
+                            + "|seront) [^.\\n]{0,200}(envoyé|publié)|se (enviar|publicar)(á|án)"
+                            + "|(será|serão) [^.\\n]{0,200}(enviad|publicad)|(verrà|verranno|sarà"
+                            + "|saranno) [^.\\n]{0,200}(inviat|pubblicat)|zostan(ie"
+                            + "|ą) [^.\\n]{0,200}(wysłan|opublikowan)|(wordt"
+                            + "|worden) [^.\\n]{0,200}(verzonden|verstuurd|gepubliceerd)",
                     FLAGS);
+
+    /** A dot that ends no sentence, as in an address or the name of a file. */
+    private static final Pattern DOT =
+            Pattern.compile("\\.(?![\"'”’»)\\]]*([\\s\\u00a0\\u202f]|$))");
+
+    /** The same after an initial or a title. */
+    private static final Pattern TITLE =
+            Pattern.compile(
+                    "(?<![\\p{L}\\p{N}'’])(\\p{L}|dr|mr|ms|mrs|prof|st|jr|sr|sra|hr|fr|mme|dott|sig"
+                            + "|dhr|mevr)\\.",
+                    FLAGS);
+
+    /** What somebody said, next to other words. A dialog can show a message this way. */
+    private static final Pattern QUOTE =
+            Pattern.compile(
+                    "“[^”\\n]{1,500}”|«[^»\\n]{1,500}»|„[^“”\\n]{1,500}[“”]"
+                            + "|(?<![\\p{L}\\p{N}])\"[^\"\\n]{1,500}\"(?![\\p{L}\\p{N}])");
 
     /** A button that begins with this sends, whatever follows. */
     private static final Pattern SENDS =
@@ -379,12 +403,26 @@ final class AskFirst {
                     FLAGS);
     private static final Pattern SENDS_TO =
             Pattern.compile(
-                    "((send|post|publish|submit|share|forward) (to|now|via|as|anyway)"
+                    "(((send|post|publish|submit|share|forward) (to|now|via|as|anyway)"
                             + "|(надіслати|відправити|опублікувати|поділитися з|отправить"
                             + "|опубликовать|поделиться с|envoyer|publier|partager avec|enviar"
                             + "|publicar|compartir con|compartilhar com|invia|pubblica|condividi con"
-                            + "|wyślij|opublikuj|udostępnij|verzenden|versturen|plaatsen"
-                            + "|delen met))(?![\\p{L}\\p{N}]).*",
+                            + "|wyślij|opublikuj|verzenden|versturen|plaatsen|teilen mit"
+                            + "|delen met))(?![\\p{L}\\p{N}]).*|udostępnij [\\p{L}\\p{N}].*"
+                            + "|(mit|met) .* (teilen|delen))",
+                    FLAGS);
+    /** These only open something, unless a message is written. Then they can send it. */
+    private static final Pattern SHARES =
+            Pattern.compile(
+                    "reply|((add|leave|post) (a )?)?comment|share|forward|відповісти"
+                            + "|(про)?коментувати|додати коментар|поділитися|поширити|переслати"
+                            + "|ответить|(про)?комментировать|добавить комментарий|поделиться"
+                            + "|переслать|antworten|kommentieren|teilen|weiterleiten|répondre"
+                            + "|commenter|partager|transférer|faire suivre|responder|contestar"
+                            + "|comentar|compartir|reenviar|compartilhar|partilhar|encaminhar"
+                            + "|rispondi|commenta|condividi|inoltra|odpowiedz|(s)?komentuj|dodaj komentarz"
+                            + "|udostępnij|przekaż|prześlij dalej|beantwoorden|antwoorden|reageren"
+                            + "|delen|doorsturen",
                     FLAGS);
     private static final Pattern SENDING =
             Pattern.compile(
@@ -425,12 +463,46 @@ final class AskFirst {
 
     private static final Pattern TOGGLES =
             Pattern.compile(
-                    "(turn (on|off)|disable|enable|deactivate|activate|stop|remove|вимкнути"
-                            + "|увімкнути|отключить|выключить|включить|désactiver|activer|desactivar"
-                            + "|activar|desativar|ativar|disattiva|attiva|wyłącz"
-                            + "|włącz)(?![\\p{L}\\p{N}]).*|(\\p{L}+ ){1,3}(deaktivieren|aktivieren"
-                            + "|ausschalten|einschalten|uitschakelen|inschakelen)",
+                    "((turn|switch) ((it|this|that|them) )?(on|off)|disable|enable|deactivate"
+                            + "|activate|stop|remove|вимкнути|увімкнути|відключити|деактивувати"
+                            + "|отключить|выключить|включить|деактивировать|désactiver|activer"
+                            + "|desactivar|activar|desativar|ativar|disattiva|attiva|wyłącz"
+                            + "|włącz)(?![\\p{L}\\p{N}]).*|([\\p{L}\\p{N}][^ ]* ){0,5}(deaktivieren"
+                            + "|aktivieren|ausschalten|einschalten|uitschakelen|inschakelen)",
                     FLAGS);
+
+    /** The same within a sentence. */
+    private static final Pattern TOGGLING =
+            Pattern.compile(
+                    "(?<![\\p{L}\\p{N}])((turn|switch)(ing)? ([^ .?\\n]+ ){0,5}(on|off)|disabl(e|ing)"
+                            + "|enabl(e|ing)|(de)?activat(e|ing)|stop|remove|вимкнути|увімкнути"
+                            + "|відключити|деактивувати|отключить|выключить|включить"
+                            + "|деактивировать|(de)?aktivieren|(aus|ein)(zu)?schalten|(dés)?activer"
+                            + "|(des)?activar|(des)?ativar|(dis)?attiva(re)?|(wy|w)łącz(yć)?"
+                            + "|(uit|in)(te )?schakelen)(?![\\p{L}\\p{N}])",
+                    FLAGS);
+
+    /** Words of such a sentence that don't say what is turned on or off. */
+    private static final Pattern FILLER =
+            Pattern.compile(
+                    "(?<![\\p{L}\\p{N}])(turn(ing)?|switch(ing)?|on|off|it|this|that|them|the|a|an"
+                            + "|your|are|you|do|sure|really|want|to|would|like|anyway|now|feature"
+                            + "|setting|option|це|цю|функцію|ви|впевнені|що|хочете|это|эту|функцию"
+                            + "|вы|уверены|что|хотите|das|es|diese|dieses|die|funktion|wirklich"
+                            + "|möchten|wollen|sie|cette|ce|la|le|fonction|voulez|vous|vraiment|esta"
+                            + "|esto|función|quieres|seguro|isso|isto|função|deseja|o|questa|questo"
+                            + "|funzione|vuoi|tę|to|funkcję|czy|chcesz|na|pewno|dit|deze|functie"
+                            + "|wilt|u|weet|zeker|dat)(?![\\p{L}\\p{N}])",
+                    FLAGS);
+
+    /** A second step at sign-in. Turning it off matters, wherever a dialog says so. */
+    private static final String STEPS =
+            "(two|2)[\\p{Pd}\\s]?(factor|step)|\\b(2|m)fa\\b|двофактор|двоетап|двухфактор|двухэтап"
+                    + "|(zwei|2)[\\p{Pd}\\s]?faktor|in (zwei|2) schritten|(deux|2) (étapes|facteurs)"
+                    + "|(dos|2) (pasos|factores)|(duas|2) (etapas|fatores)|(due|2) (passaggi|fattori)"
+                    + "|dwuetapow|dwuskładnikow|(twee|2)[\\p{Pd}\\s]?staps|(twee|2) (stappen|factoren)";
+    private static final Pattern FACTOR = Pattern.compile(STEPS, FLAGS);
+
     /** Opens or reads something, whatever the text around it says. */
     private static final Pattern BENIGN =
             Pattern.compile(
@@ -462,7 +534,9 @@ final class AskFirst {
     /** How a field says that it is for the message, and how others say what they are for. */
     private static final Pattern BODY =
             Pattern.compile(
-                    "messag|\\bsms\\b|compose|\\bbody\\b|\\bwrite|reply|comment|chat|повідом"
+                    "messag|\\bsms\\b|compose|\\bbody\\b|\\bwrite|reply|comment|chat|caption|підпис"
+                            + "|подпис|bildunterschrift|légende|pie de foto|leyenda|legenda|didascali"
+                            + "|podpis|bijschrift|what.s (on your mind|happening)|повідом"
                             + "|комент|відпов|напис|сообщ|коммент|ответ|nachricht|schreib|antwort"
                             + "|kommentar|écri|rédig|répon|mensaj|escrib|redact|respond|coment|mensag"
                             + "|escrev|scriv|rispo|commen|wiadomo|napisz|odpow|bericht|schrijf"
@@ -501,6 +575,11 @@ final class AskFirst {
                             + "|cancelar|atrás|voltar|annulla|indietro|anuluj|wstecz|annuleren"
                             + "|terug",
                     FLAGS);
+    private static final Pattern UP =
+            Pattern.compile(
+                    "back|go back|navigate up|назад|zurück|retour|atrás|voltar|indietro|wstecz"
+                            + "|terug",
+                    FLAGS);
     private static final Pattern PRICE =
             Pattern.compile("\\p{Sc}\\s?\\d|\\d\\s?(\\p{Sc}|usd|eur|uah|zł)", FLAGS);
 
@@ -509,9 +588,8 @@ final class AskFirst {
             Pattern.compile(
                     "privacy|private|securit|\\blocation|password|passcode|\\bpins?\\b|fingerprint"
                             + "|\\bface\\b|biometric|permission|visib|public|\\bshar(e|ing)|\\bsync"
-                            + "|back ?up|(two|2)-?(factor|step)|2fa|authentic|verif"
-                            + "|двофактор|двоетапн|двухфактор|двухэтап|автентиф|аутентиф|zwei-?faktor"
-                            + "|authentifi|autentic|uwierzyteln|tweestaps|verific|weryfik|\\b(un)?lock|\\b(un)?block"
+                            + "|back ?up|authentic|verif|\\bprotect|автентиф|аутентиф|" + STEPS
+                            + "|authentifi|autentic|uwierzyteln|verific|weryfik|\\b(un)?lock|\\b(un)?block"
                             + "|encrypt|\\bvpn|\\bdns|certificate|credential|\\badmin|accessib"
                             + "|camera|microphone|contacts|tracking|diagnos|incognito|developer"
                             + "|debug|hotspot|tether|unknown|find my|emergency|read receipts"
@@ -602,7 +680,7 @@ final class AskFirst {
     private static final String HINT = "hint", SECRETS = "secret", CANCELLED = "cancels";
 
     /** Too long to read all of it. */
-    private static final String UNREAD = "unread";
+    private static final String UNREAD = "unread", PRIVACY = "privacy";
 
     private static final int MAX_READ = 100_000;
     private static final Map<String, Pattern> TOPICS = new LinkedHashMap<>(ABOUT);
@@ -612,6 +690,7 @@ final class AskFirst {
         TOPICS.put(WARNING, WARNS);
         TOPICS.put(HINT, HINTS);
         TOPICS.put(SECRETS, SECRET);
+        TOPICS.put(PRIVACY, PRIVATE);
         TOPICS.put(CANCELLED, CANCELS);
     }
 
@@ -674,8 +753,9 @@ final class AskFirst {
         List<String> names = pressed ? labels : few(labels);
         List<Integer> written = app.calendar ? List.of() : messages(nodes, app);
         int field = body(nodes, written);
-        boolean sends = any(labels, SEND);
-        if (!sends)
+        boolean sends = any(labels, SEND) || !written.isEmpty() && any(labels, SHARES);
+        // These keep the message or leave it, wherever they are.
+        if (!sends && !any(labels, DRAFT) && !any(labels, DISMISS))
             for (int each : field >= 0 ? List.of(field) : written) {
                 if (enter) sends |= node == each;
                 // The button next to a written message, in any language or without a name.
@@ -701,6 +781,8 @@ final class AskFirst {
             if (any(names, each.getValue()) && !(app.settings && any(labels, PAIRING)))
                 return ask(each.getKey(), control, about, app);
         if (app.store && any(labels, STORE)) return ask(APP, control, about, app);
+        if (toggles(screen, nodes, node, labels, names, about, missed))
+            return ask(ACCESS, control, near(rest(screen, nodes), PRIVATE), app);
         Ask commits = commits(screen, nodes, node, labels, names, control, enter, missed, app);
         if (commits != null) return commits;
         boolean changes = switches(nodes, node);
@@ -747,6 +829,40 @@ final class AskFirst {
                 cut);
     }
 
+    /** Whether a control without a name of its own turns something private on or off. */
+    private static boolean toggles(
+            JSONObject screen,
+            JSONArray nodes,
+            int node,
+            List<String> labels,
+            List<String> names,
+            String about,
+            Set<String> missed) {
+        boolean turns = any(names, TOGGLES), bare = false;
+        if (any(labels, DISMISS) || !turns && !confirms(labels, names)) return false;
+        for (String name : names) bare |= turns && !specific(name);
+        int dialog = dialog(nodes);
+        // A whole page can be about many things. Its heading is about all of them.
+        if (dialog == 0) return bare && PRIVATE.matcher(about).find();
+        String rest = rest(screen, nodes);
+        boolean asks = false;
+        for (String each : whole(rest).split("\n|(?<=[.?!])\\s+")) {
+            if (!TOGGLING.matcher(each).find()) continue;
+            asks = true;
+            if (PRIVATE.matcher(each).find()) return true;
+            // It is about something else, unless the rest says what that means for the sign-in.
+            if (specific(each)) return FACTOR.matcher(rest).find();
+        }
+        return (bare || asks && dialog > 1)
+                && (PRIVATE.matcher(rest).find() || missed.contains(PRIVACY));
+    }
+
+    /** Whether the words say what is turned on or off. */
+    private static boolean specific(String text) {
+        String left = FILLER.matcher(TOGGLING.matcher(text).replaceAll(" ")).replaceAll(" ");
+        return left.codePoints().anyMatch(Character::isLetterOrDigit);
+    }
+
     private static boolean confirms(List<String> labels, List<String> names) {
         return any(labels, CONFIRM) || any(names, AGREES);
     }
@@ -758,8 +874,8 @@ final class AskFirst {
         if (line.length() > MAX_READ) out.add(UNREAD);
         line = line.substring(0, Math.min(line.length(), MAX_READ));
         for (Map.Entry<String, Pattern> each : TOPICS.entrySet())
-            if (each.getValue().matcher(line).find()) out.add(each.getKey());
-        if (WARNS.matcher(UNSAVED.matcher(line).replaceAll("")).find()) out.add(SAVED_WARNS);
+            if (find(each.getValue(), line).find()) out.add(each.getKey());
+        if (find(WARNS, UNSAVED.matcher(line).replaceAll("")).find()) out.add(SAVED_WARNS);
         return out;
     }
 
@@ -808,7 +924,7 @@ final class AskFirst {
             boolean warns =
                     saves
                             ? missed.contains(SAVED_WARNS)
-                                    || WARNS.matcher(UNSAVED.matcher(rest).replaceAll("")).find()
+                                    || find(WARNS, UNSAVED.matcher(rest).replaceAll("")).find()
                             : about(WARNING, rest, missed);
             boolean hints = dialog > 1 && about(HINT, rest, missed);
             if (warns || hints)
@@ -825,8 +941,34 @@ final class AskFirst {
                 : null;
     }
 
+    /** Looks for it as in {@code text}, whose dots end a sentence or not. Offsets stay the same. */
+    private static Matcher find(Pattern pattern, String text) {
+        if (pattern != SENT && pattern != WARNS && pattern != HINTS) return pattern.matcher(text);
+        String line = whole(text);
+        return pattern.matcher(pattern == SENT ? unquoted(line) : line);
+    }
+
+    /** With "·" for each dot that doesn't end a sentence. */
+    private static String whole(String text) {
+        return TITLE.matcher(DOT.matcher(text).replaceAll("·")).replaceAll("$1·");
+    }
+
+    /** Without quoted sentences. What somebody wrote asks nothing, and doesn't end the question. */
+    private static String unquoted(String text) {
+        StringBuilder out = new StringBuilder(text);
+        for (Matcher quote = QUOTE.matcher(text); quote.find(); ) {
+            int from = quote.start(), to = quote.end();
+            boolean line =
+                    (from == 0 || text.charAt(from - 1) == '\n')
+                            && (to == text.length() || text.charAt(to) == '\n');
+            if (line || !quote.group().matches("(?s).*[.?!…].*")) continue;
+            for (int i = from; i < to; i++) out.setCharAt(i, '·');
+        }
+        return out.toString();
+    }
+
     private static boolean about(String topic, String text, Set<String> missed) {
-        return missed.contains(topic) || TOPICS.get(topic).matcher(text).find();
+        return missed.contains(topic) || find(TOPICS.get(topic), text).find();
     }
 
     /** 2 for a few controls with one that leaves, 1 for a few controls, and 0 for a whole page. */
@@ -836,9 +978,16 @@ final class AskFirst {
         for (int i = 0; i < nodes.length(); i++) {
             if (editable(nodes, i) || !has(nodes.optJSONObject(i), "actions", "tap")) continue;
             controls++;
-            leaves |= any(labels(nodes, i), DISMISS);
+            leaves |= any(labels(nodes, i), DISMISS) && !toolbar(nodes, i);
         }
         return controls > 4 ? 0 : leaves ? 2 : 1;
+    }
+
+    /** The arrow at the top of a page, which is no answer to a question. */
+    private static boolean toolbar(JSONArray nodes, int node) {
+        int[] box = box(nodes, node);
+        return any(labels(nodes, node), UP)
+                && (role(nodes.optJSONObject(node), "image") || box == null || box[1] < 150);
     }
 
     private static List<String> few(List<String> labels) {
@@ -999,7 +1148,7 @@ final class AskFirst {
     /** As much of a long text as a question can show, with what it is about. */
     private static String near(String all, Pattern about) {
         if (all.length() <= MAX_REST) return all;
-        java.util.regex.Matcher found = about == null ? null : about.matcher(all);
+        Matcher found = about == null ? null : find(about, all);
         int from = found != null && found.find() ? Math.max(0, found.start() - MAX_REST / 2) : 0;
         int to = Math.min(all.length(), from + MAX_REST - 2);
         return (from > 0 ? "…" : "") + all.substring(from, to) + (to < all.length() ? "…" : "");
@@ -1198,7 +1347,7 @@ final class AskFirst {
 
     private static boolean any(List<String> labels, Pattern words, boolean within) {
         for (String label : labels) {
-            java.util.regex.Matcher found =
+            Matcher found =
                     words.matcher(
                             label.replaceAll("^[^\\p{L}\\p{N}\\p{Sc}]+|[.…!]+$", "").strip());
             if (within ? found.find() : found.matches()) return true;
