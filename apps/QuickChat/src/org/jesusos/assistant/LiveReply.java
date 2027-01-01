@@ -767,10 +767,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         return chat.state != null && chat.state.asks() ? chat.state.ask : null;
     }
 
-    /** What Phone Use asks for a task of this chat, or null. */
+    /** What the phone asks before an action for this chat, or null. */
     private LiveAsk phoneAsk() {
         LiveAsk now = phone.ask();
-        return now != null && asked(phone.askCall()) == chat ? now : null;
+        return now != null && using(phone.askCall()) == chat ? now : null;
     }
 
     /** The chat that started a phone task with this call, or null. */
@@ -779,14 +779,6 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         for (LiveChat each : chats) states.add(each.state);
         LiveReplyState owner = LiveReplyState.owner(states, call);
         for (LiveChat each : chats) if (each.state == owner) return each;
-        return null;
-    }
-
-    /** Where the user is asked. A phone setting has no task, so any running chat can show it. */
-    private LiveChat asked(String call) {
-        if (call != null) return using(call);
-        if (chat.live() && chat.state.local) return chat;
-        for (LiveChat each : chats) if (each.live() && each.state.local) return each;
         return null;
     }
 
@@ -809,6 +801,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             changed();
             return;
         }
+        if (answers != null) chat.tellPicks();
         String decision =
                 how.equals("accept") ? how : how.equals("decline") ? now.refusal : "";
         chat.stream.answer(chat.reply(decision, answers, ""));
@@ -1008,6 +1001,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (lost(c, s, refused) || !c.take(s, refused)) return;
         if (c.again) c.guard.again(SystemClock.uptimeMillis());
         c.again = false;
+        if (c.returned) c.note = R.string.live_answer_returned;
         if (was && !c.state.live()) {
             main.removeCallbacksAndMessages(c);
             // It isn't news a second time.
@@ -1080,7 +1074,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     private void raise() {
         LiveAsk now = phone.ask();
         if (now == null || raised != null || locked()) return;
-        LiveChat owner = asked(phone.askCall());
+        LiveChat owner = using(phone.askCall());
         if (owner == null) return;
         raised = now;
         if (owner != chat && !steps.writing()) {

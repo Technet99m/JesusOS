@@ -243,7 +243,7 @@ func TestCodexRegistersPhoneServers(t *testing.T) {
 	want := []string{
 		fmt.Sprint("device", true, 150.0, "/product/bin/jos/phone-mcp", []string{"--android", "--actions"}, []any{"CODEX_HOME"}),
 		fmt.Sprint("phone", true, 55.0, "/product/bin/jos/phone-mcp", []string{"--android", "--interactive"}, []any{"CODEX_HOME"}),
-		fmt.Sprint("system", true, 55.0, "/product/bin/jos/phone-mcp", []string{"--android", "--system"}, []any{}),
+		fmt.Sprint("system", true, 15.0, "/product/bin/jos/phone-mcp", []string{"--android", "--system"}, []any{}),
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("servers: %q", got)

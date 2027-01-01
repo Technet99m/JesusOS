@@ -22,6 +22,7 @@ final class Plan {
     final String kind, title, text, app;
     final Commit commit;
     final List<String> facts = new ArrayList<>();
+    private boolean shows;
 
     private Plan(String kind, String title, String text, String app, Commit commit) {
         this.kind = kind;
@@ -34,6 +35,13 @@ final class Plan {
     /** For an operation in {@link ActionPolicy}. It can still use {@link #ask} for some targets. */
     static Plan free(Commit commit) {
         return new Plan(null, "", "", "", commit);
+    }
+
+    /** Like {@link #free}, for a screen that opens. It needs an owner who can see it. */
+    static Plan show(Commit commit) {
+        Plan plan = free(commit);
+        plan.shows = true;
+        return plan;
     }
 
     /**
@@ -57,6 +65,10 @@ final class Plan {
     Plan bind(Object... values) {
         for (Object value : values) facts.add(String.valueOf(value));
         return this;
+    }
+
+    boolean shows() {
+        return shows;
     }
 
     boolean asks() {

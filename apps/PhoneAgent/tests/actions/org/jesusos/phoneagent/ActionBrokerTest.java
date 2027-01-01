@@ -63,7 +63,7 @@ public final class ActionBrokerTest {
 
     /** A free read, which asks for one special target. */
     private static final class Open implements DeviceAction {
-        boolean special;
+        boolean special, screen;
         CountDownLatch hold;
         final CountDownLatch began = new CountDownLatch(1);
 
@@ -86,7 +86,7 @@ public final class ActionBrokerTest {
                     };
             return special
                     ? Plan.ask(AskFirst.ACCESS, "Open?", "All", "", commit)
-                    : Plan.free(commit);
+                    : screen ? Plan.show(commit) : Plan.free(commit);
         }
     }
 
@@ -304,6 +304,17 @@ public final class ActionBrokerTest {
         error("locked", request("hi"));
         error("locked", run("consent.open", "{}"));
         same(0, asked.size());
+        // With the screen off, a read still works, but nothing opens where nobody sees it.
+        reset();
+        present = false;
+        ok(run("consent.open", "{}"));
+        reset();
+        present = false;
+        open.screen = true;
+        error("locked", run("consent.open", "{}"));
+        same(1L, open.began.getCount());
+        present = true;
+        ok(run("consent.open", "{}"));
     }
 
     private static void outcomes() throws Exception {

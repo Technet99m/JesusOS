@@ -25,7 +25,7 @@ final class OpenConsent implements DeviceAction {
         Consent consent = name instanceof String ? consents.get(name) : null;
         if (consent == null || args.length() != 1) throw new Refusal("invalid");
         if (consent.granted.getAsBoolean()) throw new Refusal("unchanged");
-        return Plan.free(
+        return Plan.show(
                 gone -> {
                     consent.open.run();
                     // Android doesn't say whether the page really came to the front.

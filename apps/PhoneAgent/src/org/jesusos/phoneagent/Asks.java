@@ -34,7 +34,8 @@ final class Asks {
     private static final String HIDDEN = "hidden";
 
     private static final Uri ACTIVE = Uri.parse("content://org.jesusos.phoneagent.tasks/active");
-    private static final long LIMIT_MS = 240_000, CLAIM_MS = 1500, CHECK_MS = 250;
+    private static final long LIMIT_MS = 240_000, CLAIM_MS = 1500, HIDDEN_MS = 12_000;
+    private static final long CHECK_MS = 250;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static Waiting open;
@@ -47,7 +48,7 @@ final class Asks {
         final boolean editable;
         final String call;
         final BiConsumer<String, String> receive;
-        boolean claimed;
+        boolean claimed, barred;
 
         Waiting(
                 Context context,
@@ -126,15 +127,20 @@ final class Asks {
         if (open != null) return false;
         open = mine;
         main.postDelayed(() -> finish(mine, NONE, ""), limit);
+        main.postDelayed(() -> fallback(mine), CLAIM_MS);
+        // Without the bar the card gets more time. T3 may still have to name the call to it.
         main.postDelayed(
                 () -> {
-                    if (open != mine || mine.claimed) return;
-                    if (!AgentService.showAsk(mine.ask, how -> tapped(mine, how)))
-                        finish(mine, HIDDEN, "");
+                    if (open == mine && !mine.claimed && !mine.barred) finish(mine, HIDDEN, "");
                 },
-                CLAIM_MS);
+                HIDDEN_MS);
         changed(mine.context);
         return true;
+    }
+
+    private static void fallback(Waiting mine) {
+        if (open == mine && !mine.claimed)
+            mine.barred = AgentService.showAsk(mine.ask, how -> tapped(mine, how));
     }
 
     static boolean waiting() {

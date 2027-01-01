@@ -28,6 +28,7 @@ final class ActionsEndpoint extends Thread {
     // The user decides about one action at a time, and a read may wait for news. The rest is quick.
     private static final int WORKERS = 6;
     private static final long ASK_MS = 120_000;
+    private static final int SOCKET_MS = 2000;
     private final Context context;
     private final ActionBroker broker;
 
@@ -76,7 +77,7 @@ final class ActionsEndpoint extends Thread {
     }
 
     private void answer(LocalSocket peer) throws IOException {
-        peer.setSoTimeout(2000);
+        peer.setSoTimeout(SOCKET_MS);
         JSONObject request;
         try {
             request = JsonLine.read(peer.getInputStream(), MAX_REQUEST);
@@ -85,6 +86,8 @@ final class ActionsEndpoint extends Thread {
         }
         OutputStream out = peer.getOutputStream();
         String reply = broker.answer(request, new HungUp(peer));
+        // HungUp leaves a millisecond, which Android applies to writes too.
+        peer.setSoTimeout(SOCKET_MS);
         out.write((reply + "\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
     }

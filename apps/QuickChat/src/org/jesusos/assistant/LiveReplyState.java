@@ -102,6 +102,9 @@ final class LiveReplyState {
     /** Whether the service passes an answer on. A linked machine only takes one in its own T3. */
     boolean answerable;
 
+    /** Whether the link to the other machine gives its agents less than full access. */
+    boolean capped;
+
     /** "sending", "stale" or "failed" while an answer to {@link #ask} is under way, or empty. */
     String answer = "";
 

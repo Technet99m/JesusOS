@@ -1,6 +1,7 @@
 package android.net;
 
 import java.io.Closeable;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -41,8 +42,15 @@ public final class LocalSocket implements Closeable {
         };
     }
 
+    /** On Android the timeout limits writes too, so a busy reader can lose the reply. */
     public OutputStream getOutputStream() {
-        return Channels.newOutputStream(channel);
+        return new FilterOutputStream(Channels.newOutputStream(channel)) {
+            @Override
+            public void write(byte[] bytes, int from, int length) throws IOException {
+                if (timeout < 1000) throw new SocketTimeoutException();
+                out.write(bytes, from, length);
+            }
+        };
     }
 
     @Override
