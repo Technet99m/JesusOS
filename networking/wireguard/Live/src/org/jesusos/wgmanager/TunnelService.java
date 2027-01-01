@@ -25,8 +25,11 @@ import org.jesusos.wireguard.TunnelProfile;
 import java.io.FileDescriptor;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 public final class TunnelService extends VpnService implements TunnelBackend {
     final class Local extends Binder {
@@ -47,6 +50,7 @@ public final class TunnelService extends VpnService implements TunnelBackend {
     private InetAddress sink;
     private Thread pump;
     private volatile boolean revoked;
+    private boolean restoring;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -56,54 +60,102 @@ public final class TunnelService extends VpnService implements TunnelBackend {
     ManagerSession session() throws StoreException {
         synchronized (controller) {
             if (revoked) throw new IllegalStateException();
-            if (manager == null) manager = new ManagerSession(new AndroidVault(this), controller);
+            if (manager == null) {
+                manager = new ManagerSession(new AndroidVault(this), controller);
+                // A fresh session can delete and reuse slots. Discard any stale selection first.
+                BootReceiver.remember(this, Collections.emptySet());
+            }
             return manager;
         }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int id) {
-        synchronized (controller) {
-            if (tun == null) stopSelf(id);
-            else {
-                String channel = "wireguard";
-                getSystemService(NotificationManager.class)
-                        .createNotificationChannel(
-                                new NotificationChannel(
-                                        channel, "WireGuard", NotificationManager.IMPORTANCE_LOW));
-                PendingIntent open =
-                        PendingIntent.getActivity(
-                                this,
-                                0,
-                                new Intent(this, LiveActivity.class),
-                                PendingIntent.FLAG_IMMUTABLE);
-                startForeground(
-                        1,
-                        new Notification.Builder(this, channel)
-                                .setSmallIcon(android.R.drawable.ic_lock_lock)
-                                .setContentTitle("WireGuard VPN")
-                                .setContentText("Manage tunnels and reserved routes")
-                                .setOngoing(true)
-                                .setContentIntent(open)
-                                .build());
+        if (intent != null && Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+            try {
+                showForeground();
+            } catch (IllegalStateException | SecurityException denied) {
+                stopSelf(id);
+                return START_NOT_STICKY;
+            }
+            ManagerActivity.WORK.execute(() -> restore(id));
+        } else {
+            synchronized (controller) {
+                if (tun == null) stopSelf(id);
+                else showForeground();
             }
         }
         return START_NOT_STICKY;
     }
 
+    private void showForeground() {
+        String channel = "wireguard";
+        getSystemService(NotificationManager.class)
+                .createNotificationChannel(
+                        new NotificationChannel(
+                                channel, "WireGuard", NotificationManager.IMPORTANCE_LOW));
+        PendingIntent open =
+                PendingIntent.getActivity(
+                        this,
+                        0,
+                        new Intent(this, LiveActivity.class),
+                        PendingIntent.FLAG_IMMUTABLE);
+        startForeground(
+                1,
+                new Notification.Builder(this, channel)
+                        .setSmallIcon(android.R.drawable.ic_lock_lock)
+                        .setContentTitle("WireGuard VPN")
+                        .setContentText("Manage tunnels and reserved routes")
+                        .setOngoing(true)
+                        .setContentIntent(open)
+                        .build());
+    }
+
+    private void restore(int id) {
+        synchronized (controller) {
+            try {
+                if (revoked || manager != null) return;
+                Set<String> saved = BootReceiver.pending(this);
+                if (saved.isEmpty()) return;
+                restoring = true;
+                session().restore(saved);
+            } catch (StoreException ignored) {
+                // Keep the vault untouched if it could not be opened.
+            } finally {
+                restoring = false;
+                if (tun == null && stopSelfResult(id)) stopForeground(STOP_FOREGROUND_REMOVE);
+            }
+        }
+    }
+
+    private void rememberActive() {
+        if (revoked) return;
+        Set<String> active = new HashSet<>();
+        for (TunnelPolicy.Attempt attempt : devices.keySet()) active.add(attempt.id);
+        BootReceiver.remember(this, active);
+    }
+
     @Override
     public void onRevoke() {
         synchronized (controller) {
-            revoked = true;
-            controller.revoke();
-            releaseTun();
+            BootReceiver.remember(this, Collections.emptySet());
+            closeSession();
         }
         stopSelf();
     }
 
+    private void closeSession() {
+        revoked = true;
+        controller.revoke();
+        releaseTun();
+    }
+
     @Override
     public void onDestroy() {
-        onRevoke();
+        synchronized (controller) {
+            // Destruction during shutdown is not a user request to disconnect.
+            closeSession();
+        }
         super.onDestroy();
     }
 
@@ -129,7 +181,10 @@ public final class TunnelService extends VpnService implements TunnelBackend {
             stopSelf();
             return;
         }
-        if (revoked || prepare(this) != null) throw new IllegalStateException();
+        // A different VPN may have started while we were loading the encrypted profiles.
+        if (revoked
+                || (restoring && tun == null && BootReceiver.anotherVpnActive(this))
+                || prepare(this) != null) throw new IllegalStateException();
         Builder builder =
                 new Builder()
                         .setSession("WireGuard")
@@ -151,7 +206,7 @@ public final class TunnelService extends VpnService implements TunnelBackend {
             throw new AssertionError();
         }
         // Start while the activity is visible. onStartCommand checks the committed TUN.
-        if (tun == null) startService(new Intent(this, TunnelService.class));
+        if (tun == null && !restoring) startService(new Intent(this, TunnelService.class));
         ParcelFileDescriptor next = builder.establish();
         if (next == null) throw new IllegalStateException();
         releaseTun();
@@ -169,12 +224,16 @@ public final class TunnelService extends VpnService implements TunnelBackend {
         devices.put(attempt, device);
         // Ready for dispatch. The UI reports handshake time separately.
         events.online(attempt);
+        rememberActive();
     }
 
     @Override
     public void stop(TunnelPolicy.Attempt attempt) {
         NativeDevice device = devices.remove(attempt);
-        if (device != null) device.shutdown();
+        if (device != null) {
+            rememberActive();
+            device.shutdown();
+        }
     }
 
     long[] stats(ManagerSession.Row row) {

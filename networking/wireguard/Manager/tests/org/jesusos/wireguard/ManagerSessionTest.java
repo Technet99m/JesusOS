@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Host tests for the same UI model and fake backend as the APK, using memory in place of disk. */
 public final class ManagerSessionTest {
@@ -239,6 +240,33 @@ public final class ManagerSessionTest {
         check(backend.devices.size() == 3 && backend.capture.reserved.size() == 3);
     }
 
+    private static void restore() throws Exception {
+        Memory vault = new Memory();
+        for (int i = 1; i <= 5; i++) vault.save("lab-" + i, fixture(i));
+        vault.save("lab-6", fixture(2)); // Same routes as the second tunnel.
+        vault.save("lab-7", fixture(7));
+        vault.unreadable = "lab-1";
+        vault.unavailable = "lab-3";
+        Set<String> active = Set.of("lab-1", "lab-2", "lab-3", "lab-6", "lab-7", "lab-8");
+        FakeBackend backend = new FakeBackend();
+        backend.duringStart = () -> backend.events.online(backend.last);
+        ManagerSession model = new ManagerSession(vault, new TunnelController(backend));
+        model.restore(Set.of());
+        check(backend.calls.isEmpty());
+        model.restore(active);
+        check(backend.devices.size() == 2);
+        check(model.rows().get(0).state == UNREADABLE);
+        check(model.rows().get(1).state == RUNNING);
+        check(model.rows().get(2).state == UNAVAILABLE);
+        check(model.rows().get(3).state == STOPPED && model.rows().get(4).state == STOPPED);
+        check(model.rows().get(5).state == STOPPED && model.rows().get(6).state == RUNNING);
+        model.restore(active);
+        check(backend.devices.size() == 2 && model.rows().get(1).run == 1);
+        ManagerSession offline = new ManagerSession(vault);
+        offline.restore(active);
+        check(offline.rows().get(1).state == STOPPED);
+    }
+
     private static void capacity() throws Exception {
         Memory vault = new Memory();
         ManagerSession model = new ManagerSession(vault);
@@ -257,8 +285,9 @@ public final class ManagerSessionTest {
         recovery();
         capacity();
         live();
+        restore();
         System.out.println(
                 "ManagerSession passed: review, validation, independent, conflict, reconcile,"
-                        + " recovery, capacity, live");
+                        + " recovery, capacity, live, restore");
     }
 }

@@ -47,7 +47,16 @@ grep -Eq ':allowBackup\([^)]+\)=false' <<<"$manifest"
 grep -Fq 'android.net.VpnService' <<<"$manifest"
 grep -Fq 'android.permission.BIND_VPN_SERVICE' <<<"$manifest"
 [[ $(grep -c 'E: service ' <<<"$manifest") == 1 ]]
-if grep -Eq 'E: (provider|receiver|instrumentation)' <<<"$manifest"; then
+grep -Fq 'android.permission.RECEIVE_BOOT_COMPLETED' <<<"$manifest"
+[[ $(grep -c 'E: receiver ' <<<"$manifest") == 1 ]]
+receiver=$(awk '/E: receiver / { found=1; indent=index($0,"E:"); print; next }
+    found && index($0,"E:") == indent { exit }
+    found { print }' <<<"$manifest")
+grep -Eq ':name\([^)]+\)="\.BootReceiver"' <<<"$receiver"
+grep -Eq ':exported\([^)]+\)=false' <<<"$receiver"
+[[ $(grep -c 'E: action ' <<<"$receiver") == 1 ]]
+grep -Fq '"android.intent.action.BOOT_COMPLETED"' <<<"$receiver"
+if grep -Eq 'E: (provider|instrumentation)' <<<"$manifest"; then
     echo "Unexpected component in Live APK" >&2
     exit 1
 fi
