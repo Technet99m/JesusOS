@@ -17,7 +17,7 @@ try() { # DIRECTION PROJECT: would the patch go on (or come off) cleanly?
 }
 files() { # Product files, as "source<TAB>path under vendor/jesus"
   (cd "$here/vendor" && find . -type f -printf 'vendor/%P\t%P\n')
-  (cd "$here/design/res" && find . -type f -printf 'design/res/%P\tdesign/res/%P\n')
+  (cd "$here/design" && find AndroidManifest.xml res src -type f -printf 'design/%p\tdesign/%p\n')
 }
 
 # Look at every project before touching any, so a conflict never leaves half a theme.

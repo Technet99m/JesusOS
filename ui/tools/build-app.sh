@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Build one small Java app with the Android SDK alone, for testing on a disposable emulator.
+# An extra resource directory with a manifest and src beside it, such as ui/design/res, is built as
+# a library: its Java and its own R class come along.
 # Product builds use the app's Android.bp and platform signing instead.
 set -euo pipefail
 umask 077
@@ -15,15 +17,20 @@ name=$(basename "$app")
 mkdir -p "$out"
 work=$(mktemp -d "$out/$name.XXXXXXXX")
 mkdir "$work/gen" "$work/classes"
-n=0 compiled=()
+n=0 compiled=() sources=("$app/src" "$work/gen") packages=()
 for res in "$app/res" "$@"; do
   "$bt/aapt2" compile --dir "$res" -o "$work/res$n.zip"
   compiled+=(-R "$work/res$n.zip")
   n=$((n + 1))
+  library=$(dirname "$res")
+  if [[ $library != "$app" && -d $library/src && -f $library/AndroidManifest.xml ]]; then
+    sources+=("$library/src")
+    packages+=(--extra-packages "$(sed -n 's/.*package="\([^"]*\)".*/\1/p' "$library/AndroidManifest.xml")")
+  fi
 done
 "$bt/aapt2" link -I "$jar" --manifest "$app/AndroidManifest.xml" --min-sdk-version 34 \
-  --target-sdk-version 35 --java "$work/gen" --auto-add-overlay -o "$work/base.apk" "${compiled[@]}"
-find "$app/src" "$work/gen" -name '*.java' -print0 |
+  --target-sdk-version 35 --java "$work/gen" --auto-add-overlay "${packages[@]}" -o "$work/base.apk" "${compiled[@]}"
+find "${sources[@]}" -name '*.java' -print0 |
   xargs -0 javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$jar" -d "$work/classes"
 find "$work/classes" -name '*.class' -print0 |
   xargs -0 "$bt/d8" --min-api 34 --lib "$jar" --output "$work"

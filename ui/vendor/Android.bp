@@ -18,6 +18,16 @@ prebuilt_font {
     product_specific: true,
 }
 
+// Colours, styles and square controls shared by JesusOS apps and the patched system apps.
+android_library {
+    name: "JesusDesign",
+    manifest: "design/AndroidManifest.xml",
+    srcs: ["design/src/**/*.java"],
+    resource_dirs: ["design/res"],
+    sdk_version: "current",
+    min_sdk_version: "34",
+}
+
 android_app {
     name: "JesusFetch",
     // The shared design directory contributes new resources alongside the widget.

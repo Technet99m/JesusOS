@@ -14,8 +14,10 @@ git -C "$work/base" apply --include='*/theme/NamedPalette.java' --include='*/sha
 find "$work/base/packages" "$ui/tests" -name '*.java' -print0 |
   xargs -0 javac -encoding UTF-8 -d "$work/classes" \
     "$ui"/vendor/fetch/src/org/jesusos/fetch/{ProcStat,History,Units,Sampler,Live}.java \
+    "$ui/design/src/org/jesusos/design/Squares.java" \
     "$work/src/com/android/launcher3/widget/LiveWidgets.java"
 java -cp "$work/classes" com.android.systemui.theme.PaletteCheck
+java -cp "$work/classes" org.jesusos.design.SquaresTest
 java -cp "$work/classes" org.jesusos.fetch.ReadingsTest
 java -cp "$work/classes" org.jesusos.fetch.LiveTest
 java -cp "$work/classes" com.android.systemui.shade.QuickPulldownCheck
