@@ -16,17 +16,31 @@ with patch.object(awake, "origin", return_value="http://127.0.0.1:12345"):
 
 
 class Capture(unittest.TestCase):
-    def capture(self, owner, after=None, *, mode="JESUSOS_SIMULATOR", output="test"):
+    def capture(
+        self,
+        owner,
+        after=None,
+        *,
+        mode="JESUSOS_SIMULATOR",
+        output="test",
+        target="focused",
+    ):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             commands = {
                 "hyprctl": """case "$*" in
-                    "-j monitors") printf '[{"name":"%s","id":0,"focused":true,"activeWorkspace":{"id":1}}]' "$OUTPUT" ;;
-                    "-j clients") echo '[{"class":"editor","address":"0xaa","mapped":true,"monitor":0,"workspace":{"id":1},"focusHistoryID":0}]' ;;
+                    "-j monitors") printf '[
+                        {"name":"%s","id":0,"focused":true,"activeWorkspace":{"id":1}},
+                        {"name":"DP-1","id":1,"focused":false,"activeWorkspace":{"id":2}}
+                    ]' "$OUTPUT" ;;
+                    "-j clients") echo '[
+                        {"class":"editor","address":"0xaa","mapped":true,"monitor":0,"workspace":{"id":1},"focusHistoryID":0},
+                        {"class":"dock","address":"0xbb","mapped":true,"monitor":1,"workspace":{"id":2},"focusHistoryID":1}
+                    ]' ;;
                     jesus-primary) cat "$XDG_RUNTIME_DIR/owner" ;;
                     *) exit 1 ;;
                 esac""",
-                "grim": "exit 0",
+                "grim": 'for file do :; done; test "$1" = -o && printf %s "$2" > "$file"',
                 "wl-paste": """touch "$XDG_RUNTIME_DIR/read"
                     echo "$AFTER" > "$XDG_RUNTIME_DIR/owner"
                     echo 'selected text'""",
@@ -38,7 +52,7 @@ class Capture(unittest.TestCase):
             if owner is not None:
                 (root / "owner").write_text(owner)
             result = subprocess.check_output(
-                [Path(__file__).parent / "package/jesus-t3", "capture", "focused"],
+                [Path(__file__).parent / "package/jesus-t3", "capture", target],
                 env={
                     "PATH": f"{root}:/usr/bin",
                     "HOME": directory,
@@ -49,9 +63,25 @@ class Capture(unittest.TestCase):
                 },
             )
             context = json.loads(result)
-            self.assertEqual(context["app"], "editor")
-            self.assertTrue(Path(context["screen"]).is_file())
+            expected = output if target == "focused" else target
+            self.assertEqual(context["output"], expected)
+            self.assertEqual(context["app"], "dock" if expected == "DP-1" else "editor")
+            self.assertEqual(Path(context["screen"]).read_text(), expected)
             return context["selection"], (root / "read").exists()
+
+    def test_pinned_dock_after_focus_moves_to_phone(self):
+        for owner in ("0xaa:1", "0xbb:1"):
+            with self.subTest(owner=owner):
+                self.assertEqual(
+                    self.capture(
+                        owner, mode="JESUSOS_MOBILE", output="DSI-1", target="DP-1"
+                    ),
+                    ("", False),
+                )
+
+    def test_missing_output_does_not_capture_the_focused_display(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.capture("0xaa:1", mode="JESUSOS_MOBILE", output="DSI-1", target="DP-2")
 
     def test_only_read_a_known_foreground_offer(self):
         self.assertEqual(self.capture("0xaa:1"), ("selected text\n", True))

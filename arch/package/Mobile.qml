@@ -13,6 +13,7 @@ Scope {
     signal shortcutRequested
     property string sheet: ""
     readonly property var phone: Quickshell.screens.find(s => s.name === "DSI-1") || Quickshell.screens[0]
+    readonly property string focusedOutput: Hyprland.focusedMonitor?.name ?? ""
     // Foreign toplevels arrive in protocol order. Keep the bar's numbers in
     // the same left-to-right order as the scrolling columns, even after an
     // app is inserted between two existing windows.

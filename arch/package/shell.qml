@@ -27,6 +27,15 @@ ShellRoot {
     }
     readonly property var phone: Quickshell.screens.find(s => s.name === "DSI-1") || Quickshell.screens[0]
     property string output: ""
+    readonly property var targetScreen: Quickshell.screens.find(s => s.name === output)
+    readonly property bool outputLost: mobileMode && !!output && !targetScreen
+    // Never migrate a docked draft or a late screenshot onto the phone.
+    onOutputLostChanged: {
+        if (!outputLost) return
+        delay.stop()
+        if (capture.running) capture.cancelled = true
+        hide()
+    }
     property var chats: []
     property var current: fresh("corner")
     property var menu: []
@@ -65,9 +74,16 @@ ShellRoot {
         if (blocked) return
         if (showing) { hide(); return }
         if (capture.running || delay.running) return
+        // Resolve focus before the transparent panel grabs the keyboard.
+        // The screenshot delay must not change which display we capture.
+        if (mobileMode) {
+            const name = gesture === "corner" ? (simulated ? phone?.name : "DSI-1")
+                : session.item.focusedOutput || (Quickshell.screens.length === 1 ? phone?.name : "")
+            if (!name || !Quickshell.screens.some(s => s.name === name)) return
+            output = name
+        } else output = ""
         keyboardWasOpen = mobileMode && session.item.keyboardOpen
         current = fresh(gesture)
-        output = ""
         entry.text = ""
         delay.start()
     }
@@ -161,6 +177,7 @@ ShellRoot {
         })))
     }
     function settings() {
+        if (mobileMode) output = ""
         selectChat(fresh("corner"))
         const shortcuts = {corner:"Corner swipe", keyboard:"Meta + Shift + Space", home:"Home", voice:"Voice Ask"}
         present("Quick Chat shortcuts", Object.keys(shortcuts).map(shortcut => ({
@@ -269,23 +286,27 @@ ShellRoot {
         interval: 240
         onTriggered: {
             capture.interrupted = false
+            capture.cancelled = false
             capture.running = true
         }
     }
     Process {
         id: capture
         property bool interrupted: false
-        command: ["jesus-t3", "capture", root.current.shortcut === "keyboard" ? "focused" : "DSI-1"]
+        property bool cancelled: false
+        command: ["jesus-t3", "capture", root.mobileMode ? root.output :
+                  root.current.shortcut === "keyboard" ? "focused" : "DSI-1"]
         stdout: StdioCollector { id: context; waitForEnd: true }
         onExited: code => {
             const data = code === 0 && context.text ? JSON.parse(context.text) : {}
-            if (interrupted || root.blocked) {
+            const mismatch = root.mobileMode && code === 0 && data.output !== root.output
+            if (cancelled || interrupted || root.blocked || mismatch) {
                 if (data.screen)
                     Quickshell.execDetached(["jesus-t3", "discard", data.screen])
-                root.showing = true
+                if (!cancelled) root.showing = true
                 return
             }
-            root.output = data.output || ""
+            if (!root.mobileMode) root.output = data.output || ""
             Object.assign(root.current, data)
             if (code !== 0 || (data.app && !data.screen)) root.current.error = "Screen capture unavailable"
             root.refresh(root.current)
@@ -387,11 +408,11 @@ ShellRoot {
 
     PanelWindow {
         id: panel
-        screen: Quickshell.screens.find(s => s.name === root.output) || root.phone
+        screen: root.targetScreen || root.phone
         // Take focus before the screenshot delay. Otherwise the first keys
         // after the shortcut go into the previously focused application.
-        readonly property bool waiting: root.mobileMode && !root.showing && (delay.running || capture.running)
-        visible: !root.blocked && (root.showing || waiting)
+        readonly property bool waiting: root.mobileMode && !root.showing && (delay.running || (capture.running && !capture.cancelled))
+        visible: !root.blocked && !root.outputLost && (root.showing || waiting)
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Normal
         color: waiting ? "transparent" : (root.mobileMode ? MobileTheme.alpha(MobileTheme.tone("#071111"), 0x48 / 255) : "#48070611")
@@ -505,7 +526,11 @@ ShellRoot {
                         visible: !!root.current.thread && !root.current.busy && !root.current.screen
                         Layout.preferredWidth: 172
                         title: "Attach current screen"
-                        onTapped: { root.showing = false; delay.start() }
+                        onTapped: {
+                            if (root.mobileMode) root.output = panel.screen.name
+                            root.showing = false
+                            delay.start()
+                        }
                     }
                     Chip {
                         visible: card.compact
