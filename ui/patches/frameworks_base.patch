@@ -1,3 +1,113 @@
+diff --git a/core/java/com/android/internal/widget/LockPatternView.java b/core/java/com/android/internal/widget/LockPatternView.java
+index df055218a3b3bbf0c703a62235df4ae0b98c095d..b3cd2b542bb4f22921095491e835cadc8e538937 100644
+--- a/core/java/com/android/internal/widget/LockPatternView.java
++++ b/core/java/com/android/internal/widget/LockPatternView.java
+@@ -211,6 +211,15 @@ public class LockPatternView extends View {
+ 
+     private LockPatternUtils mLockPatternUtils;
+ 
++    /** Width of a tile and of the line joining two of them, as a share of one cell. */
++    private static final float TILE_SHARE = 0.84f;
++    private static final float TILE_LINE_SHARE = 0.12f;
++    private boolean mTiles;
++    private int mTileColor;
++    private int mTileBorderColor;
++    private float mTileBorderWidth;
++    private float mTileRadius;
++
+     /**
+      * Represents a cell in the matrix of the unlock pattern view.
+      */
+@@ -716,7 +725,8 @@ public class LockPatternView extends View {
+             float startTranslationY, float endTranslationY, float startScale, float endScale,
+             long delay, long duration,
+             Interpolator interpolator, Runnable finishRunnable) {
+-        if (isHardwareAccelerated()) {
++        // The render thread can only animate circles.
++        if (isHardwareAccelerated() && !mTiles) {
+             startCellStateAnimationHw(cellState, startAlpha, endAlpha, startTranslationY,
+                     endTranslationY, startScale, endScale, delay, duration, interpolator,
+                     finishRunnable);
+@@ -1882,6 +1892,21 @@ public class LockPatternView extends View {
+         mPathPaint.setStrokeWidth(mPathWidth);
+     }
+ 
++    /**
++     * Draws framed tiles in place of dots. The ones in the pattern fill with the colours given to
++     * {@link #setColors} and join into one shape, unless the pattern is hidden.
++     */
++    public void setTileStyle(int color, int borderColor, int borderWidth, float radius) {
++        mTiles = true;
++        mTileColor = color;
++        mTileBorderColor = borderColor;
++        mTileBorderWidth = borderWidth;
++        mTileRadius = radius;
++        mFadePattern = false;
++        mFocusPaint.setColor(borderColor);
++        invalidate();
++    }
++
+     private float getCenterXForColumn(int column) {
+         return mPaddingLeft + column * mSquareWidth + mSquareWidth / 2f;
+     }
+@@ -1948,6 +1973,9 @@ public class LockPatternView extends View {
+         final boolean drawWrongPath = mPatternDisplayMode == DisplayMode.Wrong && mShowErrorPath;
+         final boolean drawPath = (!mInStealthMode && mPatternDisplayMode != DisplayMode.Wrong)
+                 || drawWrongPath;
++        if (mTiles) {
++            mPathPaint.setStrokeWidth(Math.min(mSquareWidth, mSquareHeight) * TILE_LINE_SHARE);
++        }
+ 
+         if (drawPath && !mFadeClear) {
+             mPathPaint.setColor(getCurrentColor(true /* partOfPattern */));
+@@ -2041,12 +2069,16 @@ public class LockPatternView extends View {
+                     float translationY = cellState.translationY;
+ 
+                     // Draw focus ring
+-                    if (!mInStealthMode && mFocusVisible && (i * 3) + j == mFocusedCellIndex) {
++                    if (!mTiles && !mInStealthMode && mFocusVisible
++                            && (i * 3) + j == mFocusedCellIndex) {
+                         final float radius = (mDotSize / 2f) + FOCUS_RING_GAP + (FOCUS_RING_WIDTH / 2f);
+                         canvas.drawCircle(centerX, centerY, radius, mFocusPaint);
+                     }
+ 
+-                    if (mUseLockPatternDrawable) {
++                    if (mTiles) {
++                        drawTile(canvas, centerX, centerY + translationY, cellState,
++                                drawPath && drawLookup[i][j]);
++                    } else if (mUseLockPatternDrawable) {
+                         drawCellDrawable(canvas, i, j, cellState.radius, drawLookup[i][j]);
+                     } else {
+                         if (isHardwareAccelerated() && cellState.hwAnimating) {
+@@ -2183,6 +2215,28 @@ public class LockPatternView extends View {
+         canvas.drawCircle(centerX, centerY, radius, mPaint);
+     }
+ 
++    /** @param filled whether this tile is part of a pattern that may be shown */
++    private void drawTile(Canvas canvas, float centerX, float centerY, CellState state,
++            boolean filled) {
++        // Dots grow while they are touched. Tiles only use the part where they appear.
++        final float scale = Math.min(1f, state.radius / (mDotSize / 2));
++        final float half = Math.min(mSquareWidth, mSquareHeight) * TILE_SHARE / 2 * scale;
++        final int alpha = (int) (state.alpha * 255);
++        mPaint.setColor(filled ? getCurrentColor(true /* partOfPattern */) : mTileColor);
++        mPaint.setAlpha(alpha);
++        canvas.drawRoundRect(centerX - half, centerY - half, centerX + half, centerY + half,
++                mTileRadius, mTileRadius, mPaint);
++        if (filled) return;
++        final float inner = half - mTileBorderWidth / 2;
++        mPaint.setStyle(Paint.Style.STROKE);
++        mPaint.setStrokeWidth(mTileBorderWidth);
++        mPaint.setColor(mTileBorderColor);
++        mPaint.setAlpha(alpha);
++        canvas.drawRoundRect(centerX - inner, centerY - inner, centerX + inner, centerY + inner,
++                mTileRadius, mTileRadius, mPaint);
++        mPaint.setStyle(Paint.Style.FILL);
++    }
++
+     /**
+      * @param partOfPattern Whether this circle is part of the pattern.
+      */
 diff --git a/packages/SystemUI/Android.bp b/packages/SystemUI/Android.bp
 index 9382f88c38efb5b8360e5622363814c33ac1d363..adec1e0bcebf4b0b81b414a95491ff23da7919dc 100644
 --- a/packages/SystemUI/Android.bp
@@ -10,6 +120,343 @@ index 9382f88c38efb5b8360e5622363814c33ac1d363..adec1e0bcebf4b0b81b414a95491ff23
          "//frameworks/libs/systemui:compilelib",
          "com.android.systemui.bundle.phone_api",
          "SystemUI-res",
+diff --git a/packages/SystemUI/res-keyguard/drawable/bouncer_text_button_background.xml b/packages/SystemUI/res-keyguard/drawable/bouncer_text_button_background.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..44e61ca7fdcb95c75805c6ab208f8c84f54c6da6
+--- /dev/null
++++ b/packages/SystemUI/res-keyguard/drawable/bouncer_text_button_background.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="?android:attr/colorControlHighlight">
++    <item android:id="@android:id/mask">
++        <shape android:shape="rectangle">
++            <solid android:color="#FFFFFF" />
++            <corners android:radius="@dimen/bouncer_tile_radius" />
++        </shape>
++    </item>
++</ripple>
+diff --git a/packages/SystemUI/res-keyguard/drawable/ic_bouncer_enter.xml b/packages/SystemUI/res-keyguard/drawable/ic_bouncer_enter.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..1ebb47707979d741f1897a86a6d3fe4952a259e1
+--- /dev/null
++++ b/packages/SystemUI/res-keyguard/drawable/ic_bouncer_enter.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M19,7v4H5.83l3.58,-3.59L8,6l-6,6 6,6 1.41,-1.41L5.83,13H21V7z" />
++</vector>
+diff --git a/packages/SystemUI/res-keyguard/drawable/ic_pin_square.xml b/packages/SystemUI/res-keyguard/drawable/ic_pin_square.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..ddc136a9cfa7bff00e6d8cd518c5432f4baf0beb
+--- /dev/null
++++ b/packages/SystemUI/res-keyguard/drawable/ic_pin_square.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M4,4h16v16h-16z" />
++</vector>
+diff --git a/packages/SystemUI/res-keyguard/drawable/ic_pin_square_outline.xml b/packages/SystemUI/res-keyguard/drawable/ic_pin_square_outline.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..c33287e3bb3e00255cfb1d4f3f95e3ecd12e2a93
+--- /dev/null
++++ b/packages/SystemUI/res-keyguard/drawable/ic_pin_square_outline.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:strokeColor="#FFFFFF"
++        android:strokeWidth="1.5"
++        android:pathData="M4.75,4.75h14.5v14.5h-14.5z" />
++</vector>
+diff --git a/packages/SystemUI/res-keyguard/drawable/num_pad_key_background.xml b/packages/SystemUI/res-keyguard/drawable/num_pad_key_background.xml
+index 7455ad2ac5f829b2495b33dbf021d302cdef190c..96416fb9d1d202176b0a806907484347f07b3c1e 100644
+--- a/packages/SystemUI/res-keyguard/drawable/num_pad_key_background.xml
++++ b/packages/SystemUI/res-keyguard/drawable/num_pad_key_background.xml
+@@ -18,5 +18,5 @@
+ -->
+ <shape xmlns:android="http://schemas.android.com/apk/res/android" >
+   <solid android:color="?android:attr/colorControlNormal" />
+-  <corners android:radius="10dp" />
++  <corners android:radius="@dimen/bouncer_tile_radius" />
+ </shape>
+diff --git a/packages/SystemUI/res-keyguard/drawable/pin_bouncer_delete_filled.xml b/packages/SystemUI/res-keyguard/drawable/pin_bouncer_delete_filled.xml
+index 86f95bc971693024a1362b74aefb717fbd161a7b..10356dbfd46176f677d72f2518a1b0205563cb11 100644
+--- a/packages/SystemUI/res-keyguard/drawable/pin_bouncer_delete_filled.xml
++++ b/packages/SystemUI/res-keyguard/drawable/pin_bouncer_delete_filled.xml
+@@ -15,8 +15,8 @@
+   -->
+ 
+ <vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="40dp"
+-    android:height="40dp"
++    android:width="28dp"
++    android:height="28dp"
+     android:viewportHeight="40"
+     android:viewportWidth="40">
+     <path
+diff --git a/packages/SystemUI/res-keyguard/layout/bouncer_message_view.xml b/packages/SystemUI/res-keyguard/layout/bouncer_message_view.xml
+index ea494b4642d53e33f0184fc917cd39f972eb72fb..7641d0bb8e9413eb195ae9546305eb33c70ff170 100644
+--- a/packages/SystemUI/res-keyguard/layout/bouncer_message_view.xml
++++ b/packages/SystemUI/res-keyguard/layout/bouncer_message_view.xml
+@@ -20,7 +20,7 @@
+         style="@style/Keyguard.Bouncer.PrimaryMessage"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:layout_marginTop="@dimen/keyguard_lock_padding"
++        android:layout_marginTop="@dimen/bouncer_message_margin_top"
+         android:focusable="false"
+          />
+ 
+diff --git a/packages/SystemUI/res-keyguard/layout/keyguard_password_motion_layout.xml b/packages/SystemUI/res-keyguard/layout/keyguard_password_motion_layout.xml
+index c7f320c69113ef8074379b1611a4f4a3308159e5..4d865e41df286d9ca40581c399eacc8f1fb0e8d3 100644
+--- a/packages/SystemUI/res-keyguard/layout/keyguard_password_motion_layout.xml
++++ b/packages/SystemUI/res-keyguard/layout/keyguard_password_motion_layout.xml
+@@ -64,6 +64,11 @@
+ 
+             <include layout="@layout/keyguard_bouncer_message_area" />
+ 
++            <com.android.keyguard.BouncerCross
++                android:id="@+id/bouncer_cross"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content" />
++
+             <com.android.systemui.bouncer.ui.BouncerMessageView
+                 android:id="@+id/bouncer_message_view"
+                 android:screenReaderFocusable="true"
+diff --git a/packages/SystemUI/res-keyguard/layout/keyguard_pattern_motion_layout.xml b/packages/SystemUI/res-keyguard/layout/keyguard_pattern_motion_layout.xml
+index 6cbe96a8cb50c5571899b35b65844ebe4109a99c..88aa870505d250da7f2cd8ca55ee157697c1d29c 100644
+--- a/packages/SystemUI/res-keyguard/layout/keyguard_pattern_motion_layout.xml
++++ b/packages/SystemUI/res-keyguard/layout/keyguard_pattern_motion_layout.xml
+@@ -65,6 +65,11 @@
+ 
+             <include layout="@layout/keyguard_bouncer_message_area" />
+ 
++            <com.android.keyguard.BouncerCross
++                android:id="@+id/bouncer_cross"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content" />
++
+             <com.android.systemui.bouncer.ui.BouncerMessageView
+                 android:id="@+id/bouncer_message_view"
+                 android:screenReaderFocusable="true"
+diff --git a/packages/SystemUI/res-keyguard/layout/keyguard_pin_motion_layout.xml b/packages/SystemUI/res-keyguard/layout/keyguard_pin_motion_layout.xml
+index 33eab179c3f7a7693cb36526d78fa149bd53c9a6..1da6509d102d6b3e1012ede135e79bae6e31d8de 100644
+--- a/packages/SystemUI/res-keyguard/layout/keyguard_pin_motion_layout.xml
++++ b/packages/SystemUI/res-keyguard/layout/keyguard_pin_motion_layout.xml
+@@ -72,6 +72,11 @@
+ 
+             <include layout="@layout/keyguard_bouncer_message_area" />
+ 
++            <com.android.keyguard.BouncerCross
++                android:id="@+id/bouncer_cross"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content" />
++
+             <com.android.systemui.bouncer.ui.BouncerMessageView
+                 android:id="@+id/bouncer_message_view"
+                 android:screenReaderFocusable="true"
+diff --git a/packages/SystemUI/res-keyguard/values-sw360dp-h800dp/donottranslate.xml b/packages/SystemUI/res-keyguard/values-sw360dp-h800dp/donottranslate.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a8767ffd1b693dede44f86e3f2f780a2cb30d0c
+--- /dev/null
++++ b/packages/SystemUI/res-keyguard/values-sw360dp-h800dp/donottranslate.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="num_pad_key_ratio">104:88</string>
++</resources>
+diff --git a/packages/SystemUI/res-keyguard/values-sw360dp-h800dp/jesus_dimens.xml b/packages/SystemUI/res-keyguard/values-sw360dp-h800dp/jesus_dimens.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..52e77f2584c9295b74b4822b6d920c57e73c32ab
+--- /dev/null
++++ b/packages/SystemUI/res-keyguard/values-sw360dp-h800dp/jesus_dimens.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <dimen name="num_pad_key_width">104dp</dimen>
++</resources>
+diff --git a/packages/SystemUI/res-keyguard/values-sw360dp/dimens.xml b/packages/SystemUI/res-keyguard/values-sw360dp/dimens.xml
+index be39030451f4ce4489e0a5bd940d7eb4a2e60bad..61b2121a3186923bb8d7335e0f5d170f3943f225 100644
+--- a/packages/SystemUI/res-keyguard/values-sw360dp/dimens.xml
++++ b/packages/SystemUI/res-keyguard/values-sw360dp/dimens.xml
+@@ -18,7 +18,7 @@
+ -->
+ <resources>
+     <!-- Spacing around each button used for PIN view -->
+-    <dimen name="num_pad_key_width">84dp</dimen>
++    <dimen name="num_pad_key_width">96dp</dimen>
+     <dimen name="num_pad_row_margin_bottom">12dp</dimen>
+-    <dimen name="num_pad_key_margin_end">20dp</dimen>
++    <dimen name="num_pad_key_margin_end">8dp</dimen>
+ </resources>
+diff --git a/packages/SystemUI/res-keyguard/values-sw360dp/donottranslate.xml b/packages/SystemUI/res-keyguard/values-sw360dp/donottranslate.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..81c15418107f8d8b41a108745844ab59a2749087
+--- /dev/null
++++ b/packages/SystemUI/res-keyguard/values-sw360dp/donottranslate.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="num_pad_key_ratio">96:72</string>
++</resources>
+diff --git a/packages/SystemUI/res-keyguard/values/arrays.xml b/packages/SystemUI/res-keyguard/values/arrays.xml
+index b4c02f0fee1aba88de3df7894bc0fc4ef0a3d6fe..46336f59152225a16da82542320d3bcba30a9e0c 100644
+--- a/packages/SystemUI/res-keyguard/values/arrays.xml
++++ b/packages/SystemUI/res-keyguard/values/arrays.xml
+@@ -43,11 +43,6 @@
+     </integer-array>
+ 
+     <integer-array name="updated_bouncer_pin_shapes">
+-        <item>@drawable/bouncer_shape_1</item>
+-        <item>@drawable/bouncer_shape_2</item>
+-        <item>@drawable/bouncer_shape_3</item>
+-        <item>@drawable/bouncer_shape_4</item>
+-        <item>@drawable/bouncer_shape_5</item>
+-        <item>@drawable/bouncer_shape_6</item>
++        <item>@drawable/ic_pin_square</item>
+     </integer-array>
+ </resources>
+diff --git a/packages/SystemUI/res-keyguard/values/dimens.xml b/packages/SystemUI/res-keyguard/values/dimens.xml
+index 5b6eaed699c9b729e7426c8729edd651c289f29c..5029b232ed587fee4c271ff09e2423efc90049cb 100644
+--- a/packages/SystemUI/res-keyguard/values/dimens.xml
++++ b/packages/SystemUI/res-keyguard/values/dimens.xml
+@@ -87,7 +87,7 @@
+     <dimen name="password_dot_size">9dp</dimen>
+ 
+     <!-- The size of the shape in the PIN unlock method. -->
+-    <dimen name="password_shape_size">30dp</dimen>
++    <dimen name="password_shape_size">24dp</dimen>
+ 
+     <!-- The size of PIN text in the PIN unlock method. -->
+     <integer name="scaled_password_text_size">40</integer>
+@@ -106,9 +106,9 @@
+ 
+     <!-- Spacing around each button used for PIN view -->
+     <dimen name="num_pad_key_width">72dp</dimen>
+-    <dimen name="num_pad_entry_row_margin_bottom">12dp</dimen>
++    <dimen name="num_pad_entry_row_margin_bottom">8dp</dimen>
+     <dimen name="num_pad_row_margin_bottom">6dp</dimen>
+-    <dimen name="num_pad_key_margin_end">12dp</dimen>
++    <dimen name="num_pad_key_margin_end">8dp</dimen>
+ 
+     <!-- additional offset for clock switch area items -->
+     <dimen name="below_clock_padding_start">32dp</dimen>
+diff --git a/packages/SystemUI/res-keyguard/values/jesus_dimens.xml b/packages/SystemUI/res-keyguard/values/jesus_dimens.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..57d4a934dd3d6d500dab23b19e437be1969f63a4
+--- /dev/null
++++ b/packages/SystemUI/res-keyguard/values/jesus_dimens.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <dimen name="bouncer_tile_radius">9dp</dimen>
++    <dimen name="bouncer_tile_border">1dp</dimen>
++    <dimen name="bouncer_message_margin_top">16dp</dimen>
++    <dimen name="bouncer_cross_height">148dp</dimen>
++    <!-- During a lockout, in place of the keypad or the pattern -->
++    <dimen name="bouncer_cross_lockout_height">296dp</dimen>
++    <dimen name="bouncer_cross_lockout_margin_top">64dp</dimen>
++</resources>
+diff --git a/packages/SystemUI/res-keyguard/values/strings.xml b/packages/SystemUI/res-keyguard/values/strings.xml
+index 9e747c7b712bca63dca55127f2735328c08f1e77..186dc051e77644fb3ab1dbd5f6105d8b08b0f770 100644
+--- a/packages/SystemUI/res-keyguard/values/strings.xml
++++ b/packages/SystemUI/res-keyguard/values/strings.xml
+@@ -220,7 +220,7 @@
+     <string name="kg_trust_agent_disabled">Trust agent is unavailable</string>
+ 
+     <!-- Message shown when primary auth is locked out after too many attempts [CHAR LIMIT=70]  -->
+-    <string name="kg_primary_auth_locked_out_pin">Too many attempts with incorrect PIN</string>
++    <string name="kg_primary_auth_locked_out_pin">Too many tries</string>
+ 
+     <!-- Message shown when duplicate primary auth attempt is detected [CHAR LIMIT=70]  -->
+     <string name="kg_primary_auth_duplicate_guess_pin">Already tried that PIN. Try another.</string>
+@@ -232,19 +232,19 @@
+     <string name="kg_primary_auth_duplicate_guess_password">Already tried that password. Try another.</string>
+ 
+     <!-- Message shown when primary auth is locked out after too many attempts [CHAR LIMIT=70]  -->
+-    <string name="kg_primary_auth_locked_out_pattern">Too many attempts with incorrect pattern</string>
++    <string name="kg_primary_auth_locked_out_pattern">Too many tries</string>
+ 
+     <!-- Message shown when primary auth is locked out after too many attempts [CHAR LIMIT=70]  -->
+-    <string name="kg_primary_auth_locked_out_password">Too many attempts with incorrect password</string>
++    <string name="kg_primary_auth_locked_out_password">Too many tries</string>
+ 
+     <!-- Message shown when primary auth is locked out after too many attempts. A shortlink is included on a new line. [CHAR LIMIT=70]  -->
+-    <string name="kg_primary_auth_locked_out_pin_shortlink">Too many attempts with incorrect PIN\nLearn more at <xliff:g example="g.co/android/unlock" id="shortlink">{shortlink}</xliff:g></string>
++    <string name="kg_primary_auth_locked_out_pin_shortlink">Too many tries</string>
+ 
+     <!-- Message shown when primary auth is locked out after too many attempts. A shortlink is included on a new line. [CHAR LIMIT=70]  -->
+-    <string name="kg_primary_auth_locked_out_pattern_shortlink">Too many attempts with incorrect pattern\nLearn more at <xliff:g example="g.co/android/unlock" id="shortlink">{shortlink}</xliff:g></string>
++    <string name="kg_primary_auth_locked_out_pattern_shortlink">Too many tries</string>
+ 
+     <!-- Message shown when primary auth is locked out after too many attempts. A shortlink is included on a new line. [CHAR LIMIT=70]  -->
+-    <string name="kg_primary_auth_locked_out_password_shortlink">Too many attempts with incorrect password\nLearn more at <xliff:g example="g.co/android/unlock" id="shortlink">{shortlink}</xliff:g></string>
++    <string name="kg_primary_auth_locked_out_password_shortlink">Too many tries</string>
+ 
+     <!-- Countdown message shown after too many failed unlock attempts [CHAR LIMIT=48]-->
+     <string name="kg_too_many_failed_attempts_countdown">{count, plural,
+diff --git a/packages/SystemUI/res-keyguard/values/styles.xml b/packages/SystemUI/res-keyguard/values/styles.xml
+index b9754b86b5e1f13e5738d25f54f54a1c7a101d94..c049dce7ad9373c20d8ca95402fb8ae61c19995d 100644
+--- a/packages/SystemUI/res-keyguard/values/styles.xml
++++ b/packages/SystemUI/res-keyguard/values/styles.xml
+@@ -41,7 +41,7 @@
+         <item name="android:textAlignment">center</item>
+         <item name="android:fontFamily">@*android:string/config_bodyFontFamily</item>
+         <item name="android:ellipsize">end</item>
+-        <item name="android:textColor">@color/materialColorOnSurface</item>
++        <item name="android:textColor">@color/materialColorOnSurfaceVariant</item>
+     </style>
+     <style name="Keyguard.TextView.EmergencyButton" parent="Theme.SystemUI">
+         <item name="android:textColor">@color/materialColorOnTertiaryFixed</item>
 diff --git a/packages/SystemUI/res/drawable/ic_status_bar_bolt.xml b/packages/SystemUI/res/drawable/ic_status_bar_bolt.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..d00f6598c7a0d0e9855f05df425edcebadb06302
@@ -180,6 +627,776 @@ index 01ba1d035c2a9f236ba8692161faa893da81dd8f..281e08f99dbbefa949f1f820a7f4c1f9
  
      <!-- QS shade overlay brightness bar -->
      <dimen name="overlay_qs_layout_brightness_icon_size">28dp</dimen>
+diff --git a/packages/SystemUI/src/com/android/keyguard/BouncerCross.java b/packages/SystemUI/src/com/android/keyguard/BouncerCross.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ba10089c94156b55e8a3f18972ae3cdab157381
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/keyguard/BouncerCross.java
+@@ -0,0 +1,129 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.keyguard;
++
++import android.content.Context;
++import android.content.res.Configuration;
++import android.os.SystemClock;
++import android.util.AttributeSet;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.FrameLayout;
++
++import com.android.systemui.res.R;
++
++import org.jesusos.design.CrossView;
++
++/**
++ * The cross above the PIN, pattern and password. During a lockout it takes the place of the keypad
++ * or the pattern, empties, and fills from the bottom until the wait is over.
++ *
++ * <p>It follows the clock on its own rather than the lock screen's timers, so it can never leave
++ * the keypad hidden after the lockout has ended.
++ */
++public final class BouncerCross extends FrameLayout {
++    private static final long TICK_MS = 250;
++    /** Below this height, in dp, the keypad needs the room. */
++    private static final int MIN_SCREEN_HEIGHT = 800;
++    private static final float MAX_FONT_SCALE = 1.3f;
++    /** End times of one lockout can differ by this much between two reads. */
++    private static final long SAME_LOCKOUT_MS = 1000;
++
++    /** Shared by the views that come and go during one lockout, in elapsed real time. */
++    private static long sLockoutStart;
++    private static long sLockoutEnd;
++
++    private final CrossView mCross;
++    private final Runnable mTick = this::update;
++    private boolean mLockedOut;
++
++    public BouncerCross(Context context, AttributeSet attrs) {
++        super(context, attrs);
++        mCross = new CrossView(context);
++        addView(mCross, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0,
++                Gravity.CENTER_HORIZONTAL));
++        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
++        updateSize();
++    }
++
++    /** @param end when Android lets the user try again, or 0 without a lockout */
++    void showLockout(long end) {
++        if (Math.abs(end - sLockoutEnd) > SAME_LOCKOUT_MS) {
++            sLockoutStart = SystemClock.elapsedRealtime();
++            sLockoutEnd = end;
++        }
++        update();
++    }
++
++    private void update() {
++        removeCallbacks(mTick);
++        long now = SystemClock.elapsedRealtime();
++        boolean lockedOut = now < sLockoutEnd;
++        mCross.setFilled(lockedOut
++                ? (now - sLockoutStart) / (float) (sLockoutEnd - sLockoutStart) : 1);
++        if (lockedOut != mLockedOut) {
++            mLockedOut = lockedOut;
++            showEntry(!lockedOut);
++            updateSize();
++        }
++        if (lockedOut && isAttachedToWindow()) postDelayed(mTick, TICK_MS);
++    }
++
++    /**
++     * Hides the keypad or the pattern. Transition alpha is used by nothing else here, so the
++     * appear animations and layout changes cannot bring them back too early.
++     */
++    private void showEntry(boolean shown) {
++        ViewGroup messages = (ViewGroup) getParent();
++        if (messages == null || !(messages.getParent() instanceof ViewGroup bouncer)) return;
++        for (int i = 0; i < bouncer.getChildCount(); i++) {
++            View child = bouncer.getChildAt(i);
++            if (child == messages || child.getId() == R.id.keyguard_selector_fade_container
++                    || child.getId() == R.id.passwordEntry_container) {
++                continue;
++            }
++            child.setTransitionAlpha(shown ? 1 : 0);
++        }
++    }
++
++    private void updateSize() {
++        Configuration config = getResources().getConfiguration();
++        boolean roomy = config.screenHeightDp >= MIN_SCREEN_HEIGHT
++                && config.fontScale <= MAX_FONT_SCALE;
++        // The password keeps its field and the keyboard, so there is no space to take over.
++        boolean big = mLockedOut && roomy && findEntry(R.id.passwordEntry_container) == null;
++        LayoutParams params = (LayoutParams) mCross.getLayoutParams();
++        params.height = getResources().getDimensionPixelSize(
++                big ? R.dimen.bouncer_cross_lockout_height : R.dimen.bouncer_cross_height);
++        params.topMargin = big ? getResources().getDimensionPixelSize(
++                R.dimen.bouncer_cross_lockout_margin_top) : 0;
++        mCross.setLayoutParams(params);
++        setVisibility(roomy || mLockedOut ? VISIBLE : GONE);
++    }
++
++    private View findEntry(int id) {
++        return getParent() != null && getParent().getParent() instanceof ViewGroup bouncer
++                ? bouncer.findViewById(id) : null;
++    }
++
++    @Override
++    protected void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        update();
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        removeCallbacks(mTick);
++        super.onDetachedFromWindow();
++    }
++
++    @Override
++    protected void onConfigurationChanged(Configuration newConfig) {
++        super.onConfigurationChanged(newConfig);
++        updateSize();
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/keyguard/EmergencyButton.java b/packages/SystemUI/src/com/android/keyguard/EmergencyButton.java
+index 777a50f0936a40640c3a943ef9946e5eb4d12754..e20fa56515c5ed683cde9a6d2b5468238eb8bdfa 100644
+--- a/packages/SystemUI/src/com/android/keyguard/EmergencyButton.java
++++ b/packages/SystemUI/src/com/android/keyguard/EmergencyButton.java
+@@ -18,7 +18,6 @@ package com.android.keyguard;
+ 
+ import android.content.Context;
+ import android.graphics.Typeface;
+-import android.graphics.drawable.Drawable;
+ import android.text.TextUtils;
+ import android.util.AttributeSet;
+ import android.view.MotionEvent;
+@@ -29,7 +28,7 @@ import android.widget.Button;
+ import com.android.internal.util.EmergencyAffordanceManager;
+ import com.android.systemui.Flags;
+ import com.android.systemui.FontStyles;
+-import com.android.systemui.bouncer.shared.constants.KeyguardBouncerConstants;
++import com.android.systemui.res.R;
+ 
+ /**
+  * This class implements a smart emergency button that updates itself based
+@@ -76,14 +75,10 @@ public class EmergencyButton extends Button {
+         }
+         if (Flags.bouncerUiRevamp2()) {
+             setTypeface(Typeface.create(FontStyles.GSF_TITLE_MEDIUM, Typeface.NORMAL));
+-            Drawable background = getBackground();
+-            int bgColor = mContext.getColor(KeyguardBouncerConstants.Color.actionButtonBg);
+-            if (background != null) {
+-                background.setTint(bgColor);
+-            } else {
+-                setBackgroundColor(bgColor);
+-            }
+-            setTextColor(mContext.getColor(KeyguardBouncerConstants.Color.actionButtonText));
++            // Plain text, as on the rest of the lock screen. Still 48dp tall to touch.
++            setBackgroundResource(R.drawable.bouncer_text_button_background);
++            setTextColor(mContext.getColor(
++                    com.android.internal.R.color.materialColorOnSurfaceVariant));
+         }
+     }
+ 
+diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputView.java b/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputView.java
+index 89091fc3d376ba00fbd582123793241d95572a85..5fea535ba780a92279ebf3a01f4bc71083b9810a 100644
+--- a/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputView.java
++++ b/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputView.java
+@@ -68,6 +68,10 @@ public abstract class KeyguardAbsKeyInputView extends KeyguardInputView {
+     }
+ 
+     protected abstract void resetPasswordText(boolean animate, boolean announce);
++    /** Clears what was entered because it was wrong. */
++    protected void resetPasswordTextWithError() {
++        resetPasswordText(true /* animate */, false /* announce */);
++    }
+     protected abstract LockscreenCredential getEnteredCredential();
+     protected abstract void setPasswordEntryEnabled(boolean enabled);
+     protected abstract void setPasswordEntryInputEnabled(boolean enabled);
+diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputViewController.java b/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputViewController.java
+index 127f5da684d8fad6d0643b211d860fe52418cd3f..9a90a8ae15851b0b1d6a93b14745836b5cec98dc 100644
+--- a/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputViewController.java
++++ b/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputViewController.java
+@@ -46,6 +46,7 @@ import com.android.systemui.bouncer.ui.helper.BouncerHapticPlayer;
+ import com.android.systemui.classifier.FalsingClassifier;
+ import com.android.systemui.classifier.FalsingCollector;
+ import com.android.systemui.flags.FeatureFlags;
++import com.android.systemui.res.R;
+ import com.android.systemui.user.domain.interactor.SelectedUserInteractor;
+ import com.android.systemui.util.wrapper.LockPatternCheckerWrapper;
+ 
+@@ -140,6 +141,7 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+         mDismissing = false;
+         mView.resetPasswordText(false /* animate */, false /* announce */);
+         resetState();
++        showLockout();
+     }
+ 
+     @Override
+@@ -159,6 +161,14 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+         mMessageAreaController.setMessage(message, animated);
+     }
+ 
++    /** Shows the lockout Android enforces. Decoration only: it never decides when one ends. */
++    private void showLockout() {
++        BouncerCross cross = mView.findViewById(R.id.bouncer_cross);
++        if (cross == null) return;
++        cross.showLockout(mLockPatternUtils.getLockoutEndTime(
++                mSelectedUserInteractor.getSelectedUserId()).toMillis());
++    }
++
+     // Allow subclasses to override this behavior
+     protected boolean shouldLockout(Duration lockoutEndTime) {
+         return !lockoutEndTime.isZero();
+@@ -173,6 +183,7 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+         long secondsInFuture = (long) Math.ceil(
+                 (lockoutEndTime.toMillis() - now) / 1000.0);
+         getKeyguardSecurityCallback().onAttemptLockoutStart(secondsInFuture);
++        showLockout();
+         mCountdownTimer = new CountDownTimer(secondsInFuture * 1000, 1000) {
+ 
+             @Override
+@@ -224,7 +235,7 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+             mBouncerHapticPlayer.playAuthenticationFeedback(
+                     /* authenticationSucceeded = */false
+             );
+-            mView.resetPasswordText(true /* animate */, false /* announce deletion if no match */);
++            mView.resetPasswordTextWithError();
+             if (isValidPassword) {
+                 getKeyguardSecurityCallback()
+                         .reportUnlockAttempt(userId, false, timeout, isDuplicate);
+diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardPatternView.java b/packages/SystemUI/src/com/android/keyguard/KeyguardPatternView.java
+index 8f8bcf273af1f3febc72eb846a85041dc768b56d..c463fcb539c6a73224c6d774d67f58117a6edb92 100644
+--- a/packages/SystemUI/src/com/android/keyguard/KeyguardPatternView.java
++++ b/packages/SystemUI/src/com/android/keyguard/KeyguardPatternView.java
+@@ -230,15 +230,12 @@ public class KeyguardPatternView extends KeyguardInputView
+ 
+         mLockPatternView = findViewById(R.id.lockPatternView);
+         if (Flags.bouncerUiRevamp2()) {
+-            mLockPatternView.setDotColors(mContext.getColor(ColorId.dotColor), mContext.getColor(
+-                    ColorId.activatedDotColor));
+-            mLockPatternView.setColors(mContext.getColor(ColorId.pathColor), 0, 0);
+-            mLockPatternView.setDotSizes(
+-                    getResources().getDimensionPixelSize(R.dimen.keyguard_pattern_dot_size),
+-                    getResources().getDimensionPixelSize(
+-                            R.dimen.keyguard_pattern_activated_dot_size));
+-            mLockPatternView.setPathWidth(
+-                    getResources().getDimensionPixelSize(R.dimen.keyguard_pattern_stroke_width));
++            mLockPatternView.setTileStyle(mContext.getColor(ColorId.tile),
++                    mContext.getColor(ColorId.border),
++                    getResources().getDimensionPixelSize(R.dimen.bouncer_tile_border),
++                    getResources().getDimension(R.dimen.bouncer_tile_radius));
++            int path = mContext.getColor(ColorId.path);
++            mLockPatternView.setColors(path, path, mContext.getColor(ColorId.wrong));
+         }
+ 
+         mEcaView = findViewById(R.id.keyguard_selector_fade_container);
+diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardPatternViewController.java b/packages/SystemUI/src/com/android/keyguard/KeyguardPatternViewController.java
+index cf0fec882cbea6f3df8bf2e60a6e9378db5dbc6b..e981d2b064f68f40d88dd4747fadec2a031ddf81 100644
+--- a/packages/SystemUI/src/com/android/keyguard/KeyguardPatternViewController.java
++++ b/packages/SystemUI/src/com/android/keyguard/KeyguardPatternViewController.java
+@@ -336,6 +336,7 @@ public class KeyguardPatternViewController
+         mLockPatternView.clearPattern();
+ 
+         displayDefaultSecurityMessage();
++        showLockout();
+     }
+ 
+     @Override
+@@ -433,6 +434,14 @@ public class KeyguardPatternViewController
+         mMessageAreaController.setMessage(getInitialMessageResId());
+     }
+ 
++    /** Shows the lockout Android enforces. Decoration only: it never decides when one ends. */
++    private void showLockout() {
++        BouncerCross cross = mView.findViewById(R.id.bouncer_cross);
++        if (cross == null) return;
++        cross.showLockout(mLockPatternUtils.getLockoutEndTime(
++                mSelectedUserInteractor.getSelectedUserId()).toMillis());
++    }
++
+     private void handleAttemptLockout(Duration lockoutEndTime) {
+         mLockPatternView.clearPattern();
+         mLockPatternView.setEnabled(false);
+@@ -440,6 +449,7 @@ public class KeyguardPatternViewController
+         final long secondsInFuture = (long) Math.ceil(
+                 (lockoutEndTime.toMillis() - elapsedRealtime) / 1000.0);
+         getKeyguardSecurityCallback().onAttemptLockoutStart(secondsInFuture);
++        showLockout();
+         mCountdownTimer = new CountDownTimer(secondsInFuture * 1000, 1000) {
+ 
+             @Override
+diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardPinBasedInputView.java b/packages/SystemUI/src/com/android/keyguard/KeyguardPinBasedInputView.java
+index 8c5b0329871247fc6e57ca1123bcf1d774f02dbd..3b594f771443be2bcc08cbae3bbbb0a60ce425f3 100644
+--- a/packages/SystemUI/src/com/android/keyguard/KeyguardPinBasedInputView.java
++++ b/packages/SystemUI/src/com/android/keyguard/KeyguardPinBasedInputView.java
+@@ -197,6 +197,11 @@ public abstract class KeyguardPinBasedInputView extends KeyguardAbsKeyInputView
+         mPasswordEntry.reset(animate, announce);
+     }
+ 
++    @Override
++    protected void resetPasswordTextWithError() {
++        mPasswordEntry.reset(true /* error */, true /* animated */, false /* announce */);
++    }
++
+     @Override
+     protected LockscreenCredential getEnteredCredential() {
+         return LockscreenCredential.createPinOrNone(mPasswordEntry.getText());
+@@ -217,13 +222,13 @@ public abstract class KeyguardPinBasedInputView extends KeyguardAbsKeyInputView
+         mOkButton = findViewById(R.id.key_enter);
+ 
+         if (Flags.bouncerUiRevamp2()) {
+-            mOkButton.setImageResource(R.drawable.pin_bouncer_confirm);
++            mOkButton.setImageResource(R.drawable.ic_bouncer_enter);
+         }
+         mDeleteButton = findViewById(R.id.delete_button);
+         if (Flags.bouncerUiRevamp2()) {
+             mDeleteButton.setDrawableForTransparentMode(R.drawable.pin_bouncer_delete_filled);
+-            mDeleteButton.setDefaultDrawable(R.drawable.pin_bouncer_delete_outline);
+-            mDeleteButton.setImageResource(R.drawable.pin_bouncer_delete_outline);
++            mDeleteButton.setDefaultDrawable(R.drawable.pin_bouncer_delete_filled);
++            mDeleteButton.setImageResource(R.drawable.pin_bouncer_delete_filled);
+         }
+         mDeleteButton.setVisibility(View.VISIBLE);
+         mDeleteButton.setAccessibilityDelegate(
+diff --git a/packages/SystemUI/src/com/android/keyguard/NumPadAnimator.java b/packages/SystemUI/src/com/android/keyguard/NumPadAnimator.java
+index 0d246b5247768429c67dbbda6d027870c988e963..55a152975dcaf9bd7e723d912404c2fa3f6d9011 100644
+--- a/packages/SystemUI/src/com/android/keyguard/NumPadAnimator.java
++++ b/packages/SystemUI/src/com/android/keyguard/NumPadAnimator.java
+@@ -37,11 +37,13 @@ import android.view.View;
+ import android.widget.TextView;
+ 
+ import androidx.annotation.StyleRes;
++import androidx.core.graphics.ColorUtils;
+ 
+ import com.android.systemui.Flags;
+ import com.android.systemui.bouncer.shared.constants.PinBouncerConstants.Animation;
+ import com.android.systemui.bouncer.shared.constants.PinBouncerConstants.Color;
+ import com.android.systemui.bouncer.ui.BouncerColors;
++import com.android.systemui.res.R;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -60,6 +62,9 @@ class NumPadAnimator {
+     private Drawable mImageButton;
+     private TextView mDigitTextView;
+     private NumPadAnimatable mAnimatable;
++    private final int mBorderWidth;
++    private final float mRadius;
++    private int mBorderColor;
+     private int mNormalBackgroundColor;
+     private int mPressedBackgroundColor;
+     private int mTextColorPrimary;
+@@ -86,6 +91,8 @@ class NumPadAnimator {
+             NumPadAnimatable animatable
+     ) {
+         mStyle = style;
++        mBorderWidth = context.getResources().getDimensionPixelSize(R.dimen.bouncer_tile_border);
++        mRadius = context.getResources().getDimension(R.dimen.bouncer_tile_radius);
+         mBackground = (GradientDrawable) drawable;
+         mDigitTextView = digitTextView;
+         mImageButton = buttonImage;
+@@ -144,8 +151,9 @@ class NumPadAnimator {
+         boolean shouldUpdateHeight = height != mHeight;
+         mWidth = width;
+         mHeight = height;
+-        mStartRadius = height / 2f;
+-        mEndRadius = height / 4f;
++        // The corners stay put. Only the colours show that a key is pressed.
++        mStartRadius = mRadius;
++        mEndRadius = mRadius;
+         mExpandAnimator.setFloatValues(mStartRadius, mEndRadius);
+         mContractAnimator.setFloatValues(mEndRadius, mStartRadius);
+         // Set initial corner radius.
+@@ -176,11 +184,19 @@ class NumPadAnimator {
+         mPressedBackgroundColor = context.getColor(Color.bgPressed);
+         mTextColorPressed = context.getColor(Color.digitPressed);
+ 
+-        mBackground.setColor(mNormalBackgroundColor);
++        mBorderColor = context.getColor(Color.border);
++        setBackground(mNormalBackgroundColor, 0f);
+         mTextColorPrimary = context.getColor(isNumPadKey ? Color.digit : Color.action);
+         createAnimators();
+     }
+ 
++    /** @param pressed from 0 to 1, how far the border has turned into the pressed colour */
++    private void setBackground(int color, float pressed) {
++        mBackground.setColor(color);
++        mBackground.setStroke(mBorderWidth,
++                ColorUtils.blendARGB(mBorderColor, mPressedBackgroundColor, pressed));
++    }
++
+     private void createAnimators() {
+         // Actual values will be updated later, usually during an onLayout() call
+         mExpandAnimator = ValueAnimator.ofFloat(0f, 1f);
+@@ -195,7 +211,8 @@ class NumPadAnimator {
+         expandBackgroundColorAnimator.setDuration(Animation.expansionColorDuration);
+         expandBackgroundColorAnimator.setInterpolator(Animation.expansionInterpolator);
+         expandBackgroundColorAnimator.addUpdateListener(
+-                animator -> mBackground.setColor((int) animator.getAnimatedValue()));
++                animator -> setBackground(
++                        (int) animator.getAnimatedValue(), animator.getAnimatedFraction()));
+ 
+         ValueAnimator expandTextColorAnimator =
+                 ValueAnimator.ofObject(new ArgbEvaluator(),
+@@ -244,7 +261,8 @@ class NumPadAnimator {
+         contractBackgroundColorAnimator.setStartDelay(Animation.contractionStartDelay);
+         contractBackgroundColorAnimator.setDuration(Animation.contractionDuration);
+         contractBackgroundColorAnimator.addUpdateListener(
+-                animator -> mBackground.setColor((int) animator.getAnimatedValue()));
++                animator -> setBackground(
++                        (int) animator.getAnimatedValue(), 1 - animator.getAnimatedFraction()));
+ 
+         ValueAnimator contractTextColorAnimator =
+                 ValueAnimator.ofObject(new ArgbEvaluator(), mTextColorPressed,
+diff --git a/packages/SystemUI/src/com/android/keyguard/NumPadButton.java b/packages/SystemUI/src/com/android/keyguard/NumPadButton.java
+index b22b03942ebf433fa673662646eb2605be1a6052..490cd149a60dc4c694d495159ac61113a5171a92 100644
+--- a/packages/SystemUI/src/com/android/keyguard/NumPadButton.java
++++ b/packages/SystemUI/src/com/android/keyguard/NumPadButton.java
+@@ -17,7 +17,6 @@ package com.android.keyguard;
+ 
+ import static android.security.Flags.lockscreenTimeoutDeactivatePinPad;
+ 
+-import static com.android.keyguard.NumPadAnimatableKt.DISABLED_BACKGROUND_ALPHA;
+ import static com.android.keyguard.NumPadAnimatableKt.DISABLED_FOREGROUND_ALPHA;
+ 
+ import android.content.Context;
+@@ -33,10 +32,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
+ import androidx.annotation.DrawableRes;
+ import androidx.annotation.Nullable;
+ 
+-import com.android.systemui.Flags;
+ import com.android.systemui.bouncer.shared.constants.PinBouncerConstants.Color;
+-import com.android.systemui.bouncer.ui.BouncerColors;
+-import com.android.systemui.res.R;
+ import com.android.systemui.util.ColorUtilKt;
+ 
+ /** Similar to the {@link NumPadKey}, but displays an image. */
+@@ -171,17 +167,10 @@ public class NumPadButton extends AlphaOptimizedImageButton
+             if (mDrawableForTransparentMode != 0) {
+                 setImageResource(mDrawableForTransparentMode);
+             }
+-            setBackgroundColor(getResources().getColor(android.R.color.transparent));
+         } else {
+             if (mDefaultDrawable != 0) {
+                 setImageResource(mDefaultDrawable);
+             }
+-            Drawable bgDrawable = getContext().getDrawable(R.drawable.num_pad_key_background);
+-            if (Flags.bouncerUiRevamp2() && bgDrawable != null) {
+-                int bgColor = BouncerColors.pinActionBg(getContext());
+-                bgDrawable.setTint(bgColor);
+-            }
+-            setBackground(bgDrawable);
+         }
+         setupAnimator();
+         reloadColors();
+diff --git a/packages/SystemUI/src/com/android/keyguard/PinShapeHintingView.java b/packages/SystemUI/src/com/android/keyguard/PinShapeHintingView.java
+index 3480e5b56c80d8de58fb434f64b2cbb9eeaf5964..2a7112dc888d5f22d8f2908fcf9717175fa5b4e8 100644
+--- a/packages/SystemUI/src/com/android/keyguard/PinShapeHintingView.java
++++ b/packages/SystemUI/src/com/android/keyguard/PinShapeHintingView.java
+@@ -68,6 +68,7 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
+ 
+     @Override
+     public void append() {
++        setHintColor(getPinHintDotColor());
+         if (mPosition == DEFAULT_PIN_LENGTH) {
+             return;
+         }
+@@ -93,6 +94,7 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
+ 
+     @Override
+     public void reset() {
++        setHintColor(getPinHintDotColor());
+         int size = mPosition;
+         for (int i = 0; i < size; i++) {
+             delete();
+@@ -100,6 +102,21 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
+         mPosition = 0;
+     }
+ 
++    /** Colours the empty squares until the next PIN is typed. */
++    @Override
++    public void resetWithError() {
++        reset();
++        setHintColor(getContext().getColor(Color.wrong));
++    }
++
++    /** Colours the squares that have no digit yet. */
++    private void setHintColor(int color) {
++        for (int i = mPosition; i < getChildCount(); i++) {
++            Drawable square = ((ImageView) getChildAt(i)).getDrawable();
++            if (square != null) square.mutate().setTint(color);
++        }
++    }
++
+     @Override
+     public View getView() {
+         return this;
+diff --git a/packages/SystemUI/src/com/android/keyguard/PinShapeNonHintingView.java b/packages/SystemUI/src/com/android/keyguard/PinShapeNonHintingView.java
+index a7cebc3d29e84350ca7842d747524f33fdd1dfdc..73e93960ba4ce57008988fc4e0a0f0ebb4dfbfe5 100644
+--- a/packages/SystemUI/src/com/android/keyguard/PinShapeNonHintingView.java
++++ b/packages/SystemUI/src/com/android/keyguard/PinShapeNonHintingView.java
+@@ -55,6 +55,7 @@ public class PinShapeNonHintingView extends LinearLayout implements PinShapeInpu
+     private int mPosition = 0;
+     private boolean mIsAnimatingReset = false;
+     private int mDelayedAppend = 0;
++    private boolean mShowsWrong = false;
+     private final PinShapeAdapter mPinShapeAdapter;
+     private ValueAnimator mValueAnimator;
+     private Rect mFirstChildVisibleRect = new Rect();
+@@ -83,6 +84,7 @@ public class PinShapeNonHintingView extends LinearLayout implements PinShapeInpu
+ 
+     @Override
+     public void append() {
++        clearWrong();
+         if (mIsAnimatingReset) {
+             // If the user is quickly typing in their PIN while the reset animation is playing,
+             // make sure to visibly show the added symbols after reset is complete
+@@ -151,6 +153,7 @@ public class PinShapeNonHintingView extends LinearLayout implements PinShapeInpu
+ 
+     @Override
+     public void reset() {
++        clearWrong();
+         if (mPosition == 0) {
+             return;
+         }
+@@ -168,6 +171,32 @@ public class PinShapeNonHintingView extends LinearLayout implements PinShapeInpu
+         }
+     }
+ 
++    /** Leaves one empty square per digit of the wrong PIN until the next one is typed. */
++    @Override
++    public void resetWithError() {
++        if (mIsAnimatingReset || mPosition == 0) {
++            reset();
++            return;
++        }
++        if (mValueAnimator != null && mValueAnimator.isRunning()) {
++            mValueAnimator.end();
++        }
++        for (int i = 0; i < getChildCount(); i++) {
++            ImageView square = (ImageView) getChildAt(i);
++            square.setImageResource(R.drawable.ic_pin_square_outline);
++            square.getDrawable().mutate().setTint(mContext.getColor(Color.wrong));
++        }
++        mPosition = 0;
++        mShowsWrong = true;
++    }
++
++    private void clearWrong() {
++        if (!mShowsWrong) return;
++        mShowsWrong = false;
++        TransitionManager.endTransitions(this);
++        removeAllViews();
++    }
++
+     @Override
+     public View getView() {
+         return this;
+diff --git a/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/BouncerMessageInteractor.kt b/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/BouncerMessageInteractor.kt
+index 6209b6df81a1e5896f7e02cbb4b8f208039deb25..f5d5a75f759d4041ec7a05cc83d2922cecf82d9c 100644
+--- a/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/BouncerMessageInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/BouncerMessageInteractor.kt
+@@ -374,6 +374,7 @@ constructor(
+                     isDuplicate,
+                 )
+                 .toMessage()
++                .asError()
+         )
+     }
+ 
+@@ -518,14 +519,15 @@ constructor(
+     }
+ 
+     private fun LockoutMessageModel.toMessage(): BouncerMessageModel {
++        // What happened first, then the wait, which counts down under it.
+         return BouncerMessageModel(
+-            message =
++            secondaryMessage =
+                 Message(
+                     messageResId = this.primaryMessage,
+                     formatterArgs = this.primaryFormatterArgs(),
+                     animate = false,
+                 ),
+-            secondaryMessage =
++            message =
+                 Message(
+                     messageResId = this.secondaryMessage,
+                     formatterArgs = this.secondaryFormatterArgs(resources),
+@@ -621,6 +623,8 @@ private fun defaultMessage(
+     }
+ }
+ 
++private fun BouncerMessageModel.asError() = copy(message = message?.copy(isError = true))
++
+ private fun Pair<Int, Int>.toMessage(): BouncerMessageModel {
+     return BouncerMessageModel(
+         message = Message(messageResId = this.first, animate = false),
+diff --git a/packages/SystemUI/src/com/android/systemui/bouncer/shared/constants/KeyguardBouncerConstants.kt b/packages/SystemUI/src/com/android/systemui/bouncer/shared/constants/KeyguardBouncerConstants.kt
+index 61dd7ac44cdf4d2c505e3a8736427968b1a06e20..0367ccead23bd694fba7e253c1b02e8ee7ac22ac 100644
+--- a/packages/SystemUI/src/com/android/systemui/bouncer/shared/constants/KeyguardBouncerConstants.kt
++++ b/packages/SystemUI/src/com/android/systemui/bouncer/shared/constants/KeyguardBouncerConstants.kt
+@@ -88,9 +88,10 @@ private fun <T> c(old: T, new: T): T {
+ 
+ object PatternBouncerConstants {
+     object ColorId {
+-        @JvmField val dotColor = colors.materialColorOnSurface
+-        @JvmField val activatedDotColor = colors.materialColorOnPrimary
+-        @JvmField val pathColor = colors.materialColorPrimary
++        @JvmField val tile = colors.materialColorSurfaceContainer
++        @JvmField val border = colors.materialColorOutlineVariant
++        @JvmField val path = colors.materialColorPrimary
++        @JvmField val wrong = colors.materialColorError
+     }
+ }
+ 
+@@ -98,21 +99,23 @@ object PinBouncerConstants {
+     @JvmField
+     val pinShapes = c(old = R.array.bouncer_pin_shapes, new = R.array.updated_bouncer_pin_shapes)
+     @JvmField
+-    val pinDotAvd = c(old = R.drawable.pin_dot_avd, new = R.drawable.bouncer_shape_outline)
++    val pinDotAvd = c(old = R.drawable.pin_dot_avd, new = R.drawable.ic_pin_square_outline)
+     @JvmField
+-    val pinDeleteAvd = c(old = R.drawable.pin_dot_delete_avd, new = R.drawable.bouncer_shape_delete)
++    val pinDeleteAvd = c(old = R.drawable.pin_dot_delete_avd, new = R.drawable.ic_pin_square_outline)
+ 
+     object Color {
+-        @JvmField val hintDot = colors.materialColorOnSurface
+-        @JvmField val shape = colors.materialColorOnSurface
++        @JvmField val hintDot = colors.materialColorPrimary
++        @JvmField val shape = colors.materialColorPrimary
++        @JvmField val wrong = colors.materialColorError
++        @JvmField val border = colors.materialColorOutlineVariant
+         @JvmField val digit = c(old = NUM_PAD_KEY, new = colors.materialColorOnSurface)
+         @JvmField
+-        val digitPressed = c(old = NUM_PAD_PRESSED, new = colors.materialColorOnPrimaryContainer)
++        val digitPressed = c(old = NUM_PAD_PRESSED, new = colors.materialColorOnPrimary)
+         @JvmField
+-        val bgPressed = c(old = NUM_PAD_BACKGROUND_PRESSED, colors.materialColorPrimaryContainer)
++        val bgPressed = c(old = NUM_PAD_BACKGROUND_PRESSED, colors.materialColorPrimary)
+         @JvmField
+-        val actionWithAutoConfirm = c(old = NUM_PAD_KEY, new = colors.materialColorOnSurface)
+-        @JvmField val action = c(old = NUM_PAD_BUTTON, new = colors.materialColorOnSurface)
++        val actionWithAutoConfirm = c(old = NUM_PAD_KEY, new = colors.materialColorPrimary)
++        @JvmField val action = c(old = NUM_PAD_BUTTON, new = colors.materialColorPrimary)
+     }
+ 
+     object Animation {
+@@ -135,7 +138,7 @@ object PinBouncerConstants {
+         val contractionColorInterpolator =
+             c(old = Interpolators.LINEAR, new = Interpolators.STANDARD)!!
+ 
+-        const val pressedTextScaleX = 1.35f
++        const val pressedTextScaleX = 1.0f
+         const val normalTextScaleX = 1.0f
+     }
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/bouncer/shared/model/BouncerMessageModel.kt b/packages/SystemUI/src/com/android/systemui/bouncer/shared/model/BouncerMessageModel.kt
+index 7b169f4b0a57115235a99908218b74a3752b1b05..d0eef74c37d81d6bbceca492fe5ff99c70dd93ac 100644
+--- a/packages/SystemUI/src/com/android/systemui/bouncer/shared/model/BouncerMessageModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/bouncer/shared/model/BouncerMessageModel.kt
+@@ -35,6 +35,8 @@ data class Message(
+     val message: String? = null,
+     val messageResId: Int? = null,
+     val colorState: ColorStateList? = null,
++    /** Whether this says that an attempt failed, which is shown in the error colour. */
++    val isError: Boolean = false,
+     /** Any plural formatter arguments that can used to format the [messageResId] */
+     var formatterArgs: Map<String, Any>? = null,
+     /** Specifies whether this text should be animated when it is shown. */
+diff --git a/packages/SystemUI/src/com/android/systemui/bouncer/ui/BouncerColors.kt b/packages/SystemUI/src/com/android/systemui/bouncer/ui/BouncerColors.kt
+index 719893299ece32cd4be37aa6bc99485ad9b18e24..b5fd8f2cb74632d88eecdc7cba504b4362621136 100644
+--- a/packages/SystemUI/src/com/android/systemui/bouncer/ui/BouncerColors.kt
++++ b/packages/SystemUI/src/com/android/systemui/bouncer/ui/BouncerColors.kt
+@@ -19,24 +19,19 @@ package com.android.systemui.bouncer.ui
+ import android.content.Context
+ import com.android.systemui.Flags
+ import com.android.systemui.bouncer.shared.constants.KeyguardBouncerConstants.ColorId.NUM_PAD_BACKGROUND
+-import com.android.systemui.common.shared.colors.SurfaceEffectColors
+ import com.android.systemui.res.R.color
+-import com.android.systemui.shade.ui.ShadeColors
+ 
+ object BouncerColors {
+     @JvmStatic
+     fun Context.surfaceColor(blurSupported: Boolean): Int {
+-        return if (blurSupported) {
+-            ShadeColors.shadePanel(context = this, blurSupported = blurSupported, withScrim = true)
+-        } else {
+-            getColor(color.bouncer_fallback_bg)
+-        }
++        // Solid, so the cross on the lock screen behind never shows through this one.
++        return getColor(com.android.internal.R.color.materialColorSurface)
+     }
+ 
+     @JvmStatic
+     fun Context.pinDigitBg(): Int {
+         return if (Flags.bouncerUiRevamp() && Flags.bouncerUiRevamp2()) {
+-            return SurfaceEffectColors.surfaceEffect1(context = this)
++            getColor(com.android.internal.R.color.materialColorSurfaceContainer)
+         } else {
+             getColor(NUM_PAD_BACKGROUND)
+         }
+@@ -45,7 +40,7 @@ object BouncerColors {
+     @JvmStatic
+     fun Context.pinActionBg(): Int {
+         return if (Flags.bouncerUiRevamp() && Flags.bouncerUiRevamp2()) {
+-            return getColor(color.pin_bouncer_action_button_bg)
++            getColor(com.android.internal.R.color.materialColorSurfaceContainer)
+         } else {
+             getColor(NUM_PAD_BACKGROUND)
+         }
+diff --git a/packages/SystemUI/src/com/android/systemui/bouncer/ui/binder/BouncerMessageViewBinder.kt b/packages/SystemUI/src/com/android/systemui/bouncer/ui/binder/BouncerMessageViewBinder.kt
+index 0c36d0af7027734c2864c0122c5db12965e068ce..db242dc7495b190d6423a31e19e943e091886f2a 100644
+--- a/packages/SystemUI/src/com/android/systemui/bouncer/ui/binder/BouncerMessageViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/bouncer/ui/binder/BouncerMessageViewBinder.kt
+@@ -16,6 +16,7 @@
+ 
+ package com.android.systemui.bouncer.ui.binder
+ 
++import android.content.res.ColorStateList
+ import android.text.TextUtils
+ import android.util.PluralsMessageFormatter
+ import androidx.lifecycle.Lifecycle
+@@ -32,6 +33,9 @@ import com.android.systemui.log.BouncerLogger
+ import com.android.app.tracing.coroutines.launchTraced as launch
+ 
+ object BouncerMessageViewBinder {
++    /** What [BouncerKeyguardMessageArea] reads as "use your own colour". */
++    private const val DEFAULT_COLOR = -1
++
+     @JvmStatic
+     fun bind(
+         view: BouncerMessageView,
+@@ -79,6 +83,17 @@ object BouncerMessageViewBinder {
+         allowTruncation: Boolean = false,
+     ) {
+         if (view == null || controller == null) return
++        // Set before the text, which takes the colour over when it is shown.
++        controller.setNextMessageColor(
++            when {
++                message?.colorState != null -> message.colorState
++                message?.isError == true ->
++                    ColorStateList.valueOf(
++                        view.context.getColor(com.android.internal.R.color.materialColorError)
++                    )
++                else -> ColorStateList.valueOf(DEFAULT_COLOR)
++            }
++        )
+         if (message?.message != null || message?.messageResId != null) {
+             controller.setIsVisible(true)
+             var newMessage = message.message ?: ""
+@@ -98,7 +113,6 @@ object BouncerMessageViewBinder {
+             controller.setIsVisible(false)
+             controller.setMessage(0)
+         }
+-        message?.colorState?.let { controller.setNextMessageColor(it) }
+         view.ellipsize =
+             if (allowTruncation) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MARQUEE
+     }
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 index 7e5adc5b30bf6d1292705bc25047c53f9810eb40..4ff25bcae76d09a414ffb42c10dc3674f9b9964f 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
@@ -501,6 +1718,31 @@ index 857a8916f2cea877c725b026e5b0b31aa57d87f6..89212ffb5bb14b5501f73ed6a5e8b2ab
      fun bindWhileAttached(view: NotificationIconContainer, displayId: Int): DisposableHandle {
          return traceSection("NICStatusBar#bindWhileAttached") {
              view.repeatWhenAttached {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
+index bbe51fca66658af87863782be75d58e351377e05..6dca32ea30138bf278df94610e93199cd9c6279b 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
+@@ -516,9 +516,6 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+                 this::setAlpha, mCoroutineDispatcher);
+         collectFlow(mView, mOccludedToLockscreenTransitionViewModel.getStatusBarAlpha(),
+                     (alpha) -> setAlpha(alpha), mCoroutineDispatcher);
+-        if (Flags.bouncerUiRevamp()) {
+-            collectFlow(mView, mKeyguardInteractor.primaryBouncerShowing, x -> updateViewState());
+-        }
+         if (NewStatusBarIcons.isEnabled() && !SystemStatusIconsInCompose.isEnabled()) {
+             if (!SceneContainerFlag.isEnabled()) {
+                 mBatteryComposeView = createAndBindComposeBattery();
+@@ -684,10 +681,6 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+             mView.setTranslationX(0);
+         }
+ 
+-        if (mKeyguardStateController.isPrimaryBouncerShowing() && Flags.bouncerUiRevamp()) {
+-            newAlpha = 0.0f;
+-        }
+-
+         boolean hideForBypass =
+                 mFirstBypassAttempt && mKeyguardUpdateMonitor.shouldListenForFace()
+                         || mDelayShowingKeyguardStatusBar;
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarView.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarView.java
 index 311d0bfe6dd3b944b75885f80c439d36105a3ed9..71cb165372c8b5c80135f840401ce279846e269f 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarView.java

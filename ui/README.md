@@ -43,6 +43,10 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
 - **Status bar:** framed modules with their own background: the time in lilac, one notification
   count, the connection icons and the battery as five squares. The battery turns pink from 20%
   and shows a bolt while charging. The lock screen and the shade keep a plain bar.
+- Lock screen PIN, pattern and password: framed tiles under a small cross, one square per digit, and
+  a pattern that joins into one shape. A wrong try is pink and says so in words. During a lockout the
+  cross takes the keypad's place, empties and fills from the bottom. Android still checks the
+  credential, sets the wait and offers the emergency call; the cross only shows it.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
