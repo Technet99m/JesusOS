@@ -21,6 +21,7 @@ final class Access {
     static final String PARCEL = "org.jesusos.testparcel";
     static final String CALCULATOR = "com.android.calculator2";
     static final String ASSISTANT = "org.jesusos.assistant";
+    private static final int RUNTIME_UID = 5901;
     private static final Map<String, String> FIXTURES =
             Map.of(CALCULATOR, "Calculator", PRACTICE, "Phone Practice", PARCEL, "Test Parcel");
 
@@ -29,22 +30,24 @@ final class Access {
     // SO_PEERCRED is supplied by the kernel. Never let a request name its caller.
     static boolean caller(Context context, LocalSocket peer) throws IOException {
         int uid = peer.getPeerCredentials().getUid();
-        if (uid == 5901) {
-            boolean sideloaded =
-                    (context.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0;
-            boolean testGuest =
-                    "userdebug".equals(Build.TYPE)
-                            && "lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
-                            && ("ranchu".equals(Build.HARDWARE)
-                                    || "goldfish".equals(Build.HARDWARE));
-            try (ParcelFileDescriptor copy = ParcelFileDescriptor.dup(peer.getFileDescriptor())) {
-                System.loadLibrary("jesus_phone_peer");
-                return runtimePeer(copy.getFd(), sideloaded && testGuest);
-            } catch (LinkageError unavailable) {
-                return false;
-            }
+        return uid == RUNTIME_UID ? runtime(context, peer) : assistant(context, uid);
+    }
+
+    /** Only the local agent runtime, by its UID and the SELinux label of this very socket. */
+    static boolean runtime(Context context, LocalSocket peer) throws IOException {
+        if (peer.getPeerCredentials().getUid() != RUNTIME_UID) return false;
+        boolean sideloaded =
+                (context.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0;
+        boolean testGuest =
+                "userdebug".equals(Build.TYPE)
+                        && "lineage_sdk_phone_x86_64".equals(Build.PRODUCT)
+                        && ("ranchu".equals(Build.HARDWARE) || "goldfish".equals(Build.HARDWARE));
+        try (ParcelFileDescriptor copy = ParcelFileDescriptor.dup(peer.getFileDescriptor())) {
+            System.loadLibrary("jesus_phone_peer");
+            return runtimePeer(copy.getFd(), sideloaded && testGuest);
+        } catch (LinkageError unavailable) {
+            return false;
         }
-        return assistant(context, uid);
     }
 
     static boolean assistant(Context context, int uid) {
