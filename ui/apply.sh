@@ -7,8 +7,8 @@ if (($# != 2)) || [[ $1 != check && $1 != apply && $1 != revert ]]; then
 fi
 here=$(cd "$(dirname "$0")" && pwd) platform=$(realpath -e -- "$2")
 projects=(frameworks/base packages/overlays/Lineage packages/apps/ThemePicker
-  packages/apps/Launcher3 packages/apps/Settings packages/apps/LineageParts lineage-sdk vendor/lineage)
-projects+=(packages/apps/DeskClock)
+  packages/apps/Launcher3 packages/apps/Settings packages/apps/LineageParts packages/apps/ExactCalculator
+  packages/apps/DeskClock lineage-sdk vendor/lineage)
 target=$platform/vendor/jesus
 
 try() { # DIRECTION PROJECT: would the patch go on (or come off) cleanly?
@@ -16,6 +16,8 @@ try() { # DIRECTION PROJECT: would the patch go on (or come off) cleanly?
   [[ $1 == revert ]] && flag=(--reverse)
   git -C "$platform/$2" apply --check "${flag[@]}" "$here/patches/${2//\//_}.patch" 2>/dev/null
 }
+projects+=(packages/apps/Contacts)
+
 files() { # Product files, as "source<TAB>path under vendor/jesus"
   (cd "$here/vendor" && find . -type f -printf 'vendor/%P\t%P\n')
   (cd "$here/design" && find AndroidManifest.xml res src -type f -printf 'design/%p\tdesign/%p\n')

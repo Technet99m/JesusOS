@@ -45,6 +45,9 @@ public final class TunnelService extends VpnService implements TunnelBackend {
             OsConstants.POLLERR | OsConstants.POLLHUP | OsConstants.POLLNVAL;
 
     private final Local binder = new Local();
+    /** For the visible activity only, on the main thread. Nothing samples in the background. */
+    final Traffic traffic = new Traffic();
+
     private final TunnelController controller = new TunnelController(this);
     private final Map<TunnelPolicy.Attempt, NativeDevice> devices = new HashMap<>();
     private ManagerSession manager;
@@ -126,7 +129,7 @@ public final class TunnelService extends VpnService implements TunnelBackend {
                 stopSelf(id);
                 return START_NOT_STICKY;
             }
-            ManagerActivity.WORK.execute(() -> restore(id));
+            SessionActivity.WORK.execute(() -> restore(id));
         } else {
             synchronized (controller) {
                 if (tun == null) stopSelf(id);
@@ -267,17 +270,19 @@ public final class TunnelService extends VpnService implements TunnelBackend {
         if (device != null) device.shutdown();
     }
 
-    long[] stats(ManagerSession.Row row) {
+    /** Current counters by tunnel number. A tunnel can lose its device in the packet pump. */
+    Map<Integer, Traffic.Sample> stats() {
         synchronized (controller) {
+            Map<Integer, Traffic.Sample> samples = new HashMap<>();
             for (NativeDevice device : devices.values()) {
-                if (device.attempt.id.equals("lab-" + row.number)) {
-                    long last = device.sample();
-                    TunnelPolicy.Status status = manager.status(row);
-                    return new long[] {last, status.txBytes, status.rxBytes};
-                }
+                String id = device.attempt.id;
+                long handshake = device.sample();
+                TunnelPolicy.Status status = controller.status(id);
+                samples.put(
+                        Integer.parseInt(id.substring("lab-".length())),
+                        new Traffic.Sample(handshake, status.txBytes, status.rxBytes));
             }
-            // A running row can lose its device asynchronously in the packet pump.
-            return null;
+            return samples;
         }
     }
 

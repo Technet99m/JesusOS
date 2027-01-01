@@ -133,6 +133,7 @@ public final class ManagerSessionTest {
         check(restarted.state == RUNNING && restarted.run == 2);
         check(model.act(restarted, STOP));
         check(model.rows().get(0).state == STOPPED && model.rows().get(1) == b);
+        check(model.rows().get(0).peers == 1 && model.rows().get(0).routes == 2);
         check(model.act(model.rows().get(0), DELETE));
         check(model.rows().size() == 1 && model.rows().get(0) == b);
         model.save(model.validate(fixture(3)));
@@ -140,7 +141,9 @@ public final class ManagerSessionTest {
         check(model.rows().get(1) == b && b.state == RUNNING && b.run == 1);
         ManagerSession reopened = new ManagerSession(vault);
         check(reopened.rows().size() == 2 && !reopened.act(b, STOP));
-        for (Row row : reopened.rows()) check(row.state == STOPPED && row.run == 0);
+        for (Row row : reopened.rows()) {
+            check(row.state == STOPPED && row.run == 0 && row.peers == 1 && row.routes == 2);
+        }
     }
 
     private static void conflict() throws Exception {
@@ -194,7 +197,7 @@ public final class ManagerSessionTest {
         vault.unavailable = null;
         vault.unreadable = "lab-1";
         ManagerSession model = new ManagerSession(vault);
-        check(model.rows().get(0).state == UNREADABLE);
+        check(model.rows().get(0).state == UNREADABLE && model.rows().get(0).peers == 0);
         check(!model.act(model.rows().get(0), START));
         check(model.act(model.rows().get(1), START));
         rejected(ProfileException.class, () -> model.validate(fixture(3)));
