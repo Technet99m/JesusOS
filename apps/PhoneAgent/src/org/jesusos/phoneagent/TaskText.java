@@ -52,7 +52,7 @@ final class TaskText {
 
     /**
      * Names a task without its text. The assistant compares it with what its chats have asked for.
-     * See phoneTask in tools/local-agent/jesusd/reply_log.go.
+     * See phoneTaskDigest in tools/local-agent/jesusd/reply_log.go.
      */
     static String digest(String task) {
         try {

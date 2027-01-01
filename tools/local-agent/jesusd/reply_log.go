@@ -90,16 +90,16 @@ func (i *replyItem) UnmarshalJSON(raw []byte) error {
 	var d replyDetail
 	if err == nil && json.Unmarshal(small, &d) == nil {
 		if i.Type == "dynamic_tool" {
-			d.phoneTask = phoneTask(d.ToolName, all["input"])
+			d.phoneTask = phoneTaskDigest(d.ToolName, all["input"])
 		}
 		i.detail = &d
 	}
 	return nil
 }
 
-// phoneTask identifies the task a run has given to Phone Use, without its text. Phone Use reports the same
+// phoneTaskDigest identifies the task a run has given to Phone Use, without its text. Phone Use reports the same
 // digest, so that Stop and questions there reach this run and no other. See TaskText.digest in PhoneAgent.
-func phoneTask(tool string, input json.RawMessage) string {
+func phoneTaskDigest(tool string, input json.RawMessage) string {
 	var start struct{ Task string }
 	if !strings.HasSuffix(tool, "phone_start") || json.Unmarshal(input, &start) != nil {
 		return ""

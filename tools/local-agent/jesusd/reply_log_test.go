@@ -66,7 +66,7 @@ func TestReplyNamesItsPhoneTasks(t *testing.T) {
 		out = mustApply(t, p, call(8+i, fmt.Sprint(i), "R", "phone.phone_start", obj{"task": fmt.Sprint(i)}))
 	}
 	tasks := out["phoneTasks"].([]string)
-	if len(tasks) != phoneTaskLimit || tasks[phoneTaskLimit-1] != phoneTask("phone_start", json.RawMessage(fmt.Sprintf(`{"task":"%d"}`, 2*phoneTaskLimit-1))) {
+	if len(tasks) != phoneTaskLimit || tasks[phoneTaskLimit-1] != phoneTaskDigest("phone_start", json.RawMessage(fmt.Sprintf(`{"task":"%d"}`, 2*phoneTaskLimit-1))) {
 		t.Fatalf("%v", tasks)
 	}
 }
