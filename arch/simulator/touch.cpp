@@ -2,8 +2,12 @@
 // contact through the same Aquamarine interface used by a real touchscreen.
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/Compositor.hpp>
+#include <hyprland/src/desktop/state/FocusState.hpp>
+#include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
+#include <hyprland/src/protocols/PrimarySelection.hpp>
+#include <hyprland/src/protocols/core/Compositor.hpp>
 #include <aquamarine/input/Input.hpp>
 #include <wayland-server-core.h>
 #include <chrono>
@@ -22,6 +26,38 @@ SP<Screen> screen;
 wl_event_source* source = nullptr;
 int pipeFD = -1;
 
+// PRIMARY survives app switches. Remember the window at selection time only
+// when its Wayland client owns the offer. Never request the text here.
+CHyprSignalListener selectionChanged, pointerButton;
+PHLWINDOWREF owner;
+uint64_t generation = 0;
+
+void trackSelection() {
+    ++generation;
+    owner.reset();
+    const auto selection = dynamicPointerCast<CPrimarySelectionSource>(
+        g_pSeatManager->m_selection.currentPrimarySelection.lock());
+    const auto window = Desktop::focusState()->window();
+    if (!selection || !window)
+        return;
+    const auto device = selection->m_device.lock();
+    const auto surface = window->resource();
+    if (device && surface && device->client() == surface->client())
+        owner = window;
+}
+
+// Chromium can keep offering a previously highlighted word after a tap
+// into a text field. A new press in the document requires a fresh offer.
+void documentPress(const WP<CWLSurfaceResource>& focus) {
+    const auto window = owner.lock();
+    const auto target = focus.lock();
+    if (!window || !target)
+        return;
+    // The page may be rendered on a subsurface of the browser window.
+    if (const auto surface = window->resource(); surface && surface->client() == target->client())
+        owner.reset();
+}
+
 int receive(int fd, uint32_t, void*) {
     // Each write is atomic, one action and two big-endian output fractions.
     uint8_t packet[5];
@@ -32,6 +68,7 @@ int receive(int fd, uint32_t, void*) {
         switch (packet[0]) {
         case 'd':
             screen->events.down.emit({ms, 0, pos});
+            documentPress(g_pSeatManager->m_state.touchFocus);
             break;
         case 'm':
             screen->events.move.emit({ms, 0, pos});
@@ -57,7 +94,7 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
     return HYPRLAND_API_VERSION;
 }
 
-APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE) {
+APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     if (!getenv("JESUSOS_SIMULATOR") ||
         std::string_view(__hyprland_api_get_hash()) != __hyprland_api_get_client_hash())
         throw std::runtime_error("Expected the simulator and matching Hyprland headers");
@@ -73,10 +110,27 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE) {
     screen = makeShared<Screen>();
     g_pInputManager->newTouchDevice(screen);
     g_pInputManager->updateCapabilities();
+    selectionChanged = g_pSeatManager->m_events.setPrimarySelection.listen(trackSelection);
+    pointerButton = Event::bus()->m_events.input.mouse.button.listen([](const auto& button, auto&) {
+        if (button.state == WL_POINTER_BUTTON_STATE_PRESSED)
+            documentPress(g_pSeatManager->m_state.pointerFocus);
+    });
+    HyprlandAPI::registerHyprCtlCommand(handle, {
+        .name = "jesus-primary",
+        .handler = [](const IPC::Socket1::SRequest&) -> IPC::Socket1::SResponse {
+            const auto window = owner.lock();
+            if (!window || !window->mapped() || !g_pSeatManager->m_selection.currentPrimarySelection)
+                return "none";
+            return std::format("{}:{}", static_cast<void*>(window.get()), generation);
+        },
+    });
     return {"jesusos-touch", "Simulator touchscreen", "JesusOS", "1"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
+    pointerButton.reset();
+    selectionChanged.reset();
+    owner.reset();
     if (source)
         wl_event_source_remove(source);
     if (pipeFD >= 0)

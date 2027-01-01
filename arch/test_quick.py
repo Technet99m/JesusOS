@@ -1,7 +1,11 @@
 """Exercise the bridge with isolated T3 responses and no provider or system bus."""
 
+import json
+import subprocess
+import tempfile
 import unittest
 from contextlib import AsyncExitStack, nullcontext
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -9,6 +13,56 @@ import awake
 
 with patch.object(awake, "origin", return_value="http://127.0.0.1:12345"):
     import quick
+
+
+class Capture(unittest.TestCase):
+    def capture(self, owner, after=None, simulator=True):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            commands = {
+                "hyprctl": """case "$*" in
+                    "-j monitors") echo '[{"name":"test","id":0,"focused":true,"activeWorkspace":{"id":1}}]' ;;
+                    "-j clients") echo '[{"class":"editor","address":"0xaa","mapped":true,"monitor":0,"workspace":{"id":1},"focusHistoryID":0}]' ;;
+                    jesus-primary) cat "$XDG_RUNTIME_DIR/owner" ;;
+                    *) exit 1 ;;
+                esac""",
+                "grim": "exit 0",
+                "wl-paste": """touch "$XDG_RUNTIME_DIR/read"
+                    echo "$AFTER" > "$XDG_RUNTIME_DIR/owner"
+                    echo 'selected text'""",
+            }
+            for name, body in commands.items():
+                script = root / name
+                script.write_text("#!/bin/sh\n" + body)
+                script.chmod(0o700)
+            if owner is not None:
+                (root / "owner").write_text(owner)
+            result = subprocess.check_output(
+                [Path(__file__).parent / "package/jesus-t3", "capture", "focused"],
+                env={
+                    "PATH": f"{root}:/usr/bin",
+                    "HOME": directory,
+                    "XDG_RUNTIME_DIR": directory,
+                    "JESUSOS_SIMULATOR": "1" if simulator else "",
+                    "AFTER": after or owner or "",
+                },
+            )
+            context = json.loads(result)
+            self.assertEqual(context["app"], "editor")
+            self.assertTrue(Path(context["screen"]).is_file())
+            return context["selection"], (root / "read").exists()
+
+    def test_only_read_a_known_foreground_offer(self):
+        self.assertEqual(self.capture("0xaa:1"), ("selected text\n", True))
+        for owner in (None, "none", "0xaaa:1", "0xaa:"):
+            with self.subTest(owner=owner):
+                self.assertEqual(self.capture(owner), ("", False))
+
+    def test_discard_replaced_offer_even_in_same_window(self):
+        self.assertEqual(self.capture("0xaa:1", "0xaa:2"), ("", True))
+
+    def test_packaged_capture_remains_independent_of_the_simulator(self):
+        self.assertEqual(self.capture(None, simulator=False), ("selected text\n", True))
 
 
 class Bridge(unittest.IsolatedAsyncioTestCase):

@@ -16,16 +16,34 @@ ready() {
   return 1
 }
 
+primary_text() {
+  timeout 1 wl-paste --primary --no-newline --type text 2>/dev/null | head -c 8192 || true
+}
+
+simulator_selection() {
+  local owner selection
+  # PRIMARY may belong to a background window. Check the simulator's
+  # offer before and after the transfer, including its generation.
+  owner=$(hyprctl jesus-primary 2>/dev/null) || return 0
+  [[ -n $1 && $owner == "$1:"* && ${owner#*:} =~ ^[0-9]+$ ]] || return 0
+  # Keep text off command lines and preserve trailing newlines.
+  IFS= read -r -d '' selection < <(primary_text) || true
+  if [[ $owner == "$(hyprctl jesus-primary 2>/dev/null)" ]]; then
+    printf %s "$selection"
+  fi
+}
+
 capture() {
-  local output app="" screen="" monitor
+  local output app="" screen="" monitor window
   monitor=$(hyprctl -j monitors | jq -cer --arg target "$1" \
     'first(.[]|select(if $target == "focused" then .focused else .name == $target end))')
   output=$(jq -r .name <<<"$monitor")
-  app=$(hyprctl -j clients | jq -r --argjson m "$monitor" '
+  window=$(hyprctl -j clients | jq -c --argjson m "$monitor" '
     map(select(.mapped and (.hidden|not) and .monitor == $m.id and
       .workspace.id == (if $m.specialWorkspace.id != 0 and $m.specialWorkspace.id != null
                         then $m.specialWorkspace.id else $m.activeWorkspace.id end))) |
-    min_by(.focusHistoryID).class // empty')
+    min_by(.focusHistoryID)')
+  app=$(jq -r '.class // empty' <<<"$window")
   if [[ -n $app ]]; then
     screen=$(mktemp --suffix=.jpg "$runtime/frame.XXXXXXXX")
     if ! grim -o "$output" -t jpeg -q 84 -s 0.75 "$screen"; then
@@ -35,7 +53,11 @@ capture() {
   fi
   {
     if [[ -n $app && $(jq -r .focused <<<"$monitor") == true ]]; then
-      timeout 1 wl-paste --primary --no-newline --type text 2>/dev/null | head -c 8192 || true
+      if [[ ${JESUSOS_SIMULATOR:-} == 1 ]]; then
+        simulator_selection "$(jq -r '.address // empty' <<<"$window")"
+      else
+        primary_text
+      fi
     fi
   } | jq -Rsc --arg app "$app" --arg screen "$screen" --arg output "$output" \
       '{app:$app,screen:$screen,output:$output,selection:.}'
