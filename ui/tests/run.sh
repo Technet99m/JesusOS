@@ -77,6 +77,7 @@ if (($#)); then
   resources packages/apps/LineageParts res
   resources packages/apps/SetupWizard app/src/main/res
   resources packages/apps/Updater app/src/main/res
+  resources packages/apps/Twelve app/src/main/res
   resources packages/apps/Dialer java/com/android/dialer/helplines/res
   recovery=$work/platform/bootable/recovery
   git clone -q --shared --no-checkout "$1/bootable/recovery" "$recovery"

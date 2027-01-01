@@ -440,6 +440,18 @@ index d234ffea30ea72fd2b40799924be3b4091308124..f3356499c168a19589dedd4a857c1e19
                      android:layout_marginBottom="24dp" />
  
                  <include
+diff --git a/app/src/main/res/layout/alert_dialog_edit_text.xml b/app/src/main/res/layout/alert_dialog_edit_text.xml
+index 0c6560eec13d663bd389711231fbd5f62430fb5f..1fd820dc21f8c944c9cccc5946cf8a0c37414576 100644
+--- a/app/src/main/res/layout/alert_dialog_edit_text.xml
++++ b/app/src/main/res/layout/alert_dialog_edit_text.xml
+@@ -13,6 +13,7 @@
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:layout_marginHorizontal="16dp"
++        android:fontFamily="variable-body-medium"
+         android:importantForAutofill="no"
+         android:inputType="textCapSentences"
+         android:maxLines="1"
 diff --git a/app/src/main/res/layout/fragment_library.xml b/app/src/main/res/layout/fragment_library.xml
 index 0812dfd7138b6fe07a42903bfcb54310aab1fd2e..b3243e69f7c338e008f30aecd3b17c4f1583e1fd 100644
 --- a/app/src/main/res/layout/fragment_library.xml
@@ -582,6 +594,20 @@ index 65c5a5ff81337c764fdefa95c447cfd49093f41b..338ce3a6c7be0e9bf7dbd634933520bb
          android:visibility="gone"
          app:tint="@color/list_item_secondary"
          tools:text="Leading"
+diff --git a/app/src/main/res/layout/main_search_view.xml b/app/src/main/res/layout/main_search_view.xml
+index 41519e52e0b03f80b9747503c7839dc271121b60..7ff9f68a6c3f71ea125db4859edd3efb2300856e 100644
+--- a/app/src/main/res/layout/main_search_view.xml
++++ b/app/src/main/res/layout/main_search_view.xml
+@@ -8,7 +8,8 @@
+     android:id="@+id/searchView"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:hint="@string/search_hint">
++    android:hint="@string/search_hint"
++    android:textAppearance="@style/JesusSearchText">
+ 
+     <androidx.recyclerview.widget.RecyclerView
+         android:id="@+id/searchRecyclerView"
 diff --git a/app/src/main/res/layout/now_playing_bottom_bar.xml b/app/src/main/res/layout/now_playing_bottom_bar.xml
 index 7f5062ad24b67fc59804328a469f83d47715e7bd..c0bb848ebaa8a4b5c5102d21cac70b1fb3ecc571 100644
 --- a/app/src/main/res/layout/now_playing_bottom_bar.xml
@@ -949,10 +975,10 @@ index b1946668f2125c11da1cbbb31c3ef341ce7d9c14..955971cb1477388a13477f410d19eb69
          android:layout_width="wrap_content"
 diff --git a/app/src/main/res/values/jesus_fonts.xml b/app/src/main/res/values/jesus_fonts.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..72280dcbab465a8b353ea96c0b889ee7a598d2d1
+index 0000000000000000000000000000000000000000..c58885cb5b9fec9f2454be36593daadf82a4cffc
 --- /dev/null
 +++ b/app/src/main/res/values/jesus_fonts.xml
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,18 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -965,6 +991,11 @@ index 0000000000000000000000000000000000000000..72280dcbab465a8b353ea96c0b889ee7
 +    <string name="m3_ref_typeface_brand_regular" translatable="false">variable-body-medium</string>
 +    <string name="m3_ref_typeface_plain_medium" translatable="false">variable-body-medium-emphasized</string>
 +    <string name="m3_ref_typeface_plain_regular" translatable="false">variable-body-medium</string>
++
++    <!-- Material's search style names no font of its own, so the field falls back to Roboto. -->
++    <style name="JesusSearchText" parent="TextAppearance.Material3.SearchView">
++        <item name="android:fontFamily">variable-body-medium</item>
++    </style>
 +</resources>
 diff --git a/app/src/main/res/values/jesus_player.xml b/app/src/main/res/values/jesus_player.xml
 new file mode 100644
@@ -1059,3 +1090,15 @@ index 6b75fdccd0a6bf0aeb57027ac8b3ba2ef27d8d78..fd59a2aba28f9fde6968877a4c5d3503
      </style>
  
      <!-- App widget -->
+diff --git a/app/src/main/res/values/themes_settingslib.xml b/app/src/main/res/values/themes_settingslib.xml
+index daae313c01eadd7d668eb1345b31296715e57f2f..dd9be448cf919c0f31d02e4081f1d5c8ddc63859 100644
+--- a/app/src/main/res/values/themes_settingslib.xml
++++ b/app/src/main/res/values/themes_settingslib.xml
+@@ -27,6 +27,7 @@
+         <item name="android:listPreferredItemPaddingLeft">32dp</item>
+         <item name="android:listPreferredItemPaddingStart">32dp</item>
+         <item name="android:tint">?attr/colorOnSurface</item>
++        <item name="preferenceCategoryTitleTextAppearance">?attr/textAppearanceTitleSmall</item>
+         <item name="switchPreferenceCompatStyle">@style/Theme.SettingsLib.SwitchPreferenceCompat
+         </item>
+         <item name="switchPreferenceStyle">@style/Theme.SettingsLib.SwitchPreference</item>
