@@ -7,7 +7,7 @@ if (($# != 2)) || [[ $1 != check && $1 != apply && $1 != revert ]]; then
 fi
 here=$(cd "$(dirname "$0")" && pwd) platform=$(realpath -e -- "$2")
 projects=(frameworks/base packages/overlays/Lineage packages/apps/ThemePicker
-  packages/apps/Launcher3 packages/apps/Settings packages/apps/LineageParts
+  packages/apps/Launcher3 packages/apps/Settings packages/apps/LineageParts packages/apps/ExactCalculator
   packages/apps/SetupWizard packages/apps/Updater lineage-sdk vendor/lineage)
 target=$platform/vendor/jesus
 work=$(mktemp -d)
