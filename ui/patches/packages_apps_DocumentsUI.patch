@@ -179,6 +179,22 @@ index 0000000..aa27e4d
 +        android:strokeLineJoin="miter"
 +        android:strokeWidth="1.5" />
 +</vector>
+diff --git a/res/drawable/places_popup.xml b/res/drawable/places_popup.xml
+new file mode 100644
+index 0000000..3ac92da
+--- /dev/null
++++ b/res/drawable/places_popup.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/jos_card" />
++    <stroke android:width="@dimen/jos_border" android:color="@color/jos_border" />
++    <corners android:radius="@dimen/jos_radius" />
++</shape>
 diff --git a/res/drawable/places_row.xml b/res/drawable/places_row.xml
 new file mode 100644
 index 0000000..b1fb366
@@ -228,10 +244,10 @@ index 0000000..944ed57
 +</ripple>
 diff --git a/res/layout/places_doc_row.xml b/res/layout/places_doc_row.xml
 new file mode 100644
-index 0000000..89c85da
+index 0000000..16d352f
 --- /dev/null
 +++ b/res/layout/places_doc_row.xml
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,139 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -265,7 +281,8 @@ index 0000000..89c85da
 +            android:layout_height="match_parent"
 +            app:cardBackgroundColor="@android:color/transparent"
 +            app:cardCornerRadius="@dimen/jos_radius_chip"
-+            app:cardElevation="0dp">
++            app:cardElevation="0dp"
++            app:strokeWidth="0dp">
 +
 +            <ImageView
 +                android:id="@+id/icon_mime"
@@ -275,12 +292,14 @@ index 0000000..89c85da
 +                android:contentDescription="@null"
 +                android:scaleType="centerInside" />
 +
-+            <ImageView
++            <!-- The stock code sets the width of its border. -->
++            <com.google.android.material.imageview.ShapeableImageView
 +                android:id="@+id/icon_thumb"
 +                android:layout_width="match_parent"
 +                android:layout_height="match_parent"
 +                android:contentDescription="@null"
-+                android:scaleType="centerCrop" />
++                android:scaleType="centerCrop"
++                app:strokeColor="@color/jos_border" />
 +
 +            <ImageView
 +                android:id="@+id/icon_check"
@@ -370,7 +389,7 @@ index 0000000..89c85da
 +</LinearLayout>
 diff --git a/res/layout/places_home.xml b/res/layout/places_home.xml
 new file mode 100644
-index 0000000..98e8ab2
+index 0000000..29243d4
 --- /dev/null
 +++ b/res/layout/places_home.xml
 @@ -0,0 +1,37 @@
@@ -386,7 +405,7 @@ index 0000000..98e8ab2
 +    android:layout_width="match_parent"
 +    android:layout_height="wrap_content"
 +    android:orientation="vertical"
-+    android:paddingHorizontal="@dimen/places_margin"
++    android:paddingHorizontal="@dimen/places_list_margin"
 +    android:paddingTop="@dimen/jos_space_1">
 +
 +    <org.jesusos.design.FramedGroup
@@ -499,11 +518,26 @@ index 0000000..2bf75c2
 +    android:paddingHorizontal="@dimen/jos_frame_padding"
 +    android:text="@string/places_search"
 +    android:textAlignment="viewStart" />
-diff --git a/res/values-sw720dp/places.xml b/res/values-sw720dp/places.xml
+diff --git a/res/values-w600dp-h600dp/places.xml b/res/values-w600dp-h600dp/places.xml
 new file mode 100644
-index 0000000..1d48898
+index 0000000..90dfa5f
 --- /dev/null
-+++ b/res/values-sw720dp/places.xml
++++ b/res/values-w600dp-h600dp/places.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- The list is 16dp from the edges here, and the frames another 4dp. -->
++    <dimen name="places_margin">20dp</dimen>
++</resources>
+diff --git a/res/values-w900dp-h600dp/places.xml b/res/values-w900dp-h600dp/places.xml
+new file mode 100644
+index 0000000..8f22319
+--- /dev/null
++++ b/res/values-w900dp-h600dp/places.xml
 @@ -0,0 +1,10 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
@@ -512,12 +546,12 @@ index 0000000..1d48898
 +-->
 +<resources>
 +    <!-- Wide screens have column headers above the list, which need the stock columns. -->
-+    <item name="places_doc_list" type="layout">@layout/item_doc_list</item>
++    <item name="places_doc_list" type="layout">@layout/item_doc_list_m3</item>
 +    <bool name="places_framed_lists">false</bool>
 +</resources>
 diff --git a/res/values/places.xml b/res/values/places.xml
 new file mode 100644
-index 0000000..4c046f5
+index 0000000..a9df047
 --- /dev/null
 +++ b/res/values/places.xml
 @@ -0,0 +1,89 @@
@@ -527,9 +561,13 @@ index 0000000..4c046f5
 +     SPDX-License-Identifier: Apache-2.0
 +-->
 +<!-- The Places home screen and the framed lists of Files. The system picker uses none of it. -->
-+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++<!-- These strings are in English only so far. -->
++<resources
++    xmlns:tools="http://schemas.android.com/tools"
++    xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2"
++    tools:ignore="MissingTranslation">
 +    <string name="places_title">places</string>
-+    <string name="places_recent_title">opened lately</string>
++    <string name="places_recent_title">Recents</string>
 +    <string name="places_photos">Photos</string>
 +    <string name="places_videos">Videos</string>
 +    <string name="places_music">Music</string>
@@ -558,46 +596,42 @@ index 0000000..4c046f5
 +    <dimen name="places_square">8dp</dimen>
 +    <dimen name="places_square_gap">2dp</dimen>
 +    <dimen name="places_gap">10dp</dimen>
-+    <!-- From the screen edge to a frame -->
++    <!-- From the screen edge to a frame. The list has 8dp of it as its own padding. -->
 +    <dimen name="places_margin">12dp</dimen>
++    <dimen name="places_list_margin">4dp</dimen>
 +    <!-- From a frame to the rows in it, so that a selected row stays clear of the corners -->
 +    <dimen name="places_inset">5dp</dimen>
 +
-+    <!-- On top of DocumentsTheme, for Files only -->
++    <!-- On top of the stock theme, for Files only. The other Material colors are the same system
++         palette roles as the jos_ ones already. -->
 +    <style name="PlacesTheme">
 +        <!-- For every view that does not set its own. The stock text styles ask for sans-serif. -->
 +        <item name="android:fontFamily">variable-body-medium</item>
 +        <item name="fontFamily">variable-body-medium</item>
++        <!-- One flat surface. The frames divide it, not shades. -->
++        <item name="colorSurfaceBright">@color/jos_surface</item>
++        <item name="colorSurfaceContainer">@color/jos_surface</item>
++        <!-- Tiles of the grid, and of the wide list -->
++        <item name="colorSurfaceContainerLowest">@color/jos_card</item>
++        <!-- The check mark of a selected row -->
 +        <item name="android:colorAccent">@color/jos_accent</item>
-+        <item name="android:colorPrimary">@color/jos_accent</item>
-+        <item name="android:colorControlActivated">@color/jos_accent</item>
-+        <item name="android:colorSecondary">@color/jos_field</item>
-+        <item name="android:colorBackground">@color/jos_surface</item>
-+        <item name="android:colorBackgroundFloating">@color/jos_card</item>
-+        <item name="android:strokeColor">@color/jos_border</item>
-+        <item name="android:textColorPrimary">@color/jos_text</item>
-+        <item name="android:textColorSecondary">@color/jos_text_muted</item>
-+        <item name="android:statusBarColor">@color/jos_surface</item>
 +        <item name="android:windowBackground">@color/jos_surface</item>
-+        <item name="colorPrimary">@color/jos_accent</item>
-+        <item name="colorAccent">@color/jos_accent</item>
-+        <item name="materialCardViewStyle">@style/PlacesCard</item>
-+        <item name="actionModeStyle">@style/PlacesActionMode</item>
++        <item name="android:statusBarColor">@color/jos_surface</item>
++        <item name="android:navigationBarColor">@color/jos_surface</item>
++        <!-- Menus had their color from the surface, and need an edge now. -->
++        <item name="popupMenuStyle">@style/PlacesPopup</item>
++        <item name="actionOverflowMenuStyle">@style/PlacesPopup.Overflow</item>
++        <item name="android:popupMenuStyle">@style/PlacesPopup</item>
++        <item name="android:contextPopupMenuStyle">@style/PlacesPopup</item>
 +    </style>
-+    <style name="PlacesCard" parent="CardViewStyle">
-+        <item name="cardBackgroundColor">@color/jos_surface</item>
-+        <item name="strokeColor">@color/jos_border</item>
++    <style name="PlacesPopup" parent="Widget.Material3.PopupMenu">
++        <item name="android:popupBackground">@drawable/places_popup</item>
++    </style>
++    <style name="PlacesPopup.Overflow">
++        <item name="android:overlapAnchor">false</item>
 +    </style>
 +
-+    <style name="PlacesToolbarTitle" parent="ToolbarTitle">
-+        <item name="android:fontFamily">variable-title-large-emphasized</item>
-+        <item name="fontFamily">variable-title-large-emphasized</item>
-+        <item name="android:textColor">@color/jos_text</item>
-+    </style>
-+    <style name="PlacesActionMode" parent="ActionModeStyle">
-+        <item name="titleTextStyle">@style/PlacesActionModeTitle</item>
-+    </style>
-+    <style name="PlacesActionModeTitle" parent="ActionModeTitle">
++    <style name="PlacesToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
 +        <item name="android:fontFamily">variable-title-large-emphasized</item>
 +        <item name="fontFamily">variable-title-large-emphasized</item>
 +        <item name="android:textColor">@color/jos_text</item>
@@ -677,10 +711,10 @@ index 689cb9e..7f8bbad 100644
              mInjector.networkMonitor.addNetworkListener(mAdapter.getNetworkListener());
 diff --git a/src/com/android/documentsui/dirlist/FrameDecoration.java b/src/com/android/documentsui/dirlist/FrameDecoration.java
 new file mode 100644
-index 0000000..d32098a
+index 0000000..dacaef0
 --- /dev/null
 +++ b/src/com/android/documentsui/dirlist/FrameDecoration.java
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,127 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -716,7 +750,7 @@ index 0000000..d32098a
 +        mState = state;
 +        mEnabled = resources.getBoolean(R.bool.places_framed_lists);
 +        mRadius = resources.getDimension(R.dimen.jos_radius);
-+        mMargin = resources.getDimensionPixelSize(R.dimen.places_margin);
++        mMargin = resources.getDimensionPixelSize(R.dimen.places_list_margin);
 +        mInset = resources.getDimensionPixelSize(R.dimen.places_inset);
 +        mLine.setStyle(Paint.Style.STROKE);
 +        mLine.setStrokeWidth(resources.getDimension(R.dimen.jos_border));
@@ -778,8 +812,11 @@ index 0000000..d32098a
 +            RecyclerView.ViewHolder holder = parent.getChildViewHolder(child);
 +            int position = holder.getLayoutPosition();
 +            if (holder.getItemViewType() == PlacesAdapter.ITEM_TYPE_PLACES) {
-+                title = child.findViewById(R.id.places_list_title);
-+                titleTop = child.getY() + title.getTop();
++                // A notice can come between the title and the files. The frame starts below it.
++                if (isFramed(adapter, position + 1)) {
++                    title = child.findViewById(R.id.places_list_title);
++                    titleTop = child.getY() + title.getTop();
++                }
 +                continue;
 +            }
 +            if (!isFramed(holder.getItemViewType())) continue;
@@ -828,7 +865,7 @@ index ceea41a..8b8541a 100644
      }
  
 diff --git a/src/com/android/documentsui/dirlist/ListDocumentHolder.java b/src/com/android/documentsui/dirlist/ListDocumentHolder.java
-index 17067df..b3fc27d 100644
+index 17067df..ba8a3ca 100644
 --- a/src/com/android/documentsui/dirlist/ListDocumentHolder.java
 +++ b/src/com/android/documentsui/dirlist/ListDocumentHolder.java
 @@ -52,6 +52,7 @@ import com.android.documentsui.base.Lookup;
@@ -849,15 +886,6 @@ index 17067df..b3fc27d 100644
  
          boolean showSelectionCheckmark =
                  !isSingleClickToSelectEnabled()
-@@ -353,7 +355,7 @@ final class ListDocumentHolder extends DocumentHolder {
- 
-         mIconHelper.load(mDoc, mIconThumb, mIconMime, /* subIconMime= */ null);
- 
--        if (isUseMaterial3FlagEnabled()) {
-+        if (isUseMaterial3FlagEnabled() || PlacesHost.isEnabled(mContext)) {
-             // Only Normal type work with ellipsize=middle.
-             mTitle.setText(mDoc.displayName, TextView.BufferType.NORMAL);
-             mTitle.setTooltipText(mDoc.displayName);
 diff --git a/src/com/android/documentsui/dirlist/PlacesAdapter.java b/src/com/android/documentsui/dirlist/PlacesAdapter.java
 new file mode 100644
 index 0000000..405bc0b
@@ -1093,7 +1121,7 @@ index 45ffddd..936a651 100644
      }
  
 diff --git a/src/com/android/documentsui/files/FilesActivity.java b/src/com/android/documentsui/files/FilesActivity.java
-index aba8af7..2661f0d 100644
+index aba8af7..05627b0 100644
 --- a/src/com/android/documentsui/files/FilesActivity.java
 +++ b/src/com/android/documentsui/files/FilesActivity.java
 @@ -42,6 +42,7 @@ import android.view.MenuItem;
@@ -1127,12 +1155,12 @@ index aba8af7..2661f0d 100644
      private ActivityInputHandler mActivityInputHandler;
      private SharedInputHandler mSharedInputHandler;
      private final ProfileTabsAddons mProfileTabsAddonsStub = new StubProfileTabsAddons();
-+    // Null with the Material 3 layout, and until onCreate() gets to it.
++    // Null with the classic layout, and until onCreate() gets to it.
 +    private @Nullable PlacesController mPlaces;
  
      public FilesActivity() {
          super(getRes(R.layout.files_activity), TAG);
-@@ -118,7 +124,34 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
+@@ -118,7 +124,48 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
  
      @Override
      protected boolean popDir() {
@@ -1151,14 +1179,28 @@ index aba8af7..2661f0d 100644
 +    }
 +
 +    @Override
++    public void setContentView(int layout) {
++        // On top of the stock and system colors, and before any view reads them.
++        if (PlacesHost.isEnabled(this)) getTheme().applyStyle(R.style.PlacesTheme, true);
++        super.setContentView(layout);
++    }
++
++    @Override
 +    public void updateHeader(boolean shouldHideHeader) {
-+        super.updateHeader(shouldHideHeader || (mPlaces != null && mPlaces.isHome()));
++        super.updateHeader(shouldHideHeader);
++        // A finished load has just shown all menu items again.
++        if (mPlaces != null) mPlaces.update();
 +    }
 +
 +    @Override
 +    public void setTitle(CharSequence title) {
 +        super.setTitle(mPlaces != null && mPlaces.isHome()
 +                ? getString(R.string.files_label) : title);
++    }
++
++    /** Shows or hides the sort header above the list, for the current location and view mode. */
++    void updateSortHeader() {
++        mSortController.onViewModeChanged(mState.derivedMode);
 +    }
 +
 +    @Override
@@ -1168,36 +1210,23 @@ index aba8af7..2661f0d 100644
      }
  
      private void startLegacyShortcut() {
-@@ -139,6 +172,9 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
-     @Override
-     public void onCreate(Bundle icicle) {
-         setTheme(getRes(R.style.DocumentsTheme));
-+        if (PlacesHost.isEnabled(this)) {
-+            getTheme().applyStyle(R.style.PlacesTheme, true);
-+        }
- 
-         MessageBuilder messages = new MessageBuilder(this);
-         Features features = Features.create(this);
-@@ -306,6 +342,10 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
+@@ -306,9 +353,15 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
              }
          }
  
 +        if (PlacesHost.isEnabled(this)) {
 +            mPlaces = new PlacesController(this, mState, mSearchManager, icicle);
++            mSortController = mPlaces.wrap(mSortController);
 +        }
 +
          final Intent intent = getIntent();
  
          mInjector.actions.initLocation(intent);
-@@ -323,6 +363,7 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
-             // Set save container background to transparent for edge to edge nav bar.
-             View saveContainer = findViewById(getRes(R.id.container_save));
-             saveContainer.setBackgroundColor(Color.TRANSPARENT);
-+            onNavigationUpdated();
-         }
++        if (mPlaces != null && icicle != null) mPlaces.onRestored();
  
-         presentFileErrors(icicle, intent);
-@@ -458,6 +499,7 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
+         // Allow the activity to masquerade as another, so we can look both like
+         // Downloads and Files, but with only a single underlying activity.
+@@ -458,6 +511,7 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
      public boolean onPrepareOptionsMenu(Menu menu) {
          super.onPrepareOptionsMenu(menu);
          mInjector.menuManager.updateOptionMenu(menu);
@@ -1205,7 +1234,7 @@ index aba8af7..2661f0d 100644
          return true;
      }
  
-@@ -503,6 +545,7 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
+@@ -503,6 +557,7 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
          final RootInfo root = getCurrentRoot();
          final DocumentInfo cwd = getCurrentDirectory();
  
@@ -1215,27 +1244,29 @@ index aba8af7..2661f0d 100644
          assert (!mSearchManager.isSearching());
 diff --git a/src/com/android/documentsui/files/PlacesController.java b/src/com/android/documentsui/files/PlacesController.java
 new file mode 100644
-index 0000000..ab3067f
+index 0000000..fe9c208
 --- /dev/null
 +++ b/src/com/android/documentsui/files/PlacesController.java
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,204 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
 + */
 +package com.android.documentsui.files;
 +
-+import android.graphics.Color;
++import android.net.Uri;
 +import android.os.Bundle;
 +import android.view.Menu;
 +import android.view.MenuItem;
 +import android.view.View;
 +import android.view.ViewGroup;
 +
++import androidx.annotation.IdRes;
 +import androidx.annotation.Nullable;
 +import androidx.appcompat.widget.Toolbar;
 +
 +import com.android.documentsui.R;
++import com.android.documentsui.base.DocumentInfo;
 +import com.android.documentsui.base.DocumentStack;
 +import com.android.documentsui.base.State;
 +import com.android.documentsui.base.State.ViewMode;
@@ -1244,6 +1275,7 @@ index 0000000..ab3067f
 +import com.android.documentsui.places.Place;
 +import com.android.documentsui.prefs.LocalPreferences;
 +import com.android.documentsui.queries.SearchViewManager;
++import com.android.documentsui.sorting.SortController;
 +import com.android.documentsui.ui.Snackbars;
 +
 +import com.google.android.material.snackbar.Snackbar;
@@ -1254,17 +1286,19 @@ index 0000000..ab3067f
 + */
 +final class PlacesController {
 +    private static final String KEY_HOME_SHOWN = "places_home_shown";
-+    private static final String KEY_BASE = "places_base";
++    private static final String KEY_FOLDER = "places_folder";
 +
 +    private final FilesActivity mActivity;
 +    private final State mState;
 +    private final SearchViewManager mSearch;
-+    private final View mSearchLine;
++    /** Null where the toolbar has a search field of its own. */
++    private final @Nullable View mSearchLine;
 +
++    private @Nullable Menu mMenu;
 +    /** Back leads to the home screen only if it was there before. Other apps can open a folder. */
 +    private boolean mHomeShown;
-+    /** Stack size of the place that was opened. Back leaves for the home screen from there. */
-+    private int mBase = 1;
++    /** The folder opened from a row of Places. Back leaves for the home screen from there. */
++    private @Nullable Uri mFolder;
 +
 +    PlacesController(FilesActivity activity, State state, SearchViewManager search,
 +            @Nullable Bundle saved) {
@@ -1273,13 +1307,17 @@ index 0000000..ab3067f
 +        mSearch = search;
 +        if (saved != null) {
 +            mHomeShown = saved.getBoolean(KEY_HOME_SHOWN);
-+            mBase = saved.getInt(KEY_BASE, 1);
++            mFolder = saved.getParcelable(KEY_FOLDER);
 +        }
 +
-+        Toolbar toolbar = activity.findViewById(R.id.toolbar);
-+        toolbar.setTitleTextAppearance(activity, R.style.PlacesToolbarTitle);
++        setTitleStyle(R.id.toolbar);
++        setTitleStyle(R.id.selection_bar);
 +
-+        // The file list already keeps clear of this container. The picker has its buttons there.
++        if (activity.isSearchDocked()) {
++            mSearchLine = null;
++            return;
++        }
++        // Empty in Files. The picker has its buttons there.
 +        ViewGroup container = activity.findViewById(R.id.container_save);
 +        container.setElevation(0);
 +        activity.getLayoutInflater().inflate(R.layout.places_search, container);
@@ -1287,9 +1325,14 @@ index 0000000..ab3067f
 +        mSearchLine.setOnClickListener(v -> mSearch.onSearchBarClicked());
 +    }
 +
++    private void setTitleStyle(@IdRes int id) {
++        Toolbar toolbar = mActivity.findViewById(id);
++        toolbar.setTitleTextAppearance(mActivity, R.style.PlacesToolbarTitle);
++    }
++
 +    void onSaveInstanceState(Bundle state) {
 +        state.putBoolean(KEY_HOME_SHOWN, mHomeShown);
-+        state.putInt(KEY_BASE, mBase);
++        state.putParcelable(KEY_FOLDER, mFolder);
 +    }
 +
 +    /** Whether the home screen is showing. Search results over it are not the home screen. */
@@ -1299,13 +1342,19 @@ index 0000000..ab3067f
 +
 +    /** Called with the new location, before its list is made. */
 +    void onLocationChanged() {
-+        if (mState.stack.isRecents()) {
-+            mHomeShown = true;
-+            mBase = 1;
-+        } else if (mState.stack.size() < mBase) {
-+            mBase = 1;
-+        }
++        if (mState.stack.isRecents()) mHomeShown = true;
++        if (getFolderDepth() == 0) mFolder = null;
 +        mState.derivedMode = getViewMode();
++    }
++
++    /**
++     * The saved state has the location but not its view mode, and the restored list shows up
++     * without a refresh. Called before the list reads the mode.
++     */
++    void onRestored() {
++        if (!mState.stack.isInitialized()) return;
++        mState.derivedMode = getViewMode();
++        mActivity.getNavigator().update();
 +    }
 +
 +    /** Lists by default. Folders keep the choice of a grid, the home screen has only a list. */
@@ -1315,31 +1364,47 @@ index 0000000..ab3067f
 +                        mActivity, mState.stack.getRoot(), State.MODE_LIST);
 +    }
 +
++    /** The home screen shows recent files, and has no header to sort them by. */
++    SortController wrap(SortController stock) {
++        return new SortController(new SortController.WidgetController() {
++            @Override
++            public void setVisibility(int visibility) {
++                boolean show = visibility == View.VISIBLE && !isHome();
++                stock.onViewModeChanged(show ? State.MODE_LIST : State.MODE_GRID);
++            }
++
++            @Override
++            public void destroy() {
++                stock.destroy();
++            }
++        });
++    }
++
 +    /** Called after the stock code has set up the bars. */
 +    void update() {
 +        boolean home = isHome();
-+        boolean recents = mState.stack.isRecents();
-+        View container = mActivity.findViewById(R.id.container_save);
-+        container.setBackgroundColor(
-+                home ? mActivity.getColor(R.color.jos_surface) : Color.TRANSPARENT);
-+        mSearchLine.setVisibility(home ? View.VISIBLE : View.GONE);
-+        mActivity.findViewById(R.id.sub_menu).setVisibility(recents ? View.GONE : View.VISIBLE);
-+        if (!recents) return;
-+
-+        View chips = mActivity.findViewById(R.id.search_chip_group);
-+        chips.setVisibility(home ? View.GONE : View.VISIBLE);
++        if (mSearchLine != null) mSearchLine.setVisibility(home ? View.VISIBLE : View.GONE);
++        mActivity.updateSortHeader();
 +        if (!home) return;
++
 +        Toolbar toolbar = mActivity.findViewById(R.id.toolbar);
 +        toolbar.setTitle(R.string.files_label);
-+        mActivity.findViewById(R.id.horizontal_breadcrumb).setVisibility(View.GONE);
-+        mActivity.findViewById(R.id.header_container).setVisibility(View.GONE);
++        mActivity.findViewById(R.id.search_chip_group).setVisibility(View.GONE);
++        if (mMenu == null) return;
++        hide(R.id.sub_menu_grid);
++        hide(R.id.sub_menu_list);
++        // The line at the bottom does the same.
++        if (mSearchLine != null) hide(R.id.option_menu_search);
++    }
++
++    private void hide(@IdRes int id) {
++        MenuItem item = mMenu.findItem(id);
++        if (item != null) item.setVisible(false);
 +    }
 +
 +    void onPrepareOptionsMenu(Menu menu) {
++        mMenu = menu;
 +        update();
-+        // The line at the bottom does the same.
-+        MenuItem search = menu.findItem(R.id.option_menu_search);
-+        if (search != null && isHome()) search.setVisible(false);
 +    }
 +
 +    void open(Place place) {
@@ -1353,24 +1418,33 @@ index 0000000..ab3067f
 +    }
 +
 +    private void openFolder(Place place, @Nullable DocumentStack stack) {
-+        // Something else was opened in the meantime.
-+        if (!mState.stack.isRecents()) return;
++        // Something else was opened in the meantime, or a search was started.
++        if (!isHome()) return;
 +        if (stack == null || stack.isEmpty()) {
 +            Snackbars.makeSnackbar(mActivity, mActivity.getString(R.string.places_missing,
 +                    mActivity.getString(place.label)), Snackbar.LENGTH_LONG).show();
 +            return;
 +        }
-+        mActivity.getInjector().actionModeController.finishActionMode();
++        mActivity.getInjector().selectionBarController.closeSelectionBar();
 +        mState.stack.reset(stack);
-+        mBase = stack.size();
++        mFolder = stack.peek().derivedUri;
 +        mActivity.refreshCurrentRootAndDirectory(AnimationView.ANIM_ENTER);
 +        mActivity.expandAppBar();
++    }
++
++    /** @return how many folders deep the one opened from Places is, or 0 if it was left */
++    private int getFolderDepth() {
++        for (int i = 0; mFolder != null && i < mState.stack.size(); i++) {
++            DocumentInfo folder = mState.stack.get(i);
++            if (mFolder.equals(folder.derivedUri)) return i + 1;
++        }
++        return 0;
 +    }
 +
 +    /** @return false if Back should do what it does in stock Files */
 +    boolean goHome() {
 +        if (!mHomeShown || !mState.stack.isInitialized() || mState.stack.getRoot().isRecents()
-+                || mState.stack.size() > mBase) {
++                || mState.stack.size() > Math.max(1, getFolderDepth())) {
 +            return false;
 +        }
 +        mActivity.onRootPicked(
@@ -1380,10 +1454,10 @@ index 0000000..ab3067f
 +}
 diff --git a/src/com/android/documentsui/places/NameAndDate.java b/src/com/android/documentsui/places/NameAndDate.java
 new file mode 100644
-index 0000000..fa07eca
+index 0000000..f5c43ae
 --- /dev/null
 +++ b/src/com/android/documentsui/places/NameAndDate.java
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,64 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1392,15 +1466,24 @@ index 0000000..fa07eca
 +
 +import android.content.Context;
 +import android.content.res.Configuration;
++import android.text.Editable;
++import android.text.TextWatcher;
 +import android.util.AttributeSet;
 +import android.view.Gravity;
 +import android.view.View;
 +import android.widget.LinearLayout;
++import android.widget.TextView;
 +
 +import com.android.documentsui.R;
 +
-+/** A file's name with its date at the end. With large text the date goes under the name. */
++/**
++ * A file's name with its date at the end. With large text the date goes under the name. Without a
++ * date the name has all the room.
++ */
 +public final class NameAndDate extends LinearLayout {
++    /** From ListDocumentHolder. */
++    private static final String NO_DATE = "—";
++
 +    public NameAndDate(Context context, AttributeSet attrs) {
 +        super(context, attrs);
 +        Configuration config = getResources().getConfiguration();
@@ -1413,6 +1496,21 @@ index 0000000..fa07eca
 +    @Override
 +    protected void onFinishInflate() {
 +        super.onFinishInflate();
++        TextView date = findViewById(R.id.date);
++        View column = (View) date.getParent();
++        date.addTextChangedListener(new TextWatcher() {
++            @Override
++            public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
++
++            @Override
++            public void onTextChanged(CharSequence text, int start, int before, int count) {}
++
++            @Override
++            public void afterTextChanged(Editable text) {
++                // The holder puts a dash for a missing date, which its table needs and this not.
++                column.setVisibility(NO_DATE.contentEquals(text) ? GONE : VISIBLE);
++            }
++        });
 +        if (getOrientation() == HORIZONTAL) return;
 +        // The name had the width that the date left. Now each one has the whole line.
 +        for (int i = 0; i < getChildCount(); i++) {
@@ -1426,10 +1524,10 @@ index 0000000..fa07eca
 +}
 diff --git a/src/com/android/documentsui/places/Place.java b/src/com/android/documentsui/places/Place.java
 new file mode 100644
-index 0000000..79fb904
+index 0000000..ec33001
 --- /dev/null
 +++ b/src/com/android/documentsui/places/Place.java
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,78 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1451,28 +1549,29 @@ index 0000000..79fb904
 +
 +/**
 + * The rows of the Places group. Each one opens an existing documents provider, and its size is the
-+ * total MediaStore has for the same files. The categories overlap: a PDF in Download counts in
++ * total MediaStore has for the same files. The media and Downloads roots list all storage volumes,
++ * so their sizes count an SD card too. Recordings is a folder on the phone's own volume. The categories overlap: a PDF in Download counts in
 + * both Downloads and Documents, and a recording counts in both Recordings and Music.
 + */
 +public enum Place {
 +    PHOTOS(R.string.places_photos, R.drawable.ic_place_photos,
 +            media(Providers.ROOT_ID_IMAGES),
-+            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), null),
++            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), null),
 +    VIDEOS(R.string.places_videos, R.drawable.ic_place_videos,
 +            media(Providers.ROOT_ID_VIDEOS),
-+            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), null),
++            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), null),
 +    MUSIC(R.string.places_music, R.drawable.ic_place_music,
 +            media(Providers.ROOT_ID_AUDIO),
-+            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), null),
++            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), null),
 +    // Folders are in these tables too, and have no MIME type.
 +    DOWNLOADS(R.string.places_downloads, R.drawable.ic_place_downloads,
 +            DocumentsContract.buildRootUri(
 +                    Providers.AUTHORITY_DOWNLOADS, Providers.ROOT_ID_DOWNLOADS),
-+            MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
++            MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL),
 +            MediaColumns.MIME_TYPE + " IS NOT NULL"),
 +    DOCUMENTS(R.string.places_documents, R.drawable.ic_place_documents,
 +            media(Providers.ROOT_ID_DOCUMENTS),
-+            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
++            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
 +            FileColumns.MEDIA_TYPE + "=" + FileColumns.MEDIA_TYPE_DOCUMENT),
 +    // No provider has a root for recordings, so this is the standard folder on shared storage.
 +    RECORDINGS(R.string.places_recordings, R.drawable.ic_place_recordings,
@@ -1509,7 +1608,7 @@ index 0000000..79fb904
 +}
 diff --git a/src/com/android/documentsui/places/PlaceRow.java b/src/com/android/documentsui/places/PlaceRow.java
 new file mode 100644
-index 0000000..2413b98
+index 0000000..9b794b6
 --- /dev/null
 +++ b/src/com/android/documentsui/places/PlaceRow.java
 @@ -0,0 +1,201 @@
@@ -1601,7 +1700,7 @@ index 0000000..2413b98
 +            return;
 +        }
 +        float share = usage.getShare(place);
-+        mDrawable.setLevel(Math.round(share * 10_000));
++        mDrawable.setLevel(usage.getLevel(place));
 +        NumberFormat percent = NumberFormat.getPercentInstance();
 +        boolean tiny = share > 0 && share < 0.01f;
 +        setContentDescription(getResources().getString(
@@ -1716,7 +1815,7 @@ index 0000000..2413b98
 +}
 diff --git a/src/com/android/documentsui/places/PlacesHost.java b/src/com/android/documentsui/places/PlacesHost.java
 new file mode 100644
-index 0000000..44671e6
+index 0000000..619288e
 --- /dev/null
 +++ b/src/com/android/documentsui/places/PlacesHost.java
 @@ -0,0 +1,41 @@
@@ -1743,9 +1842,9 @@ index 0000000..44671e6
 +    /** Opens what a Places row stands for. */
 +    void openPlace(Place place);
 +
-+    /** Places belongs to the classic layout. The Material 3 one is off on phones. */
++    /** Places belongs to the Material 3 layout, which this ROM turns on. The classic one is stock. */
 +    static boolean isEnabled(Context context) {
-+        return context instanceof PlacesHost && !isUseMaterial3FlagEnabled();
++        return context instanceof PlacesHost && isUseMaterial3FlagEnabled();
 +    }
 +
 +    /** Row layout for a file in list mode. Both have the same views. */
@@ -1826,10 +1925,10 @@ index 0000000..c06f38b
 +}
 diff --git a/src/com/android/documentsui/places/Usage.java b/src/com/android/documentsui/places/Usage.java
 new file mode 100644
-index 0000000..f6f3aa0
+index 0000000..38d1f4c
 --- /dev/null
 +++ b/src/com/android/documentsui/places/Usage.java
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,44 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1867,13 +1966,19 @@ index 0000000..f6f3aa0
 +        if (!hasShare(place)) return 0;
 +        return (float) Math.min(1, (double) mBytes[place] / mUsed);
 +    }
++
++    /** The share as a drawable level. Only a place without files has level 0. */
++    public int getLevel(int place) {
++        if (!hasShare(place) || mBytes[place] == 0) return 0;
++        return Math.max(1, Math.round(getShare(place) * 10_000));
++    }
 +}
 diff --git a/src/com/android/documentsui/places/UsageModel.java b/src/com/android/documentsui/places/UsageModel.java
 new file mode 100644
-index 0000000..eb1684a
+index 0000000..d7aed4e
 --- /dev/null
 +++ b/src/com/android/documentsui/places/UsageModel.java
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,122 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1886,6 +1991,8 @@ index 0000000..eb1684a
 +import android.os.CancellationSignal;
 +import android.os.Environment;
 +import android.os.OperationCanceledException;
++import android.os.storage.StorageManager;
++import android.os.storage.StorageVolume;
 +import android.provider.MediaStore;
 +import android.provider.MediaStore.MediaColumns;
 +import android.util.Log;
@@ -1955,9 +2062,23 @@ index 0000000..eb1684a
 +        for (Place place : places) {
 +            bytes[place.ordinal()] = readable ? sum(place) : Usage.UNKNOWN;
 +        }
-+        File storage = Environment.getExternalStorageDirectory();
-+        long total = storage.getTotalSpace();
-+        return new Usage(bytes, total > 0 ? total - storage.getFreeSpace() : Usage.UNKNOWN);
++        return new Usage(bytes, readUsed());
++    }
++
++    /** All used bytes on the volumes that MediaStore.VOLUME_EXTERNAL stands for. */
++    private long readUsed() {
++        StorageManager manager = getApplication().getSystemService(StorageManager.class);
++        long used = 0;
++        for (StorageVolume volume : manager.getStorageVolumes()) {
++            if (volume.getMediaStoreVolumeName() == null) continue;
++            // Null while the volume is not mounted, and then its files are not counted either.
++            File directory = volume.getDirectory();
++            if (directory == null) continue;
++            long total = directory.getTotalSpace();
++            if (total <= 0) return Usage.UNKNOWN;
++            used += total - directory.getFreeSpace();
++        }
++        return used > 0 ? used : Usage.UNKNOWN;
 +    }
 +
 +    private long sum(Place place) {
