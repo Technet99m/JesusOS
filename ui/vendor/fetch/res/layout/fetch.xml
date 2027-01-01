@@ -10,152 +10,80 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:padding="8dp">
-
     <LinearLayout
         android:id="@android:id/background"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/window"
+        android:baselineAligned="false"
         android:clipToOutline="true"
-        android:orientation="vertical"
-        android:paddingHorizontal="20dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
         android:paddingVertical="18dp">
-
-        <TextClock
+        <ImageView
+            android:id="@+id/cross"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="variable-display-large"
-            android:format12Hour="h:mm"
-            android:format24Hour="HH:mm"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textColor="@color/jos_text"
-            android:textSize="52dp" />
-
-        <TextClock
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:fontFamily="variable-title-medium"
-            android:format12Hour="@string/date_format"
-            android:format24Hour="@string/date_format"
-            android:maxLines="1"
-            android:textColor="@color/jos_text_muted"
-            android:textSize="14sp" />
-
+            android:layout_marginEnd="18dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/logo"
+            android:tint="@color/jos_accent" />
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="24dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/logo"
-                android:tint="@color/jos_accent" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <TextView
-                        style="@style/Key"
-                        android:text="@string/os" />
-                    <TextView
-                        android:id="@+id/os"
-                        style="@style/Value"
-                        android:text="@string/os_value" />
-                </LinearLayout>
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:orientation="horizontal">
-                    <TextView
-                        style="@style/Key"
-                        android:text="@string/host" />
-                    <TextView
-                        android:id="@+id/host"
-                        style="@style/Value" />
-                </LinearLayout>
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:orientation="horizontal">
-                    <TextView
-                        style="@style/Key"
-                        android:text="@string/kernel" />
-                    <TextView
-                        android:id="@+id/kernel"
-                        style="@style/Value" />
-                </LinearLayout>
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:orientation="horizontal">
-                    <TextView
-                        style="@style/Key"
-                        android:text="@string/uptime" />
-                    <Chronometer
-                        android:id="@+id/uptime"
-                        style="@style/Value" />
-                </LinearLayout>
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                style="@style/Name"
+                android:text="@string/wordmark" />
+            <LinearLayout style="@style/Row">
+                <TextView
+                    style="@style/Key"
+                    android:text="@string/os" />
+                <TextView
+                    android:id="@+id/os"
+                    style="@style/Value"
+                    android:text="@string/os_value" />
             </LinearLayout>
-        </LinearLayout>
-
-        <!-- The palette in use -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:importantForAccessibility="noHideDescendants"
-            android:orientation="horizontal">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="6dp"
-                android:layout_weight="1"
-                android:background="@color/jos_border" />
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="6dp"
-                android:layout_weight="1"
-                android:background="@color/jos_text_muted" />
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="6dp"
-                android:layout_weight="1"
-                android:background="@color/jos_text" />
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="6dp"
-                android:layout_weight="1"
-                android:background="@color/jos_accent" />
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="6dp"
-                android:layout_weight="1"
-                android:background="@color/jos_info" />
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="6dp"
-                android:layout_weight="1"
-                android:background="@color/swatch_tertiary" />
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="6dp"
-                android:layout_weight="1"
-                android:background="@color/jos_error" />
+            <LinearLayout
+                android:id="@+id/host_row"
+                style="@style/Row">
+                <TextView
+                    style="@style/Key"
+                    android:text="@string/host" />
+                <TextView
+                    android:id="@+id/host"
+                    style="@style/Value" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/kernel_row"
+                style="@style/Row">
+                <TextView
+                    style="@style/Key"
+                    android:text="@string/kernel" />
+                <TextView
+                    android:id="@+id/kernel"
+                    style="@style/Value" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView
+                    style="@style/Key"
+                    android:contentDescription="@string/uptime"
+                    android:text="@string/up" />
+                <Chronometer
+                    android:id="@+id/uptime"
+                    style="@style/Value" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView
+                    style="@style/Key"
+                    android:text="@string/date" />
+                <TextClock
+                    style="@style/Value"
+                    android:format12Hour="@string/date_format"
+                    android:format24Hour="@string/date_format" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

@@ -3,12 +3,13 @@
      SPDX-FileCopyrightText: The JesusOS Project
      SPDX-License-Identifier: Apache-2.0
 -->
+<!-- The cross of chunky squares from the lock screen, two squares wide. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="56dp"
-    android:height="63dp"
-    android:viewportWidth="79"
-    android:viewportHeight="89">
+    android:width="80dp"
+    android:height="121dp"
+    android:viewportWidth="477"
+    android:viewportHeight="721">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M0,20 h9 v9 h-9 z M0,30 h9 v9 h-9 z M10,20 h9 v9 h-9 z M10,30 h9 v9 h-9 z M20,20 h9 v9 h-9 z M20,30 h9 v9 h-9 z M30,0 h9 v9 h-9 z M30,10 h9 v9 h-9 z M30,20 h9 v9 h-9 z M30,30 h9 v9 h-9 z M30,40 h9 v9 h-9 z M30,50 h9 v9 h-9 z M30,60 h9 v9 h-9 z M30,70 h9 v9 h-9 z M30,80 h9 v9 h-9 z M40,0 h9 v9 h-9 z M40,10 h9 v9 h-9 z M40,20 h9 v9 h-9 z M40,30 h9 v9 h-9 z M40,40 h9 v9 h-9 z M40,50 h9 v9 h-9 z M40,60 h9 v9 h-9 z M40,70 h9 v9 h-9 z M40,80 h9 v9 h-9 z M50,20 h9 v9 h-9 z M50,30 h9 v9 h-9 z M60,20 h9 v9 h-9 z M60,30 h9 v9 h-9 z M70,20 h9 v9 h-9 z M70,30 h9 v9 h-9 z" />
+        android:pathData="M183,0 h50 v50 h-50 z M244,0 h50 v50 h-50 z M183,61 h50 v50 h-50 z M244,61 h50 v50 h-50 z M183,122 h50 v50 h-50 z M244,122 h50 v50 h-50 z M0,183 h50 v50 h-50 z M61,183 h50 v50 h-50 z M122,183 h50 v50 h-50 z M183,183 h50 v50 h-50 z M244,183 h50 v50 h-50 z M305,183 h50 v50 h-50 z M366,183 h50 v50 h-50 z M427,183 h50 v50 h-50 z M0,244 h50 v50 h-50 z M61,244 h50 v50 h-50 z M122,244 h50 v50 h-50 z M183,244 h50 v50 h-50 z M244,244 h50 v50 h-50 z M305,244 h50 v50 h-50 z M366,244 h50 v50 h-50 z M427,244 h50 v50 h-50 z M183,305 h50 v50 h-50 z M244,305 h50 v50 h-50 z M183,366 h50 v50 h-50 z M244,366 h50 v50 h-50 z M183,427 h50 v50 h-50 z M244,427 h50 v50 h-50 z M183,488 h50 v50 h-50 z M244,488 h50 v50 h-50 z M183,549 h50 v50 h-50 z M244,549 h50 v50 h-50 z M183,610 h50 v50 h-50 z M244,610 h50 v50 h-50 z M183,671 h50 v50 h-50 z M244,671 h50 v50 h-50 z" />
 </vector>
