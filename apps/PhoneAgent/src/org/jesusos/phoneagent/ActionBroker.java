@@ -1,5 +1,9 @@
 package org.jesusos.phoneagent;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -11,9 +15,6 @@ import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /**
  * The only way from the agent runtime to a {@link DeviceAction}. The runtime also runs the agent's
@@ -258,7 +259,8 @@ final class ActionBroker {
             JSONObject object = (JSONObject) value;
             TreeSet<String> names = new TreeSet<>();
             // Some builds of this library return a raw iterator.
-            for (Iterator<?> keys = object.keys(); keys.hasNext(); ) names.add((String) keys.next());
+            for (Iterator<?> keys = object.keys(); keys.hasNext(); )
+                names.add((String) keys.next());
             for (String name : names)
                 out.append(out.length() == 0 ? "" : ",")
                         .append(JSONObject.quote(name))

@@ -1,5 +1,8 @@
 package org.jesusos.phoneagent;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -9,8 +12,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /** Runs the real broker with made-up actions. Needs only the JSON library. */
 public final class ActionBrokerTest {
@@ -83,7 +84,9 @@ public final class ActionBrokerTest {
                         }
                         return new JSONObject().put("big", "x".repeat(args.optInt("size")));
                     };
-            return special ? Plan.ask(AskFirst.ACCESS, "Open?", "All", "", commit) : Plan.free(commit);
+            return special
+                    ? Plan.ask(AskFirst.ACCESS, "Open?", "All", "", commit)
+                    : Plan.free(commit);
         }
     }
 
@@ -108,7 +111,8 @@ public final class ActionBrokerTest {
         account = 0;
         active = present = true;
         now = 0;
-        Map<String, DeviceAction> actions = new TreeMap<>(Map.of("chat.send", send, "consent.open", open));
+        Map<String, DeviceAction> actions =
+                new TreeMap<>(Map.of("chat.send", send, "consent.open", open));
         broker =
                 new ActionBroker(
                         actions,
@@ -156,7 +160,9 @@ public final class ActionBrokerTest {
         user =
                 (ask, call, gone) -> {
                     same(CALL, call);
-                    same("Send this?|To Anna\nhi|Chat · org.chat", ask.title + "|" + ask.text + "|" + ask.app);
+                    same(
+                            "Send this?|To Anna\nhi|Chat · org.chat",
+                            ask.title + "|" + ask.text + "|" + ask.app);
                     same(0, send.sent.size());
                     return null;
                 };
@@ -204,7 +210,9 @@ public final class ActionBrokerTest {
         open.special = true;
         error("approval_required", run("consent.open", "{}"));
         user = (ask, call, gone) -> "refused";
-        error("refused", new JSONObject(request("x").toString().replace("chat.send", "consent.open")));
+        error(
+                "refused",
+                new JSONObject(request("x").toString().replace("chat.send", "consent.open")));
         // An action that isn't listed as free can't run without a question.
         send.silent = true;
         error("unavailable", request("hi"));
@@ -246,9 +254,14 @@ public final class ActionBrokerTest {
                     hungUp[0] = true;
                     return null;
                 };
-        same("cancelled", new JSONObject(broker.answer(request("hi"), () -> hungUp[0])).getString("error"));
+        same(
+                "cancelled",
+                new JSONObject(broker.answer(request("hi"), () -> hungUp[0])).getString("error"));
         same(0, send.sent.size());
-        same("cancelled", new JSONObject(broker.answer(run("consent.open", "{}"), () -> true)).getString("error"));
+        same(
+                "cancelled",
+                new JSONObject(broker.answer(run("consent.open", "{}"), () -> true))
+                        .getString("error"));
     }
 
     private static void targetChanges() throws Exception {
@@ -321,7 +334,9 @@ public final class ActionBrokerTest {
     }
 
     private static void shown() throws Exception {
-        same("a<U+202E>b<U+0000>\n\u200d<U+2066><U+E0041><U+D800>", ActionBroker.visible("a\u202eb\0\n\u200d\u2066\udb40\udc41\ud800", true));
+        same(
+                "a<U+202E>b<U+0000>\n\u200d<U+2066><U+E0041><U+D800>",
+                ActionBroker.visible("a\u202eb\0\n\u200d\u2066\udb40\udc41\ud800", true));
         same("a<U+000A>b", ActionBroker.visible("a\nb", false));
         same("Привіт 👨‍👩‍👧 é", ActionBroker.visible("Привіт 👨‍👩‍👧 é", false));
         // Typing the mark isn't the same as sending the character.
@@ -337,7 +352,8 @@ public final class ActionBrokerTest {
         for (AskFirst.Ask ask : asked) same(false, ask.cut);
         same(
                 "{\"a\":[1,{\"b\":\"x\",\"c\":null}],\"z\":1.5}",
-                ActionBroker.canonical(new JSONObject("{\"z\":1.5,\"a\":[1,{\"c\":null,\"b\":\"x\"}]}")));
+                ActionBroker.canonical(
+                        new JSONObject("{\"z\":1.5,\"a\":[1,{\"c\":null,\"b\":\"x\"}]}")));
         // Arguments the action ignores are still part of what was approved.
         reset();
         ok(request("hi"));
@@ -356,7 +372,8 @@ public final class ActionBrokerTest {
                     deciding.countDown();
                     return await(decided);
                 };
-        CompletableFuture<JSONObject> waiting = CompletableFuture.supplyAsync(() -> answer(request("hi")));
+        CompletableFuture<JSONObject> waiting =
+                CompletableFuture.supplyAsync(() -> answer(request("hi")));
         same(true, deciding.await(5, TimeUnit.SECONDS));
         ok(run("consent.open", "{}"));
         decided.countDown();
@@ -366,7 +383,8 @@ public final class ActionBrokerTest {
         reset();
         open.special = true;
         open.hold = new CountDownLatch(1);
-        JSONObject slow = new JSONObject(request("x").toString().replace("chat.send", "consent.open"));
+        JSONObject slow =
+                new JSONObject(request("x").toString().replace("chat.send", "consent.open"));
         CompletableFuture<JSONObject> first = CompletableFuture.supplyAsync(() -> answer(slow));
         same(true, open.began.await(5, TimeUnit.SECONDS));
         CountDownLatch agreed = new CountDownLatch(1);
@@ -375,7 +393,8 @@ public final class ActionBrokerTest {
                     agreed.countDown();
                     return null;
                 };
-        CompletableFuture<JSONObject> second = CompletableFuture.supplyAsync(() -> answer(request("hi")));
+        CompletableFuture<JSONObject> second =
+                CompletableFuture.supplyAsync(() -> answer(request("hi")));
         same(true, agreed.await(5, TimeUnit.SECONDS));
         Thread.sleep(200); // Until it waits for the first one.
         same(0, send.sent.size());
@@ -466,7 +485,13 @@ public final class ActionBrokerTest {
 
     private static void same(Object expected, Object actual) {
         if (!expected.equals(actual))
-            throw new AssertionError("expected " + expected + ", got " + actual + " " + Arrays.toString(
-                    new Throwable().getStackTrace()).replaceAll(", java.*", ""));
+            throw new AssertionError(
+                    "expected "
+                            + expected
+                            + ", got "
+                            + actual
+                            + " "
+                            + Arrays.toString(new Throwable().getStackTrace())
+                                    .replaceAll(", java.*", ""));
     }
 }

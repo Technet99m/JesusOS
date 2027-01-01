@@ -8,13 +8,15 @@ import android.os.PowerManager;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.UserManager;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /**
  * Takes requests for {@link DeviceActions} from the local agent runtime, one per connection. The

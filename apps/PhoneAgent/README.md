@@ -91,10 +91,10 @@ Android refuses to update an installed persistent app, so `adb install -r` fails
 
 Chats start with Full Access, so T3 does not ask before a tool call. For actions on the phone, [ActionBroker](src/org/jesusos/phoneagent/ActionBroker.java) is the gate. It runs in this app, behind the abstract socket `org.jesusos.actions.v1` with the same peer checks as the system controls. `phone-mcp --android --actions` gives a chat three tools:
 
-| Tool             | What it does                                                                                                     |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `device_actions` | Lists the actions, whether each asks the user, and the access that is still missing.                             |
-| `device_run`     | Runs an action that needs no question. Any other action is refused with `approval_required`.                     |
+| Tool             | What it does                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `device_actions` | Lists the actions, whether each asks the user, and the access that is still missing.                                 |
+| `device_run`     | Runs an action that needs no question. Any other action is refused with `approval_required`.                         |
 | `device_request` | Asks the user to approve one exact action on the card of the chat or the Phone Use bar. If they agree, runs it once. |
 
 Only the names in [ActionPolicy](src/org/jesusos/phoneagent/ActionPolicy.java) run without a question: reading what the user has allowed, opening something in front, and changes that are easy to undo. Everything else asks. That covers security, privacy, accounts, apps, sending, buying and deleting. No setting, argument or earlier answer changes this.
