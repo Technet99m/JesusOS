@@ -11,6 +11,7 @@ import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -270,9 +271,11 @@ final class LiveLine {
     /** Tells a tap from a swipe up. Undo keeps its own tap. */
     private final class Touch extends LinearLayout {
         private final GestureDetector gestures;
+        private final LiveTouch touch;
 
         Touch(Context context) {
             super(context);
+            touch = new LiveTouch(ViewConfiguration.get(context).getScaledTouchSlop());
             gestures =
                     new GestureDetector(
                             context,
@@ -284,31 +287,55 @@ final class LiveLine {
 
                                 @Override
                                 public boolean onSingleTapUp(MotionEvent event) {
-                                    listener.onLineTap();
+                                    if (touch.tap()) listener.onLineTap();
                                     return true;
                                 }
 
                                 @Override
                                 public boolean onFling(
                                         MotionEvent from, MotionEvent to, float x, float y) {
-                                    if (y > 0 || -y < Math.abs(x)) return false;
+                                    if (y > 0 || -y < Math.abs(x) || !touch.swipe()) return false;
                                     listener.onLineUp();
                                     return true;
                                 }
                             });
         }
 
+        /** The one place that sees every event once, whoever handles it. */
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
+                touch.down(event.getX(), event.getY(), onButton(event.getX(), event.getY()));
+            super.dispatchTouchEvent(event);
+            // Last, because a tap can take this view off the screen.
+            gestures.onTouchEvent(event);
+            return true;
+        }
+
         @Override
         public boolean onInterceptTouchEvent(MotionEvent event) {
-            if (event.getActionMasked() != MotionEvent.ACTION_MOVE) gestures.onTouchEvent(event);
-            return false;
+            return event.getActionMasked() == MotionEvent.ACTION_MOVE
+                    && touch.takes(event.getX(), event.getY());
         }
 
         @Override
         public boolean onTouchEvent(MotionEvent event) {
-            // The first touch already went through the intercept.
-            return event.getActionMasked() == MotionEvent.ACTION_DOWN
-                    || gestures.onTouchEvent(event);
+            return true;
+        }
+
+        private boolean onButton(float x, float y) {
+            for (int i = 0; i < getChildCount(); i++) {
+                LinearLayout part = (LinearLayout) getChildAt(i);
+                View button = part.getChildAt(2);
+                float inX = x - part.getLeft() - button.getLeft();
+                float inY = y - part.getTop() - button.getTop();
+                if (button.isClickable()
+                        && inX >= 0
+                        && inY >= 0
+                        && inX < button.getWidth()
+                        && inY < button.getHeight()) return true;
+            }
+            return false;
         }
     }
 }

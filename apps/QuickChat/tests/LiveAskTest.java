@@ -40,6 +40,31 @@ public final class LiveAskTest {
         check(!g.takes(changed, false, 20_100) && g.takes(changed, false, 21_000));
     }
 
+    /** The text in the field only goes to the request it was written for. */
+    private static void draft() {
+        Question why = new Question("why", "Why?", List.of(), false, true);
+        LiveAsk plain = ask("a", "1", List.of()), asked = ask("q", "1", List.of(why));
+        LiveAsk.Draft change = LiveAsk.Draft.change(plain);
+        check(change.changes() && change.question() == null && change.fits(ask("a", "1", List.of())));
+        check(!change.fits(ask("a", "2", List.of())) && !change.fits(ask("b", "1", List.of())));
+        check(!change.fits(null));
+        // A question may have any ID without becoming another kind of answer.
+        LiveAsk.Draft answer = LiveAsk.Draft.answer(asked, "why");
+        check(!answer.changes() && answer.question() == why && answer.fits(asked));
+        check(!answer.fits(ask("q", "2", List.of(why))) && !answer.fits(null));
+        check(!LiveAsk.Draft.answer(asked, "gone").fits(asked));
+        // Some requests can only be allowed or refused.
+        LiveAsk fixed =
+                new LiveAsk(
+                        "a", "1", "command", "", "ls", List.of(), List.of(), true, true, false,
+                        false, false, "decline");
+        check(!LiveAsk.Draft.change(fixed).fits(fixed));
+        Guard g = new Guard();
+        g.shown(plain, false, 1000);
+        g.spend();
+        check(!g.takes(plain, false, 5000));
+    }
+
     private static void picks() {
         List<Choice> choices = List.of(new Choice("A", "", "a"), new Choice("B", "", "b"));
         Question one = new Question("1", "One?", choices, false, true);
@@ -74,6 +99,7 @@ public final class LiveAskTest {
 
     public static void main(String[] args) {
         guard();
+        draft();
         picks();
         diff();
     }

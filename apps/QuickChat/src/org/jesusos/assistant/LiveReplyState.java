@@ -105,14 +105,21 @@ final class LiveReplyState {
     /** "sending", "stale" or "failed" while an answer to {@link #ask} is under way, or empty. */
     String answer = "";
 
-    /** Whether the run has used Phone Use, whose Stop button then also ends it. */
-    boolean phone;
+    /**
+     * Digests of the tasks this run has given to Phone Use. Only Stop on the bar of one of them
+     * also ends this run.
+     */
+    List<String> phoneTasks = List.of();
 
     /** Whether the user has seen the current outcome. */
     boolean seen = true;
 
     private Command command;
     private boolean refused, stopped, stopping, repeated;
+
+    /** Whether the run is followed over a new connection that has not confirmed anything yet. */
+    private boolean resumed;
+
     boolean queued;
     private long seq = -1;
 
@@ -186,17 +193,17 @@ final class LiveReplyState {
 
     /** The connection to a run was lost. The next snapshots come from a new one. */
     void reconnect() {
-        reconnecting = true;
+        reconnecting = resumed = true;
         seq = -1;
     }
 
     private void begin() {
         phase = Phase.SENDING;
         turnId = reason = kind = "";
-        truncated = reconnecting = refused = stopped = stopping = queued = false;
+        truncated = reconnecting = resumed = refused = stopped = stopping = queued = false;
         ask = null;
         answer = "";
-        phone = false;
+        phoneTasks = List.of();
         seen = true;
         seq = -1;
     }
@@ -300,14 +307,44 @@ final class LiveReplyState {
         return true;
     }
 
-    /** The rest of a snapshot that {@link #apply} has just taken. Steps are complete or null. */
-    void detail(List<Step> steps, LiveAsk open, boolean canAnswer, String answered, String how) {
+    /**
+     * The one chat that gave Phone Use this task, or null if that isn't certain. Nothing may be
+     * stopped or asked in another chat.
+     */
+    static LiveReplyState owner(List<LiveReplyState> chats, String task) {
+        LiveReplyState found = null;
+        for (LiveReplyState each : chats) {
+            if (!each.live() || !each.local || !each.phoneTasks.contains(task)) continue;
+            if (found != null) return null;
+            found = each;
+        }
+        return found;
+    }
+
+    /**
+     * The rest of a snapshot that {@link #apply} has just taken. Steps are complete or null. Returns
+     * whether the request that is open now may be answered once more, because the last answer didn't
+     * get through.
+     */
+    boolean detail(
+            List<Step> steps, LiveAsk open, boolean canAnswer, String answered, String how) {
+        String before = answer;
         if (steps != null) turn().steps = steps;
         answerable = canAnswer;
         boolean same = ask != null && ask.same(open);
         ask = phase == Phase.WAITING ? open : null;
         if (ask != null && ask.id.equals(answered)) answer = how;
-        else if (!same || ask == null) answer = "";
+        else if (!same || ask == null || resumed && !reconnecting) answer = "";
+        if (reconnecting) return false;
+        // The service forgets an answer with its connection. If the request is still open on the new
+        // one, the answer was lost.
+        boolean retry =
+                ask != null
+                        && (resumed && answer.isEmpty()
+                                || !answer.equals(before)
+                                        && (answer.equals("failed") || answer.equals("stale")));
+        resumed = false;
+        return retry;
     }
 
     /**

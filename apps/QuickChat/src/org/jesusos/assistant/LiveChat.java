@@ -54,11 +54,11 @@ final class LiveChat {
     final LiveAsk.Guard guard = new LiveAsk.Guard();
     LiveAsk.Picks picks = new LiveAsk.Picks();
 
-    /**
-     * What the message field is for instead of a question: "" for none, "why" for what to change
-     * about a request, or the ID of an agent's question.
-     */
-    String about = "";
+    /** Whether the last snapshot allows one more answer, which the guard has to hear. */
+    boolean again;
+
+    /** What the message field is for instead of a question, or null. */
+    LiveAsk.Draft about;
 
     boolean live() {
         return state != null && state.live();
@@ -148,17 +148,21 @@ final class LiveChat {
         }
         JSONObject answer = s.optJSONObject("answer");
         LiveAsk before = state.ask;
-        if (s.optBoolean("phone")) state.phone = true;
-        state.detail(
+        JSONArray tasks = s.optJSONArray("phoneTasks");
+        if (tasks != null) {
+            List<String> digests = new ArrayList<>();
+            for (int i = 0; i < tasks.length(); i++) digests.add(tasks.optString(i));
+            state.phoneTasks = digests;
+        }
+        if (state.detail(
                 s.has("steps") ? steps(s.optJSONArray("steps")) : null,
                 ask(s.optJSONObject("ask")),
                 s.optBoolean("answerable"),
                 answer == null ? "" : string(answer, "id"),
-                answer == null ? "" : string(answer, "state"));
-        if (state.ask == null || !state.ask.same(before)) {
-            picks = new LiveAsk.Picks();
-            about = "";
-        }
+                answer == null ? "" : string(answer, "state")))
+            again = true;
+        // What the user writes about the old request stays. Sending it then says what happened.
+        if (state.ask == null || !state.ask.same(before)) picks = new LiveAsk.Picks();
         return true;
     }
 

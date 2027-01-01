@@ -575,7 +575,10 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         body(chat, state, ask, acts, full, compose);
         status(chat, state, ask, compose);
 
-        boolean row = state != null && !compose && !full && !acts.isEmpty();
+        // The comparison of old and new text is where the user decides about it.
+        boolean deciding =
+                diff(chat, state, full) && (owner.canInsert(chat) || owner.canUndo(chat));
+        boolean row = state != null && !compose && (!full || deciding) && !acts.isEmpty();
         visible(R.id.live_actions, row);
         if (row) {
             buttons(panel.findViewById(R.id.live_buttons), acts, false);
@@ -595,7 +598,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
     /** The picture or the selected text that goes along, and where the question goes. */
     private void attached(LiveChat chat, boolean compose) {
         LiveReplySource.Subject<android.graphics.Bitmap> subject = chat.subject;
-        boolean asking = compose && chat.about.isEmpty();
+        boolean asking = compose && chat.about == null;
         boolean rewriting = asking && subject != null && subject.rewrite;
         boolean picture = asking && subject != null && subject.picture != null && !rewriting;
         boolean moved = chat.note == R.string.live_machine_changed;
@@ -666,8 +669,8 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         boolean blocked = full && !compose && state != null && state.live();
         field.setEnabled(!blocked);
         field.setHint(
-                !chat.about.isEmpty()
-                        ? chat.about.equals("why")
+                chat.about != null
+                        ? chat.about.changes()
                                 ? ask != null && ask.editable
                                         ? R.string.live_hint_message
                                         : R.string.live_hint_why
@@ -691,7 +694,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         visible(R.id.live_mic, compose && !unsent && owner.voice.available() || owner.listening);
         panel.findViewById(R.id.live_mic).setActivated(owner.listening);
         panel.findViewById(R.id.live_send)
-                .setEnabled(unsent && (!chat.about.isEmpty() || !chat.held()));
+                .setEnabled(unsent && (chat.about != null || !chat.held()));
     }
 
     /** What the user can do now, most useful first. */
@@ -708,7 +711,11 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             if (ask.canAllow) out.add(new Act(allow(ask.kind), true, null, ask, "accept"));
             else out.add(new Act(R.string.live_open_chat, true, owner::openChat));
             if (ask.editable || ask.canExplain)
-                out.add(new Act(R.string.live_edit, false, () -> owner.explain("why")));
+                out.add(
+                        new Act(
+                                R.string.live_edit,
+                                false,
+                                () -> owner.explain(LiveAsk.Draft.change(ask))));
             if (ask.canRefuse) out.add(new Act(R.string.live_skip, false, null, ask, "decline"));
             return out;
         }
@@ -777,8 +784,14 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         row.setTag(key.toString());
         row.removeAllViews();
         boolean even = wide || acts.size() > 2;
-        ((LinearLayout.LayoutParams) row.getLayoutParams()).weight = even ? 1 : 0;
-        row.getLayoutParams().width = even ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT;
+        // The wide row is below the text and has the whole width already. The other one shares its
+        // line with the squares.
+        if (!wide) {
+            LinearLayout.LayoutParams share = (LinearLayout.LayoutParams) row.getLayoutParams();
+            share.weight = even ? 1 : 0;
+            share.width = even ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT;
+            row.setLayoutParams(share);
+        }
         for (int i = 0; i < acts.size(); i++) {
             Act act = acts.get(i);
             TextView button =
@@ -826,6 +839,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         int line = 0;
         if (compose) {
             if (owner.listening) line = R.string.live_listening;
+            else if (chat.about != null && !chat.about.fits(ask)) line = R.string.live_answer_stale;
             else if (owner.sheet != null
                     && chat.note == 0
                     && !chat.held()
@@ -852,7 +866,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         if (line == 0 && chat.note != 0) said = app.getString(chat.note, chat.source.label);
         // Close asked first, because there is unsent text.
         if (owner.closing && !compose) said = app.getString(R.string.live_discard);
-        if (compose && said.isEmpty() && chat.held() && chat.about.isEmpty())
+        if (compose && said.isEmpty() && chat.held() && chat.about == null)
             said =
                     state.phase == LiveReplyState.Phase.WAITING || state.observationLost()
                             ? problem(state)
@@ -862,7 +876,6 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                                             : R.string.live_held);
         visible(R.id.live_status, !said.isEmpty() && !cramped());
         text(R.id.live_status, said);
-        if (ask != null && "failed".equals(state.answer)) chat.guard.again(0);
     }
 
     /** What to say in place of an answer, or "". */
@@ -905,6 +918,15 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         }
     }
 
+    /** Whether the log shows old and new text instead of the answer. */
+    private static boolean diff(LiveChat chat, LiveReplyState state, boolean full) {
+        return full
+                && state != null
+                && state.phase == LiveReplyState.Phase.DONE
+                && chat.source.excerpt != null
+                && chat.source.rewritten(state) != null;
+    }
+
     private void body(
             LiveChat chat,
             LiveReplyState state,
@@ -915,12 +937,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         LinearLayout body = panel.findViewById(R.id.live_body);
         ScrollView scroll = panel.findViewById(R.id.live_scroll);
         boolean empty = state == null || cramped();
-        boolean diff =
-                full
-                        && state != null
-                        && state.phase == LiveReplyState.Phase.DONE
-                        && chat.source.excerpt != null
-                        && chat.source.rewritten(state) != null;
+        boolean diff = diff(chat, state, full);
         String key =
                 empty
                         ? "empty"
@@ -1085,14 +1102,13 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                         () -> {
                             if (panel != null) draw();
                         },
-                        owner::explain));
+                        question -> owner.explain(LiveAsk.Draft.answer(ask, question))));
         if (!full || compose || acts.isEmpty()) return;
         LinearLayout row = new LinearLayout(window);
         LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(-1, -2);
         place.topMargin = dp(12);
         into.addView(row, place);
         buttons(row, acts, true);
-        row.setLayoutParams(place);
     }
 
     /** A running answer shows its newest lines. A finished one is read from its question. */

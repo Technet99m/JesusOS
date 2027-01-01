@@ -52,6 +52,16 @@ public final class ReplyStreamTest {
         check(answer.length() == 3 && answer.getString("id").equals("a"));
         check(answer.getString("seen").equals("x"));
         check(answer.getString("decision").equals("accept"));
+        // A change of the request never turns what the user writes about it into a message.
+        chat.about = LiveAsk.Draft.change(ask);
+        s.put("seq", 2).put("phoneTasks", new org.json.JSONArray().put("digest"));
+        s.getJSONObject("ask").put("seen", "y");
+        check(chat.take(s, false) && !chat.again && chat.about != null);
+        check(!chat.about.fits(chat.state.ask));
+        check(chat.state.phoneTasks.equals(java.util.List.of("digest")));
+        chat.state.answer = "sending";
+        chat.state.reconnect();
+        check(chat.take(s.put("seq", 1), false) && chat.again && chat.state.answer.isEmpty());
         // Nothing of the conversation itself outlives the process.
         String saved = chat.save().toString();
         check(!saved.contains("Now") && !saved.contains("Then") && !saved.contains("Before"));

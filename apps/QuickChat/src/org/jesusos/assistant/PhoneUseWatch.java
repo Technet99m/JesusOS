@@ -16,7 +16,8 @@ import java.util.concurrent.Executors;
  */
 final class PhoneUseWatch {
     interface Listener {
-        void onPhoneUse(boolean active, String ended);
+        /** {@code task} is the digest of the chat's task that began or ended, or empty. */
+        void onPhoneUse(boolean active, String ended, String task);
 
         /** Phone Use began or ended to wait for the user's OK. See {@link #ask}. */
         void onPhoneAsk();
@@ -40,6 +41,10 @@ final class PhoneUseWatch {
     private boolean watching, active, reading, again;
     private String resultId = "";
     private LiveAsk ask;
+    private String askTask = "";
+
+    /** The answer that Phone Use hasn't taken yet. What was read before that is out of date. */
+    private LiveAsk answering;
 
     PhoneUseWatch(Context app, Listener listener) {
         this.app = app;
@@ -55,6 +60,11 @@ final class PhoneUseWatch {
         return ask;
     }
 
+    /** The digest of the task that waits for {@link #ask}, or empty for a phone setting. */
+    String askTask() {
+        return askTask;
+    }
+
     /** The user can see the question here, so Phone Use doesn't show its own. */
     void showing(LiveAsk ask) {
         reader.execute(() -> call("askShown", ask.id, null));
@@ -63,6 +73,7 @@ final class PhoneUseWatch {
     /** {@code how} is accept, decline, or edit with the new text. Phone Use checks it again. */
     void answer(LiveAsk shown, String how, String text) {
         ask = null;
+        answering = shown;
         Bundle args = new Bundle();
         args.putString("answer", how);
         args.putString("seen", shown.seen);
@@ -70,7 +81,11 @@ final class PhoneUseWatch {
         reader.execute(
                 () -> {
                     call("answerAsk", shown.id, args);
-                    main.post(this::read);
+                    main.post(
+                            () -> {
+                                if (answering == shown) answering = null;
+                                read();
+                            });
                 });
     }
 
@@ -109,7 +124,7 @@ final class PhoneUseWatch {
             app.getContentResolver().unregisterContentObserver(observer);
             main.removeCallbacks(poll);
             active = false;
-            ask = null;
+            ask = answering = null;
         }
     }
 
@@ -149,7 +164,13 @@ final class PhoneUseWatch {
         LiveAsk before = ask;
         // A phone setting needs no Phone Use task, so this can come without one.
         ask = ask(reply);
-        if (changed) listener.onPhoneUse(now, reply == null ? "" : reply.getString("ended", ""));
+        if (ask != null && ask.same(answering)) ask = null;
+        askTask = ask == null ? "" : reply.getBundle("ask").getString("task", "");
+        if (changed)
+            listener.onPhoneUse(
+                    now,
+                    reply == null ? "" : reply.getString("ended", ""),
+                    reply == null ? "" : reply.getString("task", ""));
         if (ask == null ? before != null : !ask.same(before)) listener.onPhoneAsk();
         if (again) {
             again = false;

@@ -124,10 +124,62 @@ final class LiveAsk {
             return true;
         }
 
+        /** An answer was given in another way than by a button. */
+        void spend() {
+            used = true;
+        }
+
         /** The service didn't take the answer, so the user may try again. */
         void again(long now) {
             used = false;
             since = now;
+        }
+    }
+
+    /**
+     * What the message field is open for while a request waits. It belongs to the request the user
+     * saw then, and the text never goes to another one.
+     */
+    static final class Draft {
+        private enum Mode {
+            /** A new text, or what to change. */
+            CHANGE,
+            /** The user's own answer to one of the questions. */
+            ANSWER
+        }
+
+        private final Mode mode;
+        private final LiveAsk to;
+        private final String question;
+
+        private Draft(Mode mode, LiveAsk to, String question) {
+            this.mode = mode;
+            this.to = to;
+            this.question = question;
+        }
+
+        static Draft change(LiveAsk to) {
+            return new Draft(Mode.CHANGE, to, "");
+        }
+
+        static Draft answer(LiveAsk to, String question) {
+            return new Draft(Mode.ANSWER, to, question);
+        }
+
+        boolean changes() {
+            return mode == Mode.CHANGE;
+        }
+
+        /** The question it answers, or null. */
+        Question question() {
+            if (!changes()) for (Question q : to.questions) if (q.id.equals(question)) return q;
+            return null;
+        }
+
+        /** Whether the open request is still the one the user saw, and takes this. */
+        boolean fits(LiveAsk now) {
+            if (!to.same(now)) return false;
+            return changes() ? now.editable || now.canExplain : question() != null;
         }
     }
 

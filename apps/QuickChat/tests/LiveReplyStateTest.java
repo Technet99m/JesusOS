@@ -50,6 +50,91 @@ public final class LiveReplyStateTest {
                 "decline");
     }
 
+    /** An answer that was lost with the connection may be given again, and only then. */
+    private static void answers() {
+        LiveReplyState s = asked("t1");
+        LiveAsk ask = ask("a", "1");
+        check(snap(s, 1, "waiting", "", ""));
+        check(!s.detail(null, ask, true, "", ""));
+        s.answer = "sending";
+        // The service hasn't read it yet, or is still passing it on.
+        check(snap(s, 2, "waiting", "", "") && !s.detail(null, ask, true, "", ""));
+        check(snap(s, 3, "waiting", "", "") && !s.detail(null, ask, true, "a", "sending"));
+        check(s.answer.equals("sending"));
+        s.reconnect();
+        // The new connection is there, but T3 isn't.
+        check(snap(s, 1, "waiting", "", "offline") && !s.detail(null, ask, true, "", ""));
+        check(s.answer.equals("sending") && s.reconnecting);
+        check(snap(s, 2, "waiting", "", "") && s.detail(null, ask, true, "", ""));
+        check(s.answer.isEmpty() && s.asks());
+        // Once. A second answer waits for its own result.
+        s.answer = "sending";
+        check(snap(s, 3, "waiting", "", "") && !s.detail(null, ask, true, "", ""));
+        check(s.answer.equals("sending"));
+        check(snap(s, 4, "waiting", "", "") && s.detail(null, ask, true, "a", "failed"));
+        check(snap(s, 5, "waiting", "", "") && !s.detail(null, ask, true, "a", "failed"));
+        // It did get through, so nothing is open any more.
+        s.answer = "sending";
+        s.reconnect();
+        check(snap(s, 1, "working", "", "") && !s.detail(null, null, false, "", ""));
+        check(s.answer.isEmpty() && !s.asks());
+    }
+
+    private static LiveReplyState using(boolean local, String... tasks) {
+        LiveReplyState s = asked("t1");
+        s.local = local;
+        s.phoneTasks = List.of(tasks);
+        return s;
+    }
+
+    /** Stop on the Phone Use bar ends the chat that gave it the task, and no other. */
+    private static void owner() {
+        LiveReplyState one = using(true, "x", "y"), two = using(true, "z"), none = using(true);
+        List<LiveReplyState> all = List.of(one, two, none, using(false, "y", "w"));
+        check(LiveReplyState.owner(all, "y") == one && LiveReplyState.owner(all, "z") == two);
+        for (String unknown : new String[] {"", "w", "other"})
+            check(LiveReplyState.owner(all, unknown) == null);
+        check(LiveReplyState.owner(List.of(one, using(true, "x")), "x") == null);
+        check(LiveReplyState.owner(List.of(none), "x") == null);
+        check(snap(two, 1, "complete", "Done", "") && LiveReplyState.owner(all, "z") == null);
+        // Another question in the same chat starts without one.
+        one.sent(new Command("c2", "m2", "Next"));
+        check(one.phoneTasks.isEmpty());
+    }
+
+    /** Replace turns the card away from its chat, which still has to take the text back. */
+    private static void undo() {
+        LiveUndo<String> undo = new LiveUndo<>();
+        LiveReplyState done = asked("t1");
+        check(snap(done, 1, "complete", "Done", ""));
+        done.seen = true;
+        check(undo.releases("a", done, false, false));
+        check(undo.offer("a") == null && undo.held().equals("a"));
+        check(!undo.releases("a", done, false, false) && undo.releases("b", done, false, false));
+        // A second Replace ends the first Undo, and the same one doesn't end itself.
+        check(undo.offer("a") == null && undo.offer("b").equals("a"));
+        check(undo.releases("a", done, false, false) && undo.end().equals("b"));
+        check(undo.held() == null && undo.end() == null);
+        check(!undo.releases("b", done, true, false) && !undo.releases("b", done, false, true));
+        check(!undo.releases("b", asked("t1"), false, false));
+        done.seen = false;
+        check(!undo.releases("b", done, false, false));
+    }
+
+    /** One touch on the line is either the line's or the Undo button's. */
+    private static void touch() {
+        LiveTouch t = new LiveTouch(8);
+        t.down(50, 20, false);
+        check(t.tap() && t.swipe() && !t.takes(50, 0));
+        t.down(50, 20, true);
+        check(!t.takes(53, 15) && !t.tap() && !t.swipe());
+        check(!t.takes(80, 5) && !t.takes(50, 60) && !t.swipe());
+        // A swipe up that began on the button leaves it, and stays the line's.
+        check(t.takes(50, 5) && t.takes(50, 20) && t.swipe() && !t.tap());
+        t.down(50, 20, true);
+        check(!t.swipe());
+    }
+
     /** Steps, and a request that the card may answer. */
     private static void detail() {
         LiveReplyState s = asked("t1");
@@ -297,6 +382,10 @@ public final class LiveReplyStateTest {
         check(snap(s, 1, "complete", "Done", ""));
         for (int i = 0; i < 40; i++) s.sent(new Command("c", "m", "q" + i));
         check(s.turns.size() == 20 && s.question().equals("q39"));
+        answers();
+        owner();
+        undo();
+        touch();
         System.out.println("Live reply state checks passed");
     }
 }

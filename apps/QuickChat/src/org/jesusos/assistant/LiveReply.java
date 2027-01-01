@@ -92,8 +92,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     private LiveChat drafting;
 
-    /** The chat whose answer was just put into an app, while the line offers Undo. */
-    private LiveChat replaced;
+    private final LiveUndo<LiveChat> undo = new LiveUndo<>();
 
     private Covered covered;
     ReplySheetActivity sheet;
@@ -128,9 +127,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             };
     private final Runnable undone =
             () -> {
-                LiveChat old = replaced;
-                replaced = null;
-                if (old != null && old != chat && old.state.settled() && !old.unsent()) remove(old);
+                release(undo.end());
                 changed();
             };
 
@@ -252,7 +249,12 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (old.state == null) return;
         old.subject = null;
         // Everything in it was read, and the list of all chats still has it.
-        if (old.state.settled() && old.state.seen && !old.unsent() && old != drafting) remove(old);
+        release(old);
+    }
+
+    private void release(LiveChat old) {
+        if (old == null || old == chat || !chats.contains(old)) return;
+        if (undo.releases(old, old.state, old.unsent(), old == drafting)) remove(old);
     }
 
     private void remove(LiveChat old) {
@@ -261,7 +263,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             draft = null;
             drafting = null;
         }
-        if (replaced == old) replaced = null;
+        if (undo.held() == old) undo.end();
         old.close();
         main.removeCallbacksAndMessages(old);
         old.clearContext();
@@ -388,7 +390,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     /** Makes room by letting go of the oldest one that is over. T3 keeps all of them. */
     private void keep(LiveChat next) {
         for (int i = 0; chats.size() >= MAX_CHATS && i < chats.size(); i++)
-            if (chats.get(i).state.settled() && chats.get(i) != chat) remove(chats.get(i--));
+            if (chats.get(i).state.settled()
+                    && chats.get(i) != chat
+                    && chats.get(i) != undo.held()
+                    && chats.get(i) != drafting) remove(chats.get(i--));
         if (!chats.contains(next)) chats.add(next);
     }
 
@@ -443,7 +448,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             leave();
             chat = next;
         }
-        if (replaced == next) replaced = null;
+        if (undo.held() == next) undo.end();
         show();
     }
 
@@ -487,7 +492,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     void send() {
         String text = chat.written.trim();
         if (text.isEmpty()) return;
-        if (!chat.about.isEmpty()) {
+        if (chat.about != null) {
             tell(text);
             return;
         }
@@ -549,7 +554,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         // An answer on its way into the previous field must not be reported for this question.
         if (draft != null) draft.cancel();
         draft = null;
-        drafting = replaced = null;
+        drafting = null;
+        main.removeCallbacks(undone);
+        release(undo.end());
         // Only now, so that a prompt the user closes again leaves the last answer where it belongs.
         // A camera photo supplies context but has no editor behind it.
         chat.source = from;
@@ -753,13 +760,36 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     /** What the user has to decide now, from the agent or from Phone Use, or null. */
     LiveAsk ask() {
-        if (phone.ask() != null) return phone.ask();
+        if (phoneAsk() != null) return phoneAsk();
         return chat.state != null && chat.state.asks() ? chat.state.ask : null;
+    }
+
+    /** What Phone Use asks for a task of this chat, or null. */
+    private LiveAsk phoneAsk() {
+        LiveAsk now = phone.ask();
+        return now != null && asked(phone.askTask()) == chat ? now : null;
+    }
+
+    /** The chat that gave Phone Use this task, or null. */
+    private LiveChat using(String task) {
+        List<LiveReplyState> states = new ArrayList<>();
+        for (LiveChat each : chats) states.add(each.state);
+        LiveReplyState owner = LiveReplyState.owner(states, task);
+        for (LiveChat each : chats) if (each.state == owner) return each;
+        return null;
+    }
+
+    /** Where the user is asked. A phone setting names no task, so any running chat can show it. */
+    private LiveChat asked(String task) {
+        if (!task.isEmpty()) return using(task);
+        if (chat.live() && chat.state.local) return chat;
+        for (LiveChat each : chats) if (each.live() && each.state.local) return each;
+        return null;
     }
 
     /** Whether an answer is on its way, so that the buttons have nothing to do. */
     boolean answering() {
-        return phone.ask() == null && "sending".equals(chat.state.answer);
+        return phoneAsk() == null && "sending".equals(chat.state.answer);
     }
 
     /** Only from a tap on what {@code shown} says. {@code how} is accept, decline or answers. */
@@ -768,13 +798,14 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (now == null || !now.same(shown) || locked()) return;
         Map<String, List<String>> answers = null;
         if (how.equals("answers") && (answers = chat.picks.complete(now)) == null) return;
+        boolean forPhone = phoneAsk() != null;
+        if (!forPhone && (chat.stream == null || answering())) return;
         if (!chat.guard.takes(now, obscured, SystemClock.uptimeMillis())) return;
-        if (phone.ask() != null) {
+        if (forPhone) {
             phone.answer(now, how, "");
             changed();
             return;
         }
-        if (chat.stream == null) return;
         String decision =
                 how.equals("accept") ? how : how.equals("decline") ? now.refusal : "";
         chat.stream.answer(chat.reply(decision, answers, ""));
@@ -783,9 +814,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     }
 
     /** Opens the field to change a message, to say what is wrong, or for an answer of one's own. */
-    void explain(String about) {
+    void explain(LiveAsk.Draft about) {
         LiveAsk now = ask();
-        if (now == null) return;
+        if (!about.fits(now) || answering()) return;
         chat.about = about;
         if (!chat.unsent() && now.editable) chat.written = now.text;
         steps.write();
@@ -793,23 +824,31 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         changed();
     }
 
+    /** Only to the request the field was opened for. Otherwise the text stays here, unsent. */
     private void tell(String text) {
         LiveAsk now = ask();
+        LiveAsk.Draft about = chat.about;
+        if (about.fits(now) && answering()) return;
+        boolean forPhone = phoneAsk() != null;
         listen(false);
-        String about = chat.about;
-        chat.about = "";
+        if (!about.fits(now) || about.changes() && !forPhone && chat.stream == null) {
+            chat.about = null;
+            chat.note = R.string.live_answer_stale;
+            changed();
+            return;
+        }
+        chat.about = null;
         chat.written = "";
         steps.back(true);
         card.sent();
-        if (now != null && about.equals("why")) {
-            if (phone.ask() != null) phone.answer(now, "edit", text);
-            else if (chat.stream != null && now.canExplain) {
+        if (!about.changes()) chat.picks.write(about.question(), text);
+        else {
+            chat.guard.spend();
+            if (forPhone) phone.answer(now, "edit", text);
+            else {
                 chat.stream.answer(chat.reply("decline", null, text));
                 chat.state.answer = "sending";
             }
-        } else if (now != null) {
-            for (LiveAsk.Question q : now.questions)
-                if (q.id.equals(about)) chat.picks.write(q, text);
         }
         changed();
     }
@@ -818,7 +857,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     /** The field of the last question, if it was asked over this app. */
     String field(String name) {
-        LiveChat c = replaced != null ? replaced : chat;
+        LiveChat c = undo.held() != null ? undo.held() : chat;
         return c.inserted != null
                         && c.inserted.equals(c.source.field)
                         && c.source.name.equals(name)
@@ -842,7 +881,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             drafting = null;
         }
         for (LiveChat each : chats) each.retireField();
-        replaced = null;
+        main.removeCallbacks(undone);
+        release(undo.end());
     }
 
     /** Only from a tap, after the user could read the text. Phone Use checks the field itself. */
@@ -899,7 +939,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         drafting = null;
         c.note = result;
         if (canUndo(c)) {
-            replaced = c;
+            // Before the card turns away from it, so that it isn't closed.
+            release(undo.offer(c));
             if (c == chat) leave();
             steps.minimize(true);
             main.removeCallbacks(undone);
@@ -910,7 +951,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
                                     UNDO_MS, AccessibilityManager.FLAG_CONTENT_CONTROLS));
         } else if (locked || !screens.isEmpty()) steps.fold();
         else {
-            replaced = null;
+            main.removeCallbacks(undone);
+            LiveChat kept = undo.end();
+            if (kept != c) release(kept);
             if (c != chat) {
                 leave();
                 chat = c;
@@ -922,10 +965,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     @Override
     public void onUndo() {
-        LiveChat c = replaced;
+        LiveChat c = undo.held();
         if (c == null || !canUndo(c)) return;
         main.removeCallbacks(undone);
-        replaced = null;
+        undo.end();
         insert(c);
     }
 
@@ -947,6 +990,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         boolean was = c.state.live();
         boolean refused = s.has("accepted") && !s.optBoolean("accepted", true);
         if (lost(c, s, refused) || !c.take(s, refused)) return;
+        if (c.again) c.guard.again(SystemClock.uptimeMillis());
+        c.again = false;
         if (was && !c.state.live()) {
             main.removeCallbacksAndMessages(c);
             // It isn't news a second time.
@@ -975,6 +1020,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         LiveReplyState watched = c.state;
         ReplyStream ended = c.stream;
         c.state.reconnect();
+        // A tap on the lost connection doesn't count. Until the new one has reported, the state
+        // still holds the answer back.
+        c.guard.again(SystemClock.uptimeMillis());
         main.postDelayed(
                 () -> {
                     if (chats.contains(c) && c.state == watched && c.stream == ended && c.live())
@@ -988,18 +1036,14 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     // Phone Use
 
     @Override
-    public void onPhoneUse(boolean active, String ended) {
+    public void onPhoneUse(boolean active, String ended, String task) {
         // A new Phone Use task clears the controller's draft handles.
         if (active) invalidateDraft();
-        // Stop on the Phone Use bar ends the whole request.
+        // Stop on the Phone Use bar ends the whole request, but none of another chat. Without a
+        // certain owner only the task itself ends, which its agent is told.
         if (!active && "stopped".equals(ended) && draft == null) {
-            List<LiveChat> using = new ArrayList<>(), all = new ArrayList<>();
-            for (LiveChat each : chats) {
-                if (!each.live() || !each.state.local) continue;
-                all.add(each);
-                if (each.state.phone) using.add(each);
-            }
-            for (LiveChat each : using.isEmpty() ? all : using) stop(each);
+            LiveChat owner = using(task);
+            if (owner != null) stop(owner);
         }
         changed();
         if (!active && card.shown()) phone.shown();
@@ -1009,20 +1053,22 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     @Override
     public void onPhoneAsk() {
         LiveAsk now = phone.ask();
-        if (now != null && !locked()) {
-            LiveChat using = null;
-            for (LiveChat each : chats)
-                if (each.live() && each.state.local && (using == null || each.state.phone))
-                    using = each;
-            if (using != null && using != chat && !steps.writing()) {
+        LiveChat owner = now == null ? null : asked(phone.askTask());
+        if (owner != null && !locked()) {
+            if (owner != chat && !steps.writing()) {
                 leave();
-                chat = using;
+                chat = owner;
             }
-            steps.raise();
+            if (owner == chat) {
+                // New, or still open after an answer that Phone Use didn't take.
+                chat.guard.again(SystemClock.uptimeMillis());
+                steps.raise();
+            }
         }
         changed();
-        // Without a chat of this card, or if Android hides it, Phone Use asks on its own bar.
-        if (now != null && chat.state != null && chat.live() && card.shown()) phone.showing(now);
+        // Without the chat that asked for it, or if Android hides the card, Phone Use asks on its
+        // own bar.
+        if (phoneAsk() != null && card.shown()) phone.showing(now);
     }
 
     // What the user does with the card
@@ -1058,7 +1104,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     /** A prompt without text leaves nothing to come back to. Otherwise its picture stays. */
     private void leavePrompt() {
-        chat.about = "";
+        chat.about = null;
         if (chat.state != null && chat.unsent()) return;
         chat.dropPicture();
         chat.subject = null;
@@ -1120,7 +1166,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     /** The notification has no discard prompt. Leave unsent text available on the card. */
     void dismissFromNotification() {
         for (LiveChat each : List.copyOf(chats))
-            if (!each.live() && !each.unsent()) {
+            if (!each.live() && !each.unsent() && each != undo.held()) {
                 if (each == chat) dismiss();
                 else remove(each);
             }
@@ -1186,6 +1232,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             startOver();
             steps.ask();
         } else {
+            // This is a message to the agent, whatever the field was last open for.
+            chat.about = null;
             chat.peer = PeerSettings.selected(app);
             steps.write();
         }
@@ -1489,7 +1537,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
                 && !aside
                 && (sheet != null || screens.isEmpty())
                 && draft == null
-                && (!phone.active() || phone.ask() != null);
+                && (!phone.active() || phoneAsk() != null);
     }
 
     void render() {
@@ -1509,7 +1557,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         list.refresh(chats);
         boolean wanted = wanted();
         if (!wanted && !list.shown() && clear() && !chats.isEmpty())
-            line.show(chats, replaced);
+            line.show(chats, undo.held());
         else line.hide();
         if (!wanted) {
             card.remove();
