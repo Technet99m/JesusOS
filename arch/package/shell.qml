@@ -48,6 +48,7 @@ ShellRoot {
     function fresh(shortcut) {
         return {shortcut, title: "", draft: "", answer: "", state: "", thread: "", app: "",
                 environment: "", project: "", destination: "This phone", selection: "", screen: "",
+                captureFailed: false, selectionRemoved: false,
                 busy: false, error: "", requestId: "", dispatching: false, run: ""}
     }
     function refresh(chat) {
@@ -227,6 +228,8 @@ ShellRoot {
                         if (current === chat) entry.text = ""
                         chat.app = ""
                         chat.selection = ""
+                        chat.selectionRemoved = false
+                        chat.captureFailed = false
                         clearFrame(chat)
                     }
                     chat.state = event.state
@@ -270,6 +273,11 @@ ShellRoot {
             root.submit(chat)
         }
     }
+    function captureInterrupted() {
+        current.captureFailed = true
+        refresh(current)
+        showing = true
+    }
     // Suspend the panel without dismissing its draft. Never attach a frame
     // from a capture that crossed into the cover or a ringing alert.
     onBlockedChanged: {
@@ -277,7 +285,7 @@ ShellRoot {
             return
         if (delay.running) {
             delay.stop()
-            showing = true
+            captureInterrupted()
         }
         if (capture.running)
             capture.interrupted = true
@@ -304,12 +312,19 @@ ShellRoot {
             if (cancelled || interrupted || root.blocked || mismatch) {
                 if (data.screen)
                     Quickshell.execDetached(["jesus-t3", "discard", data.screen])
-                if (!cancelled) root.showing = true
+                if (!cancelled) root.captureInterrupted()
                 return
             }
             if (!root.mobileMode) root.output = data.output || ""
+            // A screen retry must not restore text the user explicitly removed.
+            if (root.mobileMode && root.current.selectionRemoved) data.selection = ""
             Object.assign(root.current, data)
-            if (code !== 0 || (data.app && !data.screen)) root.current.error = "Screen capture unavailable"
+            if (root.mobileMode) {
+                // An empty workspace is normal unless the user asked for a frame.
+                const requested = !!root.current.thread || root.current.captureFailed
+                root.current.captureFailed = code !== 0 || (!data.screen && (!!data.app || requested))
+            } else if (code !== 0 || (data.app && !data.screen))
+                root.current.error = "Screen capture unavailable"
             root.refresh(root.current)
             root.showing = true
         }
@@ -452,6 +467,7 @@ ShellRoot {
             // A landscape keyboard may leave only two touch rows. Keep the
             // same text field mounted and focused as the columns reflow.
             readonly property bool compact: root.mobileMode && panel.height < 300 && panel.width >= 480
+            readonly property bool compactRetry: compact && width < 600 && root.current.captureFailed
             readonly property bool tight: root.mobileMode && !compact && panel.height < 410
             readonly property int inset: compact ? (panel.height < 108 ? 3 : 6) : tight ? 10 : 16
             readonly property int rowHeight: compact ? Math.min(48, Math.max(0, Math.floor((panel.height - 2 * inset - layout.rowSpacing) / 2))) : 48
@@ -492,8 +508,9 @@ ShellRoot {
                     }
                     Chip {
                         visible: !root.heading && !root.simulated
-                        Layout.preferredWidth: 94
-                        title: "Open  ↗"
+                        Layout.preferredWidth: card.compactRetry ? 44 : 94
+                        title: card.compactRetry ? "↗" : "Open  ↗"
+                        Accessible.name: "Open T3 Code"
                         onTapped: {
                             Quickshell.execDetached(["jesus-t3", "open", root.current.thread, root.current.environment])
                             root.hide()
@@ -535,21 +552,28 @@ ShellRoot {
                         onTapped: root.destinations()
                     }
                     Chip {
+                        id: reopen
                         visible: root.chats.length && !root.chats.includes(root.current)
-                        Layout.preferredWidth: 144
-                        title: root.mobileMode ? "Reopen chat" : "Reopen last chat"
+                        Layout.preferredWidth: card.compactRetry ? 84 : root.current.captureFailed ? 124 : 144
+                        title: card.compactRetry ? "Reopen" : root.mobileMode ? "Reopen chat" : "Reopen last chat"
                         onTapped: root.selectChat(root.chats[0])
                     }
                     Chip {
-                        visible: !!root.current.thread && !root.current.busy && !root.current.screen
+                        readonly property bool retry: root.current.captureFailed
+                        visible: (retry || !!root.current.thread) && !root.current.busy && !root.current.screen
                         readonly property bool shortLabel: root.mobileMode && card.width < (card.compact ? 720 : 352)
-                        Layout.preferredWidth: !root.mobileMode ? 172 : shortLabel ? 138 : 204
-                        title: shortLabel ? "Attach screen" : "Attach current screen"
-                        Accessible.name: "Attach current screen"
+                        Layout.preferredWidth: retry ? (reopen.visible ? 72 : 138)
+                                               : !root.mobileMode ? 172 : shortLabel ? 138 : 204
+                        title: retry ? (reopen.visible ? "Retry" : "Retry capture")
+                               : shortLabel ? "Attach screen" : "Attach current screen"
+                        Accessible.name: retry ? "Retry screen capture" : "Attach current screen"
                         onTapped: {
-                            if (root.mobileMode) root.output = panel.screen.name
-                            root.showing = false
+                            if (root.mobileMode) {
+                                root.output = panel.screen.name
+                                root.keyboardWasOpen = session.item.keyboardOpen
+                            }
                             delay.start()
+                            root.showing = false
                         }
                     }
                     Chip {
@@ -586,7 +610,11 @@ ShellRoot {
                         visible: !!root.current.selection
                         Layout.fillWidth: true
                         title: "×   “" + root.current.selection.replace(/\s+/g, " ") + "”"
-                        onTapped: { root.current.selection = ""; root.refresh(root.current) }
+                        onTapped: {
+                            root.current.selection = ""
+                            root.current.selectionRemoved = true
+                            root.refresh(root.current)
+                        }
                     }
                 }
                 Flickable {
@@ -614,7 +642,9 @@ ShellRoot {
                     id: statusLine
                     Layout.fillWidth: true
                     visible: !card.compact && !root.heading && !!text
-                    text: root.current.error || (root.current.state === "waiting" ? "Open T3 Code to respond." :
+                    text: root.current.error || (card.compactRetry ? "No image" :
+                          root.current.captureFailed ? "Screen capture unavailable" :
+                          root.current.state === "waiting" ? "Open T3 Code to respond." :
                           root.current.busy ? "Working…" : "")
                     textFormat: Text.PlainText
                     color: root.muted
