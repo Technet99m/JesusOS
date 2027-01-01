@@ -39,6 +39,7 @@ if (($#)); then
       packages_inputmethods_LatinIME) project=packages/inputmethods/LatinIME ;;
       frameworks_base) project=frameworks/base ;;
       packages_apps_Dialer) project=packages/apps/Dialer ;;
+      packages_modules_IntentResolver) project=packages/modules/IntentResolver ;;
       packages_overlays_Lineage) project=packages/overlays/Lineage ;;
       packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
       packages_apps_Contacts) project=packages/apps/Contacts ;;

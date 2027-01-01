@@ -49,6 +49,7 @@ projects+=(packages/apps/DeskClock)
 # Look at every project before touching any, so a conflict never leaves half a theme.
 failed=0
 projects+=(packages/apps/Messaging)
+projects+=(packages/modules/IntentResolver)
 for project in "${projects[@]}"; do
   if try apply "$project"; then
     state=absent
