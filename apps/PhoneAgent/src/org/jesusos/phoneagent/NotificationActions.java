@@ -73,7 +73,10 @@ final class NotificationActions {
                                 + " reply_id from a result) and text (the complete reply, up to"
                                 + " 2000 characters). The phone always shows the user the recipient"
                                 + " and the text first. handed_over means that the app got the"
-                                + " reply, not that it was delivered. Errors: stale (the"
+                                + " reply, not that it was delivered. A result with"
+                                + " unclear_recipient can't be answered here, so the user has to do"
+                                + " it in the app."
+                                + " Errors: stale (the"
                                 + " notification changed or is gone, so read again and check with"
                                 + " the user that the reply still fits), replied (already"
                                 + " answered), ambiguous or unclear (the app doesn't say exactly"
@@ -156,8 +159,7 @@ final class NotificationActions {
                             store.read(
                                     (String) after,
                                     n -> wants(app, n),
-                                    limit,
-                                    System.currentTimeMillis());
+                                    limit);
                     if (page == null) throw new Refusal("invalid");
                     JSONArray shown = new JSONArray();
                     if (after == null) {
@@ -199,11 +201,10 @@ final class NotificationActions {
         NotificationStore.Entry entry = access.store().find((String) id);
         if (entry == null) throw new Refusal("stale");
         if (access.store().replied(entry)) throw new Refusal("replied");
-        NotificationReader.Reply reply = access.reply(entry);
         NotificationNote note = entry.note;
         // A name that is missing or cut off could be anyone. A group without a name has none here.
-        if (note.title.isEmpty() || note.title.length() >= NotificationNote.MAX_TITLE)
-            throw new Refusal("unclear");
+        if (!note.clear) throw new Refusal(note.redacted ? "stale" : "unclear");
+        NotificationReader.Reply reply = access.reply(entry);
         return Plan.ask(
                         AskFirst.MESSAGE,
                         "Send this reply?",

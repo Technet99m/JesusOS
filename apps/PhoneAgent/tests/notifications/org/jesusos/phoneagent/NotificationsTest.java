@@ -10,6 +10,7 @@ import android.app.RemoteInput;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Parcelable;
+import android.os.SystemClock;
 import android.os.UserManager;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -328,6 +329,14 @@ public final class NotificationsTest {
         page = ok("notifications.history", "{\"after\":\"" + cursor + "\"}");
         same(0, page.getJSONArray("notifications").length());
 
+        // Entries age with the time since the phone started, which setting its clock can't change.
+        reset();
+        post(plain("n", NEWS, "News", "x"));
+        SystemClock.elapsed += NotificationStore.KEEP_MS;
+        same(1, ok("notifications.history", "{}").getJSONArray("notifications").length());
+        SystemClock.elapsed++;
+        same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+
         // Lockdown and an app the user blocked.
         reset();
         post(chat("a", "Anna", "Lunch?", intent));
@@ -346,15 +355,16 @@ public final class NotificationsTest {
 
     private static void bounds() throws Exception {
         NotificationStore store = new NotificationStore();
-        same(true, store.post(note("a", 0), null, true, 0) == null); // Not started.
+        same(true, store.post(note("a", 0), null, true) == null); // Not started.
         store.begin(0);
-        for (int i = 1; i <= 50; i++) store.post(note("noisy", i), null, true, i);
-        same(NotificationStore.MAX_PER_KEY, store.read("start", n -> true, 500, 50).entries.size());
-        for (int i = 0; i < 300; i++) store.post(note("k" + i, 100), null, true, 100);
-        same(NotificationStore.MAX, store.read("start", n -> true, 500, 100).entries.size());
-        long later = 100 + NotificationStore.KEEP_MS;
-        same(NotificationStore.MAX, store.read(null, n -> true, 500, later).entries.size());
-        same(0, store.read(null, n -> true, 500, later + 1).entries.size());
+        for (int i = 1; i <= 50; i++) store.post(note("noisy", i), null, true);
+        same(NotificationStore.MAX_PER_KEY, store.read("start", n -> true, 500).entries.size());
+        for (int i = 0; i < 300; i++) store.post(note("k" + i, 100), null, true);
+        same(NotificationStore.MAX, store.read("start", n -> true, 500).entries.size());
+        SystemClock.elapsed += NotificationStore.KEEP_MS;
+        same(NotificationStore.MAX, store.read(null, n -> true, 500).entries.size());
+        SystemClock.elapsed++;
+        same(0, store.read(null, n -> true, 500).entries.size());
 
         // Long text in many notifications still fits in one reply, and the next page goes on.
         reset();
@@ -611,14 +621,40 @@ public final class NotificationsTest {
         String id = post(chat("a", "Anna", "Lunch?", shared));
         post(chat("b", "Eve", "Hi", shared));
         error("ambiguous", "notifications.reply", reply(id, "x"));
-        for (String name : new String[] {"", "\u200b", "x".repeat(300)}) {
+        // Neither is offered, and the one that was is refused.
+        same(false, ok("notifications.list", "{}").toString().contains("reply_id"));
+        same(false, ok("notifications.history", "{}").toString().contains("reply_id"));
+        // Cut between two characters, and where that would split one. Just short enough works.
+        for (String name :
+                new String[] {
+                    "", "\u200b", "x".repeat(201), "x".repeat(198) + "😀x", "😀".repeat(101)
+                }) {
             reset();
-            error(
-                    "unclear",
-                    "notifications.reply",
-                    reply(post(chat("a", name, "Lunch?", shared)), "x"));
+            unclear(chat("a", name, "Lunch?", shared));
+        }
+        reset();
+        StatusBarNotification account = chat("a", "Anna", "Lunch?", shared);
+        account.getNotification()
+                .extras
+                .with(Notification.EXTRA_SUB_TEXT, "x".repeat(198) + "😀x");
+        unclear(account);
+        for (String name : new String[] {"x".repeat(200), "x".repeat(198) + "😀"}) {
+            reset();
+            PendingIntent whole = intent(CHAT);
+            ok("notifications.reply", reply(post(chat("a", name, "Lunch?", whole)), "x"));
+            same(true, asked.text.startsWith("To: " + name + "\n"));
+            same(1, whole.sent.size());
         }
         same(0, shared.sent.size());
+    }
+
+    /** It is never offered, and refused even with its ID. */
+    private static void unclear(StatusBarNotification posted) throws Exception {
+        same(null, post(posted));
+        same(true, only(ok("notifications.list", "{}")).get("unclear_recipient"));
+        String id = NotificationAccess.open(new Context()).active().get(0).id;
+        error("unclear", "notifications.reply", reply(id, "x"));
+        same(null, asked);
     }
 
     /** Older apps don't mark their reply. Only a conversation makes up for that. */
@@ -676,9 +712,7 @@ public final class NotificationsTest {
         for (Object[] one : unclear) {
             reset();
             PendingIntent intent = intent(CHAT);
-            String id = post(people(null, intent, one));
-            error("unclear", "notifications.reply", reply(id, "x"));
-            same(null, asked);
+            unclear(people(null, intent, one));
             same(0, intent.sent.size());
             JSONObject read = only(ok("notifications.list", "{}"));
             same(true, read.get("group_chat"));

@@ -68,7 +68,12 @@ final class NotificationNote {
     final int uid;
     final long time;
     final boolean summary, ongoing, redacted, groupChat;
+
+    /** It says in full who would get a reply. Otherwise nobody can approve one. */
+    final boolean clear;
+
     final List<Message> messages;
+    private final boolean answerable;
 
     NotificationNote(Draft draft) {
         key = draft.key;
@@ -80,11 +85,13 @@ final class NotificationNote {
         time = draft.time;
         summary = draft.summary;
         ongoing = draft.ongoing;
+        answerable = draft.reply != null;
         digest = digest(draft);
         redacted = draft.secret || code(draft);
         groupChat = draft.groupChat;
         title = redacted || groupChat && !draft.named ? "" : line(draft.title, MAX_TITLE);
         detail = redacted ? "" : line(draft.detail, MAX_TITLE);
+        clear = !title.isEmpty() && whole(draft.title) && whole(draft.detail);
         List<Message> kept = new ArrayList<>();
         if (!redacted) {
             int from = Math.max(0, draft.messages.size() - MAX_MESSAGES);
@@ -132,6 +139,7 @@ final class NotificationNote {
         }
         if (groupChat) json.put("group_chat", true);
         if (redacted) json.put("redacted", true);
+        else if (answerable && !clear) json.put("unclear_recipient", true);
         if (ongoing) json.put("ongoing", true);
         if (removed) json.put("removed", true);
         if (id != null) json.put("reply_id", id);
@@ -148,7 +156,15 @@ final class NotificationNote {
 
     /** One line without hidden characters, so that it can't pass for a part of something else. */
     static String line(String value, int limit) {
-        return cut(Fields.clean(value).replaceAll("[\\s\\p{Z}]+", " ").trim(), limit);
+        return cut(line(value), limit);
+    }
+
+    private static String line(String value) {
+        return Fields.clean(value).replaceAll("[\\s\\p{Z}]+", " ").trim();
+    }
+
+    private static boolean whole(String value) {
+        return line(value).length() <= MAX_TITLE;
     }
 
     private static String cut(String value, int limit) {

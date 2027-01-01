@@ -1,5 +1,6 @@
 package org.jesusos.phoneagent;
 
+import android.os.SystemClock;
 import java.security.SecureRandom;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -21,7 +22,7 @@ import org.json.JSONObject;
 
 /**
  * Notifications since the user gave access, in memory only. It is bounded by count and age, and
- * {@link #clear} forgets everything. No Android calls.
+ * {@link #clear} forgets everything.
  */
 final class NotificationStore {
     static final int MAX = 200;
@@ -32,7 +33,7 @@ final class NotificationStore {
     static final class Entry {
         final String id = UUID.randomUUID().toString();
         final NotificationNote note;
-        private final long seen;
+        private final long seen; // Since the phone started, as the user can set its clock.
         private long sequence; // 0 if it was only seen on the screen, so it isn't history.
         private Object action; // The PendingIntent of its reply, while it is active.
         private boolean removed;
@@ -75,7 +76,10 @@ final class NotificationStore {
     private long last;
     private boolean waiting;
 
-    /** Starts a new history. What is already showing can be listed but isn't part of it. */
+    /**
+     * Starts a new history at this time of day. What is already showing can be listed but isn't part
+     * of it.
+     */
     synchronized void begin(long now) {
         clear();
         epoch = String.format("%08x", random.nextInt());
@@ -95,8 +99,9 @@ final class NotificationStore {
      * arrived is history. One that is merely still showing may be from before the user gave access
      * or excluded its app.
      */
-    synchronized Entry post(NotificationNote note, Object action, boolean arrived, long now) {
+    synchronized Entry post(NotificationNote note, Object action, boolean arrived) {
         if (epoch.isEmpty()) return null;
+        long now = SystemClock.elapsedRealtime();
         expire(now);
         Entry old = active.get(note.key);
         boolean same = old != null && old.note.digest.equals(note.digest);
@@ -158,7 +163,14 @@ final class NotificationStore {
 
     /** With an ID only if this exact version can still be answered. */
     synchronized JSONObject json(Entry entry) throws JSONException {
-        return entry.note.json(open(entry) ? entry.id : null, entry.removed);
+        return entry.note.json(open(entry) && !shared(entry) ? entry.id : null, entry.removed);
+    }
+
+    /** Another notification has the same reply, so it isn't known which one would be answered. */
+    private boolean shared(Entry entry) {
+        for (Entry other : active.values())
+            if (other != entry && entry.action.equals(other.action)) return true;
+        return false;
     }
 
     private static boolean open(Entry entry) {
@@ -180,8 +192,8 @@ final class NotificationStore {
      * Without a cursor the newest entries, and with one the entries after it. Both are in the order
      * they arrived. "start" reads from the beginning. Returns null for a malformed cursor.
      */
-    synchronized Page read(String after, Predicate<NotificationNote> wanted, int limit, long now) {
-        expire(now);
+    synchronized Page read(String after, Predicate<NotificationNote> wanted, int limit) {
+        expire(SystemClock.elapsedRealtime());
         long from = -1;
         boolean restarted = false;
         if ("start".equals(after)) {
@@ -227,7 +239,7 @@ final class NotificationStore {
             String started = epoch;
             long end = System.nanoTime() + millis * 1_000_000;
             while (started.equals(epoch) && !gone.getAsBoolean()) {
-                Page page = read(after, wanted, 1, System.currentTimeMillis());
+                Page page = read(after, wanted, 1);
                 if (page == null || !page.entries.isEmpty()) break;
                 long left = (end - System.nanoTime()) / 1_000_000;
                 if (left <= 0) break;
@@ -255,7 +267,7 @@ final class NotificationStore {
     }
 
     private void expire(long now) {
-        history.removeIf(e -> now - e.seen > KEEP_MS || e.seen > now);
+        history.removeIf(e -> now - e.seen > KEEP_MS);
     }
 
     private void trim(String key) {

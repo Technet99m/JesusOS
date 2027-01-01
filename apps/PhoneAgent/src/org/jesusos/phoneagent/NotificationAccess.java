@@ -179,9 +179,8 @@ public final class NotificationAccess extends NotificationListenerService {
                     NotificationReader.note(posted, label(posted.getPackageName()));
             return store.post(
                     note,
-                    reply == null || note.redacted ? null : reply.intent,
-                    arrived,
-                    System.currentTimeMillis());
+                    reply == null || note.redacted || !note.clear ? null : reply.intent,
+                    arrived);
         } catch (RuntimeException malformed) {
             return null; // Another app made it. Never log any part of it.
         }
