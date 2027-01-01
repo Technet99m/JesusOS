@@ -93,6 +93,7 @@ if (($#)); then
   "$ui/apply.sh" check "$work/platform"
   java -cp "$work/classes" com.android.inputmethod.KeyboardResourcesCheck "$work/platform"
   java -cp "$work/classes" com.android.systemui.shade.QuickSettingsResourcesCheck "$work/platform"
+  java -cp "$work/classes" org.lineageos.twelve.PlayerResourcesCheck "$work/platform"
   for file in "$recovery/res-xxxhdpi/images/fastbootd.png" \
     "$work/platform/vendor/jesus/branding/lineage-sdk/lineage/res/res/values-uk/strings.xml"; do
     cp "$file" "$work/original"

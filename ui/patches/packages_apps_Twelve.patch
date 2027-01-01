@@ -327,7 +327,7 @@ index 0000000000000000000000000000000000000000..4367e190de60671cce1ee4caafd37a2e
 +</selector>
 diff --git a/app/src/main/res/color/jesus_player_tile.xml b/app/src/main/res/color/jesus_player_tile.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..ef11ba6971ab493634e797e4f934916eeabb3a8d
+index 0000000000000000000000000000000000000000..044b5c730748590734af5fcf014fe1d33def47ab
 --- /dev/null
 +++ b/app/src/main/res/color/jesus_player_tile.xml
 @@ -0,0 +1,9 @@
@@ -337,8 +337,23 @@ index 0000000000000000000000000000000000000000..ef11ba6971ab493634e797e4f934916e
 +     SPDX-License-Identifier: Apache-2.0
 +-->
 +<selector xmlns:android="http://schemas.android.com/apk/res/android">
-+    <item android:alpha="0.38" android:color="@color/jos_text" android:state_enabled="false" />
++    <item android:color="@color/jos_text_muted" android:state_enabled="false" />
 +    <item android:color="@color/jos_accent" />
++</selector>
+diff --git a/app/src/main/res/color/jesus_player_tile_primary.xml b/app/src/main/res/color/jesus_player_tile_primary.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c4367b155ccf89cf3c5b13d22416680e9d544f7
+--- /dev/null
++++ b/app/src/main/res/color/jesus_player_tile_primary.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:color="@color/jos_text_muted" android:state_enabled="false" />
++    <item android:color="@color/jos_on_accent" />
 +</selector>
 diff --git a/app/src/main/res/drawable/jesus_player_progress.xml b/app/src/main/res/drawable/jesus_player_progress.xml
 new file mode 100644
@@ -425,6 +440,28 @@ index d234ffea30ea72fd2b40799924be3b4091308124..f3356499c168a19589dedd4a857c1e19
                      android:layout_marginBottom="24dp" />
  
                  <include
+diff --git a/app/src/main/res/layout/fragment_library.xml b/app/src/main/res/layout/fragment_library.xml
+index 0812dfd7138b6fe07a42903bfcb54310aab1fd2e..b3243e69f7c338e008f30aecd3b17c4f1583e1fd 100644
+--- a/app/src/main/res/layout/fragment_library.xml
++++ b/app/src/main/res/layout/fragment_library.xml
+@@ -4,6 +4,7 @@
+      SPDX-License-Identifier: Apache-2.0
+ -->
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+     android:orientation="vertical">
+@@ -11,7 +12,8 @@
+     <com.google.android.material.tabs.TabLayout
+         android:id="@+id/tabLayout"
+         android:layout_width="match_parent"
+-        android:layout_height="wrap_content" />
++        android:layout_height="wrap_content"
++        app:tabMode="auto" />
+ 
+     <androidx.viewpager2.widget.ViewPager2
+         android:id="@+id/viewPager2"
 diff --git a/app/src/main/res/layout/fragment_now_playing.xml b/app/src/main/res/layout/fragment_now_playing.xml
 index 783893126a575a33e8b990890b724966b9344cd1..813d33184b20b0d2fe29b2d4a24862a2fdc0cea8 100644
 --- a/app/src/main/res/layout/fragment_now_playing.xml
@@ -533,6 +570,18 @@ index 783893126a575a33e8b990890b724966b9344cd1..813d33184b20b0d2fe29b2d4a24862a2
                  android:layout_marginBottom="24dp"
                  app:layout_constraintBottom_toTopOf="@+id/bottomBarMaterialCardView"
                  app:layout_constraintEnd_toEndOf="parent"
+diff --git a/app/src/main/res/layout/list_item.xml b/app/src/main/res/layout/list_item.xml
+index 65c5a5ff81337c764fdefa95c447cfd49093f41b..338ce3a6c7be0e9bf7dbd634933520bb7968cb5e 100644
+--- a/app/src/main/res/layout/list_item.xml
++++ b/app/src/main/res/layout/list_item.xml
+@@ -36,6 +36,7 @@
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+         android:layout_marginEnd="16dp"
++        android:fontFamily="variable-body-medium"
+         android:visibility="gone"
+         app:tint="@color/list_item_secondary"
+         tools:text="Leading"
 diff --git a/app/src/main/res/layout/now_playing_bottom_bar.xml b/app/src/main/res/layout/now_playing_bottom_bar.xml
 index 7f5062ad24b67fc59804328a469f83d47715e7bd..c0bb848ebaa8a4b5c5102d21cac70b1fb3ecc571 100644
 --- a/app/src/main/res/layout/now_playing_bottom_bar.xml
@@ -676,7 +725,7 @@ index a887b39bfe64629d2518a6707e5995c77964eda0..47fa460e7036cb9360b046af32214e9e
          </LinearLayout>
  
 diff --git a/app/src/main/res/layout/now_playing_media_controls.xml b/app/src/main/res/layout/now_playing_media_controls.xml
-index 33708b9d9904c27cea52ab17bce938a0de0d9f5c..36cdf0ffc7794cce48cdd1fadb326c99bf6db454 100644
+index 33708b9d9904c27cea52ab17bce938a0de0d9f5c..1e6ce2e0a728486fd792ecc9949ba532146f90da 100644
 --- a/app/src/main/res/layout/now_playing_media_controls.xml
 +++ b/app/src/main/res/layout/now_playing_media_controls.xml
 @@ -3,84 +3,85 @@
@@ -816,7 +865,7 @@ index 33708b9d9904c27cea52ab17bce938a0de0d9f5c..36cdf0ffc7794cce48cdd1fadb326c99
 +
 +        <ImageButton
 +            android:id="@+id/playPauseMaterialButton"
-+            style="@style/JesusPlayer.Tile"
++            style="@style/JesusPlayer.Tile.Primary"
 +            android:layout_marginHorizontal="@dimen/jos_space_3"
 +            android:contentDescription="@string/exo_controls_play_description"
 +            app:srcCompat="@drawable/ic_play_arrow" />
@@ -898,12 +947,31 @@ index b1946668f2125c11da1cbbb31c3ef341ce7d9c14..955971cb1477388a13477f410d19eb69
  
      <LinearLayout
          android:layout_width="wrap_content"
+diff --git a/app/src/main/res/values/jesus_fonts.xml b/app/src/main/res/values/jesus_fonts.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..72280dcbab465a8b353ea96c0b889ee7a598d2d1
+--- /dev/null
++++ b/app/src/main/res/values/jesus_fonts.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Every Material text style takes its font from these names. Material asks for sans-serif, which
++     stays Roboto. The system text roles are JetBrains Mono. -->
++<resources>
++    <string name="m3_ref_typeface_brand_medium" translatable="false">variable-body-medium-emphasized</string>
++    <string name="m3_ref_typeface_brand_regular" translatable="false">variable-body-medium</string>
++    <string name="m3_ref_typeface_plain_medium" translatable="false">variable-body-medium-emphasized</string>
++    <string name="m3_ref_typeface_plain_regular" translatable="false">variable-body-medium</string>
++</resources>
 diff --git a/app/src/main/res/values/jesus_player.xml b/app/src/main/res/values/jesus_player.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..fcc33ba67dbd55866785e5ac6e8ffe96b14f9ea7
+index 0000000000000000000000000000000000000000..9e083c88d1464d0b552a81772b9531f1a82f731b
 --- /dev/null
 +++ b/app/src/main/res/values/jesus_player.xml
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,63 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -951,6 +1019,12 @@ index 0000000000000000000000000000000000000000..fcc33ba67dbd55866785e5ac6e8ffe96
 +        <item name="android:scaleType">fitCenter</item>
 +        <item name="android:tint">@color/jesus_player_tile</item>
 +        <item name="android:tintMode">src_in</item>
++    </style>
++
++    <!-- Play and pause, the one filled tile -->
++    <style name="JesusPlayer.Tile.Primary">
++        <item name="android:background">@drawable/jos_button_primary</item>
++        <item name="android:tint">@color/jesus_player_tile_primary</item>
 +    </style>
 +
 +    <!-- Thin frame without a fill -->
