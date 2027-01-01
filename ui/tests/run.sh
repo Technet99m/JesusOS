@@ -14,7 +14,7 @@ git -C "$work" apply --include='*/places/Usage.java' "$ui/patches/packages_apps_
 mkdir "$work/platform" "$work/classes"
 # Take the palette and gesture policy out of the patch, so the test covers what is really applied.
 git init -q "$work/base"
-git -C "$work/base" apply --include='*/theme/NamedPalette.java' --include='*/shade/QuickPulldown.java' "$ui/patches/frameworks_base.patch"
+git -C "$work/base" apply --include='*/theme/NamedPalette.java' --include='*/shade/QuickPulldown.java' --include='*/shade/ShadeLayout.java' --include='*/viewmodel/LockscreenGroup.java' "$ui/patches/frameworks_base.patch"
 find "$work/base/packages" "$ui/tests" -name '*.java' -print0 |
   xargs -0 javac -encoding UTF-8 -d "$work/classes" \
     "$ui"/vendor/fetch/src/org/jesusos/fetch/{ProcStat,History,Units,Sampler,Live}.java \
@@ -29,6 +29,8 @@ java -cp "$work/classes" org.jesusos.fetch.ReadingsTest
 java -cp "$work/classes" org.jesusos.fetch.LiveTest
 java -cp "$work/classes" com.android.systemui.shade.QuickPulldownCheck
 java -cp "$work/classes" com.android.inputmethod.latin.ChatLanguagesTest
+java -cp "$work/classes" com.android.systemui.qs.panels.shade.ShadeLayoutTest
+java -cp "$work/classes" com.android.systemui.keyguard.ui.viewmodel.LockscreenGroupTest
 
 # With a platform tree, also apply and revert against copies of the files the patches touch.
 if (($#)); then

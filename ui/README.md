@@ -39,7 +39,32 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
 
 - **SystemUI:** six exact palettes (Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest),
   chosen in Wallpaper & style. Any other colour, or raised contrast, keeps stock Material You.
-  Bordered modules behind the clock and system icons, and borders on tiles and notifications.
+  Borders on tiles and pop-up notifications.
+- **Status bar:** framed modules with their own background: the time in lilac, one notification
+  count, the connection icons and the battery as five squares. The battery turns pink from 20%
+  and shows a bolt while charging. The lock screen and the shade keep a plain bar.
+- Lock screen PIN, pattern and password: framed tiles under a small cross, one square per digit, and
+  a pattern that joins into one shape. A wrong try is pink and says so in words. During a lockout the
+  cross takes the keypad's place, empties and fills from the bottom. Android still checks the
+  credential, sets the wait and offers the emergency call; the cross only shows it.
+- Lock screen: a plain background with the cross, "jesus os" and up to three notifications as plain
+  lines, with the time in the bar. A wallpaper chosen for the lock screen doesn't show. Android still
+  decides which notifications appear and what they may show. While charging the cross is the battery
+  level. Music adds one line with controls and moving squares. Emergency is Android's own button. The
+  always-on display keeps Android's clock. There are no corner shortcuts unless you pick some in
+  Settings. They stand above Emergency and the unlock hint.
+- **Shade:** live tiles two cells wide, icon tiles, gaps, and two upright sliders of ten squares for
+  brightness and media volume, the same in both stages of the shade. **Edit** moves everything by
+  dragging, takes tiles out and changes the length of the sliders; TalkBack has an action for each.
+  Android still keeps the list of tiles, and only their places are saved here, for each user.
+- **Notifications in the shade:** one frame with its title set into the border and a line between two
+  notifications. Clear all is plain text below it, next to Android's history and settings buttons.
+- **Power menu:** a framed list at the bottom of the screen. Power off and restart need a second tap.
+  Lockdown, lock and emergency work as in Android.
+- **Volume pop-up:** the upright squares of the shade in a small frame beside the buttons. Tapping the
+  icon opens Android's volume settings, which also have the ringer.
+- **New notifications:** a small window in the top right corner with the app's name in its border. Calls,
+  alarms and notifications with their own view keep Android's pop-up and its buttons.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
