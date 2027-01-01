@@ -67,7 +67,7 @@
         <favorite launcher:uri="#Intent;action=android.intent.action.CAMERA_BUTTON;end" />
     </resolve>
 
-    <!-- Screen 0 -->
+    <!-- Screen 0: only widgets. Apps are in the dock, on the next screen and in search. -->
     <appwidget
         launcher:packageName="org.jesusos.fetch"
         launcher:className="org.jesusos.fetch.FetchWidget"
@@ -75,16 +75,16 @@
         launcher:x="0"
         launcher:y="0"
         launcher:spanX="5"
-        launcher:spanY="3" />
+        launcher:spanY="2" />
 
-    <!-- Agents: centre of the row above the dock. Skipped if the app is not installed. -->
-    <favorite
-        launcher:packageName="org.jesusos.assistant"
-        launcher:className="org.jesusos.assistant.T3Activity"
+    <appwidget
+        launcher:packageName="org.jesusos.fetch"
+        launcher:className="org.jesusos.fetch.MonitorWidget"
         launcher:screen="0"
-        launcher:x="2"
-        launcher:y="-1" />
-
+        launcher:x="0"
+        launcher:y="2"
+        launcher:spanX="5"
+        launcher:spanY="3" />
 
     <!-- Screen 1 -->
     <appwidget
@@ -124,6 +124,14 @@
         launcher:className="com.android.settings.Settings"
         launcher:screen="1"
         launcher:x="3"
+        launcher:y="-1" />
+
+    <!-- Agents. Skipped if the app is not installed. -->
+    <favorite
+        launcher:packageName="org.jesusos.assistant"
+        launcher:className="org.jesusos.assistant.T3Activity"
+        launcher:screen="1"
+        launcher:x="4"
         launcher:y="-1" />
 
 </favorites>

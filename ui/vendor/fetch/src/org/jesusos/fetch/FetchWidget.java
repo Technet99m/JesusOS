@@ -21,15 +21,21 @@ import java.util.Map;
 
 /** The cross and a short system summary for the first home screen, in the spirit of fastfetch. */
 public final class FetchWidget extends AppWidgetProvider {
-    // The smallest widget each layout is for, and the width of its cross.
-    private static final float[][] SIZES = {{280, 200, 72}, {320, 200, 80}, {360, 230, 106}};
+    // The smallest widgets there is a layout for, and the width of the cross if it isn't too high.
+    // Two rows of the launcher are about 170 dp on a short phone and 290 dp on a tall one.
+    private static final float[][] WIDTHS = {{280, 72}, {320, 80}, {360, 106}};
+    private static final float[] HEIGHTS = {80, 110, 140, 170, 200, 230};
     // The cross is 12 squares high and 8 wide, with gaps between them.
     private static final float TALL = 721f / 477;
-    // Outer and card padding, and the gap after the cross
-    private static final float AROUND = 16 + 32 + 18, ENDS = 16 + 36;
+    // Card padding, and the gap after the cross
+    private static final float AROUND = 32 + 18, SIDES = 16;
+    private static final float PADDING = 18, TIGHT = 10, TIGHT_BELOW = 200;
     private static final float NAME_SP = 18, TEXT_SP = 14, CHAR = .6f, LINE = 1.32f;
     private static final float KEY_LINES = 3, KEY_GAP = 3, ROW_GAP = 4;
-    private static final int ROWS = 5;
+    // The most useful one first
+    private static final int[] ROWS = {
+        R.id.mem_row, R.id.up_row, R.id.date_row, R.id.disk_row, R.id.os_row
+    };
     // Letters in a date like "Fri 31 Dec", and the smallest cross that still looks like one
     private static final int DATE = 10, LEAST = 40;
 
@@ -45,8 +51,13 @@ public final class FetchWidget extends AppWidgetProvider {
     /** The launcher takes the largest layout that fits and changes it when the widget is resized. */
     static RemoteViews build(Context context, Values values) {
         Map<SizeF, RemoteViews> views = new HashMap<>();
-        for (float[] size : SIZES)
-            views.put(new SizeF(size[0], size[1]), build(context, values, size[0], size[1], size[2]));
+        for (float[] width : WIDTHS)
+            for (float height : HEIGHTS)
+                // RemoteViews accepts up to 16 sizes. The widest cross needs the highest ones.
+                if (width[0] < 360 || height >= 170)
+                    views.put(
+                            new SizeF(width[0], height),
+                            build(context, values, width[0], height, width[1]));
         return new RemoteViews(views);
     }
 
@@ -57,6 +68,12 @@ public final class FetchWidget extends AppWidgetProvider {
         float room = width - AROUND - KEY_LINES * line - KEY_GAP;
         // With large text the cross makes way for the words.
         cross = Math.min(cross, room - DATE * text * CHAR);
+        float padding = height < TIGHT_BELOW ? TIGHT : PADDING;
+        float inside = height - 2 * padding;
+        cross = Math.min(cross, inside / TALL);
+        float density = context.getResources().getDisplayMetrics().density;
+        int sides = Math.round(SIDES * density), ends = Math.round(padding * density);
+        views.setViewPadding(android.R.id.background, sides, ends, sides, ends);
         boolean shown = cross >= LEAST;
         views.setViewVisibility(R.id.cross, shown ? View.VISIBLE : View.GONE);
         if (shown) {
@@ -67,13 +84,11 @@ public final class FetchWidget extends AppWidgetProvider {
         int letters = (int) (room / (text * CHAR));
         text(context, views, R.id.mem, R.string.memory, values.memory(letters));
         text(context, views, R.id.disk, R.string.disk, values.disk(letters));
-        // Large text in a low widget: the other rows matter more.
-        int rows =
-                (int)
-                        ((height - ENDS - InfoWidget.sp(context, NAME_SP) * LINE)
-                                / (line + ROW_GAP));
-        views.setViewVisibility(R.id.os_row, rows >= ROWS ? View.VISIBLE : View.GONE);
-        views.setViewVisibility(R.id.disk_row, rows >= ROWS - 1 ? View.VISIBLE : View.GONE);
+        // Whole rows drop out of a low widget, the least useful one first.
+        float free = inside - InfoWidget.sp(context, NAME_SP) * LINE;
+        int rows = (int) (free / (line + ROW_GAP));
+        for (int i = 0; i < ROWS.length; i++)
+            views.setViewVisibility(ROWS[i], i < rows ? View.VISIBLE : View.GONE);
 
         // Counts from boot, so it ticks in the launcher without waking this app.
         views.setChronometer(R.id.uptime, 0, null, true);
