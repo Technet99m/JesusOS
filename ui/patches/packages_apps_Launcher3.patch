@@ -132,6 +132,103 @@ index afa87a5619fe4b7c7781a21b7f4aaccf677a6188..4c7dd29d17ebd53d5fee64412be55bc7
                          widthPx,
                          heightPx
                  );
+diff --git a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
+index b1385707ef06cc689bcba816c1417d9507dba2a5..c8fe1ae61f2e0731373377cacfbc80c36c0bebb7 100644
+--- a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
++++ b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
+@@ -36,6 +36,7 @@ import com.android.app.animation.Interpolators.LINEAR
+ import com.android.launcher3.Flags
+ import com.android.launcher3.LauncherAnimUtils.HOTSEAT_SCALE_PROPERTY_FACTORY
+ import com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_WORKSPACE_STATE
++import com.android.launcher3.LauncherAnimUtils.SCALE_PROPERTY
+ import com.android.launcher3.LauncherAnimUtils.VIEW_ALPHA
+ import com.android.launcher3.LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY
+ import com.android.launcher3.LauncherState
+@@ -143,6 +144,16 @@ class ScalingWorkspaceRevealAnim(
+             MAX_SIZE,
+             SCALE_INTERPOLATOR,
+         )
++        // The page indicator stays above the dock, which would cover it otherwise.
++        val pageIndicator = workspace.pageIndicator
++        workspace.setPivotToScaleWithSelf(pageIndicator)
++        animation.addFloat(
++            pageIndicator,
++            SCALE_PROPERTY,
++            fromSize,
++            MAX_SIZE,
++            SCALE_INTERPOLATOR,
++        )
+ 
+         if (playAlphaReveal) {
+             // Fade in quickly at the beginning of the animation, so the content doesn't look like
+@@ -266,6 +277,7 @@ class ScalingWorkspaceRevealAnim(
+                     // itself.
+                     workspace.alpha = MAX_ALPHA
+                     hotseat.alpha = MAX_ALPHA
++                    SCALE_PROPERTY.set(pageIndicator, MAX_SIZE)
+                     if (!hotseat.isVisible || !workspace.isVisible) {
+                         Log.e(
+                             TAG,
+diff --git a/quickstep/src/com/android/quickstep/util/WorkspaceRevealAnim.java b/quickstep/src/com/android/quickstep/util/WorkspaceRevealAnim.java
+index d34915863776e6c4b325edaed64f0e9a6b52f026..ed59fce9017b41960ff198bc7e6fef4e57f73b0e 100644
+--- a/quickstep/src/com/android/quickstep/util/WorkspaceRevealAnim.java
++++ b/quickstep/src/com/android/quickstep/util/WorkspaceRevealAnim.java
+@@ -17,6 +17,7 @@ package com.android.quickstep.util;
+ 
+ import static com.android.launcher3.LauncherAnimUtils.HOTSEAT_SCALE_PROPERTY_FACTORY;
+ import static com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_REVEAL_ANIM;
++import static com.android.launcher3.LauncherAnimUtils.SCALE_PROPERTY;
+ import static com.android.launcher3.LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY;
+ import static com.android.launcher3.LauncherState.BACKGROUND_APP;
+ import static com.android.launcher3.LauncherState.NORMAL;
+@@ -77,6 +78,9 @@ public class WorkspaceRevealAnim {
+         // Add reveal animations.
+         addRevealAnimatorsForView(workspace, WORKSPACE_SCALE_PROPERTY);
+         addRevealAnimatorsForView(launcher.getHotseat(), HOTSEAT_SCALE_PROPERTY);
++        // The page indicator stays above the dock, which would cover it otherwise.
++        workspace.setPivotToScaleWithSelf(workspace.getPageIndicator());
++        addScaleAnimatorForView(workspace.getPageIndicator(), SCALE_PROPERTY);
+ 
+         // Add overview scrim animation.
+         if (animateOverviewScrim) {
+@@ -116,10 +120,7 @@ public class WorkspaceRevealAnim {
+     }
+ 
+     private <T extends View>  void addRevealAnimatorsForView(T v, FloatProperty<T> scaleProperty) {
+-        ObjectAnimator scale = ObjectAnimator.ofFloat(v, scaleProperty, mScaleStart, 1f);
+-        scale.setDuration(DURATION_MS);
+-        scale.setInterpolator(Interpolators.DECELERATED_EASE);
+-        mAnimators.play(scale);
++        addScaleAnimatorForView(v, scaleProperty);
+ 
+         ObjectAnimator alpha = ObjectAnimator.ofFloat(v, View.ALPHA, 0, 1f);
+         alpha.setDuration(DURATION_MS);
+@@ -129,12 +130,24 @@ public class WorkspaceRevealAnim {
+         mAnimators.addListener(new AnimatorListenerAdapter() {
+             @Override
+             public void onAnimationEnd(Animator animation) {
+-                scaleProperty.set(v, 1f);
+                 v.setAlpha(1f);
+             }
+         });
+     }
+ 
++    private <T extends View> void addScaleAnimatorForView(T v, FloatProperty<T> scaleProperty) {
++        ObjectAnimator scale = ObjectAnimator.ofFloat(v, scaleProperty, mScaleStart, 1f);
++        scale.setDuration(DURATION_MS);
++        scale.setInterpolator(Interpolators.DECELERATED_EASE);
++        mAnimators.play(scale);
++        mAnimators.addListener(new AnimatorListenerAdapter() {
++            @Override
++            public void onAnimationEnd(Animator animation) {
++                scaleProperty.set(v, 1f);
++            }
++        });
++    }
++
+     /**
+      * Setup workspace with 0 duration.
+      */
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
 index 4ca0a119f5eaade708989b74d4c0ed6b55594959..7ebc49072499a51d18e89b63309aca4037d6f3d5 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
@@ -858,7 +955,7 @@ index fd203ab04c0f542cd748ee3cf967a49e737fc23b..5102918072945efb4ff87b08a7915db4
                      mDeviceProperties.getInsets().left + mWorkspaceProfile.getEdgeMarginPx(),
                      mDeviceProperties.getInsets().top + getDropTargetProfile().getBarSizePx()
 diff --git a/src/com/android/launcher3/Hotseat.java b/src/com/android/launcher3/Hotseat.java
-index 1fe1e931af532922420a7862d84bf238d99f2596..aef29efba5720d5d51213de0b04d06201f89f242 100644
+index 1fe1e931af532922420a7862d84bf238d99f2596..2e09d72512957859166d62f87516d971c5d9cb2a 100644
 --- a/src/com/android/launcher3/Hotseat.java
 +++ b/src/com/android/launcher3/Hotseat.java
 @@ -26,16 +26,22 @@ import android.animation.ObjectAnimator;
@@ -939,15 +1036,25 @@ index 1fe1e931af532922420a7862d84bf238d99f2596..aef29efba5720d5d51213de0b04d0620
              setGridSize(dp.getHotseatProfile().getNumShownIcons(), 1);
          }
      }
-@@ -289,6 +321,7 @@ public class Hotseat extends CellLayout implements Insettable {
+@@ -289,9 +321,16 @@ public class Hotseat extends CellLayout implements Insettable {
              lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
              lp.height = grid.getHotseatProfile().getBarSizePx();
          }
 +        lp.bottomMargin = grid.getChatLineHeightPx();
  
          Rect padding = grid.getHotseatLayoutPadding(getContext());
-         setPadding(padding.left, padding.top, padding.right, padding.bottom);
-@@ -330,6 +363,48 @@ public class Hotseat extends CellLayout implements Insettable {
+-        setPadding(padding.left, padding.top, padding.right, padding.bottom);
++        // The bar is higher than the icons. It has to fit in this view, because animations draw
++        // the view in a layer, which cuts off everything outside.
++        int room = grid.hasDockSearch() ? Math.max(0,
++                getResources().getDimensionPixelSize(R.dimen.dock_height)
++                        - (lp.height - padding.top - padding.bottom)) : 0;
++        if (room > 0) lp.height += room;
++        setPadding(padding.left, padding.top + room, padding.right, padding.bottom);
+         setLayoutParams(lp);
+         InsettableFrameLayout.dispatchInsets(this, insets);
+     }
+@@ -330,6 +369,48 @@ public class Hotseat extends CellLayout implements Insettable {
          return false;
      }
  
@@ -996,7 +1103,7 @@ index 1fe1e931af532922420a7862d84bf238d99f2596..aef29efba5720d5d51213de0b04d0620
      @Override
      protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
          super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-@@ -348,6 +423,7 @@ public class Hotseat extends CellLayout implements Insettable {
+@@ -348,6 +429,7 @@ public class Hotseat extends CellLayout implements Insettable {
      @Override
      protected void onLayout(boolean changed, int l, int t, int r, int b) {
          super.onLayout(changed, l, t, r, b);
@@ -1853,10 +1960,10 @@ index 4a8c96b3bd37a493e753d73e83a2721e723603f6..93627cf637d315c6f1c49b8d1069c903
  
 diff --git a/src/com/android/launcher3/allapps/search/MoreResults.java b/src/com/android/launcher3/allapps/search/MoreResults.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..d95b585d30ed13e7fa0e8b736a21d37508bb2f06
+index 0000000000000000000000000000000000000000..991974c0a33ec6f4a94d3426521537ffbfec636a
 --- /dev/null
 +++ b/src/com/android/launcher3/allapps/search/MoreResults.java
-@@ -0,0 +1,302 @@
+@@ -0,0 +1,328 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1890,6 +1997,8 @@ index 0000000000000000000000000000000000000000..d95b585d30ed13e7fa0e8b736a21d375
 +import android.widget.ImageView;
 +import android.widget.TextView;
 +
++import androidx.annotation.VisibleForTesting;
++
 +import com.android.launcher3.R;
 +import com.android.launcher3.Utilities;
 +import com.android.launcher3.allapps.BaseAllAppsAdapter;
@@ -1913,6 +2022,8 @@ index 0000000000000000000000000000000000000000..d95b585d30ed13e7fa0e8b736a21d375
 +
 +    private static final String TAG = "MoreResults";
 +    private static final int MOST_OF_A_KIND = 3;
++    /** How much further apart the white and grey of an action's icon get. */
++    private static final float SYMBOL_CONTRAST = 1.6f;
 +    private static final String FILE = "search";
 +    private static final String ASKED = "asked_for_contacts";
 +
@@ -2048,7 +2159,7 @@ index 0000000000000000000000000000000000000000..d95b585d30ed13e7fa0e8b736a21d375
 +            if (name == null) continue;
 +            Drawable icon = launcherApps.getShortcutIconDrawable(
 +                    action, context.getResources().getDisplayMetrics().densityDpi);
-+            if (icon != null) icon.mutate().setColorFilter(inAccent(context, false));
++            if (icon != null) icon.mutate().setColorFilter(inAccent(context));
 +            found.add(new Item(name, app.toString(), icon, true,
 +                    (launcher, view) -> {
 +                        try {
@@ -2070,23 +2181,45 @@ index 0000000000000000000000000000000000000000..d95b585d30ed13e7fa0e8b736a21d375
 +        return TextUtils.isEmpty(name) ? null : name.toString();
 +    }
 +
-+    /** Draws an icon in shades of the accent colour, with light and dark swapped if asked. */
-+    private static ColorMatrixColorFilter inAccent(Context context, boolean swapped) {
++    /** Draws an icon in shades of the accent colour. */
++    private static ColorMatrixColorFilter inAccent(Context context) {
 +        int accent = context.getColor(R.color.materialColorPrimary);
 +        ColorMatrix colors = new ColorMatrix();
 +        colors.setSaturation(0);
-+        if (swapped) {
-+            colors.postConcat(new ColorMatrix(new float[] {
-+                    -1, 0, 0, 0, 255,
-+                    0, -1, 0, 0, 255,
-+                    0, 0, -1, 0, 255,
-+                    0, 0, 0, 1, 0}));
-+        }
 +        ColorMatrix tint = new ColorMatrix();
 +        tint.setScale(((accent >> 16) & 255) / 255f, ((accent >> 8) & 255) / 255f,
 +                (accent & 255) / 255f, 1);
 +        colors.postConcat(tint);
 +        return new ColorMatrixColorFilter(colors);
++    }
++
++    /**
++     * Draws an icon that fills its shape in two colours: most are a grey symbol on white. The
++     * picked row has the colour of the tile, so there they swap.
++     */
++    private static ColorMatrixColorFilter onTile(Context context, boolean picked) {
++        int accent = context.getColor(R.color.materialColorPrimary);
++        int onAccent = context.getColor(R.color.materialColorOnPrimary);
++        return new ColorMatrixColorFilter(
++                twoColors(picked ? onAccent : accent, picked ? accent : onAccent));
++    }
++
++    /** Turns white into the one colour and the usual grey of a symbol almost into the other. */
++    @VisibleForTesting
++    static float[] twoColors(int white, int symbol) {
++        float[] matrix = new float[20];
++        for (int row = 0; row < 3; row++) {
++            int shift = 16 - 8 * row;
++            float from = (symbol >> shift) & 255;
++            float range = ((white >> shift) & 255) - from;
++            float scale = SYMBOL_CONTRAST * range / 255;
++            matrix[5 * row] = 0.213f * scale;
++            matrix[5 * row + 1] = 0.715f * scale;
++            matrix[5 * row + 2] = 0.072f * scale;
++            matrix[5 * row + 4] = from + (1 - SYMBOL_CONTRAST) * range;
++        }
++        matrix[18] = 1;
++        return matrix;
 +    }
 +
 +    private static void settings(
@@ -2139,7 +2272,7 @@ index 0000000000000000000000000000000000000000..d95b585d30ed13e7fa0e8b736a21d375
 +        note.setText(item.mNote);
 +        boolean fillsShape = item.mIcon instanceof AdaptiveIconDrawable;
 +        if (item.mIsAction && fillsShape) {
-+            item.mIcon.setColorFilter(inAccent(context, picked));
++            item.mIcon.setColorFilter(onTile(context, picked));
 +        }
 +        icon.setImageDrawable(item.mIcon);
 +        int dark = context.getColor(R.color.materialColorOnPrimary);
@@ -2594,6 +2727,20 @@ index e61236abedb8951e8c4fe771d46457c5750adb6d..f70031ad3e14c90612945c27f1481345
      /**
       * Called when transition to state ends
       *
+diff --git a/src/com/android/launcher3/states/SpringLoadedState.java b/src/com/android/launcher3/states/SpringLoadedState.java
+index 9372422de2dfd6cd834f024e69fd9327b67b65d8..19d3b9f0c863c0e1f87668c60e1a9f42cb240bad 100644
+--- a/src/com/android/launcher3/states/SpringLoadedState.java
++++ b/src/com/android/launcher3/states/SpringLoadedState.java
+@@ -107,7 +107,8 @@ public class SpringLoadedState extends LauncherState {
+ 
+         // Calculate the available vertical space for these elements.
+         float hotseatTop = grid.isVerticalBarLayout()
+-                ? 0 : (hotseat.getSpringLoadedBarTopMarginPx() + launcher.getHotseat().getHeight());
++                ? 0 : (hotseat.getSpringLoadedBarTopMarginPx() + hotseat.getBarSizePx()
++                        + grid.getChatLineHeightPx());
+         float availableHeight = launcher.getDeviceProfile().getDeviceProperties().getHeightPx()
+                 - hotseatTop;
+ 
 diff --git a/src/com/android/launcher3/views/ActivityContext.java b/src/com/android/launcher3/views/ActivityContext.java
 index 3874e2e24672090323b60dda81af7b5b24e30366..9f1c7318c7066187a482a7ec8b7cc1468790b533 100644
 --- a/src/com/android/launcher3/views/ActivityContext.java
@@ -2948,6 +3095,69 @@ index 0000000000000000000000000000000000000000..36b3a4018362437a99123f38ed7caeb3
 +        bounce.progress = 1f
 +        assertEquals(0f, dock.translationY, 0f)
 +        assertEquals(0f, pageIndicator.translationY, 0f)
++    }
++}
+diff --git a/tests/multivalentTests/src/com/android/launcher3/allapps/search/MoreResultsTest.kt b/tests/multivalentTests/src/com/android/launcher3/allapps/search/MoreResultsTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..13c482be5f1e5d5d88fc9b00e0d5a63ec1d713cb
+--- /dev/null
++++ b/tests/multivalentTests/src/com/android/launcher3/allapps/search/MoreResultsTest.kt
+@@ -0,0 +1,57 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.allapps.search
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import androidx.test.filters.SmallTest
++import kotlin.math.pow
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++
++@SmallTest
++@RunWith(AndroidJUnit4::class)
++class MoreResultsTest {
++
++    @Test
++    fun `grey symbol of an action is readable on its tile`() {
++        for ((accent, onAccent) in listOf(DARK_THEME, LIGHT_THEME)) {
++            for ((tile, symbol) in listOf(accent to onAccent, onAccent to accent)) {
++                val matrix = MoreResults.twoColors(tile, symbol)
++                val background = draw(matrix, 255)
++                for (row in 0..2) {
++                    assertEquals((tile shr (16 - 8 * row)) and 255, background[row])
++                }
++                val contrast = contrast(background, draw(matrix, 0x75))
++                assertTrue("contrast $contrast", contrast >= 3)
++            }
++        }
++    }
++
++    private fun draw(matrix: FloatArray, grey: Int) = List(3) { row ->
++        val sum = matrix[5 * row] + matrix[5 * row + 1] + matrix[5 * row + 2]
++        (sum * grey + matrix[5 * row + 4]).coerceIn(0f, 255f).let(Math::round)
++    }
++
++    private fun contrast(a: List<Int>, b: List<Int>): Double {
++        val (dark, light) = listOf(luminance(a), luminance(b)).sorted()
++        return (light + 0.05) / (dark + 0.05)
++    }
++
++    private fun luminance(color: List<Int>): Double {
++        val (r, g, b) =
++            color.map {
++                val c = it / 255.0
++                if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
++            }
++        return 0.2126 * r + 0.7152 * g + 0.0722 * b
++    }
++
++    private companion object {
++        val DARK_THEME = 0xC4A7E7 to 0x1A1823
++        val LIGHT_THEME = 0x75608A to 0xFAF4ED
 +    }
 +}
 diff --git a/tests/multivalentTests/src/com/android/launcher3/graphics/ThemeManagerTest.kt b/tests/multivalentTests/src/com/android/launcher3/graphics/ThemeManagerTest.kt
