@@ -65,6 +65,18 @@ public final class HomeScreenCheck {
                 .contains("top_level_priority_modes")) {
             throw new AssertionError("Lost modes");
         }
+
+        // A recreated page restores its list in super.onCreate, so the theme has to come first.
+        String activity =
+                Files.readString(
+                        app.resolve(
+                                "src/com/android/settings/homepage/SettingsHomepageActivity.java"));
+        int start = activity.indexOf("void onCreate(Bundle savedInstanceState)");
+        int theme = activity.indexOf("setTheme(R.style.Theme_Settings_Home_Expressive)", start);
+        int restore = activity.indexOf("super.onCreate(savedInstanceState)", start);
+        if (start < 0 || theme < 0 || theme > restore) {
+            throw new AssertionError("Theme after the list");
+        }
         System.out.println("Settings main screen passed");
     }
 

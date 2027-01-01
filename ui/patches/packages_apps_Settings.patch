@@ -1057,6 +1057,24 @@ index 0000000000000000000000000000000000000000..af59e3394898a4e7411dbce9f7b4666b
 +            )
 +        }
 +}
+diff --git a/src/com/android/settings/homepage/SettingsHomepageActivity.java b/src/com/android/settings/homepage/SettingsHomepageActivity.java
+index 2da5db5f50ad333461bf66f0792f6b60561964ec..d920928bb467b69a5ea5a6531d81dae6244df8a7 100644
+--- a/src/com/android/settings/homepage/SettingsHomepageActivity.java
++++ b/src/com/android/settings/homepage/SettingsHomepageActivity.java
+@@ -185,11 +185,11 @@ public class SettingsHomepageActivity extends FragmentActivity implements
+ 
+     @Override
+     protected void onCreate(Bundle savedInstanceState) {
+-        super.onCreate(savedInstanceState);
+-
++        // The list is restored in super.onCreate and takes its layouts from the theme.
+         if (SettingsThemeHelper.isExpressiveTheme(this)) {
+             setTheme(R.style.Theme_Settings_Home_Expressive);
+         }
++        super.onCreate(savedInstanceState);
+ 
+         // Ensure device is provisioned in order to access Settings home
+         // TODO(b/331254029): This should later be replaced in favor of an allowlist
 diff --git a/src/com/android/settings/homepage/TopLevelSettings.java b/src/com/android/settings/homepage/TopLevelSettings.java
 index 0dbf65dfa38383ee9085ae2f1037b15d5e4a2162..ca572d8a6cc72d7d0894101398afde58608fb0de 100644
 --- a/src/com/android/settings/homepage/TopLevelSettings.java
