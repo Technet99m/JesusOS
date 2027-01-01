@@ -86,9 +86,9 @@ test("refuse a controller with wider access than the settings endpoint needs", (
       "AndroidManifest.xml",
       permission,
       permission + '"android.permission.INTERNET" />' + permission,
-      "only WRITE_SETTINGS",
+      "may request only",
     ],
-    ["AndroidManifest.xml", "WRITE_SETTINGS", "REBOOT", "only WRITE_SETTINGS"],
+    ["AndroidManifest.xml", "WRITE_SETTINGS", "REBOOT", "may request only"],
     ["AndroidManifest.xml", ' android:persistent="true"', "", "persistent"],
     [
       "AndroidManifest.xml",

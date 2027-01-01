@@ -17,7 +17,7 @@ module=$stage/JesusPhoneAgent
 mkdir "$module"
 (
   cd "$src"
-  [[ ! -L src && ! -L res && ! -L native ]]
+  [[ ! -L src && ! -L res && ! -L native && -f permissions.txt && ! -L permissions.txt ]]
   {
     printf '%s\0' Android.bp AndroidManifest.xml native/peer.c
     find src res -mindepth 1 ! -type d -print0
@@ -29,21 +29,21 @@ mkdir "$module"
   done
 )
 [[ -f $module/src/org/jesusos/phoneagent/AgentService.java ]]
-python3 -IB - "$module" <<'PY'
+python3 -IB - "$module" "$src/permissions.txt" <<'PY'
 from pathlib import Path
 from xml.etree import ElementTree as XML
 import re
 import sys
 
-# The settings endpoint needs one permission, which Android grants to any
-# preinstalled app, and a persistent process. Android ignores volume changes
-# from ordinary background processes. Anything wider needs its own review.
+# permissions.txt is the reviewed list of access. Background volume changes and
+# opening a page for the user need a persistent process.
 module = Path(sys.argv[1])
+allowed = Path(sys.argv[2]).read_text().split()
 name = "{http://schemas.android.com/apk/res/android}"
 root = XML.parse(module / "AndroidManifest.xml").getroot()
 requested = [e.get(name + "name") for e in root.iter() if e.tag.startswith("uses-permission")]
-if requested != ["android.permission.WRITE_SETTINGS"]:
-    sys.exit(f"Phone Use may request only WRITE_SETTINGS, found {requested}")
+if requested != allowed:
+    sys.exit(f"Phone Use may request only {allowed}, found {requested}")
 if root.find("application").get(name + "persistent") != "true":
     sys.exit("Background volume changes need a persistent Phone Use process")
 if root.get(name + "sharedUserId") is not None:
