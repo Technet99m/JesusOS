@@ -32,6 +32,7 @@ if (($#)); then
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
       packages_apps_LineageParts) project=packages/apps/LineageParts ;;
+      packages_inputmethods_LatinIME) project=packages/inputmethods/LatinIME ;;
       lineage-sdk) project=lineage-sdk ;;
       vendor_lineage) project=vendor/lineage ;;
       *)
@@ -56,6 +57,7 @@ if (($#)); then
   fi
   "$ui/apply.sh" check "$work/platform"
   java -cp "$work/classes" com.android.systemui.shade.QuickSettingsResourcesCheck "$work/platform"
+  java -cp "$work/classes" com.android.inputmethod.KeyboardResourcesCheck "$work/platform"
   "$ui/apply.sh" revert "$work/platform" >/dev/null
   [[ $(sum) == "$before" && ! -e $work/platform/vendor/jesus ]] || {
     echo "revert left changes" >&2

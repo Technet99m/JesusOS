@@ -1,0 +1,1171 @@
+diff --git a/java/res/color/gesture_preview_color_jesusos.xml b/java/res/color/gesture_preview_color_jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..2da4a45b820d902b48eeb7a7381608b57f9b9b77
+--- /dev/null
++++ b/java/res/color/gesture_preview_color_jesusos.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:alpha="0.9" android:color="@color/key_popup_background_jesusos" />
++</selector>
+diff --git a/java/res/color/key_action_pressed_jesusos.xml b/java/res/color/key_action_pressed_jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..649eb3f2058d45c6c44cfba627b3748f1fe275db
+--- /dev/null
++++ b/java/res/color/key_action_pressed_jesusos.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:alpha="0.8" android:color="@color/key_icon_color_jesusos" />
++</selector>
+diff --git a/java/res/drawable/btn_keyboard_key_jesusos.xml b/java/res/drawable/btn_keyboard_key_jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..df627152e94120544d722fc5c3db90f7ce9ed7a9
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_jesusos.xml
+@@ -0,0 +1,54 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <!-- Enter -->
++    <item android:state_active="true" android:state_pressed="true">
++        <shape>
++            <solid android:color="@color/key_action_pressed_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++        </shape>
++    </item>
++    <item android:state_active="true">
++        <shape>
++            <solid android:color="@color/key_icon_color_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++        </shape>
++    </item>
++    <!-- Shift. Checked means caps lock. -->
++    <item android:state_checkable="true" android:state_pressed="true">
++        <shape>
++            <solid android:color="@color/key_background_pressed_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++        </shape>
++    </item>
++    <item android:state_checkable="true" android:state_checked="true">
++        <shape>
++            <solid android:color="@color/key_background_pressed_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++        </shape>
++    </item>
++    <!-- Emoji, which have no fill -->
++    <item android:state_empty="true" android:state_pressed="true">
++        <shape>
++            <solid android:color="@color/key_background_pressed_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++        </shape>
++    </item>
++    <item android:state_empty="true" android:drawable="@android:color/transparent" />
++    <!-- All other keys -->
++    <item android:state_pressed="true">
++        <shape>
++            <solid android:color="@color/key_background_pressed_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++        </shape>
++    </item>
++    <item>
++        <shape>
++            <solid android:color="@color/key_background_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++        </shape>
++    </item>
++</selector>
+diff --git a/java/res/drawable/btn_keyboard_key_popup_action_jesusos.xml b/java/res/drawable/btn_keyboard_key_popup_action_jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ee032f01707811124bcdcf41e696f1f17425331
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_popup_action_jesusos.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true">
++        <shape>
++            <solid android:color="@color/key_background_pressed_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++            <stroke android:width="1dp" android:color="@color/key_popup_border_jesusos" />
++            <size android:width="40dp" android:height="40dp" />
++        </shape>
++    </item>
++    <item>
++        <shape>
++            <solid android:color="@color/key_popup_background_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++            <stroke android:width="1dp" android:color="@color/key_popup_border_jesusos" />
++            <size android:width="40dp" android:height="40dp" />
++        </shape>
++    </item>
++</selector>
+diff --git a/java/res/drawable/btn_keyboard_key_popup_jesusos.xml b/java/res/drawable/btn_keyboard_key_popup_jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..136b37a5bdeab6d2f4f64ec3f57eb83c4fbe0cfb
+--- /dev/null
++++ b/java/res/drawable/btn_keyboard_key_popup_jesusos.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true">
++        <shape>
++            <solid android:color="@color/key_background_pressed_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++        </shape>
++    </item>
++    <item android:drawable="@android:color/transparent" />
++</selector>
+diff --git a/java/res/drawable/btn_suggestion_jesusos.xml b/java/res/drawable/btn_suggestion_jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..1cc360ac21ccd9cee0cb5ff12bf0a1edf3c81b50
+--- /dev/null
++++ b/java/res/drawable/btn_suggestion_jesusos.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true">
++        <shape>
++            <solid android:color="@color/key_background_pressed_jesusos" />
++            <corners android:radius="@dimen/key_corner_radius_jesusos" />
++        </shape>
++    </item>
++</selector>
+diff --git a/java/res/drawable/keyboard_key_feedback_jesusos.xml b/java/res/drawable/keyboard_key_feedback_jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..562e4de25aae091125a609af409069dcd2525c89
+--- /dev/null
++++ b/java/res/drawable/keyboard_key_feedback_jesusos.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_background_pressed_jesusos" />
++    <corners android:radius="@dimen/key_corner_radius_jesusos" />
++    <size android:width="40dp" android:height="1dp" />
++</shape>
+diff --git a/java/res/drawable/keyboard_popup_panel_background_jesusos.xml b/java/res/drawable/keyboard_popup_panel_background_jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..301586f97b0e3a904fb1c8fbddca9b00d8800c12
+--- /dev/null
++++ b/java/res/drawable/keyboard_popup_panel_background_jesusos.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_popup_background_jesusos" />
++    <corners android:radius="@dimen/key_corner_radius_jesusos" />
++    <stroke android:width="1dp" android:color="@color/key_popup_border_jesusos" />
++</shape>
+diff --git a/java/res/drawable/suggestions_strip_divider_jesusos.xml b/java/res/drawable/suggestions_strip_divider_jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf1d3912ba9a4ae29d8efa860d198ed533639be9
+--- /dev/null
++++ b/java/res/drawable/suggestions_strip_divider_jesusos.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/key_popup_border_jesusos" />
++    <size android:width="1dp" android:height="16dp" />
++</shape>
+diff --git a/java/res/drawable/sym_keyboard_space_jesusos.xml b/java/res/drawable/sym_keyboard_space_jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..94896fb9d4ff5df2429c9185215cd5fa362ae30f
+--- /dev/null
++++ b/java/res/drawable/sym_keyboard_space_jesusos.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="?attr/keyIconTint"
++        android:pathData="M4,10h2v4h12v-4h2v6H4z" />
++</vector>
+diff --git a/java/res/values-land/themes-jesusos.xml b/java/res/values-land/themes-jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a1ec2eae16519352341996cb84ddfc56f7e1b3e
+--- /dev/null
++++ b/java/res/values-land/themes-jesusos.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <fraction name="key_letter_ratio_jesusos">56%</fraction>
++    <fraction name="key_label_ratio_jesusos">36%</fraction>
++    <fraction name="key_large_letter_ratio_jesusos">70%</fraction>
++    <fraction name="key_hint_letter_ratio_jesusos">26%</fraction>
++</resources>
+diff --git a/java/res/values-night/themes-jesusos-colors.xml b/java/res/values-night/themes-jesusos-colors.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..d2a852bddfe01e0065df246e3320aeb08cb62b78
+--- /dev/null
++++ b/java/res/values-night/themes-jesusos-colors.xml
+@@ -0,0 +1,22 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- System roles, so the keyboard follows the chosen palette. API 34+. -->
++<resources>
++    <!-- Keyboard -->
++    <color name="keyboard_background_jesusos">@android:color/system_surface_container_dark</color>
++    <!-- Keys -->
++    <color name="key_background_jesusos">@android:color/system_surface_container_highest_dark</color>
++    <color name="key_background_pressed_jesusos">@android:color/system_primary_container_dark</color>
++    <color name="key_text_color_jesusos">@android:color/system_on_surface_dark</color>
++    <color name="key_hint_color_jesusos">@android:color/system_on_surface_variant_dark</color>
++    <!-- Icons, and the fill of Enter -->
++    <color name="key_icon_color_jesusos">@android:color/system_primary_dark</color>
++    <!-- The icon or label on Enter -->
++    <color name="key_action_content_color_jesusos">@android:color/system_on_primary_dark</color>
++    <!-- Popups -->
++    <color name="key_popup_background_jesusos">@android:color/system_surface_container_high_dark</color>
++    <color name="key_popup_border_jesusos">@android:color/system_outline_variant_dark</color>
++</resources>
+diff --git a/java/res/values-night/themes-jesusos.xml b/java/res/values-night/themes-jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..e6bf408e398b5a043b0ff9778dc7a814a255f2e0
+--- /dev/null
++++ b/java/res/values-night/themes-jesusos.xml
+@@ -0,0 +1,32 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <style
++        name="EmojiPalettesView.JesusOS"
++        parent="MainKeyboardView.JesusOS"
++    >
++        <item name="categoryIndicatorEnabled">false</item>
++        <item name="categoryPageIndicatorColor">@color/key_icon_color_jesusos</item>
++        <item name="categoryPageIndicatorBackground">@color/keyboard_background_jesusos</item>
++        <item name="iconEmojiRecentsTab">@drawable/ic_emoji_recents_lxx_dark</item>
++        <item name="iconEmojiCategory1Tab">@drawable/ic_emoji_people_lxx_dark</item>
++        <item name="iconEmojiCategory2Tab">@drawable/ic_emoji_objects_lxx_dark</item>
++        <item name="iconEmojiCategory3Tab">@drawable/ic_emoji_nature_lxx_dark</item>
++        <item name="iconEmojiCategory4Tab">@drawable/ic_emoji_places_lxx_dark</item>
++        <item name="iconEmojiCategory5Tab">@drawable/ic_emoji_symbols_lxx_dark</item>
++        <item name="iconEmojiCategory6Tab">@drawable/ic_emoji_emoticons_lxx_dark</item>
++        <item name="iconEmojiCategory7Tab">@drawable/ic_emoji_flag_lxx_dark</item>
++        <item name="iconEmojiCategory8Tab">@drawable/ic_emoji_people_lxx_dark</item>
++        <item name="iconEmojiCategory9Tab">@drawable/ic_emoji_nature_lxx_dark</item>
++        <item name="iconEmojiCategory10Tab">@drawable/ic_emoji_food_lxx_dark</item>
++        <item name="iconEmojiCategory11Tab">@drawable/ic_emoji_places_lxx_dark</item>
++        <item name="iconEmojiCategory12Tab">@drawable/ic_emoji_activity_lxx_dark</item>
++        <item name="iconEmojiCategory13Tab">@drawable/ic_emoji_objects_lxx_dark</item>
++        <item name="iconEmojiCategory14Tab">@drawable/ic_emoji_symbols_lxx_dark</item>
++        <item name="iconEmojiCategory15Tab">@drawable/ic_emoji_flag_lxx_dark</item>
++        <item name="iconEmojiCategory16Tab">@drawable/ic_emoji_people_lxx_dark</item>
++    </style>
++</resources>
+diff --git a/java/res/values-sw600dp-land/themes-jesusos.xml b/java/res/values-sw600dp-land/themes-jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f85fa871d763e543a9605da37d7b5355ba4ad25
+--- /dev/null
++++ b/java/res/values-sw600dp-land/themes-jesusos.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <fraction name="key_letter_ratio_jesusos">46%</fraction>
++    <fraction name="key_label_ratio_jesusos">28%</fraction>
++    <fraction name="key_large_letter_ratio_jesusos">52%</fraction>
++    <fraction name="key_hint_letter_ratio_jesusos">20%</fraction>
++</resources>
+diff --git a/java/res/values-sw600dp/themes-jesusos.xml b/java/res/values-sw600dp/themes-jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f85fa871d763e543a9605da37d7b5355ba4ad25
+--- /dev/null
++++ b/java/res/values-sw600dp/themes-jesusos.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <fraction name="key_letter_ratio_jesusos">46%</fraction>
++    <fraction name="key_label_ratio_jesusos">28%</fraction>
++    <fraction name="key_large_letter_ratio_jesusos">52%</fraction>
++    <fraction name="key_hint_letter_ratio_jesusos">20%</fraction>
++</resources>
+diff --git a/java/res/values/attrs.xml b/java/res/values/attrs.xml
+index 07a4647e932bcf77a90c53ca8117fb0e553da306..6cd0f91ea2e949379e6208261b28bd805d2772ac 100644
+--- a/java/res/values/attrs.xml
++++ b/java/res/values/attrs.xml
+@@ -79,6 +79,8 @@
+ 
+         <!-- Amount to offset the touch Y coordinate by, for bias correction. -->
+         <attr name="verticalCorrection" format="dimension" />
++        <!-- Color of the icon or label on an action key (Enter), if it differs from other keys. -->
++        <attr name="actionKeyContentColor" format="color" />
+     </declare-styleable>
+ 
+     <declare-styleable name="MainKeyboardView">
+@@ -244,6 +246,7 @@
+             <enum name="LXXDark" value="4" />
+             <enum name="You" value="6" />
+             <enum name="OLED" value="7" />
++            <enum name="JesusOS" value="8" />
+         </attr>
+         <!-- Touch position correction -->
+         <attr name="touchPositionCorrectionData" format="reference" />
+@@ -402,6 +405,8 @@
+             <enum name="italic" value="2" />
+             <enum name="boldItalic" value="3" />
+         </attr>
++        <!-- Font family for all text on keys. Without it, the default typeface is used. -->
++        <attr name="keyFontFamily" format="string" />
+         <!-- Size of the text for one letter keys. If specified as fraction, the text size is
+              measured in the proportion of key height. -->
+         <attr name="keyLetterSize" format="dimension|fraction" />
+@@ -492,6 +497,7 @@
+             <enum name="LXXLight" value="3" />
+             <enum name="LXXDark" value="4" />
+             <enum name="You" value="6" />
++            <enum name="JesusOS" value="8" />
+         </attr>
+         <!-- This should be aligned with
+              {@link com.android.inputmethod.keyboard.KeyboardId#MODE_TEXT} etc. -->
+diff --git a/java/res/values/keyboard-themes.xml b/java/res/values/keyboard-themes.xml
+index d3f289f36ed29ac4583dfc9e3758e824a6036e26..a6b29827448d6219c9e3aefdf84ad442f6a811c6 100644
+--- a/java/res/values/keyboard-themes.xml
++++ b/java/res/values/keyboard-themes.xml
+@@ -20,6 +20,7 @@
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- For keyboard color scheme option dialog. -->
+     <string-array name="keyboard_theme_names" translatable="false">
++        <item>@string/keyboard_theme_jesusos</item>
+         <item>@string/keyboard_theme_material_light</item>
+         <item>@string/keyboard_theme_material_dark</item>
+         <item>@string/keyboard_theme_material_follow_system</item>
+@@ -29,6 +30,7 @@
+     <!-- An element must be a keyboard theme id of
+          {@link com.android.inputmethod.keyboard.KeyboardTheme#THEME_ID_ICS} etc. -->
+     <integer-array name="keyboard_theme_ids" translatable="false">
++        <item>8</item>
+         <item>3</item>
+         <item>4</item>
+         <item>5</item>
+diff --git a/java/res/values/themes-jesusos-colors.xml b/java/res/values/themes-jesusos-colors.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..00daff1f694255b355b96cf3ace742a2bc2ad5be
+--- /dev/null
++++ b/java/res/values/themes-jesusos-colors.xml
+@@ -0,0 +1,22 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- System roles, so the keyboard follows the chosen palette. API 34+. -->
++<resources>
++    <!-- Keyboard -->
++    <color name="keyboard_background_jesusos">@android:color/system_surface_container_light</color>
++    <!-- Keys -->
++    <color name="key_background_jesusos">@android:color/system_surface_container_highest_light</color>
++    <color name="key_background_pressed_jesusos">@android:color/system_primary_container_light</color>
++    <color name="key_text_color_jesusos">@android:color/system_on_surface_light</color>
++    <color name="key_hint_color_jesusos">@android:color/system_on_surface_variant_light</color>
++    <!-- Icons, and the fill of Enter -->
++    <color name="key_icon_color_jesusos">@android:color/system_primary_light</color>
++    <!-- The icon or label on Enter -->
++    <color name="key_action_content_color_jesusos">@android:color/system_on_primary_light</color>
++    <!-- Popups -->
++    <color name="key_popup_background_jesusos">@android:color/system_surface_container_high_light</color>
++    <color name="key_popup_border_jesusos">@android:color/system_outline_variant_light</color>
++</resources>
+diff --git a/java/res/values/themes-jesusos.xml b/java/res/values/themes-jesusos.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..effb062a06fa54e1f031bd976f7a155e26682f16
+--- /dev/null
++++ b/java/res/values/themes-jesusos.xml
+@@ -0,0 +1,162 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources xmlns:android="http://schemas.android.com/apk/res/android">
++    <string name="keyboard_theme_jesusos" translatable="false">JesusOS</string>
++    <!-- JetBrains Mono on JesusOS. "sans-serif" stays Roboto. -->
++    <string name="key_font_family_jesusos" translatable="false">google-sans</string>
++    <dimen name="key_corner_radius_jesusos">8dp</dimen>
++    <!-- JetBrains Mono is wider than the stock font, so text is a little smaller. -->
++    <fraction name="key_letter_ratio_jesusos">46%</fraction>
++    <fraction name="key_label_ratio_jesusos">29%</fraction>
++    <fraction name="key_large_letter_ratio_jesusos">60%</fraction>
++    <fraction name="key_hint_letter_ratio_jesusos">20%</fraction>
++
++    <style name="KeyboardTheme.JesusOS" parent="KeyboardIcons.You">
++        <item name="keyIconTint">@color/key_icon_color_jesusos</item>
++        <item name="iconSpaceKeyForNumberLayout">@drawable/sym_keyboard_space_jesusos</item>
++        <item name="inputViewStyle">@style/InputView.You</item>
++        <item name="keyboardStyle">@style/Keyboard.JesusOS</item>
++        <item name="keyboardViewStyle">@style/KeyboardView.JesusOS</item>
++        <item name="mainKeyboardViewStyle">@style/MainKeyboardView.JesusOS</item>
++        <item name="emojiPalettesViewStyle">@style/EmojiPalettesView.JesusOS</item>
++        <item name="moreKeysKeyboardStyle">@style/MoreKeysKeyboard.JesusOS</item>
++        <item name="moreKeysKeyboardViewStyle">@style/MoreKeysKeyboardView.JesusOS</item>
++        <item name="moreKeysKeyboardViewForActionStyle">@style/MoreKeysKeyboardView.JesusOS.Action</item>
++        <item name="suggestionStripViewStyle">@style/SuggestionStripView.JesusOS</item>
++        <item name="suggestionWordStyle">@style/SuggestionWord.JesusOS</item>
++    </style>
++    <style
++        name="Keyboard.JesusOS"
++        parent="Keyboard"
++    >
++        <!-- This should be aligned with KeyboardTheme.THEME_ID_* -->
++        <item name="themeId">JesusOS</item>
++        <item name="verticalGap">@fraction/config_key_vertical_gap_you</item>
++    </style>
++    <style
++        name="KeyboardView.JesusOS"
++        parent="KeyboardView.You_Common"
++    >
++        <item name="android:background">@color/keyboard_background_jesusos</item>
++        <item name="keyBackground">@drawable/btn_keyboard_key_jesusos</item>
++        <item name="functionalKeyBackground">@drawable/btn_keyboard_key_jesusos</item>
++        <item name="spacebarBackground">@drawable/btn_keyboard_key_jesusos</item>
++        <item name="keyFontFamily">@string/key_font_family_jesusos</item>
++        <item name="keyLetterSize">@fraction/key_letter_ratio_jesusos</item>
++        <item name="keyLabelSize">@fraction/key_label_ratio_jesusos</item>
++        <item name="keyLargeLetterRatio">@fraction/key_large_letter_ratio_jesusos</item>
++        <item name="keyHintLetterRatio">@fraction/key_hint_letter_ratio_jesusos</item>
++        <item name="keyTextColor">@color/key_text_color_jesusos</item>
++        <item name="keyTextInactivatedColor">@color/key_hint_color_jesusos</item>
++        <item name="functionalTextColor">@color/key_text_color_jesusos</item>
++        <item name="actionKeyContentColor">@color/key_action_content_color_jesusos</item>
++        <item name="keyHintLetterColor">@color/key_hint_color_jesusos</item>
++        <item name="keyHintLabelColor">@color/key_hint_color_jesusos</item>
++        <item name="keyShiftedLetterHintInactivatedColor">@color/key_hint_color_jesusos</item>
++        <item name="keyShiftedLetterHintActivatedColor">@color/key_text_color_jesusos</item>
++        <item name="keyPreviewTextColor">@color/key_text_color_jesusos</item>
++        <item name="gestureFloatingPreviewRoundRadius">@dimen/key_corner_radius_jesusos</item>
++    </style>
++    <style
++        name="MainKeyboardView.JesusOS"
++        parent="KeyboardView.JesusOS"
++    >
++        <item name="moreKeysKeyboardForActionLayout">@layout/more_keys_keyboard_for_action_lxx</item>
++        <item name="keyPreviewBackground">@drawable/keyboard_key_feedback_jesusos</item>
++        <item name="keyPreviewHeight">@dimen/config_key_preview_height_you</item>
++        <item name="keyPreviewOffset">@dimen/config_key_preview_offset_you</item>
++        <item name="keyPreviewShowUpAnimator">@anim/key_preview_show_up_lxx</item>
++        <item name="keyPreviewDismissAnimator">@anim/key_preview_dismiss_lxx</item>
++        <item name="gestureFloatingPreviewTextColor">@color/key_text_color_jesusos</item>
++        <item name="gestureFloatingPreviewColor">@color/gesture_preview_color_jesusos</item>
++        <item name="gestureTrailColor">@color/key_icon_color_jesusos</item>
++        <item name="slidingKeyInputPreviewColor">@color/key_icon_color_jesusos</item>
++        <item name="languageOnSpacebarTextColor">@color/key_text_color_jesusos</item>
++        <!-- The language stays readable instead of fading. -->
++        <item name="languageOnSpacebarFinalAlpha">255</item>
++        <!-- A negative value to disable text shadow layer. -->
++        <item name="languageOnSpacebarTextShadowRadius">-1.0</item>
++    </style>
++    <!-- Icons differ in values-night. -->
++    <style
++        name="EmojiPalettesView.JesusOS"
++        parent="MainKeyboardView.JesusOS"
++    >
++        <item name="categoryIndicatorEnabled">false</item>
++        <item name="categoryPageIndicatorColor">@color/key_icon_color_jesusos</item>
++        <item name="categoryPageIndicatorBackground">@color/keyboard_background_jesusos</item>
++        <item name="iconEmojiRecentsTab">@drawable/ic_emoji_recents_lxx_light</item>
++        <item name="iconEmojiCategory1Tab">@drawable/ic_emoji_people_lxx_light</item>
++        <item name="iconEmojiCategory2Tab">@drawable/ic_emoji_objects_lxx_light</item>
++        <item name="iconEmojiCategory3Tab">@drawable/ic_emoji_nature_lxx_light</item>
++        <item name="iconEmojiCategory4Tab">@drawable/ic_emoji_places_lxx_light</item>
++        <item name="iconEmojiCategory5Tab">@drawable/ic_emoji_symbols_lxx_light</item>
++        <item name="iconEmojiCategory6Tab">@drawable/ic_emoji_emoticons_lxx_light</item>
++        <item name="iconEmojiCategory7Tab">@drawable/ic_emoji_flag_lxx_light</item>
++        <item name="iconEmojiCategory8Tab">@drawable/ic_emoji_people_lxx_light</item>
++        <item name="iconEmojiCategory9Tab">@drawable/ic_emoji_nature_lxx_light</item>
++        <item name="iconEmojiCategory10Tab">@drawable/ic_emoji_food_lxx_light</item>
++        <item name="iconEmojiCategory11Tab">@drawable/ic_emoji_places_lxx_light</item>
++        <item name="iconEmojiCategory12Tab">@drawable/ic_emoji_activity_lxx_light</item>
++        <item name="iconEmojiCategory13Tab">@drawable/ic_emoji_objects_lxx_light</item>
++        <item name="iconEmojiCategory14Tab">@drawable/ic_emoji_symbols_lxx_light</item>
++        <item name="iconEmojiCategory15Tab">@drawable/ic_emoji_flag_lxx_light</item>
++        <item name="iconEmojiCategory16Tab">@drawable/ic_emoji_people_lxx_light</item>
++    </style>
++    <style
++        name="MoreKeysKeyboard.JesusOS"
++        parent="Keyboard.JesusOS"
++    >
++        <item name="keyboardTopPadding">0%p</item>
++        <item name="keyboardBottomPadding">0%p</item>
++        <item name="keyboardLeftPadding">0%p</item>
++        <item name="keyboardRightPadding">0%p</item>
++        <item name="horizontalGap">0%p</item>
++        <item name="touchPositionCorrectionData">@null</item>
++    </style>
++    <style
++        name="MoreKeysKeyboardView.JesusOS"
++        parent="KeyboardView.JesusOS"
++    >
++        <item name="android:background">@drawable/keyboard_popup_panel_background_jesusos</item>
++        <item name="keyBackground">@drawable/btn_keyboard_key_popup_jesusos</item>
++        <item name="divider">@drawable/more_keys_divider</item>
++        <item name="verticalCorrection">@dimen/config_more_keys_keyboard_vertical_correction_holo</item>
++    </style>
++    <style
++        name="MoreKeysKeyboardView.JesusOS.Action"
++        parent="MoreKeysKeyboardView.JesusOS"
++    >
++        <item name="android:background">@android:color/transparent</item>
++        <item name="keyBackground">@drawable/btn_keyboard_key_popup_action_jesusos</item>
++        <item name="divider">@null</item>
++        <item name="keyLabelFlags">keepBackgroundAspectRatio</item>
++    </style>
++    <style
++        name="SuggestionStripView.JesusOS"
++        parent="KeyboardView.JesusOS"
++    >
++        <item name="suggestionsCountInStrip">@integer/config_suggestions_count_in_strip</item>
++        <item name="centerSuggestionPercentile">@fraction/config_center_suggestion_percentile</item>
++        <item name="maxMoreSuggestionsRow">@integer/config_max_more_suggestions_row</item>
++        <item name="minMoreSuggestionsWidth">@fraction/config_min_more_suggestions_width</item>
++        <item name="android:src">@drawable/suggestions_strip_divider_jesusos</item>
++        <item name="suggestionStripOptions">autoCorrectBold|validTypedWordBold</item>
++        <item name="colorValidTypedWord">@color/key_text_color_jesusos</item>
++        <item name="colorTypedWord">@color/key_text_color_jesusos</item>
++        <item name="colorAutoCorrect">@color/key_text_color_jesusos</item>
++        <item name="colorSuggested">@color/key_text_color_jesusos</item>
++        <item name="alphaObsoleted">70%</item>
++    </style>
++    <style
++        name="SuggestionWord.JesusOS"
++        parent="SuggestionWord"
++    >
++        <item name="android:background">@drawable/btn_suggestion_jesusos</item>
++        <item name="android:fontFamily">@string/key_font_family_jesusos</item>
++        <item name="android:textColor">@color/key_icon_color_jesusos</item>
++    </style>
++</resources>
+diff --git a/java/res/xml-sw600dp/key_styles_enter.xml b/java/res/xml-sw600dp/key_styles_enter.xml
+index 78dafdaf8f474575cbf3cc228e179c473125121b..5863fa91f2fe2dcddd8b72d82cd7320733c62873 100644
+--- a/java/res/xml-sw600dp/key_styles_enter.xml
++++ b/java/res/xml-sw600dp/key_styles_enter.xml
+@@ -81,7 +81,7 @@
+     </switch>
+     <!-- Enter key style -->
+     <switch>
+-        <case latin:keyboardTheme="ICS|KLP|You|OLED">
++        <case latin:keyboardTheme="ICS|KLP|You|OLED|JesusOS">
+             <key-style
+                 latin:styleName="defaultEnterKeyStyle"
+                 latin:keySpec="!icon/enter_key|!code/key_enter"
+diff --git a/java/res/xml/key_space_5kw.xml b/java/res/xml/key_space_5kw.xml
+index d845e2e770f1fb07a5aea8d72b532987ae42d158..df910c94c6c5d6db1578ae4936f4b0531df809e5 100644
+--- a/java/res/xml/key_space_5kw.xml
++++ b/java/res/xml/key_space_5kw.xml
+@@ -45,7 +45,18 @@
+                 latin:keyStyle="zwnjKeyStyle" />
+         </case>
+         <case
+-            latin:emojiKeyEnabled="false"
++            latin:emojiKeyEnabled="true"
++            latin:languageSwitchKeyEnabled="true"
++        >
++            <Key
++                latin:keyStyle="languageSwitchKeyStyle" />
++            <Key
++                latin:keyStyle="emojiKeyStyle" />
++            <Key
++                latin:keyStyle="spaceKeyStyle"
++                latin:keyWidth="30%p" />
++        </case>
++        <case
+             latin:languageSwitchKeyEnabled="true"
+         >
+             <Key
+diff --git a/java/res/xml/key_styles_actions.xml b/java/res/xml/key_styles_actions.xml
+index 83901cad9a4526f7cd63c944003d4a401639e1bb..fdd5d4ef3a74f64e0a83fde2e5758f85df802662 100644
+--- a/java/res/xml/key_styles_actions.xml
++++ b/java/res/xml/key_styles_actions.xml
+@@ -112,7 +112,7 @@
+         </default>
+     </switch>
+     <switch>
+-        <case latin:keyboardTheme="ICS|KLP">
++        <case latin:keyboardTheme="ICS|KLP|JesusOS">
+             <key-style
+                 latin:styleName="customLabelActionKeyStyle"
+                 latin:keySpec="dummy_label|!code/key_enter"
+diff --git a/java/res/xml/key_styles_enter.xml b/java/res/xml/key_styles_enter.xml
+index ebf987be232407994a268478d87e644c5da47d2c..cc2be6d858d0489b76d1483cdc079285b5fbe9a0 100644
+--- a/java/res/xml/key_styles_enter.xml
++++ b/java/res/xml/key_styles_enter.xml
+@@ -213,7 +213,7 @@
+     </switch>
+     <!-- Enter key style -->
+     <switch>
+-        <case latin:keyboardTheme="ICS|KLP|You|OLED">
++        <case latin:keyboardTheme="ICS|KLP|You|OLED|JesusOS">
+             <key-style
+                 latin:styleName="defaultEnterKeyStyle"
+                 latin:keySpec="!icon/enter_key|!code/key_enter"
+diff --git a/java/res/xml/key_styles_number.xml b/java/res/xml/key_styles_number.xml
+index 8950d410d847f3990f2e475c087e07a6e46efad2..d9bafc28c09c086a9dba21d7a7d0c826dfdaae68 100644
+--- a/java/res/xml/key_styles_number.xml
++++ b/java/res/xml/key_styles_number.xml
+@@ -108,7 +108,7 @@
+     <!-- TODO: Consolidate these space key styles with numSpaceKeyStyle above by introducing <case>
+          predicator that checks device form-factor. -->
+     <switch>
+-        <case latin:keyboardTheme="ICS|KLP|You|OLED">
++        <case latin:keyboardTheme="ICS|KLP|You|OLED|JesusOS">
+             <key-style
+                 latin:styleName="tabletNumSpaceKeyStyle"
+                 latin:keySpec="!icon/space_key|!code/key_space"
+diff --git a/java/res/xml/rowkeys_east_slavic1.xml b/java/res/xml/rowkeys_east_slavic1.xml
+index 88d95fffbb9bbd3a5140b69d986dc155e617dc4e..66b6c09fb93b8d4f59d28fba38dddfd495b5833a 100644
+--- a/java/res/xml/rowkeys_east_slavic1.xml
++++ b/java/res/xml/rowkeys_east_slavic1.xml
+@@ -56,11 +56,25 @@
+         latin:additionalMoreKeys="6"
+         latin:moreKeys="!text/morekeys_cyrillic_en" />
+     <!-- U+0433: "г" CYRILLIC SMALL LETTER GHE -->
+-    <Key
+-        latin:keySpec="&#x0433;"
+-        latin:keyHintLabel="7"
+-        latin:additionalMoreKeys="7"
+-        latin:moreKeys="!text/morekeys_cyrillic_ghe" />
++    <switch>
++        <!-- Holding the key gives U+0491: "ґ" before the digit. -->
++        <case
++            latin:languageCode="uk"
++        >
++            <Key
++                latin:keySpec="&#x0433;"
++                latin:keyHintLabel="7"
++                latin:additionalMoreKeys="7"
++                latin:moreKeys="!text/morekeys_cyrillic_ghe,%" />
++        </case>
++        <default>
++            <Key
++                latin:keySpec="&#x0433;"
++                latin:keyHintLabel="7"
++                latin:additionalMoreKeys="7"
++                latin:moreKeys="!text/morekeys_cyrillic_ghe" />
++        </default>
++    </switch>
+     <!-- U+0448: "ш" CYRILLIC SMALL LETTER SHA -->
+     <Key
+         latin:keySpec="&#x0448;"
+diff --git a/java/res/xml/rows_east_slavic.xml b/java/res/xml/rows_east_slavic.xml
+index e63a7229185eefd55796153de76453d65c382964..0b7e5ca85a6fd0855789e66d6328a8b305955c16 100644
+--- a/java/res/xml/rows_east_slavic.xml
++++ b/java/res/xml/rows_east_slavic.xml
+@@ -24,12 +24,30 @@
+     <include
+         latin:keyboardLayout="@xml/key_styles_common" />
+     <include latin:keyboardLayout="@xml/row_number_keys" />
+-    <Row
+-        latin:keyWidth="9.091%p"
+-    >
+-        <include
+-            latin:keyboardLayout="@xml/rowkeys_east_slavic1" />
+-    </Row>
++    <switch>
++        <case
++            latin:languageCode="uk"
++        >
++            <Row
++                latin:keyWidth="8.333%p"
++            >
++                <include
++                    latin:keyboardLayout="@xml/rowkeys_east_slavic1" />
++                <!-- U+0457: "ї" CYRILLIC SMALL LETTER YI -->
++                <Key
++                    latin:keySpec="&#x0457;"
++                    latin:keyWidth="fillRight" />
++            </Row>
++        </case>
++        <default>
++            <Row
++                latin:keyWidth="9.091%p"
++            >
++                <include
++                    latin:keyboardLayout="@xml/rowkeys_east_slavic1" />
++            </Row>
++        </default>
++    </switch>
+     <Row
+             latin:keyWidth="9.091%p"
+     >
+diff --git a/java/src/com/android/inputmethod/keyboard/Key.java b/java/src/com/android/inputmethod/keyboard/Key.java
+index ca0ea3d80b9d1d78d92491194035a2719a0f297f..41028f3cd92a07d9292ce68c70a6920d70d44f59 100644
+--- a/java/src/com/android/inputmethod/keyboard/Key.java
++++ b/java/src/com/android/inputmethod/keyboard/Key.java
+@@ -675,7 +675,7 @@ public class Key implements Comparable<Key> {
+     public final Typeface selectTypeface(final KeyDrawParams params) {
+         switch (mLabelFlags & LABEL_FLAGS_FONT_MASK) {
+         case LABEL_FLAGS_FONT_NORMAL:
+-            return Typeface.DEFAULT;
++            return params.mPlainTypeface;
+         case LABEL_FLAGS_FONT_MONO_SPACE:
+             return Typeface.MONOSPACE;
+         case LABEL_FLAGS_FONT_DEFAULT:
+@@ -753,7 +753,7 @@ public class Key implements Comparable<Key> {
+         if (previewHasLetterSize()) {
+             return selectTypeface(params);
+         }
+-        return Typeface.DEFAULT_BOLD;
++        return params.mBoldTypeface;
+     }
+ 
+     public final boolean isAlignHintLabelToBottom(final int defaultFlags) {
+diff --git a/java/src/com/android/inputmethod/keyboard/KeyboardSwitcher.java b/java/src/com/android/inputmethod/keyboard/KeyboardSwitcher.java
+index 592e0be310fd843a2fd7d8ae4a39263f58f19fcb..4367085a887fa67f6f03c6710786ffb9e17ba939 100644
+--- a/java/src/com/android/inputmethod/keyboard/KeyboardSwitcher.java
++++ b/java/src/com/android/inputmethod/keyboard/KeyboardSwitcher.java
+@@ -77,6 +77,8 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+     private KeyboardTheme mKeyboardTheme;
+     private Context mThemeContext;
+     private int mActiveUiMode;
++    private int mActiveBackground;
++    private int mActiveAccent;
+ 
+     private static final KeyboardSwitcher sInstance = new KeyboardSwitcher();
+ 
+@@ -114,11 +116,18 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+         final boolean darkModeChanged = (mActiveUiMode & Configuration.UI_MODE_NIGHT_MASK)
+                 != (context.getResources().getConfiguration().uiMode
+                     & Configuration.UI_MODE_NIGHT_MASK);
++        // A new system palette changes resource values, but not the Resources object.
++        final int background = context.getColor(R.color.keyboard_background_jesusos);
++        final int accent = context.getColor(R.color.key_icon_color_jesusos);
++        final boolean paletteChanged = background != mActiveBackground || accent != mActiveAccent;
+         if (mThemeContext == null || !keyboardTheme.equals(mKeyboardTheme) || darkModeChanged
++                || paletteChanged
+                 || !mThemeContext.getResources().equals(context.getResources())) {
+             mKeyboardTheme = keyboardTheme;
+             mThemeContext = new ContextThemeWrapper(context, keyboardTheme.mStyleId);
+             mActiveUiMode = context.getResources().getConfiguration().uiMode;
++            mActiveBackground = background;
++            mActiveAccent = accent;
+             KeyboardLayoutSet.onKeyboardThemeChanged();
+             return true;
+         }
+diff --git a/java/src/com/android/inputmethod/keyboard/KeyboardTheme.java b/java/src/com/android/inputmethod/keyboard/KeyboardTheme.java
+index 0b5c0d7d8ba7dab73a39331d346bffcfbad75290..ce98323389b75d094b99ddd810cb325c8f2205f1 100644
+--- a/java/src/com/android/inputmethod/keyboard/KeyboardTheme.java
++++ b/java/src/com/android/inputmethod/keyboard/KeyboardTheme.java
+@@ -42,12 +42,16 @@ public final class KeyboardTheme implements Comparable<KeyboardTheme> {
+     public static final int THEME_ID_AUTO_DARK = 5;
+     public static final int THEME_ID_YOU = 6;
+     public static final int THEME_ID_OLED = 7;
++    public static final int THEME_ID_JESUSOS = 8;
+     public static final int DEFAULT_THEME_ID = THEME_ID_AUTO_DARK;
+ 
+     private static KeyboardTheme[] AVAILABLE_KEYBOARD_THEMES;
+ 
+     /* package private for testing */
+     static final KeyboardTheme[] KEYBOARD_THEMES = {
++        // The highest minimum version makes this the default. A theme the user picked is kept.
++        new KeyboardTheme(THEME_ID_JESUSOS, "JesusOS", R.style.KeyboardTheme_JesusOS,
++                Build.VERSION_CODES.UPSIDE_DOWN_CAKE),
+         new KeyboardTheme(THEME_ID_LXX_LIGHT, "LXXLight", R.style.KeyboardTheme_LXX_Light,
+                 // Default theme for LXX.
+                 Build.VERSION_CODES.LOLLIPOP),
+diff --git a/java/src/com/android/inputmethod/keyboard/KeyboardView.java b/java/src/com/android/inputmethod/keyboard/KeyboardView.java
+index 89e3a49d8075be890dfdf16bf703c9d9caf02d83..9e364690c4e5b9bcc555adf9af877fdf70bc2519 100644
+--- a/java/src/com/android/inputmethod/keyboard/KeyboardView.java
++++ b/java/src/com/android/inputmethod/keyboard/KeyboardView.java
+@@ -25,7 +25,6 @@ import android.graphics.Paint;
+ import android.graphics.Paint.Align;
+ import android.graphics.PorterDuff;
+ import android.graphics.Rect;
+-import android.graphics.Typeface;
+ import android.graphics.drawable.Drawable;
+ import android.graphics.drawable.NinePatchDrawable;
+ import android.text.TextUtils;
+@@ -39,6 +38,7 @@ import com.android.inputmethod.latin.common.Constants;
+ import com.android.inputmethod.latin.settings.Settings;
+ import com.android.inputmethod.latin.utils.TypefaceUtils;
+ 
++import java.util.HashMap;
+ import java.util.HashSet;
+ 
+ import javax.annotation.Nonnull;
+@@ -96,6 +96,9 @@ public class KeyboardView extends View {
+     private final Drawable mFunctionalKeyBackground;
+     private final Drawable mSpacebarBackground;
+     private final float mSpacebarIconWidthRatio;
++    private final int mActionKeyContentColor;
++    /** Tinted copies of icons on action keys. Originals are shared with other keys. */
++    private final HashMap<Drawable, Drawable> mActionKeyIcons = new HashMap<>();
+     private final Rect mKeyBackgroundPadding = new Rect();
+     private static final float KET_TEXT_SHADOW_RADIUS_DISABLED = -1.0f;
+ 
+@@ -159,6 +162,8 @@ public class KeyboardView extends View {
+                 R.styleable.KeyboardView_keyTextShadowRadius, KET_TEXT_SHADOW_RADIUS_DISABLED);
+         mVerticalCorrection = keyboardViewAttr.getDimension(
+                 R.styleable.KeyboardView_verticalCorrection, 0.0f);
++        mActionKeyContentColor = keyboardViewAttr.getColor(
++                R.styleable.KeyboardView_actionKeyContentColor, Color.TRANSPARENT);
+         keyboardViewAttr.recycle();
+ 
+         final TypedArray keyAttr = context.obtainStyledAttributes(attrs,
+@@ -196,6 +201,7 @@ public class KeyboardView extends View {
+      */
+     public void setKeyboard(@Nonnull final Keyboard keyboard) {
+         mKeyboard = keyboard;
++        mActionKeyIcons.clear();
+         final int keyHeight = keyboard.mMostCommonKeyHeight - keyboard.mVerticalGap;
+         mKeyDrawParams.updateParams(keyHeight, mKeyVisualAttributes);
+         mKeyDrawParams.updateParams(keyHeight, keyboard.mKeyVisualAttributes);
+@@ -387,8 +393,13 @@ public class KeyboardView extends View {
+ 
+         // Draw key label.
+         final Keyboard keyboard = getKeyboard();
+-        final Drawable icon = (keyboard == null) ? null
++        final boolean hasActionKeyContentColor =
++                key.isActionKey() && mActionKeyContentColor != Color.TRANSPARENT;
++        Drawable icon = (keyboard == null) ? null
+                 : key.getIcon(keyboard.mIconsSet, params.mAnimAlpha);
++        if (icon != null && hasActionKeyContentColor) {
++            icon = getActionKeyIcon(icon, params.mAnimAlpha);
++        }
+         float labelX = centerX;
+         float labelBaseline = centerY;
+         final String label = key.getLabel();
+@@ -422,7 +433,8 @@ public class KeyboardView extends View {
+             }
+ 
+             if (key.isEnabled()) {
+-                paint.setColor(key.selectTextColor(params));
++                paint.setColor(hasActionKeyContentColor
++                        ? mActionKeyContentColor : key.selectTextColor(params));
+                 // Set a drop shadow for the text if the shadow radius is positive value.
+                 if (mKeyTextShadowRadius > 0.0f) {
+                     paint.setShadowLayer(mKeyTextShadowRadius, 0.0f, 0.0f, params.mTextShadowColor);
+@@ -447,7 +459,7 @@ public class KeyboardView extends View {
+             paint.setTextSize(key.selectHintTextSize(params));
+             paint.setColor(key.selectHintTextColor(params));
+             // TODO: Should add a way to specify type face for hint letters
+-            paint.setTypeface(Typeface.DEFAULT_BOLD);
++            paint.setTypeface(params.mBoldTypeface);
+             blendAlpha(paint, params.mAnimAlpha);
+             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
+@@ -506,6 +518,22 @@ public class KeyboardView extends View {
+         }
+     }
+ 
++    @Nonnull
++    private Drawable getActionKeyIcon(@Nonnull final Drawable icon, final int alpha) {
++        Drawable tinted = mActionKeyIcons.get(icon);
++        if (tinted == null) {
++            final Drawable.ConstantState state = icon.getConstantState();
++            if (state == null) {
++                return icon;
++            }
++            tinted = state.newDrawable(getResources(), getContext().getTheme()).mutate();
++            tinted.setTint(mActionKeyContentColor);
++            mActionKeyIcons.put(icon, tinted);
++        }
++        tinted.setAlpha(alpha);
++        return tinted;
++    }
++
+     // Draw popup hint "..." at the bottom right corner of the key.
+     protected void drawKeyPopupHint(@Nonnull final Key key, @Nonnull final Canvas canvas,
+             @Nonnull final Paint paint, @Nonnull final KeyDrawParams params) {
+diff --git a/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java b/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java
+index 5123ed06dae4142db80586e93c61fa6ba4f127cf..6182a0b191ab9dd92f43a193167e75a1e43e0d9f 100644
+--- a/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java
++++ b/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java
+@@ -26,7 +26,6 @@ import android.graphics.Canvas;
+ import android.graphics.Color;
+ import android.graphics.Paint;
+ import android.graphics.Paint.Align;
+-import android.graphics.Typeface;
+ import android.preference.PreferenceManager;
+ import android.text.TextUtils;
+ import android.util.AttributeSet;
+@@ -884,7 +883,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
+         final int width = key.getWidth();
+         final int height = key.getHeight();
+         paint.setTextAlign(Align.CENTER);
+-        paint.setTypeface(Typeface.DEFAULT);
++        paint.setTypeface(getKeyDrawParams().mPlainTypeface);
+         paint.setTextSize(mLanguageOnSpacebarTextSize);
+         final String language = layoutLanguageOnSpacebar(paint, keyboard.mId.mSubtype, width);
+         // Draw language text with shadow
+diff --git a/java/src/com/android/inputmethod/keyboard/internal/KeyDrawParams.java b/java/src/com/android/inputmethod/keyboard/internal/KeyDrawParams.java
+index 3ef9ea1dcbb5543af212edd52b6a909a515a65ba..51e7c586fc4ee164f4215056919f9a9fa8466cda 100644
+--- a/java/src/com/android/inputmethod/keyboard/internal/KeyDrawParams.java
++++ b/java/src/com/android/inputmethod/keyboard/internal/KeyDrawParams.java
+@@ -26,6 +26,10 @@ import javax.annotation.Nullable;
+ public final class KeyDrawParams {
+     @Nonnull
+     public Typeface mTypeface = Typeface.DEFAULT;
++    @Nonnull
++    public Typeface mPlainTypeface = Typeface.DEFAULT;
++    @Nonnull
++    public Typeface mBoldTypeface = Typeface.DEFAULT_BOLD;
+ 
+     public int mLetterSize;
+     public int mLabelSize;
+@@ -55,6 +59,8 @@ public final class KeyDrawParams {
+ 
+     private KeyDrawParams(@Nonnull final KeyDrawParams copyFrom) {
+         mTypeface = copyFrom.mTypeface;
++        mPlainTypeface = copyFrom.mPlainTypeface;
++        mBoldTypeface = copyFrom.mBoldTypeface;
+ 
+         mLetterSize = copyFrom.mLetterSize;
+         mLabelSize = copyFrom.mLabelSize;
+@@ -89,6 +95,12 @@ public final class KeyDrawParams {
+         if (attr.mTypeface != null) {
+             mTypeface = attr.mTypeface;
+         }
++        if (attr.mPlainTypeface != null) {
++            mPlainTypeface = attr.mPlainTypeface;
++        }
++        if (attr.mBoldTypeface != null) {
++            mBoldTypeface = attr.mBoldTypeface;
++        }
+ 
+         mLetterSize = selectTextSizeFromDimensionOrRatio(keyHeight,
+                 attr.mLetterSize, attr.mLetterRatio, mLetterSize);
+diff --git a/java/src/com/android/inputmethod/keyboard/internal/KeyVisualAttributes.java b/java/src/com/android/inputmethod/keyboard/internal/KeyVisualAttributes.java
+index 6f000d294d9bfd52d3c3f75ddad8fe84c61d4c32..caf06df23512f9ede667ea3ad4de43672aa69543 100644
+--- a/java/src/com/android/inputmethod/keyboard/internal/KeyVisualAttributes.java
++++ b/java/src/com/android/inputmethod/keyboard/internal/KeyVisualAttributes.java
+@@ -29,6 +29,11 @@ import javax.annotation.Nullable;
+ public final class KeyVisualAttributes {
+     @Nullable
+     public final Typeface mTypeface;
++    /** Replaces {@link Typeface#DEFAULT} and its bold, if the theme names a font family. */
++    @Nullable
++    public final Typeface mPlainTypeface;
++    @Nullable
++    public final Typeface mBoldTypeface;
+ 
+     public final float mLetterRatio;
+     public final int mLetterSize;
+@@ -56,6 +61,7 @@ public final class KeyVisualAttributes {
+ 
+     private static final int[] VISUAL_ATTRIBUTE_IDS = {
+         R.styleable.Keyboard_Key_keyTypeface,
++        R.styleable.Keyboard_Key_keyFontFamily,
+         R.styleable.Keyboard_Key_keyLetterSize,
+         R.styleable.Keyboard_Key_keyLabelSize,
+         R.styleable.Keyboard_Key_keyLargeLetterRatio,
+@@ -99,7 +105,18 @@ public final class KeyVisualAttributes {
+     }
+ 
+     private KeyVisualAttributes(@Nonnull final TypedArray keyAttr) {
+-        if (keyAttr.hasValue(R.styleable.Keyboard_Key_keyTypeface)) {
++        final String fontFamily = keyAttr.getString(R.styleable.Keyboard_Key_keyFontFamily);
++        if (fontFamily != null) {
++            mPlainTypeface = Typeface.create(fontFamily, Typeface.NORMAL);
++            mBoldTypeface = Typeface.create(fontFamily, Typeface.BOLD);
++        } else {
++            mPlainTypeface = null;
++            mBoldTypeface = null;
++        }
++        if (fontFamily != null) {
++            mTypeface = Typeface.create(fontFamily,
++                    keyAttr.getInt(R.styleable.Keyboard_Key_keyTypeface, Typeface.NORMAL));
++        } else if (keyAttr.hasValue(R.styleable.Keyboard_Key_keyTypeface)) {
+             mTypeface = Typeface.defaultFromStyle(
+                     keyAttr.getInt(R.styleable.Keyboard_Key_keyTypeface, Typeface.NORMAL));
+         } else {
+diff --git a/java/src/com/android/inputmethod/latin/LatinIME.java b/java/src/com/android/inputmethod/latin/LatinIME.java
+index bd4502c48d162b82c269beca79eacaf4f0ac7c4c..3283ba629e09b754e55c36e1cca6a8bb5bd1a0e4 100644
+--- a/java/src/com/android/inputmethod/latin/LatinIME.java
++++ b/java/src/com/android/inputmethod/latin/LatinIME.java
+@@ -985,6 +985,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
+         // Switch to the null consumer to handle cases leading to early exit below, for which we
+         // also wouldn't be consuming gesture data.
+         mGestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER;
++        mRichImm.enableDefaultLanguagesOnce();
+         mRichImm.refreshSubtypeCaches();
+         final KeyboardSwitcher switcher = mKeyboardSwitcher;
+         switcher.updateKeyboardTheme(mDisplayContext);
+@@ -1641,7 +1642,10 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
+     // TODO: Revise the language switch key behavior to make it much smarter and more reasonable.
+     public void switchToNextSubtype() {
+         final IBinder token = getWindow().getWindow().getAttributes().token;
+-        if (shouldSwitchToOtherInputMethods()) {
++        // Stay in this keyboard while it has another language. The system dialog, a long press
++        // away, still offers the other keyboards.
++        if (!mRichImm.hasMultipleEnabledSubtypesInThisIme(false /* include aux subtypes */)
++                && shouldSwitchToOtherInputMethods()) {
+             mRichImm.switchToNextInputMethod(token, false /* onlyCurrentIme */);
+             return;
+         }
+diff --git a/java/src/com/android/inputmethod/latin/RichInputMethodManager.java b/java/src/com/android/inputmethod/latin/RichInputMethodManager.java
+index 3beb51d68d4ef71c5f3af9bb1b44e48721c0a8fa..7da4b51de44d898c0f7f0eba431651bef02d5934 100644
+--- a/java/src/com/android/inputmethod/latin/RichInputMethodManager.java
++++ b/java/src/com/android/inputmethod/latin/RichInputMethodManager.java
+@@ -25,6 +25,7 @@ import android.os.AsyncTask;
+ import android.os.Build;
+ import android.os.IBinder;
+ import android.preference.PreferenceManager;
++import android.provider.Settings.Global;
+ import android.util.Log;
+ import android.view.inputmethod.InputMethodInfo;
+ import android.view.inputmethod.InputMethodManager;
+@@ -38,6 +39,7 @@ import com.android.inputmethod.latin.utils.AdditionalSubtypeUtils;
+ import com.android.inputmethod.latin.utils.LanguageOnSpacebarUtils;
+ import com.android.inputmethod.latin.utils.SubtypeLocaleUtils;
+ 
++import java.util.ArrayList;
+ import java.util.Collections;
+ import java.util.HashMap;
+ import java.util.HashSet;
+@@ -72,6 +74,9 @@ public class RichInputMethodManager {
+ 
+     private static final int INDEX_NOT_FOUND = -1;
+ 
++    private static final String PREF_DEFAULT_LANGUAGES_DONE = "pref_jesusos_default_languages";
++    private boolean mDefaultLanguagesDone;
++
+     public static RichInputMethodManager getInstance() {
+         sInstance.checkInitialized();
+         return sInstance;
+@@ -494,6 +499,47 @@ public class RichInputMethodManager {
+         updateShortcutIme();
+     }
+ 
++    /**
++     * Adds Ukrainian to English, once. Languages the user chose, and other keyboards, stay as
++     * they are. This waits for the end of the setup wizard, where the system language is chosen.
++     */
++    public void enableDefaultLanguagesOnce() {
++        if (mDefaultLanguagesDone || Global.getInt(
++                mContext.getContentResolver(), Global.DEVICE_PROVISIONED, 0) == 0) {
++            return;
++        }
++        mDefaultLanguagesDone = true;
++        final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
++        if (prefs.getBoolean(PREF_DEFAULT_LANGUAGES_DONE, false)) {
++            return;
++        }
++        final InputMethodInfo imi = getInputMethodInfoOfThisIme();
++        final InputMethodManager imm = mImmWrapper.mImm;
++        if (imm.getEnabledInputMethodSubtypeList(imi, false).isEmpty()) {
++            // The user has not chosen, so these follow the system languages.
++            final List<InputMethodSubtype> subtypes =
++                    new ArrayList<>(imm.getEnabledInputMethodSubtypeList(imi, true));
++            if (!hasLanguage(subtypes, "en")) {
++                // Look again after a restart, in case the user changes the system language.
++                return;
++            }
++            final InputMethodSubtype ukrainian =
++                    findSubtypeByLocaleAndKeyboardLayoutSet("uk", "east_slavic");
++            if (ukrainian != null && !hasLanguage(subtypes, "uk")) {
++                subtypes.add(ukrainian);
++                imm.setExplicitlyEnabledInputMethodSubtypes(imi.getId(),
++                        subtypes.stream().mapToInt(InputMethodSubtype::hashCode).toArray());
++            }
++        }
++        prefs.edit().putBoolean(PREF_DEFAULT_LANGUAGES_DONE, true).apply();
++    }
++
++    private static boolean hasLanguage(final List<InputMethodSubtype> subtypes,
++            final String language) {
++        return subtypes.stream().anyMatch(subtype ->
++                SubtypeLocaleUtils.getSubtypeLocale(subtype).getLanguage().equals(language));
++    }
++
+     public boolean shouldOfferSwitchingToNextInputMethod(final IBinder binder,
+             boolean defaultValue) {
+         // Use the default value instead on Jelly Bean MR2 and previous where
+diff --git a/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java b/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java
+index 9577d091372c04e8507b322142b9faadf824c3f2..530fe769625d4498abf5fc1d3e73c662baeabfca 100644
+--- a/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java
++++ b/java/src/com/android/inputmethod/latin/suggestions/SuggestionStripLayoutHelper.java
+@@ -632,7 +632,7 @@ final class SuggestionStripLayoutHelper {
+         final int count;
+         final Typeface savedTypeface = paint.getTypeface();
+         try {
+-            paint.setTypeface(getTextTypeface(text));
++            paint.setTypeface(getTextTypeface(text, savedTypeface));
+             count = paint.getTextWidths(text, 0, length, widths);
+         } finally {
+             paint.setTypeface(savedTypeface);
+@@ -644,7 +644,13 @@ final class SuggestionStripLayoutHelper {
+         return width;
+     }
+ 
+-    private static Typeface getTextTypeface(@Nullable final CharSequence text) {
++    private static Typeface getTextTypeface(@Nullable final CharSequence text,
++            @Nullable final Typeface themeTypeface) {
++        if (themeTypeface != null) {
++            // Measure with the font the theme draws with.
++            return hasStyleSpan(text, BOLD_SPAN)
++                    ? Typeface.create(themeTypeface, Typeface.BOLD) : themeTypeface;
++        }
+         return hasStyleSpan(text, BOLD_SPAN) ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT;
+     }
+ }
+diff --git a/java/src/com/android/inputmethod/latin/utils/TypefaceUtils.java b/java/src/com/android/inputmethod/latin/utils/TypefaceUtils.java
+index fafba79c2f48add27f53c25d7f5bbe1534065be1..14dee1cdc7e2defef395be80ed9e675d85bd8c51 100644
+--- a/java/src/com/android/inputmethod/latin/utils/TypefaceUtils.java
++++ b/java/src/com/android/inputmethod/latin/utils/TypefaceUtils.java
+@@ -79,6 +79,9 @@ public final class TypefaceUtils {
+             return codePointOffset + labelSize + 0x1000;
+         } else if (face == Typeface.MONOSPACE) {
+             return codePointOffset + labelSize + 0x2000;
++        } else if (face != null) {
++            // The font family of a theme
++            return codePointOffset + labelSize + (face.isBold() ? 0x4000 : 0x3000);
+         } else {
+             return codePointOffset + labelSize;
+         }
