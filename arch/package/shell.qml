@@ -40,6 +40,7 @@ ShellRoot {
     property var current: fresh("corner")
     property var menu: []
     property string heading: ""
+    onHeadingChanged: if (mobileMode && panel.visible) Qt.callLater(panel.focusPrompt)
     readonly property color ink: (root.mobileMode ? MobileTheme.ink : "#f4f1ff")
     readonly property color muted: (root.mobileMode ? MobileTheme.muted : "#b8b3c8")
     readonly property color accent: (root.mobileMode ? MobileTheme.accent : "#cdb4ff")
@@ -317,10 +318,12 @@ ShellRoot {
         screen: root.phone
         visible: !root.blocked && !root.showing && root.chats.length > 0 && !delay.running && !capture.running
         // The space above a landscape keyboard can be shorter than the
-        // floating button's bottom margin. Use the gap beside the clock.
-        readonly property bool inBar: root.mobileMode && screen.width > screen.height && screen.width >= 620
+        // floating button's bottom margin. Use the gap beside the clock
+        // where it fits, otherwise stay just above the keyboard.
+        readonly property bool landscape: root.mobileMode && screen.width > screen.height
+        readonly property bool inBar: landscape && screen.width >= 620
         anchors { right: true; top: inBar; bottom: !inBar }
-        margins { right: inBar ? 162 : 12; top: inBar ? 3 : 0; bottom: inBar ? 0 : 108 }
+        margins { right: inBar ? 162 : 12; top: inBar ? 3 : 0; bottom: inBar ? 0 : landscape ? 12 : 108 }
         implicitWidth: root.mobileMode ? 72 : 58
         implicitHeight: 48
         color: "transparent"
@@ -419,15 +422,26 @@ ShellRoot {
         WlrLayershell.namespace: "jesus-prompt"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: root.mobileMode ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
-        onVisibleChanged: if (visible) Qt.callLater(() => (waiting && !root.keyboardWasOpen ? guard : entry).forceActiveFocus())
-        onWaitingChanged: if (!waiting && visible)
-            Qt.callLater(() => entry.forceActiveFocus())
+        function focusPrompt() {
+            if (!visible) return
+            if (root.mobileMode && root.heading) chooser.forceActiveFocus()
+            else if (waiting && !root.keyboardWasOpen) guard.forceActiveFocus()
+            else entry.forceActiveFocus()
+        }
+        onVisibleChanged: if (visible) Qt.callLater(focusPrompt)
+        onWaitingChanged: if (!waiting && visible) Qt.callLater(focusPrompt)
 
         // Keep an open OSK connected to a real text field. Otherwise forward
         // physical keys without summoning the keyboard in the screenshot.
         Item {
             id: guard
             Keys.forwardTo: [entry]
+            // The disabled composer cannot handle Escape in a picker or a running chat.
+            Shortcut {
+                sequence: "Escape"
+                enabled: root.mobileMode && panel.visible && !panel.waiting && !entry.enabled
+                onActivated: root.dismissPrompt()
+            }
         }
         MouseArea { anchors.fill: parent; z: 1; visible: panel.waiting }
         MouseArea { anchors.fill: parent; onClicked: if (!panel.waiting) root.hide() }
@@ -438,12 +452,13 @@ ShellRoot {
             // A landscape keyboard may leave only two touch rows. Keep the
             // same text field mounted and focused as the columns reflow.
             readonly property bool compact: root.mobileMode && panel.height < 300 && panel.width >= 580
-            readonly property int inset: compact ? (panel.height < 108 ? 3 : 6) : 16
+            readonly property bool tight: root.mobileMode && !compact && panel.height < 410
+            readonly property int inset: compact ? (panel.height < 108 ? 3 : 6) : tight ? 10 : 16
             readonly property int rowHeight: compact ? Math.min(48, Math.max(0, Math.floor((panel.height - 2 * inset - layout.rowSpacing) / 2))) : 48
             width: compact ? Math.min(848, parent.width - 20) : Math.min(560, parent.width - 32)
             anchors.horizontalCenter: parent.horizontalCenter
             y: Math.max(compact ? 0 : 8, (parent.height - height) * 0.40)
-            height: layout.implicitHeight + inset * 2
+            height: layout.height + inset * 2
             radius: 24
             color: (root.mobileMode ? MobileTheme.alpha(MobileTheme.surface, 0xfa / 255) : "#fa24212f")
             border.color: (root.mobileMode ? MobileTheme.tone("#507476") : "#5e566f")
@@ -454,8 +469,10 @@ ShellRoot {
                 x: card.inset
                 y: card.inset
                 width: parent.width - 2 * card.inset
+                // Shrink a long reply before moving the composer below the keyboard.
+                height: root.mobileMode && !card.compact ? Math.min(implicitHeight, Math.max(0, panel.height - 2 * card.inset - 16)) : implicitHeight
                 columns: card.compact && !root.heading ? 2 : 1
-                rowSpacing: card.compact ? 4 : 12
+                rowSpacing: card.compact ? 4 : card.tight ? 8 : 12
                 columnSpacing: 8
                 RowLayout {
                     id: promptTitle
@@ -512,6 +529,7 @@ ShellRoot {
                     Layout.fillWidth: true
                     Chip {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: card.compact ? 110 : 0
                         title: root.simulated ? (card.width < 400 || (card.compact && root.chats.length) ? "Offline" : "Offline simulator") : root.current.destination + (root.current.thread ? "" : "  ▾")
                         enabled: !root.simulated && !root.current.thread && !root.current.busy && !root.current.dispatching
                         onTapped: root.destinations()
@@ -524,8 +542,10 @@ ShellRoot {
                     }
                     Chip {
                         visible: !!root.current.thread && !root.current.busy && !root.current.screen
-                        Layout.preferredWidth: 172
-                        title: "Attach current screen"
+                        readonly property bool shortLabel: root.mobileMode && card.width < (card.compact ? 720 : 352)
+                        Layout.preferredWidth: !root.mobileMode ? 172 : shortLabel ? 138 : 204
+                        title: shortLabel ? "Attach screen" : "Attach current screen"
+                        Accessible.name: "Attach current screen"
                         onTapped: {
                             if (root.mobileMode) root.output = panel.screen.name
                             root.showing = false
@@ -573,6 +593,7 @@ ShellRoot {
                     id: response
                     visible: !root.heading && !!root.current.answer && (!card.compact || !contextRow.visible)
                     Layout.fillWidth: true
+                    Layout.fillHeight: root.mobileMode && !card.compact
                     Layout.preferredHeight: card.compact ? card.rowHeight : Math.min(reply.implicitHeight, Math.max(64, panel.height * 0.36))
                     clip: true
                     contentHeight: reply.implicitHeight
@@ -609,7 +630,7 @@ ShellRoot {
                         font.family: root.uiFont
                         Layout.fillWidth: true
                         Layout.preferredHeight: card.rowHeight
-                        enabled: !root.current.busy && !root.current.dispatching
+                        enabled: (!root.mobileMode || !root.heading) && !root.current.busy && !root.current.dispatching
                         placeholderText: root.current.thread ? "Follow up…" : "Ask anything…"
                         background: Rectangle { radius: 14; color: (root.mobileMode ? MobileTheme.field : "#181620") }
                         leftPadding: 14
