@@ -218,17 +218,29 @@ Scope {
             anchors.fill: parent
             z: 1
             property point start
-            onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
+            property bool dragged: false
+            function outsideTap(mouse) {
+                return Math.hypot(mouse.x - start.x, mouse.y - start.y) >= 12
+            }
+            onPressed: mouse => {
+                start = Qt.point(mouse.x, mouse.y)
+                dragged = false
+            }
+            // Retracting a drawer pull onto the padlock isn't a tap.
+            onPositionChanged: mouse => {
+                if (pressed && outsideTap(mouse))
+                    dragged = true
+            }
             onReleased: mouse => {
                 if (mobile.locked || mobile.ringing || mobile.sheet)
                     return
-                if (start.y <= bar.height && Math.hypot(mouse.x - start.x, mouse.y - start.y) < 12) {
-                    if (!mobile.promptOpen && start.x >= timeLabel.x - 8 && start.x <= timeLabel.x + timeLabel.width + 8) {
+                if (start.y <= bar.height && !dragged && !outsideTap(mouse)) {
+                    const row = start.x < width / 2 ? indicators : buttons
+                    const target = row.childAt(start.x - row.x, row.height / 2)
+                    if (!mobile.promptOpen && !target && start.x >= timeLabel.x - 8 && start.x <= timeLabel.x + timeLabel.width + 8) {
                         mobile.openClock()
                         return
                     }
-                    const row = start.x < width / 2 ? indicators : buttons
-                    const target = row.childAt(start.x - row.x, row.height / 2)
                     if (!mobile.promptOpen || target === keyboardButton || target?.modelData === "lock")
                         target?.trigger?.()
                 } else if (mobile.promptOpen) {
@@ -247,13 +259,23 @@ Scope {
         }
         Rectangle {
             id: bar
+            // The instantnoodlep portrait overlay puts the camera at x=112..195
+            // in a 1440×3168 panel. Scale only this bar on matching phone outputs.
+            readonly property real panelScale: {
+                if (!device.simulated && mobile.phone.name !== "DSI-1")
+                    return 0
+                const scale = width / 1440
+                return Math.abs(3168 * scale - mobile.phone.height) <= 1 ? scale : 0
+            }
             readonly property int capacity: width < 350 ? 1 : width < 456 ? 2 : 3
             width: parent.width
             height: 54
             color: mobile.surface
             Rectangle {
-                visible: notices.count > 0
-                x: 36
+                // The hidden drawer's ListView can defer updates until it opens.
+                visible: notifications.active && (notifications.item?.trackedNotifications.values.length ?? 0) > 0
+                // Center between the 24px side inset and the camera.
+                x: bar.panelScale ? Math.round((24 + 112) / 2 * bar.panelScale - width / 2) : 36
                 y: 24
                 width: 7
                 height: 7
@@ -262,7 +284,7 @@ Scope {
             }
             Row {
                 id: indicators
-                x: 48
+                x: Math.max(48, Math.ceil(195 * bar.panelScale) + 4)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
                 Repeater {
@@ -307,9 +329,10 @@ Scope {
                 Accessible.name: "Open Clock"
                 Accessible.role: Accessible.Button
                 Accessible.onPressAction: mobile.openClock()
-                readonly property bool compact: buttons.x - indicators.x - indicators.width < 94
+                readonly property real leftEdge: indicators.x + indicators.width
+                readonly property bool compact: buttons.x - leftEdge < 98
                 anchors.verticalCenter: parent.verticalCenter
-                x: Math.min((bar.width - width) / 2, buttons.x - width - 12)
+                x: Math.max(leftEdge + 8, Math.min((bar.width - width) / 2, buttons.x - width - 12))
                 horizontalAlignment: Text.AlignHCenter
                 text: Qt.formatDateTime(clock.date, device.hour24 ? "HH:mm" : compact ? "h:mm\nap" : "h:mm ap")
                 font.pixelSize: compact ? 14 : 16
