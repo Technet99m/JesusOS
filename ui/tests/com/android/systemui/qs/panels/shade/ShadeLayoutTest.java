@@ -57,6 +57,30 @@ public final class ShadeLayoutTest {
         check(ShadeLayout.parse("0 0 1 dnd\n0 0 1 bt\n9 0 1 dark\nx 0 1 cell").items().size() == 1,
                 "broken lines are skipped");
 
+        // Moving down step by step ends below the rest, and the last row is not a trap
+        ShadeLayout down = start;
+        for (int i = 0; i < 300; i++) {
+            Item item = down.get("dnd");
+            down = down.move("dnd", item.column(), item.row() + 1);
+        }
+        check(down.get("dnd").row() == down.lowestRow("dnd"), "down ends below the rest");
+        valid(down, TILES.size());
+        ShadeLayout last = ShadeLayout.parse("3 99 1 dnd\n4 0 5 slider:brightness\n5 0 5 slider:volume");
+        check(last != null && last.get("dnd") != null, "a tile in the last row");
+        ShadeLayout after = last.withTiles(List.of("dnd", "bt", "wifi"));
+        check(after.get("bt") != null && after.get("wifi") != null, "new tiles find a place");
+        valid(after, 3);
+        StringBuilder all = new StringBuilder();
+        List<String> many = new ArrayList<>();
+        for (int i = 0; i < 600; i++) {
+            many.add("t" + i);
+            all.append(i % 6).append(' ').append(i / 6).append(" 1 t").append(i).append('\n');
+        }
+        ShadeLayout full = ShadeLayout.parse(all.toString());
+        check(full.items().size() == 600, "every cell is taken");
+        many.add("bt");
+        check(full.withTiles(many).equals(full), "no room, no change");
+
         Random random = new Random(1);
         ShadeLayout layout = start;
         for (int i = 0; i < 20_000; i++) {
