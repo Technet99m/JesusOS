@@ -44,6 +44,10 @@ func codexArgs() string {
 	// Android checks this runtime, limits values to the range and reads them back.
 	// It may ask the user first, so a call can take a while.
 	args += ` -c 'mcp_servers.system={command="/product/bin/jos/phone-mcp",args=["--android","--system"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
+	// Typed device actions. Android decides which ones wait for the user, asks on the phone
+	// for up to two minutes and runs the action itself. Approving the tool call here does
+	// not approve the action.
+	args += ` -c 'mcp_servers.device={command="/product/bin/jos/phone-mcp",args=["--android","--actions"],env_vars=["CODEX_HOME"],default_tools_approval_mode="approve",tool_timeout_sec=150}'`
 	for _, name := range proxyNames {
 		args += " -c 'shell_environment_policy.set." + name + "=\"\"'"
 	}

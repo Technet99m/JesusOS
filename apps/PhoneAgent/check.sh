@@ -100,6 +100,11 @@ if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     javac --release 11 -Xlint:all -Werror -cp "$work:$ANDROID_JSON_JAR" -d "$work" \
         "$src/AskFirst.java" "$src/Permit.java" "$here/tests/AskFirstTest.java"
     java -cp "$work:$ANDROID_JSON_JAR" org.jesusos.phoneagent.AskFirstTest
+    mkdir "$work/actions"
+    mapfile -d '' actions < <(find "$here/tests/actions" -name '*.java' -print0)
+    javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/actions" "${actions[@]}" \
+        "$src"/{ActionBroker,ActionPolicy,AskFirst,Consent,DeviceAction,OpenConsent,Plan,Refusal}.java
+    java -cp "$work/actions:$ANDROID_JSON_JAR" org.jesusos.phoneagent.ActionBrokerTest
     mkdir "$work/endpoint"
     mapfile -d '' endpoint < <(find "$here/tests/endpoint" -name '*.java' -print0)
     javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/endpoint" \
