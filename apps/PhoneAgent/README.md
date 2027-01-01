@@ -87,6 +87,23 @@ The app is `persistent` because Android 17 silently ignores volume changes from 
 
 Android refuses to update an installed persistent app, so `adb install -r` fails with “Persistent apps are not updateable”. Use a fresh guest, or build the app into the image.
 
+## Notifications
+
+An agent can read notifications when the user asks about them, and answer one after the user approves it on the phone. Turn on **Phone Use** under Android's **Notification access** first. It is off by default, and neither the image nor an agent can turn it on. Ongoing notifications, such as music, are not included unless you add that type on the same page.
+
+| Action                  | Asks   | What it does                                                                                             |
+| ----------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| `notifications.list`    | no     | Lists what is showing now.                                                                               |
+| `notifications.history` | no     | Reads what arrived since access was given, for a summary. It can wait up to 8 seconds for something new. |
+| `notifications.reply`   | always | Fills in the reply field of one notification. The user sees the recipient and the complete text first.   |
+
+- The [listener](src/org/jesusos/phoneagent/NotificationAccess.java) never sends anything by itself. A notification leaves the app only as the result of a call, and then goes to the model of that chat.
+- The history is in memory only: up to 200 entries, 10 versions of one notification and 24 hours. Turning off access, a restart of the app and Android's lockdown mode erase it. Blocking an app's notifications, clearing its data or excluding it under **Manage app access** erases that app's entries.
+- The phone must be unlocked. Work profiles, private spaces, the Assistant and T3 Code are left out. Android hides the sign-in codes it recognizes. English code messages and notifications that an app marks as secret also come without their text.
+- A reply ID belongs to one version of a notification. If its text, recipient or reply button changes before the reply is sent, nothing is sent and the result is `stale`. Each version can be answered once.
+- A reply needs exactly one text field, owned by the app that posted the notification, and a complete recipient name. The result `handed_over` means the app received the text. Android does not say whether it was delivered.
+- An app can change where its own reply button leads without changing the notification. Android's notification shade has the same limit.
+
 ## Product staging
 
 In the private product staging run, call [build-mcp.sh](../../tools/phone-agent/build-mcp.sh) with the helper output directory and include `phone-mcp` in the runtime binaries. After staging the runtime policy, call [stage.sh](../../tools/phone-agent/stage.sh) with the fresh staging tree. This adds the controller, native library and socket policy for the userdebug target. Installing the app does not turn on its accessibility service.

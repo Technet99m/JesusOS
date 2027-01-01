@@ -38,6 +38,16 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/access" />
         </service>
+        <!-- Off until the user allows it under Notification access. Ongoing notifications, such as
+             music, stay out unless the user adds them there. -->
+        <service android:name=".NotificationAccess" android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data android:name="android.service.notification.default_filter_types"
+                android:value="conversations|alerting|silent" />
+        </service>
         <provider android:name=".TaskProvider" android:authorities="org.jesusos.phoneagent.tasks"
             android:exported="true" />
         <receiver android:name=".StopReceiver" android:exported="true">

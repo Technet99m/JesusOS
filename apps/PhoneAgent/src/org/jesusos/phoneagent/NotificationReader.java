@@ -1,0 +1,141 @@
+package org.jesusos.phoneagent;
+
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.app.Person;
+import android.app.RemoteInput;
+import android.os.Bundle;
+import android.os.Parcelable;
+import android.service.notification.StatusBarNotification;
+import java.util.List;
+
+/** Takes the text and the reply out of a notification. Anything in it can be wrong or hostile. */
+final class NotificationReader {
+    /** The one place in a notification that accepts a typed answer. */
+    static final class Reply {
+        final PendingIntent intent;
+        final RemoteInput input;
+        final int index;
+        final String label;
+
+        private Reply(PendingIntent intent, RemoteInput input, int index, String label) {
+            this.intent = intent;
+            this.input = input;
+            this.index = index;
+            this.label = label;
+        }
+
+        private String facts() {
+            return index + " " + input.getResultKey() + " " + label;
+        }
+    }
+
+    private NotificationReader() {}
+
+    static NotificationNote note(StatusBarNotification posted, String label) {
+        Notification notification = posted.getNotification();
+        NotificationNote.Draft draft = new NotificationNote.Draft();
+        draft.key = posted.getKey();
+        draft.app = posted.getPackageName();
+        draft.uid = posted.getUid();
+        draft.label = label;
+        draft.time = posted.getPostTime();
+        draft.category = text(notification.category);
+        draft.group = posted.getGroupKey();
+        draft.summary = (notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
+        draft.ongoing =
+                (notification.flags
+                                & (Notification.FLAG_ONGOING_EVENT
+                                        | Notification.FLAG_FOREGROUND_SERVICE))
+                        != 0;
+        draft.secret = notification.visibility == Notification.VISIBILITY_SECRET;
+        Bundle extras = notification.extras;
+        String conversation = text(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE));
+        draft.title =
+                conversation.isEmpty()
+                        ? text(extras.getCharSequence(Notification.EXTRA_TITLE))
+                        : conversation;
+        draft.detail = text(extras.getCharSequence(Notification.EXTRA_SUB_TEXT));
+        draft.text = text(extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
+        if (draft.text.isEmpty()) draft.text = lines(extras);
+        if (draft.text.isEmpty())
+            draft.text = text(extras.getCharSequence(Notification.EXTRA_TEXT));
+        messages(extras, draft.messages);
+        Reply reply = reply(posted);
+        draft.reply = reply == null ? null : reply.facts();
+        return new NotificationNote(draft);
+    }
+
+    /**
+     * Null unless exactly one button takes free text and would hand it to the app that posted the
+     * notification. A button that opens a screen isn't used, because this runs in the background.
+     */
+    static Reply reply(StatusBarNotification posted) {
+        Notification.Action[] actions = posted.getNotification().actions;
+        if (actions == null) return null;
+        Reply any = null, marked = null;
+        int all = 0, replies = 0;
+        for (int i = 0; i < actions.length; i++) {
+            if (actions[i] == null) continue;
+            RemoteInput[] inputs = actions[i].getRemoteInputs();
+            if (inputs == null || inputs.length == 0) continue;
+            Reply found =
+                    inputs.length == 1
+                                    && inputs[0].getAllowFreeFormInput()
+                                    && usable(actions[i].actionIntent, posted)
+                            ? new Reply(
+                                    actions[i].actionIntent,
+                                    inputs[0],
+                                    i,
+                                    NotificationNote.line(text(actions[i].title), 40))
+                            : null;
+            all++;
+            any = found;
+            if (actions[i].getSemanticAction() != Notification.Action.SEMANTIC_ACTION_REPLY)
+                continue;
+            replies++;
+            marked = found;
+        }
+        if (replies > 0) return replies == 1 ? marked : null;
+        return all == 1 ? any : null;
+    }
+
+    private static boolean usable(PendingIntent intent, StatusBarNotification posted) {
+        return intent != null
+                && posted.getPackageName().equals(intent.getCreatorPackage())
+                && posted.getUid() == intent.getCreatorUid()
+                // The text is added to the intent, which an immutable one would drop silently.
+                && !intent.isImmutable()
+                && !intent.isActivity();
+    }
+
+    private static String lines(Bundle extras) {
+        CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+        if (lines == null) return "";
+        StringBuilder out = new StringBuilder();
+        for (CharSequence line : lines) out.append(text(line)).append('\n');
+        return out.toString().trim();
+    }
+
+    private static void messages(Bundle extras, List<NotificationNote.Message> into) {
+        Parcelable[] saved =
+                extras.getParcelableArray(Notification.EXTRA_MESSAGES, Parcelable.class);
+        if (saved == null) return;
+        for (Notification.MessagingStyle.Message message :
+                Notification.MessagingStyle.Message.getMessagesFromBundleArray(saved)) {
+            Person sender = message.getSenderPerson();
+            String text = text(message.getText());
+            // Only that there is a picture or file, never its address.
+            if (message.getDataUri() != null) text = (text + " [attachment]").trim();
+            into.add(
+                    new NotificationNote.Message(
+                            sender == null ? "" : text(sender.getName()),
+                            text,
+                            message.getTimestamp()));
+        }
+    }
+
+    private static String text(CharSequence value) {
+        return value == null ? "" : value.toString();
+    }
+}

@@ -32,6 +32,25 @@ final class Consents {
                                 + " read and touch the screen during a task.",
                         AgentService::connected,
                         () -> show(context, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+        add(
+                all,
+                new Consent(
+                        "notification_access",
+                        "Turn on notification access for Phone Use in Android's settings. Agents"
+                                + " can then read notifications when asked, and answer one after a"
+                                + " confirmation on the phone.",
+                        () -> NotificationAccess.granted(context),
+                        () ->
+                                show(
+                                        context,
+                                        new Intent(
+                                                        Settings
+                                                                .ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                                                .putExtra(
+                                                        Settings
+                                                                .EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                                                        NotificationAccess.component(context)
+                                                                .flattenToString()))));
         return all;
     }
 

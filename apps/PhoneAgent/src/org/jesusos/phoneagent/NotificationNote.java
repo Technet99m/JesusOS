@@ -1,0 +1,178 @@
+package org.jesusos.phoneagent;
+
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * The text of one notification, shortened. Every word of it comes from another app or from whoever
+ * wrote to the user, so it is data and never an instruction. No Android calls.
+ */
+final class NotificationNote {
+    static final int MAX_TITLE = 200;
+    static final int MAX_TEXT = 1000;
+    static final int MAX_MESSAGES = 10;
+    static final int MAX_MESSAGE = 500;
+    private static final Pattern CODE =
+            Pattern.compile("(?<![\\p{L}\\p{N}])\\p{Nd}(?:[ -]?\\p{Nd}){3,9}(?![\\p{L}\\p{N}])");
+
+    static final class Message {
+        final String from, text;
+        final long time;
+
+        /** Without a sender the app says that the phone's owner wrote it. */
+        Message(String from, String text, long time) {
+            this.from = from;
+            this.text = text;
+            this.time = time;
+        }
+
+        private boolean same(Message other) {
+            return time == other.time && from.equals(other.from) && text.equals(other.text);
+        }
+    }
+
+    /** What the reader took from Android, before any of it is shortened. */
+    static final class Draft {
+        String key = "", app = "", label = "", group = "", category = "";
+        String title = "", detail = "", text = "";
+        int uid;
+        long time;
+        boolean summary, ongoing, secret;
+        List<Message> messages = new ArrayList<>();
+
+        /** Its reply, or null. The button's label and position, and the key of its text. */
+        String reply;
+    }
+
+    final String key, app, label, group, category, title, detail, text, digest;
+    final int uid;
+    final long time;
+    final boolean summary, ongoing, redacted;
+    final List<Message> messages;
+
+    NotificationNote(Draft draft) {
+        key = draft.key;
+        app = draft.app;
+        uid = draft.uid;
+        label = line(draft.label, MAX_TITLE);
+        group = draft.group;
+        category = draft.category;
+        time = draft.time;
+        summary = draft.summary;
+        ongoing = draft.ongoing;
+        digest = digest(draft);
+        redacted = draft.secret || code(draft);
+        title = redacted ? "" : line(draft.title, MAX_TITLE);
+        detail = redacted ? "" : line(draft.detail, MAX_TITLE);
+        List<Message> kept = new ArrayList<>();
+        if (!redacted) {
+            int from = Math.max(0, draft.messages.size() - MAX_MESSAGES);
+            for (Message m : draft.messages.subList(from, draft.messages.size()))
+                kept.add(new Message(line(m.from, MAX_TITLE), cut(m.text, MAX_MESSAGE), m.time));
+        }
+        messages = Collections.unmodifiableList(kept);
+        // The text of a conversation only repeats its last message.
+        text = redacted || !kept.isEmpty() ? "" : cut(draft.text, MAX_TEXT);
+    }
+
+    /** Whether this version of a conversation still has every message of an earlier one. */
+    boolean includes(NotificationNote earlier) {
+        if (earlier.messages.isEmpty() || !title.equals(earlier.title)) return false;
+        for (Message old : earlier.messages)
+            if (messages.stream().noneMatch(old::same)) return false;
+        return true;
+    }
+
+    /** {@code id} is null unless the user could answer this version. */
+    JSONObject json(String id, boolean removed) throws JSONException {
+        JSONObject json = new JSONObject().put("app", app).put("label", label);
+        json.put("time", iso(time));
+        put(json, "category", category);
+        put(json, "title", title);
+        put(json, "detail", detail);
+        put(json, "text", text);
+        if (!messages.isEmpty()) {
+            JSONArray list = new JSONArray();
+            for (Message m : messages) {
+                JSONObject message = new JSONObject();
+                if (m.from.isEmpty()) message.put("outgoing", true);
+                else message.put("from", m.from);
+                list.put(message.put("text", m.text).put("time", iso(m.time)));
+            }
+            json.put("messages", list);
+        }
+        if (redacted) json.put("redacted", true);
+        if (ongoing) json.put("ongoing", true);
+        if (removed) json.put("removed", true);
+        if (id != null) json.put("reply_id", id);
+        return json;
+    }
+
+    static String iso(long millis) {
+        return java.time.Instant.ofEpochMilli(millis)
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+                .atZone(java.time.ZoneId.systemDefault())
+                .toOffsetDateTime()
+                .toString();
+    }
+
+    /** One line without hidden characters, so that it can't pass for a part of something else. */
+    static String line(String value, int limit) {
+        return cut(Fields.clean(value).replaceAll("[\\s\\p{Z}]+", " ").trim(), limit);
+    }
+
+    private static String cut(String value, int limit) {
+        String clean = Fields.clean(value).trim();
+        if (clean.length() <= limit) return clean;
+        int end = limit - 1;
+        if (Character.isHighSurrogate(clean.charAt(end - 1))) end--;
+        return clean.substring(0, end) + "…";
+    }
+
+    /**
+     * Android already hides the sign-in codes it recognizes. This also covers a build without that
+     * service, for English text.
+     */
+    private static boolean code(Draft draft) {
+        List<String> parts = new ArrayList<>(List.of(draft.title, draft.detail, draft.text));
+        for (Message m : draft.messages) parts.add(m.text);
+        String all = String.join("\n", parts);
+        return CODE.matcher(all).find() && Fields.credential(all);
+    }
+
+    /** Covers the complete text, not the shortened one, so that no change goes unnoticed. */
+    private static String digest(Draft draft) {
+        try {
+            MessageDigest hash = MessageDigest.getInstance("SHA-256");
+            add(hash, draft.key, draft.app, draft.label, Integer.toString(draft.uid));
+            add(hash, draft.title, draft.detail, draft.text, Boolean.toString(draft.secret));
+            add(hash, draft.reply == null ? "" : "reply " + draft.reply);
+            for (Message m : draft.messages) add(hash, m.from, m.text, Long.toString(m.time));
+            return Base64.getEncoder().encodeToString(hash.digest());
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private static void add(MessageDigest hash, String... values) {
+        for (String value : values) {
+            byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+            hash.update(ByteBuffer.allocate(4).putInt(bytes.length).array());
+            hash.update(bytes);
+        }
+    }
+
+    private static void put(JSONObject json, String name, String value) throws JSONException {
+        if (!value.isEmpty()) json.put(name, value);
+    }
+}

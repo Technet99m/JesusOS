@@ -1,0 +1,770 @@
+package org.jesusos.phoneagent;
+
+import android.app.KeyguardManager;
+import android.app.Notification;
+import android.app.Notification.Action;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.RemoteInput;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Parcelable;
+import android.os.UserManager;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Runs the real listener and actions behind the real broker, with fakes for Android. */
+public final class NotificationsTest {
+    private static final String CHAT = "com.chat", BANK = "com.bank", NEWS = "com.news";
+    private static final int UID = 10123;
+    private static final BooleanSupplier WAITING = () -> false;
+    private static long clock;
+    private static NotificationAccess listener;
+    private static ActionBroker broker;
+
+    /** What the user answers, and what happens while the question is open. */
+    private static String answer;
+
+    private static Runnable meanwhile;
+    private static AskFirst.Ask asked;
+
+    public static void main(String[] args) throws Exception {
+        consent();
+        locked();
+        reading();
+        filtered();
+        redacted();
+        malformed();
+        history();
+        bounds();
+        waiting();
+        revoked();
+        replies();
+        refused();
+        stale();
+        unusable();
+        failures();
+        System.out.println("Notification checks passed");
+    }
+
+    private static void consent() throws Exception {
+        reset();
+        post(chat("a", "Anna", "Lunch?", intent(CHAT)));
+        NotificationManager.granted = null;
+        JSONObject reply = ask("notifications.list", "{}");
+        same("needs_consent", reply.get("error"));
+        same(
+                "notification_access",
+                reply.getJSONArray("consents").getJSONObject(0).get("consent"));
+        error("needs_consent", "notifications.history", "{}");
+        error("needs_consent", "notifications.reply", "{\"id\":\"x\",\"text\":\"y\"}");
+        // Access for another component of this app isn't enough.
+        NotificationManager.granted = String.class;
+        error("needs_consent", "notifications.list", "{}");
+        // Allowed, but Android hasn't connected the listener yet.
+        NotificationManager.granted = NotificationAccess.class;
+        listener.onDestroy();
+        error("unavailable", "notifications.list", "{}");
+        listener = new NotificationAccess();
+        listener.onListenerConnected();
+        NotificationListenerService.bound = false;
+        error("unavailable", "notifications.list", "{}");
+    }
+
+    private static void locked() throws Exception {
+        reset();
+        String id = post(chat("a", "Anna", "Lunch?", intent(CHAT)));
+        KeyguardManager.locked = true;
+        error("locked", "notifications.list", "{}");
+        error("locked", "notifications.history", "{}");
+        error("locked", "notifications.reply", reply(id, "Yes"));
+        KeyguardManager.locked = false;
+        UserManager.foreground = false;
+        error("locked", "notifications.list", "{}");
+        UserManager.foreground = true;
+        UserManager.unlocked = false;
+        error("locked", "notifications.list", "{}");
+        UserManager.unlocked = true;
+
+        // Locked while the user looked at the question. The broker checks it, and so does the
+        // action itself.
+        PendingIntent intent = intent(CHAT);
+        id = post(chat("a", "Anna", "Dinner?", intent));
+        meanwhile = () -> KeyguardManager.locked = true;
+        error("locked", "notifications.reply", reply(id, "Yes"));
+        same(0, intent.sent.size());
+        KeyguardManager.locked = false;
+        meanwhile = () -> {};
+        Plan plan = actions().get("notifications.reply").plan(new JSONObject(reply(id, "Yes")));
+        KeyguardManager.locked = true;
+        refused("locked", plan);
+        same(0, intent.sent.size());
+    }
+
+    private static void reading() throws Exception {
+        reset();
+        post(plain("old", NEWS, "Rain  today\n", "Take\u202e an umbrella"));
+        Notification group = new Notification();
+        group.category = "msg";
+        group.extras
+                .with(Notification.EXTRA_CONVERSATION_TITLE, "Family")
+                .with(Notification.EXTRA_TITLE, "Family: Anna")
+                .with(Notification.EXTRA_SUB_TEXT, "+1 555")
+                .with(Notification.EXTRA_TEXT, "See you")
+                .with(
+                        Notification.EXTRA_MESSAGES,
+                        new Parcelable[] {
+                            new Notification.MessagingStyle.Message("Hi", 1000, "Anna"),
+                            new Notification.MessagingStyle.Message("Hello", 2000, null),
+                            new Notification.MessagingStyle.Message(null, 3000, "Bob")
+                        });
+        group.actions = new Action[] {replyAction(intent(CHAT))};
+        post(new StatusBarNotification("g", CHAT, UID, 0, ++clock, group));
+
+        JSONArray all = ok("notifications.list", "{}").getJSONArray("notifications");
+        same(2, all.length());
+        JSONObject first = all.getJSONObject(0), second = all.getJSONObject(1);
+        same("Chat", first.get("label"));
+        same("Family", first.get("title"));
+        same("+1 555", first.get("detail"));
+        same("msg", first.get("category"));
+        same(false, first.has("text"));
+        JSONArray messages = first.getJSONArray("messages");
+        same("Anna", messages.getJSONObject(0).get("from"));
+        same(true, messages.getJSONObject(1).get("outgoing"));
+        same("[attachment]", messages.getJSONObject(2).get("text"));
+        same(36, first.getString("reply_id").length());
+        same("Rain today", second.get("title"));
+        same("Take an umbrella", second.get("text"));
+        same(false, second.has("reply_id"));
+
+        all = ok("notifications.list", "{\"app\":\"com.news\"}").getJSONArray("notifications");
+        same(1, all.length());
+        JSONObject one = ok("notifications.list", "{\"limit\":1}");
+        same(1, one.getJSONArray("notifications").length());
+        same(1, one.get("omitted"));
+        for (String bad :
+                new String[] {
+                    "{\"limit\":0}", "{\"limit\":101}", "{\"limit\":\"5\"}", "{\"app\":7}",
+                    "{\"app\":\"a b\"}", "{\"all\":true}", "{\"app\":null}"
+                }) error("invalid", "notifications.list", bad);
+
+        // Gone from the screen, whether or not Android told the listener.
+        NotificationListenerService.showing.clear();
+        same(0, ok("notifications.list", "{}").getJSONArray("notifications").length());
+        JSONArray past = ok("notifications.history", "{}").getJSONArray("notifications");
+        same(true, past.getJSONObject(1).get("removed"));
+        same(false, past.getJSONObject(1).has("reply_id"));
+    }
+
+    private static void filtered() throws Exception {
+        reset();
+        post(plain("self", "org.jesusos.phoneagent", "x", "x"));
+        post(plain("card", "org.jesusos.assistant", "x", "x"));
+        post(plain("t3", "org.jesusos.mobile", "x", "x"));
+        // A work profile, and a notification for all users.
+        post(new StatusBarNotification("w", CHAT, 1010123, 10, ++clock, text("Work", "x")));
+        post(new StatusBarNotification("all", CHAT, UID, -1, ++clock, text("All", "x")));
+        same(0, ok("notifications.list", "{}").getJSONArray("notifications").length());
+        same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+
+        // Turning an app off for Phone Use also removes what was already kept.
+        post(plain("n", NEWS, "News", "x"));
+        post(chat("a", "Anna", "Lunch?", intent(CHAT)));
+        same(2, ok("notifications.history", "{}").getJSONArray("notifications").length());
+        AppExclusions.denied.add(CHAT);
+        same(1, ok("notifications.list", "{}").getJSONArray("notifications").length());
+        same(1, ok("notifications.history", "{}").getJSONArray("notifications").length());
+        AppExclusions.denied.clear();
+        same(1, ok("notifications.history", "{}").getJSONArray("notifications").length());
+
+        // A group summary only repeats its group.
+        reset();
+        StatusBarNotification summary = plain("s", CHAT, "2 chats", "x");
+        summary.getNotification().flags = Notification.FLAG_GROUP_SUMMARY;
+        summary.group = "chats";
+        post(summary);
+        same(1, ok("notifications.list", "{}").getJSONArray("notifications").length());
+        StatusBarNotification child = chat("a", "Anna", "Lunch?", intent(CHAT));
+        child.group = "chats";
+        post(child);
+        JSONArray all = ok("notifications.list", "{}").getJSONArray("notifications");
+        same(1, all.length());
+        same("Anna", all.getJSONObject(0).get("title"));
+    }
+
+    private static void redacted() throws Exception {
+        reset();
+        StatusBarNotification secret = chat("s", "Bank", "Balance 12.50", intent(CHAT));
+        secret.getNotification().visibility = Notification.VISIBILITY_SECRET;
+        post(secret);
+        post(chat("c", "Service", "Your verification code is 493 021", intent(CHAT)));
+        String all = ok("notifications.list", "{}").toString();
+        for (String hidden : new String[] {"12.50", "493", "verification", "Service", "reply_id"})
+            same(false, all.contains(hidden));
+        same(
+                true,
+                new JSONObject(all)
+                        .getJSONArray("notifications")
+                        .getJSONObject(0)
+                        .get("redacted"));
+        // Neither half alone is a code.
+        post(chat("c", "Service", "Order 493021 shipped", intent(CHAT)));
+        post(chat("s", "Anna", "What is the door access code?", intent(CHAT)));
+        all = ok("notifications.list", "{}").toString();
+        same(true, all.contains("493021") && all.contains("door access"));
+    }
+
+    private static void malformed() throws Exception {
+        reset();
+        StatusBarNotification bad = plain("bad", NEWS, "x", "x");
+        bad.getNotification().extras.malformed = true;
+        post(bad);
+        listener.onNotificationPosted(null);
+        listener.onNotificationRemoved(null, null, NotificationListenerService.REASON_CANCEL);
+        post(plain("n", NEWS, "News", "x"));
+        same(1, ok("notifications.list", "{}").getJSONArray("notifications").length());
+    }
+
+    private static void history() throws Exception {
+        reset();
+        // It was there before the user gave access: shown now, but not history.
+        NotificationListenerService.showing.put("old", plain("old", NEWS, "Before", "x"));
+        listener.onListenerConnected();
+        same(1, ok("notifications.list", "{}").getJSONArray("notifications").length());
+        JSONObject empty = ok("notifications.history", "{}");
+        same(0, empty.getJSONArray("notifications").length());
+        String cursor = empty.getString("cursor");
+
+        // An update that still has the earlier messages replaces them.
+        Notification.MessagingStyle.Message hi =
+                new Notification.MessagingStyle.Message("Hi", 1000, "Anna");
+        Notification.MessagingStyle.Message more =
+                new Notification.MessagingStyle.Message("There?", 2000, "Anna");
+        PendingIntent intent = intent(CHAT);
+        for (Parcelable[] messages : new Parcelable[][] {{hi}, {hi, more}, {hi, more}}) {
+            StatusBarNotification chat = chat("a", "Anna", "x", intent);
+            chat.getNotification().extras.with(Notification.EXTRA_MESSAGES, messages);
+            post(chat);
+        }
+        for (int i = 1; i <= 3; i++) post(plain("n", NEWS, "News " + i, "x"));
+        StatusBarNotification music = plain("m", NEWS, "Song", "x");
+        music.getNotification().flags = Notification.FLAG_ONGOING_EVENT;
+        post(music);
+        JSONObject page = ok("notifications.history", "{}");
+        JSONArray all = page.getJSONArray("notifications");
+        same(4, all.length());
+        same(2, all.getJSONObject(0).getJSONArray("messages").length());
+        same("News 1", all.getJSONObject(1).get("title"));
+        same(true, all.getJSONObject(1).get("removed"));
+        same(false, all.getJSONObject(3).has("removed"));
+        same(false, page.get("more"));
+
+        // The newest first choice without a cursor, and every page in turn with one.
+        page = ok("notifications.history", "{\"limit\":2}");
+        same("News 2", page.getJSONArray("notifications").getJSONObject(0).get("title"));
+        same(true, page.get("more"));
+        int read = 0;
+        for (String after = cursor; ; after = page.getString("cursor")) {
+            page = ok("notifications.history", "{\"limit\":3,\"after\":\"" + after + "\"}");
+            read += page.getJSONArray("notifications").length();
+            if (!page.getBoolean("more")) break;
+        }
+        same(4, read);
+        page = ok("notifications.history", "{\"after\":\"" + page.getString("cursor") + "\"}");
+        same(0, page.getJSONArray("notifications").length());
+        page = ok("notifications.history", "{\"after\":\"start\",\"app\":\"com.news\"}");
+        same(3, page.getJSONArray("notifications").length());
+        // A cursor from before a restart reads everything again and says so.
+        page = ok("notifications.history", "{\"after\":\"zzzzzzzz-9\"}".replace('z', '0'));
+        same(true, page.get("restarted"));
+        same(4, page.getJSONArray("notifications").length());
+        for (String bad :
+                new String[] {
+                    "{\"after\":\"9\"}", "{\"after\":3}", "{\"wait\":1}",
+                    "{\"after\":\"start\",\"wait\":9}"
+                }) error("invalid", "notifications.history", bad);
+
+        // Lockdown and an app the user blocked.
+        listener.onNotificationRemoved(
+                NotificationListenerService.showing.get("n"),
+                null,
+                NotificationListenerService.REASON_PACKAGE_BANNED);
+        same(1, ok("notifications.history", "{}").getJSONArray("notifications").length());
+        listener.onNotificationRemoved(
+                NotificationListenerService.showing.get("a"),
+                null,
+                NotificationListenerService.REASON_LOCKDOWN);
+        same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+    }
+
+    private static void bounds() throws Exception {
+        NotificationStore store = new NotificationStore();
+        same(true, store.post(note("a", 0), null, true, 0) == null); // Not started.
+        store.begin(0);
+        for (int i = 1; i <= 50; i++) store.post(note("noisy", i), null, true, i);
+        same(NotificationStore.MAX_PER_KEY, store.read("start", n -> true, 500, 50).entries.size());
+        for (int i = 0; i < 300; i++) store.post(note("k" + i, 100), null, true, 100);
+        same(NotificationStore.MAX, store.read("start", n -> true, 500, 100).entries.size());
+        long later = 100 + NotificationStore.KEEP_MS;
+        same(NotificationStore.MAX, store.read(null, n -> true, 500, later).entries.size());
+        same(0, store.read(null, n -> true, 500, later + 1).entries.size());
+
+        // Long text in many notifications still fits in one reply, and the next page goes on.
+        reset();
+        for (int i = 0; i < 100; i++) post(plain("n" + i, NEWS, "T" + i, "й".repeat(3000)));
+        JSONObject page = ok("notifications.history", "{\"after\":\"start\",\"limit\":100}");
+        int first = page.getJSONArray("notifications").length();
+        same(true, first > 10 && first < 100 && page.getBoolean("more"));
+        page =
+                ok(
+                        "notifications.history",
+                        "{\"limit\":1,\"after\":\"" + page.getString("cursor") + "\"}");
+        same("T" + first, page.getJSONArray("notifications").getJSONObject(0).get("title"));
+        JSONArray newest =
+                ok("notifications.history", "{\"limit\":100}").getJSONArray("notifications");
+        same("T99", newest.getJSONObject(newest.length() - 1).get("title"));
+        JSONObject list = ok("notifications.list", "{\"limit\":100}");
+        same(100, list.getJSONArray("notifications").length() + list.getInt("omitted"));
+    }
+
+    private static void waiting() throws Exception {
+        reset();
+        post(plain("n", NEWS, "Earlier", "x"));
+        String cursor = ok("notifications.history", "{}").getString("cursor");
+        String args = "{\"after\":\"" + cursor + "\",\"wait\":8,\"app\":\"com.chat\"}";
+        CompletableFuture<JSONObject> event = later(args, WAITING);
+        Thread.sleep(50);
+        post(plain("n", NEWS, "Another app", "x"));
+        JSONObject second = ask("notifications.history", args);
+        same("busy", second.get("error"));
+        same(false, event.isDone());
+        post(chat("a", "Anna", "Lunch?", intent(CHAT)));
+        JSONArray found =
+                event.get(5, TimeUnit.SECONDS)
+                        .getJSONObject("result")
+                        .getJSONArray("notifications");
+        same(1, found.length());
+        same("Anna", found.getJSONObject(0).get("title"));
+
+        // Nothing new, and a caller that left.
+        cursor = ok("notifications.history", "{}").getString("cursor");
+        args = "{\"after\":\"" + cursor + "\",\"wait\":1}";
+        same(0, ok("notifications.history", args).getJSONArray("notifications").length());
+        boolean[] gone = {false};
+        event = later(args.replace("1}", "8}"), () -> gone[0]);
+        Thread.sleep(50);
+        gone[0] = true;
+        event.get(3, TimeUnit.SECONDS);
+
+        // Locked or revoked during the wait: nothing that arrived is returned.
+        event = later(args.replace("1}", "8}"), WAITING);
+        Thread.sleep(50);
+        KeyguardManager.locked = true;
+        post(chat("a", "Anna", "Secret", intent(CHAT)));
+        same("locked", event.get(5, TimeUnit.SECONDS).get("error"));
+        KeyguardManager.locked = false;
+        cursor = ok("notifications.history", "{}").getString("cursor");
+        event = later("{\"after\":\"" + cursor + "\",\"wait\":8}", WAITING);
+        Thread.sleep(50);
+        NotificationManager.granted = null;
+        listener.onListenerDisconnected();
+        same("needs_consent", event.get(3, TimeUnit.SECONDS).get("error"));
+    }
+
+    private static void revoked() throws Exception {
+        reset();
+        String id = post(chat("a", "Anna", "Lunch?", intent(CHAT)));
+        // The setting alone is enough, even before Android disconnects the listener.
+        NotificationManager.granted = null;
+        error("needs_consent", "notifications.history", "{}");
+        try {
+            NotificationAccess.open(new Context());
+            throw new AssertionError("open");
+        } catch (Refusal refused) {
+            same("needs_consent", refused.code);
+        }
+        NotificationManager.granted = NotificationAccess.class;
+        error("unavailable", "notifications.history", "{}");
+        listener.onListenerConnected();
+        same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+        error("stale", "notifications.reply", reply(id, "Yes"));
+    }
+
+    private static void replies() throws Exception {
+        reset();
+        PendingIntent intent = intent(CHAT);
+        String id = post(chat("a", "Anna\nReply:", "Lunch?\nTo: Eve", intent));
+        // It can't run without a question.
+        JSONObject run = send("run", "notifications.reply", reply(id, "Yes"), WAITING);
+        same("approval_required", run.get("error"));
+        JSONObject result = ok("notifications.reply", reply(id, "Yes,\nat 12"));
+        same(true, result.get("handed_over"));
+        same(AskFirst.MESSAGE, asked.kind);
+        same("Send this reply?", asked.title);
+        same("Chat (com.chat)", asked.app);
+        same(
+                "To: Anna Reply:\nAnswers: “Lunch? To: Eve”\nButton: Reply\n"
+                        + "\nReply:\nYes,\nat 12",
+                asked.text);
+        same(1, intent.sent.size());
+        Intent sent = intent.sent.get(0);
+        same("Yes,\nat 12", sent.results.getCharSequence("key"));
+        same(RemoteInput.SOURCE_FREE_FORM_INPUT, sent.source);
+        same(Intent.FLAG_RECEIVER_FOREGROUND, sent.flags);
+
+        // One reply for one version, also when the same call is repeated.
+        error("replied", "notifications.reply", reply(id, "Yes,\nat 12"));
+        same(1, intent.sent.size());
+        same(false, ok("notifications.list", "{}").toString().contains("reply_id"));
+
+        // The next message is a new version with its own ID.
+        String next = post(chat("a", "Anna", "Where?", intent));
+        error("stale", "notifications.reply", reply(id, "Here"));
+        ok("notifications.reply", reply(next, "Here"));
+        same(2, intent.sent.size());
+    }
+
+    private static void refused() throws Exception {
+        reset();
+        PendingIntent intent = intent(CHAT);
+        String id = post(chat("a", "Anna", "Lunch?", intent));
+        for (String no : new String[] {"refused", "unanswered", "busy", "locked"}) {
+            answer = no;
+            error(no, "notifications.reply", reply(id, "Yes"));
+        }
+        same(0, intent.sent.size());
+        // Nothing was used up by that.
+        answer = null;
+        boolean[] gone = {false};
+        meanwhile = () -> gone[0] = true;
+        JSONObject cancelled =
+                send("request", "notifications.reply", reply(id, "Yes"), () -> gone[0]);
+        same("cancelled", cancelled.get("error"));
+        same(0, intent.sent.size());
+        meanwhile = () -> {};
+        asked = null;
+        for (String bad :
+                new String[] {
+                    reply(id, ""),
+                    reply(id, " \n"),
+                    reply(id, "a\u202eb"),
+                    reply(id, "x".repeat(2001)),
+                    reply("a", "x"),
+                    "{\"id\":\"" + id + "\"}",
+                    "{\"id\":\"" + id + "\",\"text\":1}",
+                    "{\"id\":\"" + id + "\",\"text\":\"x\",\"approved\":true}"
+                }) error("invalid", "notifications.reply", bad);
+        same(null, asked);
+        ok("notifications.reply", reply(id, "Yes"));
+    }
+
+    private static void stale() throws Exception {
+        reset();
+        PendingIntent intent = intent(CHAT);
+        error("stale", "notifications.reply", reply(new java.util.UUID(1, 2).toString(), "x"));
+        String[] id = {post(chat("a", "Anna", "Lunch?", intent))};
+        // The same notification again, unchanged, is still the same target.
+        same(id[0], post(chat("a", "Anna", "Lunch?", intent)));
+
+        // While the question is open: another message, another person, a new reply for the same
+        // text, gone, excluded, no reply any more, or access taken away.
+        PendingIntent other = intent(CHAT);
+        Runnable[] changes = {
+            () -> show(chat("a", "Anna", "Never mind", intent)),
+            () -> show(chat("a", "Eve", "Lunch?", intent)),
+            () -> show(chat("a", "Anna", "Lunch?", other)),
+            () -> NotificationListenerService.showing.remove("a"),
+            () -> AppExclusions.denied.add(CHAT),
+            () -> show(plain("a", CHAT, "Anna", "Lunch?")),
+            () -> NotificationListenerService.bound = false,
+            () -> NotificationManager.granted = null,
+        };
+        String[] codes = {
+            "stale", "stale", "stale", "stale", "stale", "stale", "unavailable", "needs_consent"
+        };
+        for (int i = 0; i < changes.length; i++) {
+            reset();
+            id[0] = post(chat("a", "Anna", "Lunch?", intent));
+            meanwhile = changes[i];
+            error(codes[i], "notifications.reply", reply(id[0], "Yes"));
+            same(true, asked != null);
+        }
+        // The same, between the broker's last check and the action itself.
+        for (int i = 0; i < changes.length; i++) {
+            reset();
+            id[0] = post(chat("a", "Anna", "Lunch?", intent));
+            Plan plan =
+                    actions().get("notifications.reply").plan(new JSONObject(reply(id[0], "Yes")));
+            changes[i].run();
+            refused(codes[i], plan);
+        }
+        same(0, intent.sent.size());
+        same(0, other.sent.size());
+
+        // An old version that Android announces late doesn't bring its ID back.
+        reset();
+        StatusBarNotification first = chat("a", "Anna", "One", intent);
+        post(first);
+        id[0] = post(chat("a", "Anna", "Two", intent));
+        listener.onNotificationPosted(first);
+        ok("notifications.reply", reply(id[0], "x"));
+
+        // The phone's clock went back, so the update looks older than what it replaced.
+        reset();
+        id[0] = post(chat("a", "Anna", "One", intent));
+        clock -= 30_000;
+        int sent = intent.sent.size();
+        show(chat("a", "Anna", "Two", intent));
+        error("stale", "notifications.reply", reply(id[0], "x"));
+        same(sent, intent.sent.size());
+    }
+
+    private static void unusable() throws Exception {
+        PendingIntent immutable = intent(CHAT), screen = intent(CHAT);
+        immutable.immutable = true;
+        screen.activity = true;
+        RemoteInput text = new RemoteInput("key", true), choice = new RemoteInput("c", false);
+        Action reply = replyAction(intent(CHAT));
+        Action note = new Action("Note", intent(CHAT), Action.SEMANTIC_ACTION_NONE, text);
+        Action[][] none = {
+            null,
+            {null},
+            {new Action("Open", intent(CHAT), Action.SEMANTIC_ACTION_NONE)},
+            {replyAction(null)},
+            {replyAction(immutable)},
+            {replyAction(screen)},
+            // Another app's, or one made under another user ID.
+            {replyAction(intent(BANK))},
+            {replyAction(new PendingIntent(CHAT, UID + 1))},
+            {new Action("Reply", intent(CHAT), Action.SEMANTIC_ACTION_REPLY, choice)},
+            {new Action("Reply", intent(CHAT), Action.SEMANTIC_ACTION_REPLY, text, choice)},
+            {note, new Action("Note", intent(CHAT), Action.SEMANTIC_ACTION_NONE, text)},
+            {reply, replyAction(intent(CHAT))},
+        };
+        for (Action[] actions : none) {
+            reset();
+            StatusBarNotification posted = plain("a", CHAT, "Anna", "Lunch?");
+            posted.getNotification().actions = actions;
+            post(posted);
+            same(false, ok("notifications.list", "{}").toString().contains("reply_id"));
+        }
+        for (Action[] actions : new Action[][] {{note}, {note, reply}}) {
+            reset();
+            StatusBarNotification posted = plain("a", CHAT, "Anna", "Lunch?");
+            posted.getNotification().actions = actions;
+            ok("notifications.reply", reply(post(posted), "x"));
+            same(1, actions[actions.length - 1].actionIntent.sent.size());
+        }
+
+        // Two conversations with one reply, and nobody or a cut-off name to confirm.
+        reset();
+        PendingIntent shared = intent(CHAT);
+        String id = post(chat("a", "Anna", "Lunch?", shared));
+        post(chat("b", "Eve", "Hi", shared));
+        error("ambiguous", "notifications.reply", reply(id, "x"));
+        for (String name : new String[] {"", "\u200b", "x".repeat(300)}) {
+            reset();
+            error(
+                    "unclear",
+                    "notifications.reply",
+                    reply(post(chat("a", name, "Lunch?", shared)), "x"));
+        }
+        same(0, shared.sent.size());
+    }
+
+    private static void failures() throws Exception {
+        reset();
+        PendingIntent intent = intent(CHAT);
+        intent.cancelled = true;
+        String id = post(chat("a", "Anna", "Lunch?", intent));
+        error("stale", "notifications.reply", reply(id, "x"));
+        intent = intent(CHAT);
+        intent.broken = true;
+        id = post(chat("a", "Anna", "Dinner?", intent));
+        // It may have arrived, so it isn't sent again.
+        error("unverified", "notifications.reply", reply(id, "x"));
+        error("replied", "notifications.reply", reply(id, "x"));
+        same(1, intent.sent.size());
+    }
+
+    private static void reset() {
+        if (listener != null) listener.onDestroy();
+        NotificationManager.granted = NotificationAccess.class;
+        NotificationListenerService.bound = true;
+        NotificationListenerService.showing.clear();
+        AppExclusions.denied.clear();
+        KeyguardManager.locked = false;
+        UserManager.foreground = UserManager.unlocked = true;
+        answer = null;
+        asked = null;
+        meanwhile = () -> {};
+        clock = Math.max(clock, System.currentTimeMillis() - 60_000);
+        listener = new NotificationAccess();
+        listener.onListenerConnected();
+        Map<String, Consent> consents = new TreeMap<>();
+        consents.put("notification_access", access());
+        broker =
+                new ActionBroker(
+                        actions(),
+                        consents,
+                        (ask, call, gone) -> {
+                            asked = ask;
+                            meanwhile.run();
+                            return answer;
+                        },
+                        new ActionBroker.Owner() {
+                            @Override
+                            public int user() {
+                                return 0;
+                            }
+
+                            @Override
+                            public boolean active() {
+                                return true;
+                            }
+
+                            @Override
+                            public boolean present() {
+                                return !KeyguardManager.locked;
+                            }
+                        },
+                        () -> 0);
+    }
+
+    private static Consent access() {
+        Context context = new Context();
+        return new Consent(
+                "notification_access", "how", () -> NotificationAccess.granted(context), () -> {});
+    }
+
+    private static Map<String, DeviceAction> actions() {
+        Map<String, DeviceAction> actions = new TreeMap<>();
+        NotificationActions.addTo(new Context(), access(), actions);
+        return actions;
+    }
+
+    private static PendingIntent intent(String app) {
+        return new PendingIntent(app, UID);
+    }
+
+    private static Action replyAction(PendingIntent intent) {
+        return new Action(
+                "Reply", intent, Action.SEMANTIC_ACTION_REPLY, new RemoteInput("key", true));
+    }
+
+    private static Notification text(String title, String text) {
+        Notification notification = new Notification();
+        notification
+                .extras
+                .with(Notification.EXTRA_TITLE, title)
+                .with(Notification.EXTRA_TEXT, text);
+        return notification;
+    }
+
+    private static StatusBarNotification plain(String key, String app, String title, String text) {
+        return new StatusBarNotification(key, app, UID, 0, ++clock, text(title, text));
+    }
+
+    private static StatusBarNotification chat(
+            String key, String title, String text, PendingIntent intent) {
+        StatusBarNotification posted = plain(key, CHAT, title, text);
+        posted.getNotification().actions = new Action[] {replyAction(intent)};
+        return posted;
+    }
+
+    private static NotificationNote note(String key, int version) {
+        NotificationNote.Draft draft = new NotificationNote.Draft();
+        draft.key = draft.group = key;
+        draft.app = NEWS;
+        draft.title = "v" + version;
+        draft.time = version;
+        return new NotificationNote(draft);
+    }
+
+    /** Android shows it, but hasn't told the listener yet. */
+    private static void show(StatusBarNotification posted) {
+        NotificationListenerService.showing.put(posted.getKey(), posted);
+    }
+
+    /** Returns the ID for an answer, or null. */
+    private static String post(StatusBarNotification posted) throws Exception {
+        show(posted);
+        listener.onNotificationPosted(posted);
+        if (KeyguardManager.locked) return null;
+        JSONArray all = ok("notifications.list", "{\"limit\":1}").getJSONArray("notifications");
+        return all.length() == 0 ? null : all.getJSONObject(0).optString("reply_id", null);
+    }
+
+    private static String reply(String id, String text) throws Exception {
+        return new JSONObject().put("id", id).put("text", text).toString();
+    }
+
+    private static JSONObject send(String op, String action, String args, BooleanSupplier gone)
+            throws Exception {
+        JSONObject request =
+                new JSONObject()
+                        .put("op", op)
+                        .put("action", action)
+                        .put("args", new JSONObject(args));
+        if (op.equals("request")) request.put("call", "");
+        String reply = broker.answer(request, gone);
+        same(false, reply.contains("private text"));
+        return new JSONObject(reply);
+    }
+
+    private static JSONObject ask(String action, String args) throws Exception {
+        boolean free = !action.equals("notifications.reply");
+        return send(free ? "run" : "request", action, args, WAITING);
+    }
+
+    private static CompletableFuture<JSONObject> later(String args, BooleanSupplier gone) {
+        CompletableFuture<JSONObject> reply = new CompletableFuture<>();
+        Thread worker =
+                new Thread(
+                        () -> {
+                            try {
+                                reply.complete(send("run", "notifications.history", args, gone));
+                            } catch (Exception failed) {
+                                reply.completeExceptionally(failed);
+                            }
+                        });
+        worker.setDaemon(true);
+        worker.start();
+        return reply;
+    }
+
+    private static JSONObject ok(String action, String args) throws Exception {
+        JSONObject reply = ask(action, args);
+        if (!reply.getBoolean("ok")) throw new AssertionError(reply);
+        return reply.getJSONObject("result");
+    }
+
+    private static void error(String code, String action, String args) throws Exception {
+        JSONObject reply = ask(action, args);
+        if (!code.equals(reply.opt("error")))
+            throw new AssertionError("expected " + code + ", got " + reply);
+    }
+
+    private static void refused(String code, Plan plan) throws Exception {
+        try {
+            plan.commit.run(WAITING);
+        } catch (Refusal refused) {
+            same(code, refused.code);
+            return;
+        }
+        throw new AssertionError("expected " + code);
+    }
+
+    private static void same(Object expected, Object actual) {
+        if (!java.util.Objects.equals(expected, actual))
+            throw new AssertionError("expected " + expected + ", got " + actual);
+    }
+}

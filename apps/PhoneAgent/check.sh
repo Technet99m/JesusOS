@@ -26,6 +26,7 @@ for apk in "$1" "${2:-}"; do
     grep -Fq 'org.jesusos.phoneagent' <<<"$manifest"
     grep -Fq 'org.jesusos.phoneagent.tasks' <<<"$manifest"
     grep -Fq 'android.permission.BIND_ACCESSIBILITY_SERVICE' <<<"$manifest"
+    grep -Fq 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE' <<<"$manifest"
     grep -Eq 'android:persistent\(0x[0-9a-f]+\)=true' <<<"$manifest"
     permissions=$("$tools/aapt2" dump permissions "$apk")
     allowed=$(sed "s/.*/uses-permission: name='&'/" "$here/permissions.txt")
@@ -110,5 +111,11 @@ if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/system" "${system[@]}" \
         "$src"/{SystemEndpoint,SystemControls,Brightness,MediaVolume,JsonLine}.java
     java -cp "$work/system:$ANDROID_JSON_JAR" org.jesusos.phoneagent.SystemEndpointTest
+    mkdir "$work/notifications"
+    mapfile -d '' notifications < <(find "$here/tests/notifications" -name '*.java' -print0)
+    javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/notifications" \
+        "${notifications[@]}" "$src"/Notification{Access,Actions,Note,Reader,Store}.java \
+        "$src"/{ActionBroker,ActionPolicy,AskFirst,Consent,DeviceAction,Fields,Plan,Refusal}.java
+    java -cp "$work/notifications:$ANDROID_JSON_JAR" org.jesusos.phoneagent.NotificationsTest
 fi
 echo 'Phone Use package and socket checks passed'
