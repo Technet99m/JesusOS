@@ -67,6 +67,9 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   alarms and notifications with their own view keep Android's pop-up and its buttons.
 - **Low battery:** a small pink window in the same corner at 15% and at 5%. Tapping it turns on
   Battery Saver, and it goes away by itself.
+- **Screenshot:** a framed bar at the bottom with the picture and Share, Edit, Ask and Delete. Ask
+  hands the picture to quick-chat, which shows it before anything is sent. Capture more gets its own
+  row where Android offers it. The bar goes away by itself.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
