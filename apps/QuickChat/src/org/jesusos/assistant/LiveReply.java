@@ -1628,8 +1628,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (locked() || !steps.requestSheet(card.focused())) return;
         listen(false);
         ScreenCapture.clear();
+        boolean hadText = chat.subject != null && chat.subject.hasText();
         // Never carry an editor handle, selection or rewrite into the fallback.
         chat.clearContext();
+        if (hadText) chat.note = R.string.live_text_left_out;
         // Keep the picture of this prompt, which the dialog shows with its Remove button, and
         // which shortcut was invoked, for its model preference.
         if (chat.subject != null) chat.subject = Subject.forSend(chat.subject, true);

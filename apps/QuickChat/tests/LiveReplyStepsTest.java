@@ -160,12 +160,16 @@ public final class LiveReplyStepsTest {
         Subject<String> picture = new Subject<>(editor, "image", true);
         for (Subject<String> stale : java.util.List.of(rewrite, picture)) {
             plain = Subject.forSend(stale, dialog);
+            // The dialog says that the text was left out, unless the user had removed it.
+            check(stale.hasText() && !plain.hasText());
             check(plain.picture == stale.picture && !plain.rewrite);
             check((plain.from == LiveReplySource.NONE) == (stale.picture == null));
             check(plain.from.field == null && plain.from.excerpt == null && !plain.from.selection);
             check(stale.picture == null || plain.from.label.equals("Chat"));
             check(plain.photo == stale.photo); // The invocation still selects its model.
             check(Subject.forSend(stale, false) == stale);
+            stale.declined = true;
+            check(!stale.hasText());
         }
     }
 
