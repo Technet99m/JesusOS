@@ -1,0 +1,669 @@
+diff --git a/packages/SystemUI/res/values/ask_trail.xml b/packages/SystemUI/res/values/ask_trail.xml
+new file mode 100644
+index 0000000..c8cd27a
+--- /dev/null
++++ b/packages/SystemUI/res/values/ask_trail.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- In the empty quick-chat card that follows the finger from a bottom corner. -->
++    <string name="ask_trail_hint">ask anything</string>
++</resources>
+diff --git a/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl b/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl
+index 0f370f7..935c6f1 100644
+--- a/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl
++++ b/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl
+@@ -213,4 +213,10 @@ interface ISystemUiProxy {
+     oneway void onSleepEvent(in MotionEvent event) = 63;
+ 
+     // Next id = 64
++
++    /**
++     * Sent while the finger swipes in from a bottom corner to start the assistant. The position is
++     * on the display. At a progress of 1, letting go starts the assistant.
++     */
++    oneway void onAssistantDrag(float x, float y, float progress) = 1001;
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java b/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
+index 3ea5bb0..8c98963 100644
+--- a/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
++++ b/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
+@@ -452,6 +452,15 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
+                     notifyAssistantProgress(progress));
+         }
+ 
++        @Override
++        public void onAssistantDrag(float x, float y, float progress) {
++            verifyCallerAndClearCallingIdentityPostMain("onAssistantDrag", () -> {
++                for (int i = mConnectionCallbacks.size() - 1; i >= 0; --i) {
++                    mConnectionCallbacks.get(i).onAssistantDrag(x, y, progress);
++                }
++            });
++        }
++
+         @Override
+         public void onAssistantGestureCompletion(float velocity) {
+             verifyCallerAndClearCallingIdentityPostMain("onAssistantGestureCompletion", () ->
+@@ -1408,6 +1417,7 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
+         default void onTaskbarStatusUpdated(boolean visible, boolean stashed) {}
+         default void onTaskbarAutohideSuspend(boolean suspend) {}
+         default void onAssistantProgress(@FloatRange(from = 0.0, to = 1.0) float progress) {}
++        default void onAssistantDrag(float x, float y, float progress) {}
+         default void onAssistantGestureCompletion(float velocity) {}
+         default void onRecentsButtonPositionChanged(Rect position) {}
+         default void startAssistant(Bundle bundle) {}
+diff --git a/packages/SystemUI/src/com/android/systemui/assist/AssistManager.java b/packages/SystemUI/src/com/android/systemui/assist/AssistManager.java
+index 515a652..e7cfe2e 100644
+--- a/packages/SystemUI/src/com/android/systemui/assist/AssistManager.java
++++ b/packages/SystemUI/src/com/android/systemui/assist/AssistManager.java
+@@ -78,6 +78,18 @@ public class AssistManager {
+          */
+         void onInvocationProgress(int type, float progress);
+ 
++        /**
++         * Updates the swipe from a bottom corner while the finger is down.
++         *
++         * @param x        the finger on the display
++         * @param y        the finger on the display
++         * @param progress a float between 0 and 1 inclusive. At 1, letting go completes the gesture.
++         */
++        default void onInvocationDrag(float x, float y, float progress) {
++            // 1 would complete the gesture, but the finger is still down.
++            onInvocationProgress(INVOCATION_TYPE_GESTURE, Math.min(progress, .99f));
++        }
++
+         /**
+          * Called when an invocation gesture completes.
+          *
+@@ -241,6 +253,11 @@ public class AssistManager {
+                 onInvocationProgress(INVOCATION_TYPE_GESTURE, progress);
+             }
+ 
++            @Override
++            public void onAssistantDrag(float x, float y, float progress) {
++                mUiController.onInvocationDrag(x, y, progress);
++            }
++
+             @Override
+             public void onAssistantGestureCompletion(float velocity) {
+                 onGestureCompletion(velocity);
+diff --git a/packages/SystemUI/src/com/android/systemui/assist/ChatLine.java b/packages/SystemUI/src/com/android/systemui/assist/ChatLine.java
+new file mode 100644
+index 0000000..88d71af
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/assist/ChatLine.java
+@@ -0,0 +1,151 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.assist;
++
++import android.content.ContentProviderClient;
++import android.content.Context;
++import android.content.pm.PackageManager;
++import android.content.pm.ProviderInfo;
++import android.database.ContentObserver;
++import android.net.Uri;
++import android.os.Bundle;
++import android.os.IBinder;
++import android.os.RemoteException;
++import android.os.UserHandle;
++import android.util.Log;
++
++import java.util.concurrent.Executor;
++
++/**
++ * The room that the assistant's quick-chat line needs above the navigation area. The assistant draws
++ * the line itself and says here how high it is, so that apps can make room for it. If the assistant
++ * dies, the room is given back.
++ */
++public final class ChatLine {
++    private static final String TAG = "ChatLine";
++    private static final String PACKAGE = "org.jesusos.assistant";
++    private static final String AUTHORITY = PACKAGE + ".status";
++    private static final Uri LINE = Uri.parse("content://" + AUTHORITY + "/line");
++    /** No chat line is higher, so a mistake there can't take the screen from the apps. */
++    private static final int MAX_DP = 64;
++
++    private static volatile boolean sCorner = true;
++
++    private final Context mContext;
++    private final Executor mMain;
++    private final Executor mBackground;
++    private final Runnable mChanged;
++    private final ContentObserver mObserver =
++            new ContentObserver(null) {
++                @Override
++                public void onChange(boolean selfChange) {
++                    mBackground.execute(ChatLine.this::ask);
++                }
++            };
++    private boolean mStarted;
++    private int mHeightDp;
++    private IBinder mToken;
++    private final IBinder.DeathRecipient mGone;
++
++    /** @param changed runs on the main thread when {@link #heightDp} has changed */
++    public ChatLine(Context context, Executor main, Executor background, Runnable changed) {
++        mContext = context;
++        mMain = main;
++        mBackground = background;
++        mChanged = changed;
++        mGone = () -> mMain.execute(() -> set(0, null));
++    }
++
++    /** Whether the user left the swipe from a bottom corner on. */
++    public static boolean corner() {
++        return sCorner;
++    }
++
++    /** The height in dp, or 0 without a line. */
++    public int heightDp() {
++        return mHeightDp;
++    }
++
++    public void start() {
++        if (mStarted) return;
++        mStarted = true;
++        mBackground.execute(
++                () -> {
++                    try {
++                        // The assistant belongs to the owner.
++                        mContext.getContentResolver()
++                                .registerContentObserver(
++                                        LINE, false, mObserver, UserHandle.USER_SYSTEM);
++                    } catch (SecurityException missing) {
++                        Log.i(TAG, "No assistant with a chat line");
++                        return;
++                    }
++                    ask();
++                });
++    }
++
++    public void stop() {
++        if (!mStarted) return;
++        mStarted = false;
++        mBackground.execute(
++                () -> mContext.getContentResolver().unregisterContentObserver(mObserver));
++        forget();
++        mHeightDp = 0;
++    }
++
++    private void ask() {
++        int height = 0;
++        IBinder token = null;
++        Bundle line = read();
++        if (line != null) {
++            sCorner = line.getBoolean("corner", true);
++            token = line.getBinder("token");
++            // Without a token nobody would notice that the line is gone.
++            if (token != null) height = Math.clamp(line.getInt("height"), 0, MAX_DP);
++        }
++        int newHeight = height;
++        IBinder newToken = height == 0 ? null : token;
++        mMain.execute(() -> set(newHeight, newToken));
++    }
++
++    private Bundle read() {
++        PackageManager packages = mContext.getPackageManager();
++        ProviderInfo info =
++                packages.resolveContentProviderAsUser(
++                        AUTHORITY, PackageManager.MATCH_SYSTEM_ONLY, UserHandle.USER_SYSTEM);
++        if (info == null || !PACKAGE.equals(info.packageName)) return null;
++        // Unstable, so that an assistant that dies doesn't take SystemUI with it.
++        try (ContentProviderClient client =
++                mContext.createContextAsUser(UserHandle.SYSTEM, 0)
++                        .getContentResolver()
++                        .acquireUnstableContentProviderClient(AUTHORITY)) {
++            return client == null ? null : client.call("line", null, null);
++        } catch (RemoteException | RuntimeException failed) {
++            Log.w(TAG, "The assistant didn't answer", failed);
++            return null;
++        }
++    }
++
++    private void set(int height, IBinder token) {
++        if (!mStarted) return;
++        forget();
++        if (token != null) {
++            try {
++                token.linkToDeath(mGone, 0);
++                mToken = token;
++            } catch (RemoteException gone) {
++                height = 0;
++            }
++        }
++        if (height == mHeightDp) return;
++        mHeightDp = height;
++        mChanged.run();
++    }
++
++    private void forget() {
++        if (mToken != null) mToken.unlinkToDeath(mGone, 0);
++        mToken = null;
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/assist/ui/AssistTrail.java b/packages/SystemUI/src/com/android/systemui/assist/ui/AssistTrail.java
+new file mode 100644
+index 0000000..b5398dd
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/assist/ui/AssistTrail.java
+@@ -0,0 +1,235 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.assist.ui;
++
++import android.animation.Animator;
++import android.animation.AnimatorListenerAdapter;
++import android.animation.ValueAnimator;
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.PixelFormat;
++import android.graphics.Typeface;
++import android.view.View;
++import android.view.WindowManager;
++
++import com.android.systemui.res.R;
++
++/**
++ * Follows the swipe that opens quick-chat. Squares grow from the corner to the finger, and further
++ * up the empty card comes along with it. When the finger lets go, the assistant shows the real card.
++ */
++final class AssistTrail extends View {
++    /** From the corner to the finger: where, how large and how strong each square is. */
++    private static final float[] AT = {.15f, .38f, .65f, 1};
++    private static final float[] SIZE_DP = {16, 20, 24, 31};
++    private static final float[] ALPHA = {.35f, .55f, .75f, 1};
++
++    private static final float CARD_FROM_DP = 140;
++    private static final float CARD_HEIGHT_DP = 62;
++    private static final float CARD_ABOVE_FINGER_DP = 8;
++    private static final float MARGIN_DP = 8;
++    private static final float RADIUS_DP = 10;
++    private static final long CARD_MS = 120;
++    private static final long LEAVE_DELAY_MS = 200;
++    private static final long LEAVE_MS = 150;
++
++    private final WindowManager mWindows;
++    private final WindowManager.LayoutParams mParams;
++    private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final int[] mOrigin = new int[2];
++
++    private boolean mAttached;
++    private boolean mLeaving;
++    private boolean mCard;
++    private float mX;
++    private float mY;
++    /** What was reported last while the finger was down, and how much of it is left. */
++    private float mProgress;
++    private float mLeft = 1;
++    /** 0 draws the squares, 1 draws the card. */
++    private float mShift;
++    private ValueAnimator mShifting;
++    private ValueAnimator mFading;
++    private int mAccent;
++    private int mSurface;
++    private int mHint;
++
++    AssistTrail(Context context, WindowManager windows) {
++        super(context);
++        mWindows = windows;
++        mText.setTextSize(getResources().getDisplayMetrics().scaledDensity * 15);
++        mParams =
++                new WindowManager.LayoutParams(
++                        WindowManager.LayoutParams.MATCH_PARENT,
++                        WindowManager.LayoutParams.MATCH_PARENT,
++                        WindowManager.LayoutParams.TYPE_NAVIGATION_BAR_PANEL,
++                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
++                                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
++                                | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
++                                | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
++                                | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
++                        PixelFormat.TRANSLUCENT);
++        // The second flag keeps the card out of the screenshot that quick-chat attaches.
++        mParams.privateFlags =
++                WindowManager.LayoutParams.PRIVATE_FLAG_NO_MOVE_ANIMATION
++                        | WindowManager.LayoutParams.PRIVATE_FLAG_IS_ROUNDED_CORNERS_OVERLAY;
++        mParams.layoutInDisplayCutoutMode =
++                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
++        mParams.setFitInsetsTypes(0);
++        mParams.setTrustedOverlay();
++        mParams.setTitle("AssistTrail");
++        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
++    }
++
++    /** The finger moved. The position is on the display, and at 1 letting go opens quick-chat. */
++    void drag(float x, float y, float progress) {
++        if (mLeaving) hide();
++        if (!mAttached) {
++            mAccent = mContext.getColor(com.android.internal.R.color.materialColorPrimary);
++            mSurface = mContext.getColor(com.android.internal.R.color.materialColorSurface);
++            mHint = mContext.getColor(com.android.internal.R.color.materialColorOnSurfaceVariant);
++            mWindows.addView(this, mParams);
++            mAttached = true;
++        }
++        mX = x;
++        mY = y;
++        mProgress = progress;
++        mLeft = 1;
++        float side = Math.min(x, width() - x);
++        card(progress >= 1 && Math.hypot(side, height() - y) >= dp(CARD_FROM_DP));
++        invalidate();
++    }
++
++    /** The finger let go too early, so the squares return to the corner. */
++    void retract(float progress) {
++        if (!mAttached || mLeaving) return;
++        if (progress <= 0) {
++            hide();
++            return;
++        }
++        card(false);
++        mLeft = mProgress <= 0 ? 0 : Math.min(1, progress / mProgress);
++        invalidate();
++    }
++
++    /** Quick-chat opens. The empty card stays until the real one had time to appear. */
++    void finish() {
++        if (!mAttached || mLeaving) return;
++        mLeaving = true;
++        card(true);
++        mFading = ValueAnimator.ofFloat(1, 0).setDuration(LEAVE_MS);
++        mFading.setStartDelay(LEAVE_DELAY_MS);
++        mFading.addUpdateListener(animation -> setAlpha((float) animation.getAnimatedValue()));
++        mFading.addListener(
++                new AnimatorListenerAdapter() {
++                    @Override
++                    public void onAnimationEnd(Animator animation) {
++                        hide();
++                    }
++                });
++        mFading.start();
++    }
++
++    void hide() {
++        if (!mAttached) return;
++        mAttached = false;
++        mLeaving = false;
++        mCard = false;
++        mShift = 0;
++        if (mShifting != null) mShifting.cancel();
++        if (mFading != null) {
++            mFading.removeAllListeners();
++            mFading.cancel();
++            mFading = null;
++        }
++        setAlpha(1);
++        mWindows.removeViewImmediate(this);
++    }
++
++    private void card(boolean card) {
++        if (mCard == card) return;
++        mCard = card;
++        if (mShifting != null) mShifting.cancel();
++        mShifting = ValueAnimator.ofFloat(mShift, card ? 1 : 0).setDuration(CARD_MS);
++        mShifting.addUpdateListener(
++                animation -> {
++                    mShift = (float) animation.getAnimatedValue();
++                    invalidate();
++                });
++        mShifting.start();
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        getLocationOnScreen(mOrigin);
++        canvas.translate(-mOrigin[0], -mOrigin[1]);
++        if (mShift < 1) squares(canvas);
++        if (mShift > 0) frame(canvas);
++    }
++
++    private void squares(Canvas canvas) {
++        float fromX = mX < width() / 2f ? 0 : width();
++        float fromY = height();
++        mPaint.setStyle(Paint.Style.FILL);
++        for (int i = 0; i < AT.length; i++) {
++            float at = AT[i] * mLeft;
++            float x = fromX + (mX - fromX) * at;
++            float y = fromY + (mY - fromY) * at;
++            // They grow while the finger is still close to the corner.
++            float half = dp(SIZE_DP[i]) * (.4f + .6f * mProgress) * mLeft / 2;
++            mPaint.setColor(strength(mAccent, ALPHA[i] * (1 - mShift)));
++            canvas.drawRect(x - half, y - half, x + half, y + half, mPaint);
++        }
++    }
++
++    private void frame(Canvas canvas) {
++        float left = dp(MARGIN_DP);
++        float right = width() - left;
++        float bottom = mY - dp(CARD_ABOVE_FINGER_DP);
++        float top = bottom - dp(CARD_HEIGHT_DP);
++        float line = dp(1);
++        float radius = dp(RADIUS_DP);
++        mPaint.setStyle(Paint.Style.FILL);
++        mPaint.setColor(strength(mSurface, mShift));
++        canvas.drawRoundRect(left, top, right, bottom, radius, radius, mPaint);
++        mPaint.setStyle(Paint.Style.STROKE);
++        mPaint.setStrokeWidth(line);
++        mPaint.setColor(strength(mAccent, mShift));
++        canvas.drawRoundRect(
++                left + line / 2, top + line / 2, right - line / 2, bottom - line / 2,
++                radius, radius, mPaint);
++
++        float base = (top + bottom) / 2 - (mText.ascent() + mText.descent()) / 2;
++        float start = left + dp(16);
++        mText.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
++        mText.setColor(strength(mAccent, mShift));
++        canvas.drawText(">", start, base, mText);
++        float after = start + mText.measureText("> ");
++        mText.setTypeface(Typeface.MONOSPACE);
++        mText.setColor(strength(mHint, mShift));
++        canvas.drawText(mContext.getString(R.string.ask_trail_hint), after, base, mText);
++    }
++
++    /** The window covers the whole display. It has no size yet when the first position comes. */
++    private int width() {
++        return mWindows.getCurrentWindowMetrics().getBounds().width();
++    }
++
++    private int height() {
++        return mWindows.getCurrentWindowMetrics().getBounds().height();
++    }
++
++    private static int strength(int color, float alpha) {
++        return Color.argb(
++                Math.round(255 * alpha), Color.red(color), Color.green(color), Color.blue(color));
++    }
++
++    private float dp(float value) {
++        return value * getResources().getDisplayMetrics().density;
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/assist/ui/DefaultUiController.java b/packages/SystemUI/src/com/android/systemui/assist/ui/DefaultUiController.java
+index 81f09e6..e4f978a 100644
+--- a/packages/SystemUI/src/com/android/systemui/assist/ui/DefaultUiController.java
++++ b/packages/SystemUI/src/com/android/systemui/assist/ui/DefaultUiController.java
+@@ -22,6 +22,7 @@ import static com.android.systemui.assist.AssistManager.INVOCATION_TYPE_GESTURE;
+ import android.animation.Animator;
+ import android.animation.AnimatorListenerAdapter;
+ import android.animation.ValueAnimator;
++import android.content.ComponentName;
+ import android.content.Context;
+ import android.graphics.PixelFormat;
+ import android.metrics.LogMaker;
+@@ -38,6 +39,7 @@ import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
+ import com.android.systemui.assist.AssistLogger;
+ import com.android.systemui.assist.AssistManager;
+ import com.android.systemui.assist.AssistantSessionEvent;
++import com.android.systemui.assist.ChatLine;
+ import com.android.systemui.dagger.SysUISingleton;
+ import com.android.systemui.navigationbar.NavigationBarController;
+ import com.android.systemui.res.R;
+@@ -58,6 +60,7 @@ import javax.inject.Inject;
+ public class DefaultUiController implements AssistManager.UiController {
+ 
+     private static final String TAG = "DefaultUiController";
++    private static final String QUICK_CHAT_PACKAGE = "org.jesusos.assistant";
+ 
+     private static final long ANIM_DURATION_MS = 200;
+ 
+@@ -76,6 +79,7 @@ public class DefaultUiController implements AssistManager.UiController {
+     private final WindowManager.LayoutParams mLayoutParams;
+     private final PathInterpolator mProgressInterpolator = new PathInterpolator(.83f, 0, .84f, 1);
+ 
++    private final AssistTrail mTrail;
+     private boolean mAttached = false;
+     private boolean mInvocationInProgress = false;
+     private float mLastInvocationProgress = 0;
+@@ -113,10 +117,40 @@ public class DefaultUiController implements AssistManager.UiController {
+                 LayoutInflater.from(context).inflate(R.layout.invocation_lights, mRoot, false);
+         mInvocationLightsView.setNavigationBarController(navigationBarController);
+         mRoot.addView(mInvocationLightsView);
++        mTrail = new AssistTrail(context, windowManager);
++    }
++
++    @Override // AssistManager.UiController
++    public void onInvocationDrag(float x, float y, float progress) {
++        if (!isQuickChat()) {
++            AssistManager.UiController.super.onInvocationDrag(x, y, progress);
++            return;
++        }
++        // Nothing opens when the user turned the swipe off, so nothing may follow the finger.
++        if (!ChatLine.corner()) return;
++        boolean invocationWasInProgress = mInvocationInProgress;
++        mTrail.drag(x, y, progress);
++        mInvocationInProgress = true;
++        logInvocationProgressMetrics(
++                INVOCATION_TYPE_GESTURE, Math.min(progress, .99f), invocationWasInProgress);
++    }
++
++    private boolean isQuickChat() {
++        ComponentName assistant = mAssistManagerLazy.get().getAssistInfo();
++        return assistant != null && QUICK_CHAT_PACKAGE.equals(assistant.getPackageName());
+     }
+ 
+     @Override // AssistManager.UiController
+     public void onInvocationProgress(int type, float progress) {
++        if (type == INVOCATION_TYPE_GESTURE && isQuickChat()) {
++            mTrail.retract(progress);
++            if (progress == 0) {
++                boolean invocationWasInProgress = mInvocationInProgress;
++                mInvocationInProgress = false;
++                logInvocationProgressMetrics(type, progress, invocationWasInProgress);
++            }
++            return;
++        }
+         if (type == INVOCATION_TYPE_GESTURE
+                 && mOptionalInvocationEffectGestureController.isPresent()
+                 && mOptionalInvocationEffectGestureController.get().isGestureEffectEnabled()) {
+@@ -144,6 +178,13 @@ public class DefaultUiController implements AssistManager.UiController {
+ 
+     @Override // AssistManager.UiController
+     public void onGestureCompletion(float velocity) {
++        if (isQuickChat()) {
++            mTrail.finish();
++            logInvocationProgressMetrics(INVOCATION_TYPE_GESTURE, 1, mInvocationInProgress);
++            mInvocationInProgress = false;
++            return;
++        }
++
+         if (mOptionalInvocationEffectGestureController.isPresent()
+                 && mOptionalInvocationEffectGestureController.get().isGestureEffectEnabled()) {
+             mOptionalInvocationEffectGestureController.get().onGestureCompletion();
+@@ -156,6 +197,7 @@ public class DefaultUiController implements AssistManager.UiController {
+ 
+     @Override // AssistManager.UiController
+     public void hide() {
++        mTrail.hide();
+         if (mOptionalInvocationEffectGestureController.isPresent()
+                 && mOptionalInvocationEffectGestureController.get().isGestureEffectEnabled()) {
+             mOptionalInvocationEffectGestureController.get().hideGestureEffect();
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java b/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
+index 75a441c..2e60a0c 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
+@@ -112,6 +112,7 @@ import com.android.internal.view.AppearanceRegion;
+ import com.android.systemui.Gefingerpoken;
+ import com.android.systemui.LauncherProxyService;
+ import com.android.systemui.assist.AssistManager;
++import com.android.systemui.assist.ChatLine;
+ import com.android.systemui.dagger.qualifiers.Background;
+ import com.android.systemui.dagger.qualifiers.DisplayId;
+ import com.android.systemui.dagger.qualifiers.Main;
+@@ -273,6 +274,7 @@ public class NavigationBar extends ViewController<NavigationBarView> implements
+     @VisibleForTesting
+     public int mDisplayId;
+     private boolean mIsOnDefaultDisplay;
++    private final ChatLine mChatLine;
+     private boolean mHomeBlockedThisTouch;
+ 
+     /**
+@@ -634,6 +636,8 @@ public class NavigationBar extends ViewController<NavigationBarView> implements
+         mEdgeBackGestureHandler = navBarHelper.getEdgeBackGestureHandler();
+         mNavBarButtonClickLogger = navBarButtonClickLogger;
+         mNavbarOrientationTrackingLogger = navbarOrientationTrackingLogger;
++        mChatLine = new ChatLine(context, mainExecutor, bgExecutor,
++                () -> repositionNavigationBar(mCurrentRotation));
+ 
+         mNavColorSampleMargin = getResources()
+                 .getDimensionPixelSize(R.dimen.navigation_handle_sample_horizontal_margin);
+@@ -736,6 +740,7 @@ public class NavigationBar extends ViewController<NavigationBarView> implements
+         }
+         mDisplayId = mContext.getDisplayId();
+         mIsOnDefaultDisplay = mDisplayId == mDisplayTracker.getDefaultDisplayId();
++        if (mIsOnDefaultDisplay) mChatLine.start();
+ 
+         // Ensure we try to get currentSysuiState from navBarHelper before command queue callbacks
+         // start firing, since the latter is source of truth
+@@ -771,6 +776,7 @@ public class NavigationBar extends ViewController<NavigationBarView> implements
+         Trace.beginSection("NavigationBar#destroyView");
+         try {
+             setAutoHideController(/* autoHideController */ null);
++            mChatLine.stop();
+             mCommandQueue.removeCallback(this);
+             Trace.beginSection("NavigationBar#removeViewImmediate");
+             try {
+@@ -1837,11 +1843,32 @@ public class NavigationBar extends ViewController<NavigationBarView> implements
+         return lp;
+     }
+ 
++    /**
++     * Apps make room for the chat line, but the line itself, the keyboard and the shade don't. The
++     * window types may not change later, so they are here without a line too.
++     */
++    private static InsetsFrameProvider.InsetsSizeOverride[] withoutChatLine(Insets bar) {
++        return new InsetsFrameProvider.InsetsSizeOverride[] {
++                new InsetsFrameProvider.InsetsSizeOverride(
++                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, bar),
++                new InsetsFrameProvider.InsetsSizeOverride(
++                        WindowManager.LayoutParams.TYPE_INPUT_METHOD, bar),
++                new InsetsFrameProvider.InsetsSizeOverride(
++                        WindowManager.LayoutParams.TYPE_NOTIFICATION_SHADE, bar)
++        };
++    }
++
+     private InsetsFrameProvider[] getInsetsFrameProvider(int insetsHeight, Context userContext) {
+         final InsetsFrameProvider navBarProvider =
+                 new InsetsFrameProvider(mInsetsSourceOwner, 0, WindowInsets.Type.navigationBars());
+         if (insetsHeight != -1 && !mEdgeBackGestureHandler.isButtonForcedVisible()) {
+-            navBarProvider.setInsetsSize(Insets.of(0, 0, 0, insetsHeight));
++            final Insets bar = Insets.of(0, 0, 0, insetsHeight);
++            final int chatLine = Math.round(mChatLine.heightDp()
++                    * userContext.getResources().getDisplayMetrics().density);
++            navBarProvider.setInsetsSize(Insets.of(0, 0, 0, insetsHeight + chatLine));
++            navBarProvider.setInsetsSizeOverrides(withoutChatLine(bar));
++        } else {
++            navBarProvider.setInsetsSizeOverrides(withoutChatLine(null));
+         }
+         final boolean needsScrim = userContext.getResources().getBoolean(
+                 com.android.internal.R.bool.config_navBarNeedsScrim);

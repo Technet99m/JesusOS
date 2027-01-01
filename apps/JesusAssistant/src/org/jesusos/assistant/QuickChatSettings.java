@@ -31,6 +31,7 @@ final class QuickChatSettings {
 
     static void corner(Context context, boolean on) {
         saved(context).edit().putBoolean("corner", on).apply();
+        StatusProvider.lineChanged(context);
     }
 
     /** Whether this is the corner swipe and the user turned it off. Other ways still work. */

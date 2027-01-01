@@ -191,6 +191,7 @@ final class LiveLine {
     void hide() {
         if (line == null) return;
         window.getSystemService(WindowManager.class).removeViewImmediate(line);
+        StatusProvider.line(app, 0);
         line = null;
         window = null;
     }
@@ -252,6 +253,7 @@ final class LiveLine {
                                 List.of(new Rect(0, 0, right - left, bottom - top))));
         try {
             window.getSystemService(WindowManager.class).addView(line, params);
+            StatusProvider.line(app, HEIGHT + GAP);
             return true;
         } catch (RuntimeException refused) {
             // "Display over other apps" was turned off. The notification still works.
