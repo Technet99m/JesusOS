@@ -599,8 +599,8 @@ func (p *replyProjection) changed() map[string]any {
 			}
 		}
 		out["state"] = state
-		if p.phone() {
-			out["phone"] = true
+		if tasks := p.phoneTasks(); len(tasks) > 0 {
+			out["phoneTasks"] = tasks
 		}
 		if steps := p.progress(); len(steps) > 0 {
 			out["steps"] = steps

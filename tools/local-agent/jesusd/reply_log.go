@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -22,6 +23,8 @@ const (
 	questionLimit = 4
 	optionLimit   = 8
 	answerLimit   = 12 << 10
+	// Phone Use runs one task at a time, so only the newest can matter.
+	phoneTaskLimit = 8
 )
 
 // replyDetail is what the card shows of T3's work besides the answer. Tool output never gets here.
@@ -33,6 +36,7 @@ type replyDetail struct {
 	Pattern     string
 	Patterns    []string
 	ToolName    string
+	phoneTask   string // digest of the task given to Phone Use
 	Steps       []struct{ ID, Text, Status string }
 	RequestKind string
 	Prompt      string
@@ -47,8 +51,9 @@ type replyDetail struct {
 	}
 }
 
-// detailFields names the fields each item type may fill. Anything else, such as the free-form input of
-// a tool, is never read. Only the shape of a listed field can be wrong, and then the detail is left out.
+// detailFields names the fields each item type may fill. Anything else is never read, except for the task
+// in the input of phone_start, of which only a digest is kept. Only the shape of a listed field can be wrong,
+// and then the detail is left out.
 var detailFields = map[string][]string{
 	"command_execution":  {"title", "input", "description"},
 	"file_change":        {"title", "fileName"},
@@ -84,9 +89,27 @@ func (i *replyItem) UnmarshalJSON(raw []byte) error {
 	small, err := json.Marshal(picked)
 	var d replyDetail
 	if err == nil && json.Unmarshal(small, &d) == nil {
+		if i.Type == "dynamic_tool" {
+			d.phoneTask = phoneTask(d.ToolName, all["input"])
+		}
 		i.detail = &d
 	}
 	return nil
+}
+
+// phoneTask identifies the task a run has given to Phone Use, without its text. Phone Use reports the same
+// digest, so that Stop and questions there reach this run and no other. See TaskText.digest in PhoneAgent.
+func phoneTask(tool string, input json.RawMessage) string {
+	var start struct{ Task string }
+	if !strings.HasSuffix(tool, "phone_start") || json.Unmarshal(input, &start) != nil {
+		return ""
+	}
+	// As taskText in tools/phone-agent does before it passes the task on.
+	task := strings.TrimSpace(strings.ReplaceAll(start.Task, "\r\n", "\n"))
+	if task == "" {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(task)))
 }
 
 type replyStep struct {
@@ -97,11 +120,11 @@ type replyStep struct {
 }
 
 type stepRecord struct {
-	runID    string
-	position int64
-	plan     bool
-	phone    bool // uses Phone Use, so its Stop button belongs to this run
-	steps    []replyStep
+	runID     string
+	position  int64
+	plan      bool
+	phoneTask string
+	steps     []replyStep
 }
 
 func stepState(status string) string {
@@ -141,7 +164,7 @@ func (p *replyProjection) putSteps(i *replyItem) {
 		add(i.ID, "web", i.Status, append(slices.Clone(d.Patterns), d.Title)...)
 	case "dynamic_tool":
 		add(i.ID, "tool", i.Status, d.Title, d.ToolName)
-		r.phone = strings.Contains(d.ToolName, "phone_")
+		r.phoneTask = d.phoneTask
 	case "subagent":
 		add(i.ID, "agent", i.Status, d.Title)
 	case "todo_list":
@@ -159,14 +182,21 @@ func (p *replyProjection) putSteps(i *replyItem) {
 	p.steps[i.ID] = r
 }
 
-// phone reports whether the watched run has used Phone Use.
-func (p *replyProjection) phone() bool {
+// phoneTasks lists the digests of the newest tasks the watched run has given to Phone Use.
+func (p *replyProjection) phoneTasks() []string {
+	last := map[string]int64{}
 	for _, r := range p.steps {
-		if r.phone && r.runID == p.promptRun && r.position > p.anchor {
-			return true
+		if r.phoneTask != "" && r.runID == p.promptRun && r.position > p.anchor {
+			last[r.phoneTask] = max(last[r.phoneTask], r.position)
 		}
 	}
-	return false
+	out := slices.SortedFunc(maps.Keys(last), func(a, b string) int {
+		if last[a] != last[b] {
+			return cmp.Compare(last[a], last[b])
+		}
+		return strings.Compare(a, b)
+	})
+	return out[max(0, len(out)-phoneTaskLimit):]
 }
 
 // progress lists the agent's own plan if it has one, and otherwise the tools it used. When there are too
@@ -440,18 +470,56 @@ func (w *replyWriter) answer(ctx context.Context, p *replyProjection, a cardAnsw
 		w.answered = answerStatus{a.ID, "stale"}
 		return
 	}
-	w.answered = answerStatus{a.ID, "sending"}
+	w.answered, w.accepted = answerStatus{a.ID, "sending"}, false
 	w.sending.Add(1)
 	go func() {
 		defer w.sending.Done()
 		// Closing the card right after the tap must not take the answer back.
-		if w.target.api.dispatch(context.WithoutCancel(ctx), command) != nil {
-			select {
-			case w.unconfirmed <- a.ID:
-			default:
-			}
+		err := w.target.api.dispatch(context.WithoutCancel(ctx), command)
+		select {
+		case w.dispatched <- dispatchedAnswer{a.ID, err == nil}:
+		default:
 		}
 	}()
+}
+
+type dispatchedAnswer struct {
+	id       string
+	accepted bool // by T3, which still has to close the request
+}
+
+// settle notes the end of one dispatch. It reports whether the card has to hear about it.
+func (w *replyWriter) settle(d dispatchedAnswer) bool {
+	if w.answered != (answerStatus{d.id, "sending"}) {
+		return false
+	}
+	w.accepted = d.accepted
+	if !d.accepted {
+		w.answered.State = "failed"
+	}
+	return !d.accepted
+}
+
+// resumed compares an accepted answer with the first report of a new subscription. If the request is still
+// open there, T3 has lost the answer, and waiting for it any longer would block the card for good. A dispatch
+// that is still on its way is left alone. Repeating the same tap repeats the same command.
+func (w *replyWriter) resumed(p *replyProjection) bool {
+	for len(w.dispatched) > 0 {
+		w.settle(<-w.dispatched)
+	}
+	ask := p.ask()
+	if !w.accepted || ask == nil || w.answered != (answerStatus{ask.ID, "sending"}) {
+		return false
+	}
+	w.answered.State = "failed"
+	return true
+}
+
+// flush passes on what was tapped just before the card was closed.
+func (w *replyWriter) flush(ctx context.Context, p *replyProjection) {
+	for len(w.answers) > 0 {
+		w.answer(ctx, p, <-w.answers)
+	}
 }
 
 // decorate adds what belongs to this connection and not to the thread.

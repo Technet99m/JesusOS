@@ -49,6 +49,9 @@ public final class AgentService extends AccessibilityService {
 
     private static String ended = "";
 
+    /** Names the current or last task if a chat started it, so that only that chat ends with it. */
+    private static String taskDigest = "";
+
     private void notifyActive() {
         Asks.changed(this);
     }
@@ -96,6 +99,7 @@ public final class AgentService extends AccessibilityService {
         reply.putBoolean("active", running());
         reply.putString("ended", running() ? "" : ended);
         reply.putString("resultId", resultId);
+        reply.putString("task", taskDigest);
         reply.putString("outcome", summary);
         Asks.describe(reply);
         return running() ? "running" : "idle";
@@ -240,6 +244,7 @@ public final class AgentService extends AccessibilityService {
         dismiss();
         Run run = new Run(owner, task, id, chatWindow);
         active = run;
+        taskDigest = run.interactive ? TaskText.digest(task) : "";
         Decisions.begin(id);
         notifyActive();
         try {
@@ -940,6 +945,7 @@ public final class AgentService extends AccessibilityService {
                     AgentService.this,
                     ask,
                     editable,
+                    taskDigest,
                     (how, text) -> answered(now, ask, decision, action, how, text))) {
                 asking = false;
                 end("unavailable", "Another question is open. Stopped.");

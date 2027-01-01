@@ -229,12 +229,14 @@ type replyWriter struct {
 	last         map[string]any
 	clientPrompt string // Android UUID, before the peer maps it to a T3 prompt
 
-	answers     chan cardAnswer
-	unconfirmed chan string // request IDs whose answer T3 did not confirm
-	answered    answerStatus
-	sending     sync.WaitGroup
-	turns       []replyTurn // not sent yet
-	question    string      // the watched one, sent with them
+	answers    chan cardAnswer
+	dispatched chan dispatchedAnswer
+	answered   answerStatus
+	accepted   bool // whether T3 has taken the answer
+	fresh      bool // whether the current subscription has reported
+	sending    sync.WaitGroup
+	turns      []replyTurn // not sent yet
+	question   string      // the watched one, sent with them
 }
 
 func (w *replyWriter) emit(m map[string]any) error {
@@ -270,6 +272,35 @@ func (w *replyWriter) emit(m map[string]any) error {
 	return json.NewEncoder(w.conn).Encode(out)
 }
 
+// The card waits for the result of an answer before it sends another one.
+const queuedAnswers = 4
+
+// readCard takes commands until the card detaches, stops the run or sends something else. Answers wait in
+// their queue while T3 reconnects, because Stop and a closed card must still be noticed then.
+func readCard(conn io.Reader, answers chan<- cardAnswer, stop chan<- struct{}) {
+	reader := bufio.NewReaderSize(conn, answerLimit)
+	for {
+		line, err := reader.ReadSlice('\n')
+		if err != nil {
+			return
+		}
+		if bytes.Equal(line, []byte("{\"operation\":\"cancel\"}\n")) {
+			close(stop)
+			_, _ = reader.ReadByte()
+			return
+		}
+		a, ok := parseAnswer(line)
+		if !ok {
+			return
+		}
+		select {
+		case answers <- a:
+		default:
+			return
+		}
+	}
+}
+
 func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	r, ok := parseReply(line)
 	if !ok {
@@ -285,35 +316,15 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	defer closeStream()
 	// EOF means detach. Only an explicit command from this same authenticated
 	// connection can interrupt the run observed by this card, or answer its request.
-	answers := make(chan cardAnswer)
+	answers := make(chan cardAnswer, queuedAnswers)
 	stop := make(chan struct{})
 	go func() {
 		defer closeStream()
-		reader := bufio.NewReaderSize(conn, answerLimit)
-		for {
-			line, err := reader.ReadSlice('\n')
-			if err != nil {
-				return
-			}
-			if bytes.Equal(line, []byte("{\"operation\":\"cancel\"}\n")) {
-				close(stop)
-				_, _ = reader.ReadByte()
-				return
-			}
-			a, ok := parseAnswer(line)
-			if !ok {
-				return
-			}
-			select {
-			case answers <- a:
-			case <-ctx.Done():
-				return
-			}
-		}
+		readCard(conn, answers, stop)
 	}()
 	t := &replyTarget{env: r.EnvironmentID, daemon: d}
 	w := &replyWriter{conn: conn, target: t, request: &r, clientPrompt: r.MessageID,
-		answers: answers, unconfirmed: make(chan string, 1)}
+		answers: answers, dispatched: make(chan dispatchedAnswer, queuedAnswers)}
 	originalThread := r.ThreadID
 	reject := func(err error) {
 		event := map[string]any{"state": "failed", "reason": "other"}

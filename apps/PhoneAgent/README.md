@@ -156,6 +156,6 @@ The signed assistant can request one edit after a tap on the card. Phone Use wai
 - `cancelDraft`, touch, a key press, display changes, locking or revoking access prevent pending edits. A completed edit is not undone.
 - The existing app exclusions, locked and protected window checks apply. The provider accepts calls only from the signed, built-in assistant. Only `inspectDraft` can return an excerpt. The provider never returns the window image. The general chat task still requires the assistant in front.
 
-For regular Phone Use tasks, the assistant can observe `content://org.jesusos.phoneagent.tasks/active` and call `overview` after a change. Once the result is visible in the card, `shown` with that exact result ID dismisses the finished bar. It cannot dismiss an active task.
+For regular Phone Use tasks, the assistant can observe `content://org.jesusos.phoneagent.tasks/active` and call `overview` after a change. Once the result is visible in the card, `shown` with that exact result ID dismisses the finished bar. It cannot dismiss an active task. `task` is the SHA-256 digest of the current or last task that a chat started, and is empty for other tasks. The assistant ends only the chat that gave this task. A waiting question carries the same digest.
 
 See [the isolated insertion test](../PhoneAgentTests/DraftInsertTests/README.md) for a controller-only check.

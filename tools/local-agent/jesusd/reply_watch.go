@@ -142,6 +142,9 @@ func (w *replyWriter) watch(ctx context.Context, stop <-chan struct{}) {
 	for ctx.Err() == nil {
 		err := w.subscribe(ctx, p, stop, &stopping, &attempts)
 		if err == nil || ctx.Err() != nil {
+			if w.fresh && !stopping && !closed(stop) {
+				w.flush(ctx, p)
+			}
 			return
 		}
 		if err == refused || err == unauthorized {
@@ -223,6 +226,8 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 	var interrupt <-chan error
 	// Until this subscription has reported, the request may already be answered.
 	var answers <-chan cardAnswer
+	w.fresh = false
+	halted := stop
 	var fileToken string
 	var sent bool
 	for {
@@ -283,16 +288,17 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 			*stopping = true
 			stop = nil
 		case a := <-answers:
+			// Stop came after it, and ends the request as well.
+			if *stopping || closed(halted) {
+				continue
+			}
 			w.answer(ctx, p, a)
 			if pending == nil {
 				pending = current(p)
 			}
-		case id := <-w.unconfirmed:
-			if w.answered.ID == id {
-				w.answered.State = "failed"
-				if pending == nil && p.last != nil {
-					pending = current(p)
-				}
+		case d := <-w.dispatched:
+			if w.settle(d) && pending == nil && p.last != nil {
+				pending = current(p)
 			}
 		case err := <-interrupt:
 			if err == unauthorized && t.fileThread {
@@ -359,8 +365,11 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 					if p.turns != nil {
 						w.turns, w.question, p.turns = p.turns, p.question, nil
 					}
-					if p.last != nil {
-						answers = w.answers
+					if p.last != nil && answers == nil {
+						answers, w.fresh = w.answers, true
+						if w.resumed(p) && pending == nil {
+							pending = current(p)
+						}
 					}
 					if pending == nil && w.last["reason"] == "offline" && p.last != nil {
 						pending = p.last
@@ -375,6 +384,15 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 				}
 			}
 		}
+	}
+}
+
+func closed(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func steps(t *testing.T, out map[string]any) string {
@@ -33,10 +34,40 @@ func TestReplySteps(t *testing.T) {
 	if raw, _ := json.Marshal(out); strings.Contains(string(raw), "PRIVATE") {
 		t.Fatalf("tool data was reported: %s", raw)
 	}
+	if out["phoneTasks"] != nil {
+		t.Fatal("only phone_start names a task")
+	}
 	plan := itemRow("plan", "R", "todo_list", "running", 10, obj{"steps": []any{
 		obj{"id": "1", "text": "Open Calendar", "status": "completed"}, obj{"id": "2", "text": "Message Anna", "status": "pending"}}})
 	if got := steps(t, mustApply(t, p, event(9, "turn-item.updated", plan))); got != "plan:Open Calendar:done|plan:Message Anna:pending" {
 		t.Fatal(got)
+	}
+}
+
+// The digest is the same as in TaskTextTest of PhoneAgent.
+func TestReplyNamesItsPhoneTasks(t *testing.T) {
+	const digest = "334d016f755cd6dc58c53a86e183882f8ec14f52fb05345887c8a5edd42c87b7"
+	p := started(t)
+	call := func(seq int, id, run, tool string, input any) obj {
+		return event(seq, "turn-item.updated", itemRow(id, run, "dynamic_tool", "running", seq, obj{"toolName": tool, "input": input}))
+	}
+	out := mustApply(t, p,
+		call(4, "a", "R", "phone.phone_start", obj{"task": " Hello!\r\n"}),
+		call(5, "b", "R", "phone.phone_start", "odd"),
+		call(6, "c", "R", "phone.phone_act", obj{"task": "other tool"}),
+		call(7, "d", "R0", "phone.phone_start", obj{"task": "other run"}))
+	if !reflect.DeepEqual(out["phoneTasks"], []string{digest}) {
+		t.Fatalf("%v", out["phoneTasks"])
+	}
+	if raw, _ := json.Marshal(out); strings.Contains(string(raw), "Hello") {
+		t.Fatalf("the task itself was reported: %s", raw)
+	}
+	for i := range 2 * phoneTaskLimit {
+		out = mustApply(t, p, call(8+i, fmt.Sprint(i), "R", "phone.phone_start", obj{"task": fmt.Sprint(i)}))
+	}
+	tasks := out["phoneTasks"].([]string)
+	if len(tasks) != phoneTaskLimit || tasks[phoneTaskLimit-1] != phoneTask("phone_start", json.RawMessage(fmt.Sprintf(`{"task":"%d"}`, 2*phoneTaskLimit-1))) {
+		t.Fatalf("%v", tasks)
 	}
 }
 
@@ -200,5 +231,58 @@ func TestReplyHistoryComesOnceWithTheSnapshot(t *testing.T) {
 	if out["text"] != "thr" || len(p.turns) != 2 || p.turns[0].Question != "first" || p.turns[0].Text != "one" || len(p.turns[0].Steps) != 1 ||
 		p.turns[1].Question != "second" || p.turns[1].Text != "two" || p.question != "third" || p.history {
 		t.Fatalf("%v %+v", out, p.turns)
+	}
+}
+
+// Nobody takes an answer while T3 reconnects. Stop and a closed card must still get through.
+func TestWaitingAnswerBlocksNeitherStopNorDetach(t *testing.T) {
+	line := `{"operation":"answer","id":"q","seen":"s","decision":"accept"}` + "\n"
+	for name, c := range map[string]struct {
+		then   string
+		stops  bool
+		queued int
+	}{
+		"stop":   {"{\"operation\":\"cancel\"}\n", true, 1},
+		"detach": {"", false, 1},
+		"flood":  {strings.Repeat(line, 2*queuedAnswers), false, queuedAnswers},
+	} {
+		answers, stop, done := make(chan cardAnswer, queuedAnswers), make(chan struct{}), make(chan struct{})
+		go func() {
+			defer close(done)
+			readCard(strings.NewReader(line+c.then), answers, stop)
+		}()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatal(name, "was not noticed")
+		}
+		if closed(stop) != c.stops || len(answers) != c.queued {
+			t.Errorf("%s: stopped %v, %d waiting", name, closed(stop), len(answers))
+		}
+	}
+}
+
+// An answer is sent once. Only when T3 reports the same open request again may the card repeat it.
+func TestAnswerAfterReconnect(t *testing.T) {
+	p, ask := asked(t, "approval_request", obj{"prompt": "x"}, nil)
+	w := &replyWriter{dispatched: make(chan dispatchedAnswer, queuedAnswers)}
+	w.answered = answerStatus{"q", "sending"}
+	if w.resumed(p) || w.answered.State != "sending" {
+		t.Fatal("gave up on an answer that is still on its way")
+	}
+	// T3 took it while the subscription was down.
+	w.dispatched <- dispatchedAnswer{"q", true}
+	if !w.resumed(p) || w.answered != (answerStatus{"q", "failed"}) || w.resumed(p) {
+		t.Fatalf("%+v", w.answered)
+	}
+	w.answered = answerStatus{"q", "sending"}
+	if w.settle(dispatchedAnswer{"older", false}) || w.settle(dispatchedAnswer{"q", true}) || !w.settle(dispatchedAnswer{"q", false}) {
+		t.Fatal("wrong result")
+	}
+	// Once T3 has closed the request, there is nothing to repeat.
+	w.answered, w.accepted = answerStatus{"q", "sending"}, true
+	mustApply(t, p, event(6, "runtime-request.updated", obj{"id": "q", "status": "resolved"}))
+	if w.resumed(p) || ask == nil {
+		t.Fatal("offered a closed request again")
 	}
 }

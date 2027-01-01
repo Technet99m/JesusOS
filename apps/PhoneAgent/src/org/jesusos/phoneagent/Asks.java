@@ -41,6 +41,7 @@ final class Asks {
         final Context context;
         final AskFirst.Ask ask;
         final boolean editable;
+        final String task;
         final BiConsumer<String, String> receive;
         boolean claimed;
 
@@ -48,7 +49,9 @@ final class Asks {
                 Context context,
                 AskFirst.Ask ask,
                 boolean editable,
+                String task,
                 BiConsumer<String, String> receive) {
+            this.task = task;
             this.context = context;
             this.ask = ask;
             this.editable = editable;
@@ -110,15 +113,17 @@ final class Asks {
 
     /**
      * Asks the user. {@code receive} gets one of the answers above, once, and the new text with
-     * {@link #EDIT}. Returns false if another question is open.
+     * {@link #EDIT}. {@code task} is the digest of the task that needs it, or empty for a phone
+     * setting. Returns false if another question is open.
      */
     static boolean open(
             Context context,
             AskFirst.Ask ask,
             boolean editable,
+            String task,
             BiConsumer<String, String> receive) {
         if (open != null) return false;
-        Waiting mine = new Waiting(context, ask, editable && !ask.cut, receive);
+        Waiting mine = new Waiting(context, ask, editable && !ask.cut, task, receive);
         open = mine;
         main.postDelayed(() -> finish(mine, NONE, ""), LIMIT_MS);
         main.postDelayed(
@@ -193,6 +198,7 @@ final class Asks {
         out.putString("app", open.ask.app);
         out.putBoolean("cut", open.ask.cut);
         out.putBoolean("editable", open.editable);
+        out.putString("task", open.task);
         reply.putBundle("ask", out);
     }
 
@@ -224,7 +230,7 @@ final class Asks {
         Object[] mine = new Object[1];
         main.post(
                 () -> {
-                    if (!open(context, ask, false, (how, text) -> answer.complete(how)))
+                    if (!open(context, ask, false, "", (how, text) -> answer.complete(how)))
                         answer.complete(NONE);
                     else mine[0] = open;
                 });

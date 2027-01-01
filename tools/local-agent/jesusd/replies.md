@@ -57,7 +57,12 @@ machine's sidebar preferences would affect unrelated clients.
 Each snapshot may carry `steps`, at most 40 lines of `id`, `kind`, `text` and
 `state` (`pending`, `running`, `done` or `failed`). If the agent keeps a plan,
 the steps are that plan. Otherwise they are the commands, files, searches and
-tools it used. `phone` is true once the run has used Phone Use. Tool output, tool arguments and reasoning never leave the daemon.
+tools it used. Tool output, tool arguments and reasoning never leave the daemon.
+
+`phoneTasks` lists the SHA-256 digests of the tasks the run has given to
+Phone Use, at most the newest 8. Phone Use reports the digest of its current
+or last task, so its Stop button and its questions reach only the run that
+started the task.
 
 While T3 waits for the user, `ask` describes one request. Approvals come before
 questions. `seen` is a digest of everything in `ask`. To respond, write one line
@@ -77,8 +82,8 @@ on the same socket:
   agreeing to text that is too long for the card, which `truncated` marks.
 - Control and invisible characters are written out, such as `<U+202E>`.
 - While an answer is `sending`, further taps on the same request do nothing.
-  `failed` means T3 did not confirm it. Repeating the same answer repeats the
-  same command, which T3 runs at most once. Closing the card does not take
+  `failed` means T3 did not confirm it, or still reports the request as open
+  after a reconnect. Repeating the same answer repeats the same command, which T3 runs at most once. Closing the card does not take
   back an answer.
 - `answerable` is false for a linked machine, whose requests are answered in
   its own T3.
