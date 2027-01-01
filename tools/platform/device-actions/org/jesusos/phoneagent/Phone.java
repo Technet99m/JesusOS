@@ -5,10 +5,13 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 
+import org.jesusos.assistant.Chats;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -34,6 +37,10 @@ final class Phone {
                 Asks.describe(overview);
                 Map<String, Object> shown = overview.values;
                 return shown.isEmpty() ? "{}" : new JSONObject(((Bundle) shown.get("ask")).values);
+            case "owner":
+                List<List<String>> chats = new ArrayList<>();
+                for (int i = 2; i < words.length; i++) chats.add(List.of(words[i].split(",")));
+                return Chats.owner(words[1], chats);
             case "claim":
                 return Asks.claim(words[1]);
             default:

@@ -1,6 +1,7 @@
 // Cross-layer check of device actions. The real phone-mcp talks to the real Android endpoint,
-// broker and approval question over the abstract socket, in a private namespace. Android's
-// framework, the actions themselves and the user's card are simulated. Needs Linux.
+// broker and approval question over the abstract socket, in a private namespace. The chat for the
+// question comes from the real jesusd projection and Quick Chat's own rule. Android's framework, T3's
+// rows, the actions themselves and the user's card are simulated. Needs Linux.
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -29,8 +30,14 @@ const initial = {
   deleted: 0,
 };
 type Name = keyof typeof initial;
-const thread = "01a2a46a-1433-77d0-af13-e4ab61bada7f";
-const turn = "01a2a46a-145e-7833-8817-bc04ebc369f0";
+const first = {
+  thread: "01a2a46a-1433-77d0-af13-e4ab61bada7f",
+  turn: "01a2a46a-145e-7833-8817-bc04ebc369f0",
+};
+const second = {
+  thread: "01a2a46b-1433-77d0-af13-e4ab61bada7f",
+  turn: "01a2a46b-145e-7833-8817-bc04ebc369f0",
+};
 const trash = { action: "mail.delete", args: { folder: "Trash" } };
 let dir: string;
 let phone: Bun.Subprocess<"pipe", "pipe", "inherit">;
@@ -56,12 +63,12 @@ function build(args: string[], cwd = root, env = {}) {
   const result = Bun.spawnSync(args, { cwd, env: { ...process.env, ...env } });
   expect(result.exitCode, result.stderr.toString()).toBe(0);
 }
-const rollout = () =>
+const rollout = ({ thread } = first) =>
   join(
     dir,
     `codex/sessions/2027/01/01/rollout-2027-01-01T10-00-00-${thread}.jsonl`,
   );
-const event = (type: string) =>
+const event = (type: string, { turn } = first) =>
   JSON.stringify({ type: "event_msg", payload: { type, turn_id: turn } }) +
   "\n";
 
@@ -85,7 +92,13 @@ beforeAll(async () => {
     "Plan",
     "Refusal",
     "ThemeScope",
-  ].map((name) => join(source, name + ".java"));
+  ]
+    .map((name) => join(source, name + ".java"))
+    .concat(
+      ["LiveAsk", "LiveReplyState"].map((name) =>
+        join(root, `apps/QuickChat/src/org/jesusos/assistant/${name}.java`),
+      ),
+    );
   const fake = [...new Bun.Glob("**/*.java").scanSync(fakes)].map((file) =>
     join(fakes, file),
   );
@@ -96,10 +109,28 @@ beforeAll(async () => {
       real,
     ),
   );
+  const go = { CGO_ENABLED: "0", GOPROXY: "off", GOTOOLCHAIN: "local" };
   build(
     ["go", "build", "-buildvcs=false", "-o", join(dir, "phone-mcp"), "."],
     join(root, "tools/phone-agent"),
-    { CGO_ENABLED: "0", GOPROXY: "off", GOTOOLCHAIN: "local" },
+    go,
+  );
+  const jesusd = join(root, "tools/local-agent/jesusd");
+  const overlay = {
+    [join(jesusd, "route_test.go")]: join(fakes, "route_test.go"),
+  };
+  writeFileSync(
+    join(dir, "overlay.json"),
+    JSON.stringify({ Replace: overlay }),
+  );
+  build(
+    ["go", "test", "-c", "-overlay", join(dir, "overlay.json")].concat([
+      "-o",
+      join(dir, "jesusd-route"),
+      ".",
+    ]),
+    jesusd,
+    go,
   );
   phone = Bun.spawn(
     [
@@ -130,7 +161,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   if (!jar) return;
   setState();
-  writeFileSync(rollout(), event("task_started"));
+  for (const each of [first, second])
+    writeFileSync(rollout(each), event("task_started", each));
   await card.gone();
 });
 
@@ -167,12 +199,21 @@ const card = {
     for (let n = 0; n < 200 && (await card.look()).id; n++) await Bun.sleep(25);
     expect(await card.look()).toEqual({});
   },
+  // The position of the chat that Quick Chat shows the question in, or -1.
+  owner: async (ask: Ask, ...chats: { calls(): string[] }[]) =>
+    Number(
+      await card.tell(
+        ["owner", ask.call, ...chats.map((each) => each.calls().join())].join(
+          " ",
+        ),
+      ),
+    ),
   answer: (ask: Ask, how = "accept") =>
     card.tell(`answer ${ask.id} ${ask.seen} ${how}`),
 };
 
 // One chat with its own phone-mcp.
-function chat(pin = "10000") {
+function chat(pin = "10000", { thread, turn } = first) {
   const guest = Bun.spawn(
     ["unshare", "--user", "--net", "--map-user=10000", "--map-group=10000"]
       .concat(process.execPath, join(fakes, "guest.ts"))
@@ -198,6 +239,7 @@ function chat(pin = "10000") {
       }
     }
   })();
+  const rows: object[] = [];
   let last = 0;
   const send = (message: object) => {
     guest.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
@@ -207,6 +249,12 @@ function chat(pin = "10000") {
     guest,
     call(name: string, args: object = {}) {
       const id = ++last;
+      // T3's record of the call while it runs.
+      rows.push({
+        toolName: "device." + name,
+        providerTurnId: "provider-turn:provider:codex:native-turn:" + turn,
+        nativeItemRef: { driver: "codex", nativeId: "call-" + id },
+      });
       send({
         id,
         method: "tools/call",
@@ -221,6 +269,15 @@ function chat(pin = "10000") {
         },
       });
       return new Promise<any>((done) => waiting.set(id, done));
+    },
+    /** What jesusd tells Quick Chat about this chat's calls. */
+    calls(): string[] {
+      const { stdout, exitCode } = Bun.spawnSync(
+        [join(dir, "jesusd-route"), "-test.run", "^TestRoute$"],
+        { stdin: Buffer.from(JSON.stringify(rows)) },
+      );
+      expect(exitCode, stdout.toString()).toBe(0);
+      return JSON.parse(stdout.toString().match(/^calls (.*)$/m)![1]) ?? [];
     },
     cancel: (requestId = last) =>
       send({ method: "notifications/cancelled", params: { requestId } }),
@@ -244,6 +301,7 @@ check("runs exactly what the user approved, once", async () => {
     editable: false,
   });
   expect(state().deleted).toBe(0);
+  expect(await card.owner(ask, agent)).toBe(0);
   expect(await card.tell("claim " + ask.id)).toBe("shown");
   expect(await card.answer(ask)).toBe("answered");
   expect(await result).toEqual({ deleted: 3 });
@@ -259,6 +317,30 @@ check("runs exactly what the user approved, once", async () => {
   expect(state()).toMatchObject({ mails: 3, deleted: 3 });
   await agent.close();
 });
+
+check(
+  "the question comes up in the chat that asked, and no other",
+  async () => {
+    const chats = [chat("10000", first), chat("10000", second)];
+    for (const [mine, agent] of chats.entries()) {
+      const other = chats[1 - mine];
+      // Both ask for the same thing with the same call ID, and both list the actions before.
+      await Promise.all(chats.map((each) => each.call("device_actions")));
+      const result = agent.call("device_request", trash);
+      const ask = await card.asked();
+      expect((await other.call("device_request", trash)).failed).toContain(
+        "Another question is open",
+      );
+      expect(await card.owner(ask, ...chats)).toBe(mine);
+      expect(await card.owner(ask, other)).toBe(-1);
+      expect(await card.tell("claim " + ask.id)).toBe("shown");
+      expect(await card.answer(ask, "decline")).toBe("answered");
+      expect((await result).failed).toContain("said no");
+    }
+    expect(state().deleted).toBe(0);
+    await Promise.all(chats.map((each) => each.close()));
+  },
+);
 
 check("nothing but the card can answer", async () => {
   const agent = chat();
