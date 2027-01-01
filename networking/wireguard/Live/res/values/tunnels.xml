@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A frame is a body with a border and a title on top of it. The body starts half a title
+         lower, in sp, so the title stays centred on the border at any font size. -->
+    <style name="Frame">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">12dp</item>
+    </style>
+
+    <style name="FrameBody">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10sp</item>
+        <item name="android:background">@drawable/frame</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingHorizontal">16dp</item>
+        <item name="android:paddingTop">12sp</item>
+        <item name="android:paddingBottom">10dp</item>
+    </style>
+
+    <style name="FrameTitle" parent="Body">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_marginHorizontal">12dp</item>
+        <item name="android:accessibilityHeading">true</item>
+        <item name="android:background">@color/surface</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:lineSpacingExtra">0dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingHorizontal">6dp</item>
+        <item name="android:textColor">@color/accent</item>
+    </style>
+
+    <!-- Rates at the end of the top border -->
+    <style name="FrameValue" parent="FrameTitle">
+        <item name="android:accessibilityHeading">false</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="ValueRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <style name="ValueLabel" parent="Body">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="Value" parent="Body">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="SquareSwitch">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:button">@drawable/switch_squares</item>
+        <item name="android:buttonTint">@null</item>
+        <item name="android:filterTouchesWhenObscured">true</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:saveEnabled">false</item>
+    </style>
+
+    <style name="Tile" parent="Action">
+        <item name="android:background">@drawable/tile</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:foreground">?android:attr/selectableItemBackground</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:minHeight">88dp</item>
+        <item name="android:paddingVertical">14dp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <!-- Inside a frame, where a second border would be noise -->
+    <style name="Tile.Plain">
+        <item name="android:background">@null</item>
+    </style>
+
+    <style name="Outlined" parent="Action">
+        <item name="android:background">@drawable/frame</item>
+        <item name="android:foreground">?android:attr/selectableItemBackground</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Filled" parent="Action.Primary">
+        <item name="android:layout_margin">3dp</item>
+    </style>
+</resources>

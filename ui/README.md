@@ -32,13 +32,21 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
 - **SystemUI:** six exact palettes (Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest),
   chosen in Wallpaper & style. Any other colour, or raised contrast, keeps stock Material You.
   Bordered modules behind the clock and system icons, and borders on tiles and notifications.
-- **Launcher3:** one-column app list with a prompt, numbered workspaces, a bordered dock, themed
-  icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are visible.
+- **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
+  themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
+  visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
+  It starts with the five apps opened most from the launcher, then has all apps from A to Z. Enter
+  opens the filled row. The dock keeps the places it had, and the search bar gets the room that is
+  left. Landscape keeps the plain list and dock.
 - **Home layout:** an overlay with the summary widget above the system monitor on the first screen,
   and apps, Agents among them, on the second. Used when the launcher first creates its database.
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
   [home](home/README.md).
 - **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md).
+- **ExactCalculator:** a running log above a 4 by 5 keypad. Finished calculations stay above the
+  prompt, and tapping an earlier result puts its exact value into the current calculation. **f(x)**
+  shows the scientific keys and the overflow menu clears the log. Colours are system roles, so it
+  follows the chosen palette and light mode. The package, view IDs and math are the originals.
 - **Twelve (Music):** the player shows a cassette whose reels turn while music plays, in place of
   the cover. Below it are the song, a seek bar of squares, shuffle, repeat and queue, and large
   previous, pause and next tiles. Speed, song details, equalizer, visualizer, favourite and lyrics
@@ -67,7 +75,7 @@ Nothing is reset. What changes depends on what the user chose before:
 
 | Part                                                                  | After the upgrade                                                                           |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Font, borders, corners, bars, dock, page numbers, app list            | New look                                                                                    |
+| Font, borders, corners, bars, dock, page squares, app search          | New look                                                                                    |
 | Wallpaper                                                             | New one if the user never set a wallpaper, otherwise theirs                                 |
 | Colours                                                               | Rosé Pine with the built-in wallpaper. With their own wallpaper, colours still come from it |
 | A preset colour, icon shape, icon theme or light mode the user picked | Kept                                                                                        |
