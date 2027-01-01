@@ -10,6 +10,99 @@ index 7f51f2e7c61c50de0e0e486d14aa00da40cb67a2..543798e2ecaa73834fd21209a91f6aae
          "MediaDrmSettingsFlagsLib",
          "Settings-change-ids",
          "SettingsLib",
+diff --git a/res/color/jesus_row_check.xml b/res/color/jesus_row_check.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..b7b65dae4aba1edcb5c64787e5a07c3f5d8d1782
+--- /dev/null
++++ b/res/color/jesus_row_check.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Text square of a row. The same colours as jos_check_tint, faded when disabled. -->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item
++        android:alpha="?android:attr/disabledAlpha"
++        android:color="@color/jos_accent"
++        android:state_checked="true"
++        android:state_enabled="false" />
++    <item
++        android:alpha="?android:attr/disabledAlpha"
++        android:color="@color/jos_text_muted"
++        android:state_enabled="false" />
++    <item android:color="@color/jos_accent" android:state_checked="true" />
++    <item android:color="@color/jos_text_muted" />
++</selector>
+diff --git a/res/color/jesus_row_name.xml b/res/color/jesus_row_name.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b4bfd68623bd852fff25d64686ee63871b309f0
+--- /dev/null
++++ b/res/color/jesus_row_name.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Name in a row. Fades when the row is disabled, as in stock Settings. -->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item
++        android:alpha="?android:attr/disabledAlpha"
++        android:color="@color/jos_text"
++        android:state_enabled="false" />
++    <item android:color="@color/jos_text" />
++</selector>
+diff --git a/res/color/jesus_row_value.xml b/res/color/jesus_row_value.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..58f062043ef28ee393df2871386b6405a11e27d0
+--- /dev/null
++++ b/res/color/jesus_row_value.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Value in a row. Fades when the row is disabled, as in stock Settings. -->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item
++        android:alpha="?android:attr/disabledAlpha"
++        android:color="@color/jos_text_muted"
++        android:state_enabled="false" />
++    <item android:color="@color/jos_text_muted" />
++</selector>
+diff --git a/res/drawable-ldrtl/jesus_row_check.xml b/res/drawable-ldrtl/jesus_row_check.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..b7cede8e68da3bf0cb8e1fe451f7abb826f82470
+--- /dev/null
++++ b/res/drawable-ldrtl/jesus_row_check.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The 27dp square at the end of a 48dp wide touch target -->
++<inset xmlns:android="http://schemas.android.com/apk/res/android"
++    android:drawable="@drawable/jos_check"
++    android:insetRight="21dp" />
+diff --git a/res/drawable/jesus_row_check.xml b/res/drawable/jesus_row_check.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..161c443d28f7deab85a93351f91286c8359ff31e
+--- /dev/null
++++ b/res/drawable/jesus_row_check.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The 27dp square at the end of a 48dp wide touch target -->
++<inset xmlns:android="http://schemas.android.com/apk/res/android"
++    android:drawable="@drawable/jos_check"
++    android:insetLeft="21dp" />
 diff --git a/res/layout-v36/settingslib_expressive_preference.xml b/res/layout-v36/settingslib_expressive_preference.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..c98f877c1754a0f83fc1620861429a5aef2316bb
@@ -91,10 +184,10 @@ index 0000000000000000000000000000000000000000..9ae554583c49d69c16150477c52e3951
 +</LinearLayout>
 diff --git a/res/layout-v36/settingslib_expressive_preference_switch.xml b/res/layout-v36/settingslib_expressive_preference_switch.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..f8dd236ec9a6be26f7c39a0b303239d14f7ce51f
+index 0000000000000000000000000000000000000000..cf54f9e1427d0d33e08f10fba9bd6f5a9ce274db
 --- /dev/null
 +++ b/res/layout-v36/settingslib_expressive_preference_switch.xml
-@@ -0,0 +1,14 @@
+@@ -0,0 +1,13 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +    SPDX-FileCopyrightText: The JesusOS Project
@@ -104,8 +197,7 @@ index 0000000000000000000000000000000000000000..f8dd236ec9a6be26f7c39a0b303239d1
 +<CheckBox
 +    xmlns:android="http://schemas.android.com/apk/res/android"
 +    android:id="@+id/switchWidget"
-+    style="@style/JosCheck.Bare"
-+    android:background="@null"
++    style="@style/JosRow.Check"
 +    android:clickable="false"
 +    android:filterTouchesWhenObscured="false"
 +    android:focusable="false"/>
@@ -152,10 +244,10 @@ index 0000000000000000000000000000000000000000..f4aab0a9d10cd796e819a3e75787d8df
 +</com.android.settingslib.widget.DrawableStateLinearLayout>
 diff --git a/res/layout/jesus_home_row.xml b/res/layout/jesus_home_row.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..400abc152213fc10b29f4ba2c23b1d1a80e0ab33
+index 0000000000000000000000000000000000000000..41e3a30ab8678807a4c7d0ba16ae7e221636286c
 --- /dev/null
 +++ b/res/layout/jesus_home_row.xml
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,104 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +    SPDX-FileCopyrightText: The JesusOS Project
@@ -199,6 +291,7 @@ index 0000000000000000000000000000000000000000..400abc152213fc10b29f4ba2c23b1d1a
 +            android:layout_width="wrap_content"
 +            android:layout_marginEnd="@dimen/jos_space_3"
 +            android:fontFamily="variable-title-medium-emphasized"
++            android:textColor="@color/jesus_row_name"
 +            android:textSize="15sp"/>
 +
 +        <TextView
@@ -206,7 +299,8 @@ index 0000000000000000000000000000000000000000..400abc152213fc10b29f4ba2c23b1d1a
 +            style="@style/JosText.Note"
 +            android:layout_width="wrap_content"
 +            android:ellipsize="end"
-+            android:maxLines="3"/>
++            android:maxLines="3"
++            android:textColor="@color/jesus_row_value"/>
 +    </com.android.settings.widget.ValueRow>
 +
 +    <FrameLayout
@@ -349,10 +443,10 @@ index 0000000000000000000000000000000000000000..849b094594619667270baeb6b11f3895
 +
 +</LinearLayout>
 diff --git a/res/layout/preference_widget_switch_compat.xml b/res/layout/preference_widget_switch_compat.xml
-index e833171d5daa1986b26a5c19fc029803f332b7c1..e07fbacaee82d30617ddc4c0ea25ea1b5341e14d 100644
+index e833171d5daa1986b26a5c19fc029803f332b7c1..e1cb2fbdd4fd0fd4a4a0cef662c2b4559046721b 100644
 --- a/res/layout/preference_widget_switch_compat.xml
 +++ b/res/layout/preference_widget_switch_compat.xml
-@@ -1,26 +1,14 @@
+@@ -1,26 +1,13 @@
  <?xml version="1.0" encoding="utf-8"?>
  <!--
 -  ~ Copyright (C) 2023 The Android Open Source Project
@@ -380,8 +474,8 @@ index e833171d5daa1986b26a5c19fc029803f332b7c1..e07fbacaee82d30617ddc4c0ea25ea1b
      android:id="@+id/switchWidget"
 -    android:layout_width="wrap_content"
 -    android:layout_height="wrap_content"
-+    style="@style/JosCheck.Bare"
-     android:background="@null"
+-    android:background="@null"
++    style="@style/JosRow.Check"
      android:clickable="false"
 -    android:focusable="false"
 -    android:theme="@style/Theme.Material3.DynamicColors.DayNight" />
@@ -389,10 +483,10 @@ index e833171d5daa1986b26a5c19fc029803f332b7c1..e07fbacaee82d30617ddc4c0ea25ea1b
 +    android:focusable="false"/>
 diff --git a/res/layout/restricted_switch_preference_expressive.xml b/res/layout/restricted_switch_preference_expressive.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..1be412f31633f6a91ddac203a0e8fe3137768b40
+index 0000000000000000000000000000000000000000..bfe785b457a3f1e8131e2580887a795ae581c562
 --- /dev/null
 +++ b/res/layout/restricted_switch_preference_expressive.xml
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,53 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +    SPDX-FileCopyrightText: The JesusOS Project
@@ -434,6 +528,7 @@ index 0000000000000000000000000000000000000000..1be412f31633f6a91ddac203a0e8fe31
 +        <TextView
 +            android:id="@+id/additional_summary"
 +            style="@style/JosText.Note"
++            android:textColor="@color/jesus_row_value"
 +            android:visibility="gone"/>
 +    </LinearLayout>
 +
@@ -538,10 +633,10 @@ index 0000000000000000000000000000000000000000..8a8747ac55e7b818a2f3d1cd0cd292e5
 +</com.android.settings.widget.ValueRow>
 diff --git a/res/values/jesus_rows.xml b/res/values/jesus_rows.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..d05a9759d8d9f16bff02e4758c25824c9801768c
+index 0000000000000000000000000000000000000000..f59e9b0c5f013f97d5258e47878168443f1cbda6
 --- /dev/null
 +++ b/res/values/jesus_rows.xml
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,27 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +    SPDX-FileCopyrightText: The JesusOS Project
@@ -553,12 +648,20 @@ index 0000000000000000000000000000000000000000..d05a9759d8d9f16bff02e4758c25824c
 +        <item name="android:layout_width">wrap_content</item>
 +        <item name="android:layout_marginEnd">@dimen/jos_space_3</item>
 +        <item name="android:fontFamily">variable-title-medium-emphasized</item>
++        <item name="android:textColor">@color/jesus_row_name</item>
 +        <item name="android:textSize">15sp</item>
 +    </style>
 +    <style name="JosRow.Value" parent="JosText.Note">
 +        <item name="android:layout_width">wrap_content</item>
 +        <item name="android:ellipsize">end</item>
 +        <item name="android:maxLines">10</item>
++        <item name="android:textColor">@color/jesus_row_value</item>
++    </style>
++    <!-- Square in place of a switch -->
++    <style name="JosRow.Check" parent="JosCheck.Bare">
++        <item name="android:background">@null</item>
++        <item name="android:button">@drawable/jesus_row_check</item>
++        <item name="android:buttonTint">@color/jesus_row_check</item>
 +    </style>
 +</resources>
 diff --git a/res/values/jesus_settings.xml b/res/values/jesus_settings.xml
