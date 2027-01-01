@@ -3,18 +3,36 @@
 set -euo pipefail
 umask 077
 class=chrome-web.telegram.org__a_-Default
-
-# Chromium would open a second copy, so go back to the running one.
-if hyprctl -j clients 2>/dev/null | jq -e --arg class "$class" 'any(.[]; .class == $class)' >/dev/null; then
-  exec hyprctl dispatch "hl.dsp.focus({ window = \"class:^($class)\$\" })"
-fi
-
 profile=${XDG_DATA_HOME:-$HOME/.local/share}/jesus-telegram
 prefs=$profile/Default/Preferences
 mkdir -p "${prefs%/*}"
+
+window_open() {
+  hyprctl -j clients 2>/dev/null | jq -e --arg class "$class" 'any(.[]; .class == $class)' >/dev/null
+}
+
+# Chromium accepts a second --app request before its first window is mapped.
+# Claim startup before checking the window list, and always focus a visible app.
+exec 9<"$profile"
+starting=false
+flock -n 9 || starting=true
+if window_open; then
+  exec hyprctl dispatch "hl.dsp.focus({ window = \"class:^($class)\$\" })"
+fi
+if $starting; then exit 0; fi
+
 # The shell frames windows and closes them, so drop Chromium's title bar.
 [[ -s $prefs ]] || echo '{"browser":{"custom_chrome_frame":false}}' > "$prefs"
 
-exec chromium --user-data-dir="$profile" --app=https://web.telegram.org/a/ \
+chromium --user-data-dir="$profile" --app=https://web.telegram.org/a/ \
   --load-extension="${JESUSOS_OSK:-/usr/lib/jesusos/keyboard}/reveal" \
-  --ozone-platform=wayland --no-first-run --no-default-browser-check
+  --ozone-platform=wayland --no-first-run --no-default-browser-check 9>&- &
+pid=$!
+# Release on map, even if Chromium later stays alive in the background.
+# Bound the wait in case the compositor stops responding to client queries.
+for _ in {1..50}; do
+  sleep .1
+  if ! kill -0 "$pid" 2>/dev/null || window_open; then break; fi
+done
+exec 9>&-
+wait "$pid"

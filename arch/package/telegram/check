@@ -35,6 +35,35 @@ run ''
 grep -q kept "$profile/Default/Preferences" || fail "overwrote preferences"
 echo "ok - first launch and profile"
 
-run "[{\"class\":\"$class\"}]"
-[[ $(<"$tmp/log") == $'dispatch\nhl.dsp.focus({ window = "class:^('"$class"$')$" })' ]] || fail "second launch: $(<"$tmp/log")"
+check_focus() {
+  : > "$tmp/log"
+  run "[{\"class\":\"$class\"}]"
+  [[ $(<"$tmp/log") == $'dispatch\nhl.dsp.focus({ window = "class:^('"$class"$')$" })' ]] || fail "second launch: $(<"$tmp/log")"
+}
+check_focus
 echo "ok - second launch returns to the open window"
+
+# Keep the first Chromium alive before the compositor has a window to report.
+mkfifo "$tmp/log.release"
+cat > "$tmp/bin/chromium" <<'EOF'
+#!/bin/sh
+echo start >> "$LOG.starts"
+if mkdir "$LOG.first" 2>/dev/null; then
+  timeout 5 cat "$LOG.release" >/dev/null
+fi
+EOF
+run '[]' &
+first=$!
+for _ in {1..100}; do
+  [[ -d $tmp/log.first ]] && break
+  sleep .02
+done
+[[ -d $tmp/log.first ]] || fail "first launch never started"
+run '[]'
+check_focus
+echo ready | timeout 2 tee "$tmp/log.release" >/dev/null
+wait "$first"
+[[ $(wc -l < "$tmp/log.starts") == 1 ]] || fail "duplicate window during startup"
+run '[]'
+[[ $(wc -l < "$tmp/log.starts") == 2 ]] || fail "could not relaunch after close"
+echo "ok - concurrent launches share one window until close"
