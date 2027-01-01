@@ -55,6 +55,25 @@ public final class PaletteCheck {
         if (NamedPalette.forSeed(0xFFC4A7E7, 0) == null) throw new AssertionError("preset");
         if (NamedPalette.forSeed(0xFF123456, 0) != null) throw new AssertionError("other seed");
         if (NamedPalette.forSeed(0xFFC4A7E7, 0.5) != null) throw new AssertionError("contrast");
+
+        // The approved JesusOS colours. Legibility adjustments must not move them.
+        NamedPalette purple = NamedPalette.forSeed(0xFFC4A7E7, 0);
+        expect(purple, "surface", 0xFF191724);
+        expect(purple, "surface_container", 0xFF211E2F);
+        expect(purple, "surface_container_highest", 0xFF352F49);
+        expect(purple, "on_surface", 0xFFE0DEF4);
+        expect(purple, "on_surface_variant", 0xFFAAA5C4);
+        expect(purple, "outline_variant", 0xFF6E5A8C);
+        expect(purple, "primary", 0xFFC4A7E7);
+        expect(purple, "secondary", 0xFFC4A7E7);
+        expect(purple, "error", 0xFFEB6F92);
         if (count == 0 || failed > 0) System.exit(1);
+    }
+
+    private static void expect(NamedPalette palette, String role, int color) {
+        int actual = palette.resolve(role, true, 0);
+        if (actual != color) {
+            throw new AssertionError(String.format("%s is %08X, not %08X", role, actual, color));
+        }
     }
 }

@@ -15,5 +15,9 @@
     <dimen name="jos_radius_chip">6dp</dimen>
     <dimen name="jos_border">1dp</dimen>
     <dimen name="jos_border_focus">2dp</dimen>
+    <!-- Ten squares and their gaps make a 140dp slider -->
+    <dimen name="jos_square">11dp</dimen>
+    <dimen name="jos_square_gap">3dp</dimen>
+    <dimen name="jos_frame_padding">14dp</dimen>
     <dimen name="jos_touch">48dp</dimen>
 </resources>
