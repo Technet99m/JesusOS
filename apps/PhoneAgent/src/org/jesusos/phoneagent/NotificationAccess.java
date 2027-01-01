@@ -76,6 +76,16 @@ public final class NotificationAccess extends NotificationListenerService {
         super.onDestroy();
     }
 
+    /** Call it once the app is excluded, so that nothing comes back if it is allowed again. */
+    static void forget(String app) {
+        NotificationAccess service = connected;
+        if (service == null) return;
+        // Behind a notification that was let through just before.
+        synchronized (service) {
+            service.store.keep(kept -> !kept.equals(app));
+        }
+    }
+
     private void forget() {
         if (connected == this) connected = null;
         store.clear();
@@ -123,7 +133,7 @@ public final class NotificationAccess extends NotificationListenerService {
     synchronized List<NotificationStore.Entry> active() throws Refusal {
         List<NotificationStore.Entry> entries = new ArrayList<>();
         for (StatusBarNotification posted : showing()) {
-            NotificationStore.Entry entry = post(posted, true);
+            NotificationStore.Entry entry = post(posted, false);
             if (entry != null) entries.add(entry);
         }
         return store.sync(entries);
@@ -138,7 +148,7 @@ public final class NotificationAccess extends NotificationListenerService {
                 NotificationReader.Reply found = NotificationReader.reply(posted);
                 if (found != null) shared.merge(found.intent, 1, Integer::sum);
                 if (!posted.getKey().equals(entry.note.key)) continue;
-                if (post(posted, true) != entry) throw new Refusal("stale");
+                if (post(posted, false) != entry) throw new Refusal("stale");
                 reply = found;
             }
         } catch (RuntimeException malformed) {
@@ -161,7 +171,7 @@ public final class NotificationAccess extends NotificationListenerService {
         return all;
     }
 
-    private NotificationStore.Entry post(StatusBarNotification posted, boolean fresh) {
+    private NotificationStore.Entry post(StatusBarNotification posted, boolean arrived) {
         try {
             if (!mine(posted) || !allowed(posted.getPackageName())) return null;
             NotificationReader.Reply reply = NotificationReader.reply(posted);
@@ -170,7 +180,7 @@ public final class NotificationAccess extends NotificationListenerService {
             return store.post(
                     note,
                     reply == null || note.redacted ? null : reply.intent,
-                    fresh,
+                    arrived,
                     System.currentTimeMillis());
         } catch (RuntimeException malformed) {
             return null; // Another app made it. Never log any part of it.

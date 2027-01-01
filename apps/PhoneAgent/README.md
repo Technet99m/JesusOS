@@ -139,7 +139,7 @@ An agent can read notifications when the user asks about them, and answer one af
 - The history is in memory only: up to 200 entries, 10 versions of one notification and 24 hours. Turning off access, a restart of the app and Android's lockdown mode erase it. Blocking an app's notifications, clearing its data or excluding it under **Manage app access** erases that app's entries.
 - The phone must be unlocked. Work profiles, private spaces, the Assistant and T3 Code are left out. Android hides the sign-in codes it recognizes. English code messages and notifications that an app marks as secret also come without their text.
 - A reply ID belongs to one version of a notification. If its text, recipient or reply button changes before the reply is sent, nothing is sent and the result is `stale`. Each version can be answered once.
-- A reply needs exactly one text field, owned by the app that posted the notification, and a complete recipient name. The result `handed_over` means the app received the text. Android does not say whether it was delivered.
+- A reply needs a button that the app marks as one, made by the app that posted the notification, and a complete recipient name. For older apps without that mark it must be the only text field of a chat notification. The question shows its name. The result `handed_over` means the app received the text. Android does not say whether it was delivered.
 - An app can change where its own reply button leads without changing the notification. Android's notification shade has the same limit.
 
 ## Product staging

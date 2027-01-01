@@ -67,13 +67,16 @@ final class NotificationReader {
     }
 
     /**
-     * Null unless exactly one button takes free text and would hand it to the app that posted the
-     * notification. A button that opens a screen isn't used, because this runs in the background.
+     * Null unless exactly one button is a reply and would hand its text to the app that posted the
+     * notification. A text field can also be for a note or a search, so the app has to mark the
+     * reply. Older apps don't. For them it must be the only text field of a conversation, without
+     * any other meaning, and have a name that the user can check. A button that opens a screen
+     * isn't used, because this runs in the background.
      */
     static Reply reply(StatusBarNotification posted) {
         Notification.Action[] actions = posted.getNotification().actions;
         if (actions == null) return null;
-        Reply any = null, marked = null;
+        Reply unmarked = null, marked = null;
         int all = 0, replies = 0;
         for (int i = 0; i < actions.length; i++) {
             if (actions[i] == null) continue;
@@ -90,14 +93,29 @@ final class NotificationReader {
                                     NotificationNote.line(text(actions[i].title), 40))
                             : null;
             all++;
-            any = found;
-            if (actions[i].getSemanticAction() != Notification.Action.SEMANTIC_ACTION_REPLY)
-                continue;
-            replies++;
-            marked = found;
+            int meaning = actions[i].getSemanticAction();
+            if (meaning == Notification.Action.SEMANTIC_ACTION_REPLY) {
+                replies++;
+                marked = found;
+            } else if (meaning == Notification.Action.SEMANTIC_ACTION_NONE) {
+                unmarked = found;
+            }
         }
         if (replies > 0) return replies == 1 ? marked : null;
-        return all == 1 ? any : null;
+        return all == 1
+                        && unmarked != null
+                        && !unmarked.label.isEmpty()
+                        && conversation(posted.getNotification())
+                ? unmarked
+                : null;
+    }
+
+    /** It has the messages of a chat. A category says less, as reminders use it too. */
+    private static boolean conversation(Notification notification) {
+        Parcelable[] messages =
+                notification.extras.getParcelableArray(
+                        Notification.EXTRA_MESSAGES, Parcelable.class);
+        return messages != null && messages.length > 0;
     }
 
     private static boolean usable(PendingIntent intent, StatusBarNotification posted) {

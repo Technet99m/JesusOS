@@ -33,7 +33,7 @@ final class NotificationStore {
         final String id = UUID.randomUUID().toString();
         final NotificationNote note;
         private final long seen;
-        private final long sequence; // 0 if it was there before the user gave access.
+        private long sequence; // 0 if it was only seen on the screen, so it isn't history.
         private Object action; // The PendingIntent of its reply, while it is active.
         private boolean removed;
         private boolean replied;
@@ -90,30 +90,39 @@ final class NotificationStore {
         notifyAll();
     }
 
-    /** Records a posted notification. The same content with the same reply stays one entry. */
-    synchronized Entry post(NotificationNote note, Object action, boolean fresh, long now) {
+    /**
+     * Takes one notification. The same content with the same reply stays one entry. Only one that
+     * arrived is history. One that is merely still showing may be from before the user gave access
+     * or excluded its app.
+     */
+    synchronized Entry post(NotificationNote note, Object action, boolean arrived, long now) {
         if (epoch.isEmpty()) return null;
         expire(now);
         Entry old = active.get(note.key);
         boolean same = old != null && old.note.digest.equals(note.digest);
-        if (same && Objects.equals(old.action, action)) return old;
+        boolean record = arrived && !note.ongoing;
+        if (same && Objects.equals(old.action, action)) {
+            // A read can be faster than the event.
+            if (record && old.sequence == 0) record(old);
+            return old;
+        }
         // An app can renew the reply of an unchanged notification. That ends the old ID but is
         // nothing new to read.
-        boolean record = fresh && !note.ongoing;
-        long sequence = same ? old.sequence : record ? ++last : 0;
-        Entry entry = new Entry(note, action, now, sequence);
+        Entry entry = new Entry(note, action, now, same ? old.sequence : 0);
         active.put(note.key, entry);
         if (old != null) retire(old);
-        if (sequence == 0) return entry;
-        if (same) {
-            replace(old, entry);
-            return entry;
-        }
+        if (entry.sequence != 0) replace(old, entry);
+        else if (record) record(entry);
+        return entry;
+    }
+
+    private void record(Entry entry) {
+        NotificationNote note = entry.note;
+        entry.sequence = ++last;
         history.removeIf(e -> e.note.key.equals(note.key) && note.includes(e.note));
         history.addLast(entry);
         trim(note.key);
         notifyAll();
-        return entry;
     }
 
     /** Everything that is showing now. Anything else is no longer active. */

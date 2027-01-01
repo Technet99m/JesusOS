@@ -6,6 +6,13 @@ import android.content.pm.PackageManager;
 import android.os.UserManager;
 
 public class Context {
+    public static final int MODE_PRIVATE = 0;
+    private static final SharedPreferences SAVED = new SharedPreferences();
+
+    public SharedPreferences getSharedPreferences(String name, int mode) {
+        return SAVED;
+    }
+
     public String getPackageName() {
         return "org.jesusos.phoneagent";
     }

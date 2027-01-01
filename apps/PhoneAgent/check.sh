@@ -119,7 +119,7 @@ if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     mkdir "$work/notifications"
     mapfile -d '' notifications < <(find "$here/tests/notifications" -name '*.java' -print0)
     javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/notifications" \
-        "${notifications[@]}" "$src"/Notification{Access,Actions,Note,Reader,Store}.java \
+        "${notifications[@]}" "$src/AppExclusions.java" "$src"/Notification{Access,Actions,Note,Reader,Store}.java \
         "$src"/{ActionBroker,ActionPolicy,AskFirst,Consent,DeviceAction,Fields,Plan,Refusal}.java
     java -cp "$work/notifications:$ANDROID_JSON_JAR" org.jesusos.phoneagent.NotificationsTest
 fi

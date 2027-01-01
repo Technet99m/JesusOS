@@ -76,8 +76,9 @@ final class NotificationActions {
                                 + " reply, not that it was delivered. Errors: stale (the"
                                 + " notification changed or is gone, so read again and check with"
                                 + " the user that the reply still fits), replied (already"
-                                + " answered), ambiguous or unclear (the app doesn't say exactly who"
-                                + " would get it, so the user has to answer in the app), locked.",
+                                + " answered), ambiguous or unclear (the app doesn't say exactly"
+                                + " who would get it, so the user has to answer in the app),"
+                                + " locked.",
                         all::reply));
     }
 

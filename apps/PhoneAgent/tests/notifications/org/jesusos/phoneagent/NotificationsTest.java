@@ -179,11 +179,29 @@ public final class NotificationsTest {
         post(plain("n", NEWS, "News", "x"));
         post(chat("a", "Anna", "Lunch?", intent(CHAT)));
         same(2, ok("notifications.history", "{}").getJSONArray("notifications").length());
-        AppExclusions.denied.add(CHAT);
+        exclude(CHAT, true);
         same(1, ok("notifications.list", "{}").getJSONArray("notifications").length());
         same(1, ok("notifications.history", "{}").getJSONArray("notifications").length());
-        AppExclusions.denied.clear();
+        exclude(CHAT, false);
         same(1, ok("notifications.history", "{}").getJSONArray("notifications").length());
+
+        // Also when nothing was read while it was off.
+        reset();
+        post(plain("n", NEWS, "News", "x"));
+        String id = post(chat("a", "Anna", "Lunch?", intent(CHAT)));
+        exclude(CHAT, true);
+        exclude(CHAT, false);
+        JSONArray kept = ok("notifications.history", "{}").getJSONArray("notifications");
+        same(1, kept.length());
+        same("News", kept.getJSONObject(0).get("title"));
+        error("stale", "notifications.reply", reply(id, "Yes"));
+        // It is still on the screen, so it can be listed. That doesn't make it history again.
+        same(2, ok("notifications.list", "{}").getJSONArray("notifications").length());
+        same(1, ok("notifications.history", "{}").getJSONArray("notifications").length());
+        post(chat("a", "Anna", "Dinner?", intent(CHAT)));
+        kept = ok("notifications.history", "{}").getJSONArray("notifications");
+        same(2, kept.length());
+        same(false, kept.toString().contains("Lunch"));
 
         // A group summary only repeats its group.
         reset();
@@ -292,7 +310,26 @@ public final class NotificationsTest {
                     "{\"after\":\"start\",\"wait\":9}"
                 }) error("invalid", "notifications.history", bad);
 
+        // A read can be faster than the event. That keeps the ID and still makes it history.
+        reset();
+        StatusBarNotification early = chat("a", "Anna", "Lunch?", intent);
+        show(early);
+        String id = onlyId(ok("notifications.list", "{}"));
+        same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+        listener.onNotificationPosted(early);
+        same(id, onlyId(ok("notifications.history", "{}")));
+        // A new reply button for the same text is nothing new to read, but ends the old ID.
+        cursor = ok("notifications.history", "{}").getString("cursor");
+        String renewed = post(chat("a", "Anna", "Lunch?", intent(CHAT)));
+        same(false, id.equals(renewed));
+        same(renewed, onlyId(ok("notifications.history", "{}")));
+        page = ok("notifications.history", "{\"after\":\"" + cursor + "\"}");
+        same(0, page.getJSONArray("notifications").length());
+
         // Lockdown and an app the user blocked.
+        reset();
+        post(chat("a", "Anna", "Lunch?", intent));
+        post(plain("n", NEWS, "News", "x"));
         listener.onNotificationRemoved(
                 NotificationListenerService.showing.get("n"),
                 null,
@@ -482,7 +519,7 @@ public final class NotificationsTest {
             () -> show(chat("a", "Eve", "Lunch?", intent)),
             () -> show(chat("a", "Anna", "Lunch?", other)),
             () -> NotificationListenerService.showing.remove("a"),
-            () -> AppExclusions.denied.add(CHAT),
+            () -> exclude(CHAT, true),
             () -> show(plain("a", CHAT, "Anna", "Lunch?")),
             () -> NotificationListenerService.bound = false,
             () -> NotificationManager.granted = null,
@@ -548,6 +585,8 @@ public final class NotificationsTest {
             {new Action("Reply", intent(CHAT), Action.SEMANTIC_ACTION_REPLY, text, choice)},
             {note, new Action("Note", intent(CHAT), Action.SEMANTIC_ACTION_NONE, text)},
             {reply, replyAction(intent(CHAT))},
+            // A text field that isn't known to be a reply.
+            {note},
         };
         for (Action[] actions : none) {
             reset();
@@ -556,13 +595,13 @@ public final class NotificationsTest {
             post(posted);
             same(false, ok("notifications.list", "{}").toString().contains("reply_id"));
         }
-        for (Action[] actions : new Action[][] {{note}, {note, reply}}) {
-            reset();
-            StatusBarNotification posted = plain("a", CHAT, "Anna", "Lunch?");
-            posted.getNotification().actions = actions;
-            ok("notifications.reply", reply(post(posted), "x"));
-            same(1, actions[actions.length - 1].actionIntent.sent.size());
-        }
+        reset();
+        StatusBarNotification both = plain("a", CHAT, "Anna", "Lunch?");
+        both.getNotification().actions = new Action[] {note, reply};
+        ok("notifications.reply", reply(post(both), "x"));
+        same(1, reply.actionIntent.sent.size());
+        same(0, note.actionIntent.sent.size());
+        legacy(text, note);
 
         // Two conversations with one reply, and nobody or a cut-off name to confirm.
         reset();
@@ -578,6 +617,47 @@ public final class NotificationsTest {
                     reply(post(chat("a", name, "Lunch?", shared)), "x"));
         }
         same(0, shared.sent.size());
+    }
+
+    /** Older apps don't mark their reply. Only a conversation makes up for that. */
+    private static void legacy(RemoteInput text, Action note) throws Exception {
+        Action unmarked =
+                new Action("Answer", intent(CHAT), Action.SEMANTIC_ACTION_NONE, text);
+        Action nameless = new Action("", intent(CHAT), Action.SEMANTIC_ACTION_NONE, text);
+        Action marked = new Action("Delete", intent(CHAT), 4, text);
+        Object[][] cases = {
+            // The category alone is also used for other things, such as reminders.
+            {false, false, new Action[] {unmarked}},
+            {true, true, new Action[] {unmarked}},
+            // Text, but for something that the app says isn't a reply.
+            {true, false, new Action[] {marked}},
+            {true, false, new Action[] {unmarked, marked}},
+            {true, false, new Action[] {unmarked, note}},
+            {true, false, new Action[] {nameless}},
+        };
+        for (Object[] one : cases) {
+            boolean conversation = (boolean) one[0], works = (boolean) one[1];
+            reset();
+            StatusBarNotification posted = plain("a", CHAT, "Anna", "Lunch?");
+            posted.getNotification().category = "msg";
+            posted.getNotification().actions = (Action[]) one[2];
+            if (conversation)
+                posted.getNotification()
+                        .extras
+                        .with(
+                                Notification.EXTRA_MESSAGES,
+                                new Parcelable[] {
+                                    new Notification.MessagingStyle.Message("Hi", 1000, "Anna")
+                                });
+            String id = post(posted);
+            if (!works) {
+                same(null, id);
+                continue;
+            }
+            ok("notifications.reply", reply(id, "x"));
+            same(true, asked.text.contains("Button: Answer\n"));
+            same(1, unmarked.actionIntent.sent.size());
+        }
     }
 
     private static void failures() throws Exception {
@@ -600,7 +680,7 @@ public final class NotificationsTest {
         NotificationManager.granted = NotificationAccess.class;
         NotificationListenerService.bound = true;
         NotificationListenerService.showing.clear();
-        AppExclusions.denied.clear();
+        exclude(CHAT, false);
         KeyguardManager.locked = false;
         UserManager.foreground = UserManager.unlocked = true;
         answer = null;
@@ -637,6 +717,10 @@ public final class NotificationsTest {
                             }
                         },
                         () -> 0);
+    }
+
+    private static void exclude(String app, boolean denied) {
+        same(true, AppExclusions.setDenied(new Context(), app, denied));
     }
 
     private static Consent access() {
@@ -701,6 +785,13 @@ public final class NotificationsTest {
         if (KeyguardManager.locked) return null;
         JSONArray all = ok("notifications.list", "{\"limit\":1}").getJSONArray("notifications");
         return all.length() == 0 ? null : all.getJSONObject(0).optString("reply_id", null);
+    }
+
+    /** The ID of the only entry. */
+    private static String onlyId(JSONObject result) throws Exception {
+        JSONArray all = result.getJSONArray("notifications");
+        same(1, all.length());
+        return all.getJSONObject(0).getString("reply_id");
     }
 
     private static String reply(String id, String text) throws Exception {
