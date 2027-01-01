@@ -1,5 +1,144 @@
+diff --git a/Android.bp b/Android.bp
+index 7f51f2e7c61c50de0e0e486d14aa00da40cb67a2..543798e2ecaa73834fd21209a91f6aae61478f86 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -99,6 +99,7 @@ android_library {
+ 
+         // Settings dependencies
+         "FingerprintManagerInteractor",
++        "JesusDesign",
+         "MediaDrmSettingsFlagsLib",
+         "Settings-change-ids",
+         "SettingsLib",
+diff --git a/res/layout/jesus_frame_title.xml b/res/layout/jesus_frame_title.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..217de707f3ca5f1fbf419b6f055bd07daeba99e8
+--- /dev/null
++++ b/res/layout/jesus_frame_title.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Title of a preference category inside FramedGroups, which draws the line behind it -->
++<TextView
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@android:id/title"
++    style="@style/JosText.Frame"
++    android:layout_width="wrap_content"
++    android:layout_height="wrap_content"
++    android:layout_marginStart="@dimen/jos_space_3"/>
+diff --git a/res/layout/jesus_home_row.xml b/res/layout/jesus_home_row.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..400abc152213fc10b29f4ba2c23b1d1a80e0ab33
+--- /dev/null
++++ b/res/layout/jesus_home_row.xml
+@@ -0,0 +1,102 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- One row of the main screen: symbol and name, then the value at the end -->
++<LinearLayout
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:background="?android:attr/selectableItemBackground"
++    android:baselineAligned="false"
++    android:gravity="center_vertical"
++    android:minHeight="@dimen/jos_touch"
++    android:paddingHorizontal="@dimen/jos_frame_padding">
++
++    <LinearLayout
++        android:id="@+id/icon_frame"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:gravity="center">
++
++        <androidx.preference.internal.PreferenceImageView
++            android:id="@android:id/icon"
++            android:layout_width="22dp"
++            android:layout_height="22dp"
++            android:scaleType="fitCenter"/>
++    </LinearLayout>
++
++    <com.android.settings.widget.ValueRow
++        android:id="@+id/text_frame"
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_weight="1"
++        android:paddingVertical="@dimen/jos_space_2"
++        android:paddingStart="@dimen/jos_space_3">
++
++        <TextView
++            android:id="@android:id/title"
++            style="@style/JosText"
++            android:layout_width="wrap_content"
++            android:layout_marginEnd="@dimen/jos_space_3"
++            android:fontFamily="variable-title-medium-emphasized"
++            android:textSize="15sp"/>
++
++        <TextView
++            android:id="@android:id/summary"
++            style="@style/JosText.Note"
++            android:layout_width="wrap_content"
++            android:ellipsize="end"
++            android:maxLines="3"/>
++    </com.android.settings.widget.ValueRow>
++
++    <FrameLayout
++        android:id="@+id/alert_frame"
++        android:minHeight="40dp"
++        android:minWidth="40dp"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:visibility="gone"
++        android:layout_gravity="center|end"
++        android:layout_marginStart="@dimen/jos_space_2">
++
++        <ImageView
++            android:id="@+id/alert_unnumbered"
++            android:layout_width="16dp"
++            android:layout_height="16dp"
++            android:scaleType="fitCenter"
++            android:layout_gravity="center"
++            android:src="@drawable/circle"
++            android:contentDescription="@null"
++            android:tint="@color/settingslib_materialColorPrimary"/>
++
++        <FrameLayout
++            android:id="@+id/alert_numbered_frame"
++            android:minHeight="24dp"
++            android:minWidth="24dp"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_gravity="center">
++
++            <ImageView
++                android:id="@+id/alert_number_bg"
++                android:layout_width="match_parent"
++                android:layout_height="match_parent"
++                android:scaleType="fitCenter"
++                android:layout_gravity="center"
++                android:src="@drawable/circle"
++                android:contentDescription="@null"
++                android:tint="@color/settingslib_materialColorSecondaryContainer"/>
++
++            <TextView
++                android:id="@+id/alert_number_fg"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:layout_gravity="center"
++                android:textColor="@color/settingslib_materialColorOnSecondaryContainer"
++                style="@style/TextAppearance.SettingsLib.TitleMedium" />
++        </FrameLayout>
++
++    </FrameLayout>
++</LinearLayout>
 diff --git a/res/layout/search_bar.xml b/res/layout/search_bar.xml
-index 45bb5826a7b584a9eaa8c6645b66252d5439ff37..4e2e66c7a398a2bd977f7f792756fc63188d4c26 100644
+index 45bb5826a7b584a9eaa8c6645b66252d5439ff37..f54599f4314186218eb60d1b7cd6aacff740dd79 100644
 --- a/res/layout/search_bar.xml
 +++ b/res/layout/search_bar.xml
 @@ -25,11 +25,11 @@
@@ -17,20 +156,90 @@ index 45bb5826a7b584a9eaa8c6645b66252d5439ff37..4e2e66c7a398a2bd977f7f792756fc63
          android:focusedByDefault="true"
          android:background="@drawable/search_bar_selected_background">
  
-diff --git a/res/values/styles.xml b/res/values/styles.xml
-index 4f105e95bec2a759aa9d3ccd5a351386cd6d79ba..5ab1dd1d3fbc07527c76567006c2fd78275dae98 100644
---- a/res/values/styles.xml
-+++ b/res/values/styles.xml
-@@ -591,7 +591,8 @@
+@@ -46,6 +46,6 @@
+             android:layout_height="wrap_content"
+             android:layout_marginStart="8dp"
+             android:paddingEnd="8dp"
+-            android:text="@string/homepage_search"/>
++            android:text="@string/search_settings"/>
+     </LinearLayout>
+ </com.google.android.material.card.MaterialCardView>
+diff --git a/res/layout/settings_homepage_container.xml b/res/layout/settings_homepage_container.xml
+index 1d9d6fa5b5bf8fe5a44b35061683e7d449f49b02..4b1d496e5c8faf6ac6dae701ec18de398c484d97 100644
+--- a/res/layout/settings_homepage_container.xml
++++ b/res/layout/settings_homepage_container.xml
+@@ -33,7 +33,8 @@
+             android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+             android:layout_marginTop="-8dp"
+-            android:orientation="vertical">
++            android:orientation="vertical"
++            android:paddingBottom="@dimen/jos_space_4">
  
-     <style name="SearchBarStyle_v2">
-         <item name="android:theme">@style/Theme.MaterialComponents.DayNight</item>
--        <item name="cardCornerRadius">40dp</item>
-+        <item name="cardBackgroundColor">@color/settingslib_materialColorSurfaceContainerHigh</item>
-+        <item name="cardCornerRadius">12dp</item>
-         <item name="cardElevation">0dp</item>
-         <item name="strokeWidth">1dp</item>
-         <item name="strokeColor">@color/settingslib_materialColorOutlineVariant</item>
+             <FrameLayout
+                 android:id="@+id/suggestion_content"
+@@ -69,13 +70,20 @@
+             android:id="@+id/app_bar_container"
+             android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+-            android:orientation="horizontal"
++            android:orientation="vertical"
+             android:paddingTop="@dimen/search_bar_container_top_padding"
+             android:paddingBottom="@dimen/settingslib_expressive_space_extrasmall4"
+             android:paddingStart="?android:attr/listPreferredItemPaddingStart"
+             android:paddingEnd="?android:attr/listPreferredItemPaddingEnd"
+             android:background="?android:attr/colorBackground">
+ 
++            <TextView
++                style="@style/JosText.Title"
++                android:layout_marginStart="8dp"
++                android:layout_marginBottom="@dimen/jos_space_3"
++                android:text="@string/settings_label"
++                android:textSize="28sp"/>
++
+             <include layout="@layout/search_bar"/>
+ 
+         </LinearLayout>
+diff --git a/res/values/jesus_settings.xml b/res/values/jesus_settings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a5c363308e04a3e8603d713669e088d7e28d58c
+--- /dev/null
++++ b/res/values/jesus_settings.xml
+@@ -0,0 +1,34 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++    <!-- Groups on the main screen -->
++    <string name="jesus_home_connect">Connect</string>
++    <string name="jesus_home_look">Look and sound</string>
++    <string name="jesus_home_phone">Phone</string>
++    <string name="jesus_home_private">Private</string>
++    <string name="jesus_home_style">Style</string>
++
++    <!-- Values on the main screen -->
++    <string name="jesus_value_ethernet">Ethernet</string>
++    <string name="jesus_value_connected"><xliff:g id="count" example="2">%1$d</xliff:g> connected</string>
++    <string name="jesus_value_dark">Dark</string>
++    <string name="jesus_value_light">Light</string>
++    <string name="jesus_value_ring">Ring</string>
++    <string name="jesus_value_vibrate">Vibrate</string>
++    <string name="jesus_value_silent">Silent</string>
++    <string name="jesus_value_free"><xliff:g id="size" example="61 GB">%1$s</xliff:g> free</string>
++    <string name="jesus_accent_grey">Grey</string>
++    <string name="jesus_accent_red">Red</string>
++    <string name="jesus_accent_orange">Orange</string>
++    <string name="jesus_accent_yellow">Yellow</string>
++    <string name="jesus_accent_green">Green</string>
++    <string name="jesus_accent_teal">Teal</string>
++    <string name="jesus_accent_blue">Blue</string>
++    <string name="jesus_accent_purple">Purple</string>
++    <string name="jesus_accent_pink">Pink</string>
++
++    <string name="jesus_system_this_phone">This phone</string>
++</resources>
 diff --git a/res/values/jesus_wireguard.xml b/res/values/jesus_wireguard.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..714dd3d9e148da5c9f0f54c7687a36eb3a16b136
@@ -50,6 +259,296 @@ index 0000000000000000000000000000000000000000..714dd3d9e148da5c9f0f54c7687a36eb
 +    <string name="wireguard_unavailable">Install and verify the JesusOS WireGuard manager to use these controls.</string>
 +    <string name="vpn_saved_networks">Saved VPNs</string>
 +</resources>
+diff --git a/res/values/styles.xml b/res/values/styles.xml
+index 4f105e95bec2a759aa9d3ccd5a351386cd6d79ba..5ab1dd1d3fbc07527c76567006c2fd78275dae98 100644
+--- a/res/values/styles.xml
++++ b/res/values/styles.xml
+@@ -591,7 +591,8 @@
+ 
+     <style name="SearchBarStyle_v2">
+         <item name="android:theme">@style/Theme.MaterialComponents.DayNight</item>
+-        <item name="cardCornerRadius">40dp</item>
++        <item name="cardBackgroundColor">@color/settingslib_materialColorSurfaceContainerHigh</item>
++        <item name="cardCornerRadius">12dp</item>
+         <item name="cardElevation">0dp</item>
+         <item name="strokeWidth">1dp</item>
+         <item name="strokeColor">@color/settingslib_materialColorOutlineVariant</item>
+diff --git a/res/xml/configure_notification_settings.xml b/res/xml/configure_notification_settings.xml
+index a9bc5419bdfe5c70a3ed7b118a33fbd33a7762c3..2ca0fdadfda6b7d65c69d2f318a78a6f6061d0b7 100644
+--- a/res/xml/configure_notification_settings.xml
++++ b/res/xml/configure_notification_settings.xml
+@@ -61,6 +61,17 @@
+             settings:controller="com.android.settings.notification.BundlePreferenceController" />
+     </PreferenceCategory>
+ 
++    <!-- Opened from the main screen in stock Settings -->
++    <PreferenceCategory
++        android:key="modes_category"
++        android:title="@string/zen_mode_settings_title">
++        <Preference
++            android:fragment="com.android.settings.notification.modes.ZenModesListFragment"
++            android:key="top_level_priority_modes"
++            android:title="@string/zen_modes_list_title"
++            settings:controller="com.android.settings.notification.modes.ZenModesLinkPreferenceController"/>
++    </PreferenceCategory>
++
+     <PreferenceCategory
+         android:key="conversation_category"
+         android:title="@string/conversation_notifs_category">
+diff --git a/res/xml/jesus_top_level_settings.xml b/res/xml/jesus_top_level_settings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..29d6f2d35382e46a66c113ebd102811a66fec6b1
+--- /dev/null
++++ b/res/xml/jesus_top_level_settings.xml
+@@ -0,0 +1,184 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The main screen. Category keys are the stock ones, because other apps add rows to them by key.
++     Rows without a fixed place in the design show up only on phones that have them. -->
++<PreferenceScreen
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:settings="http://schemas.android.com/apk/res-auto"
++    android:key="top_level_settings">
++
++    <PreferenceCategory
++        android:key="top_level_connectivity_category"
++        android:layout="@layout/jesus_frame_title"
++        android:order="-130"
++        android:title="@string/jesus_home_connect">
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.network.NetworkDashboardFragment"
++            android:icon="@drawable/ic_settings_wireless_expressive"
++            android:key="top_level_network"
++            android:title="@string/provider_internet_settings"
++            android:order="-20"
++            settings:highlightableMenuKey="@string/menu_key_network"
++            settings:controller="com.android.settings.homepage.InternetValueController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.connecteddevice.ConnectedDeviceDashboardFragment"
++            android:icon="@drawable/ic_settings_bluetooth"
++            android:key="top_level_connected_devices"
++            android:title="@string/devices_title"
++            android:order="-10"
++            settings:highlightableMenuKey="@string/menu_key_connected_devices"
++            settings:controller="com.android.settings.homepage.DevicesValueController"/>
++    </PreferenceCategory>
++
++    <PreferenceCategory
++        android:key="top_level_personalize_category"
++        android:layout="@layout/jesus_frame_title"
++        android:order="-120"
++        android:title="@string/jesus_home_look">
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.DisplaySettings"
++            android:icon="@drawable/ic_settings_display_expressive"
++            android:key="top_level_display"
++            android:title="@string/display_category_title"
++            android:order="-60"
++            settings:highlightableMenuKey="@string/menu_key_display"
++            settings:controller="com.android.settings.homepage.DisplayValueController"/>
++
++        <com.android.settings.widget.RestrictedHomepagePreference
++            android:icon="@drawable/ic_settings_wallpaper_expressive"
++            android:key="top_level_wallpaper"
++            android:title="@string/jesus_home_style"
++            android:order="-50"
++            settings:highlightableMenuKey="@string/menu_key_wallpaper"
++            settings:controller="com.android.settings.homepage.StyleValueController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.notification.SoundSettings"
++            android:icon="@drawable/ic_volume_up_expressive"
++            android:key="top_level_sound"
++            android:title="@string/notification_channel_sound_title"
++            android:order="-40"
++            settings:highlightableMenuKey="@string/menu_key_sound"
++            settings:controller="com.android.settings.homepage.SoundValueController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.notification.ConfigureNotificationSettings"
++            android:icon="@drawable/ic_notifications_expressive"
++            android:key="top_level_notifications"
++            android:title="@string/configure_notification_settings"
++            android:order="-30"
++            settings:highlightableMenuKey="@string/menu_key_notifications"
++            settings:controller="com.android.settings.homepage.NotificationsValueController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.communal.CommunalDashboardFragment"
++            android:icon="@drawable/ia_settings_communal_expressive"
++            android:key="top_level_communal"
++            android:title="@string/communal_settings_title"
++            android:order="-20"
++            settings:highlightableMenuKey="@string/menu_key_communal"
++            settings:controller="com.android.settings.communal.CommunalPreferenceController"/>
++    </PreferenceCategory>
++
++    <PreferenceCategory
++        android:key="top_level_system_info_category"
++        android:layout="@layout/jesus_frame_title"
++        android:order="-110"
++        android:title="@string/jesus_home_phone">
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.applications.AppDashboardFragment"
++            android:icon="@drawable/ic_apps_expressive"
++            android:key="top_level_apps"
++            android:title="@string/apps_dashboard_title"
++            android:order="-50"
++            settings:highlightableMenuKey="@string/menu_key_apps"
++            settings:controller="com.android.settings.homepage.AppsValueController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.fuelgauge.batteryusage.PowerUsageSummary"
++            android:icon="@drawable/ic_settings_battery_expressive"
++            android:key="top_level_battery"
++            android:title="@string/power_usage_summary_title"
++            android:order="-40"
++            settings:highlightableMenuKey="@string/menu_key_battery"
++            settings:controller="com.android.settings.homepage.BatteryValueController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.deviceinfo.StorageDashboardFragment"
++            android:icon="@drawable/ic_storage_expressive"
++            android:key="top_level_storage"
++            android:title="@string/storage_settings"
++            android:order="-30"
++            settings:highlightableMenuKey="@string/menu_key_storage"
++            settings:controller="com.android.settings.homepage.StorageValueController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:icon="@drawable/ic_help_expressive"
++            android:key="top_level_support"
++            android:title="@string/page_tab_title_support"
++            android:order="-10"
++            settings:highlightableMenuKey="@string/menu_key_support"
++            settings:controller="com.android.settings.support.SupportPreferenceController"/>
++    </PreferenceCategory>
++
++    <PreferenceCategory
++        android:key="top_level_security_privacy_category"
++        android:layout="@layout/jesus_frame_title"
++        android:order="-100"
++        android:title="@string/jesus_home_private">
++        <com.android.settings.widget.HomepagePreference
++            android:icon="@drawable/ic_settings_security_expressive"
++            android:key="top_level_safety_center"
++            android:title="@string/security_settings_title"
++            android:order="-50"
++            settings:highlightableMenuKey="@string/menu_key_safety_center"
++            settings:controller="com.android.settings.homepage.SafetyCenterValueController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.security.SecuritySettings"
++            android:icon="@drawable/ic_settings_security_expressive"
++            android:key="top_level_security"
++            android:title="@string/security_settings_title"
++            android:order="-40"
++            settings:highlightableMenuKey="@string/menu_key_security"
++            settings:controller="com.android.settings.homepage.SecurityValueController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.privacy.PrivacyDashboardFragment"
++            android:icon="@drawable/ic_settings_privacy_expressive"
++            android:key="top_level_privacy"
++            android:title="@string/privacy_dashboard_title"
++            android:order="-30"
++            settings:highlightableMenuKey="@string/menu_key_privacy"
++            settings:controller="com.android.settings.privacy.TopLevelPrivacyEntryPreferenceController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.location.LocationSettings"
++            android:icon="@drawable/ic_settings_location_expressive"
++            android:key="top_level_location"
++            android:title="@string/location_settings_title"
++            android:order="-20"
++            settings:highlightableMenuKey="@string/menu_key_location"
++            settings:controller="com.android.settings.homepage.LocationValueController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:icon="@drawable/ic_account_child_invert_expressive"
++            android:key="top_level_supervision"
++            android:title="@string/supervision_settings_title"
++            android:order="-15"
++            settings:highlightableMenuKey="@string/menu_key_supervision"
++            settings:controller="com.android.settings.supervision.TopLevelSupervisionPreferenceController"/>
++
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.android.settings.system.SystemDashboardFragment"
++            android:icon="@drawable/ic_settings_system_dashboard_expressive"
++            android:key="top_level_system"
++            android:title="@string/header_category_system"
++            android:order="-10"
++            settings:highlightableMenuKey="@string/menu_key_system"/>
++    </PreferenceCategory>
++</PreferenceScreen>
+diff --git a/res/xml/system_dashboard_fragment.xml b/res/xml/system_dashboard_fragment.xml
+index 3dae93a4d867d32d3b54bc9c31158b86d480d648..b1390a22e635a6524c44609365985c9f6cc81590 100644
+--- a/res/xml/system_dashboard_fragment.xml
++++ b/res/xml/system_dashboard_fragment.xml
+@@ -20,6 +20,59 @@
+     android:key="system_dashboard_screen"
+     android:title="@string/header_category_system">
+ 
++    <!-- These five open from the main screen in stock Settings. -->
++    <PreferenceCategory
++        android:key="this_phone_category"
++        android:title="@string/jesus_system_this_phone"
++        android:order="-410">
++
++        <Preference
++            android:key="top_level_about_device"
++            android:title="@string/about_settings"
++            android:summary="@string/summary_placeholder"
++            android:icon="@drawable/ic_settings_about_device"
++            android:fragment="com.android.settings.deviceinfo.aboutphone.MyDeviceInfoFragment"
++            settings:controller="com.android.settings.deviceinfo.aboutphone.TopLevelAboutDevicePreferenceController"/>
++    </PreferenceCategory>
++
++    <PreferenceCategory
++        android:key="general_category"
++        android:title="@string/general_category_title"
++        android:order="-395">
++
++        <Preference
++            android:key="top_level_accessibility"
++            android:title="@string/accessibility_settings"
++            android:summary="@string/accessibility_settings_summary"
++            android:icon="@drawable/ic_settings_accessibility"
++            android:fragment="com.android.settings.accessibility.AccessibilitySettings"
++            settings:controller="com.android.settings.accessibility.TopLevelAccessibilityPreferenceController"/>
++
++        <Preference
++            android:key="top_level_accounts"
++            android:title="@string/account_settings"
++            android:summary="@string/summary_placeholder"
++            android:icon="@drawable/ic_settings_accounts"
++            android:fragment="com.android.settings.accounts.AccountDashboardFragment"
++            settings:controller="com.android.settings.accounts.TopLevelAccountEntryPreferenceController"/>
++
++        <Preference
++            android:key="top_level_accounts_and_backup"
++            android:title="@string/accounts_and_backup_title"
++            android:summary="@string/accounts_and_backup_summary"
++            android:icon="@drawable/ic_settings_backup"
++            android:fragment="com.android.settings.backup.AccountsAndBackupDashboardFragment"
++            settings:controller="com.android.settings.backup.TopLevelAccountsAndBackupEntryPreferenceController"/>
++
++        <Preference
++            android:key="top_level_emergency"
++            android:title="@string/emergency_settings_preference_title"
++            android:summary="@string/emergency_dashboard_summary"
++            android:icon="@drawable/ic_settings_emergency"
++            android:fragment="com.android.settings.emergency.EmergencyDashboardFragment"
++            settings:isPreferenceVisible="@bool/config_show_emergency_settings"/>
++    </PreferenceCategory>
++
+     <PreferenceCategory
+         android:key="software_update_category"
+         android:title="@string/update_device_category_title"
 diff --git a/res/xml/vpn_settings2.xml b/res/xml/vpn_settings2.xml
 index 0d374c755187d6539d22bd4a3e83de0aecf6b2f8..4f2972b877c51644f1e10a71ea3fff7f2571330f 100644
 --- a/res/xml/vpn_settings2.xml
@@ -88,6 +587,437 @@ index 0d374c755187d6539d22bd4a3e83de0aecf6b2f8..4f2972b877c51644f1e10a71ea3fff7f
 +        android:key="vpn_group"
 +        settings:isPreferenceVisible="false" />
  </PreferenceScreen>
+diff --git a/src/com/android/settings/dashboard/DashboardFeatureProviderImpl.java b/src/com/android/settings/dashboard/DashboardFeatureProviderImpl.java
+index 0b24bcb2c80a850cd89b00edbc7031ef35a86178..1bf3a15ba8c730d509bc463f297097484ef0fb39 100644
+--- a/src/com/android/settings/dashboard/DashboardFeatureProviderImpl.java
++++ b/src/com/android/settings/dashboard/DashboardFeatureProviderImpl.java
+@@ -564,8 +564,9 @@ public class DashboardFeatureProviderImpl implements DashboardFeatureProvider {
+             return drawable;
+         }
+ 
+-        ColorScheme scheme = getColorScheme(tile);
+-        return getRoundedIcon(drawable, scheme.foregroundColor, scheme.backgroundColor);
++        // Plain symbols in the accent colour, like the other rows of the main screen
++        drawable.setTint(mContext.getColor(org.jesusos.design.R.color.jos_accent));
++        return drawable;
+     }
+ 
+     private Drawable getRoundedIcon(Drawable iconDrawable, int fgColorId, int bgColorId) {
+diff --git a/src/com/android/settings/homepage/Accent.java b/src/com/android/settings/homepage/Accent.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..e82a15547f6c535c91dd36717b37b5439056a6e7
+--- /dev/null
++++ b/src/com/android/settings/homepage/Accent.java
+@@ -0,0 +1,38 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.homepage;
++
++/** The everyday name of an accent colour, whichever palette or wallpaper it came from. */
++enum Accent {
++    GREY, RED, ORANGE, YELLOW, GREEN, TEAL, BLUE, PURPLE, PINK;
++
++    static Accent of(int color) {
++        int red = color >> 16 & 0xff;
++        int green = color >> 8 & 0xff;
++        int blue = color & 0xff;
++        int max = Math.max(red, Math.max(green, blue));
++        int range = max - Math.min(red, Math.min(green, blue));
++        if (range < 16) {
++            return GREY;
++        }
++        float hue;
++        if (max == red) {
++            hue = 60f * (green - blue) / range;
++        } else if (max == green) {
++            hue = 120 + 60f * (blue - red) / range;
++        } else {
++            hue = 240 + 60f * (red - green) / range;
++        }
++        hue = (hue + 360) % 360;
++        if (hue < 14 || hue >= 345) return RED;
++        if (hue < 38) return ORANGE;
++        if (hue < 68) return YELLOW;
++        if (hue < 160) return GREEN;
++        if (hue < 200) return TEAL;
++        if (hue < 250) return BLUE;
++        return hue < 295 ? PURPLE : PINK;
++    }
++}
+diff --git a/src/com/android/settings/homepage/HomeValueControllers.kt b/src/com/android/settings/homepage/HomeValueControllers.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..ad0887f9babe99008637fc9b1fb05cd16ab0bbe0
+--- /dev/null
++++ b/src/com/android/settings/homepage/HomeValueControllers.kt
+@@ -0,0 +1,290 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.homepage
++
++import android.app.NotificationManager
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.content.res.Configuration
++import android.location.LocationManager
++import android.media.AudioManager
++import android.os.BatteryManager
++import android.os.UserHandle
++import android.os.storage.StorageManager
++import android.text.format.Formatter
++import androidx.lifecycle.LifecycleOwner
++import androidx.preference.Preference
++import androidx.preference.PreferenceScreen
++import com.android.settings.R
++import com.android.settings.Utils
++import com.android.settings.applications.InstalledAppCounter
++import com.android.settings.bluetooth.Utils as BluetoothUtils
++import com.android.settings.connecteddevice.TopLevelConnectedDevicesPreferenceController
++import com.android.settings.core.BasePreferenceController
++import com.android.settings.display.TopLevelDisplayPreferenceController
++import com.android.settings.display.TopLevelWallpaperPreferenceController
++import com.android.settings.network.InternetPreferenceRepository
++import com.android.settings.network.TopLevelNetworkEntryPreferenceController
++import com.android.settings.safetycenter.TopLevelSafetyCenterEntryPreferenceController
++import com.android.settings.security.ScreenLockPreferenceDetailsUtils
++import com.android.settings.security.TopLevelSecurityEntryPreferenceController
++import com.android.settingslib.bluetooth.BluetoothCallback
++import com.android.settingslib.bluetooth.CachedBluetoothDevice
++import com.android.settingslib.deviceinfo.PrivateStorageInfo
++import com.android.settingslib.deviceinfo.StorageManagerVolumeProvider
++import com.android.settingslib.spa.flow.broadcastReceiverFlow
++import com.android.settingslib.spa.framework.util.collectLatestWithLifecycle
++import java.text.NumberFormat
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.channels.awaitClose
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.callbackFlow
++import kotlinx.coroutines.flow.conflate
++import kotlinx.coroutines.flow.flow
++import kotlinx.coroutines.flow.flowOn
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.onStart
++
++// The short values at the end of each row on the main screen. Every value is read on this phone
++// while the screen is visible. A row without a reading shows none.
++
++/** A row whose value can change while the screen is open. */
++abstract class HomeValueController(context: Context, key: String) :
++    BasePreferenceController(context, key) {
++    private var preference: Preference? = null
++
++    /** Collected only while the main screen is visible. */
++    protected abstract fun values(): Flow<CharSequence>
++
++    override fun getAvailabilityStatus() = AVAILABLE
++
++    override fun displayPreference(screen: PreferenceScreen) {
++        super.displayPreference(screen)
++        preference = screen.findPreference(preferenceKey)
++    }
++
++    override fun onViewCreated(viewLifecycleOwner: LifecycleOwner) {
++        values().collectLatestWithLifecycle(viewLifecycleOwner) { preference?.summary = it }
++    }
++
++    /** Reads once at the start and again after each broadcast. */
++    protected fun afterEach(action: String, read: () -> CharSequence): Flow<CharSequence> =
++        mContext
++            .broadcastReceiverFlow(IntentFilter(action))
++            .map {}
++            .onStart { emit(Unit) }
++            .map { read() }
++            .conflate()
++            .flowOn(Dispatchers.Default)
++}
++
++/** The network in use: the Wi-Fi name, the carrier, or why there is none. */
++class InternetValueController(context: Context, key: String) : HomeValueController(context, key) {
++    override fun getAvailabilityStatus() =
++        TopLevelNetworkEntryPreferenceController(mContext, preferenceKey).availabilityStatus
++
++    override fun values(): Flow<CharSequence> =
++        InternetPreferenceRepository(mContext).displayInfoFlow().map { info ->
++            when (info.iconResId) {
++                // Stock text is an instruction, not a name.
++                R.drawable.ic_settings_ethernet -> mContext.getString(R.string.jesus_value_ethernet)
++                else -> info.summary
++            }
++        }
++}
++
++/** The connected Bluetooth device, or how many there are. */
++class DevicesValueController(context: Context, key: String) : HomeValueController(context, key) {
++    override fun getAvailabilityStatus() =
++        TopLevelConnectedDevicesPreferenceController(mContext, preferenceKey).availabilityStatus
++
++    override fun values(): Flow<CharSequence> =
++        callbackFlow {
++                val bluetooth = BluetoothUtils.getLocalBtManager(mContext)
++                fun send() {
++                    val connected =
++                        bluetooth?.cachedDeviceManager?.cachedDevicesCopy.orEmpty().filter {
++                            it.isConnected
++                        }
++                    trySend(
++                        when (connected.size) {
++                            0 -> mContext.getString(R.string.disconnected)
++                            1 -> connected[0].name
++                            else ->
++                                mContext.getString(R.string.jesus_value_connected, connected.size)
++                        }
++                    )
++                }
++                val callback =
++                    object : BluetoothCallback {
++                        override fun onBluetoothStateChanged(bluetoothState: Int) = send()
++
++                        override fun onConnectionStateChanged(
++                            cachedDevice: CachedBluetoothDevice?,
++                            state: Int,
++                        ) = send()
++
++                        override fun onAclConnectionStateChanged(
++                            cachedDevice: CachedBluetoothDevice,
++                            state: Int,
++                        ) = send()
++                    }
++                bluetooth?.eventManager?.registerCallback(callback)
++                send()
++                awaitClose { bluetooth?.eventManager?.unregisterCallback(callback) }
++            }
++            .conflate()
++            .flowOn(Dispatchers.Default)
++}
++
++/** Dark or light. Changing it recreates the screen. */
++class DisplayValueController(context: Context, key: String) :
++    TopLevelDisplayPreferenceController(context, key) {
++    override fun getSummary(): CharSequence {
++        val night = mContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
++        return mContext.getString(
++            if (night == Configuration.UI_MODE_NIGHT_YES) R.string.jesus_value_dark
++            else R.string.jesus_value_light
++        )
++    }
++}
++
++/** The accent colour in use. Changing it recreates the screen. */
++class StyleValueController(context: Context, key: String) :
++    TopLevelWallpaperPreferenceController(context, key) {
++    override fun getTitle(): String = mContext.getString(R.string.jesus_home_style)
++
++    override fun updateState(preference: Preference) {
++        super.updateState(preference)
++        preference.summary =
++            mContext.getString(
++                when (Accent.of(mContext.getColor(org.jesusos.design.R.color.jos_accent))) {
++                    Accent.GREY -> R.string.jesus_accent_grey
++                    Accent.RED -> R.string.jesus_accent_red
++                    Accent.ORANGE -> R.string.jesus_accent_orange
++                    Accent.YELLOW -> R.string.jesus_accent_yellow
++                    Accent.GREEN -> R.string.jesus_accent_green
++                    Accent.TEAL -> R.string.jesus_accent_teal
++                    Accent.BLUE -> R.string.jesus_accent_blue
++                    Accent.PURPLE -> R.string.jesus_accent_purple
++                    Accent.PINK -> R.string.jesus_accent_pink
++                }
++            )
++    }
++}
++
++/** What the phone does when it rings. */
++class SoundValueController(context: Context, key: String) : HomeValueController(context, key) {
++    override fun values() =
++        afterEach(AudioManager.INTERNAL_RINGER_MODE_CHANGED_ACTION) {
++            mContext.getString(
++                when (mContext.getSystemService(AudioManager::class.java)!!.ringerModeInternal) {
++                    AudioManager.RINGER_MODE_VIBRATE -> R.string.jesus_value_vibrate
++                    AudioManager.RINGER_MODE_SILENT -> R.string.jesus_value_silent
++                    else -> R.string.jesus_value_ring
++                }
++            )
++        }
++}
++
++/** On, unless Do Not Disturb holds notifications back. */
++class NotificationsValueController(context: Context, key: String) :
++    HomeValueController(context, key) {
++    override fun values() =
++        afterEach(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED) {
++            val filter =
++                mContext
++                    .getSystemService(NotificationManager::class.java)!!
++                    .currentInterruptionFilter
++            mContext.getString(
++                if (filter <= NotificationManager.INTERRUPTION_FILTER_ALL) R.string.switch_on_text
++                else R.string.zen_mode_settings_title
++            )
++        }
++}
++
++/** The number of apps, counted like "See all apps" on the Apps page. */
++class AppsValueController(context: Context, key: String) : BasePreferenceController(context, key) {
++    override fun getAvailabilityStatus() = AVAILABLE
++
++    override fun updateState(preference: Preference) {
++        object :
++                InstalledAppCounter(mContext, IGNORE_INSTALL_REASON, mContext.packageManager) {
++                override fun onCountComplete(num: Int) {
++                    preference.summary = NumberFormat.getIntegerInstance().format(num)
++                }
++            }
++            .execute()
++    }
++}
++
++/** The charge. The Battery page has the rest. */
++class BatteryValueController(context: Context, key: String) : HomeValueController(context, key) {
++    override fun getAvailabilityStatus() =
++        if (mContext.resources.getBoolean(R.bool.config_show_top_level_battery)) AVAILABLE
++        else UNSUPPORTED_ON_DEVICE
++
++    override fun values(): Flow<CharSequence> =
++        // The last state is delivered right after registering.
++        mContext.broadcastReceiverFlow(IntentFilter(Intent.ACTION_BATTERY_CHANGED)).map { battery ->
++            if (battery.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) {
++                com.android.settingslib.Utils.formatPercentage(
++                    com.android.settingslib.Utils.getBatteryLevel(battery)
++                )
++            } else {
++                mContext.getString(R.string.battery_missing_message)
++            }
++        }
++}
++
++/** Free space in the built-in storage. */
++class StorageValueController(context: Context, key: String) : HomeValueController(context, key) {
++    override fun values(): Flow<CharSequence> =
++        flow<CharSequence> {
++                val storage = mContext.getSystemService(StorageManager::class.java)
++                val free =
++                    PrivateStorageInfo.getPrivateStorageInfo(StorageManagerVolumeProvider(storage))
++                        .freeBytes
++                val size = Formatter.formatFileSize(mContext, free)
++                emit(mContext.getString(R.string.jesus_value_free, size))
++            }
++            .flowOn(Dispatchers.Default)
++}
++
++/** How this user unlocks the phone. */
++private fun unlocking(context: Context): CharSequence? {
++    val user = UserHandle.myUserId()
++    return if (Utils.getFingerprintManagerOrNull(context)?.hasEnrolledFingerprints(user) == true) {
++        context.getString(R.string.security_settings_fingerprint)
++    } else {
++        ScreenLockPreferenceDetailsUtils(context).getSummary(user)
++    }
++}
++
++/** Security on a phone with Android's security and privacy page. */
++class SafetyCenterValueController(context: Context, key: String) :
++    TopLevelSafetyCenterEntryPreferenceController(context, key) {
++    override fun getSummary() = unlocking(mContext)
++}
++
++/** Security on a phone without it. */
++class SecurityValueController(context: Context, key: String) :
++    TopLevelSecurityEntryPreferenceController(context, key) {
++    override fun getSummary() = unlocking(mContext)
++}
++
++/** Whether apps can ask for the location at all. */
++class LocationValueController(context: Context, key: String) : HomeValueController(context, key) {
++    override fun values() =
++        afterEach(LocationManager.MODE_CHANGED_ACTION) {
++            mContext.getString(
++                if (mContext.getSystemService(LocationManager::class.java)!!.isLocationEnabled)
++                    R.string.switch_on_text
++                else R.string.switch_off_text
++            )
++        }
++}
+diff --git a/src/com/android/settings/homepage/TopLevelSettings.java b/src/com/android/settings/homepage/TopLevelSettings.java
+index 0dbf65dfa38383ee9085ae2f1037b15d5e4a2162..ca572d8a6cc72d7d0894101398afde58608fb0de 100644
+--- a/src/com/android/settings/homepage/TopLevelSettings.java
++++ b/src/com/android/settings/homepage/TopLevelSettings.java
+@@ -40,6 +40,7 @@ import androidx.preference.Preference;
+ import androidx.preference.PreferenceCategory;
+ import androidx.preference.PreferenceFragmentCompat;
+ import androidx.preference.PreferenceGroup;
++import androidx.preference.PreferenceGroupAdapter;
+ import androidx.preference.PreferenceScreen;
+ import androidx.recyclerview.widget.RecyclerView;
+ import androidx.window.embedding.ActivityEmbeddingController;
+@@ -54,6 +55,7 @@ import com.android.settings.overlay.FeatureFactory;
+ import com.android.settings.search.BaseSearchIndexProvider;
+ import com.android.settings.support.SupportPreferenceController;
+ import com.android.settings.utils.DesktopSettingsUtils;
++import com.android.settings.widget.FramedGroups;
+ import com.android.settings.widget.HomepagePreference;
+ import com.android.settings.widget.HomepagePreferenceLayoutHelper.HomepagePreferenceLayout;
+ import com.android.settingslib.core.instrumentation.Instrumentable;
+@@ -173,6 +175,20 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
+         }
+     }
+ 
++    @Override
++    public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
++        super.onCreatePreferences(savedInstanceState, rootKey);
++        if (DesktopSettingsUtils.shouldShowTopLevelDeviceCategory(getContext())) {
++            return;
++        }
++        final int accent = getContext().getColor(org.jesusos.design.R.color.jos_accent);
++        iteratePreferences(preference -> {
++            if (preference.getIcon() != null) {
++                preference.getIcon().mutate().setTint(accent);
++            }
++        });
++    }
++
+     /** Wrap ActivityEmbeddingController#isActivityEmbedded for testing. */
+     @VisibleForTesting
+     public boolean isActivityEmbedded() {
+@@ -251,6 +267,9 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
+             Bundle savedInstanceState) {
+         RecyclerView recyclerView = super.onCreateRecyclerView(inflater, parent,
+                 savedInstanceState);
++        if (!DesktopSettingsUtils.shouldShowTopLevelDeviceCategory(getContext())) {
++            recyclerView.addItemDecoration(new FramedGroups(getContext()));
++        }
+         recyclerView.setVerticalScrollBarEnabled(false);
+         recyclerView.setHorizontalScrollBarEnabled(false);
+ 
+@@ -343,7 +362,11 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
+             return mHighlightMixin.onCreateAdapter(this, preferenceScreen, mScrollNeeded);
+         }
+ 
+-        return new RoundCornerPreferenceAdapter(preferenceScreen);
++        if (DesktopSettingsUtils.shouldShowTopLevelDeviceCategory(getContext())) {
++            return new RoundCornerPreferenceAdapter(preferenceScreen);
++        }
++        // The frames replace the cards behind the rows.
++        return new PreferenceGroupAdapter(preferenceScreen);
+     }
+ 
+     @Override
+@@ -393,9 +416,7 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
+             return R.xml.top_level_settings_expressive_desktop;
+         }
+ 
+-        return SettingsThemeHelper.isExpressiveTheme(context)
+-                ? R.xml.top_level_settings_expressive
+-                : R.xml.top_level_settings;
++        return R.xml.jesus_top_level_settings;
+     }
+ 
+     public static final BaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
 diff --git a/src/com/android/settings/vpn2/VpnSettings.java b/src/com/android/settings/vpn2/VpnSettings.java
 index 47743a5daff68d021057612953f8d11e1041a800..3703668614a7a4fb5dfddd6e02fc800c2628d0b7 100644
 --- a/src/com/android/settings/vpn2/VpnSettings.java
@@ -283,5 +1213,235 @@ index 0000000000000000000000000000000000000000..9549af4513b2230e570de564098bffb0
 +            }
 +        }
 +        return false;
++    }
++}
+diff --git a/src/com/android/settings/widget/FramedGroups.java b/src/com/android/settings/widget/FramedGroups.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..8629a0f7c3edec33826a0ce4f59f331ed644249f
+--- /dev/null
++++ b/src/com/android/settings/widget/FramedGroups.java
+@@ -0,0 +1,150 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.widget;
++
++import android.content.Context;
++import android.content.res.Resources;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Rect;
++import android.text.TextUtils;
++import android.view.View;
++import android.widget.TextView;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroup;
++import androidx.preference.PreferenceGroupAdapter;
++import androidx.recyclerview.widget.RecyclerView;
++
++import org.jesusos.design.R;
++
++/**
++ * Draws a thin frame around the rows of every preference category, with the category's title set
++ * into the top line. The same look as {@link org.jesusos.design.FramedGroup}, for lists.
++ *
++ * <p>Use it with the layout {@code jesus_frame_title} on the categories.
++ */
++public final class FramedGroups extends RecyclerView.ItemDecoration {
++    private final Paint mLine = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final int mBorder;
++    private final int mActiveBorder;
++    private final int mSide;
++    private final int mGap;
++    private final float mRadius;
++
++    public FramedGroups(@NonNull Context context) {
++        Resources res = context.getResources();
++        mLine.setStyle(Paint.Style.STROKE);
++        mLine.setStrokeWidth(res.getDimension(R.dimen.jos_border));
++        mBorder = context.getColor(R.color.jos_border);
++        mActiveBorder = context.getColor(R.color.jos_accent);
++        mSide = res.getDimensionPixelSize(R.dimen.jos_space_4);
++        mGap = res.getDimensionPixelSize(R.dimen.jos_space_2);
++        mRadius = res.getDimension(R.dimen.jos_radius);
++    }
++
++    @Override
++    public void getItemOffsets(@NonNull Rect out, @NonNull View view,
++            @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
++        out.set(mSide, 0, mSide, 0);
++        PreferenceGroupAdapter adapter = adapter(parent);
++        int position = parent.getChildAdapterPosition(view);
++        if (adapter == null || position == RecyclerView.NO_POSITION) {
++            return;
++        }
++        if (group(adapter, position) != group(adapter, position - 1)) {
++            // Half of a title already stands above its line.
++            out.top = adapter.getItem(position) instanceof PreferenceCategory ? mGap : mSide;
++        }
++    }
++
++    @Override
++    public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView parent,
++            @NonNull RecyclerView.State state) {
++        PreferenceGroupAdapter adapter = adapter(parent);
++        if (adapter == null) {
++            return;
++        }
++        PreferenceGroup current = null;
++        View first = null;
++        View last = null;
++        for (int i = 0; i < parent.getChildCount(); i++) {
++            View child = parent.getChildAt(i);
++            PreferenceGroup group = group(adapter, parent.getChildAdapterPosition(child));
++            if (group == null) {
++                continue; // Being removed
++            }
++            if (group != current) {
++                drawFrame(canvas, parent, adapter, first, last);
++                current = group;
++                first = child;
++            }
++            last = child;
++        }
++        drawFrame(canvas, parent, adapter, first, last);
++    }
++
++    private void drawFrame(Canvas canvas, RecyclerView parent, PreferenceGroupAdapter adapter,
++            @Nullable View first, @Nullable View last) {
++        if (first == null || last == null) {
++            return;
++        }
++        int from = parent.getChildAdapterPosition(first);
++        int to = parent.getChildAdapterPosition(last);
++        PreferenceGroup group = group(adapter, from);
++        boolean titled = adapter.getItem(from) instanceof PreferenceCategory;
++        boolean endsHere = group(adapter, to + 1) != group;
++        if (titled && from == to && endsHere) {
++            return; // A title without rows
++        }
++
++        // Where the group goes on outside the visible part, so do its lines.
++        float beyond = 2 * mRadius;
++        float top;
++        if (titled) {
++            top = first.getY() + first.getHeight() / 2f;
++        } else {
++            top = group(adapter, from - 1) == group ? -beyond : first.getY();
++        }
++        float bottom = endsHere ? last.getY() + last.getHeight() : parent.getHeight() + beyond;
++        float half = mLine.getStrokeWidth() / 2;
++        float left = parent.getPaddingLeft() + mSide + half;
++        float right = parent.getWidth() - parent.getPaddingRight() - mSide - half;
++
++        canvas.save();
++        if (titled && first instanceof TextView
++                && !TextUtils.isEmpty(((TextView) first).getText())) {
++            canvas.clipOutRect(first.getX(), first.getY(), first.getX() + first.getWidth(),
++                    first.getY() + first.getHeight());
++        }
++        mLine.setColor(group == group(adapter, 0) ? mActiveBorder : mBorder);
++        canvas.drawRoundRect(left, top, right, bottom - half, mRadius, mRadius, mLine);
++        canvas.restore();
++    }
++
++    @Nullable
++    private static PreferenceGroupAdapter adapter(RecyclerView parent) {
++        RecyclerView.Adapter<?> adapter = parent.getAdapter();
++        return adapter instanceof PreferenceGroupAdapter
++                ? (PreferenceGroupAdapter) adapter : null;
++    }
++
++    /** The category a row belongs to. A title row is part of its own category. */
++    @Nullable
++    private static PreferenceGroup group(PreferenceGroupAdapter adapter, int position) {
++        if (position < 0 || position >= adapter.getItemCount()) {
++            return null;
++        }
++        Preference preference = adapter.getItem(position);
++        if (preference instanceof PreferenceCategory) {
++            return (PreferenceCategory) preference;
++        }
++        return preference == null ? null : preference.getParent();
++    }
++}
+diff --git a/src/com/android/settings/widget/HomepagePreferenceLayoutHelper.java b/src/com/android/settings/widget/HomepagePreferenceLayoutHelper.java
+index b8cd028ebdbdd82ea55f733483ca80732257611a..2e1fd8e68124d81d32e0f98b7f73bfbb0a003f10 100644
+--- a/src/com/android/settings/widget/HomepagePreferenceLayoutHelper.java
++++ b/src/com/android/settings/widget/HomepagePreferenceLayoutHelper.java
+@@ -24,7 +24,6 @@ import androidx.preference.PreferenceViewHolder;
+ 
+ import com.android.settings.R;
+ import com.android.settings.flags.Flags;
+-import com.android.settingslib.widget.SettingsThemeHelper;
+ 
+ /** Helper for homepage preference to manage layout. */
+ public class HomepagePreferenceLayoutHelper {
+@@ -47,10 +46,7 @@ public class HomepagePreferenceLayoutHelper {
+     }
+ 
+     public HomepagePreferenceLayoutHelper(Preference preference) {
+-        preference.setLayoutResource(
+-                SettingsThemeHelper.isExpressiveTheme(preference.getContext())
+-                        ? R.layout.homepage_preference_expressive
+-                        : R.layout.homepage_preference);
++        preference.setLayoutResource(R.layout.jesus_home_row);
+     }
+ 
+     /** Sets whether the icon should be visible */
+diff --git a/src/com/android/settings/widget/ValueRow.java b/src/com/android/settings/widget/ValueRow.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c06e0bb74f34e49d9d0cd15618204d8c68886172
+--- /dev/null
++++ b/src/com/android/settings/widget/ValueRow.java
+@@ -0,0 +1,44 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.widget;
++
++import android.content.Context;
++import android.util.AttributeSet;
++import android.view.Gravity;
++import android.view.View;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import androidx.annotation.Nullable;
++
++/** A name with its value at the other end. The value moves below when both don't fit on one line. */
++public final class ValueRow extends LinearLayout {
++    public ValueRow(Context context, @Nullable AttributeSet attrs) {
++        super(context, attrs);
++    }
++
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        TextView name = (TextView) getChildAt(0);
++        TextView value = (TextView) getChildAt(1);
++        int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
++        boolean stacked = false;
++        if (value.getVisibility() != View.GONE
++                && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
++            name.measure(any, any);
++            value.measure(any, any);
++            int gap = ((LayoutParams) name.getLayoutParams()).getMarginEnd();
++            int room = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
++            stacked = name.getMeasuredWidth() + gap + value.getMeasuredWidth() > room;
++        }
++        setOrientation(stacked ? VERTICAL : HORIZONTAL);
++        LayoutParams params = (LayoutParams) value.getLayoutParams();
++        params.width = stacked ? LayoutParams.WRAP_CONTENT : 0;
++        params.weight = stacked ? 0 : 1;
++        value.setGravity(stacked ? Gravity.START : Gravity.END);
++        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 +    }
 +}

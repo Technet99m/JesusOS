@@ -1,0 +1,117 @@
+/*
+ * SPDX-FileCopyrightText: The JesusOS Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.android.settings.homepage;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Element;
+
+/** The groups and rows of the Settings main screen, and that every stock entry is still there. */
+public final class HomeScreenCheck {
+    public static void main(String[] args) throws Exception {
+        accents();
+        Path app = Path.of(args[0], "packages/apps/Settings");
+
+        // Group key -> rows in the order on screen. Other apps add rows by these group keys.
+        var expected = Map.of(
+                "top_level_connectivity_category", List.of("network", "connected_devices"),
+                "top_level_personalize_category",
+                List.of("display", "wallpaper", "sound", "notifications", "communal"),
+                "top_level_system_info_category", List.of("apps", "battery", "storage", "support"),
+                "top_level_security_privacy_category",
+                List.of("safety_center", "security", "privacy", "location", "supervision",
+                        "system"));
+        var home = read(app, "jesus_top_level_settings");
+        var groups = home.getElementsByTagName("PreferenceCategory");
+        same(expected.size(), groups.getLength(), "group count");
+        String controllers =
+                Files.readString(
+                        app.resolve(
+                                "src/com/android/settings/homepage/HomeValueControllers.kt"));
+        for (int i = 0; i < groups.getLength(); i++) {
+            var group = (Element) groups.item(i);
+            var rows = new ArrayList<String>();
+            int last = Integer.MIN_VALUE;
+            for (var row : rows(group)) {
+                rows.add(row.getAttribute("android:key").replace("top_level_", ""));
+                int order = Integer.parseInt(row.getAttribute("android:order"));
+                if (order <= last) throw new AssertionError("Order of " + rows);
+                last = order;
+                String controller = row.getAttribute("settings:controller");
+                String own = "com.android.settings.homepage.";
+                if (controller.startsWith(own)
+                        && !controllers.contains(
+                                "\nclass " + controller.substring(own.length()) + "(")) {
+                    throw new AssertionError("Missing " + controller);
+                }
+            }
+            same(expected.get(group.getAttribute("android:key")), rows, "rows");
+        }
+
+        // Entries with no place on the main screen open from these pages.
+        var system = keys(read(app, "system_dashboard_fragment"));
+        for (String key : List.of("about_device", "accessibility", "accounts",
+                "accounts_and_backup", "emergency")) {
+            if (!system.contains("top_level_" + key)) throw new AssertionError("Lost " + key);
+        }
+        if (!keys(read(app, "configure_notification_settings"))
+                .contains("top_level_priority_modes")) {
+            throw new AssertionError("Lost modes");
+        }
+        System.out.println("Settings main screen passed");
+    }
+
+    private static void accents() {
+        // The six presets
+        same(Accent.PURPLE, Accent.of(0xffc4a7e7), "Rosé Pine");
+        same(Accent.PURPLE, Accent.of(0xffcba6f7), "Catppuccin");
+        same(Accent.BLUE, Accent.of(0xff7aa2f7), "Tokyo Night");
+        same(Accent.YELLOW, Accent.of(0xfffabd2f), "Gruvbox");
+        same(Accent.TEAL, Accent.of(0xff88c0d0), "Nord");
+        same(Accent.GREEN, Accent.of(0xffa7c080), "Everforest");
+        // The edges
+        same(Accent.GREY, Accent.of(0xff808488), "grey");
+        same(Accent.GREY, Accent.of(0xffffffff), "white");
+        same(Accent.RED, Accent.of(0xffff0000), "red");
+        same(Accent.RED, Accent.of(0xffff0020), "red below 360°");
+        same(Accent.ORANGE, Accent.of(0xffffb088), "orange");
+        same(Accent.PINK, Accent.of(0xffff66cc), "pink");
+    }
+
+    private static Element read(Path app, String name) throws Exception {
+        return DocumentBuilderFactory.newInstance()
+                .newDocumentBuilder()
+                .parse(app.resolve("res/xml/" + name + ".xml").toFile())
+                .getDocumentElement();
+    }
+
+    private static List<Element> rows(Element group) {
+        var rows = new ArrayList<Element>();
+        for (var node = group.getFirstChild(); node != null; node = node.getNextSibling()) {
+            if (node instanceof Element row) rows.add(row);
+        }
+        return rows;
+    }
+
+    private static List<String> keys(Element screen) {
+        var keys = new ArrayList<String>();
+        var all = screen.getElementsByTagName("*");
+        for (int i = 0; i < all.getLength(); i++) {
+            keys.add(((Element) all.item(i)).getAttribute("android:key"));
+        }
+        return keys;
+    }
+
+    private static void same(Object expected, Object actual, String what) {
+        if (!expected.equals(actual)) {
+            throw new AssertionError(what + ": expected " + expected + ", got " + actual);
+        }
+    }
+}

@@ -37,7 +37,7 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
 - **Home layout:** an overlay with the summary widget and Agents on the first screen.
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
   [home](home/README.md).
-- **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md).
+- **ThemePicker:** the six presets. **Settings:** a main screen with four framed groups and the current value at the end of each row, a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md). Modes moved to the Notifications page. About phone, Accessibility, Accounts and Safety & emergency moved to the System page.
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
 
 ## Home screen widgets
