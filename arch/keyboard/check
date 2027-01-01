@@ -35,4 +35,18 @@ cmp us.yaml "$assets/us.yaml"
 cmp number.yaml "$assets/number/us.yaml"
 grep -q 'Separator: .*text: "@"' "$assets/email/us.yaml"
 grep -q 'Separator: .*text: "/"' "$assets/url/us.yaml"
+# A view change keeps Squeekboard modifiers latched. Users need to be
+# able to see and release Control without navigating back to Tools.
+if command -v bun >/dev/null; then
+    bun - "$assets"/{us,email,url}.yaml <<'JS'
+import assert from "node:assert/strict"
+for (const file of Bun.argv.slice(2)) {
+    const { views, buttons } = Bun.YAML.parse(await Bun.file(file).text())
+    for (const [name, rows] of Object.entries(views)) {
+        const controls = rows.join(" ").split(" ").filter(key => buttons[key]?.modifier === "Control")
+        assert.equal(controls.length, 1, `${file}: ${name} must expose Control`)
+    }
+}
+JS
+fi
 echo "ok - simulator and package keyboard layouts"
