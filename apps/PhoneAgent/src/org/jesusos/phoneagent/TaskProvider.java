@@ -55,14 +55,6 @@ public final class TaskProvider extends ContentProvider {
                 reply.putString("state", known(state));
                 return reply;
             }
-            if ("askRules".equals(method) && id == null && extras == null) {
-                Asks.rules(context, reply);
-                return reply;
-            }
-            if ("setAskRule".equals(method) && id != null) {
-                reply.putString("state", Asks.setRule(context, id, extras) ? "saved" : "invalid");
-                return reply;
-            }
             if ("inspectDraft".equals(method) && id != null && ID.matcher(id).matches()) {
                 reply.putString("state", DraftSession.call(method, id, extras, reply));
                 return reply;
@@ -119,7 +111,7 @@ public final class TaskProvider extends ContentProvider {
         if (locked(context)) return "locked";
         if (!Access.enabled(context)) return "disabled";
         if (!AgentService.connected()) return "unavailable";
-        if (AgentService.running()) return "busy";
+        if (AgentService.running() || Asks.waiting()) return "busy";
         log.claim(id);
         if (!saved(context).edit().putBoolean(id, true).putString("log", log.save()).commit()
                 || locked(context)

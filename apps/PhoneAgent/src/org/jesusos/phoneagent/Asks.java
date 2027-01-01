@@ -1,24 +1,28 @@
 package org.jesusos.phoneagent;
 
+import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.os.UserManager;
 import android.provider.CalendarContract;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 
 /**
- * The one question that waits for the user, and the "Ask me before" rules. The assistant shows it on
- * the card of the chat. If it can't, Phone Use asks on its own bar. Main thread, unless noted.
+ * The one question that waits for the user. The assistant shows it on the card of the chat. If it
+ * can't, Phone Use asks on its own bar. Nothing but a tap there is an answer: the runtime, the model
+ * and every command it can run only learn the outcome. Main thread, unless noted.
  */
 final class Asks {
     static final String ACCEPT = "accept", DECLINE = "decline", EDIT = "edit";
@@ -26,17 +30,17 @@ final class Asks {
     /** Nobody answered, or the task ended. */
     static final String NONE = "none";
 
-    private static final Map<String, Boolean> RULES =
-            Map.of(AskFirst.MESSAGE, true, AskFirst.CALENDAR, true, AskFirst.SETTINGS, false);
+    /** Neither a card nor the bar could show it. */
+    private static final String HIDDEN = "hidden";
+
     private static final Uri ACTIVE = Uri.parse("content://org.jesusos.phoneagent.tasks/active");
-    private static final long LIMIT_MS = 240_000, CLAIM_MS = 1500;
-    // The runtime waits for a system setting in one call, so this has to end first.
-    private static final long SETTING_MS = 38_000;
+    private static final long LIMIT_MS = 240_000, CLAIM_MS = 1500, CHECK_MS = 250;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static Waiting open;
 
     private static final class Waiting {
+        // Two requests for the same thing are still two questions. An answer names one of them.
         final String id = UUID.randomUUID().toString();
         final Context context;
         final AskFirst.Ask ask;
@@ -61,30 +65,6 @@ final class Asks {
 
     private Asks() {}
 
-    // Rules. Any thread.
-
-    private static SharedPreferences saved(Context context) {
-        return context.getSharedPreferences("ask_first", Context.MODE_PRIVATE);
-    }
-
-    static Set<String> rules(Context context) {
-        Set<String> on = new LinkedHashSet<>();
-        for (Map.Entry<String, Boolean> rule : RULES.entrySet())
-            if (saved(context).getBoolean(rule.getKey(), rule.getValue())) on.add(rule.getKey());
-        return on;
-    }
-
-    static void rules(Context context, Bundle reply) {
-        Set<String> on = rules(context);
-        for (String rule : RULES.keySet()) reply.putBoolean(rule, on.contains(rule));
-    }
-
-    static boolean setRule(Context context, String rule, Bundle value) {
-        if (!RULES.containsKey(rule) || value == null || !(value.get("on") instanceof Boolean))
-            return false;
-        return saved(context).edit().putBoolean(rule, value.getBoolean("on")).commit();
-    }
-
     static AskFirst.App app(Context context, String name, String label) {
         Intent sms = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"));
         Intent mail = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"));
@@ -93,6 +73,7 @@ final class Asks {
         Intent events =
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR);
         Intent insert = new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI);
+        Intent store = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + name));
         return new AskFirst.App(
                 name,
                 label == null ? name : label,
@@ -100,7 +81,10 @@ final class Asks {
                 handles(context, name, event)
                         || handles(context, name, events)
                         || handles(context, name, insert),
-                ThemeScope.PACKAGE.equals(name));
+                ThemeScope.PACKAGE.equals(name),
+                handles(context, name, store),
+                AskFirst.reads(
+                        context.getResources().getConfiguration().getLocales().get(0).getLanguage()));
     }
 
     private static boolean handles(Context context, String app, Intent intent) {
@@ -109,13 +93,24 @@ final class Asks {
                 .isEmpty();
     }
 
-    // The question
+    /** Whether the owner can see a question and is the one who answers it. Any thread. */
+    private static boolean present(Context context) {
+        try {
+            UserManager users = context.getSystemService(UserManager.class);
+            return users.isSystemUser()
+                    && users.isUserForeground()
+                    && users.isUserUnlocked()
+                    && context.getSystemService(PowerManager.class).isInteractive()
+                    && !context.getSystemService(KeyguardManager.class).isKeyguardLocked();
+        } catch (RuntimeException unknown) {
+            return false;
+        }
+    }
 
     /**
      * Asks the user. {@code receive} gets one of the answers above, once, and the new text with
-     * {@link #EDIT}. {@code call} names the tool call whose task needs it. It is
-     * empty if nobody knows, and null for a phone setting, which has no task. Returns
-     * false if another question is open.
+     * {@link #EDIT}. Anything but those three means no. {@code call} names the tool call that needs it, and is empty if nobody knows.
+     * Then no chat shows the question. Returns false if another question is open.
      */
     static boolean open(
             Context context,
@@ -123,18 +118,21 @@ final class Asks {
             boolean editable,
             String call,
             BiConsumer<String, String> receive) {
+        return put(new Waiting(context, ask, editable && !ask.cut, call, receive), LIMIT_MS);
+    }
+
+    private static boolean put(Waiting mine, long limit) {
         if (open != null) return false;
-        Waiting mine = new Waiting(context, ask, editable && !ask.cut, call, receive);
         open = mine;
-        main.postDelayed(() -> finish(mine, NONE, ""), LIMIT_MS);
+        main.postDelayed(() -> finish(mine, NONE, ""), limit);
         main.postDelayed(
                 () -> {
                     if (open != mine || mine.claimed) return;
-                    if (!AgentService.showAsk(ask, how -> finish(mine, how, "")))
-                        finish(mine, NONE, "");
+                    if (!AgentService.showAsk(mine.ask, how -> tapped(mine, how)))
+                        finish(mine, HIDDEN, "");
                 },
                 CLAIM_MS);
-        changed(context);
+        changed(mine.context);
         return true;
     }
 
@@ -159,9 +157,16 @@ final class Asks {
         mine.receive.accept(how, text);
     }
 
+    /** A button on the bar. */
+    private static void tapped(Waiting mine, String how) {
+        boolean takes = how.equals(DECLINE) || !mine.ask.cut && present(mine.context);
+        finish(mine, takes ? how : NONE, "");
+    }
+
     /** The assistant shows this question now, so the bar doesn't have to. */
     static String claim(String id) {
         if (open == null || !open.id.equals(id)) return "stale";
+        if (!present(open.context)) return "locked";
         open.claimed = true;
         AgentService.hideAsk();
         return "shown";
@@ -184,6 +189,7 @@ final class Asks {
             default:
                 return "invalid";
         }
+        if (!how.equals(DECLINE) && !present(open.context)) return "locked";
         finish(open, how, text);
         return "answered";
     }
@@ -212,41 +218,64 @@ final class Asks {
     }
 
     /**
-     * For media volume and brightness, which need no screen. Call from a worker. Returns null if it
-     * may change, or an error code.
+     * Asks for one action that Phone Use doesn't do itself, and waits. Call from a worker. Null
+     * means that the user has just allowed exactly this, for now and once. The caller checks its
+     * target again before it acts. Otherwise the reason: refused, unanswered, busy, locked, or hidden
+     * if nothing could show the question.
+     *
+     * <p>{@code gone} tells that nobody waits for the outcome any more. An answer after that, or
+     * after {@code waitMs}, allows nothing. No Phone Use task runs while this is open, because it
+     * could tap the answer itself.
      */
-    static String setting(Context context, String name, int from, int to, int max) {
-        if (!rules(context).contains(AskFirst.SETTINGS)) return null;
-        String label = name.equals("brightness") ? "Brightness" : "Media volume";
-        AskFirst.Ask ask =
-                new AskFirst.Ask(
-                        AskFirst.SETTINGS,
-                        "",
-                        label + ": " + from + " → " + to + " of " + max,
-                        "",
-                        label,
-                        -1,
-                        false);
+    static String approve(
+            Context context, AskFirst.Ask ask, String call, long waitMs, BooleanSupplier gone) {
+        if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException();
+        if (ask == null || call == null || ask.cut || gone.getAsBoolean()) return "unanswered";
+        long until = SystemClock.elapsedRealtime() + Math.min(waitMs, LIMIT_MS);
         CompletableFuture<String> answer = new CompletableFuture<>();
-        Object[] mine = new Object[1];
+        Waiting mine =
+                new Waiting(context, ask, false, call, (how, text) -> answer.complete(how));
         main.post(
                 () -> {
-                    if (!open(context, ask, false, null, (how, text) -> answer.complete(how)))
-                        answer.complete(NONE);
-                    else mine[0] = open;
+                    if (!present(context)) answer.complete("locked");
+                    else if (AgentService.running()
+                            || !put(mine, until - SystemClock.elapsedRealtime()))
+                        answer.complete("busy");
                 });
-        String how = NONE;
+        String how = null;
         try {
-            how = answer.get(SETTING_MS, TimeUnit.MILLISECONDS);
+            while (how == null) {
+                try {
+                    how = answer.get(CHECK_MS, TimeUnit.MILLISECONDS);
+                } catch (TimeoutException waiting) {
+                    if (gone.getAsBoolean() || SystemClock.elapsedRealtime() >= until) how = NONE;
+                    else if (!present(context)) how = "locked";
+                }
+            }
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
-        } catch (Exception late) {
-            // A late answer must not change anything, so the question goes away.
-            main.post(
-                    () -> {
-                        if (open != null && open == mine[0]) drop();
-                    });
+            how = NONE;
+        } catch (ExecutionException | RuntimeException failed) {
+            how = NONE;
         }
-        return how.equals(ACCEPT) ? null : how.equals(DECLINE) ? "refused" : "unanswered";
+        // Also if it hasn't come up yet. A tap from now on finds nothing to answer.
+        main.post(
+                () -> {
+                    if (open == mine) drop();
+                });
+        switch (how) {
+            case ACCEPT:
+                if (gone.getAsBoolean() || SystemClock.elapsedRealtime() >= until)
+                    return "unanswered";
+                return present(context) ? null : "locked";
+            case DECLINE:
+                return "refused";
+            case "busy":
+            case "locked":
+            case HIDDEN:
+                return how;
+            default:
+                return "unanswered";
+        }
     }
 }
