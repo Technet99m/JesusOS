@@ -16,8 +16,7 @@ import (
 
 const (
 	systemEndpoint = "@org.jesusos.system.v1"
-	systemWait     = 50 * time.Second // For one call, with the calls ahead of it.
-	systemReply    = 45 * time.Second // The user may be asked first, for up to 38 seconds.
+	systemWait     = 12 * time.Second // For one call, with the calls ahead of it.
 	maxSetting     = 1_000_000        // Android knows the real range and clamps to it.
 )
 
@@ -36,8 +35,6 @@ var settingErrors = map[string]string{
 	"denied":      "Android does not allow the settings service to change this. Ask the user to check the Modify system settings access of Phone Use.",
 	"adaptive":    "Adaptive brightness is on, so Android did not take a fixed value. Tell the user. Only they can turn adaptive brightness off.",
 	"fixed":       "The current audio output or device has no adjustable level.",
-	"refused":     "The user was asked and said no. Do not ask for it again unless they bring it up.",
-	"unanswered":  "The user was asked on the phone but did not answer.",
 	"unavailable": "Android could not read this setting.",
 }
 
@@ -58,7 +55,7 @@ func systemTools() []object {
 	}, {
 		"name":        "system_set",
 		"title":       "Change a phone setting",
-		"description": "Set the media volume or screen brightness, only when the user asks for it. Android applies the value, reads it back and returns JSON {setting, requested, value, min, max, mode, clamped, note}. value is what Android reports after the change. clamped means requested was outside the range. Adaptive brightness is never switched on or off. If the user wants to be asked first, the phone asks them by itself and the call waits for the answer, so do not ask in chat as well. " + settingUnits + " " + settingHonesty,
+		"description": "Set the media volume or screen brightness, only when the user asks for it. Android applies the value, reads it back and returns JSON {setting, requested, value, min, max, mode, clamped, note}. value is what Android reports after the change. clamped means requested was outside the range. Adaptive brightness is never switched on or off. " + settingUnits + " " + settingHonesty,
 		"inputSchema": schema(object{
 			"setting": setting,
 			"value":   integer(-maxSetting, maxSetting, "The new absolute level in raw Android units. Android limits it to min..max."),
@@ -177,7 +174,7 @@ type system struct {
 func newSystem(address string, uid uint32) *system {
 	return &system{wait: systemWait, active: map[*call]bool{},
 		exchange: func(ctx context.Context, request json.RawMessage) (json.RawMessage, bool, error) {
-			return exchange(ctx, address, uid, request, systemReply, 4<<10)
+			return exchange(ctx, address, uid, request, 5*time.Second, 4<<10)
 		}}
 }
 

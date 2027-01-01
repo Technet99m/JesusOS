@@ -407,6 +407,24 @@ final class LiveLog {
                 return R.string.live_ask_calendar;
             case "settings":
                 return R.string.live_ask_settings;
+            case "call":
+                return R.string.live_ask_call;
+            case "buy":
+                return R.string.live_ask_buy;
+            case "delete":
+                return R.string.live_ask_delete;
+            case "final":
+                return R.string.live_ask_final;
+            case "app":
+                return R.string.live_ask_app;
+            case "access":
+                return R.string.live_ask_access;
+            case "account":
+                return R.string.live_ask_account;
+            case "pair":
+                return R.string.live_ask_pair;
+            case "unclear":
+                return R.string.live_ask_unclear;
             default:
                 return R.string.live_ask_other;
         }

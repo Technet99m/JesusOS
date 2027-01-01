@@ -102,6 +102,9 @@ final class LiveReplyState {
     /** Whether the service passes an answer on. A linked machine only takes one in its own T3. */
     boolean answerable;
 
+    /** Whether the link to the other machine gives its agents less than full access. */
+    boolean capped;
+
     /** "sending", "stale" or "failed" while an answer to {@link #ask} is under way, or empty. */
     String answer = "";
 
@@ -323,6 +326,15 @@ final class LiveReplyState {
             found = each;
         }
         return found;
+    }
+
+    /**
+     * The owner of this call if the user may still decide something for it. Stop already did, even
+     * while nothing has confirmed it yet.
+     */
+    static LiveReplyState asker(List<LiveReplyState> chats, String call) {
+        LiveReplyState owner = owner(chats, call);
+        return owner == null || owner.stopping ? null : owner;
     }
 
     /**

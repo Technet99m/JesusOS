@@ -11,6 +11,16 @@
     <string name="ask_message">Send this message?</string>
     <string name="ask_calendar">Change your calendar?</string>
     <string name="ask_settings">Change this setting?</string>
+    <string name="ask_call">Make this call?</string>
+    <string name="ask_buy">Pay for this?</string>
+    <string name="ask_delete">Delete this for good?</string>
+    <string name="ask_final">Do this? It can’t be undone.</string>
+    <string name="ask_app">Change this app?</string>
+    <string name="ask_access">Change access or privacy?</string>
+    <string name="ask_account">Change an account?</string>
+    <string name="ask_pair">Connect to this?</string>
+    <string name="ask_unclear">Tap this? Phone Use can’t tell what it does.</string>
+    <string name="ask_other">Allow this?</string>
     <string name="ask_send">Send</string>
     <string name="ask_save">Save</string>
     <string name="ask_allow">Allow</string>

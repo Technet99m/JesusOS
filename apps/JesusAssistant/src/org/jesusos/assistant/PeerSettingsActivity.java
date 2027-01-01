@@ -101,6 +101,9 @@ public final class PeerSettingsActivity extends Activity {
     private static final class Status {
         final String environmentId, label, projectId, project;
         final boolean attachments, removing;
+
+        /** What new chats there may do, or null if the service doesn't say. */
+        final Boolean fullAccess;
         // Null unless this was a request for projects.
         final List<Project> projects;
 
@@ -111,6 +114,8 @@ public final class PeerSettingsActivity extends Activity {
             project = name(from, "project");
             attachments = from.optBoolean("attachments");
             removing = from.optBoolean("removing");
+            String access = from.optString("access");
+            fullAccess = access.isEmpty() ? null : (Boolean) access.equals("full-access");
             if (environmentId.isEmpty() && (!projectId.isEmpty() || attachments))
                 throw new JSONException("state");
             // Every other answer has an empty list, which doesn't mean there are no projects.
@@ -562,6 +567,15 @@ public final class PeerSettingsActivity extends Activity {
                     findViewById(R.id.peer_project),
                     R.string.peer_project,
                     chosen ? named(state.project) : getString(R.string.peer_none));
+            show(R.id.peer_access, state.fullAccess != null);
+            if (state.fullAccess != null)
+                row(
+                        findViewById(R.id.peer_access),
+                        R.string.peer_access,
+                        getString(
+                                state.fullAccess
+                                        ? R.string.peer_access_full
+                                        : R.string.peer_access_limited));
             text(R.id.peer_choose, getString(chosen ? R.string.peer_change : R.string.peer_choose));
             show(R.id.peer_files, chosen);
             text(

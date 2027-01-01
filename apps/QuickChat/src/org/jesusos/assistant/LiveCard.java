@@ -900,9 +900,11 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                 // The chat on the phone may not be paired with that machine. The user can still
                 // answer there.
                 if ("approval".equals(state.kind))
-                    return owner.chat.away()
-                            ? R.string.live_approval_away
-                            : R.string.live_approval;
+                    return !owner.chat.away()
+                            ? R.string.live_approval
+                            : state.capped
+                                    ? R.string.live_approval_capped
+                                    : R.string.live_approval_away;
                 return owner.chat.away() ? R.string.live_waiting_away : R.string.live_waiting;
             case STOPPED:
                 return R.string.live_stopped;

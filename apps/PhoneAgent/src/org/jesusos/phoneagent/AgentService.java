@@ -191,7 +191,11 @@ public final class AgentService extends AccessibilityService {
     }
 
     static void start(MainActivity owner, String task) {
-        if (running() || !connected() || !owner.hasWindowFocus() || !Access.enabled(owner)) return;
+        if (running()
+                || Asks.waiting()
+                || !connected()
+                || !owner.hasWindowFocus()
+                || !Access.enabled(owner)) return;
         // The test variants bring their own model. The built-in controller asks the assistant.
         String id = Access.builtIn(owner) ? UUID.randomUUID().toString() : null;
         service.begin(owner, task, id, "", -1);
@@ -209,6 +213,8 @@ public final class AgentService extends AccessibilityService {
     static boolean startInteractive(String id, String task, String call, int window) {
         if (Looper.myLooper() != Looper.getMainLooper()
                 || running()
+                // A task could tap the answer to a question that is open now.
+                || Asks.waiting()
                 || !connected()
                 || !uuid(id)
                 || task == null
@@ -295,6 +301,8 @@ public final class AgentService extends AccessibilityService {
     public void onDestroy() {
         if (service == this) {
             stop();
+            Asks.barGone();
+            hideQuestion();
             service = null;
         }
         unregisterReceiver(screenOff);
@@ -369,28 +377,30 @@ public final class AgentService extends AccessibilityService {
 
     private boolean showQuestion(AskFirst.Ask ask, java.util.function.Consumer<String> answer) {
         View view = LayoutInflater.from(this).inflate(R.layout.ask, null);
-        boolean message = ask.kind.equals(AskFirst.MESSAGE);
-        boolean calendar = ask.kind.equals(AskFirst.CALENDAR);
         view.<TextView>findViewById(R.id.ask_title)
-                .setText(
-                        !ask.title.isEmpty()
-                                ? ask.title
-                                : getString(
-                                        message
-                                                ? R.string.ask_message
-                                                : calendar
-                                                        ? R.string.ask_calendar
-                                                        : R.string.ask_settings));
+                .setText(ask.title.isEmpty() ? getString(question(ask.kind)) : ask.title);
         TextView text = view.findViewById(R.id.ask_text);
-        text.setText(ask.cut ? getString(R.string.ask_cut) : ask.text);
+        text.setText(
+                ask.cut
+                        ? getString(R.string.ask_cut)
+                        : ask.app.isEmpty() ? ask.text : ask.text + "\n\n" + ask.app);
         text.setMovementMethod(new android.text.method.ScrollingMovementMethod());
         Button allow = view.findViewById(R.id.ask_allow);
         allow.setText(
-                message ? R.string.ask_send : calendar ? R.string.ask_save : R.string.ask_allow);
+                ask.kind.equals(AskFirst.MESSAGE)
+                        ? R.string.ask_send
+                        : ask.kind.equals(AskFirst.CALENDAR)
+                                ? R.string.ask_save
+                                : R.string.ask_allow);
         allow.setVisibility(ask.cut ? View.GONE : View.VISIBLE);
         // A tap that was on its way to the app must not answer.
         allow.setEnabled(false);
         allow.postDelayed(() -> allow.setEnabled(true), 800);
+        // Another app's window may hide what it says.
+        allow.setFilterTouchesWhenObscured(true);
+        allow.setOnTouchListener(
+                (v, event) ->
+                        (event.getFlags() & MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0);
         allow.setOnClickListener(v -> answer.accept(Asks.ACCEPT));
         view.findViewById(R.id.ask_skip).setOnClickListener(v -> answer.accept(Asks.DECLINE));
         try {
@@ -400,6 +410,37 @@ public final class AgentService extends AccessibilityService {
         }
         question = view;
         return true;
+    }
+
+    private static int question(String kind) {
+        switch (kind) {
+            case AskFirst.MESSAGE:
+                return R.string.ask_message;
+            case AskFirst.CALENDAR:
+                return R.string.ask_calendar;
+            case AskFirst.SETTINGS:
+                return R.string.ask_settings;
+            case AskFirst.CALL:
+                return R.string.ask_call;
+            case AskFirst.BUY:
+                return R.string.ask_buy;
+            case AskFirst.DELETE:
+                return R.string.ask_delete;
+            case AskFirst.FINAL:
+                return R.string.ask_final;
+            case AskFirst.APP:
+                return R.string.ask_app;
+            case AskFirst.ACCESS:
+                return R.string.ask_access;
+            case AskFirst.ACCOUNT:
+                return R.string.ask_account;
+            case AskFirst.PAIR:
+                return R.string.ask_pair;
+            case AskFirst.UNCLEAR:
+                return R.string.ask_unclear;
+            default:
+                return R.string.ask_other;
+        }
     }
 
     private void hideQuestion() {
@@ -502,9 +543,7 @@ public final class AgentService extends AccessibilityService {
         private long deadline = SystemClock.elapsedRealtime() + LIMIT_MS;
         private boolean asking;
         private long askedAt;
-        // What the user has allowed, for one action on a screen that still says the same.
-        private AskFirst.Ask allowed;
-        private long allowedUntil;
+        private final Permit permit = new Permit();
         private final String task;
         private final Map<String, String> apps;
         // Only a task the assistant started through TaskProvider is in its log.
@@ -920,7 +959,7 @@ public final class AgentService extends AccessibilityService {
                     });
         }
 
-        /** Waits for the user if they want to be asked before this action. */
+        /** Waits for the user if this action needs their OK. */
         private boolean held(Observation now, JSONObject decision, String action) {
             if (theme || !interactive && !ordinary()) return false;
             AskFirst.Ask ask =
@@ -928,13 +967,9 @@ public final class AgentService extends AccessibilityService {
                             now.screen,
                             Asks.app(AgentService.this, target, apps.get(target)),
                             decision,
-                            Asks.rules(AgentService.this));
-            if (ask == null) return false;
-            AskFirst.Ask yes = allowed;
-            allowed = null;
-            if (yes != null
-                    && yes.seen.equals(ask.seen)
-                    && SystemClock.elapsedRealtime() < allowedUntil) return false;
+                            now.missed());
+            String place = ask == null ? "" : now.around(ask.field);
+            if (permit.take(ask, decision, place, SystemClock.elapsedRealtime())) return false;
             if (!interactive) {
                 // A task without a chat has nowhere to ask.
                 end("declined", "This step needs you. Stopped.");
@@ -976,15 +1011,15 @@ public final class AgentService extends AccessibilityService {
                     () -> {
                         if (active != this || !asking) return;
                         asking = false;
-                        allowedUntil = SystemClock.elapsedRealtime() + 120000;
+                        long time = SystemClock.elapsedRealtime();
                         switch (how) {
                             case Asks.ACCEPT:
-                                allowed = ask;
+                                permit.accept(ask, decision, now.around(ask.field), time);
                                 // Reads the screen again and acts only if it is still the same.
                                 act(decision, action);
                                 break;
                             case Asks.EDIT:
-                                allowed = ask.with(text);
+                                permit.edit(ask, text, now.around(ask.field), time);
                                 last = "edited";
                                 previousRevision = null;
                                 typed = text;
@@ -1002,7 +1037,10 @@ public final class AgentService extends AccessibilityService {
                     700);
         }
 
-        /** Puts the user's own wording in the field. The model then sends it, without a question. */
+        /**
+         * Puts the user's own wording in the field. The model then sends it, without a question if
+         * nothing else has changed.
+         */
         private void replace(Observation now, int field, String text) {
             if (!live()) return;
             reader.execute(
@@ -1019,7 +1057,7 @@ public final class AgentService extends AccessibilityService {
                                         // The next observation shows what the field has.
                                     }
                                     if (!done) {
-                                        allowed = null;
+                                        permit.drop();
                                         last = "changed";
                                     }
                                     settle();

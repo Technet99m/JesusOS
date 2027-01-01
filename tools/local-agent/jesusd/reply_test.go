@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -160,6 +161,7 @@ func TestCardRealServer(t *testing.T) {
 	}
 	r.ThreadID = first["threadId"].(string)
 	checkModel(t, d, r.ThreadID)
+	checkAccess(t, d, r.ThreadID, "full-access", "mcp_elicitations/dangerFullAccess")
 	r.ModelSelection = nil
 	r.QuickTitle = ""
 	attached := run(cardRequest{Attach: true, EnvironmentID: "local", ThreadID: r.ThreadID, TurnID: first["turnId"].(string)}, false)
@@ -215,17 +217,30 @@ func TestCardAskRealServer(t *testing.T) {
 		Steps                                 []replyStep
 		Ask                                   *replyAsk
 		Answerable                            bool
-		Answer                                *answerStatus
+		Answers                               []answerStatus
 	}
-	var thread string
+	// A thread made before, in T3's own default mode. The card never raises it, so it still asks.
+	thread := "older-thread"
+	api, release, err := d.replyAPI(t.Context(), "orchestration:read", "orchestration:operate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	var shell struct {
+		Projects []struct{ ID, WorkspaceRoot string }
+	}
+	if err := api.get(t.Context(), "/api/orchestration/shell", &shell); err != nil || len(shell.Projects) != 1 {
+		t.Fatal("one project expected", err)
+	}
+	if err := api.dispatch(t.Context(), map[string]any{"type": "thread.create", "commandId": "older-create", "threadId": thread, "projectId": shell.Projects[0].ID, "title": "Older", "modelSelection": *fixtureModel(t, d, ""),
+		"runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "web"}); err != nil {
+		t.Fatal(err)
+	}
 	for i, decision := range []string{"accept", "decline"} {
 		r := testCard()
 		r.CommandID = fmt.Sprintf("ee777b34-240b-4c04-9064-03a9396e5a%02d", i)
 		r.MessageID = fmt.Sprintf("a1ba936b-a99a-44de-97fa-a1ca13f190%02d", i)
 		r.Text, r.ThreadID = "StudioAsk417", thread
-		if thread == "" {
-			r.ModelSelection = fixtureModel(t, d, "")
-		}
 		c := dial()
 		c.SetDeadline(time.Now().Add(time.Minute))
 		if _, err := c.Write(cardLine(t, r)); err != nil {
@@ -246,7 +261,7 @@ func TestCardAskRealServer(t *testing.T) {
 			if err := json.Unmarshal(raw, &m); err != nil {
 				t.Fatal(err)
 			}
-			t.Logf("state %s reason %q steps %v ask %+v answer %+v", m.State, m.Reason, m.Steps, m.Ask, m.Answer)
+			t.Logf("state %s reason %q steps %v ask %+v answers %+v", m.State, m.Reason, m.Steps, m.Ask, m.Answers)
 			if m.State == "failed" {
 				t.Fatal("reply failed")
 			}
@@ -265,13 +280,15 @@ func TestCardAskRealServer(t *testing.T) {
 				}
 				answer["decision"] = decision
 			}
-			if m.Answer == nil { // An answer to other content is refused.
+			mine := slices.DeleteFunc(slices.Clone(m.Answers), func(s answerStatus) bool { return s.ID != m.Ask.ID })
+			answer["attempt"] = fmt.Sprintf("%d-%d", len(answered), len(mine))
+			if len(mine) == 0 { // An answer to other content is refused.
 				if err := json.NewEncoder(c).Encode(answer); err != nil {
 					t.Fatal(err)
 				}
 				continue
 			}
-			if m.Answer.State != "stale" {
+			if mine[0].State != "stale" {
 				continue
 			}
 			answered[m.Ask.ID] = true
@@ -287,8 +304,11 @@ func TestCardAskRealServer(t *testing.T) {
 		if len(m.Steps) == 0 || m.Ask != nil {
 			t.Fatalf("steps %v ask %+v", m.Steps, m.Ask)
 		}
-		thread = m.ThreadID
+		if m.ThreadID != thread {
+			t.Fatal("another thread")
+		}
 	}
+	checkAccess(t, d, thread, "approval-required", "untrusted/readOnly", "untrusted/readOnly")
 
 	// A chat from the list opens at its newest question, with the earlier ones above it.
 	c := dial()

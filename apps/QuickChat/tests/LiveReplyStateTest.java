@@ -111,6 +111,17 @@ public final class LiveReplyStateTest {
             check(LiveReplyState.owner(all, unknown) == null);
         check(LiveReplyState.owner(List.of(one, using(true, "x")), "x") == null);
         check(LiveReplyState.owner(List.of(none), "x") == null);
+        // Stop ends what it may still decide at once, long before anything confirms it. The call
+        // stays its own, and the other chat goes on.
+        check(LiveReplyState.asker(all, "y") == one && LiveReplyState.asker(all, "z") == two);
+        check(LiveReplyState.asker(all, "other") == null);
+        one.stop();
+        check(one.live() && LiveReplyState.owner(all, "y") == one);
+        check(LiveReplyState.asker(all, "y") == null && LiveReplyState.asker(all, "x") == null);
+        check(LiveReplyState.asker(all, "z") == two);
+        check(snap(one, 1, "waiting", "", "") && LiveReplyState.asker(all, "y") == null);
+        one.stopLost();
+        check(LiveReplyState.asker(all, "y") == null);
         check(snap(two, 1, "complete", "Done", "") && LiveReplyState.owner(all, "z") == null);
         // Another question in the same chat starts without one.
         one.sent(new Command("c2", "m2", "Next"));

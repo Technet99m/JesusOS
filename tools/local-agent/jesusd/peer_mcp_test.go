@@ -38,12 +38,14 @@ type fakePeer struct {
 	tool   any
 	list   any // answers t3_project_list instead of tool
 	failed bool
+	offers []string // what the consent page allows
+	given  string   // the access of the last decision
 	change func(path string, answer map[string]any)
 	auth   map[string]string
 }
 
 func newFakePeer(t *testing.T) (*fakePeer, *replyAPI) {
-	f := &fakePeer{change: func(string, map[string]any) {}}
+	f := &fakePeer{offers: []string{"read-only", "approval-required", "auto", "full-access"}, change: func(string, map[string]any) {}}
 	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.Lock()
 		defer f.Unlock()
@@ -72,10 +74,11 @@ func newFakePeer(t *testing.T) (*fakePeer, *replyAPI) {
 			for k, v := range in {
 				f.auth[k] = v.(string)
 			}
-			out = map[string]any{"clientName": peerClient, "redirectHost": "127.0.0.1:39999", "environmentHost": r.Host, "csrfToken": "csrf", "oneClickAccess": []string{"read-only", "approval-required", "auto"}}
+			out = map[string]any{"clientName": peerClient, "redirectHost": "127.0.0.1:39999", "environmentHost": r.Host, "csrfToken": "csrf", "oneClickAccess": f.offers}
 		case "/oauth/mcp/decision":
 			d := in["decision"].(map[string]any)
-			if d["access"] != "approval-required" || d["csrfToken"] != "csrf" || d["_tag"] != "browser-session" {
+			f.given, _ = d["access"].(string)
+			if !slices.Contains(f.offers, f.given) || d["csrfToken"] != "csrf" || d["_tag"] != "browser-session" {
 				t.Error("wrong decision")
 			}
 			out["redirectTo"] = peerCallback + "?" + url.Values{"code": {"code"}, "state": {f.auth["state"]}, "iss": {f.URL}}.Encode()
@@ -85,7 +88,11 @@ func newFakePeer(t *testing.T) (*fakePeer, *replyAPI) {
 			if base64.RawURLEncoding.EncodeToString(sum[:]) != f.auth["code_challenge"] || f.auth["code_challenge_method"] != "S256" || q.Get("resource") != f.URL+"/mcp" || q.Get("code") != "code" {
 				t.Error("wrong exchange")
 			}
-			out = map[string]any{"access_token": peerGood, "token_type": "Bearer", "scope": "orchestration:read orchestration:operate"}
+			scope := "orchestration:read orchestration:operate"
+			if f.given == "full-access" {
+				scope += " settings:write source-control:write"
+			}
+			out = map[string]any{"access_token": peerGood, "token_type": "Bearer", "scope": scope}
 		case "/mcp":
 			if in["method"] == "notifications/initialized" {
 				w.WriteHeader(202)
@@ -127,9 +134,9 @@ func newFakePeer(t *testing.T) (*fakePeer, *replyAPI) {
 
 func TestPeerMCPApproval(t *testing.T) {
 	f, api := newFakePeer(t)
-	grant, err := api.approveBridge(context.Background())
-	if err != nil || grant != peerGood {
-		t.Fatal("no grant", err)
+	grant, access, err := api.approveBridge(context.Background(), fullAccess)
+	if err != nil || grant != peerGood || access != "full-access" || f.given != "full-access" {
+		t.Fatal("no grant", access, err)
 	}
 	if want := []string{"/oauth/mcp/register", "/oauth/mcp/approval", "/oauth/mcp/decision", "/oauth/mcp/token"}; !slices.Equal(f.paths, want) {
 		t.Fatal(f.paths)
@@ -157,7 +164,8 @@ func TestPeerMCPApproval(t *testing.T) {
 		"consent host":  {"/oauth/mcp/approval", func(m map[string]any) { m["environmentHost"] = "elsewhere" }},
 		"not permitted": {"/oauth/mcp/approval", func(m map[string]any) { m["oneClickAccess"] = []string{"read-only"} }},
 		"no csrf":       {"/oauth/mcp/approval", func(m map[string]any) { delete(m, "csrfToken") }},
-		"wider scope":   {"/oauth/mcp/token", func(m map[string]any) { m["scope"] = peerScope + " access:write" }},
+		"wider scope":   {"/oauth/mcp/token", func(m map[string]any) { m["scope"] = m["scope"].(string) + " access:write" }},
+		"less scope":    {"/oauth/mcp/token", func(m map[string]any) { m["scope"] = "orchestration:read orchestration:operate" }},
 		"token type":    {"/oauth/mcp/token", func(m map[string]any) { m["token_type"] = "DPoP" }},
 		"header break":  {"/oauth/mcp/token", func(m map[string]any) { m["access_token"] = "long-enough-token\r\nX: y" }},
 	} {
@@ -167,7 +175,7 @@ func TestPeerMCPApproval(t *testing.T) {
 				c.edit(m)
 			}
 		}
-		if g, err := api.approveBridge(context.Background()); g != "" || err != refused {
+		if g, _, err := api.approveBridge(context.Background(), fullAccess); g != "" || err != refused {
 			t.Errorf("%s: accepted or wrong error %v", name, err)
 		}
 		if last := f.paths[len(f.paths)-1]; last != c.path {
@@ -176,11 +184,113 @@ func TestPeerMCPApproval(t *testing.T) {
 	}
 }
 
+// The grant never gets more than the link has or this T3 offers.
+func TestPeerMCPApprovalStaysWithinTheLink(t *testing.T) {
+	for _, c := range []struct {
+		offers     []string
+		link, want string
+	}{
+		{[]string{"read-only", "approval-required", "full-access"}, peerAccess, peerAccess},
+		{[]string{"read-only", "approval-required", "auto"}, fullAccess, peerAccess},
+	} {
+		f, api := newFakePeer(t)
+		f.offers = c.offers
+		if grant, access, err := api.approveBridge(t.Context(), c.link); err != nil || grant != peerGood || access != c.want || f.given != c.want {
+			t.Error(c.link, access, f.given, err)
+		}
+	}
+}
+
+// A link that allows less keeps its limit. Nothing but the new chat's mode changes.
+func TestLinkedChatStartsWithinTheLink(t *testing.T) {
+	type call struct{ Name, Mode, Key string }
+	start := func(access string, denied int) (*daemon, *replyTarget, *cardRequest, []call, error) {
+		f, api := newFakePeer(t)
+		life, cancel := context.WithCancel(t.Context())
+		t.Cleanup(cancel)
+		d := &daemon{base: t.TempDir()}
+		d.peers.route = &peerRoute{lifetime: life, cancel: cancel}
+		d.peers.state = peerState{EnvironmentID: "studio", ProjectID: "p1", RouteID: "route", Grant: peerGood, Access: access,
+			Threads: []peerThread{{"older", false}}}
+		f.list = map[string]any{"projects": []any{map[string]any{"id": "p1"}}, "nextCursor": nil}
+		f.tool = map[string]any{"threadId": "mcp:launch:ab", "projectId": "p1", "runId": "run:1"}
+		f.change = func(path string, out map[string]any) {
+			if path != "/mcp" || len(f.tools) == 0 || f.tools[len(f.tools)-1]["name"] != "t3_thread_launch" || denied == 0 {
+				return
+			}
+			denied--
+			text := `{"_tag":"OrchestratorMcpFailure","code":"runtime_mode_escalation_denied","message":"private detail"}`
+			out["result"] = map[string]any{"isError": true, "content": []any{map[string]string{"type": "text", "text": text}}}
+		}
+		r := testCard()
+		r.EnvironmentID, r.RouteID = "studio", "route"
+		target := &replyTarget{api: api, env: "studio", peer: true, daemon: d}
+		err := target.remote(t.Context(), &r)
+		var calls []call
+		for _, tool := range f.tools {
+			args := tool["arguments"].(map[string]any)
+			if tool["name"] != "t3_project_list" {
+				mode, _ := args["runtimeMode"].(string)
+				calls = append(calls, call{tool["name"].(string), mode, args["clientRequestId"].(string)})
+			}
+		}
+		return d, target, &r, calls, err
+	}
+	launch := func(mode string) call { return call{"t3_thread_launch", mode, testCard().CommandID} }
+
+	d, target, r, calls, err := start(fullAccess, 0)
+	if err != nil || r.ThreadID != "mcp:launch:ab" || target.capped || !slices.Equal(calls, []call{launch("full-access")}) {
+		t.Fatal(err, calls)
+	}
+	// A link from before, whose file has no access, is never raised.
+	d, target, _, calls, err = start("", 0)
+	if err != nil || !target.capped || !slices.Equal(calls, []call{launch("approval-required")}) || d.peers.state.mode() != peerAccess {
+		t.Fatal(err, calls)
+	}
+	// The machine allows less than the user approved here. It started nothing, so ask for less once.
+	d, target, _, calls, err = start(fullAccess, 1)
+	if err != nil || !target.capped || !slices.Equal(calls, []call{launch("full-access"), launch("approval-required")}) {
+		t.Fatal(err, calls)
+	}
+	var saved peerState
+	data, _ := os.ReadFile(filepath.Join(d.base, "reply-link.json"))
+	if json.Unmarshal(data, &saved) != nil || saved.Access != peerAccess || saved.thread("older") == nil || saved.thread("mcp:launch:ab") == nil {
+		t.Fatal("the limit isn't saved")
+	}
+	// Not even that is allowed, as with a read-only link.
+	if _, _, r, calls, err = start(fullAccess, 2); err != refused || r.ThreadID != "" || len(calls) != 2 {
+		t.Fatal(err, calls)
+	}
+	if _, _, _, calls, err = start(peerAccess, 1); err != refused || len(calls) != 1 {
+		t.Fatal(err, calls)
+	}
+}
+
+func TestPeerStatusNamesTheAccess(t *testing.T) {
+	d := &daemon{base: t.TempDir()}
+	for _, c := range []struct {
+		state peerState
+		want  string
+	}{
+		{peerState{}, ""},
+		{peerState{EnvironmentID: "studio"}, peerAccess},
+		{peerState{EnvironmentID: "studio", Access: "auto"}, peerAccess},
+		{peerState{EnvironmentID: "studio", Access: fullAccess}, fullAccess},
+		{peerState{EnvironmentID: "studio", Access: fullAccess, Removing: true}, ""},
+	} {
+		d.peers.state = c.state
+		var out struct{ Access, Error string }
+		if json.Unmarshal(d.peerCommand([]byte(`{"operation":"peer","peer":{"action":"status"}}`)), &out) != nil || out.Error != "" || out.Access != c.want {
+			t.Error(c.state, out)
+		}
+	}
+}
+
 func TestPeerMCPEndpoint(t *testing.T) {
 	f, api := newFakePeer(t)
 	for _, origin := range []string{"https://127.0.0.1:1", "http://localhost:1", "http://127.0.0.1", "http://127.0.0.1:1/x", "http://127.0.0.1:1@elsewhere:2", "http://192.0.2.1:1"} {
 		other := &replyAPI{api.client, origin, "owner"}
-		if _, err := other.approveBridge(context.Background()); err != refused {
+		if _, _, err := other.approveBridge(context.Background(), fullAccess); err != refused {
 			t.Error("approved at", origin)
 		}
 		if _, err := other.bridge(context.Background(), peerGood); err != refused {
@@ -200,7 +310,7 @@ func TestPeerMCPEndpoint(t *testing.T) {
 		if _, err := api.bridge(context.Background(), peerGood); err != want {
 			t.Error(code, err)
 		}
-		if _, err := api.approveBridge(context.Background()); code < 500 && err != refused || code >= 500 && err != disconnected {
+		if _, _, err := api.approveBridge(context.Background(), fullAccess); code < 500 && err != refused || code >= 500 && err != disconnected {
 			t.Error(code, err)
 		}
 	}
@@ -256,15 +366,15 @@ func TestPeerMCPCalls(t *testing.T) {
 
 		f.list = map[string]any{"projects": []any{map[string]any{"id": "p1", "defaultModelSelection": map[string]string{"instanceId": "own"}}, map[string]any{"id": "p2", "defaultModelSelection": nil}}, "nextCursor": nil}
 		f.tool = map[string]any{"threadId": "mcp:launch:ab", "projectId": "p1", "runId": run}
-		if got, err := p.launch(ctx, "studio", "p1", "Hello\n there", peerKey, nil); err != nil || got != (peerRun{"mcp:launch:ab", run, "mcp:launch:ab"}) {
+		if got, err := p.launch(ctx, "studio", "p1", "Hello\n there", peerKey, fullAccess, nil); err != nil || got != (peerRun{"mcp:launch:ab", run, "mcp:launch:ab"}) {
 			t.Fatal(got, err)
 		}
-		check("t3_thread_launch", map[string]any{"projectId": "p1", "title": "Hello there", "message": "Hello\n there", "runtimeMode": "approval-required", "clientRequestId": peerKey})
-		if _, err := p.launch(ctx, "studio", "p2", "Hello", peerKey, nil); err != disconnected {
+		check("t3_thread_launch", map[string]any{"projectId": "p1", "title": "Hello there", "message": "Hello\n there", "runtimeMode": "full-access", "clientRequestId": peerKey})
+		if _, err := p.launch(ctx, "studio", "p2", "Hello", peerKey, peerAccess, nil); err != disconnected {
 			t.Error("another project's thread")
 		}
 		check("t3_thread_launch", map[string]any{"projectId": "p2", "title": "Hello", "message": "Hello", "runtimeMode": "approval-required", "clientRequestId": peerKey, "modelSelection": map[string]string{"instanceId": "codex", "model": "gpt-6.3-astra"}})
-		if _, err := p.launch(ctx, "studio", "p3", "Hello", peerKey, nil); err != refused {
+		if _, err := p.launch(ctx, "studio", "p3", "Hello", peerKey, fullAccess, nil); err != refused {
 			t.Error("unlisted project")
 		}
 
@@ -305,7 +415,7 @@ func TestPeerMCPRefusesBadInput(t *testing.T) {
 	f, p := openFakePeer(t)
 	ctx := context.Background()
 	launch := func(env, project, text, id string) error {
-		_, err := p.launch(ctx, env, project, text, id, nil)
+		_, err := p.launch(ctx, env, project, text, id, fullAccess, nil)
 		return err
 	}
 	send := func(env, thread, text, id string) error {
@@ -333,7 +443,7 @@ func TestPeerMCPErrors(t *testing.T) {
 	f, p := openFakePeer(t)
 	ctx := context.Background()
 	send := func() error { _, err := p.send(ctx, "studio", "th", "x", peerKey); return err }
-	for code, want := range map[string]error{"capability_denied": refused, "run_not_found": refused, "orchestration_error": disconnected, "unknown": disconnected} {
+	for code, want := range map[string]error{"capability_denied": refused, "run_not_found": refused, "runtime_mode_escalation_denied": refused, "orchestration_error": disconnected, "unknown": disconnected} {
 		for _, failed := range []bool{true, false} {
 			f.failed, f.tool = failed, map[string]any{"_tag": "OrchestratorMcpFailure", "code": code, "message": "private detail"}
 			if err := send(); err != want {
@@ -423,7 +533,7 @@ func TestPeerMCPRealServer(t *testing.T) {
 
 	plain, releasePlain, err := phone.replyAPI(ctx, "orchestration:read", "orchestration:operate")
 	must(err)
-	if _, err := plain.approveBridge(ctx); err != refused {
+	if _, _, err := plain.approveBridge(ctx, peerAccess); err != refused {
 		t.Fatal("approved without access:write", err)
 	}
 	if _, err := plain.bridge(ctx, plain.token); err != refused {
@@ -431,8 +541,12 @@ func TestPeerMCPRealServer(t *testing.T) {
 	}
 	approver, releaseApprover, err := phone.replyAPI(ctx, "orchestration:read", "orchestration:operate", "access:write")
 	must(err)
-	grant, err := approver.approveBridge(ctx)
+	// The receiver has no more, so the grant hasn't either.
+	grant, access, err := approver.approveBridge(ctx, fullAccess)
 	must(err)
+	if access != peerAccess {
+		t.Fatal("grant above its approver", access)
+	}
 	releaseApprover()
 	p, err := plain.bridge(ctx, grant)
 	must(err)
@@ -445,9 +559,9 @@ func TestPeerMCPRealServer(t *testing.T) {
 	if len(projects) != 1 || projects[0].Title == "" {
 		t.Fatal("projects", len(projects))
 	}
-	first, err := p.launch(ctx, env.EnvironmentID, projects[0].ID, "SlowStudio906", peerKey, nil)
+	first, err := p.launch(ctx, env.EnvironmentID, projects[0].ID, "SlowStudio906", peerKey, peerAccess, nil)
 	must(err)
-	again, err := p.launch(ctx, env.EnvironmentID, projects[0].ID, "SlowStudio906", peerKey, nil)
+	again, err := p.launch(ctx, env.EnvironmentID, projects[0].ID, "SlowStudio906", peerKey, peerAccess, nil)
 	must(err)
 	if again != first {
 		t.Fatal("launch retry differs", first, again)

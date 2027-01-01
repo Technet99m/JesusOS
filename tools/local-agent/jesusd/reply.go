@@ -136,6 +136,7 @@ type replyTarget struct {
 	project           string
 	daemon            *daemon
 	fileThread        bool
+	capped            bool // the link gives less than full access
 }
 
 // This client can only open a thread from the phone's own project. Resolve
@@ -194,7 +195,7 @@ func (t *replyTarget) prepare(ctx context.Context, r *cardRequest, root string) 
 		if r.QuickTitle != "" {
 			title = r.QuickTitle
 		}
-		err := t.api.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "create"), "threadId": r.ThreadID, "projectId": p.ID, "title": title, "modelSelection": model, "runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"})
+		err := t.api.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "create"), "threadId": r.ThreadID, "projectId": p.ID, "title": title, "modelSelection": model, "runtimeMode": fullAccess, "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"})
 		if err != nil || r.QuickTitle == "" {
 			return err
 		}
@@ -229,17 +230,18 @@ type replyWriter struct {
 	last         map[string]any
 	clientPrompt string // Android UUID, before the peer maps it to a T3 prompt
 
-	answers    chan cardAnswer
-	dispatched chan dispatchedAnswer
-	answered   answerStatus
-	accepted   bool // whether T3 has taken the answer
-	fresh      bool // whether the current subscription has caught up
-	sending    sync.WaitGroup
-	turns      []replyTurn // not sent yet
-	question   string      // the watched one, sent with them
+	answers  chan cardAnswer
+	answered answerLog
+	fresh    bool // whether the current subscription has caught up
+	sending  sync.WaitGroup
+	turns    []replyTurn // not sent yet
+	question string      // the watched one, sent with them
 }
 
 func (w *replyWriter) emit(m map[string]any) error {
+	if terminalReply(m) {
+		w.finish()
+	}
 	w.seq++
 	out := maps.Clone(m)
 	// messageId identifies the answer. Only a projection matched to the
@@ -261,6 +263,9 @@ func (w *replyWriter) emit(m map[string]any) error {
 	}
 	if _, ok := out["truncated"]; !ok {
 		out["truncated"] = false
+	}
+	if w.target.capped {
+		out["capped"] = true
 	}
 	w.decorate(out)
 	w.last = out
@@ -324,7 +329,7 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	}()
 	t := &replyTarget{env: r.EnvironmentID, daemon: d}
 	w := &replyWriter{conn: conn, target: t, request: &r, clientPrompt: r.MessageID,
-		answers: answers, dispatched: make(chan dispatchedAnswer, queuedAnswers)}
+		answers: answers, answered: answerLog{changed: make(chan struct{}, 1)}}
 	originalThread := r.ThreadID
 	reject := func(err error) {
 		event := map[string]any{"state": "failed", "reason": "other"}

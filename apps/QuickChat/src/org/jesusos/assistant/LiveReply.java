@@ -747,6 +747,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (!c.live() || c.state.stopping()) return;
         c.state.stop();
         if (c.stream != null) c.stream.cancel();
+        refuseStopped();
         // The agent's machine may never confirm it.
         main.postDelayed(
                 () -> {
@@ -767,27 +768,35 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         return chat.state != null && chat.state.asks() ? chat.state.ask : null;
     }
 
-    /** What Phone Use asks for a task of this chat, or null. */
+    /** What the phone asks before an action for this chat, or null. */
     private LiveAsk phoneAsk() {
         LiveAsk now = phone.ask();
-        return now != null && asked(phone.askCall()) == chat ? now : null;
+        return now != null && chat(LiveReplyState.asker(states(), phone.askCall())) == chat
+                ? now
+                : null;
     }
 
     /** The chat that started a phone task with this call, or null. */
     private LiveChat using(String call) {
+        return chat(LiveReplyState.owner(states(), call));
+    }
+
+    private List<LiveReplyState> states() {
         List<LiveReplyState> states = new ArrayList<>();
         for (LiveChat each : chats) states.add(each.state);
-        LiveReplyState owner = LiveReplyState.owner(states, call);
-        for (LiveChat each : chats) if (each.state == owner) return each;
+        return states;
+    }
+
+    private LiveChat chat(LiveReplyState state) {
+        for (LiveChat each : chats) if (state != null && each.state == state) return each;
         return null;
     }
 
-    /** Where the user is asked. A phone setting has no task, so any running chat can show it. */
-    private LiveChat asked(String call) {
-        if (call != null) return using(call);
-        if (chat.live() && chat.state.local) return chat;
-        for (LiveChat each : chats) if (each.live() && each.state.local) return each;
-        return null;
+    /** Stop is a no to what the phone asks for this chat, on the card and on Phone Use's own bar. */
+    private void refuseStopped() {
+        LiveAsk now = phone.ask();
+        LiveChat owner = now == null ? null : using(phone.askCall());
+        if (owner != null && owner.state.stopping()) phone.answer(now, "decline", "", () -> {});
     }
 
     /** Whether an answer is on its way, so that the buttons have nothing to do. */
@@ -853,7 +862,6 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
                 chat.written = "";
                 phone.answer(now, "edit", text, () -> untold(told, text));
             } else {
-                chat.tell(text);
                 chat.stream.answer(chat.reply("decline", null, text));
                 chat.state.answer = "sending";
             }
@@ -1008,6 +1016,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (lost(c, s, refused) || !c.take(s, refused)) return;
         if (c.again) c.guard.again(SystemClock.uptimeMillis());
         c.again = false;
+        if (c.returned) c.note = R.string.live_answer_returned;
         if (was && !c.state.live()) {
             main.removeCallbacksAndMessages(c);
             // It isn't news a second time.
@@ -1078,9 +1087,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     /** Once for each question. Until its chat is known, Phone Use asks on its own bar. */
     private void raise() {
+        refuseStopped();
         LiveAsk now = phone.ask();
         if (now == null || raised != null || locked()) return;
-        LiveChat owner = asked(phone.askCall());
+        LiveChat owner = using(phone.askCall());
         if (owner == null) return;
         raised = now;
         if (owner != chat && !steps.writing()) {

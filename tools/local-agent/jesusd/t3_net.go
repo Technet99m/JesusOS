@@ -40,10 +40,10 @@ func codexArgs() string {
 	// leaving the app under control. This setting applies only to the
 	// built-in phone and system servers, never to shell commands.
 	args += ` -c 'mcp_servers.phone={command="/product/bin/jos/phone-mcp",args=["--android","--interactive"],env_vars=["CODEX_HOME"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
-	// Media volume and brightness only, in the background and without Phone Use.
-	// Android checks this runtime, limits values to the range and reads them back.
-	// It may ask the user first, so a call can take a while.
-	args += ` -c 'mcp_servers.system={command="/product/bin/jos/phone-mcp",args=["--android","--system"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
+	// Ordinary controls such as volume and brightness, in the background and without
+	// Phone Use. Android checks this runtime, limits values to the range and reads them
+	// back. These never ask. What needs the user's OK must not be among them.
+	args += ` -c 'mcp_servers.system={command="/product/bin/jos/phone-mcp",args=["--android","--system"],default_tools_approval_mode="approve",tool_timeout_sec=15}'`
 	for _, name := range proxyNames {
 		args += " -c 'shell_environment_policy.set." + name + "=\"\"'"
 	}

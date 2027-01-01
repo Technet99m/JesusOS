@@ -36,14 +36,49 @@ The launcher runs `/product/bin/jos/phone-mcp --android --task-stdin` for that t
 
 The separate manual controller and lock-screen path retain their narrower actions, limits and Android result checks. Only the dedicated theme path expects a night-mode configuration change.
 
-## Ask me before
+## What waits for your OK
 
-Three rules decide which actions wait for the user, in any app: **messages** and **calendar** changes are on, **settings** changes are off. T3 Code shows them under **Ask me before**. Only the built-in, same-signer assistant may read them with `askRules` or change them with `setAskRule`.
+Phone Use asks only before security, privacy, account or app changes and before anything that can't be taken back. The policy is fixed. No setting, chat or model turns it off. [AskFirst](src/org/jesusos/phoneagent/AskFirst.java) holds the rules.
 
-- The controller checks the screen right before it taps, and holds the run. The model can't answer or skip this. System controls follow the settings rule too.
-- The question names the app and shows the message it found. Quick Chat shows it when the card is on the screen, otherwise a bar over the app does. **Send** or **Save** goes on, **Edit** replaces the message first, and **Skip** refuses.
-- After an answer, the controller reads the screen again. If the app, the message or the control changed, nothing is tapped. A locked phone never counts as an answer.
-- It only knows what is on the screen. An unclear control next to a written message counts as its Send button, so some harmless taps ask as well. An app that hides its text or sends without a tap can get past it. Don't rely on the rules with real accounts.
+| Goes ahead                                                     | Waits for you, once per action                                 |
+| -------------------------------------------------------------- | -------------------------------------------------------------- |
+| Opening apps, reading, scrolling, searching                    | Sending, posting, replying to an invitation, calling           |
+| Writing, changing and saving a draft                           | Buying, paying, ordering, subscribing                          |
+| Display, sound, rotation, vibration, Battery Saver             | Deleting, resetting, discarding                                |
+| Wi-Fi, Bluetooth and airplane mode, and networks already saved | Joining a new network, pairing a device                        |
+| Calendar events without guests                                 | Saving or leaving an event with guests                         |
+|                                                                | Overwriting, and what the app says can't be undone             |
+|                                                                | Installing, updating, removing or force stopping apps          |
+|                                                                | Permissions, privacy and security switches, signing in and out |
+|                                                                | Other changes in Settings, and controls nobody can read        |
+
+- The controller checks the screen right before it acts, and holds the run. The question names the app, the control and the text it found. Quick Chat shows it when its card is on the screen, otherwise a bar over the app does.
+- **Allow**, **Send** or **Save** covers this one action. **Edit** replaces a message first, and **Skip** refuses. The same action a second time is a new question with a new ID.
+- A button that confirms something, such as **Confirm purchase** or **Save**, is judged by its own words and by all that the screen says. That includes text too long for the question, and text the model never gets because an observation has only its first 300 characters. The controller reads that part once and keeps only its topics.
+- A warning such as "This can't be undone" counts for buttons that commit something. **Cancel**, **Reply**, **Open**, **Search**, **Save draft** and entries of a page don't ask because of the text around them. Vague words such as "permanently" count only in a dialog with a way out.
+- **Share with Anna** and the like ask, because they name a recipient. A bare **Share** only opens a menu, unless the next point applies.
+- **OK** or **Confirm** under a title such as "Send message" asks, also without a question mark. **Next** and **Done** there ask once the screen says to whom. In a small dialog the same goes for a line such as "Send the keys to Anna". Quoted words such as "Send me the keys" don't count.
+- While a message is written, **Reply**, **Comment**, **Share** and **Forward** count as sending it, anywhere on the screen. So do they on a page for posting a photo, also without a caption. **Cancel** and **Save draft** don't, also right next to it.
+- A bare **Turn off** or **OK** is judged by what its dialog turns off, such as two-step verification or location sharing, also in words such as "Friends will see where you are". Its question, its heading and what it says will happen count, in the text and in the window's title. That a setting can be found under Privacy, or that privacy settings stay the same, doesn't.
+- An arrow back at the top of a page doesn't make that page a dialog.
+- **Edit** is there only if exactly one field says that it is the message. Otherwise the question shows all written fields, and none of them can be changed there.
+- After an answer, the controller reads the screen again. If the app, the text or the control changed, nothing is tapped. After **Edit**, everything else in the window has to be the same too, such as its recipients and attachments. Otherwise it asks again. A locked phone, a stopped run, **Stop** in the chat that asks, a question nothing could show and no answer within its time all count as no.
+- Text that is cut off can't be allowed here. Finish that step on the phone yourself.
+- Android's own permission dialogs, lock screen and protected windows stay out of reach, also after an **Allow**.
+- Only the built-in, same-signer assistant can read or answer a question. The local agent service, T3, a shell command and the model can't, whatever mode the chat is in.
+
+Code in this app that acts without a Phone Use run asks through `Asks.approve`. It blocks a worker thread until the user answers, and returns null only after an **Allow** for exactly that question. The caller checks its target again before it acts.
+
+### What it can't see
+
+The rules know only what the accessibility tree says, and the words of ten languages (English, Ukrainian, Russian, German, French, Spanish, Portuguese, Italian, Polish and Dutch).
+
+- In another language, a button that the rules can't read asks. So do buttons without a name and taps on a drawn surface, such as a game or a map. Expect more questions there.
+- A readable label outside the word lists goes ahead if the screen has no warning either. So does a list entry of more than four words, because it can quote anything, and an app that hides its text or mislabels a control.
+- Recipients shown as chips or only as a picture aren't named in the question. Check them on the screen.
+- An app can send or save by itself, for example when a draft closes.
+
+This is a check on Phone Use, not a sandbox for the app in front. Don't rely on it with accounts you can't afford to lose.
 
 ## Guest transport
 

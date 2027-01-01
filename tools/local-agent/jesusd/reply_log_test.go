@@ -183,12 +183,12 @@ func TestReplyAskEnds(t *testing.T) {
 
 func TestAnswerMatchesWhatWasShown(t *testing.T) {
 	p, ask := asked(t, "approval_request", obj{"requestKind": "command", "prompt": "one"}, nil)
-	good := cardAnswer{ID: "q", Seen: ask.Seen, Decision: "accept"}
+	good := cardAnswer{Attempt: "1", ID: "q", Seen: ask.Seen, Decision: "accept"}
 	first, again := good.command(ask, "T"), good.command(ask, "T")
 	if first == nil || first["decision"] != "accept" || first["requestId"] != "q" || first["threadId"] != "T" || !reflect.DeepEqual(first, again) {
 		t.Fatalf("%v %v", first, again)
 	}
-	decline := cardAnswer{ID: "q", Seen: ask.Seen, Decision: "decline", Feedback: "Say 14:00"}
+	decline := cardAnswer{Attempt: "1", ID: "q", Seen: ask.Seen, Decision: "decline", Feedback: "Say 14:00"}
 	if c := decline.command(ask, "T"); c == nil || c["feedback"] != "Say 14:00" || c["commandId"] == first["commandId"] {
 		t.Fatalf("%v", c)
 	}
@@ -218,7 +218,7 @@ func TestAnswerQuestions(t *testing.T) {
 		t.Fatalf("%+v", ask)
 	}
 	send := func(day, who []string) map[string]any {
-		return cardAnswer{ID: "q", Seen: ask.Seen, Answers: map[string][]string{"day": day, "who": who}}.command(ask, "T")
+		return cardAnswer{Attempt: "1", ID: "q", Seen: ask.Seen, Answers: map[string][]string{"day": day, "who": who}}.command(ask, "T")
 	}
 	if c := send([]string{"friday"}, []string{"Anna", "Maya"}); c == nil || !reflect.DeepEqual(c["answers"], map[string]any{"day": "friday", "who": []string{"Anna", "Maya"}}) {
 		t.Fatalf("%v", c)
@@ -232,14 +232,15 @@ func TestAnswerQuestions(t *testing.T) {
 
 func TestParseAnswer(t *testing.T) {
 	for line, ok := range map[string]bool{
-		`{"operation":"answer","id":"q","seen":"s","decision":"accept"}`:                       true,
-		`{"operation":"answer","id":"q","seen":"s","answers":{"a":["b"]}}`:                     true,
-		`{"operation":"answer","id":"q","seen":"s"}`:                                           false,
-		`{"operation":"answer","id":"q","decision":"accept"}`:                                  false,
-		`{"operation":"answer","id":"q","seen":"s","decision":"accept","answers":{"a":["b"]}}`: false,
-		`{"operation":"answer","id":"q","seen":"s","decision":"accept","scope":"project"}`:     false,
-		`{"operation":"cancel","id":"q","seen":"s","decision":"accept"}`:                       false,
-		`{"operation":"answer","id":"q","seen":"s","decision":"accept"} {}`:                    false,
+		`{"operation":"answer","attempt":"1","id":"q","seen":"s","decision":"accept"}`:                       true,
+		`{"operation":"answer","attempt":"1","id":"q","seen":"s","answers":{"a":["b"]}}`:                     true,
+		`{"operation":"answer","id":"q","seen":"s","decision":"accept"}`:                                     false,
+		`{"operation":"answer","attempt":"1","id":"q","seen":"s"}`:                                           false,
+		`{"operation":"answer","attempt":"1","id":"q","decision":"accept"}`:                                  false,
+		`{"operation":"answer","attempt":"1","id":"q","seen":"s","decision":"accept","answers":{"a":["b"]}}`: false,
+		`{"operation":"answer","attempt":"1","id":"q","seen":"s","decision":"accept","scope":"project"}`:     false,
+		`{"operation":"cancel","attempt":"1","id":"q","seen":"s","decision":"accept"}`:                       false,
+		`{"operation":"answer","attempt":"1","id":"q","seen":"s","decision":"accept"} {}`:                    false,
 	} {
 		if _, got := parseAnswer([]byte(line)); got != ok {
 			t.Errorf("%s: %v", line, got)
@@ -250,10 +251,10 @@ func TestParseAnswer(t *testing.T) {
 func TestLinkedMachineKeepsItsApprovals(t *testing.T) {
 	p, ask := asked(t, "approval_request", obj{"prompt": "x"}, nil)
 	w := &replyWriter{request: &cardRequest{ThreadID: "T"}, target: &replyTarget{peer: true}}
-	w.answer(t.Context(), p, cardAnswer{ID: "q", Seen: ask.Seen, Decision: "accept"})
+	w.answer(t.Context(), p, cardAnswer{Attempt: "1", ID: "q", Seen: ask.Seen, Decision: "accept"})
 	out := current(p)
 	w.decorate(out)
-	if out["answerable"] != false || out["answer"] != (answerStatus{"q", "stale"}) {
+	if out["answerable"] != false || !outcomes(out, answerStatus{"1", "q", "stale"}) {
 		t.Fatalf("%v", out)
 	}
 }
@@ -263,11 +264,51 @@ func TestLateAnswerIsReportedWithoutARequest(t *testing.T) {
 	p, ask := asked(t, "approval_request", obj{"prompt": "x"}, nil)
 	mustApply(t, p, event(6, "runtime-request.updated", obj{"id": "q", "status": "resolved"}))
 	w := &replyWriter{request: &cardRequest{ThreadID: "T"}, target: &replyTarget{}}
-	w.answer(t.Context(), p, cardAnswer{ID: "q", Seen: ask.Seen, Decision: "decline", Feedback: "Say 14:00"})
+	w.answer(t.Context(), p, cardAnswer{Attempt: "1", ID: "q", Seen: ask.Seen, Decision: "decline", Feedback: "Say 14:00"})
 	out := current(p)
 	w.decorate(out)
-	if out["ask"] != nil || out["answer"] != (answerStatus{"q", "stale"}) {
+	if out["ask"] != nil || !outcomes(out, answerStatus{"1", "q", "stale"}) {
 		t.Fatalf("%v", out)
+	}
+}
+
+func outcomes(out map[string]any, want ...answerStatus) bool {
+	got, _ := out["answers"].([]answerStatus)
+	return slices.Equal(got, want)
+}
+
+// T3 refuses the answer only after the request has closed, and after another one was answered. The card still has to
+// hear it, for exactly that answer.
+func TestLateRefusalIsReportedWithoutARequest(t *testing.T) {
+	p, _ := asked(t, "approval_request", obj{"prompt": "x"}, nil)
+	w := &replyWriter{request: &cardRequest{ThreadID: "T"}, target: &replyTarget{}}
+	w.answered.list = []answerStatus{{"1", "q", "sending"}}
+	mustApply(t, p, event(6, "runtime-request.updated", obj{"id": "q", "status": "resolved"}))
+	out := current(p)
+	if w.decorate(out); out["ask"] != nil || !outcomes(out, answerStatus{"1", "q", "sending"}) {
+		t.Fatalf("no verdict yet: %v", out)
+	}
+	w.answered.add(cardAnswer{Attempt: "2", ID: "r"}, "sending")
+	w.answered.settle("2", "taken")
+	w.answered.settle("1", "failed")
+	if w.decorate(out); !outcomes(out, answerStatus{"1", "q", "failed"}, answerStatus{"2", "r", "taken"}) {
+		t.Fatalf("%v", out)
+	}
+	// The first verdict is the last.
+	if w.answered.settle("2", "failed"); w.answered.all()[1].State != "taken" {
+		t.Fatal("changed a verdict")
+	}
+}
+
+// An answer can't be lost behind many others while it is still on its way.
+func TestOldOutcomesMakeRoom(t *testing.T) {
+	var l answerLog
+	l.add(cardAnswer{Attempt: "slow", ID: "q"}, "sending")
+	for i := range 2 * keptAnswers {
+		l.add(cardAnswer{Attempt: fmt.Sprint(i), ID: "r"}, "stale")
+	}
+	if all := l.all(); len(all) != keptAnswers || all[0].Attempt != "slow" || all[keptAnswers-1].Attempt != fmt.Sprint(2*keptAnswers-1) {
+		t.Fatalf("%+v", all)
 	}
 }
 
@@ -288,7 +329,7 @@ func TestReplyHistoryComesOnceWithTheSnapshot(t *testing.T) {
 
 // Nobody takes an answer while T3 reconnects. Stop and a closed card must still get through.
 func TestWaitingAnswerBlocksNeitherStopNorDetach(t *testing.T) {
-	line := `{"operation":"answer","id":"q","seen":"s","decision":"accept"}` + "\n"
+	line := `{"operation":"answer","attempt":"1","id":"q","seen":"s","decision":"accept"}` + "\n"
 	for name, c := range map[string]struct {
 		then   string
 		stops  bool
@@ -317,24 +358,26 @@ func TestWaitingAnswerBlocksNeitherStopNorDetach(t *testing.T) {
 // An answer is sent once. Only when T3 reports the same open request again may the card repeat it.
 func TestAnswerAfterReconnect(t *testing.T) {
 	p, ask := asked(t, "approval_request", obj{"prompt": "x"}, nil)
-	w := &replyWriter{dispatched: make(chan dispatchedAnswer, queuedAnswers)}
-	w.answered = answerStatus{"q", "sending"}
-	if w.resumed(p) || w.answered.State != "sending" {
+	w := &replyWriter{request: &cardRequest{ThreadID: "T"}, target: &replyTarget{}}
+	w.answered.list = []answerStatus{{"1", "q", "sending"}}
+	if w.resumed(p) {
 		t.Fatal("gave up on an answer that is still on its way")
 	}
-	// T3 took it while the subscription was down.
-	w.dispatched <- dispatchedAnswer{"q", true}
-	if !w.resumed(p) || w.answered != (answerStatus{"q", "failed"}) || w.resumed(p) {
-		t.Fatalf("%+v", w.answered)
+	// Another tap on the same request isn't sent in the meantime, and the card hears that.
+	w.answer(t.Context(), p, cardAnswer{Attempt: "2", ID: "q", Seen: ask.Seen, Decision: "accept"})
+	w.answer(t.Context(), p, cardAnswer{Attempt: "1", ID: "q", Seen: ask.Seen, Decision: "accept"})
+	if !slices.Equal(w.answered.all(), []answerStatus{{"1", "q", "sending"}, {"2", "q", "stale"}}) {
+		t.Fatalf("%+v", w.answered.all())
 	}
-	w.answered = answerStatus{"q", "sending"}
-	if w.settle(dispatchedAnswer{"older", false}) || w.settle(dispatchedAnswer{"q", true}) || !w.settle(dispatchedAnswer{"q", false}) {
-		t.Fatal("wrong result")
+	// T3 took it while the subscription was down.
+	w.answered.settle("1", "taken")
+	if !w.resumed(p) || w.answered.all()[0].State != "failed" || w.resumed(p) {
+		t.Fatalf("%+v", w.answered.all())
 	}
 	// Once T3 has closed the request, there is nothing to repeat.
-	w.answered, w.accepted = answerStatus{"q", "sending"}, true
+	w.answered.list = []answerStatus{{"1", "q", "taken"}}
 	mustApply(t, p, event(6, "runtime-request.updated", obj{"id": "q", "status": "resolved"}))
-	if w.resumed(p) || ask == nil {
+	if w.resumed(p) || w.answered.all()[0].State != "taken" {
 		t.Fatal("offered a closed request again")
 	}
 }
@@ -381,8 +424,8 @@ func TestAnswerWaitsForTheWholeReplay(t *testing.T) {
 			defer cancel()
 			w := &replyWriter{conn: conn.(*net.UnixConn), request: &cardRequest{ThreadID: "T", MessageID: "U"},
 				target:  &replyTarget{api: &replyAPI{client: server.Client(), origin: server.URL, token: "owner"}},
-				answers: make(chan cardAnswer, queuedAnswers), dispatched: make(chan dispatchedAnswer, queuedAnswers),
-				answered: answerStatus{"q", "sending"}, accepted: true, last: map[string]any{"reason": "offline"}}
+				answers: make(chan cardAnswer, queuedAnswers), last: map[string]any{"reason": "offline"}}
+			w.answered.list = []answerStatus{{"1", "q", "taken"}}
 			go func() {
 				var stopping bool
 				var attempts int
