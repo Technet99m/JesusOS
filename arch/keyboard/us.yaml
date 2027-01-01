@@ -48,7 +48,7 @@ views:
 
 buttons:
     Shift:
-        action:
+        action: &shift
             locking:
                 lock_view: "upper"
                 unlock_view: "base"
@@ -77,7 +77,7 @@ buttons:
     Hide: { outline: "tool", icon: "osk-hide-symbolic", keysym: "XF86Keyboard" }
 
     # The tools page again needs every key, at the height that leaves room.
-    tShift: { outline: "low", icon: "osk-shift-symbolic", action: { set_view: "upper" } }
+    tShift: { outline: "low", icon: "osk-shift-symbolic", action: *shift }
     tBackSpace: { outline: "low", icon: "osk-backspace-symbolic", action: "erase" }
     tReturn: { outline: "lowenter", icon: "osk-enter-symbolic", keysym: "Return" }
     tNumbers: { outline: "low", label: "?123", action: { set_view: "numbers" } }
