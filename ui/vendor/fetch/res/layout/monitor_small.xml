@@ -21,6 +21,7 @@
             android:layout_height="match_parent"
             android:orientation="vertical">
             <LinearLayout
+                android:id="@+id/head"
                 android:layout_width="match_parent"
                 android:layout_height="16sp"
                 android:orientation="horizontal">
@@ -29,6 +30,7 @@
                     android:layout_width="10dp"
                     android:background="@drawable/box_start" />
                 <TextView
+                    android:id="@+id/cpu_label"
                     style="@style/Box.Title"
                     android:text="@string/cpu" />
                 <TextView
@@ -63,8 +65,10 @@
                     android:layout_weight="1"
                     android:scaleType="fitEnd" />
                 <LinearLayout
+                    android:id="@+id/mem_row"
                     style="@style/Stat">
                     <TextView
+                        android:id="@+id/mem_label"
                         style="@style/Stat.Label"
                         android:text="@string/mem"
                         android:textColor="@color/w_primary" />
@@ -79,6 +83,7 @@
                     android:id="@+id/box_rx"
                     style="@style/Stat">
                     <TextView
+                        android:id="@+id/rx_label"
                         style="@style/Stat.Label"
                         android:importantForAccessibility="no"
                         android:text="@string/net_down"
@@ -91,6 +96,7 @@
                     android:id="@+id/box_tx"
                     style="@style/Stat">
                     <TextView
+                        android:id="@+id/tx_label"
                         style="@style/Stat.Label"
                         android:importantForAccessibility="no"
                         android:text="@string/net_up"

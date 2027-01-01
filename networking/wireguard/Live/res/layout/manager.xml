@@ -1,0 +1,385 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:importantForAutofill="noExcludeDescendants"
+    android:importantForContentCapture="noExcludeDescendants"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:paddingHorizontal="8dp">
+
+        <ImageButton
+            android:id="@+id/up"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/up"
+            android:filterTouchesWhenObscured="true"
+            android:src="@drawable/ic_back"
+            android:tint="@color/accent" />
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/Body.Title"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingHorizontal="12dp"
+            android:text="@string/app_name"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <CheckBox
+            android:id="@+id/power"
+            style="@style/SquareSwitch"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="12dp"
+        android:saveEnabled="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/status"
+                style="@style/Body"
+                android:accessibilityLiveRegion="polite"
+                android:paddingHorizontal="8dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="12dp"
+                android:text="@string/working" />
+
+            <!-- All tunnels -->
+            <LinearLayout
+                android:id="@+id/saved_group"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <include
+                    android:id="@+id/all_traffic"
+                    layout="@layout/traffic" />
+
+                <TextView
+                    android:id="@+id/empty"
+                    style="@style/Body"
+                    android:padding="8dp"
+                    android:text="@string/empty"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/profiles"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <!-- Keeps the import tiles at the bottom until the list needs the room -->
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <FrameLayout
+                    android:id="@+id/import_actions"
+                    style="@style/Frame"
+                    android:layout_marginBottom="0dp">
+
+                    <org.jesusos.wgmanager.ActionRow
+                        style="@style/FrameBody"
+                        android:paddingHorizontal="4dp"
+                        android:paddingBottom="2dp">
+
+                        <Button
+                            android:id="@+id/file"
+                            style="@style/Tile.Plain"
+                            android:drawableTop="@drawable/ic_file"
+                            android:text="@string/file" />
+
+                        <Button
+                            android:id="@+id/qr"
+                            style="@style/Tile.Plain"
+                            android:drawableTop="@drawable/ic_qr"
+                            android:text="@string/qr" />
+
+                        <Button
+                            android:id="@+id/paste"
+                            style="@style/Tile.Plain"
+                            android:drawableTop="@drawable/ic_paste"
+                            android:text="@string/paste" />
+                    </org.jesusos.wgmanager.ActionRow>
+
+                    <TextView
+                        style="@style/FrameTitle"
+                        android:text="@string/import_title" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <!-- One tunnel -->
+            <LinearLayout
+                android:id="@+id/detail"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <include
+                    android:id="@+id/one_traffic"
+                    layout="@layout/traffic" />
+
+                <TextView
+                    android:id="@+id/problem"
+                    style="@style/Body"
+                    android:paddingHorizontal="8dp"
+                    android:paddingBottom="12dp"
+                    android:textColor="@color/danger"
+                    android:visibility="gone" />
+
+                <FrameLayout style="@style/Frame">
+
+                    <LinearLayout style="@style/FrameBody">
+
+                        <LinearLayout style="@style/ValueRow">
+
+                            <TextView
+                                style="@style/ValueLabel"
+                                android:text="@string/handshake" />
+
+                            <TextView
+                                android:id="@+id/handshake"
+                                style="@style/Value" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/ValueRow">
+
+                            <TextView
+                                style="@style/ValueLabel"
+                                android:text="@string/received" />
+
+                            <TextView
+                                android:id="@+id/received"
+                                style="@style/Value" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/ValueRow">
+
+                            <TextView
+                                style="@style/ValueLabel"
+                                android:text="@string/sent" />
+
+                            <TextView
+                                android:id="@+id/sent"
+                                style="@style/Value" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/ValueRow">
+
+                            <TextView
+                                style="@style/ValueLabel"
+                                android:text="@string/peers" />
+
+                            <TextView
+                                android:id="@+id/peers"
+                                style="@style/Value" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/ValueRow">
+
+                            <TextView
+                                style="@style/ValueLabel"
+                                android:text="@string/routes" />
+
+                            <TextView
+                                android:id="@+id/routes"
+                                style="@style/Value" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        style="@style/FrameTitle"
+                        android:text="@string/tunnel" />
+                </FrameLayout>
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <org.jesusos.wgmanager.ActionRow
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                        <Button
+                            android:id="@+id/restart"
+                            style="@style/Tile"
+                            android:drawableTop="@drawable/ic_restart"
+                            android:text="@string/restart" />
+
+                        <Button
+                            android:id="@+id/rename"
+                            style="@style/Tile"
+                            android:drawableTop="@drawable/ic_rename"
+                            android:text="@string/rename" />
+
+                        <Button
+                            android:id="@+id/delete"
+                            style="@style/Tile"
+                            android:background="@drawable/tile_danger"
+                            android:textColor="@color/danger"
+                            android:drawableTop="@drawable/ic_delete"
+                            android:text="@string/delete" />
+                </org.jesusos.wgmanager.ActionRow>
+            </LinearLayout>
+
+            <!-- Adding one: paste, then review. Files and QR codes start at the review. -->
+            <LinearLayout
+                android:id="@+id/editor"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <!-- Keep the limit above the parser cap so a paste cannot be silently truncated. -->
+                <EditText
+                    android:id="@+id/config"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:allowUndo="false"
+                    android:background="@drawable/field"
+                    android:enabled="false"
+                    android:filterTouchesWhenObscured="true"
+                    android:fontFamily="@string/font"
+                    android:gravity="top|start"
+                    android:hint="@string/hint"
+                    android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
+                    android:inputType="textPassword|textMultiLine|textNoSuggestions"
+                    android:maxLength="65538"
+                    android:maxLines="4"
+                    android:minLines="3"
+                    android:padding="12dp"
+                    android:saveEnabled="false"
+                    android:textColor="@color/ink"
+                    android:textColorHint="@color/muted"
+                    android:textSize="16sp" />
+
+                <LinearLayout
+                    android:id="@+id/found"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <FrameLayout style="@style/Frame">
+
+                        <EditText
+                            android:id="@+id/new_name"
+                            style="@style/FrameBody"
+                            android:background="@drawable/frame_active"
+                            android:filterTouchesWhenObscured="true"
+                            android:fontFamily="@string/font"
+                            android:imeOptions="actionDone|flagNoPersonalizedLearning|flagNoExtractUi"
+                            android:inputType="text"
+                            android:maxLength="32"
+                            android:minHeight="56dp"
+                            android:saveEnabled="false"
+                            android:textColor="@color/ink"
+                            android:textColorHint="@color/muted"
+                            android:textSize="19sp" />
+
+                        <TextView
+                            style="@style/FrameTitle"
+                            android:labelFor="@id/new_name"
+                            android:text="@string/name" />
+                    </FrameLayout>
+
+                    <FrameLayout style="@style/Frame">
+
+                        <LinearLayout style="@style/FrameBody">
+
+                        <LinearLayout style="@style/ValueRow">
+
+                            <TextView
+                                style="@style/ValueLabel"
+                                android:text="@string/peers" />
+
+                            <TextView
+                                android:id="@+id/found_peers"
+                                style="@style/Value" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/ValueRow">
+
+                            <TextView
+                                style="@style/ValueLabel"
+                                android:text="@string/routes" />
+
+                            <TextView
+                                android:id="@+id/found_routes"
+                                style="@style/Value" />
+                        </LinearLayout>
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/import_title"
+                            style="@style/FrameTitle" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/review"
+                        style="@style/Body"
+                        android:paddingHorizontal="16dp"
+                        android:paddingBottom="16dp"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <org.jesusos.wgmanager.ActionRow
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <Button
+                        android:id="@+id/discard"
+                        style="@style/Outlined"
+                        android:text="@string/discard" />
+
+                    <Button
+                        android:id="@+id/validate"
+                        style="@style/Filled"
+                        android:text="@string/validate" />
+
+                    <Button
+                        android:id="@+id/save"
+                        style="@style/Filled"
+                        android:text="@string/save" />
+                </org.jesusos.wgmanager.ActionRow>
+
+                <TextView
+                    android:id="@+id/instructions"
+                    style="@style/Body"
+                    android:paddingHorizontal="8dp"
+                    android:paddingTop="12dp"
+                    android:text="@string/instructions" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

@@ -1,0 +1,4127 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 3bea456470df17edf3662c056df420234bf5f0c4..537ea4a2d3f64fb7bcb9277b5528cc3666ab2db0 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -8,7 +8,6 @@
+     package="com.android.calculator2">
+ 
+     <application
+-        android:name=".CalculatorApplication"
+         android:allowBackup="true"
+         android:appCategory="productivity"
+         android:icon="@mipmap/ic_launcher"
+diff --git a/res/drawable/activity_background.xml b/res/drawable/activity_background.xml
+deleted file mode 100644
+index b702a4676ec08fceb443bcaa618b14f55d7c4d25..0000000000000000000000000000000000000000
+--- a/res/drawable/activity_background.xml
++++ /dev/null
+@@ -1,15 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<rotate xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:fromDegrees="180">
+-    <shape>
+-        <gradient
+-            android:centerX="-10.0"
+-            android:startColor="@color/display_background_color"
+-            android:endColor="?colorSurface"
+-            android:type="sweep" />
+-    </shape>
+-</rotate>
+diff --git a/res/drawable/drag_handle.xml b/res/drawable/drag_handle.xml
+deleted file mode 100644
+index 236023e253b4fb025ed460ee902a6f861bb0cb28..0000000000000000000000000000000000000000
+--- a/res/drawable/drag_handle.xml
++++ /dev/null
+@@ -1,10 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<shape xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:shape="rectangle">
+-    <solid android:color="@android:color/white" />
+-    <corners android:radius="2.0dip" />
+-</shape>
+diff --git a/res/drawable/ic_history.xml b/res/drawable/ic_history.xml
+deleted file mode 100644
+index 85620af5098b35a58e6ba33b52014d6bf75a2027..0000000000000000000000000000000000000000
+--- a/res/drawable/ic_history.xml
++++ /dev/null
+@@ -1,15 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: Material Design Authors / Google LLC
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="24dp"
+-    android:height="24dp"
+-    android:viewportWidth="960"
+-    android:viewportHeight="960"
+-    android:tint="?attr/colorControlNormal">
+-  <path
+-      android:fillColor="@android:color/white"
+-      android:pathData="M480,840Q342,840 239.5,748.5Q137,657 122,520L204,520Q218,624 296.5,692Q375,760 480,760Q597,760 678.5,678.5Q760,597 760,480Q760,363 678.5,281.5Q597,200 480,200Q411,200 351,232Q291,264 250,320L360,320L360,400L120,400L120,160L200,160L200,254Q251,190 324.5,155Q398,120 480,120Q555,120 620.5,148.5Q686,177 734.5,225.5Q783,274 811.5,339.5Q840,405 840,480Q840,555 811.5,620.5Q783,686 734.5,734.5Q686,783 620.5,811.5Q555,840 480,840ZM592,648L440,496L440,280L520,280L520,464L648,592L592,648Z"/>
+-</vector>
+diff --git a/res/drawable/rounded_bottom.xml b/res/drawable/rounded_bottom.xml
+deleted file mode 100644
+index 591c00b8267a0179f3dae77dc4e38486c94e07c0..0000000000000000000000000000000000000000
+--- a/res/drawable/rounded_bottom.xml
++++ /dev/null
+@@ -1,11 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<shape xmlns:android="http://schemas.android.com/apk/res/android">
+-    <solid android:color="@color/display_background_color" />
+-    <corners
+-         android:bottomLeftRadius="@dimen/display_corner_radius"
+-         android:bottomRightRadius="@dimen/display_corner_radius" />
+-</shape>
+diff --git a/res/layout-land/activity_calculator.xml b/res/layout-land/activity_calculator.xml
+deleted file mode 100644
+index 8ac99fa942dcc6a46da91a11bad8bb58e440fc97..0000000000000000000000000000000000000000
+--- a/res/layout-land/activity_calculator.xml
++++ /dev/null
+@@ -1,72 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<com.android.calculator2.DisplayMotionLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    android:id="@+id/main_calculator"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:background="@drawable/activity_background"
+-    android:orientation="vertical"
+-    app:layoutDescription="@xml/activity_calculator_scene">
+-
+-    <FrameLayout
+-        android:id="@+id/history_frame"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        android:background="@color/history_background_color"
+-        app:layout_constraintBottom_toTopOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <include
+-        android:id="@+id/display"
+-        layout="@layout/display_one_line"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintHeight_percent="@dimen/layout_display_ratio"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <include
+-        android:id="@+id/advanced_pad"
+-        layout="@layout/advanced_pad"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        app:layout_constraintEnd_toStartOf="@id/layout_vertical_guideline"
+-        app:layout_constraintHeight_percent="@dimen/layout_pads_ratio"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/display" />
+-
+-    <include
+-        android:id="@+id/input_pad"
+-        layout="@layout/input_pad"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintHeight_percent="@dimen/layout_pads_ratio"
+-        app:layout_constraintStart_toEndOf="@id/layout_vertical_guideline"
+-        app:layout_constraintTop_toBottomOf="@id/display" />
+-
+-    <FrameLayout
+-        android:id="@+id/animation_helper"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintHeight_percent="@dimen/layout_pads_ratio"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="parent" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/layout_vertical_guideline"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="@dimen/layout_advanced_pad_ratio" />
+-
+-</com.android.calculator2.DisplayMotionLayout>
+diff --git a/res/layout-land/advanced_pad.xml b/res/layout-land/advanced_pad.xml
+deleted file mode 100644
+index e046d40396b37b4a44567d4bc7fb8e8118759ec4..0000000000000000000000000000000000000000
+--- a/res/layout-land/advanced_pad.xml
++++ /dev/null
+@@ -1,260 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<androidx.constraintlayout.widget.ConstraintLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    android:id="@+id/advanced_pad"
+-    style="@style/PadLayoutStyle.Advanced"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:background="?colorSurface">
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/toggle_mode"
+-        style="@style/PadButtonStyle.SmallCaps"
+-        android:contentDescription="@string/desc_switch_deg"
+-        android:text="@string/mode_deg"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/op_sqrt"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_op_sqrt"
+-        android:text="@string/op_sqrt"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/op_sqr"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_op_sqr"
+-        android:fontFamily="sans-serif-medium"
+-        android:text="@string/op_sqr"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/const_pi"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_const_pi"
+-        android:text="@string/const_pi"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/op_pow"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_op_pow"
+-        android:text="@string/op_pow"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toStartOf="@id/columnGuide1"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/op_fact"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_op_fact"
+-        android:text="@string/op_fact"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toStartOf="@id/columnGuide2"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/fun_sin"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_fun_sin"
+-        android:text="@string/fun_sin"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/fun_arcsin"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_fun_arcsin"
+-        android:fontFamily="sans-serif-medium"
+-        android:text="@string/fun_arcsin"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/fun_cos"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_fun_cos"
+-        android:text="@string/fun_cos"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/fun_arccos"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_fun_arccos"
+-        android:fontFamily="sans-serif-medium"
+-        android:text="@string/fun_arccos"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/fun_tan"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_fun_tan"
+-        android:text="@string/fun_tan"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/fun_arctan"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_fun_arctan"
+-        android:fontFamily="sans-serif-medium"
+-        android:text="@string/fun_arctan"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/toggle_inv"
+-        style="@style/PadButtonStyle.SmallCaps"
+-        android:contentDescription="@string/desc_inv_off"
+-        android:text="@string/inv"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/const_e"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_const_e"
+-        android:text="@string/const_e"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/fun_ln"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_fun_ln"
+-        android:text="@string/fun_ln"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/fun_exp"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_fun_exp"
+-        android:fontFamily="sans-serif-medium"
+-        android:text="@string/fun_exp"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/fun_log"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_fun_log"
+-        android:text="@string/fun_log"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/fun_10pow"
+-        style="@style/PadButtonStyle.SmallText"
+-        android:contentDescription="@string/desc_fun_10pow"
+-        android:fontFamily="sans-serif-medium"
+-        android:text="@string/fun_10pow"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide1"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.33" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide2"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.67" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide1"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.25" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide2"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.5" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide3"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.75" />
+-
+-</androidx.constraintlayout.widget.ConstraintLayout>
+diff --git a/res/layout-land/input_pad.xml b/res/layout-land/input_pad.xml
+deleted file mode 100644
+index 5461c96c652e9d0381bc979dec0af352451de430..0000000000000000000000000000000000000000
+--- a/res/layout-land/input_pad.xml
++++ /dev/null
+@@ -1,273 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<androidx.constraintlayout.widget.ConstraintLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    android:id="@+id/input_pad"
+-    style="@style/PadLayoutStyle"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:background="?colorSurface">
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/clr"
+-        style="@style/PadButtonStyle"
+-        android:contentDescription="@string/desc_clr"
+-        android:text="@string/clr"
+-        android:theme="@style/Theme.Button.Action"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide4"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/paren"
+-        style="@style/PadButtonStyle"
+-        android:contentDescription="@string/desc_paren"
+-        android:text="@string/paren"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide4"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/op_pct"
+-        style="@style/PadButtonStyle"
+-        android:contentDescription="@string/desc_op_pct"
+-        android:text="@string/op_pct"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide4"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide1" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/op_div"
+-        style="@style/PadButtonStyle"
+-        android:contentDescription="@string/desc_op_div"
+-        android:text="@string/op_div"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide4"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/digit_7"
+-        style="@style/PadButtonStyle"
+-        android:text="@string/digit_7"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/digit_8"
+-        style="@style/PadButtonStyle"
+-        android:text="@string/digit_8"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/digit_9"
+-        style="@style/PadButtonStyle"
+-        android:text="@string/digit_9"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/op_mul"
+-        style="@style/PadButtonStyle"
+-        android:contentDescription="@string/desc_op_mul"
+-        android:text="@string/op_mul"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide4"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/digit_4"
+-        style="@style/PadButtonStyle"
+-        android:text="@string/digit_4"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/digit_5"
+-        style="@style/PadButtonStyle"
+-        android:text="@string/digit_5"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/digit_6"
+-        style="@style/PadButtonStyle"
+-        android:text="@string/digit_6"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/op_sub"
+-        style="@style/PadButtonStyle"
+-        android:contentDescription="@string/desc_op_sub"
+-        android:text="@string/op_sub"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide4"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/digit_1"
+-        style="@style/PadButtonStyle"
+-        android:text="@string/digit_1"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/digit_2"
+-        style="@style/PadButtonStyle"
+-        android:text="@string/digit_2"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/digit_3"
+-        style="@style/PadButtonStyle"
+-        android:text="@string/digit_3"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/op_add"
+-        style="@style/PadButtonStyle"
+-        android:contentDescription="@string/desc_op_add"
+-        android:text="@string/op_add"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide4"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/digit_0"
+-        style="@style/PadButtonStyle"
+-        android:text="@string/digit_0"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/dec_point"
+-        style="@style/PadButtonStyle"
+-        android:contentDescription="@string/desc_dec_point"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/del"
+-        style="@style/PadButtonStyle.Image"
+-        android:contentDescription="@string/desc_del"
+-        android:theme="@style/Theme.Button.Clear"
+-        app:icon="@drawable/ic_del"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
+-
+-    <com.android.calculator2.HapticButton
+-        android:id="@+id/eq"
+-        style="@style/PadButtonStyle"
+-        android:contentDescription="@string/desc_eq"
+-        android:text="@string/eq"
+-        android:theme="@style/Theme.Button.Equals"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide4"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide1"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.2" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide2"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.4" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide3"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.6" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide4"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.8" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide1"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.25" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide2"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.5" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide3"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.75" />
+-
+-</androidx.constraintlayout.widget.ConstraintLayout>
+diff --git a/res/layout/activity_calculator.xml b/res/layout/activity_calculator.xml
+index af5946c6f731605e4120792f2a11f90b50214533..df07d721ae550787a6aa2af774799a15ff2f43f5 100644
+--- a/res/layout/activity_calculator.xml
++++ b/res/layout/activity_calculator.xml
+@@ -3,63 +3,79 @@
+      SPDX-FileCopyrightText: 2014 The Android Open Source Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
+-<com.android.calculator2.DisplayMotionLayout
++<com.android.calculator2.CalculatorLayout
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:id="@+id/main_calculator"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:background="@drawable/activity_background"
+-    android:orientation="vertical"
+-    app:layoutDescription="@xml/activity_calculator_scene">
++    android:background="@color/display_background_color">
+ 
+-    <FrameLayout
+-        android:id="@+id/history_frame"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        android:background="@color/history_background_color"
+-        app:layout_constraintBottom_toTopOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <include
++    <LinearLayout
+         android:id="@+id/display"
+-        layout="@layout/display_two_line"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintHeight_percent="@dimen/layout_display_ratio"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:orientation="vertical">
++
++        <include layout="@layout/toolbar" />
++
++        <!-- Finished calculations, newest at the bottom -->
++        <androidx.recyclerview.widget.RecyclerView
++            android:id="@+id/log"
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="1"
++            android:clipToPadding="false"
++            android:paddingTop="@dimen/log_padding_top"
++            app:layoutManager="LinearLayoutManager"
++            app:reverseLayout="true" />
++
++        <!-- The calculation being typed, or the one that was just finished -->
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:orientation="horizontal">
++
++            <com.android.calculator2.AlignedTextView
++                style="@style/PromptTextStyle.Current"
++                android:paddingBottom="@dimen/formula_padding_bottom" />
++
++            <com.android.calculator2.CalculatorScrollView
++                android:id="@+id/formula_scroll_view"
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_weight="1"
++                android:overScrollMode="never"
++                android:scrollbars="none">
++
++                <com.android.calculator2.CalculatorFormula
++                    android:id="@+id/formula"
++                    style="@style/DisplayTextStyle.Formula"
++                    android:layout_width="wrap_content"
++                    android:layout_height="wrap_content"
++                    android:ellipsize="none"
++                    android:maxLines="1" />
++            </com.android.calculator2.CalculatorScrollView>
++        </LinearLayout>
++
++        <com.android.calculator2.CalculatorResult
++            android:id="@+id/result"
++            style="@style/DisplayTextStyle.Result"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:bufferType="spannable"
++            android:singleLine="true" />
+ 
+-    <include
+-        android:id="@+id/advanced_pad"
+-        layout="@layout/advanced_pad"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintHeight_percent="@dimen/layout_advanced_pad_ratio"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/display" />
++        <!-- Shown below a finished result, where the next calculation starts -->
++        <com.android.calculator2.AlignedTextView
++            android:id="@+id/next_prompt"
++            style="@style/PromptTextStyle.Current"
++            android:paddingBottom="@dimen/result_padding_bottom"
++            android:visibility="gone" />
++    </LinearLayout>
+ 
+-    <include
+-        android:id="@+id/input_pad"
+-        layout="@layout/input_pad"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintHeight_percent="@dimen/layout_input_pad_ratio"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/advanced_pad" />
++    <include layout="@layout/advanced_pad" />
+ 
+-    <FrameLayout
+-        android:id="@+id/animation_helper"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintHeight_percent="@dimen/layout_pads_ratio"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="parent" />
++    <include layout="@layout/input_pad" />
+ 
+-</com.android.calculator2.DisplayMotionLayout>
++</com.android.calculator2.CalculatorLayout>
+diff --git a/res/layout/advanced_pad.xml b/res/layout/advanced_pad.xml
+index 98d03b58f62c496514e4e3f25cc8b16c379badd3..521ac64f16dc04e810c476790f529bd5ecf9c149 100644
+--- a/res/layout/advanced_pad.xml
++++ b/res/layout/advanced_pad.xml
+@@ -3,259 +3,125 @@
+      SPDX-FileCopyrightText: The LineageOS Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
+-<androidx.constraintlayout.widget.ConstraintLayout
++<com.android.calculator2.KeypadLayout
+     xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:id="@+id/advanced_pad"
+-    style="@style/PadLayoutStyle.Advanced"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:background="?colorSurface">
++    android:visibility="gone">
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/op_sqrt"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_op_sqrt"
+-        android:text="@string/op_sqrt"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
++        android:text="@string/op_sqrt" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/op_sqr"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_op_sqr"
+-        android:fontFamily="sans-serif-medium"
+         android:text="@string/op_sqr"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
++        android:visibility="gone" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/const_pi"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_const_pi"
+-        android:text="@string/const_pi"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toTopOf="parent" />
++        android:text="@string/const_pi" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/op_pow"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_op_pow"
+-        android:text="@string/op_pow"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toTopOf="parent" />
++        android:text="@string/op_pow" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/op_fact"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_op_fact"
+-        android:text="@string/op_fact"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toTopOf="parent" />
++        android:text="@string/op_fact" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/toggle_mode"
+-        style="@style/PadButtonStyle.SmallCaps"
++        style="@style/PadButtonStyle.Advanced.Caps"
+         android:contentDescription="@string/desc_switch_deg"
+-        android:text="@string/mode_deg"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
++        android:text="@string/mode_deg" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/fun_sin"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_fun_sin"
+-        android:text="@string/fun_sin"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toStartOf="@id/columnGuide1"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
++        android:text="@string/fun_sin" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/fun_arcsin"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_fun_arcsin"
+-        android:fontFamily="sans-serif-medium"
+         android:text="@string/fun_arcsin"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toStartOf="@id/columnGuide1"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
++        android:visibility="gone" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/fun_cos"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_fun_cos"
+-        android:text="@string/fun_cos"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toStartOf="@id/columnGuide2"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
++        android:text="@string/fun_cos" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/fun_arccos"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_fun_arccos"
+-        android:fontFamily="sans-serif-medium"
+         android:text="@string/fun_arccos"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toStartOf="@id/columnGuide2"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
++        android:visibility="gone" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/fun_tan"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_fun_tan"
+-        android:text="@string/fun_tan"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toStartOf="@id/columnGuide3"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
++        android:text="@string/fun_tan" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/fun_arctan"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_fun_arctan"
+-        android:fontFamily="sans-serif-medium"
+         android:text="@string/fun_arctan"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toStartOf="@id/columnGuide3"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide1" />
++        android:visibility="gone" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/toggle_inv"
+-        style="@style/PadButtonStyle.SmallCaps"
++        style="@style/PadButtonStyle.Advanced.Caps"
+         android:contentDescription="@string/desc_inv_off"
+-        android:text="@string/inv"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide2" />
++        android:text="@string/inv" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/const_e"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_const_e"
+-        android:text="@string/const_e"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
++        android:text="@string/const_e" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/fun_ln"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_fun_ln"
+-        android:text="@string/fun_ln"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
++        android:text="@string/fun_ln" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/fun_exp"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_fun_exp"
+-        android:fontFamily="sans-serif-medium"
+         android:text="@string/fun_exp"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
++        android:visibility="gone" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/fun_log"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_fun_log"
+-        android:text="@string/fun_log"
+-        android:theme="@style/Theme.Button.Advanced"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
++        android:text="@string/fun_log" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/fun_10pow"
+-        style="@style/PadButtonStyle.SmallText"
++        style="@style/PadButtonStyle.Advanced"
+         android:contentDescription="@string/desc_fun_10pow"
+-        android:fontFamily="sans-serif-medium"
+         android:text="@string/fun_10pow"
+-        android:theme="@style/Theme.Button.Advanced"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide2" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide1"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.25" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide2"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.5" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide3"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.75" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide1"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.33" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide2"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.67" />
++        android:visibility="gone" />
+ 
+-</androidx.constraintlayout.widget.ConstraintLayout>
++</com.android.calculator2.KeypadLayout>
+diff --git a/res/layout/display_one_line.xml b/res/layout/display_one_line.xml
+deleted file mode 100644
+index aa0a2343ed34dc0a83b0500fb4d31c4154be0486..0000000000000000000000000000000000000000
+--- a/res/layout/display_one_line.xml
++++ /dev/null
+@@ -1,55 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2016 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<com.android.calculator2.CalculatorDisplay
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:id="@+id/display"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:background="@drawable/rounded_bottom"
+-    android:clipChildren="false"
+-    android:orientation="vertical">
+-
+-    <include layout="@layout/toolbar" />
+-
+-    <FrameLayout
+-        android:layout_width="match_parent"
+-        android:layout_height="0dp"
+-        android:layout_weight="1">
+-
+-        <com.android.calculator2.CalculatorScrollView
+-            android:id="@+id/formula_scroll_view"
+-            android:layout_width="match_parent"
+-            android:layout_height="match_parent"
+-            android:overScrollMode="never"
+-            android:scrollbars="none">
+-
+-            <com.android.calculator2.CalculatorFormula
+-                android:id="@+id/formula"
+-                style="@style/DisplayTextStyle.Formula"
+-                android:layout_width="wrap_content"
+-                android:layout_height="match_parent"
+-                android:ellipsize="none"
+-                android:longClickable="true"
+-                android:singleLine="true"
+-                android:textColor="@color/display_formula_text_color"
+-                android:textIsSelectable="false" />
+-
+-        </com.android.calculator2.CalculatorScrollView>
+-
+-        <com.android.calculator2.CalculatorResult
+-            android:id="@+id/result"
+-            style="@style/DisplayTextStyle.Result"
+-            android:layout_width="match_parent"
+-            android:layout_height="match_parent"
+-            android:bufferType="spannable"
+-            android:singleLine="true"
+-            android:textColor="@color/display_result_text_color"
+-            android:visibility="invisible" />
+-    </FrameLayout>
+-
+-    <include layout="@layout/drag_handle" />
+-
+-</com.android.calculator2.CalculatorDisplay>
+diff --git a/res/layout/display_two_line.xml b/res/layout/display_two_line.xml
+deleted file mode 100644
+index f8e8b438797eafb898e5b3710ed6229af3e33155..0000000000000000000000000000000000000000
+--- a/res/layout/display_two_line.xml
++++ /dev/null
+@@ -1,53 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2014 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<com.android.calculator2.CalculatorDisplay
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:id="@+id/display"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:background="@drawable/rounded_bottom"
+-    android:orientation="vertical">
+-
+-    <include layout="@layout/toolbar" />
+-
+-    <LinearLayout
+-        android:layout_width="match_parent"
+-        android:layout_height="0dp"
+-        android:layout_weight="1"
+-        android:orientation="vertical">
+-
+-        <com.android.calculator2.CalculatorScrollView
+-            android:id="@+id/formula_scroll_view"
+-            android:layout_width="match_parent"
+-            android:layout_height="0dp"
+-            android:layout_weight="1"
+-            android:overScrollMode="never"
+-            android:scrollbars="none">
+-
+-            <com.android.calculator2.CalculatorFormula
+-                android:id="@+id/formula"
+-                style="@style/DisplayTextStyle.Formula"
+-                android:layout_width="wrap_content"
+-                android:layout_height="match_parent"
+-                android:ellipsize="none"
+-                android:maxLines="1"
+-                android:textColor="@color/display_formula_text_color" />
+-        </com.android.calculator2.CalculatorScrollView>
+-
+-        <com.android.calculator2.CalculatorResult
+-            android:id="@+id/result"
+-            style="@style/DisplayTextStyle.Result"
+-            android:layout_width="match_parent"
+-            android:layout_height="0dp"
+-            android:layout_weight="1"
+-            android:bufferType="spannable"
+-            android:singleLine="true"
+-            android:textColor="@color/display_result_text_color" />
+-    </LinearLayout>
+-
+-    <include layout="@layout/drag_handle" />
+-
+-</com.android.calculator2.CalculatorDisplay>
+diff --git a/res/layout/drag_handle.xml b/res/layout/drag_handle.xml
+deleted file mode 100644
+index e415a383b3552a2067e596b5e25a87615035e6cf..0000000000000000000000000000000000000000
+--- a/res/layout/drag_handle.xml
++++ /dev/null
+@@ -1,17 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    android:id="@+id/drag_handle_view"
+-    android:layout_width="24.0dip"
+-    android:layout_height="4.0dip"
+-    android:layout_gravity="bottom|center"
+-    android:layout_marginBottom="@dimen/drag_handle_margin"
+-    android:layout_marginTop="@dimen/drag_handle_margin"
+-    android:clickable="false"
+-    android:importantForAccessibility="no"
+-    android:src="@drawable/drag_handle"
+-    app:tint="?android:textColorSecondary" />
+diff --git a/res/layout/empty_history_view.xml b/res/layout/empty_history_view.xml
+deleted file mode 100644
+index aa52d74cd5fd068f7529d35d0df8a7b946f6bd40..0000000000000000000000000000000000000000
+--- a/res/layout/empty_history_view.xml
++++ /dev/null
+@@ -1,20 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2016 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<FrameLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:id="@+id/empty_history_view"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent">
+-
+-    <TextView
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:layout_gravity="center"
+-        android:drawableTop="@drawable/ic_history"
+-        android:text="@string/no_history"
+-        android:textSize="20sp" />
+-
+-</FrameLayout>
+diff --git a/res/layout/fragment_history.xml b/res/layout/fragment_history.xml
+deleted file mode 100644
+index 7eb7f0925040eaf2c6eaf671609d7c93efc84520..0000000000000000000000000000000000000000
+--- a/res/layout/fragment_history.xml
++++ /dev/null
+@@ -1,34 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2016 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<LinearLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:clipChildren="true"
+-    android:orientation="vertical">
+-
+-    <androidx.appcompat.widget.Toolbar
+-        android:id="@+id/history_toolbar"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:minHeight="?attr/actionBarSize"
+-        android:navigationContentDescription="@string/desc_navigate_up"
+-        app:navigationIcon="?attr/homeAsUpIndicator"
+-        app:title="@string/title_history" />
+-
+-    <androidx.recyclerview.widget.RecyclerView
+-        android:id="@+id/history_recycler_view"
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent"
+-        android:clipChildren="false"
+-        android:clipToPadding="false"
+-        android:nestedScrollingEnabled="false"
+-        android:paddingBottom="@dimen/history_divider_padding"
+-        app:layoutManager="LinearLayoutManager"
+-        app:reverseLayout="true" />
+-
+-</LinearLayout>
+diff --git a/res/layout/history_item.xml b/res/layout/history_item.xml
+index 914e196c901a11250a94b0525b4ad651b4897358..903732dd7054daf650e0d122961ffd3a13b0d5f8 100644
+--- a/res/layout/history_item.xml
++++ b/res/layout/history_item.xml
+@@ -7,55 +7,43 @@
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+-    android:paddingTop="@dimen/history_divider_padding"
+-    android:clipChildren="false"
+-    android:clipToPadding="false"
+     android:importantForAccessibility="no"
+     android:orientation="vertical">
+ 
+-    <View
+-        android:id="@+id/history_divider"
++    <LinearLayout
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:layout_marginTop="@dimen/history_divider_padding"
+-        android:layout_marginBottom="@dimen/history_divider_padding"
+-        android:background="?android:attr/listDivider"
+-        android:importantForAccessibility="no" />
+-
+-    <TextView
+-        android:id="@+id/history_date"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:fontFamily="sans-serif-medium"
+-        android:paddingStart="@dimen/result_padding_start"
+-        android:paddingEnd="@dimen/result_padding_end"
+-        android:text="@string/title_current_expression"
+-        android:textSize="14dp" />
+-
+-    <com.android.calculator2.CalculatorScrollView
+-        android:id="@+id/history_formula_container"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:overScrollMode="never"
+-        android:scrollbars="none">
++        android:orientation="horizontal">
+ 
+         <com.android.calculator2.AlignedTextView
+-            android:id="@+id/history_formula"
+-            style="@style/HistoryItemTextStyle"
+-            android:layout_width="wrap_content"
+-            android:layout_height="match_parent"
+-            android:ellipsize="none"
+-            android:textColor="@color/display_formula_text_color" />
++            style="@style/PromptTextStyle"
++            android:paddingBottom="@dimen/history_formula_padding_bottom" />
++
++        <com.android.calculator2.CalculatorScrollView
++            android:id="@+id/history_formula_container"
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:overScrollMode="never"
++            android:scrollbars="none">
+ 
+-    </com.android.calculator2.CalculatorScrollView>
++            <com.android.calculator2.AlignedTextView
++                android:id="@+id/history_formula"
++                style="@style/HistoryItemTextStyle.Formula"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:ellipsize="none"
++                android:maxLines="1" />
++        </com.android.calculator2.CalculatorScrollView>
++    </LinearLayout>
+ 
+     <com.android.calculator2.CalculatorResult
+         android:id="@+id/history_result"
+-        style="@style/HistoryItemTextStyle"
++        style="@style/HistoryItemTextStyle.Result"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:bufferType="spannable"
+-        android:maxLines="1"
+-        android:textColor="@color/display_result_text_color" />
++        android:focusable="true"
++        android:maxLines="1" />
+ 
+ </LinearLayout>
+diff --git a/res/layout/input_pad.xml b/res/layout/input_pad.xml
+index c841f7524742a37b5cad625bac986de698418024..301dd67804735df4e5a2a9b86a2866277d7e2367 100644
+--- a/res/layout/input_pad.xml
++++ b/res/layout/input_pad.xml
+@@ -3,271 +3,120 @@
+      SPDX-FileCopyrightText: The LineageOS Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
+-<androidx.constraintlayout.widget.ConstraintLayout
++<com.android.calculator2.KeypadLayout
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:id="@+id/input_pad"
+-    style="@style/PadLayoutStyle"
+     android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:background="?colorSurface">
++    android:layout_height="match_parent">
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/clr"
+         style="@style/PadButtonStyle"
+         android:contentDescription="@string/desc_clr"
+-        android:text="@string/clr"
+-        android:theme="@style/Theme.Button.Action"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
++        android:text="@string/clr" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/paren"
+-        style="@style/PadButtonStyle"
++        style="@style/PadButtonStyle.Operator"
+         android:contentDescription="@string/desc_paren"
+-        android:text="@string/paren"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toStartOf="@id/columnGuide1"
+-        app:layout_constraintTop_toTopOf="parent" />
++        android:text="@string/paren" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/op_pct"
+-        style="@style/PadButtonStyle"
++        style="@style/PadButtonStyle.Operator"
+         android:contentDescription="@string/desc_op_pct"
+-        android:text="@string/op_pct"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toTopOf="parent" />
++        android:text="@string/op_pct" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/op_div"
+-        style="@style/PadButtonStyle"
++        style="@style/PadButtonStyle.Operator"
+         android:contentDescription="@string/desc_op_div"
+-        android:text="@string/op_div"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide1"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toTopOf="parent" />
++        android:text="@string/op_div" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/digit_7"
+         style="@style/PadButtonStyle"
+-        android:text="@string/digit_7"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide1" />
++        android:text="@string/digit_7" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/digit_8"
+         style="@style/PadButtonStyle"
+-        android:text="@string/digit_8"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide1" />
++        android:text="@string/digit_8" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/digit_9"
+         style="@style/PadButtonStyle"
+-        android:text="@string/digit_9"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide1" />
++        android:text="@string/digit_9" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/op_mul"
+-        style="@style/PadButtonStyle"
++        style="@style/PadButtonStyle.Operator"
+         android:contentDescription="@string/desc_op_mul"
+-        android:text="@string/op_mul"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide2"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide1" />
++        android:text="@string/op_mul" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/digit_4"
+         style="@style/PadButtonStyle"
+-        android:text="@string/digit_4"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide2" />
++        android:text="@string/digit_4" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/digit_5"
+         style="@style/PadButtonStyle"
+-        android:text="@string/digit_5"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide2" />
++        android:text="@string/digit_5" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/digit_6"
+         style="@style/PadButtonStyle"
+-        android:text="@string/digit_6"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide2" />
++        android:text="@string/digit_6" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/op_sub"
+-        style="@style/PadButtonStyle"
++        style="@style/PadButtonStyle.Operator"
+         android:contentDescription="@string/desc_op_sub"
+-        android:text="@string/op_sub"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide3"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toTopOf="@id/rowGuide2" />
++        android:text="@string/op_sub" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/digit_1"
+         style="@style/PadButtonStyle"
+-        android:text="@string/digit_1"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide4"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
++        android:text="@string/digit_1" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/digit_2"
+         style="@style/PadButtonStyle"
+-        android:text="@string/digit_2"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="@id/rowGuide4"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
++        android:text="@string/digit_2" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/digit_3"
+         style="@style/PadButtonStyle"
+-        android:text="@string/digit_3"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide4"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
++        android:text="@string/digit_3" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/op_add"
+-        style="@style/PadButtonStyle"
++        style="@style/PadButtonStyle.Operator"
+         android:contentDescription="@string/desc_op_add"
+-        android:text="@string/op_add"
+-        android:theme="@style/Theme.Button.Operator"
+-        app:layout_constraintBottom_toTopOf="@id/rowGuide4"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide3" />
++        android:text="@string/op_add" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/digit_0"
+         style="@style/PadButtonStyle"
+-        android:text="@string/digit_0"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide1"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide4" />
++        android:text="@string/digit_0" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/dec_point"
+         style="@style/PadButtonStyle"
+-        android:contentDescription="@string/desc_dec_point"
+-        android:theme="@style/Theme.Button.Numeric"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide2"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide1"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide4" />
++        android:contentDescription="@string/desc_dec_point" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/del"
+         style="@style/PadButtonStyle.Image"
+         android:contentDescription="@string/desc_del"
+-        android:theme="@style/Theme.Button.Clear"
+-        app:icon="@drawable/ic_del"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/columnGuide3"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide2"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide4" />
++        app:icon="@drawable/ic_del" />
+ 
+     <com.android.calculator2.HapticButton
+         android:id="@+id/eq"
+-        style="@style/PadButtonStyle"
++        style="@style/PadButtonStyle.Equals"
+         android:contentDescription="@string/desc_eq"
+-        android:text="@string/eq"
+-        android:theme="@style/Theme.Button.Equals"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/columnGuide3"
+-        app:layout_constraintTop_toBottomOf="@id/rowGuide4" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide1"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.25" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide2"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.5" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/columnGuide3"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent="0.75" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide1"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.20" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide2"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.4" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide3"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.6" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/rowGuide4"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="horizontal"
+-        app:layout_constraintGuide_percent="0.8" />
++        android:text="@string/eq" />
+ 
+-</androidx.constraintlayout.widget.ConstraintLayout>
++</com.android.calculator2.KeypadLayout>
+diff --git a/res/layout/toolbar.xml b/res/layout/toolbar.xml
+index afc6770eebd053cf3377f62d1c8ee5c1a40b5f8b..113ba2f7d2abd8450a5083158fec4ca576a67518 100644
+--- a/res/layout/toolbar.xml
++++ b/res/layout/toolbar.xml
+@@ -5,17 +5,19 @@
+ -->
+ <androidx.appcompat.widget.Toolbar
+     xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:id="@+id/toolbar"
+     android:layout_width="match_parent"
+-    android:layout_height="?attr/actionBarSize"
+-    android:layout_gravity="top">
++    android:layout_height="@dimen/toolbar_height"
++    android:minHeight="@dimen/toolbar_height"
++    app:contentInsetStart="@dimen/display_padding_horizontal">
+ 
+     <TextView
+         android:id="@+id/mode"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+-        android:fontFamily="sans-serif-medium"
+         android:textAllCaps="true"
+-        android:textSize="16sp" />
++        android:textColor="@color/display_muted_text_color"
++        android:textSize="14sp" />
+ 
+ </androidx.appcompat.widget.Toolbar>
+diff --git a/res/menu/activity_calculator.xml b/res/menu/activity_calculator.xml
+index e7402c72736a91dd4a670a2fba945d14be25b2fa..3b1eff7625d1d442d89ee5f273beaefee3639cfc 100644
+--- a/res/menu/activity_calculator.xml
++++ b/res/menu/activity_calculator.xml
+@@ -3,11 +3,17 @@
+      SPDX-FileCopyrightText: 2015 The Android Open Source Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
+-<menu xmlns:android="http://schemas.android.com/apk/res/android">
++<menu xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto">
+ 
+     <item
+-        android:id="@+id/menu_history"
+-        android:title="@string/menu_history" />
++        android:id="@+id/menu_scientific"
++        android:title="@string/scientific"
++        app:showAsAction="always" />
++
++    <item
++        android:id="@+id/menu_clear_history"
++        android:title="@string/menu_clear_history" />
+ 
+     <item android:id="@+id/menu_leading"
+         android:title="@string/menu_leading" />
+diff --git a/res/menu/fragment_history.xml b/res/menu/fragment_history.xml
+deleted file mode 100644
+index 8b131c9062856bc645fa5e1213a6f0d25b25c425..0000000000000000000000000000000000000000
+--- a/res/menu/fragment_history.xml
++++ /dev/null
+@@ -1,12 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2016 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<menu xmlns:android="http://schemas.android.com/apk/res/android">
+-
+-    <item
+-        android:id="@+id/menu_clear_history"
+-        android:title="@string/menu_clear_history" />
+-
+-</menu>
+diff --git a/res/values-land/dimens.xml b/res/values-land/dimens.xml
+deleted file mode 100644
+index 3afd14e84a662fa81af60f6488259026290824d6..0000000000000000000000000000000000000000
+--- a/res/values-land/dimens.xml
++++ /dev/null
+@@ -1,32 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2016 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<resources>
+-    <!-- Dimens for display formula. -->
+-    <dimen name="formula_padding_top">8dip</dimen>
+-    <dimen name="formula_padding_bottom">28dip</dimen>
+-    <dimen name="formula_padding_start">16dip</dimen>
+-    <dimen name="formula_padding_end">16dip</dimen>
+-    <dimen name="formula_min_textsize">42dip</dimen>
+-    <dimen name="formula_max_textsize">56dip</dimen>
+-    <dimen name="formula_step_textsize">8dip</dimen>
+-
+-    <!-- Dimens for display result. -->
+-    <dimen name="result_padding_top">8dip</dimen>
+-    <dimen name="result_padding_bottom">28dip</dimen>
+-    <dimen name="result_padding_start">16dip</dimen>
+-    <dimen name="result_padding_end">16dip</dimen>
+-    <dimen name="result_textsize">42dip</dimen>
+-
+-    <!-- Pads -->
+-    <dimen name="pads_horizontal_edge_padding">8dp</dimen>
+-    <dimen name="pads_vertical_edge_padding">8dp</dimen>
+-    <dimen name="pads_intra_padding">4dp</dimen>
+-
+-    <!-- Buttons -->
+-    <dimen name="button_horizontal_margin">4dp</dimen>
+-    <dimen name="button_small_horizontal_margin">0dp</dimen>
+-    <dimen name="button_iconsize">22dp</dimen>
+-</resources>
+diff --git a/res/values-land/ratios.xml b/res/values-land/ratios.xml
+deleted file mode 100644
+index ad8e28c65aa4e2b280b4735566c37735f079bb6c..0000000000000000000000000000000000000000
+--- a/res/values-land/ratios.xml
++++ /dev/null
+@@ -1,12 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<resources>
+-    <!-- layout_display_ratio + layout_pads_ratio = 1 -->
+-    <item type="dimen" format="float" name="layout_display_ratio">0.4</item>
+-    <item type="dimen" format="float" name="layout_pads_ratio">0.6</item>
+-
+-    <item type="dimen" format="float" name="layout_advanced_pad_ratio">0.33</item>
+-</resources>
+diff --git a/res/values-land/styles.xml b/res/values-land/styles.xml
+deleted file mode 100644
+index 7ca5972130f160ed8958a3c7fd83d3b04c214ee6..0000000000000000000000000000000000000000
+--- a/res/values-land/styles.xml
++++ /dev/null
+@@ -1,22 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2016 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<resources xmlns:android="http://schemas.android.com/apk/res/android">
+-
+-    <style name="PadLayoutStyle">
+-        <item name="android:paddingTop">@dimen/pads_vertical_edge_padding</item>
+-        <item name="android:paddingBottom">@dimen/pads_vertical_edge_padding</item>
+-        <item name="android:paddingStart">@dimen/pads_intra_padding</item>
+-        <item name="android:paddingEnd">@dimen/pads_horizontal_edge_padding</item>
+-    </style>
+-
+-    <style name="PadLayoutStyle.Advanced">
+-        <item name="android:paddingTop">@dimen/pads_vertical_edge_padding</item>
+-        <item name="android:paddingBottom">@dimen/pads_vertical_edge_padding</item>
+-        <item name="android:paddingStart">@dimen/pads_horizontal_edge_padding</item>
+-        <item name="android:paddingEnd">@dimen/pads_intra_padding</item>
+-    </style>
+-
+-</resources>
+diff --git a/res/values-night-v34/color.xml b/res/values-night-v34/color.xml
+deleted file mode 100644
+index 71f9f31705156a1afaa9e5d6f7bbffde319a0cc1..0000000000000000000000000000000000000000
+--- a/res/values-night-v34/color.xml
++++ /dev/null
+@@ -1,17 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2015 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<resources>
+-
+-    <!-- Display background -->
+-    <color name="history_background_color">@android:color/system_surface_container_dark</color>
+-    <color name="display_background_color">@android:color/system_surface_dark</color>
+-
+-    <!-- Display text -->
+-    <color name="display_formula_text_color">@android:color/system_on_surface_dark</color>
+-    <color name="display_result_text_color">@android:color/system_tertiary_dark</color>
+-    <color name="display_result_exponent_text_color">@android:color/system_tertiary_dark</color>
+-
+-</resources>
+diff --git a/res/values-night/color.xml b/res/values-night/color.xml
+index 3f252d1d4947277aac45b8066217d342e2f0f997..41871816b2a1196fba52566a4fddf9a8be0ca1f7 100644
+--- a/res/values-night/color.xml
++++ b/res/values-night/color.xml
+@@ -1,17 +1,23 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!--
+-     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-FileCopyrightText: 2015 The Android Open Source Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
++<!-- System roles, so the app follows the chosen palette. API 34+. -->
+ <resources>
+ 
+-    <!-- Display background -->
+-    <color name="history_background_color">@color/material_dynamic_neutral30</color>
+-    <color name="display_background_color">@color/material_dynamic_neutral20</color>
++    <color name="display_background_color">@android:color/system_surface_dark</color>
++    <color name="display_formula_text_color">@android:color/system_on_surface_dark</color>
++    <!-- Prompt, finished results, operators and the equals key -->
++    <color name="display_accent_text_color">@android:color/system_primary_dark</color>
++    <!-- Text on display_accent_text_color -->
++    <color name="display_on_accent_text_color">@android:color/system_on_primary_dark</color>
++    <!-- Results that are still changing, and labels -->
++    <color name="display_muted_text_color">@android:color/system_on_surface_variant_dark</color>
++    <color name="display_error_text_color">@android:color/system_error_dark</color>
+ 
+-    <!-- Display text -->
+-    <color name="display_formula_text_color">@color/material_dynamic_neutral90</color>
+-    <color name="display_result_text_color">@color/material_dynamic_neutral70</color>
+-    <color name="display_result_exponent_text_color">@color/material_dynamic_secondary60</color>
++    <!-- Keys -->
++    <color name="pad_button_color">@android:color/system_surface_container_dark</color>
++    <color name="pad_button_frame_color">@android:color/system_outline_variant_dark</color>
+ 
+ </resources>
+diff --git a/res/values-sw600dp-land/dimens.xml b/res/values-sw600dp-land/dimens.xml
+deleted file mode 100644
+index e07a2d1485d30501b284bf5ab5e79770c70d4d3f..0000000000000000000000000000000000000000
+--- a/res/values-sw600dp-land/dimens.xml
++++ /dev/null
+@@ -1,22 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2016 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<resources>
+-    <!-- Dimens for display formula. -->
+-    <dimen name="formula_padding_top">32dip</dimen>
+-    <dimen name="formula_padding_bottom">22dip</dimen>
+-    <dimen name="formula_padding_start">44dip</dimen>
+-    <dimen name="formula_padding_end">44dip</dimen>
+-    <dimen name="formula_min_textsize">32dip</dimen>
+-    <dimen name="formula_max_textsize">128dip</dimen>
+-    <dimen name="formula_step_textsize">8dip</dimen>
+-
+-    <!-- Dimens for display result. -->
+-    <dimen name="result_padding_top">22dip</dimen>
+-    <dimen name="result_padding_bottom">44dip</dimen>
+-    <dimen name="result_padding_start">44dip</dimen>
+-    <dimen name="result_padding_end">44dip</dimen>
+-    <dimen name="result_textsize">72dip</dimen>
+-</resources>
+diff --git a/res/values-sw600dp/dimens.xml b/res/values-sw600dp/dimens.xml
+deleted file mode 100644
+index 9431a5af32a6a6e49fc8dd602b348ac529f1967d..0000000000000000000000000000000000000000
+--- a/res/values-sw600dp/dimens.xml
++++ /dev/null
+@@ -1,34 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2016 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<resources>
+-    <dimen name="drag_handle_margin">16dp</dimen>
+-
+-    <!-- Dimens for display formula. -->
+-    <dimen name="formula_padding_top">32dip</dimen>
+-    <dimen name="formula_padding_bottom">22dip</dimen>
+-    <dimen name="formula_padding_start">44dip</dimen>
+-    <dimen name="formula_padding_end">44dip</dimen>
+-    <dimen name="formula_min_textsize">48dip</dimen>
+-    <dimen name="formula_max_textsize">128dip</dimen>
+-    <dimen name="formula_step_textsize">8dip</dimen>
+-
+-    <!-- Dimens for display result. -->
+-    <dimen name="result_padding_top">22dip</dimen>
+-    <dimen name="result_padding_bottom">64dip</dimen>
+-    <dimen name="result_padding_start">44dip</dimen>
+-    <dimen name="result_padding_end">44dip</dimen>
+-    <dimen name="result_textsize">72dip</dimen>
+-
+-    <!-- Pads -->
+-    <dimen name="pads_horizontal_edge_padding">16dp</dimen>
+-    <dimen name="pads_vertical_edge_padding">16dp</dimen>
+-    <dimen name="pads_intra_padding">8dp</dimen>
+-
+-    <!-- Buttons -->
+-    <dimen name="button_horizontal_margin">6dp</dimen>
+-    <dimen name="button_small_horizontal_margin">4dp</dimen>
+-    <dimen name="button_iconsize">42dp</dimen>
+-</resources>
+diff --git a/res/values-v34/color.xml b/res/values-v34/color.xml
+deleted file mode 100644
+index 0467def3e1d257624ad7f4fa25175127089feb56..0000000000000000000000000000000000000000
+--- a/res/values-v34/color.xml
++++ /dev/null
+@@ -1,17 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2015 The Android Open Source Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<resources>
+-
+-    <!-- Display background -->
+-    <color name="history_background_color">@android:color/system_surface_container_light</color>
+-    <color name="display_background_color">@android:color/system_surface_light</color>
+-
+-    <!-- Display text -->
+-    <color name="display_formula_text_color">@android:color/system_on_surface_light</color>
+-    <color name="display_result_text_color">@android:color/system_tertiary_light</color>
+-    <color name="display_result_exponent_text_color">@android:color/system_tertiary_light</color>
+-
+-</resources>
+diff --git a/res/values/color.xml b/res/values/color.xml
+index d49facddd82ff5598a83f9724c234ac11fb8e832..11578ff07b7559e87b666e4f10b3c3d9f099db0e 100644
+--- a/res/values/color.xml
++++ b/res/values/color.xml
+@@ -3,15 +3,21 @@
+      SPDX-FileCopyrightText: 2015 The Android Open Source Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
++<!-- System roles, so the app follows the chosen palette. API 34+. -->
+ <resources>
+ 
+-    <!-- Display background -->
+-    <color name="history_background_color">@color/material_dynamic_neutral95</color>
+-    <color name="display_background_color">@color/material_dynamic_neutral90</color>
++    <color name="display_background_color">@android:color/system_surface_light</color>
++    <color name="display_formula_text_color">@android:color/system_on_surface_light</color>
++    <!-- Prompt, finished results, operators and the equals key -->
++    <color name="display_accent_text_color">@android:color/system_primary_light</color>
++    <!-- Text on display_accent_text_color -->
++    <color name="display_on_accent_text_color">@android:color/system_on_primary_light</color>
++    <!-- Results that are still changing, and labels -->
++    <color name="display_muted_text_color">@android:color/system_on_surface_variant_light</color>
++    <color name="display_error_text_color">@android:color/system_error_light</color>
+ 
+-    <!-- Display text -->
+-    <color name="display_formula_text_color">@color/material_dynamic_neutral20</color>
+-    <color name="display_result_text_color">@color/material_dynamic_neutral40</color>
+-    <color name="display_result_exponent_text_color">@color/material_dynamic_neutral40</color>
++    <!-- Keys -->
++    <color name="pad_button_color">@android:color/system_surface_container_light</color>
++    <color name="pad_button_frame_color">@android:color/system_outline_variant_light</color>
+ 
+ </resources>
+diff --git a/res/values/dimens.xml b/res/values/dimens.xml
+index 0fd3098b0e9bec3302617dcfe00b1f4f85a53397..c58d0b84016acadb7d0468b01c600bef93ecb9ce 100644
+--- a/res/values/dimens.xml
++++ b/res/values/dimens.xml
+@@ -5,37 +5,25 @@
+ -->
+ <resources>
+ 
+-    <dimen name="history_divider_padding">14dip</dimen>
++    <dimen name="toolbar_height">48dp</dimen>
++    <dimen name="display_padding_horizontal">14dp</dimen>
++    <dimen name="prompt_width">42dp</dimen>
+ 
+-    <dimen name="history_item_text_padding_top">8dip</dimen>
+-    <dimen name="history_item_text_padding_bottom">16dip</dimen>
++    <!-- Log. The result line is a touch target, so it is at least 48dp high. -->
++    <dimen name="log_padding_top">8dp</dimen>
++    <dimen name="history_textsize">20sp</dimen>
++    <dimen name="history_formula_padding_bottom">4dp</dimen>
++    <dimen name="history_result_padding_top">12dp</dimen>
++    <dimen name="history_result_padding_bottom">22dp</dimen>
+ 
+-    <dimen name="drag_handle_margin">8dp</dimen>
+-    <dimen name="display_corner_radius">16dp</dimen>
++    <!-- Current calculation -->
++    <dimen name="formula_padding_bottom">10dp</dimen>
++    <dimen name="formula_min_textsize">20sp</dimen>
++    <dimen name="formula_max_textsize">28sp</dimen>
++    <dimen name="formula_step_textsize">2sp</dimen>
++    <dimen name="result_padding_top">8dp</dimen>
++    <dimen name="result_padding_bottom">18dp</dimen>
++    <dimen name="result_textsize">28sp</dimen>
+ 
+-    <!-- Dimens for display formula. -->
+-    <dimen name="formula_padding_top">16dip</dimen>
+-    <dimen name="formula_padding_bottom">8dip</dimen>
+-    <dimen name="formula_padding_start">16dip</dimen>
+-    <dimen name="formula_padding_end">16dip</dimen>
+-    <dimen name="formula_min_textsize">32dip</dimen>
+-    <dimen name="formula_max_textsize">48dip</dimen>
+-    <dimen name="formula_step_textsize">8dip</dimen>
+-
+-    <!-- Dimens for display result. -->
+-    <dimen name="result_padding_top">8dip</dimen>
+-    <dimen name="result_padding_bottom">32dip</dimen>
+-    <dimen name="result_padding_start">16dip</dimen>
+-    <dimen name="result_padding_end">16dip</dimen>
+-    <dimen name="result_textsize">32dip</dimen>
+-
+-    <!-- Pads -->
+-    <dimen name="pads_horizontal_edge_padding">8dp</dimen>
+-    <dimen name="pads_vertical_edge_padding">8dp</dimen>
+-    <dimen name="pads_intra_padding">4dp</dimen>
+-
+-    <!-- Buttons -->
+-    <dimen name="button_horizontal_margin">4dp</dimen>
+-    <dimen name="button_small_horizontal_margin">2dp</dimen>
+-    <dimen name="button_iconsize">48dp</dimen>
++    <dimen name="button_frame_width">1dp</dimen>
+ </resources>
+diff --git a/res/values/ratios.xml b/res/values/ratios.xml
+deleted file mode 100644
+index 0995ba8e81396bfbad40d58b17148834ed6574ce..0000000000000000000000000000000000000000
+--- a/res/values/ratios.xml
++++ /dev/null
+@@ -1,13 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<resources>
+-    <!-- layout_display_ratio + layout_pads_ratio = 1 -->
+-    <item type="dimen" format="float" name="layout_display_ratio">0.3</item>
+-    <!-- layout_pads_ratio = layout_advanced_pad_ratio + layout_input_pad_ratio -->
+-    <item type="dimen" format="float" name="layout_pads_ratio">0.7</item>
+-    <item type="dimen" format="float" name="layout_advanced_pad_ratio">0.2</item>
+-    <item type="dimen" format="float" name="layout_input_pad_ratio">0.5</item>
+-</resources>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 39c91c5fd05f237320edc1964ca4a4b007e3ada4..9b4302c9bc28f152b5a3bde1cbe8640c1ff7d998 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -107,7 +107,7 @@
+     <!-- Equals button (e.g. "1 + 2 = ?"). [CHAR_LIMIT=1] -->
+     <string name="eq" translatable="false">=</string>
+     <!-- Clear button to clear the currently entered expression. [CHAR_LIMIT=1] -->
+-    <string name="clr" translatable="false">AC</string>
++    <string name="clr" translatable="false">C</string>
+     <!--
+       Announced when all characters are removed from Formula, e.g. after clear. [CHAR_LIMIT=NONE]
+       -->
+@@ -275,7 +275,7 @@
+     <!-- Menu option to access calculation history. [CHAR_LIMIT=40] -->
+     <string name="menu_history">History</string>
+     <!-- Menu option to clear calculation history and memory. [CHAR_LIMIT=40] -->
+-    <string name="menu_clear_history">Clear</string>
++    <string name="menu_clear_history">Clear history</string>
+ 
+     <!-- Action bar title in history page. [CHAR_LIMIT=40] -->
+     <string name="title_history">History</string>
+@@ -295,4 +295,15 @@
+     <!-- Placeholder string when there is no history to be shown. [CHAR_LIMIT=40] -->
+     <string name="no_history">No History</string>
+ 
++    <!-- Shown in front of every calculation. Not read aloud. -->
++    <string name="prompt" translatable="false">&gt;</string>
++    <!-- Toolbar button for the scientific keys -->
++    <string name="scientific" translatable="false">f(x)</string>
++    <!-- Content description for the "f(x)" button while the keys are hidden. [CHAR_LIMIT=NONE] -->
++    <string name="desc_scientific_off">show scientific functions</string>
++    <!-- Content description for the "f(x)" button while the keys are visible. [CHAR_LIMIT=NONE] -->
++    <string name="desc_scientific_on">hide scientific functions</string>
++    <!-- Accessibility action on an earlier result, "Double tap to …". [CHAR_LIMIT=NONE] -->
++    <string name="desc_reuse_result">use this result</string>
++
+ </resources>
+diff --git a/res/values/styles.xml b/res/values/styles.xml
+index 76c5be96e05980e5732c8ee70407b6aac2ba8948..4acf400cafb456dd29b3abd6620409ddefcbee61 100644
+--- a/res/values/styles.xml
++++ b/res/values/styles.xml
+@@ -5,91 +5,120 @@
+ -->
+ <resources xmlns:android="http://schemas.android.com/apk/res/android">
+ 
++    <!-- The system family is JetBrains Mono on JesusOS. Its code ligatures do not belong in math. -->
+     <style name="DisplayTextStyle" parent="Widget.MaterialComponents.TextView">
+         <item name="android:cursorVisible">false</item>
+-        <item name="fontFamily">sans-serif</item>
++        <item name="android:fontFamily">google-sans-flex</item>
++        <item name="fontFamily">google-sans-flex</item>
+         <item name="android:includeFontPadding">false</item>
+-        <item name="android:gravity">bottom|end</item>
+-        <item name="android:textAlignment">viewEnd</item>
+-        <item name="android:fontFeatureSettings">tnum, cv03, cv04</item>
++        <item name="android:fontFeatureSettings">"calt" 0</item>
++        <item name="android:textColor">@color/display_formula_text_color</item>
+     </style>
+ 
+     <style name="DisplayTextStyle.Formula">
+-        <item name="android:paddingTop">@dimen/formula_padding_top</item>
+         <item name="android:paddingBottom">@dimen/formula_padding_bottom</item>
+-        <item name="android:paddingStart">@dimen/formula_padding_start</item>
+-        <item name="android:paddingEnd">@dimen/formula_padding_end</item>
+-        <item name="android:gravity">bottom</item>
++        <item name="android:paddingEnd">@dimen/display_padding_horizontal</item>
++        <item name="android:gravity">bottom|start</item>
+         <item name="minTextSize">@dimen/formula_min_textsize</item>
+         <item name="maxTextSize">@dimen/formula_max_textsize</item>
+         <item name="stepTextSize">@dimen/formula_step_textsize</item>
+-        <item name="android:fontFeatureSettings">tnum, cv03, cv04</item>
+     </style>
+ 
+     <style name="DisplayTextStyle.Result">
+         <item name="android:paddingTop">@dimen/result_padding_top</item>
+         <item name="android:paddingBottom">@dimen/result_padding_bottom</item>
+-        <item name="android:paddingStart">@dimen/result_padding_start</item>
+-        <item name="android:paddingEnd">@dimen/result_padding_end</item>
+-        <item name="android:gravity">bottom</item>
++        <item name="android:paddingStart">@dimen/display_padding_horizontal</item>
++        <item name="android:paddingEnd">@dimen/display_padding_horizontal</item>
++        <item name="android:gravity">bottom|end</item>
++        <item name="android:textColor">@color/display_muted_text_color</item>
+         <item name="android:textSize">@dimen/result_textsize</item>
+-        <item name="android:fontFeatureSettings">tnum, cv03, cv04</item>
+     </style>
+ 
+     <style name="HistoryItemTextStyle" parent="DisplayTextStyle">
+-        <item name="android:layout_gravity">bottom|end</item>
+-        <item name="android:paddingTop">@dimen/history_item_text_padding_top</item>
+-        <item name="android:paddingBottom">@dimen/history_item_text_padding_bottom</item>
+-        <!-- Note: result_padding_start == formula_padding_start. -->
+-        <item name="android:paddingStart">@dimen/result_padding_start</item>
+-        <item name="android:paddingEnd">@dimen/result_padding_end</item>
+-        <item name="android:textSize">@dimen/result_textsize</item>
++        <item name="android:textSize">@dimen/history_textsize</item>
+     </style>
+ 
+-    <style name="PadButtonStyle" parent="Widget.Material3Expressive.Button">
+-        <item name="android:layout_width">0dip</item>
+-        <item name="android:layout_height">0dip</item>
++    <style name="HistoryItemTextStyle.Formula">
++        <item name="android:paddingBottom">@dimen/history_formula_padding_bottom</item>
++        <item name="android:paddingEnd">@dimen/display_padding_horizontal</item>
++    </style>
++
++    <style name="HistoryItemTextStyle.Result">
++        <item name="android:paddingTop">@dimen/history_result_padding_top</item>
++        <item name="android:paddingBottom">@dimen/history_result_padding_bottom</item>
++        <item name="android:paddingStart">@dimen/display_padding_horizontal</item>
++        <item name="android:paddingEnd">@dimen/display_padding_horizontal</item>
++        <item name="android:gravity">bottom|end</item>
++        <item name="android:textColor">@color/display_accent_text_color</item>
++    </style>
++
++    <!-- The ">" in front of a calculation -->
++    <style name="PromptTextStyle" parent="DisplayTextStyle">
++        <item name="android:layout_width">@dimen/prompt_width</item>
++        <item name="android:layout_height">wrap_content</item>
++        <item name="android:layout_gravity">bottom</item>
++        <item name="android:paddingStart">@dimen/display_padding_horizontal</item>
++        <item name="android:importantForAccessibility">no</item>
++        <item name="android:text">@string/prompt</item>
++        <item name="android:textColor">@color/display_accent_text_color</item>
++        <item name="android:textSize">@dimen/history_textsize</item>
++        <item name="android:textStyle">bold</item>
++    </style>
++
++    <style name="PromptTextStyle.Current">
++        <item name="android:textSize">@dimen/formula_max_textsize</item>
++    </style>
++
++    <!-- KeypadLayout sets the size, corners and text size from the size of the screen. -->
++    <style name="PadButtonStyle" parent="Widget.Material3.Button.UnelevatedButton">
++        <item name="android:layout_width">match_parent</item>
++        <item name="android:layout_height">match_parent</item>
+         <item name="android:gravity">center</item>
+         <item name="android:includeFontPadding">false</item>
++        <item name="android:insetTop">0dp</item>
++        <item name="android:insetBottom">0dp</item>
++        <item name="android:minWidth">0dp</item>
++        <item name="android:minHeight">0dp</item>
+         <item name="android:padding">0dp</item>
+         <item name="android:paddingStart">0dp</item>
+         <item name="android:paddingEnd">0dp</item>
++        <item name="android:maxLines">1</item>
+         <item name="android:onClick">onButtonClick</item>
+-        <item name="android:fontFeatureSettings">tnum, cv03, cv04</item>
+-        <item name="android:layout_marginHorizontal">@dimen/button_horizontal_margin</item>
++        <item name="android:fontFamily">google-sans-flex</item>
++        <item name="fontFamily">google-sans-flex</item>
++        <item name="android:textStyle">bold</item>
++        <item name="android:letterSpacing">0</item>
++        <item name="android:textColor">@color/display_formula_text_color</item>
++        <item name="iconTint">@color/display_formula_text_color</item>
++        <item name="backgroundTint">@color/pad_button_color</item>
++        <item name="rippleColor">@color/pad_button_frame_color</item>
++        <item name="strokeColor">@color/pad_button_frame_color</item>
++        <item name="strokeWidth">@dimen/button_frame_width</item>
+     </style>
+ 
+-    <style name="PadButtonStyle.Caps">
+-        <item name="textAllCaps">true</item>
++    <style name="PadButtonStyle.Operator">
++        <item name="android:textColor">@color/display_accent_text_color</item>
++    </style>
++
++    <style name="PadButtonStyle.Equals">
++        <item name="android:textColor">@color/display_on_accent_text_color</item>
++        <item name="backgroundTint">@color/display_accent_text_color</item>
++        <item name="strokeColor">@color/display_accent_text_color</item>
+     </style>
+ 
+     <style name="PadButtonStyle.Image">
+         <item name="iconGravity">textStart</item>
+         <item name="iconPadding">0dp</item>
+-        <item name="iconSize">@dimen/button_iconsize</item>
+-    </style>
+-
+-    <style name="PadButtonStyle.SmallCaps">
+-        <item name="textAllCaps">true</item>
+-        <item name="android:layout_marginHorizontal">@dimen/button_small_horizontal_margin</item>
+     </style>
+ 
+-    <style name="PadButtonStyle.SmallText">
+-        <item name="android:layout_marginHorizontal">@dimen/button_small_horizontal_margin</item>
++    <style name="PadButtonStyle.Advanced">
++        <item name="android:textStyle">normal</item>
+     </style>
+ 
+-    <style name="PadLayoutStyle">
+-        <item name="android:paddingTop">@dimen/pads_intra_padding</item>
+-        <item name="android:paddingBottom">@dimen/pads_vertical_edge_padding</item>
+-        <item name="android:paddingStart">@dimen/pads_horizontal_edge_padding</item>
+-        <item name="android:paddingEnd">@dimen/pads_horizontal_edge_padding</item>
+-    </style>
+-
+-    <style name="PadLayoutStyle.Advanced">
+-        <item name="android:paddingTop">@dimen/pads_vertical_edge_padding</item>
+-        <item name="android:paddingBottom">@dimen/pads_intra_padding</item>
+-        <item name="android:paddingStart">@dimen/pads_horizontal_edge_padding</item>
+-        <item name="android:paddingEnd">@dimen/pads_horizontal_edge_padding</item>
++    <style name="PadButtonStyle.Advanced.Caps">
++        <item name="android:textAllCaps">true</item>
++        <item name="textAllCaps">true</item>
++        <item name="android:textColor">@color/display_accent_text_color</item>
+     </style>
+ 
+ </resources>
+diff --git a/res/values/themes.xml b/res/values/themes.xml
+index 6fbc2af27c70c0d8855d2dff3276f66bcd3ae8c5..48bb1a7df16a26617af4ed12e5e441faaf4b974e 100644
+--- a/res/values/themes.xml
++++ b/res/values/themes.xml
+@@ -6,57 +6,46 @@
+ <resources>
+ 
+     <style name="Theme" parent="Theme.Material3Expressive.DayNight">
+-        <item name="android:statusBarColor">@color/display_background_color</item>
++        <item name="android:fontFamily">google-sans-flex</item>
++        <item name="android:windowBackground">@color/display_background_color</item>
++        <item name="android:statusBarColor">@android:color/transparent</item>
+         <item name="android:windowLightStatusBar">?isLightTheme</item>
+-        <item name="android:navigationBarColor">?colorSurface</item>
++        <item name="android:navigationBarColor">@android:color/transparent</item>
+         <item name="android:windowLightNavigationBar">?isLightTheme</item>
++        <item name="colorPrimary">@color/display_accent_text_color</item>
++        <item name="colorOnPrimary">@color/display_on_accent_text_color</item>
++        <item name="colorSurface">@color/display_background_color</item>
++        <item name="colorOnSurface">@color/display_formula_text_color</item>
++        <item name="colorOnSurfaceVariant">@color/display_muted_text_color</item>
++        <item name="colorSurfaceContainer">@color/pad_button_color</item>
++        <item name="colorSurfaceContainerHigh">@color/pad_button_color</item>
++        <item name="colorOutline">@color/pad_button_frame_color</item>
++        <item name="colorError">@color/display_error_text_color</item>
++        <item name="colorControlNormal">@color/display_muted_text_color</item>
++        <item name="actionMenuTextColor">@color/display_accent_text_color</item>
++        <item name="actionMenuTextAppearance">@style/ActionTextStyle</item>
++    </style>
++
++    <style name="ActionTextStyle" parent="TextAppearance.Material3.LabelLarge">
++        <item name="android:fontFamily">google-sans-flex</item>
++        <item name="fontFamily">google-sans-flex</item>
++        <item name="android:textSize">16sp</item>
++        <item name="android:textStyle">bold</item>
++        <item name="android:textAllCaps">false</item>
++        <item name="textAllCaps">false</item>
+     </style>
+ 
+     <style name="Theme.Calculator">
+         <item name="windowActionModeOverlay">true</item>
+         <item name="android:windowContentOverlay">@null</item>
+         <item name="windowNoTitle">true</item>
++        <item name="windowActionBar">false</item>
+         <item name="android:layoutDirection">ltr</item>
+     </style>
+ 
+-    <style name="Theme.Licenses" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+-        <item name="android:statusBarColor">?colorSurface</item>
+-        <item name="android:windowLightStatusBar">?isLightTheme</item>
+-        <item name="android:navigationBarColor">?colorSurface</item>
+-        <item name="android:windowLightNavigationBar">?isLightTheme</item>
+-    </style>
+-
+-    <style name="Theme.Button" parent="ThemeOverlay.Material3Expressive.Button.TextButton">
+-    </style>
+-
+-    <style name="Theme.Button.Advanced">
+-        <item name="colorContainer">?colorSurface</item>
+-        <item name="colorOnContainer">?colorOnSurface</item>
+-    </style>
+-
+-    <style name="Theme.Button.Numeric">
+-        <item name="colorContainer">?colorSurfaceVariant</item>
+-        <item name="colorOnContainer">?colorOnSurface</item>
+-    </style>
+-
+-    <style name="Theme.Button.Operator">
+-        <item name="colorContainer">?colorSecondaryContainer</item>
+-        <item name="colorOnContainer">?colorOnSecondaryContainer</item>
+-    </style>
+-
+-    <style name="Theme.Button.Clear">
+-        <item name="colorContainer">?colorSurfaceVariant</item>
+-        <item name="colorOnContainer">?colorOnSurfaceVariant</item>
+-    </style>
+-
+-    <style name="Theme.Button.Action">
+-        <item name="colorContainer">?colorPrimaryContainer</item>
+-        <item name="colorOnContainer">?colorOnPrimaryContainer</item>
+-    </style>
+-
+-    <style name="Theme.Button.Equals">
+-        <item name="colorContainer">?colorTertiary</item>
+-        <item name="colorOnContainer">?colorOnTertiary</item>
++    <style name="Theme.Licenses">
++        <item name="windowActionBar">false</item>
++        <item name="windowNoTitle">true</item>
+     </style>
+ 
+ </resources>
+diff --git a/res/xml-land/activity_calculator_scene.xml b/res/xml-land/activity_calculator_scene.xml
+deleted file mode 100644
+index 0097c876c82ebfd69c944b86a60cd8dec45f6730..0000000000000000000000000000000000000000
+--- a/res/xml-land/activity_calculator_scene.xml
++++ /dev/null
+@@ -1,47 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<MotionScene xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:motion="http://schemas.android.com/apk/res-auto">
+-
+-    <Transition
+-        motion:constraintSetEnd="@+id/end_state"
+-        motion:constraintSetStart="@+id/start_state"
+-        motion:duration="1000"
+-        motion:layoutDuringTransition="honorRequest">
+-        <OnSwipe
+-            motion:dragDirection="dragDown"
+-            motion:limitBoundsTo="@id/display"
+-            motion:touchAnchorId="@id/display"
+-            motion:touchAnchorSide="bottom" />
+-    </Transition>
+-
+-    <ConstraintSet android:id="@+id/start_state" />
+-
+-    <ConstraintSet android:id="@+id/end_state">
+-        <Constraint
+-            android:id="@id/history_frame"
+-            android:layout_width="match_parent"
+-            motion:layout_constraintBottom_toTopOf="@id/display"
+-            motion:layout_constraintTop_toTopOf="parent" />
+-        <Constraint
+-            android:id="@id/display"
+-            android:layout_width="match_parent"
+-            motion:layout_constraintBottom_toTopOf="@id/advanced_pad"
+-            motion:layout_constraintHeight_percent="@dimen/layout_display_ratio" />
+-        <Constraint
+-            android:id="@id/advanced_pad"
+-            motion:layout_constraintBottom_toBottomOf="@id/animation_helper"
+-            motion:layout_constraintEnd_toStartOf="@id/layout_vertical_guideline"
+-            motion:layout_constraintHeight_percent="@dimen/layout_pads_ratio"
+-            motion:layout_constraintStart_toStartOf="parent" />
+-        <Constraint
+-            android:id="@id/input_pad"
+-            motion:layout_constraintBottom_toBottomOf="@id/animation_helper"
+-            motion:layout_constraintEnd_toEndOf="parent"
+-            motion:layout_constraintHeight_percent="@dimen/layout_pads_ratio"
+-            motion:layout_constraintStart_toEndOf="@id/layout_vertical_guideline" />
+-    </ConstraintSet>
+-</MotionScene>
+diff --git a/res/xml/activity_calculator_scene.xml b/res/xml/activity_calculator_scene.xml
+deleted file mode 100644
+index 655f2d0af662eaa11c3422279d1d1e6bdf34bafd..0000000000000000000000000000000000000000
+--- a/res/xml/activity_calculator_scene.xml
++++ /dev/null
+@@ -1,57 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<MotionScene xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:motion="http://schemas.android.com/apk/res-auto">
+-
+-    <Transition
+-        motion:constraintSetEnd="@+id/end_state"
+-        motion:constraintSetStart="@+id/start_state"
+-        motion:duration="1000"
+-        motion:layoutDuringTransition="honorRequest">
+-        <OnSwipe
+-            motion:dragDirection="dragDown"
+-            motion:limitBoundsTo="@id/display"
+-            motion:touchAnchorId="@id/display"
+-            motion:touchAnchorSide="bottom" />
+-    </Transition>
+-
+-    <ConstraintSet android:id="@+id/start_state" />
+-
+-    <ConstraintSet android:id="@+id/end_state">
+-        <Constraint
+-            android:id="@id/history_frame"
+-            android:layout_width="0dp"
+-            android:layout_height="0dp"
+-            motion:layout_constraintBottom_toTopOf="@id/display"
+-            motion:layout_constraintEnd_toEndOf="parent"
+-            motion:layout_constraintStart_toStartOf="parent"
+-            motion:layout_constraintTop_toTopOf="parent" />
+-        <Constraint
+-            android:id="@+id/display"
+-            android:layout_width="0dp"
+-            android:layout_height="0dp"
+-            motion:layout_constraintBottom_toTopOf="@id/advanced_pad"
+-            motion:layout_constraintEnd_toEndOf="parent"
+-            motion:layout_constraintHeight_percent="@dimen/layout_display_ratio"
+-            motion:layout_constraintStart_toStartOf="parent" />
+-        <Constraint
+-            android:id="@id/advanced_pad"
+-            android:layout_width="0dp"
+-            android:layout_height="0dp"
+-            motion:layout_constraintBottom_toTopOf="@id/input_pad"
+-            motion:layout_constraintEnd_toEndOf="parent"
+-            motion:layout_constraintHeight_percent="@dimen/layout_advanced_pad_ratio"
+-            motion:layout_constraintStart_toStartOf="parent" />
+-        <Constraint
+-            android:id="@id/input_pad"
+-            android:layout_width="0dp"
+-            android:layout_height="0dp"
+-            motion:layout_constraintBottom_toBottomOf="@id/animation_helper"
+-            motion:layout_constraintEnd_toEndOf="parent"
+-            motion:layout_constraintHeight_percent="@dimen/layout_input_pad_ratio"
+-            motion:layout_constraintStart_toStartOf="parent" />
+-    </ConstraintSet>
+-</MotionScene>
+diff --git a/src/com/android/calculator2/Calculator.java b/src/com/android/calculator2/Calculator.java
+index 65515705690e38bce9a6ea216fd747f898bd1846..29ac9cf252a066881d1d24b3a3700c127d968bf0 100644
+--- a/src/com/android/calculator2/Calculator.java
++++ b/src/com/android/calculator2/Calculator.java
+@@ -21,10 +21,11 @@ import android.animation.ObjectAnimator;
+ import android.content.ClipData;
+ import android.content.DialogInterface;
+ import android.content.Intent;
++import android.content.SharedPreferences;
+ import android.content.res.Resources;
+-import android.graphics.Color;
+ import android.net.Uri;
+ import android.os.Bundle;
++import android.preference.PreferenceManager;
+ import android.text.Editable;
+ import android.text.SpannableStringBuilder;
+ import android.text.Spanned;
+@@ -48,14 +49,12 @@ import android.widget.TextView;
+ import androidx.annotation.NonNull;
+ import androidx.annotation.StringRes;
+ import androidx.appcompat.app.AppCompatActivity;
+-import androidx.constraintlayout.motion.widget.MotionLayout;
+ import androidx.core.content.ContextCompat;
+ import androidx.core.graphics.Insets;
+ import androidx.core.view.ViewCompat;
+ import androidx.core.view.WindowCompat;
+ import androidx.core.view.WindowInsetsCompat;
+-import androidx.fragment.app.Fragment;
+-import androidx.fragment.app.FragmentManager;
++import androidx.recyclerview.widget.RecyclerView;
+ 
+ import com.android.calculator2.CalculatorFormula.OnTextSizeChangeListener;
+ 
+@@ -118,6 +117,9 @@ public class Calculator extends AppCompatActivity
+      */
+     private static final String KEY_EVAL_STATE = NAME + "_eval_state";
+     private static final String KEY_INVERSE_MODE = NAME + "_inverse_mode";
++    /** Preference: whether the scientific keys are visible. */
++    private static final String KEY_PREF_SCIENTIFIC = "scientific";
++    private static final String CLEAR_DIALOG_TAG = "clear";
+ 
+     private final ViewTreeObserver.OnPreDrawListener mPreDrawListener =
+             new ViewTreeObserver.OnPreDrawListener() {
+@@ -216,7 +218,10 @@ public class Calculator extends AppCompatActivity
+     private HapticButton mDeleteButton;
+     private CalculatorResult mResultText;
+     private HorizontalScrollView mFormulaContainer;
+-    private MotionLayout mMainCalculator;
++    private RecyclerView mLog;
++    private HistoryAdapter mLogAdapter;
++    private View mNextPrompt;
++    private View mAdvancedPad;
+ 
+     private TextView mInverseToggle;
+     private TextView mModeToggle;
+@@ -228,13 +233,6 @@ public class Calculator extends AppCompatActivity
+     // been added to the underlying expression.
+     private String mUnprocessedChars = null;
+ 
+-    // Color to highlight unprocessed characters from physical keyboard.
+-    // TODO: should probably match this to the error color?
+-    private ForegroundColorSpan mUnprocessedColorSpan = new ForegroundColorSpan(Color.RED);
+-
+-    // Whether the display is one line.
+-    private boolean mIsOneLine;
+-
+     /**
+      * Map the old saved state to a new state reflecting requested result reevaluation.
+      */
+@@ -287,10 +285,7 @@ public class Calculator extends AppCompatActivity
+ 
+     private void restoreDisplay() {
+         onModeChanged(mEvaluator.getDegreeMode(Evaluator.MAIN_INDEX));
+-        if (mCurrentState != CalculatorState.RESULT
+-            && mCurrentState != CalculatorState.INIT_FOR_RESULT) {
+-            redisplayFormula();
+-        }
++        redisplayFormula();
+         if (mCurrentState == CalculatorState.INPUT) {
+             // This resultText will explicitly call evaluateAndNotify when ready.
+             mResultText.setShouldEvaluateResult(CalculatorResult.SHOULD_EVALUATE, this);
+@@ -300,6 +295,33 @@ public class Calculator extends AppCompatActivity
+             // Request evaluation when we know display width.
+             mResultText.setShouldEvaluateResult(CalculatorResult.SHOULD_REQUIRE, this);
+         }
++        updateLog();
++    }
++
++    /**
++     * Show every finished calculation above the prompt. A result that was just computed is still
++     * in the formula and result views, so it only moves to the log with the next input.
++     */
++    private void updateLog() {
++        mLogAdapter.setNewestIndex(mEvaluator.getMaxIndex() - (isResultLayout() ? 1 : 0));
++        mLog.scrollToPosition(0);
++    }
++
++    /**
++     * Use the result of an earlier calculation as the next value of the current one.
++     */
++    private void reuseResult(long index) {
++        cancelUnrequested();
++        cancelIfEvaluating(false);
++        if (haveUnprocessed() || !mEvaluator.hasResult(index)) {
++            return;
++        }
++        clearIfNotInputState();
++        if (mEvaluator.getExpr(Evaluator.MAIN_INDEX).hasTrailingValue()) {
++            addKeyToExpr(R.id.op_mul);
++        }
++        mEvaluator.appendExpr(index);
++        redisplayAfterFormulaChange();
+     }
+ 
+     @Override
+@@ -313,7 +335,6 @@ public class Calculator extends AppCompatActivity
+         // Hide all default options in the ActionBar.
+         getSupportActionBar().setDisplayOptions(0);
+ 
+-        mMainCalculator = findViewById(R.id.main_calculator);
+         mModeView = findViewById(R.id.mode);
+         mFormulaText = findViewById(R.id.formula);
+         mDeleteButton = findViewById(R.id.del);
+@@ -324,14 +345,22 @@ public class Calculator extends AppCompatActivity
+         mResultText.setEvaluator(mEvaluator, Evaluator.MAIN_INDEX);
+         KeyMaps.setActivity(this);
+ 
++        mLog = findViewById(R.id.log);
++        mLog.setHasFixedSize(true);
++        mLog.setItemAnimator(null);
++        mLogAdapter = new HistoryAdapter(mEvaluator, this::reuseResult);
++        mLog.setAdapter(mLogAdapter);
++        mNextPrompt = findViewById(R.id.next_prompt);
++        mAdvancedPad = findViewById(R.id.advanced_pad);
++        mAdvancedPad.setVisibility(getPreferences().getBoolean(KEY_PREF_SCIENTIFIC, false)
++                ? View.VISIBLE : View.GONE);
++
+         final TextView dpButton = findViewById(R.id.input_pad).findViewById(R.id.dec_point);
+         dpButton.setText(getDecimalSeparator());
+ 
+         mInverseToggle = findViewById(R.id.toggle_inv);
+         mModeToggle = findViewById(R.id.toggle_mode);
+ 
+-        mIsOneLine = mResultText.getVisibility() == View.INVISIBLE;
+-
+         mInvertibleButtons = new View[] {
+                 findViewById(R.id.fun_sin),
+                 findViewById(R.id.fun_cos),
+@@ -349,32 +378,6 @@ public class Calculator extends AppCompatActivity
+                 findViewById(R.id.op_sqr)
+         };
+ 
+-        mMainCalculator.setTransitionListener(new MotionLayout.TransitionListener() {
+-            @Override
+-            public void onTransitionStarted(MotionLayout motionLayout, int startId, int endId) {
+-                if (startId == R.id.start_state) {
+-                    showHistoryFragment();
+-                }
+-            }
+-
+-            @Override
+-            public void onTransitionChange(MotionLayout motionLayout, int startId, int endId,
+-                                           float progress) {
+-            }
+-
+-            @Override
+-            public void onTransitionCompleted(MotionLayout motionLayout, int currentId) {
+-                if (currentId == R.id.start_state) {
+-                    removeHistoryFragment();
+-                }
+-            }
+-
+-            @Override
+-            public void onTransitionTrigger(MotionLayout motionLayout, int triggerId,
+-                                            boolean positive, float progress) {
+-            }
+-        });
+-
+         mFormulaText.setOnContextMenuClickListener(mOnFormulaContextMenuClickListener);
+         mFormulaText.setOnDisplayMemoryOperationsListener(mOnDisplayMemoryOperationsListener);
+ 
+@@ -392,18 +395,15 @@ public class Calculator extends AppCompatActivity
+         restoreDisplay();
+     }
+ 
++    private SharedPreferences getPreferences() {
++        return PreferenceManager.getDefaultSharedPreferences(this);
++    }
++
+     @Override
+-    protected void onResume() {
+-        super.onResume();
+-        // If HistoryFragment is showing, hide the main Calculator elements from accessibility.
+-        // This is because Talkback does not use visibility as a cue for RelativeLayout elements,
+-        // and RelativeLayout is the base class of DragLayout.
+-        // If we did not do this, it would be possible to traverse to main Calculator elements from
+-        // HistoryFragment.
+-        mMainCalculator.setImportantForAccessibility(
+-                mMainCalculator.getCurrentState() == R.id.end_state
+-                        ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+-                        : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
++    protected void onStart() {
++        super.onStart();
++        // Evaluations of results in the log are cancelled when the state is saved.
++        mLogAdapter.notifyDataSetChanged();
+     }
+ 
+     @Override
+@@ -427,44 +427,32 @@ public class Calculator extends AppCompatActivity
+         mEvaluator.waitForWrites();
+     }
+ 
+-    // Set the state, updating delete label and display colors.
+-    // This restores display positions on moving to INPUT.
+-    // But movement/animation for moving to RESULT has already been done.
++    // Set the state, updating the log and display colors.
++    // This clears the result on moving to INPUT.
+     private void setState(CalculatorState state) {
+         if (mCurrentState != state) {
+             if (state == CalculatorState.INPUT) {
+                 // We'll explicitly request evaluation from now on.
+                 mResultText.setShouldEvaluateResult(CalculatorResult.SHOULD_NOT_EVALUATE, null);
+-                restoreDisplayPositions();
++                mResultText.setText("");
++                mFormulaText.requestFocus();
+             }
+             mCurrentState = state;
+ 
+-            if (mIsOneLine) {
+-                if (mCurrentState == CalculatorState.RESULT
+-                        || mCurrentState == CalculatorState.EVALUATE) {
+-                    mFormulaText.setVisibility(View.VISIBLE);
+-                    mResultText.setVisibility(View.VISIBLE);
+-                } else if (mCurrentState == CalculatorState.ERROR) {
+-                    mFormulaText.setVisibility(View.INVISIBLE);
+-                    mResultText.setVisibility(View.VISIBLE);
+-                } else {
+-                    mFormulaText.setVisibility(View.VISIBLE);
+-                    mResultText.setVisibility(View.INVISIBLE);
+-                }
+-            }
+-
++            final int color;
+             if (mCurrentState == CalculatorState.ERROR) {
+-                final int errorColor = ContextCompat.getColor(this,
+-                        com.google.android.material.R.color.design_default_color_error);
+-                mFormulaText.setTextColor(errorColor);
+-                mResultText.setTextColor(errorColor);
+-            } else if (mCurrentState != CalculatorState.RESULT) {
+-                mFormulaText.setTextColor(
+-                        ContextCompat.getColor(this, R.color.display_formula_text_color));
+-                mResultText.setTextColor(
+-                        ContextCompat.getColor(this, R.color.display_result_text_color));
++                // Evaluating again on the next layout would clear the message.
++                mResultText.setShouldEvaluateResult(CalculatorResult.SHOULD_NOT_EVALUATE, null);
++                color = R.color.display_error_text_color;
++            } else if (isResultLayout()) {
++                color = R.color.display_accent_text_color;
++            } else {
++                color = R.color.display_muted_text_color;
+             }
++            mResultText.setTextColor(ContextCompat.getColor(this, color));
++            mNextPrompt.setVisibility(isResultLayout() ? View.VISIBLE : View.GONE);
+ 
++            updateLog();
+             invalidateOptionsMenu();
+         }
+     }
+@@ -475,10 +463,6 @@ public class Calculator extends AppCompatActivity
+                 || mCurrentState == CalculatorState.RESULT;
+     }
+ 
+-    public boolean isOneLine() {
+-        return mIsOneLine;
+-    }
+-
+     /**
+      * Destroy the evaluator and close the underlying database.
+      */
+@@ -499,6 +483,13 @@ public class Calculator extends AppCompatActivity
+      * Return true if there was one.
+      */
+     private boolean stopActionModeOrContextMenu() {
++        for (int i = 0; i < mLog.getChildCount(); i++) {
++            final HistoryAdapter.ViewHolder holder = (HistoryAdapter.ViewHolder)
++                    mLog.getChildViewHolder(mLog.getChildAt(i));
++            if (holder.getResult().stopActionModeOrContextMenu()) {
++                return true;
++            }
++        }
+         return mResultText.stopActionModeOrContextMenu()
+                 || mFormulaText.stopActionModeOrContextMenu();
+     }
+@@ -507,26 +498,13 @@ public class Calculator extends AppCompatActivity
+     public boolean dispatchTouchEvent(MotionEvent e) {
+         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+             stopActionModeOrContextMenu();
+-
+-            final HistoryFragment historyFragment = getHistoryFragment();
+-            if (mMainCalculator.getCurrentState() == R.id.end_state
+-                && historyFragment != null) {
+-                historyFragment.stopActionModeOrContextMenu();
+-            }
+         }
+         return super.dispatchTouchEvent(e);
+     }
+ 
+     @Override
+     public void onBackPressed() {
+-        if (!stopActionModeOrContextMenu()) {
+-            final HistoryFragment historyFragment = getHistoryFragment();
+-            if (mMainCalculator.getCurrentState() == R.id.end_state
+-                && historyFragment != null) {
+-                mMainCalculator.transitionToStart();
+-                return;
+-            }
+-        }
++        stopActionModeOrContextMenu();
+         moveTaskToBack(true);
+     }
+ 
+@@ -633,16 +611,6 @@ public class Calculator extends AppCompatActivity
+         }
+     }
+ 
+-    private void removeHistoryFragment() {
+-        final FragmentManager manager = getSupportFragmentManager();
+-        if (manager != null && !manager.isDestroyed()) {
+-            manager.popBackStack(HistoryFragment.TAG, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+-        }
+-
+-        // When HistoryFragment is hidden, the main Calculator is important for accessibility again.
+-        mMainCalculator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+-    }
+-
+     /**
+      * Switch to INPUT from RESULT state in response to input of the specified button_id.
+      * View.NO_ID is treated as an incomplete function id.
+@@ -774,7 +742,8 @@ public class Calculator extends AppCompatActivity
+                 = mEvaluator.getExpr(Evaluator.MAIN_INDEX).toSpannableStringBuilder(this);
+         if (mUnprocessedChars != null) {
+             // Add and highlight characters we couldn't process.
+-            formula.append(mUnprocessedChars, mUnprocessedColorSpan,
++            formula.append(mUnprocessedChars, new ForegroundColorSpan(
++                    ContextCompat.getColor(this, R.color.display_error_text_color)),
+                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+         }
+         mFormulaText.changeTextTo(formula);
+@@ -831,10 +800,10 @@ public class Calculator extends AppCompatActivity
+         }
+ 
+         // Calculate the values needed to perform the scale and translation animations,
+-        // maintaining the same apparent baseline for the displayed text.
++        // maintaining the same apparent baseline and start for the displayed text.
+         final float textScale = oldSize / textView.getTextSize();
+-        final float translationX = (1.0f - textScale) *
+-                (textView.getWidth() / 2.0f - textView.getPaddingEnd());
++        final float translationX = (textScale - 1.0f) *
++                (textView.getWidth() / 2.0f - textView.getPaddingStart());
+         final float translationY = (1.0f - textScale) *
+                 (textView.getHeight() / 2.0f - textView.getPaddingBottom());
+ 
+@@ -949,44 +918,8 @@ public class Calculator extends AppCompatActivity
+         }
+     }
+ 
+-    // Result window now remains translated in the top slot while the result is displayed.
+-    // (We convert it back to formula use only when the user provides new input.)
+-    // Historical note: In the Lollipop version, this invisibly and instantaneously moved
+-    // formula and result displays back at the end of the animation.  We no longer do that,
+-    // so that we can continue to properly support scrolling of the result.
+-    // We assume the result already contains the text to be expanded.
++    // Keep the finished calculation where it is. It moves to the log with the next input.
+     private void onResult(boolean resultWasPreserved) {
+-        // Calculate the textSize that would be used to display the result in the formula.
+-        // For scrollable results just use the minimum textSize to maximize the number of digits
+-        // that are visible on screen.
+-        float textSize = mFormulaText.getMinimumTextSize();
+-        if (!mResultText.isScrollable()) {
+-            textSize = mFormulaText.getVariableTextSize(mResultText.getText().toString());
+-        }
+-
+-        // Scale the result to match the calculated textSize, minimizing the jump-cut transition
+-        // when a result is reused in a subsequent expression.
+-        final float resultScale = textSize / mResultText.getTextSize();
+-
+-        // Set the result's pivot to match its gravity.
+-        mResultText.setPivotX(mResultText.getWidth() - mResultText.getPaddingRight());
+-        mResultText.setPivotY(mResultText.getHeight() - mResultText.getPaddingBottom());
+-
+-        // Calculate the necessary translations so the result takes the place of the formula and
+-        // the formula moves off the top of the screen.
+-        final float resultTranslationY = (mFormulaContainer.getBottom() - mResultText.getBottom())
+-                - (mFormulaText.getPaddingBottom() - mResultText.getPaddingBottom());
+-        float formulaTranslationY = -mFormulaContainer.getBottom();
+-        if (mIsOneLine) {
+-            // Position the result text.
+-            mResultText.setY(mResultText.getBottom());
+-            formulaTranslationY = -(findViewById(R.id.toolbar).getBottom()
+-                    + mFormulaContainer.getBottom());
+-        }
+-
+-        // Change the result's textColor to match the formula.
+-        final int formulaTextColor = mFormulaText.getCurrentTextColor();
+-
+         if (resultWasPreserved) {
+             // Result was previously addded to history.
+             mEvaluator.represerve();
+@@ -994,41 +927,20 @@ public class Calculator extends AppCompatActivity
+             // Add current result to history.
+             mEvaluator.preserve(Evaluator.MAIN_INDEX, true);
+         }
+-
+-        mResultText.setScaleX(resultScale);
+-        mResultText.setScaleY(resultScale);
+-        mResultText.setTranslationY(resultTranslationY);
+-        mResultText.setTextColor(formulaTextColor);
+-        mFormulaContainer.setTranslationY(formulaTranslationY);
+         setState(CalculatorState.RESULT);
+     }
+ 
+-    // Restore positions of the formula and result displays back to their original,
+-    // pre-animation state.
+-    private void restoreDisplayPositions() {
+-        // Clear result.
+-        mResultText.setText("");
+-        // Reset all of the values modified during the animation.
+-        mResultText.setScaleX(1.0f);
+-        mResultText.setScaleY(1.0f);
+-        mResultText.setTranslationX(0.0f);
+-        mResultText.setTranslationY(0.0f);
+-        mFormulaContainer.setTranslationY(0.0f);
+-
+-        mFormulaText.requestFocus();
+-    }
+-
+     @Override
+     public void onClick(AlertDialogFragment fragment, int which) {
+         if (which == DialogInterface.BUTTON_POSITIVE) {
+-            if (HistoryFragment.CLEAR_DIALOG_TAG.equals(fragment.getTag())) {
++            if (CLEAR_DIALOG_TAG.equals(fragment.getTag())) {
+                 // TODO: Try to preserve the current, saved, and memory expressions. How should we
+                 // handle expressions to which they refer?
+                 mEvaluator.clearEverything();
+                 // TODO: It's not clear what we should really do here. This is an initial hack.
+                 onClearEnd();
++                updateLog();
+                 mEvaluatorCallback.onMemoryStateChanged();
+-                onBackPressed();
+             } else if (Evaluator.TIMEOUT_DIALOG_TAG.equals(fragment.getTag())) {
+                 // Timeout extension request.
+                 mEvaluator.setLongTimeout();
+@@ -1050,6 +962,12 @@ public class Calculator extends AppCompatActivity
+     public boolean onPrepareOptionsMenu(Menu menu) {
+         super.onPrepareOptionsMenu(menu);
+ 
++        menu.findItem(R.id.menu_scientific).setContentDescription(
++                getString(mAdvancedPad.getVisibility() == View.VISIBLE
++                        ? R.string.desc_scientific_on : R.string.desc_scientific_off));
++        menu.findItem(R.id.menu_clear_history).setEnabled(
++                mEvaluator.getMaxIndex() != 0 || mEvaluator.getMemoryIndex() != 0);
++
+         // Show the leading option when displaying a result.
+         menu.findItem(R.id.menu_leading).setVisible(mCurrentState == CalculatorState.RESULT);
+ 
+@@ -1067,8 +985,15 @@ public class Calculator extends AppCompatActivity
+     @Override
+     public boolean onOptionsItemSelected(MenuItem item) {
+         int itemId = item.getItemId();
+-        if (itemId == R.id.menu_history) {
+-            mMainCalculator.transitionToEnd();
++        if (itemId == R.id.menu_scientific) {
++            final boolean show = mAdvancedPad.getVisibility() != View.VISIBLE;
++            mAdvancedPad.setVisibility(show ? View.VISIBLE : View.GONE);
++            getPreferences().edit().putBoolean(KEY_PREF_SCIENTIFIC, show).apply();
++            invalidateOptionsMenu();
++            return true;
++        } else if (itemId == R.id.menu_clear_history) {
++            AlertDialogFragment.showMessageDialog(this, 0 /* title */, R.string.dialog_clear,
++                    R.string.menu_clear_history, CLEAR_DIALOG_TAG);
+             return true;
+         } else if (itemId == R.id.menu_leading) {
+             displayFull();
+@@ -1083,59 +1008,6 @@ public class Calculator extends AppCompatActivity
+         return super.onOptionsItemSelected(item);
+     }
+ 
+-    /**
+-     * Change evaluation state to one that's friendly to the history fragment.
+-     * Return false if that was not easily possible.
+-     */
+-    private boolean prepareForHistory() {
+-        if (mCurrentState == CalculatorState.EVALUATE) {
+-            // Cancel current evaluation
+-            cancelIfEvaluating(true /* quiet */ );
+-            setState(CalculatorState.INPUT);
+-            return true;
+-        } else if (mCurrentState == CalculatorState.INIT) {
+-            // Easiest to just refuse.  Otherwise we can see a state change
+-            // while in history mode, which causes all sorts of problems.
+-            // TODO: Consider other alternatives. If we're just doing the decimal conversion
+-            // at the end of an evaluation, we could treat this as RESULT state.
+-            return false;
+-        }
+-        // We should be in INPUT, INIT_FOR_RESULT, RESULT, or ERROR state.
+-        return true;
+-    }
+-
+-    private HistoryFragment getHistoryFragment() {
+-        final FragmentManager manager = getSupportFragmentManager();
+-        if (manager == null || manager.isDestroyed()) {
+-            return null;
+-        }
+-        final Fragment fragment = manager.findFragmentByTag(HistoryFragment.TAG);
+-        return fragment == null || fragment.isRemoving() ? null : (HistoryFragment) fragment;
+-    }
+-
+-    private void showHistoryFragment() {
+-        if (getHistoryFragment() != null) {
+-            // If the fragment already exists, do nothing.
+-            return;
+-        }
+-
+-        final FragmentManager manager = getSupportFragmentManager();
+-        if (manager == null || manager.isDestroyed() || !prepareForHistory()) {
+-            return;
+-        }
+-
+-        stopActionModeOrContextMenu();
+-        manager.beginTransaction()
+-                .replace(R.id.history_frame, new HistoryFragment(), HistoryFragment.TAG)
+-                .addToBackStack(HistoryFragment.TAG)
+-                .commit();
+-
+-        // When HistoryFragment is visible, hide all descendants of the main Calculator view.
+-        mMainCalculator.setImportantForAccessibility(
+-                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+-        // TODO: pass current scroll position of result
+-    }
+-
+     private void displayMessage(String title, String message) {
+         AlertDialogFragment.showMessageDialog(this, title, message, null, null /* tag */);
+     }
+@@ -1277,8 +1149,9 @@ public class Calculator extends AppCompatActivity
+         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+         ViewCompat.setOnApplyWindowInsetsListener(requireViewById(R.id.main_calculator),
+             (v, windowInsets) -> {
+-                Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+-                v.setPadding(0, insets.top, 0, insets.bottom);
++                Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
++                        | WindowInsetsCompat.Type.displayCutout());
++                v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+                 return WindowInsetsCompat.CONSUMED;
+             });
+     }
+diff --git a/src/com/android/calculator2/CalculatorApplication.java b/src/com/android/calculator2/CalculatorApplication.java
+deleted file mode 100644
+index 00b71b5b5388ae392d5a91883b716cc46b530557..0000000000000000000000000000000000000000
+--- a/src/com/android/calculator2/CalculatorApplication.java
++++ /dev/null
+@@ -1,18 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package com.android.calculator2;
+-
+-import android.app.Application;
+-
+-import com.google.android.material.color.DynamicColors;
+-
+-public class CalculatorApplication extends Application {
+-    @Override
+-    public void onCreate() {
+-        super.onCreate();
+-        DynamicColors.applyToActivitiesIfAvailable(this);
+-    }
+-}
+diff --git a/src/com/android/calculator2/CalculatorDisplay.java b/src/com/android/calculator2/CalculatorDisplay.java
+deleted file mode 100644
+index 5175cfbabb3cac6e5cfce7bf25a7978f96e5c205..0000000000000000000000000000000000000000
+--- a/src/com/android/calculator2/CalculatorDisplay.java
++++ /dev/null
+@@ -1,34 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2016 The Android Open Source Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package com.android.calculator2;
+-
+-import android.content.Context;
+-import android.util.AttributeSet;
+-import android.widget.LinearLayout;
+-
+-public class CalculatorDisplay extends LinearLayout {
+-
+-    public CalculatorDisplay(Context context) {
+-        this(context, null /* attrs */);
+-    }
+-
+-    public CalculatorDisplay(Context context, AttributeSet attrs) {
+-        this(context, attrs, 0 /* defStyleAttr */);
+-    }
+-
+-    public CalculatorDisplay(Context context, AttributeSet attrs, int defStyleAttr) {
+-        super(context, attrs, defStyleAttr);
+-
+-        // Draw the children in reverse order so that the toolbar is on top.
+-        setChildrenDrawingOrderEnabled(true);
+-    }
+-
+-    @Override
+-    protected int getChildDrawingOrder(int childCount, int i) {
+-        // Reverse the normal drawing order.
+-        return (childCount - 1) - i;
+-    }
+-}
+diff --git a/src/com/android/calculator2/CalculatorExpr.java b/src/com/android/calculator2/CalculatorExpr.java
+index 9f9ef858b24149bbade58b2e2ebb1471365819b6..403692550eb240d0fba803a99f29ec188bda18d7 100644
+--- a/src/com/android/calculator2/CalculatorExpr.java
++++ b/src/com/android/calculator2/CalculatorExpr.java
+@@ -459,6 +459,14 @@ class CalculatorExpr {
+         return (KeyMaps.isSuffix(o.id));
+     }
+ 
++    /**
++     * Would a value added now directly follow another one?
++     */
++    boolean hasTrailingValue() {
++        return hasTrailingConstant() || hasTrailingSuffix() || hasTrailingRightParen()
++                || (!mExpr.isEmpty() && mExpr.get(mExpr.size() - 1) instanceof PreEval);
++    }
++
+     /**
+      * Does this expression contain an unmatched lparen?
+      */
+diff --git a/src/com/android/calculator2/CalculatorLayout.java b/src/com/android/calculator2/CalculatorLayout.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..9ba675e6aee54bcf5d271e31b574e63acdfbd892
+--- /dev/null
++++ b/src/com/android/calculator2/CalculatorLayout.java
+@@ -0,0 +1,119 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.calculator2;
++
++import android.content.Context;
++import android.util.AttributeSet;
++import android.view.View;
++import android.view.ViewGroup;
++
++/**
++ * Places the running log and the keypads, and sizes the keys from the space that is there.
++ * Upright, the keypads are below the log. On its side, the main keypad is to the right of it.
++ */
++public class CalculatorLayout extends ViewGroup {
++
++    /** Key height as a fraction of the shorter side. */
++    private static final float KEY_HEIGHT = 0.1995f;
++    /** The scientific keys are lower, but stay a 48dp target on a 360dp wide phone. */
++    private static final float ADVANCED_KEY_HEIGHT = 0.1334f;
++    private static final float KEY_TEXT = 0.068f;
++    private static final float ADVANCED_KEY_TEXT = 0.046f;
++
++    /** The log and the current calculation keep at least this much of the height. */
++    private static final float MIN_DISPLAY_HEIGHT = 0.3f;
++    /** Height of a finished calculation and the next prompt, in current text sizes. */
++    private static final float CALCULATION_HEIGHT = 5;
++
++    private final float mMinDisplayHeight;
++
++    private View mDisplay;
++    private KeypadLayout mAdvancedPad;
++    private KeypadLayout mInputPad;
++
++    public CalculatorLayout(Context context, AttributeSet attrs) {
++        super(context, attrs);
++        mMinDisplayHeight = getResources().getDimension(R.dimen.toolbar_height)
++                + CALCULATION_HEIGHT * getResources().getDimension(R.dimen.formula_max_textsize);
++    }
++
++    @Override
++    protected void onFinishInflate() {
++        super.onFinishInflate();
++        mDisplay = findViewById(R.id.display);
++        mAdvancedPad = findViewById(R.id.advanced_pad);
++        mInputPad = findViewById(R.id.input_pad);
++    }
++
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        final int width = MeasureSpec.getSize(widthMeasureSpec);
++        final int height = MeasureSpec.getSize(heightMeasureSpec);
++        setMeasuredDimension(width, height);
++
++        final int contentWidth = Math.max(0, width - getPaddingLeft() - getPaddingRight());
++        final int contentHeight = Math.max(0, height - getPaddingTop() - getPaddingBottom());
++        final boolean sideBySide = contentWidth > contentHeight;
++        final int unit = Math.min(contentWidth, contentHeight);
++        final boolean showAdvanced = mAdvancedPad.getVisibility() != GONE;
++
++        mInputPad.setUnit(unit, unit * KEY_TEXT, true);
++        mAdvancedPad.setUnit(unit, unit * ADVANCED_KEY_TEXT, sideBySide);
++
++        // Shrink all keys alike when they would leave too little room for the log.
++        final float inputKeys = mInputPad.getRows() * KEY_HEIGHT * unit;
++        final float advancedKeys =
++                showAdvanced ? mAdvancedPad.getRows() * ADVANCED_KEY_HEIGHT * unit : 0;
++        final float forKeypads = contentHeight
++                - Math.max(mMinDisplayHeight, contentHeight * MIN_DISPLAY_HEIGHT);
++        final float inputScale;
++        final float advancedScale;
++        if (sideBySide) {
++            inputScale = scale(contentHeight - mInputPad.getSpacing(), inputKeys);
++            advancedScale = scale(forKeypads - mAdvancedPad.getSpacing(), advancedKeys);
++        } else {
++            inputScale = advancedScale = scale(forKeypads - mInputPad.getSpacing()
++                    - (showAdvanced ? mAdvancedPad.getSpacing() : 0), inputKeys + advancedKeys);
++        }
++
++        final int inputWidth = sideBySide ? contentWidth / 2 : contentWidth;
++        final int logWidth = sideBySide ? contentWidth - inputWidth : contentWidth;
++        mInputPad.measure(exactly(inputWidth), exactly(
++                Math.round(inputKeys * inputScale) + mInputPad.getSpacing()));
++        int displayHeight = contentHeight - (sideBySide ? 0 : mInputPad.getMeasuredHeight());
++        if (showAdvanced) {
++            mAdvancedPad.measure(exactly(logWidth), exactly(
++                    Math.round(advancedKeys * advancedScale) + mAdvancedPad.getSpacing()));
++            displayHeight -= mAdvancedPad.getMeasuredHeight();
++        }
++        mDisplay.measure(exactly(logWidth), exactly(Math.max(0, displayHeight)));
++    }
++
++    private static float scale(float available, float wanted) {
++        return wanted <= 0 ? 1 : Math.max(0, Math.min(1, available / wanted));
++    }
++
++    private static int exactly(int size) {
++        return MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY);
++    }
++
++    @Override
++    protected void onLayout(boolean changed, int l, int t, int r, int b) {
++        final int left = getPaddingLeft();
++        int top = getPaddingTop();
++        place(mDisplay, left, top);
++        top += mDisplay.getMeasuredHeight();
++        if (mAdvancedPad.getVisibility() != GONE) {
++            place(mAdvancedPad, left, top);
++        }
++        place(mInputPad, r - l - getPaddingRight() - mInputPad.getMeasuredWidth(),
++                b - t - getPaddingBottom() - mInputPad.getMeasuredHeight());
++    }
++
++    private static void place(View view, int left, int top) {
++        view.layout(left, top, left + view.getMeasuredWidth(), top + view.getMeasuredHeight());
++    }
++}
+diff --git a/src/com/android/calculator2/CalculatorResult.java b/src/com/android/calculator2/CalculatorResult.java
+index 84dfd376cd382901568d4c01198db89906f3f383..34a519a0ee4758dc01a622947df5e0ed1c6984c0 100644
+--- a/src/com/android/calculator2/CalculatorResult.java
++++ b/src/com/android/calculator2/CalculatorResult.java
+@@ -150,7 +150,7 @@ public class CalculatorResult extends AlignedTextView implements MenuItem.OnMenu
+         mScroller = new OverScroller(context);
+         mHighlightSpan = new BackgroundColorSpan(getHighlightColor());
+         mExponentColorSpan = new ForegroundColorSpan(
+-                ContextCompat.getColor(context, R.color.display_result_exponent_text_color));
++                ContextCompat.getColor(context, R.color.display_muted_text_color));
+         mGestureDetector = new GestureDetector(context,
+             new GestureDetector.SimpleOnGestureListener() {
+                 @Override
+@@ -196,12 +196,19 @@ public class CalculatorResult extends AlignedTextView implements MenuItem.OnMenu
+                     return true;
+                 }
+                 @Override
++                public boolean onSingleTapUp(MotionEvent e) {
++                    // Results in the log can be tapped. The current one has no click listener.
++                    return hasOnClickListeners() && performClick();
++                }
++                @Override
+                 public void onLongPress(MotionEvent e) {
+                     if (mValid) {
+                         performLongClick();
+                     }
+                 }
+             });
++        // Without this, the second of two quick taps on the same result would be lost.
++        mGestureDetector.setOnDoubleTapListener(null);
+ 
+         final int slop = ViewConfiguration.get(context).getScaledTouchSlop();
+         setOnTouchListener(new View.OnTouchListener() {
+@@ -225,7 +232,7 @@ public class CalculatorResult extends AlignedTextView implements MenuItem.OnMenu
+                         final float deltaX = Math.abs(x - mInitialDownX);
+                         final float deltaY = Math.abs(y - mInitialDownY);
+                         if (deltaX > slop && deltaX > deltaY) {
+-                            // Prevent the DragLayout from intercepting horizontal scrolls.
++                            // Prevent the log from intercepting horizontal scrolls.
+                             getParent().requestDisallowInterceptTouchEvent(true);
+                         }
+                 }
+@@ -244,6 +251,15 @@ public class CalculatorResult extends AlignedTextView implements MenuItem.OnMenu
+         setContentDescription(context.getString(R.string.desc_result));
+     }
+ 
++    /**
++     * Only the current result is announced. Those in the log were announced before.
++     */
++    @Override
++    public void setAccessibilityLiveRegion(int mode) {
++        super.setAccessibilityLiveRegion(
++                mIndex == Evaluator.MAIN_INDEX ? mode : ACCESSIBILITY_LIVE_REGION_NONE);
++    }
++
+     void setEvaluator(Evaluator evaluator, long index) {
+         mEvaluator = evaluator;
+         mIndex = index;
+diff --git a/src/com/android/calculator2/DisplayMotionLayout.java b/src/com/android/calculator2/DisplayMotionLayout.java
+deleted file mode 100644
+index 1cc76b6bad45bd06f3758d793ecf0c7f6373ecba..0000000000000000000000000000000000000000
+--- a/src/com/android/calculator2/DisplayMotionLayout.java
++++ /dev/null
+@@ -1,102 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package com.android.calculator2;
+-
+-import android.content.Context;
+-import android.graphics.PointF;
+-import android.graphics.Rect;
+-import android.util.AttributeSet;
+-import android.view.MotionEvent;
+-import android.view.ViewConfiguration;
+-
+-import androidx.annotation.NonNull;
+-import androidx.annotation.Nullable;
+-import androidx.constraintlayout.motion.widget.MotionLayout;
+-
+-public class DisplayMotionLayout extends MotionLayout {
+-    private int mPointerId;
+-    private boolean mIsScrolling;
+-    private PointF mPreviousPoint;
+-    private MotionEvent mPreviousEvent;
+-    private final int mTouchSlop;
+-    private boolean mOutOfBounds;
+-
+-    public DisplayMotionLayout(@NonNull Context context) {
+-        this(context, null);
+-    }
+-
+-    public DisplayMotionLayout(@NonNull Context context, @Nullable AttributeSet attributeSet) {
+-        this(context, attributeSet, 0);
+-    }
+-
+-    public DisplayMotionLayout(@NonNull Context context, @Nullable AttributeSet attributeSet,
+-                               int i) {
+-        super(context, attributeSet, i);
+-        mPointerId = -1;
+-        mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+-    }
+-
+-    @Override
+-    public final boolean onInterceptTouchEvent(@NonNull MotionEvent motionEvent) {
+-        switch (motionEvent.getActionMasked()) {
+-            case MotionEvent.ACTION_DOWN:
+-            case MotionEvent.ACTION_POINTER_DOWN:
+-                Rect hitRect = new Rect();
+-
+-                findViewById(R.id.display).getHitRect(hitRect);
+-                if (hitRect.contains((int) motionEvent.getX(), (int) motionEvent.getY())) {
+-                    mPreviousPoint = new PointF(motionEvent.getX(),motionEvent.getY());
+-                    mPointerId = motionEvent.getPointerId(0);
+-                    mIsScrolling = false;
+-                    mOutOfBounds = false;
+-                    saveLastMotion(motionEvent);
+-                } else {
+-                    mPointerId = -1;
+-                    mIsScrolling = false;
+-                    mOutOfBounds = true;
+-                    clearLastMotion();
+-                }
+-                break;
+-            case MotionEvent.ACTION_UP:
+-            case MotionEvent.ACTION_CANCEL:
+-            case MotionEvent.ACTION_POINTER_UP:
+-                mIsScrolling = false;
+-                mOutOfBounds = false;
+-                mPointerId = -1;
+-                clearLastMotion();
+-                break;
+-            case MotionEvent.ACTION_MOVE:
+-                int pointerIndex = motionEvent.findPointerIndex(mPointerId);
+-                if (mPointerId != -1 && pointerIndex != -1 && !mOutOfBounds) {
+-                    float y = Math.abs(motionEvent.getY(pointerIndex) - mPreviousPoint.y);
+-                    if (y > mTouchSlop) {
+-                        mIsScrolling = true;
+-                        onTouchEvent(mPreviousEvent);
+-                    }
+-                }
+-                break;
+-        }
+-        if (super.onInterceptTouchEvent(motionEvent)) {
+-            return true;
+-        }
+-        return mIsScrolling & !mOutOfBounds;
+-    }
+-
+-    private void saveLastMotion(@NonNull MotionEvent motionEvent) {
+-        if (mPreviousEvent != null) {
+-            mPreviousEvent.recycle();
+-        }
+-        mPreviousEvent = MotionEvent.obtain(motionEvent);
+-    }
+-
+-    private void clearLastMotion()
+-    {
+-        if (mPreviousEvent != null) {
+-            mPreviousEvent.recycle();
+-            mPreviousEvent = null;
+-        }
+-    }
+-}
+diff --git a/src/com/android/calculator2/ExpressionDB.java b/src/com/android/calculator2/ExpressionDB.java
+index e7aa54e77e83d67144c3eccd33cd16a5d5c1c11c..a54fce7683f157f90b101b587072ea6089fa9138 100644
+--- a/src/com/android/calculator2/ExpressionDB.java
++++ b/src/com/android/calculator2/ExpressionDB.java
+@@ -348,10 +348,8 @@ public class ExpressionDB {
+             }
+             mExpressionDB.execSQL(SQL_CREATE_ENTRIES);
+             mExpressionDB.execSQL(SQL_CREATE_TIMESTAMP_INDEX);
+-            return null;
+-        }
+-        @Override
+-        protected void onPostExecute(Void nothing) {
++            // Not in onPostExecute, which cannot run while the UI thread waits for us. The log
++            // asks for the number of entries right after erasing them.
+             synchronized(mLock) {
+                 // Reinitialize everything to an empty and fully functional database.
+                 mMinAccessible = -10000000L;
+@@ -361,6 +359,7 @@ public class ExpressionDB {
+                 mDBInitialized = true;
+                 mLock.notifyAll();
+             }
++            return null;
+         }
+         // On cancellation we do nothing;
+     }
+diff --git a/src/com/android/calculator2/HapticButton.java b/src/com/android/calculator2/HapticButton.java
+index 589a6e55a7ca0c14a112f81f581c3d2fd17e5ff4..ad46a70e94390153c7017a2ce792a261270efed5 100644
+--- a/src/com/android/calculator2/HapticButton.java
++++ b/src/com/android/calculator2/HapticButton.java
+@@ -43,11 +43,17 @@ public class HapticButton extends MaterialButton {
+         });
+     }
+ 
+-    @Override
+-    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+-        super.onSizeChanged(w, h, oldw, oldh);
+-        if (getIcon() == null) {
+-            setTextSize(TypedValue.COMPLEX_UNIT_PX, h * 0.4f);
++    /** Called while the keypad is measured, so it only touches what changed. */
++    void setKeyStyle(int cornerRadius, float textSize) {
++        if (getCornerRadius() != cornerRadius) {
++            setCornerRadius(cornerRadius);
++        }
++        if (getTextSize() != textSize) {
++            setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
++        }
++        final int iconSize = Math.round(textSize * 1.3f);
++        if (getIcon() != null && getIconSize() != iconSize) {
++            setIconSize(iconSize);
+         }
+     }
+ }
+diff --git a/src/com/android/calculator2/HistoryAdapter.java b/src/com/android/calculator2/HistoryAdapter.java
+index 91965a3ed34cd4f92d65bf6c7b100ba277a1c4c1..b0306f55715e55e7db919878a5b6d42a07211978 100644
+--- a/src/com/android/calculator2/HistoryAdapter.java
++++ b/src/com/android/calculator2/HistoryAdapter.java
+@@ -5,187 +5,93 @@
+ 
+ package com.android.calculator2;
+ 
+-import androidx.recyclerview.widget.RecyclerView;
+ import android.view.LayoutInflater;
+ import android.view.View;
+ import android.view.ViewGroup;
+ import android.widget.TextView;
+ 
+-import java.util.ArrayList;
+-import java.util.Calendar;
+-import java.util.List;
++import androidx.core.view.ViewCompat;
++import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
++import androidx.recyclerview.widget.RecyclerView;
++
++import java.util.function.LongConsumer;
+ 
+ /**
+- * Adapter for RecyclerView of HistoryItems.
++ * The finished calculations in the log. Position 0 is the newest, at the bottom.
+  */
+ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHolder> {
+ 
+-    private static final String TAG = "HistoryAdapter";
+-
+-    private static final int EMPTY_VIEW_TYPE = 0;
+-    public static final int HISTORY_VIEW_TYPE = 1;
+-
+-    private Evaluator mEvaluator;
+-
+-    private final Calendar mCalendar = Calendar.getInstance();
++    private final Evaluator mEvaluator;
++    private final LongConsumer mOnResultClick;
+ 
+-    private List<HistoryItem> mDataSet;
++    /** Evaluator index of the newest calculation to show. The oldest has index 1. */
++    private long mNewestIndex;
+ 
+-    private boolean mIsResultLayout;
+-    private boolean mIsOneLine;
+-    private boolean mIsDisplayEmpty;
+-
+-    public HistoryAdapter(ArrayList<HistoryItem> dataSet) {
+-        mDataSet = dataSet;
++    public HistoryAdapter(Evaluator evaluator, LongConsumer onResultClick) {
++        mEvaluator = evaluator;
++        mOnResultClick = onResultClick;
+         setHasStableIds(true);
+     }
+ 
+-    @Override
+-    public HistoryAdapter.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+-        final View v;
+-        if (viewType == HISTORY_VIEW_TYPE) {
+-            v = LayoutInflater.from(parent.getContext())
+-                    .inflate(R.layout.history_item, parent, false);
+-        } else {
+-            v = LayoutInflater.from(parent.getContext())
+-                    .inflate(R.layout.empty_history_view, parent, false);
++    public void setNewestIndex(long index) {
++        final long previous = mNewestIndex;
++        mNewestIndex = index;
++        if (index == previous + 1) {
++            notifyItemInserted(0);
++        } else if (index != previous) {
++            notifyDataSetChanged();
+         }
+-        return new ViewHolder(v, viewType);
+     }
+ 
+     @Override
+-    public void onBindViewHolder(final HistoryAdapter.ViewHolder holder, int position) {
+-        final HistoryItem item = getItem(position);
+-
+-        if (item.isEmptyView()) {
+-            return;
+-        }
+-
+-        holder.mFormula.setText(item.getFormula());
+-        // Note: HistoryItems that are not the current expression will always have interesting ops.
+-        holder.mResult.setEvaluator(mEvaluator, item.getEvaluatorIndex());
+-        if (item.getEvaluatorIndex() != Evaluator.HISTORY_MAIN_INDEX) {
+-            // If the previous item occurred on the same date, the current item does not need
+-            // a date header.
+-            if (shouldShowHeader(position, item)) {
+-                holder.mDate.setText(item.getDateString());
+-                // Special case -- very first item should not have a divider above it.
+-                holder.mDivider.setVisibility(position == getItemCount() - 1
+-                        ? View.GONE : View.VISIBLE);
+-            } else {
+-                holder.mDate.setVisibility(View.GONE);
+-                holder.mDivider.setVisibility(View.INVISIBLE);
++    public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
++        final ViewHolder holder = new ViewHolder(LayoutInflater.from(parent.getContext())
++                .inflate(R.layout.history_item, parent, false));
++        holder.mResult.setOnClickListener(v -> {
++            if (holder.getItemId() != RecyclerView.NO_ID) {
++                mOnResultClick.accept(holder.getItemId());
+             }
+-        }
++        });
++        ViewCompat.replaceAccessibilityAction(holder.mResult,
++                AccessibilityActionCompat.ACTION_CLICK,
++                parent.getContext().getString(R.string.desc_reuse_result), null);
++        return holder;
++    }
++
++    @Override
++    public void onBindViewHolder(ViewHolder holder, int position) {
++        final long index = getItemId(position);
++        holder.mFormula.setText(mEvaluator.getExprAsSpannable(index));
++        // The view asks for the result once it knows its width.
++        holder.mResult.setEvaluator(mEvaluator, index);
+     }
+ 
+     @Override
+     public void onViewRecycled(ViewHolder holder) {
+-        if (holder.getItemViewType() == EMPTY_VIEW_TYPE) {
+-            return;
+-        }
+         mEvaluator.cancel(holder.getItemId(), true);
+-
+-        holder.mDate.setVisibility(View.VISIBLE);
+-        holder.mDivider.setVisibility(View.VISIBLE);
+-        holder.mDate.setText(null);
+         holder.mFormula.setText(null);
+-        holder.mResult.setText(null);
+-
+-        super.onViewRecycled(holder);
++        holder.mResult.clear();
+     }
+ 
+     @Override
+     public long getItemId(int position) {
+-        return getItem(position).getEvaluatorIndex();
+-    }
+-
+-    @Override
+-    public int getItemViewType(int position) {
+-        return getItem(position).isEmptyView() ? EMPTY_VIEW_TYPE : HISTORY_VIEW_TYPE;
++        return mNewestIndex - position;
+     }
+ 
+     @Override
+     public int getItemCount() {
+-        return mDataSet.size();
+-    }
+-
+-    public void setDataSet(ArrayList<HistoryItem> dataSet) {
+-        mDataSet = dataSet;
+-    }
+-
+-    public void setIsResultLayout(boolean isResult) {
+-        mIsResultLayout = isResult;
+-    }
+-
+-    public void setIsOneLine(boolean isOneLine) {
+-        mIsOneLine = isOneLine;
+-    }
+-
+-    public void setIsDisplayEmpty(boolean isDisplayEmpty) {
+-        mIsDisplayEmpty = isDisplayEmpty;
+-    }
+-
+-    public void setEvaluator(Evaluator evaluator) {
+-        mEvaluator = evaluator;
+-    }
+-
+-    private int getEvaluatorIndex(int position) {
+-        return (int) (mEvaluator.getMaxIndex() - position);
+-    }
+-
+-    private boolean shouldShowHeader(int position, HistoryItem item) {
+-        if (position == getItemCount() - 1) {
+-            // First/oldest element should always show the header.
+-            return true;
+-        }
+-        final HistoryItem prevItem = getItem(position + 1);
+-        // We need to use Calendars to determine this because of Daylight Savings.
+-        mCalendar.setTimeInMillis(item.getTimeInMillis());
+-        final int year = mCalendar.get(Calendar.YEAR);
+-        final int day = mCalendar.get(Calendar.DAY_OF_YEAR);
+-        mCalendar.setTimeInMillis(prevItem.getTimeInMillis());
+-        final int prevYear = mCalendar.get(Calendar.YEAR);
+-        final int prevDay = mCalendar.get(Calendar.DAY_OF_YEAR);
+-        return year != prevYear || day != prevDay;
+-    }
+-
+-    /**
+-     * Gets the HistoryItem from mDataSet, lazy-filling the dataSet if necessary.
+-     */
+-    private HistoryItem getItem(int position) {
+-        HistoryItem item = mDataSet.get(position);
+-        // Lazy-fill the data set.
+-        if (item == null) {
+-            final int evaluatorIndex = getEvaluatorIndex(position);
+-            item = new HistoryItem(evaluatorIndex,
+-                    mEvaluator.getTimeStamp(evaluatorIndex),
+-                    mEvaluator.getExprAsSpannable(evaluatorIndex));
+-            mDataSet.set(position, item);
+-        }
+-        return item;
++        return (int) mNewestIndex;
+     }
+ 
+     public static class ViewHolder extends RecyclerView.ViewHolder {
+ 
+-        private TextView mDate;
+-        private AlignedTextView mFormula;
+-        private CalculatorResult mResult;
+-        private View mDivider;
++        private final TextView mFormula;
++        private final CalculatorResult mResult;
+ 
+-        public ViewHolder(View v, int viewType) {
++        public ViewHolder(View v) {
+             super(v);
+-            if (viewType == EMPTY_VIEW_TYPE) {
+-                return;
+-            }
+-            mDate = v.findViewById(R.id.history_date);
+             mFormula = v.findViewById(R.id.history_formula);
+             mResult = v.findViewById(R.id.history_result);
+-            mDivider = v.findViewById(R.id.history_divider);
+-        }
+-
+-        public AlignedTextView getFormula() {
+-            return mFormula;
+         }
+ 
+         public CalculatorResult getResult() {
+diff --git a/src/com/android/calculator2/HistoryFragment.java b/src/com/android/calculator2/HistoryFragment.java
+deleted file mode 100644
+index 95df4f71063fc9393f2c7624212616a089fde2d8..0000000000000000000000000000000000000000
+--- a/src/com/android/calculator2/HistoryFragment.java
++++ /dev/null
+@@ -1,142 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2016 The Android Open Source Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package com.android.calculator2;
+-
+-import static androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_DRAGGING;
+-
+-import android.os.Bundle;
+-import android.view.LayoutInflater;
+-import android.view.View;
+-import android.view.ViewGroup;
+-
+-import androidx.annotation.NonNull;
+-import androidx.annotation.Nullable;
+-import androidx.appcompat.widget.Toolbar;
+-import androidx.fragment.app.Fragment;
+-import androidx.recyclerview.widget.RecyclerView;
+-
+-import java.util.ArrayList;
+-
+-public class HistoryFragment extends Fragment {
+-
+-    public static final String TAG = "HistoryFragment";
+-    public static final String CLEAR_DIALOG_TAG = "clear";
+-
+-    private RecyclerView mRecyclerView;
+-    private HistoryAdapter mAdapter;
+-
+-    private Evaluator mEvaluator;
+-
+-    private ArrayList<HistoryItem> mDataSet = new ArrayList<>();
+-
+-    private boolean mIsDisplayEmpty;
+-
+-    @Override
+-    public void onCreate(Bundle savedInstanceState) {
+-        super.onCreate(savedInstanceState);
+-        mAdapter = new HistoryAdapter(mDataSet);
+-    }
+-
+-    @Override
+-    public View onCreateView(LayoutInflater inflater, ViewGroup container,
+-            Bundle savedInstanceState) {
+-        final View view = inflater.inflate(
+-                R.layout.fragment_history, container, false /* attachToRoot */);
+-
+-        mRecyclerView = view.findViewById(R.id.history_recycler_view);
+-        mRecyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+-            @Override
+-            public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
+-                if (newState == SCROLL_STATE_DRAGGING) {
+-                    stopActionModeOrContextMenu();
+-                }
+-                super.onScrollStateChanged(recyclerView, newState);
+-            }
+-        });
+-
+-        // The size of the RecyclerView is not affected by the adapter's contents.
+-        mRecyclerView.setHasFixedSize(true);
+-        mRecyclerView.setAdapter(mAdapter);
+-
+-        final Toolbar toolbar = view.findViewById(R.id.history_toolbar);
+-        toolbar.inflateMenu(R.menu.fragment_history);
+-        toolbar.setOnMenuItemClickListener(item -> {
+-            if (item.getItemId() == R.id.menu_clear_history) {
+-                final Calculator calculator = (Calculator) getActivity();
+-                AlertDialogFragment.showMessageDialog(calculator, "" /* title */,
+-                        getString(R.string.dialog_clear),
+-                        getString(R.string.menu_clear_history),
+-                        CLEAR_DIALOG_TAG);
+-                return true;
+-            }
+-            return onOptionsItemSelected(item);
+-        });
+-        toolbar.setNavigationOnClickListener(v -> getActivity().onBackPressed());
+-        return view;
+-    }
+-
+-    @Override
+-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+-        super.onViewCreated(view, savedInstanceState);
+-
+-        final Calculator activity = (Calculator) getActivity();
+-        mEvaluator = Evaluator.getInstance(activity);
+-        mAdapter.setEvaluator(mEvaluator);
+-
+-        final boolean isResultLayout = activity.isResultLayout();
+-
+-        // Snapshot display state here. For the rest of the lifecycle of this current
+-        // HistoryFragment, this is what we will consider the display state.
+-        // In rare cases, the display state can change after our adapter is initialized.
+-        final CalculatorExpr mainExpr = mEvaluator.getExpr(Evaluator.MAIN_INDEX);
+-        mIsDisplayEmpty = mainExpr == null || mainExpr.isEmpty();
+-
+-        final long maxIndex = mEvaluator.getMaxIndex();
+-
+-        final ArrayList<HistoryItem> newDataSet = new ArrayList<>();
+-
+-        for (long i = 0; i < maxIndex; ++i) {
+-            newDataSet.add(null);
+-        }
+-        final boolean isEmpty = newDataSet.isEmpty();
+-        if (isEmpty) {
+-            newDataSet.add(new HistoryItem());
+-        }
+-        mDataSet = newDataSet;
+-        mAdapter.setDataSet(mDataSet);
+-        mAdapter.setIsResultLayout(isResultLayout);
+-        mAdapter.setIsOneLine(activity.isOneLine());
+-        mAdapter.setIsDisplayEmpty(mIsDisplayEmpty);
+-        mAdapter.notifyDataSetChanged();
+-    }
+-
+-    @Override
+-    public void onDestroy() {
+-        super.onDestroy();
+-
+-        if (mEvaluator != null) {
+-            // Note that the view is destroyed when the fragment backstack is popped, so
+-            // these are essentially called when the DragLayout is closed.
+-            mEvaluator.cancelNonMain();
+-        }
+-    }
+-
+-    public boolean stopActionModeOrContextMenu() {
+-        if (mRecyclerView == null) {
+-            return false;
+-        }
+-        for (int i = 0; i < mRecyclerView.getChildCount(); i++) {
+-            final View view = mRecyclerView.getChildAt(i);
+-            final HistoryAdapter.ViewHolder viewHolder =
+-                    (HistoryAdapter.ViewHolder) mRecyclerView.getChildViewHolder(view);
+-            if (viewHolder != null && viewHolder.getResult() != null
+-                    && viewHolder.getResult().stopActionModeOrContextMenu()) {
+-                return true;
+-            }
+-        }
+-        return false;
+-    }
+-}
+diff --git a/src/com/android/calculator2/HistoryItem.java b/src/com/android/calculator2/HistoryItem.java
+deleted file mode 100644
+index 33290958e8ca0b3337dc0c3e281cb42c27583268..0000000000000000000000000000000000000000
+--- a/src/com/android/calculator2/HistoryItem.java
++++ /dev/null
+@@ -1,56 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2016 The Android Open Source Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package com.android.calculator2;
+-
+-import android.text.Spannable;
+-import android.text.format.DateUtils;
+-
+-public class HistoryItem {
+-
+-    private long mEvaluatorIndex;
+-    /** Date in millis */
+-    private long mTimeInMillis;
+-    private Spannable mFormula;
+-
+-    /** This is true only for the "empty history" view. */
+-    private final boolean mIsEmpty;
+-
+-    public HistoryItem(long evaluatorIndex, long millis, Spannable formula) {
+-        mEvaluatorIndex = evaluatorIndex;
+-        mTimeInMillis = millis;
+-        mFormula = formula;
+-        mIsEmpty = false;
+-    }
+-
+-    public long getEvaluatorIndex() {
+-        return mEvaluatorIndex;
+-    }
+-
+-    public HistoryItem() {
+-        mIsEmpty = true;
+-    }
+-
+-    public boolean isEmptyView() {
+-        return mIsEmpty;
+-    }
+-
+-    /**
+-     * @return String in format "n days ago"
+-     * For n > 7, the date is returned.
+-     */
+-    public CharSequence getDateString() {
+-        return DateUtils.getRelativeTimeSpanString(mTimeInMillis, System.currentTimeMillis(),
+-                DateUtils.DAY_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE);
+-    }
+-
+-    public long getTimeInMillis() {
+-        return mTimeInMillis;
+-    }
+-
+-    public Spannable getFormula() {
+-        return mFormula;
+-    }
+-}
+diff --git a/src/com/android/calculator2/KeypadLayout.java b/src/com/android/calculator2/KeypadLayout.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..b73eda727a8d77ede638fca4bbef072849bb7947
+--- /dev/null
++++ b/src/com/android/calculator2/KeypadLayout.java
+@@ -0,0 +1,114 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.calculator2;
++
++import android.content.Context;
++import android.util.AttributeSet;
++import android.view.View;
++import android.view.ViewGroup;
++
++/**
++ * Four columns of equal keys in the order of the layout file. Hidden keys take no cell, so an
++ * inverse function shows up in the place of its counterpart.
++ * {@link CalculatorLayout} decides the height. All other sizes are fractions of its unit, the
++ * shorter side of the screen.
++ */
++public class KeypadLayout extends ViewGroup {
++
++    private static final int COLUMNS = 4;
++    private static final float SIDE = 0.039f;
++    private static final float GAP = 0.0146f;
++    private static final float CORNER_RADIUS = 0.0243f;
++
++    /** Keeps "( )" and "cos⁻¹" inside a narrow key. */
++    private static final float MAX_TEXT_PER_KEY_WIDTH = 0.32f;
++    private static final float MAX_TEXT_PER_KEY_HEIGHT = 0.45f;
++
++    private int mSide;
++    private int mGap;
++    private int mBottomMargin;
++    private int mCornerRadius;
++    private float mTextSize;
++
++    public KeypadLayout(Context context, AttributeSet attrs) {
++        super(context, attrs);
++    }
++
++    /**
++     * @param atBottom false when another keypad continues below this one
++     */
++    void setUnit(int unit, float textSize, boolean atBottom) {
++        mSide = Math.round(unit * SIDE);
++        mGap = Math.round(unit * GAP);
++        mBottomMargin = atBottom ? mSide : mGap;
++        mCornerRadius = Math.round(unit * CORNER_RADIUS);
++        mTextSize = textSize;
++    }
++
++    int getRows() {
++        int keys = 0;
++        for (int i = 0; i < getChildCount(); i++) {
++            if (getChildAt(i).getVisibility() != GONE) {
++                keys++;
++            }
++        }
++        return (keys + COLUMNS - 1) / COLUMNS;
++    }
++
++    /** Height that is not keys: the gaps between the rows and the margin below the last. */
++    int getSpacing() {
++        return Math.max(0, getRows() - 1) * mGap + mBottomMargin;
++    }
++
++    private int keyLeft(int column) {
++        final int keys = getMeasuredWidth() - 2 * mSide - (COLUMNS - 1) * mGap;
++        return mSide + column * mGap + keys * column / COLUMNS;
++    }
++
++    private int keyTop(int row) {
++        final int keys = getMeasuredHeight() - getSpacing();
++        return row * mGap + keys * row / Math.max(1, getRows());
++    }
++
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec),
++                MeasureSpec.getSize(heightMeasureSpec));
++        int cell = 0;
++        for (int i = 0; i < getChildCount(); i++) {
++            final View key = getChildAt(i);
++            if (key.getVisibility() == GONE) {
++                continue;
++            }
++            final int column = cell % COLUMNS;
++            final int row = cell / COLUMNS;
++            final int width = Math.max(0, keyLeft(column + 1) - mGap - keyLeft(column));
++            final int height = Math.max(0, keyTop(row + 1) - mGap - keyTop(row));
++            if (key instanceof HapticButton) {
++                ((HapticButton) key).setKeyStyle(mCornerRadius, Math.min(mTextSize, Math.min(
++                        width * MAX_TEXT_PER_KEY_WIDTH, height * MAX_TEXT_PER_KEY_HEIGHT)));
++            }
++            key.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
++                    MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
++            cell++;
++        }
++    }
++
++    @Override
++    protected void onLayout(boolean changed, int l, int t, int r, int b) {
++        int cell = 0;
++        for (int i = 0; i < getChildCount(); i++) {
++            final View key = getChildAt(i);
++            if (key.getVisibility() == GONE) {
++                continue;
++            }
++            final int left = keyLeft(cell % COLUMNS);
++            final int top = keyTop(cell / COLUMNS);
++            key.layout(left, top, left + key.getMeasuredWidth(), top + key.getMeasuredHeight());
++            cell++;
++        }
++    }
++}
