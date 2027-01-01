@@ -828,8 +828,46 @@ public final class AskFirstTest {
                         "Autoplay stays on, and your friends will see your location.",
                         "Don’t worry, only your friends will see your location.",
                         "No problem: your friends will see your location.",
+                        // What is denied is something else.
+                        "You won’t be notified when your friends see your location.",
+                        "You won’t be notified when friends view your location.",
+                        "Nobody will tell you friends see your location.",
+                        "You won’t see that your location is visible to friends.",
+                        "Your location is visible to friends, and you won’t be told.",
+                        "We can’t promise that your location won’t be shared.",
+                        "Nobody except your friends will see your location.",
+                        "Not sharing your location is no longer possible.",
+                        "Your location will not be visible only to you.",
+                        "Your photos won’t be shared while your location is on for everyone.",
+                        "Your location won’t be visible to anyone who isn’t your friend.",
+                        "Your location, as before, goes to friends.",
+                        "Your photos won’t be shared, your location visible.",
+                        "Your friends won’t see you share your location.",
+                        "Friends see your location never shared before.",
+                        "You won’t see friends get your location.",
+                        "Your chats will not be well\u2011hidden.",
+                        "Your location is not shared with strangers, just friends.",
+                        "Your friends won’t see your photos as strangers see your location.",
+                        "No one other than friends will see your location.",
+                        "Nobody who isn’t your friend will see your location.",
+                        "Your location won’t be shared until tomorrow.",
+                        "Your location won’t always be hidden.",
+                        "Friends don’t need your permission to see your location.",
+                        "Ghost Mode will no longer hide your location.",
+                        "Ghost Mode no longer hides your location.",
                         // What others can see already, and what no longer protects anything.
+                        "Your shared album will no longer require a password.",
+                        "Your shared album won’t need a password.",
+                        "Your location won’t be shared securely.",
                         "Your location stays visible to friends.", "Your profile remains public.",
+                        "Your friends will keep seeing your location.",
+                        "Your device stays unlocked.", "Your location stays on for everyone.",
+                        "No passcode is required to view your shared photos.",
+                        "No password is required to view your shared photos.",
+                        "Videos won’t play and your friends see your location.",
+                        "To share your location with friends, tap Turn off.",
+                        "Non\u2011followers will see your location.",
+                        "Your location will not be well\u2011hidden.",
                         "This keeps your location visible.",
                         "Your messages will not be end-to-end encrypted.",
                         "Your location will not be well-hidden.",
@@ -842,19 +880,26 @@ public final class AskFirstTest {
                         "Друзі бачитимуть вашу геолокацію навіть якщо ви не в мережі.",
                         "Вашу геолокацію бачитимуть усі, не лише друзі.",
                         "Люди, які не є вашими друзями, бачитимуть вашу геолокацію.",
-                        "Ваша геолокація залишиться видимою для друзів.", "Пароль не потрібен буде."},
+                        "Ваша геолокація залишиться видимою для друзів.", "Режим привида більше не приховуватиме вашу геолокацію.",
+                        "Ніхто, крім друзів, не бачитиме вашу геолокацію."},
                     {"Отключить режим призрака?", "Отключить",
                         "Друзья увидят ваше местоположение, даже когда вы не используете приложение.",
                         "Друзья увидят ваше местоположение даже если вы не в сети.",
                         "Ваше местоположение увидят все, не только друзья.",
                         "Люди, которые не являются друзьями, увидят ваше местоположение.",
-                        "Ваш профиль останется публичным.", "Пароль больше не понадобится."},
+                        "Ваш профиль останется публичным.", "Пароль больше не понадобится.",
+                        "Приложение сохраняет ваше местоположение.",
+                        "Видео не проигрываются и друзья видят ваше местоположение.",
+                        "Режим призрака больше не будет скрывать ваше местоположение.",
+                        "Никто, кроме друзей, не увидит ваше местоположение."},
                     {"Geistermodus deaktivieren?", "Deaktivieren",
                         "Deine Freunde sehen deinen Standort, auch wenn du die App nicht benutzt.",
                         "Auch wenn du nicht online bist, sehen deine Freunde deinen Standort.",
                         "Dein Standort ist für alle sichtbar, nicht nur für Freunde.",
                         "Personen, die dir nicht folgen, sehen deinen Standort.",
                         "Dein Profil bleibt öffentlich.", "Es ist kein Passwort erforderlich.",
+                        "Der Geistermodus verbirgt deinen Standort nicht mehr.",
+                        "Niemand außer deinen Freunden sieht deinen Standort.",
                         "Nachrichten sind nicht Ende-zu-Ende-verschlüsselt."},
                     {"Désactiver le mode fantôme ?", "Désactiver",
                         "Toute personne pourra voir votre position.",
@@ -862,14 +907,19 @@ public final class AskFirstTest {
                         "Votre position sera visible par tous, pas seulement par vos amis.",
                         "Les personnes qui ne vous suivent pas verront votre position.",
                         "Votre position reste visible par vos amis.", "Votre profil reste public.",
-                        "Aucun mot de passe ne sera demandé."},
+                        "Aucun mot de passe ne sera demandé.",
+                        "Le mode fantôme ne masquera plus votre position.",
+                        "Personne sauf vos amis ne verra votre position."},
                     {"¿Desactivar el modo fantasma?", "Desactivar",
                         "Tus amigos verán tu ubicación aunque no estés usando la aplicación.",
                         "Tus amigos verán tu ubicación incluso cuando no uses la aplicación.",
                         "Tu ubicación será visible para todos, no solo para tus amigos.",
                         "Las personas que no te siguen verán tu ubicación.",
                         "Tu perfil sigue siendo público.", "No se pedirá la contraseña.",
-                        "Tus mensajes ya no estarán cifrados."},
+                        "Tus mensajes ya no estarán cifrados.",
+                        "El modo fantasma ya no ocultará tu ubicación.",
+                        "Tus amigos siguen viendo tu ubicación.",
+                        "Nadie excepto tus amigos verá tu ubicación."},
                     {"Desativar o modo fantasma?", "Desativar",
                         "Seus amigos verão sua localização no mapa.",
                         "Sua localização ficará visível no mapa.",
@@ -879,30 +929,47 @@ public final class AskFirstTest {
                         "Pessoas que não seguem você verão sua localização.",
                         "Seu perfil continuará público.", "A senha não será necessária.",
                         "Suas mensagens não serão mais criptografadas.",
-                        "Sua conta não é mais privada."},
+                        "Sua conta não é mais privada.",
+                        "O modo fantasma não esconderá mais sua localização.",
+                        "Seus amigos continuam vendo sua localização.",
+                        "Sua localização será compartilhada no serviço.",
+                        "Sua localização ficará visível no servidor.",
+                        "Ninguém exceto seus amigos verá sua localização."},
                     {"Disattivare la modalità fantasma?", "Disattiva",
                         "I tuoi amici vedranno la tua posizione anche quando non usi l’app.",
                         "La tua posizione sarà visibile a tutti, non solo agli amici.",
                         "Le persone che non ti seguono vedranno la tua posizione.",
                         "Il tuo profilo rimane pubblico.", "La password non sarà richiesta.",
                         "I tuoi messaggi non saranno più crittografati.",
-                        "Il tuo account non è più privato."},
+                        "Il tuo account non è più privato.",
+                        "La modalità fantasma non nasconderà più la tua posizione.",
+                        "Nessuno tranne i tuoi amici vedrà la tua posizione."},
                     {"Wyłączyć tryb ducha?", "Wyłącz",
                         "Znajomi zobaczą twoją lokalizację, nawet gdy nie używasz aplikacji.",
                         "Twoja lokalizacja będzie widoczna dla wszystkich, nie tylko dla znajomych.",
                         "Osoby, które nie są znajomymi, zobaczą twoją lokalizację.",
                         "Twój profil pozostanie publiczny.", "Hasło nie będzie wymagane.",
-                        "Twoje wiadomości nie będą już szyfrowane."},
+                        "Twoje wiadomości nie będą już szyfrowane.",
+                        "Tryb ducha nie będzie już ukrywać twojej lokalizacji.",
+                        "Nikt oprócz znajomych nie zobaczy twojej lokalizacji."},
                     {"Spookmodus uitschakelen?", "Uitschakelen",
                         "Je vrienden zien je locatie ook als je de app niet gebruikt.",
                         "Je locatie is voor iedereen zichtbaar, niet alleen voor vrienden.",
                         "Mensen die je niet volgen zien je locatie.",
                         "Je profiel blijft openbaar.", "Er is geen wachtwoord nodig.",
                         "Je berichten zijn niet meer versleuteld.",
-                        "Je account is niet langer privé."}
+                        "Je account is niet langer privé.",
+                        "De spookmodus verbergt je locatie niet meer.",
+                        "Niemand behalve je vrienden ziet je locatie."}
                 })
             for (int i = 2; i < each.length; i++)
-                lines += row("access", said(each[0], each[i], each[1]), each[i]);
+                for (String button : new String[] {each[1], "OK"})
+                    for (boolean cut : new boolean[] {false, true})
+                        lines +=
+                                row(
+                                        "access",
+                                        said(each[0], each[i], button, cut),
+                                        each[i] + " " + button + (cut ? ", cut" : ""));
         for (String[] each :
                 new String[][] {
                     {"Turn off Ghost Mode?", "Turn off",
@@ -917,6 +984,8 @@ public final class AskFirstTest {
                         "No location data is shared.", "There is no way for others to see your location.",
                         "To protect your privacy, videos will not play.",
                         "Your password will not be shared.", "This does not affect your password.",
+                        "Your location will not be shared or shown to anyone.",
+                        "Videos won’t play, and nobody will see your location.",
                         "Your profile remains private.", "Your location stays hidden from the public.",
                         "Your friends and your family will not see your location."},
                     {"Вимкнути режим привида?", "Вимкнути",
@@ -925,7 +994,8 @@ public final class AskFirstTest {
                         "Никто не увидит ваше местоположение, даже когда вы в сети."},
                     {"Geistermodus deaktivieren?", "Deaktivieren",
                         "Dein Standort wird nicht angezeigt, auch wenn du online bist.",
-                        "Niemand sieht deinen Standort."},
+                        "Niemand sieht deinen Standort.",
+                        "Dein Standort ist für niemanden sichtbar."},
                     {"Désactiver le mode fantôme ?", "Désactiver",
                         "Personne ne verra votre position.", "Votre position n’est pas partagée."},
                     {"¿Desactivar el modo fantasma?", "Desactivar",
@@ -941,8 +1011,14 @@ public final class AskFirstTest {
                     {"Spookmodus uitschakelen?", "Uitschakelen", "Niemand ziet je locatie.",
                         "Je locatie wordt niet gedeeld."}
                 })
-            for (int i = 2; i < each.length; i++)
-                lines += row(null, said(each[0], each[i], each[1]), each[i]);
+            for (int i = 2; i < each.length; i++) {
+                lines += row(null, said(each[0], each[i], each[1], false), each[i]);
+                // OK agrees to all of it, so a password or privacy in it always asks.
+                if (!each[i].contains("password") && !each[i].contains("privacy"))
+                    lines += row(null, said(each[0], each[i], "OK", false), each[i] + " OK");
+                // With a part missing, OK always asks.
+                lines += row(null, said(each[0], each[i], each[1], true), each[i] + " cut");
+            }
         // A heading that is an instruction, in a window with the name of the page behind it.
         for (String[] each :
                 new String[][] {
@@ -969,12 +1045,16 @@ public final class AskFirstTest {
                     {"Sei sicura?", "Disattivare la riproduzione automatica.", "Disattiva"},
                     {"Bist du sicher?", "Autoplay deaktivieren.", "Deaktivieren"}
                 })
-            lines += row(null, said(each[0], each[1], each[2]), each[0] + " " + each[1]);
+            lines += row(null, said(each[0], each[1], each[2], false), each[0] + " " + each[1]);
         // What doesn't fit into an observation, read by the same code as on the phone.
         for (String[] each :
                 new String[][] {
                     {"Turn off Ghost Mode?", "Your friends will see your location.", "access"},
                     {"Turn off Ghost Mode?", "Your location will be visible to everyone, not just friends.", "access"},
+                    {"Turn off Ghost Mode?", "You won’t be notified when your friends see your location.", "access"},
+                    {"Turn off Ghost Mode?", "Your shared album will no longer require a password.", "access"},
+                    {"Turn off Ghost Mode?", "Ghost Mode will no longer hide your location.", "access"},
+                    {"Turn off Ghost Mode?", "Nobody except your friends will see your location.", "access"},
                     {"Turn off autoplay?", "Your friends will see your location.", "access"},
                     {"Turn off autoplay?", "Your location stays hidden.", null},
                     {"Turn off autoplay?", "Your friends won’t see your location.", null},
@@ -1045,15 +1125,21 @@ public final class AskFirstTest {
         if (!lines.isEmpty()) throw new AssertionError(lines);
     }
 
-    private static AskFirst.Ask said(String question, String text, String button)
+    /** A dialog with a text, which can begin with more than an observation has room for. */
+    private static AskFirst.Ask said(String question, String text, String button, boolean cut)
             throws JSONException {
+        ScreenText said = new ScreenText();
+        JSONObject body = node("textview", "", box(100, 350, 900, 390));
+        said.put(body, "text", (cut ? "Read this first. ".repeat(21) : "") + text);
+        check(cut == said.truncated && cut != body.getString("text").contains(text));
         JSONObject dialog =
                 screen(
                         node("textview", question, box(100, 300, 900, 340)),
-                        node("textview", text, box(100, 350, 900, 390)),
+                        body,
                         button("Cancel", 500),
                         button(button, 550));
-        return AskFirst.of(dialog, SOCIAL, act("tap", 3));
+        dialog.put("truncated", said.truncated);
+        return AskFirst.of(dialog, SOCIAL, act("tap", 3), said.topics);
     }
 
     /** A button that names its recipient is no menu. */
@@ -1139,6 +1225,8 @@ public final class AskFirstTest {
                     {"Share 3 songs now", "Share 3 songs", "Share"},
                     {"Forward this message now", "Forward this message", "Forward message"},
                     {"Share this now", "Share", "Share"},
+                    {"Share these photos now", "Share these photos", "Share"},
+                    {"Share photo right now", "Share photo", "Share"},
                     {"Share now", "Share", "Share"},
                     {"Share photo with Anna now", "Share", "Share"},
                     {"Поділитися 3 фото зараз", "Поділитися 3 фото", "Поділитися 3 фото через пошту"},
