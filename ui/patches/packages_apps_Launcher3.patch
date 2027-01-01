@@ -1261,10 +1261,18 @@ index 0000000000000000000000000000000000000000..2027ab5cfb4522e082d9beffdfcaacc0
 +    }
 +}
 diff --git a/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java b/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
-index 404943d13f84e04b96e6e6962aeca3817c5dbf11..afbe68fd2e82c1a32288c8e20303aa86d56f8d58 100644
+index 404943d13f84e04b96e6e6962aeca3817c5dbf11..5b5a929d27373c8effe34b5ddc1fe82a24a3d8b4 100644
 --- a/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
 +++ b/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
-@@ -100,6 +100,10 @@ public class AppsSearchContainerLayout extends ExtendedEditText
+@@ -60,6 +60,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
+     private final AllAppsSearchBarController mSearchBarController;
+     private final SpannableStringBuilder mSearchQueryBuilder;
+ 
++    private boolean mAskingForContacts;
+     private ActivityAllAppsContainerView<?> mAppsView;
+ 
+     // The amount of pixels to shift down and overlap with the rest of the content.
+@@ -100,6 +101,10 @@ public class AppsSearchContainerLayout extends ExtendedEditText
  
      @Override
      protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -1275,11 +1283,23 @@ index 404943d13f84e04b96e6e6962aeca3817c5dbf11..afbe68fd2e82c1a32288c8e20303aa86
          // Update the width to match the grid padding
          DeviceProfile dp = mLauncher.getDeviceProfile();
          int myRequestedWidth = getSize(widthMeasureSpec);
-@@ -182,6 +186,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
+@@ -180,8 +185,19 @@ public class AppsSearchContainerLayout extends ExtendedEditText
+         }
+     }
  
++    @Override
++    public void onWindowFocusChanged(boolean hasWindowFocus) {
++        super.onWindowFocusChanged(hasWindowFocus);
++        if (hasWindowFocus && mAskingForContacts) {
++            // The question is closed. Look again, now with contacts if that is allowed.
++            mAskingForContacts = false;
++            mSearchBarController.refreshSearchResult();
++        }
++    }
++
      @Override
      public void onSearchResult(String query, ArrayList<AdapterItem> items) {
-+        MoreResults.askForContacts(getContext());
++        mAskingForContacts |= MoreResults.askForContacts(getContext());
          if (query.equalsIgnoreCase(getContext().getString(R.string.private_space_label))) {
              privateSpaceQuery();
              return;
@@ -1366,10 +1386,10 @@ index 4a8c96b3bd37a493e753d73e83a2721e723603f6..93627cf637d315c6f1c49b8d1069c903
  
 diff --git a/src/com/android/launcher3/allapps/search/MoreResults.java b/src/com/android/launcher3/allapps/search/MoreResults.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..3c310aa699942927aeb03470116e699b6cfd6071
+index 0000000000000000000000000000000000000000..9c3f9855faa3fd51ed441e62fb2cf74ccd6784ff
 --- /dev/null
 +++ b/src/com/android/launcher3/allapps/search/MoreResults.java
-@@ -0,0 +1,268 @@
+@@ -0,0 +1,273 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1498,13 +1518,18 @@ index 0000000000000000000000000000000000000000..3c310aa699942927aeb03470116e699b
 +
 +    private MoreResults() {}
 +
-+    /** Asks once to look through the contacts. Without it, search finds the rest. */
-+    static void askForContacts(Context context) {
-+        if (mayReadContacts(context) || !(context instanceof Activity activity)) return;
++    /**
++     * Asks once to look through the contacts. Without it, search finds the rest.
++     *
++     * @return whether the question opens now
++     */
++    static boolean askForContacts(Context context) {
++        if (mayReadContacts(context) || !(context instanceof Activity activity)) return false;
 +        SharedPreferences prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
-+        if (prefs.getBoolean(ASKED, false)) return;
++        if (prefs.getBoolean(ASKED, false)) return false;
 +        prefs.edit().putBoolean(ASKED, true).apply();
 +        activity.requestPermissions(new String[] {Manifest.permission.READ_CONTACTS}, 0);
++        return true;
 +    }
 +
 +    private static boolean mayReadContacts(Context context) {
