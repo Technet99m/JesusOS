@@ -37,7 +37,9 @@
             <TextView
                 style="@style/Name"
                 android:text="@string/wordmark" />
-            <LinearLayout style="@style/Row">
+            <LinearLayout
+                android:id="@+id/os_row"
+                style="@style/Row">
                 <TextView
                     style="@style/Key"
                     android:text="@string/os" />
@@ -46,26 +48,6 @@
                     style="@style/Value"
                     android:text="@string/os_value" />
             </LinearLayout>
-            <LinearLayout
-                android:id="@+id/host_row"
-                style="@style/Row">
-                <TextView
-                    style="@style/Key"
-                    android:text="@string/host" />
-                <TextView
-                    android:id="@+id/host"
-                    style="@style/Value" />
-            </LinearLayout>
-            <LinearLayout
-                android:id="@+id/kernel_row"
-                style="@style/Row">
-                <TextView
-                    style="@style/Key"
-                    android:text="@string/kernel" />
-                <TextView
-                    android:id="@+id/kernel"
-                    style="@style/Value" />
-            </LinearLayout>
             <LinearLayout style="@style/Row">
                 <TextView
                     style="@style/Key"
@@ -73,6 +55,26 @@
                     android:text="@string/up" />
                 <Chronometer
                     android:id="@+id/uptime"
+                    style="@style/Value" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView
+                    style="@style/Key"
+                    android:importantForAccessibility="no"
+                    android:text="@string/mem" />
+                <TextView
+                    android:id="@+id/mem"
+                    style="@style/Value" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/disk_row"
+                style="@style/Row">
+                <TextView
+                    style="@style/Key"
+                    android:importantForAccessibility="no"
+                    android:text="@string/disk" />
+                <TextView
+                    android:id="@+id/disk"
                     style="@style/Value" />
             </LinearLayout>
             <LinearLayout style="@style/Row">

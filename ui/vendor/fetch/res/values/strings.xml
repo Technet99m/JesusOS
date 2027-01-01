@@ -39,5 +39,6 @@
     <string name="uptime">uptime</string>
     <string name="up">up</string>
     <string name="date">date</string>
+    <string name="free">%s free</string>
     <string name="date_format" translatable="false">EEE d MMM</string>
 </resources>
