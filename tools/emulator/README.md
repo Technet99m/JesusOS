@@ -68,8 +68,10 @@ the [restricted host adapter](ask-model.ts). Use only synthetic inputs.
 "${base[@]}" --camera-ask
 ```
 
-- The lock test updates the controller with a matching test-only APK from
-  `$lab`, which must also contain `PhoneAgentTests.apk`. It uses a temporary
+- The lock test installs a matching test-only controller from `$lab`, which
+  must also contain `PhoneAgentTests.apk`. Android does not replace the
+  persistent built-in controller, so this test needs an image staged without
+  `JESUSOS_LOCAL`. It uses a temporary
   PIN, checks cancellation, a wrong PIN and an unrelated unlock, then issues
   one request and completes normal Android authentication. After unlock the
   model operates Settings through Phone Use. The test checks the theme and

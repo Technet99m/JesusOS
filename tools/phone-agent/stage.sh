@@ -29,6 +29,28 @@ mkdir "$module"
   done
 )
 [[ -f $module/src/org/jesusos/phoneagent/AgentService.java ]]
+python3 -IB - "$module" <<'PY'
+from pathlib import Path
+from xml.etree import ElementTree as XML
+import re
+import sys
+
+# The settings endpoint needs one permission, which Android grants to any
+# preinstalled app, and a persistent process. Android ignores volume changes
+# from ordinary background processes. Anything wider needs its own review.
+module = Path(sys.argv[1])
+name = "{http://schemas.android.com/apk/res/android}"
+root = XML.parse(module / "AndroidManifest.xml").getroot()
+requested = [e.get(name + "name") for e in root.iter() if e.tag.startswith("uses-permission")]
+if requested != ["android.permission.WRITE_SETTINGS"]:
+    sys.exit(f"Phone Use may request only WRITE_SETTINGS, found {requested}")
+if root.find("application").get(name + "persistent") != "true":
+    sys.exit("Background volume changes need a persistent Phone Use process")
+if root.get(name + "sharedUserId") is not None:
+    sys.exit("Phone Use must keep its own UID")
+if re.search(r"\b(privileged|certificate|platform_apis)\s*:", (module / "Android.bp").read_text()):
+    sys.exit("Phone Use must stay an ordinary product app")
+PY
 install -m600 "$here/jesus_phone.te" "$policy/jesus_phone.te"
 python3 -IB - "$policy/mac_permissions.xml" <<'PY'
 from pathlib import Path

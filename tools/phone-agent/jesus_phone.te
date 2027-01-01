@@ -5,3 +5,8 @@ untrusted_app_domain(jesus_phone)
 
 # Abstract local socket. Both endpoints check kernel peer credentials.
 allow jesus_runtime jesus_phone:unix_stream_socket connectto;
+
+# The system settings endpoint answers in the background, so no other app or
+# service may reach this domain's sockets. The platform itself allows adbd,
+# run-as and the userdebug root shell. The endpoint refuses their credentials.
+neverallow { domain -jesus_runtime -jesus_phone -adbd -runas_app userdebug_or_eng(`-su') } jesus_phone:unix_stream_socket connectto;
