@@ -11,6 +11,26 @@ index 384a217f5ad28fa38d50179425bc9b2daba37f66..5977e5e684b0a6b9bb8b82c5fe612961
      <uses-permission android:name="android.permission.SET_WALLPAPER" />
      <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
      <uses-permission android:name="android.permission.BIND_APPWIDGET" />
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java b/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
+index ea1949b625fc7b6cced814447539392d6fe378dc..3a1b4e55d9fe2e6bb942247396ea21c04bfed190 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
+@@ -613,7 +613,14 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
+                 && !mIsOverlayVisible;
+         SystemUiProxy.INSTANCE.get(this)
+                 .setLauncherKeepClearAreaHeight(visible,
+-                        profile.getHotseatProfile().getBarSizePx());
++                        profile.getHotseatProfile().getBarSizePx()
++                                + profile.getChatLineHeightPx());
++    }
++
++    @Override
++    public void onChatLineChanged() {
++        // Floating videos stay clear of the dock.
++        onStateOrResumeChanging(false /* inTransition */);
+     }
+ 
+     @Override
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java b/quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java
 index d19ab83d4f696340e8fd5f8d6bd58165c0e3168c..78996309e6ff66f8e67b1c14d699b9fec90dd2cf 100644
 --- a/quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java
@@ -84,6 +104,20 @@ index d19ab83d4f696340e8fd5f8d6bd58165c0e3168c..78996309e6ff66f8e67b1c14d699b9fe
          return new ScrimColors(backgroundColor, /* foregroundColor */ Color.TRANSPARENT);
      }
  }
+diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+index afa87a5619fe4b7c7781a21b7f4aaccf677a6188..4c7dd29d17ebd53d5fee64412be55bc7ebfb7ec0 100644
+--- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
++++ b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+@@ -2245,7 +2245,8 @@ public abstract class AbsSwipeUpHandler<
+                 // in portrait mode the Hotseat is at the bottom of the screen
+                 keepClearArea = new Rect(
+                         0,
+-                        heightPx - mDp.getHotseatProfile().getBarSizePx(),
++                        heightPx - mDp.getHotseatProfile().getBarSizePx()
++                                - mDp.getChatLineHeightPx(),
+                         widthPx,
+                         heightPx
+                 );
 diff --git a/res/color/dock_background.xml b/res/color/dock_background.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..5e1fa79b7a8111ee40711b0c7ef117a24405b343
@@ -891,7 +925,7 @@ index c624c3530d337025fae12fc942798af8a22c9d20..d084354fe9cdd186b61a7bcdab7c375b
          @JvmField val SHOW_DESKTOP_LABELS = backedUpItem("pref_desktop_show_labels", true)
          @JvmField val SHOW_DRAWER_LABELS = backedUpItem("pref_drawer_show_labels", true)
 diff --git a/src/com/android/launcher3/LauncherRootView.java b/src/com/android/launcher3/LauncherRootView.java
-index b8a0abd9e729100c1096b05362807b188152c844..899a28dc2ff7ee584cc1fa84af732ef16e337b54 100644
+index b8a0abd9e729100c1096b05362807b188152c844..33f6489e8db90b9592ee69560b379820f3a86868 100644
 --- a/src/com/android/launcher3/LauncherRootView.java
 +++ b/src/com/android/launcher3/LauncherRootView.java
 @@ -34,6 +34,7 @@ public class LauncherRootView extends InsettableFrameLayout {
@@ -902,17 +936,19 @@ index b8a0abd9e729100c1096b05362807b188152c844..899a28dc2ff7ee584cc1fa84af732ef1
  
      public LauncherRootView(Context context, AttributeSet attrs) {
          super(context, attrs);
-@@ -60,9 +61,22 @@ public class LauncherRootView extends InsettableFrameLayout {
+@@ -60,9 +61,25 @@ public class LauncherRootView extends InsettableFrameLayout {
      }
  
      private WindowInsets updateInsets(WindowInsets insets) {
-+        int bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
++        // Bars stay hidden for a moment after a full screen app. That must not move the dock.
++        int bottom = insets.getInsetsIgnoringVisibility(
++                WindowInsets.Type.navigationBars()).bottom;
          insets = WindowManagerProxy.INSTANCE.get(getContext())
                  .normalizeWindowInsets(getContext(), insets, mTempRect);
 +        // The launcher uses a fixed height for the navigation bar. SystemUI asks for more while
 +        // there is a line of minimized chats above it.
-+        int chatLine = Math.max(0,
-+                bottom - insets.getInsets(WindowInsets.Type.navigationBars()).bottom);
++        int chatLine = Math.max(0, bottom - insets.getInsetsIgnoringVisibility(
++                WindowInsets.Type.navigationBars()).bottom);
 +        mStatefulContainer.getDeviceProfile().inv.chatLineHeightPx = chatLine;
 +        boolean moved = mChatLineHeight != chatLine;
 +        mChatLineHeight = chatLine;
@@ -922,6 +958,7 @@ index b8a0abd9e729100c1096b05362807b188152c844..899a28dc2ff7ee584cc1fa84af732ef1
 +            super.setInsets(mInsets);
 +            mStatefulContainer.getStateManager().reapplyState(true /* cancelCurrentAnimation */);
 +        }
++        if (moved) mStatefulContainer.onChatLineChanged();
          return insets;
      }
  
@@ -1983,6 +2020,21 @@ index 0000000000000000000000000000000000000000..75cdf93c5f58fed515f80391ffd611ca
 +        }
 +    }
 +}
+diff --git a/src/com/android/launcher3/statemanager/StatefulContainer.java b/src/com/android/launcher3/statemanager/StatefulContainer.java
+index e61236abedb8951e8c4fe771d46457c5750adb6d..f70031ad3e14c90612945c27f1481345a3337a2b 100644
+--- a/src/com/android/launcher3/statemanager/StatefulContainer.java
++++ b/src/com/android/launcher3/statemanager/StatefulContainer.java
+@@ -55,6 +55,10 @@ public interface StatefulContainer<STATE_TYPE extends BaseState<STATE_TYPE>> ext
+      */
+     StateManager<STATE_TYPE, ?> getStateManager();
+ 
++    /** Called when the dock has moved for the line of minimized chats. */
++    default void onChatLineChanged() {
++    }
++
+     /**
+      * Called when transition to state ends
+      *
 diff --git a/src/com/android/launcher3/views/ActivityContext.java b/src/com/android/launcher3/views/ActivityContext.java
 index 3874e2e24672090323b60dda81af7b5b24e30366..9f1c7318c7066187a482a7ec8b7cc1468790b533 100644
 --- a/src/com/android/launcher3/views/ActivityContext.java
@@ -2166,16 +2218,17 @@ index 0000000000000000000000000000000000000000..e20dd05b977f0169dea61348326fcbaf
 +    }
 +}
 diff --git a/src/com/android/launcher3/widget/util/WidgetSizes.java b/src/com/android/launcher3/widget/util/WidgetSizes.java
-index 6756107d3b644fd302845ebe3d1cc56da9c50090..5885a917ab2fc36eaab47b7cf56071121a2cf5ab 100644
+index 6756107d3b644fd302845ebe3d1cc56da9c50090..2edbf6bfecc898b6ffb14915a73fa36b8d15a54e 100644
 --- a/src/com/android/launcher3/widget/util/WidgetSizes.java
 +++ b/src/com/android/launcher3/widget/util/WidgetSizes.java
-@@ -37,9 +37,13 @@ public final class WidgetSizes {
+@@ -37,9 +37,14 @@ public final class WidgetSizes {
          Point cellSize = profile.getWorkspaceProfile().getCellSize();
          Rect padding = profile.getWorkspaceProfile().getWidgetPadding();
  
-+        // All rows share what the line of minimized chats takes.
-+        int chatLine = Math.round(
-+                (float) profile.getChatLineHeightPx() * spanY / profile.inv.numRows);
++        // All rows share what the line of minimized chats takes. Rounded up for each row, because
++        // a widget may not be told that it is higher than it is.
++        int chatLine = spanY * (int) Math.ceil(
++                (float) profile.getChatLineHeightPx() / profile.inv.numRows);
 +
          return new Size(
                  (spanX * cellSize.x) + hBorderSpacing - padding.left - padding.right,
