@@ -10,6 +10,44 @@ index 7f51f2e7c61c50de0e0e486d14aa00da40cb67a2..543798e2ecaa73834fd21209a91f6aae
          "MediaDrmSettingsFlagsLib",
          "Settings-change-ids",
          "SettingsLib",
+diff --git a/res/color/jesus_row_name.xml b/res/color/jesus_row_name.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b4bfd68623bd852fff25d64686ee63871b309f0
+--- /dev/null
++++ b/res/color/jesus_row_name.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Name in a row. Fades when the row is disabled, as in stock Settings. -->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item
++        android:alpha="?android:attr/disabledAlpha"
++        android:color="@color/jos_text"
++        android:state_enabled="false" />
++    <item android:color="@color/jos_text" />
++</selector>
+diff --git a/res/color/jesus_row_value.xml b/res/color/jesus_row_value.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..58f062043ef28ee393df2871386b6405a11e27d0
+--- /dev/null
++++ b/res/color/jesus_row_value.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Value in a row. Fades when the row is disabled, as in stock Settings. -->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item
++        android:alpha="?android:attr/disabledAlpha"
++        android:color="@color/jos_text_muted"
++        android:state_enabled="false" />
++    <item android:color="@color/jos_text_muted" />
++</selector>
 diff --git a/res/layout/jesus_frame_title.xml b/res/layout/jesus_frame_title.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..217de707f3ca5f1fbf419b6f055bd07daeba99e8
@@ -31,10 +69,10 @@ index 0000000000000000000000000000000000000000..217de707f3ca5f1fbf419b6f055bd07d
 +    android:layout_marginStart="@dimen/jos_space_3"/>
 diff --git a/res/layout/jesus_home_row.xml b/res/layout/jesus_home_row.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..400abc152213fc10b29f4ba2c23b1d1a80e0ab33
+index 0000000000000000000000000000000000000000..41e3a30ab8678807a4c7d0ba16ae7e221636286c
 --- /dev/null
 +++ b/res/layout/jesus_home_row.xml
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,104 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +    SPDX-FileCopyrightText: The JesusOS Project
@@ -78,6 +116,7 @@ index 0000000000000000000000000000000000000000..400abc152213fc10b29f4ba2c23b1d1a
 +            android:layout_width="wrap_content"
 +            android:layout_marginEnd="@dimen/jos_space_3"
 +            android:fontFamily="variable-title-medium-emphasized"
++            android:textColor="@color/jesus_row_name"
 +            android:textSize="15sp"/>
 +
 +        <TextView
@@ -85,7 +124,8 @@ index 0000000000000000000000000000000000000000..400abc152213fc10b29f4ba2c23b1d1a
 +            style="@style/JosText.Note"
 +            android:layout_width="wrap_content"
 +            android:ellipsize="end"
-+            android:maxLines="3"/>
++            android:maxLines="3"
++            android:textColor="@color/jesus_row_value"/>
 +    </com.android.settings.widget.ValueRow>
 +
 +    <FrameLayout
