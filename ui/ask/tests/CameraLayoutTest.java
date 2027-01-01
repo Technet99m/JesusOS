@@ -10,6 +10,7 @@ public final class CameraLayoutTest {
 
     public static void main(String[] args) {
         phone();
+        shortWindows();
         everyHeight();
         System.out.println("CameraLayoutTest passed");
     }
@@ -24,7 +25,43 @@ public final class CameraLayoutTest {
         // As much space above the shutter as below it
         int above = layout.getShutterTop() - layout.getSettingsTop() - SETTINGS;
         int below = layout.getModesTop() - layout.getShutterTop() - SHUTTER;
+        // The exposure slider stays in the middle of the picture
+        check(layout.getExposureHeight() == 250, layout);
+        check(layout.getExposureTop() == 52 + (507 - 250) / 2, layout);
+        check(layout.getLensesTop() != null && layout.getZoomTop() != null, layout);
         check(above >= 0 && Math.abs(above - below) <= 1, layout);
+    }
+
+    /** What goes first when the window gets shorter, and that all of it comes back. */
+    private static void shortWindows() {
+        // The lens buttons are where the title would be
+        CameraLayout layout = CameraLayout.Companion.of(412, 320, 24, 24, 4f / 3, 1);
+        check(layout.getSettingsTop() == 82 && layout.getLensesTop() == 25, layout);
+        check(!layout.getHasTitle() && layout.getZoomTop() == null, layout);
+        check(layout.getExposureTop() == null, layout);
+
+        // Then there is no room for them either, and they must not go behind the status bar
+        layout = CameraLayout.Companion.of(412, 310, 24, 24, 4f / 3, 1);
+        check(layout.getSettingsTop() != null && layout.getLensesTop() == null, layout);
+
+        layout = CameraLayout.Companion.of(412, 250, 24, 24, 4f / 3, 1);
+        check(layout.getSettingsTop() == null, layout);
+
+        int before = -1;
+        for (int height = 220; height <= 1000; height++) {
+            layout = CameraLayout.Companion.of(412, height, 24, 24, 4f / 3, 1);
+            int all = 0;
+            if (layout.getLensesTop() != null) all++;
+            if (layout.getHasTitle()) all++;
+            if (layout.getZoomTop() != null) all++;
+            if (layout.getExposureTop() != null) all++;
+            // Settings appear in the place of the lens buttons, so only what is above that counts
+            if (height >= 320) {
+                check(all >= before, layout);
+                before = all;
+            }
+        }
+        check(before == 4, layout);
     }
 
     private static void everyHeight() {
@@ -64,9 +101,41 @@ public final class CameraLayoutTest {
         int pictureEnd = layout.getPictureTop() + layout.getPictureHeight();
         check(layout.getPictureWidth() > 0 && layout.getPictureHeight() > 0, layout);
         check(layout.getOverlap() == Math.max(0, pictureEnd - controls), layout);
-        int titleEnd = layout.getPictureTop() + px(24, density);
-        check(!layout.getHasTitle() || controls >= titleEnd, layout);
+        inside(layout, controls, insetTop, density);
         check(Math.abs(layout.getPictureWidth() * ratio - layout.getPictureHeight()) <= 1, layout);
+    }
+
+    /** What is inside the picture, each with the bounds that it has on the screen. */
+    private static void inside(
+            CameraLayout layout, int controls, int insetTop, float density) {
+        int pictureEnd = layout.getPictureTop() + layout.getPictureHeight();
+        // CameraActivity moves the views up by this much
+        int end = pictureEnd - layout.getOverlap();
+        check(end <= controls, layout);
+
+        int free = insetTop;
+        if (layout.getHasTitle()) {
+            free = layout.getPictureTop() + px(24, density);
+            check(free <= end, layout);
+        }
+
+        int lenses = end;
+        if (layout.getLensesTop() != null) {
+            lenses = layout.getLensesTop();
+            check(lenses == end - px(11, density) - px(46, density), layout);
+            check(lenses >= free, layout);
+        }
+
+        if (layout.getZoomTop() != null) {
+            int zoom = layout.getZoomTop();
+            check(zoom == end - px(62, density) - px(32, density) && zoom >= free, layout);
+            check(zoom + px(32, density) <= lenses || layout.getLensesTop() == null, layout);
+        }
+
+        if (layout.getExposureTop() != null) {
+            check(layout.getExposureTop() >= free, layout);
+            check(layout.getExposureTop() + layout.getExposureHeight() <= lenses, layout);
+        }
     }
 
     private static int px(int dp, float density) {

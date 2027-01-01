@@ -216,7 +216,8 @@ again, for example after a look at the last photo or a new aspect ratio.
 An app that asks for one photo or video gets that mode, and a swipe doesn't change it.
 
 In a window that is too short for everything, the controls stay at the bottom and cover the picture.
-If that isn't enough, first the title goes, then the settings. The modes, the shutter and Ask stay.
+If that isn't enough, first the title and the sliders in the picture go, then the lens buttons, then
+the settings. The modes, the shutter and Ask stay.
 
 `tests/ProExposureTest.java` and `tests/CameraLayoutTest.java` check these rules. They need Java 21.
 Compile them against Aperture's classes and the Kotlin standard library.

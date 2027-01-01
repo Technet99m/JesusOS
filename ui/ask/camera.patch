@@ -1,5 +1,5 @@
 diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
-index 8c20b93..28581df 100644
+index 8c20b93..39208f7 100644
 --- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 +++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 @@ -12,6 +12,7 @@ import android.content.Intent
@@ -100,7 +100,7 @@ index 8c20b93..28581df 100644
      private val videoFrameRateButton by lazy { findViewById<Button>(R.id.videoFrameRateButton) }
      private val videoQualityButton by lazy { findViewById<Button>(R.id.videoQualityButton) }
      private val videoRecordingStateButton by lazy { findViewById<ImageButton>(R.id.videoRecordingStateButton) }
-@@ -206,6 +218,23 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -206,6 +218,27 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
      private val isGoogleLensAvailable by lazy { GoogleLensUtils.isGoogleLensAvailable(this) }
  
      private var viewFinderTouchEvent: MotionEvent? = null
@@ -109,6 +109,10 @@ index 8c20b93..28581df 100644
 +
 +    /** The camera that the settings under the picture belong to. */
 +    private var settingsCamera: Camera? = null
++
++    /** Whether the window is high enough for the sliders in the picture. */
++    private var hasZoomSlider = true
++    private var hasExposureSlider = true
 +
 +    /** Height of the picture divided by its width. */
 +    private var pictureRatio = 4f / 3
@@ -124,7 +128,7 @@ index 8c20b93..28581df 100644
      private val gestureDetector by lazy {
          GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
              override fun onSingleTapUp(e: MotionEvent): Boolean {
-@@ -213,6 +242,20 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -213,6 +246,20 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                  return false
              }
  
@@ -145,7 +149,7 @@ index 8c20b93..28581df 100644
              override fun onFling(
                  e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float
              ): Boolean {
-@@ -238,6 +281,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -238,6 +285,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
              when (it) {
                  is ZoomGestureDetector.ZoomEvent.Begin -> {
                      zoomGestureDetectorIsInProgress = true
@@ -153,7 +157,7 @@ index 8c20b93..28581df 100644
                  }
  
                  is ZoomGestureDetector.ZoomEvent.Move -> {
-@@ -296,9 +340,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -296,9 +344,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
      private val forceTorchSnackbar by lazy {
          Snackbar.make(
@@ -165,7 +169,7 @@ index 8c20b93..28581df 100644
              .setAction(android.R.string.ok) {
                  viewModel.setForceModeHelpShown(true)
              }
-@@ -375,15 +419,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -375,15 +423,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          // Enable edge-to-edge
          enableEdgeToEdge()
  
@@ -186,7 +190,7 @@ index 8c20b93..28581df 100644
  
          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
              && keyguardManager.isKeyguardLocked
-@@ -418,13 +458,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -418,13 +462,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
          // Setup window insets
          ViewCompat.setOnApplyWindowInsetsListener(mainLayout) { _, windowInsets ->
@@ -205,7 +209,7 @@ index 8c20b93..28581df 100644
  
              capturePreviewLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                  bottomMargin = insets.bottom
-@@ -435,6 +473,16 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -435,6 +477,16 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
              windowInsets
          }
  
@@ -222,7 +226,7 @@ index 8c20b93..28581df 100644
          // Set secondary top bar button callbacks
          aspectRatioButton.setOnClickListener { viewModel.cyclePhotoAspectRatio() }
          videoQualityButton.setOnClickListener { viewModel.cycleVideoQuality() }
-@@ -442,12 +490,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -442,12 +494,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          videoDynamicRangeButton.setOnClickListener { viewModel.cycleVideoDynamicRange() }
          effectButton.setOnClickListener { viewModel.cycleExtensionMode() }
          gridButton.setOnClickListener { viewModel.cycleGridMode() }
@@ -236,7 +240,7 @@ index 8c20b93..28581df 100644
              secondaryTopBarLayout.slide()
          }
          googleLensButton.setOnClickListener {
-@@ -455,23 +501,29 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -455,23 +505,29 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                  GoogleLensUtils.launchGoogleLens(this)
              }
          }
@@ -265,7 +269,7 @@ index 8c20b93..28581df 100644
 -            exposureLevel.isVisible = true
 -            handler.removeMessages(MSG_HIDE_EXPOSURE_SLIDER)
 -            handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_EXPOSURE_SLIDER), 2000)
-+                exposureLevel.isVisible = true
++                exposureLevel.isVisible = hasExposureSlider
 +                handler.removeMessages(MSG_HIDE_EXPOSURE_SLIDER)
 +                handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_EXPOSURE_SLIDER), 2000)
 +            }
@@ -273,7 +277,7 @@ index 8c20b93..28581df 100644
  
              secondaryTopBarLayout.slideDown()
          }
-@@ -515,8 +567,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -515,8 +571,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          }
  
          // Set primary bar button callbacks
@@ -282,7 +286,7 @@ index 8c20b93..28581df 100644
          videoRecordingStateButton.setOnClickListener {
              viewModel.onVideoRecordingStateButtonPress()
          }
-@@ -524,7 +574,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -524,7 +578,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          shutterButton.setOnClickListener {
              // Shutter animation
              when (viewModel.cameraMode.value) {
@@ -292,7 +296,7 @@ index 8c20b93..28581df 100644
                  CameraMode.VIDEO -> {
                      if (countDownView.cancelCountDown()) {
                          viewModel.cameraState.value = CameraState.IDLE
-@@ -541,7 +592,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -541,7 +596,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
              startTimerAndRun {
                  when (viewModel.cameraMode.value) {
@@ -301,7 +305,7 @@ index 8c20b93..28581df 100644
                      CameraMode.VIDEO -> viewModel.captureVideo()
                      else -> {}
                  }
-@@ -587,7 +638,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -587,7 +642,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                  askButton,
                  viewFinder,
                  rotation = { viewModel.screenRotation.value },
@@ -314,7 +318,7 @@ index 8c20b93..28581df 100644
              )
          }
  
-@@ -685,8 +740,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -685,8 +744,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                          forceTorchSnackbar.show()
                      }
  
@@ -325,7 +329,7 @@ index 8c20b93..28581df 100644
  
                      is Event.PhotoCaptureStatus -> when (event) {
                          is Event.PhotoCaptureStatus.CaptureStarted -> {
-@@ -733,6 +788,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -733,6 +792,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
              viewModel.cameraMode.collectLatest { cameraMode ->
                  // Hide secondary top bar
                  secondaryTopBarLayout.isVisible = false
@@ -333,7 +337,7 @@ index 8c20b93..28581df 100644
  
                  // Update secondary top bar buttons
                  aspectRatioButton.isVisible = cameraMode != CameraMode.VIDEO
-@@ -741,11 +797,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -741,11 +801,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                  videoDynamicRangeButton.isVisible = cameraMode == CameraMode.VIDEO
                  micButton.isVisible = cameraMode == CameraMode.VIDEO
  
@@ -348,7 +352,7 @@ index 8c20b93..28581df 100644
                  shutterButton.isInvisible = cameraMode == CameraMode.QR
  
                  // Update camera mode selector
-@@ -755,24 +811,23 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -755,24 +815,23 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
          launch {
              viewModel.cameraModeTransition.collectLatest { (oldCameraMode, newCameraMode) ->
@@ -388,7 +392,7 @@ index 8c20b93..28581df 100644
                  }
              }
          }
-@@ -889,7 +944,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -889,7 +948,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          launch {
              viewModel.cameraState.collectLatest { cameraState ->
                  // Update secondary bar buttons
@@ -396,7 +400,7 @@ index 8c20b93..28581df 100644
                  askAboutView?.update()
                  aspectRatioButton.isEnabled = cameraState == CameraState.IDLE
                  effectButton.isEnabled = cameraState == CameraState.IDLE
-@@ -900,7 +954,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -900,7 +958,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                  // Update primary bar buttons
                  galleryButtonCardView.isEnabled = cameraState == CameraState.IDLE
                  // Shutter button must stay enabled
@@ -404,7 +408,7 @@ index 8c20b93..28581df 100644
                  videoRecordingStateButton.isVisible = cameraState.isRecordingVideo
  
                  // Update camera mode selector
-@@ -945,15 +998,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -945,15 +1002,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                      }
                  }
  
@@ -423,7 +427,7 @@ index 8c20b93..28581df 100644
  
                  // Rotate capture preview
                  capturePreviewLayout.setScreenRotation(screenRotation)
-@@ -979,36 +1030,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -979,36 +1034,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
              }
          }
  
@@ -460,7 +464,7 @@ index 8c20b93..28581df 100644
          launch {
              viewModel.gridMode.collectLatest { gridMode ->
                  gridView.mode = gridMode
-@@ -1037,25 +1058,27 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1037,25 +1062,27 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          }
  
          launch {
@@ -507,7 +511,7 @@ index 8c20b93..28581df 100644
              }
          }
  
-@@ -1080,11 +1103,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1080,11 +1107,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
              viewModel.thermalStatus.collectLatest { thermalStatus ->
                  val showSnackBar = { stringId: Int ->
                      Snackbar.make(
@@ -521,7 +525,16 @@ index 8c20b93..28581df 100644
                          .setAction(android.R.string.ok) {
                              // Do nothing
                          }
-@@ -1138,10 +1161,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1124,7 +1151,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             viewModel.zoomState.collectLatest { zoomState ->
+                 zoomState?.takeIf { it.minZoomRatio != it.maxZoomRatio }?.let {
+                     zoomLevel.progress = it.linearZoom
+-                    zoomLevel.isVisible = true
++                    zoomLevel.isVisible = hasZoomSlider
+ 
+                     handler.removeMessages(MSG_HIDE_ZOOM_SLIDER)
+                     handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_ZOOM_SLIDER), 2000)
+@@ -1138,10 +1165,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
              viewModel.tapToFocusInfoState.collectLatest { tapToFocusInfoState ->
                  when (tapToFocusInfoState.focusState) {
                      CameraController.TAP_TO_FOCUS_STARTED -> {
@@ -536,7 +549,7 @@ index 8c20b93..28581df 100644
                          viewFinderFocus.isVisible = true
                          handler.removeMessages(MSG_HIDE_FOCUS_RING)
                          ValueAnimator.ofInt(0.px, 8.px).apply {
-@@ -1403,8 +1428,15 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1403,8 +1432,15 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          }
  
          launch {
@@ -553,7 +566,7 @@ index 8c20b93..28581df 100644
              }
          }
  
-@@ -1648,9 +1680,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1648,9 +1684,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          // Bind camera controller to lifecycle
          viewModel.cameraController.bindToLifecycle(this)
  
@@ -567,7 +580,7 @@ index 8c20b93..28581df 100644
  
              val camera2CameraControl = viewModel.cameraController.camera2CameraControl ?: run {
                  Log.wtf(LOG_TAG, "Camera2CameraControl not available even with camera ready?")
-@@ -1687,13 +1723,270 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1687,13 +1727,286 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                  .setHotPixelMode(camera2Options.hotPixelMode)
                  .build()
              )
@@ -647,6 +660,22 @@ index 8c20b93..28581df 100644
 +
 +        settingsBar.isInvisible = layout.settingsTop == null
 +        titleButton.isInvisible = !layout.hasTitle
++        lensSelectorLayout.isInvisible = layout.lensesTop == null
++        // These two only show for a moment, and the title opens the last one
++        hasZoomSlider = layout.zoomTop != null
++        if (!hasZoomSlider) zoomLevel.isVisible = false
++        hasExposureSlider = layout.exposureTop != null
++        if (!hasExposureSlider) exposureLevel.isVisible = false
++        if (!layout.hasTitle) secondaryTopBarLayout.isVisible = false
++
++        layout.exposureTop?.let {
++            if (exposureLevel.layoutParams.height != layout.exposureHeight) {
++                exposureLevel.updateLayoutParams { height = layout.exposureHeight }
++            }
++            // Its place in the layout is the middle of the picture
++            val middle = layout.pictureTop + layout.pictureHeight / 2f
++            exposureLevel.translationY = it + layout.exposureHeight / 2f - middle
++        }
 +
 +        // What is at the bottom of the picture stays above the controls
 +        for (view in listOf(lensSelectorLayout, zoomLevel, secondaryTopBarLayout)) {
@@ -682,9 +711,7 @@ index 8c20b93..28581df 100644
 +     */
 +    private fun updateSettings(cameraConfiguration: CameraConfiguration) {
 +        val isIdle = viewModel.cameraState.value == CameraState.IDLE
- 
--        // Reset exposure level
--        viewModel.setExposureCompensationLevel(0.5f)
++
 +        // Another camera has other values, so a finger on the slider must not go on choosing
 +        if (settingsCamera != cameraConfiguration.camera) {
 +            settingsCamera = cameraConfiguration.camera
@@ -808,7 +835,9 @@ index 8c20b93..28581df 100644
 +            ))
 +        }
 +    }
-+
+ 
+-        // Reset exposure level
+-        viewModel.setExposureCompensationLevel(0.5f)
 +    private fun flashState(flashModes: Set<FlashMode>): SettingsBar.State {
 +        val flashMode = viewModel.flashMode.value
 +        val label = { it: FlashMode ->
@@ -840,7 +869,7 @@ index 8c20b93..28581df 100644
      }
  
      private fun updateGalleryButton(uri: Uri?, fromCapture: Boolean) {
-@@ -1924,9 +2217,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1924,9 +2237,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          val previousCameraState = viewModel.cameraState.value
          viewModel.cameraState.value = CameraState.COUNTDOWN
  
@@ -852,7 +881,7 @@ index 8c20b93..28581df 100644
          countDownView.startCountDown(timerModeSeconds) {
              viewModel.cameraState.value = previousCameraState
              runnable()
-@@ -2103,6 +2395,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -2103,6 +2415,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
      companion object {
          private val LOG_TAG = CameraActivity::class.simpleName!!
  
@@ -1029,10 +1058,10 @@ index f9eb1be..4e21bb6 100644
       * Video mode configuration.
 diff --git a/app/src/main/java/org/lineageos/aperture/models/CameraLayout.kt b/app/src/main/java/org/lineageos/aperture/models/CameraLayout.kt
 new file mode 100644
-index 0000000..09528ae
+index 0000000..966b35a
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/models/CameraLayout.kt
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,141 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1048,10 +1077,14 @@ index 0000000..09528ae
 + * Where the picture and the controls below it go, in pixels from the top of the window.
 + *
 + * The controls stand on the bottom of the window and never cover each other. In a window that is
-+ * too short for all of it, they cover the picture. If that isn't enough, first the title goes, then
-+ * the settings. The modes, the shutter and Ask always stay.
++ * too short for all of it, they cover the picture. What is inside the picture then moves up, and
++ * goes if there is no room left: first the sliders and the title, then the lenses, then the
++ * settings. The modes, the shutter and Ask always stay.
 + *
 + * @param settingsTop null if there is no room for the settings
++ * @param lensesTop null if there is no room for the lens buttons
++ * @param zoomTop null if there is no room for the zoom slider
++ * @param exposureTop null if there is no room for the exposure slider
 + * @param overlap how much of the picture is behind the controls
 + */
 +data class CameraLayout(
@@ -1063,6 +1096,10 @@ index 0000000..09528ae
 +    val shutterTop: Int,
 +    val shutterHeight: Int,
 +    val modesTop: Int,
++    val lensesTop: Int?,
++    val zoomTop: Int?,
++    val exposureTop: Int?,
++    val exposureHeight: Int,
 +    val overlap: Int,
 +) {
 +    companion object {
@@ -1076,6 +1113,15 @@ index 0000000..09528ae
 +        const val SHUTTER = 88
 +        const val MODES = 56
 +        private const val MODES_BOTTOM = 8
++
++        // Inside the picture, as in activity_camera.xml: the height of each view, and how far its
++        // lower end is from the end of the picture or from the controls that cover it
++        const val LENSES = 46
++        const val LENSES_BOTTOM = 11
++        const val ZOOM = 32
++        const val ZOOM_BOTTOM = 62
++        private const val EXPOSURE = 250
++        private const val EXPOSURE_MIN = 96
 +
 +        /** Space around the shutter row. */
 +        private const val SPACE = 24
@@ -1122,15 +1168,36 @@ index 0000000..09528ae
 +            }
 +            val controlsTop = settingsTop ?: shutterTop
 +
++            // The lenses come before the title, which only opens more settings
++            val visibleBottom = min(pictureBottom, controlsTop)
++            val lensesTop = (visibleBottom - px(LENSES_BOTTOM) - px(LENSES))
++                .takeIf { it >= insetTop }
++            val titleBottom = pictureTop + px(TITLE_INSIDE)
++            val hasTitle = titleBottom <= (lensesTop ?: visibleBottom)
++            val freeTop = if (hasTitle) titleBottom else insetTop
++            val zoomTop = (visibleBottom - px(ZOOM_BOTTOM) - px(ZOOM)).takeIf { it >= freeTop }
++
++            // In the middle of the picture, or as near to it as the title and lenses allow
++            val freeBottom = lensesTop ?: visibleBottom
++            val exposureHeight = min(px(EXPOSURE), max(0, freeBottom - freeTop))
++            val exposureTop = (pictureTop + (pictureHeight - exposureHeight) / 2)
++                .coerceAtMost(freeBottom - exposureHeight)
++                .coerceAtLeast(freeTop)
++                .takeIf { exposureHeight >= px(EXPOSURE_MIN) }
++
 +            return CameraLayout(
 +                pictureTop = pictureTop,
 +                pictureWidth = pictureWidth,
 +                pictureHeight = pictureHeight,
-+                hasTitle = controlsTop >= pictureTop + px(TITLE_INSIDE),
++                hasTitle = hasTitle,
 +                settingsTop = settingsTop,
 +                shutterTop = shutterTop,
 +                shutterHeight = min(px(SHUTTER), modesTop - shutterTop),
 +                modesTop = modesTop,
++                lensesTop = lensesTop,
++                zoomTop = zoomTop,
++                exposureTop = exposureTop,
++                exposureHeight = exposureHeight,
 +                overlap = max(0, pictureBottom - controlsTop),
 +            )
 +        }
