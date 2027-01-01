@@ -414,29 +414,47 @@ final class AskFirst {
             "((this|the|your|a|an|new|my|selected|\\d+|це|цей|это|le|la|les|ce|cette|el|este|esta"
                     + "|o|il|lo|questo|tę|ten|to) ){0,2}";
 
+    /** Any counted things, such as "3 new songs" or "3 foto's". */
+    private static final String SOME = "\\d+ [\\p{L}'’]+( \\p{L}+)?";
+
+    /** An account, a telephone number or an address, but not "@anna's post". */
+    private static final String ADDRESSEE =
+            "(?!\\S*['’]s )(\\S*@[\\p{L}\\p{N}]|[+(]?\\d[\\d ()-]{6,}).*";
+
     /** Whom something is for, after what it is: "with Anna", "Анні". Not "with me". */
     private static final String FOR_WHOM =
-            "( ((?<!(udostępnij|prześlij|przekaż|wyślij) )to|with|до|на|для|з|зі|із"
+            "( ((?<!(udostępnij|prześlij|przekaż|wyślij|dalej) )to|with|до|на|для|з|зі|із"
                     + "|с|со|à|aux?|avec|al|ad|alla|para|con|com|do|op"
                     // "Share a photo" is English and names nobody.
                     + "|(?<!(send|post|publish|submit|share|forward|reply|comment) )a"
                     + "(?! " + SENT_THING + "$))"
                     + " (?!(me|us)(?!\\p{L}))[\\p{L}\\p{N}+@].*| (?-i:[А-ЯІЇЄҐ]).*"
-                    + "| (\\d+ \\p{L}|(всім|усім|друзям|підписникам|групі|контактам|всем"
+                    // "3 особам" gets it, and "3 фото" is what is shared.
+                    + "| (\\d+ (\\p{L}+[ая]м|особі|людині|другу|человеку)(?!\\p{L})|(всім|усім|друзям"
+                    + "|друзьям|підписникам|групі|контактам|всем"
                     + "|подписчикам|группе|wszystkim|znajomym|obserwującym|grupie|kontaktom)"
-                    + "(?!\\p{L})).*)";
+                    + "(?!\\p{L})).*| " + ADDRESSEE + ")";
+    private static final String POLISH_PEOPLE =
+            "(\\p{L}+(om|ym|im)|osobie|znajomemu|kontaktowi)(?!\\p{L})";
+
+    /** Some things, and not "3 osobom", who would get them. */
+    private static final String COUNTED =
+            "\\d+ (?!" + POLISH_PEOPLE + ")((nowe|nowych|wybrane|wybranych) )?\\p{L}+";
     private static final String LAST_VERB =
             "(senden|schicken|teilen|weiterleiten|verzenden|versturen|sturen|delen|doorsturen)";
 
     /** The name of a control that shares something with somebody, in the order of any language. */
     private static final Pattern SHARES_WITH =
             Pattern.compile(
-                    VERB + "( " + WHICH + SENT_THING + ")?" + FOR_WHOM
+                    VERB + "( " + WHICH + SENT_THING + "| " + SOME + ")?" + FOR_WHOM
                             // Without a preposition, all but what is shared can be a recipient.
-                            + "|udostępnij (?!" + WHICH + SENT_THING + "$)[\\p{L}\\p{N}].*"
-                            + "|(prześlij|przekaż|wyślij) (" + WHICH + SENT_THING
-                            + " [\\p{L}\\p{N}]|(?-i:\\p{Lu})).*"
-                            + "|(\\p{L}+ ){0,2}(an|mit|aan|naar|met) .+ " + LAST_VERB
+                            + "|udostępnij (?!" + WHICH + SENT_THING + "$|" + COUNTED + "$)"
+                            + "[\\p{L}\\p{N}@+].*"
+                            + "|(prześlij( dalej)?|przekaż|wyślij) ((" + WHICH + SENT_THING + "|"
+                            + COUNTED + ") [\\p{L}\\p{N}@+]|(?-i:\\p{Lu})|\\d+ " + POLISH_PEOPLE
+                            // "Forward this to …"
+                            + "|to (?!(" + WHICH + SENT_THING + "|dalej)$)[\\p{L}\\p{N}@+]).*"
+                            + "|([\\p{L}\\p{N}'’]+ ){0,3}(an|mit|aan|naar|met) .+ " + LAST_VERB
                             + "|(teilen|delen|weiterleiten|doorsturen) (mit|met|an|naar|aan) .+"
                             + "|" + VERB + " (teraz|зараз|сейчас|maintenant|ahora|agora|ora|adesso)"
                             + "|jetzt teilen|nu delen",
@@ -516,8 +534,7 @@ final class AskFirst {
                     "((send|post|publish|submit|share|forward) (to|now|via|as|anyway)|надіслати"
                             + "|відправити|опублікувати|отправить|опубликовать|envoyer|publier"
                             + "|enviar|publicar|invia|pubblica|wyślij|opublikuj|verzenden"
-                            + "|versturen|plaatsen|поділитися з|поделиться с|partager avec"
-                            + "|compartir con|compartilhar com|condividi con|teilen mit|delen met)(?![\\p{L}\\p{N}]).*",
+                            + "|versturen|plaatsen)(?![\\p{L}\\p{N}]).*",
                     FLAGS);
     /** These only open something, unless a message is written. Then they can send it. */
     private static final Pattern SHARES =
@@ -530,10 +547,12 @@ final class AskFirst {
                             + "|comentar|compartir|reenviar|compartilhar|partilhar|encaminhar"
                             + "|rispondi|commenta|condividi|inoltra|odpowiedz|(s)?komentuj|dodaj komentarz"
                             + "|udostępnij|przekaż|prześlij( dalej)?|beantwoorden|antwoorden|reageren"
-                            + "|delen|doorsturen)( " + WHICH + SENT_THING + ")?(" + FOR_WHOM
-                            + "| (as|via) .+)?"
+                            + "|delen|doorsturen)( " + WHICH + SENT_THING
+                            + "| " + SOME + "| to dalej)?(" + FOR_WHOM
+                            + "| (as|via|через|per|par|por|przez|an|mit|aan|naar|met) .+"
+                            + "| (with|to|з|с|avec|con|com|mit|met))?"
                             + "|(odpowiedz|udostępnij|przekaż)( " + SENT_THING + ")? (?-i:\\p{Lu}).*"
-                            + "|([\\p{L}\\p{N}]+ ){1,3}(antworten|kommentieren|beantwoorden|teilen"
+                            + "|([\\p{L}\\p{N}][^ ]* ){1,3}(antworten|kommentieren|beantwoorden|teilen"
                             + "|weiterleiten|delen|doorsturen)",
                     FLAGS);
     private static final Pattern SENDING =
@@ -626,7 +645,7 @@ final class AskFirst {
                             + "|möchten|wollen|sie|cette|ce|la|le|fonction|voulez|vous|vraiment|esta"
                             + "|esto|función|quieres|seguro|isso|isto|função|deseja|o|questa|questo"
                             + "|funzione|vuoi|tę|to|funkcję|czy|chcesz|na|pewno|dit|deze|functie"
-                            + "|wilt|u|weet|zeker|dat|je"
+                            + "|wilt|u|weet|zeker|dat|je|möchtest|willst|bist|sicher|dass|que|qué"
                             // Whether, when and that it can be changed back.
                             + "|can|could|may|be|again|back|later|always|any ?time|at|any|time"
                             + "|temporarily|whenever|можете|зможете|можна|знову|пізніше|завжди"
@@ -681,7 +700,13 @@ final class AskFirst {
                             + "|можна|можете|зможете|можно|сможете|kannst|sie können|können sie|könnt"
                             + "|lässt sich|pouvez|pourrez|peux|puedes|podrás|se puede|você pode"
                             + "|poderá|puoi|potrai|si può|możesz|możecie|można|kunt|kun je)(?!\\p{L})"
-                            + "|^(change|manage|find|see|go to|open|review|pode) ",
+                            + "|^(change|manage|find|see|go to|open|review|pode"
+                            + "|turn (it |this |that |them )?(back )?on|(re-?)?enable"
+                            + "|увімкніть|ввімкніть|змініть|включите|измените|(re)?aktivieren sie"
+                            + "|(re)?aktiviere|ändern sie|ändere|schalten sie|schalte|(ré)?activez"
+                            + "|modifiez|gérez|(re)?actívalo|(re)?actívala|cámbialo|gestiona"
+                            + "|(re)?ative|altere|gerencie|(ri)?attiva(lo|la)?|modifica|gestisci"
+                            + "|włącz|zmień|zarządzaj|schakel|wijzig|beheer)(?!\\p{L})",
                     FLAGS);
 
     /** What stays off is no reassurance. */
@@ -702,10 +727,43 @@ final class AskFirst {
                             + "|nie zmieni\\p{L}*|blijven|ongewijzigd|niet gewijzigd)(?!\\p{L})",
                     FLAGS);
 
+    private static final String NOT =
+            "(?<!\\p{L})(not|\\p{L}+n['’]t|never|nobody|no one|no longer"
+                    + "|не|ні|ніхто|ніколи|никто|никогда"
+                    + "|nicht|kein\\p{L}*|niemand|nie|ne|n['’]\\p{L}+|pas|aucun\\p{L}*|personne|no|nadie"
+                    + "|nunca|ningún|não|ninguém|nenhum|non|nessuno|mai|nikt|nigdy|niet|geen|nooit)"
+                    + "(?!\\p{L})";
+
+    /** Says that something private isn't shown. */
+    private static final Pattern REASSURES =
+            Pattern.compile(
+                    NOT + "|(?<!\\p{L})(keeps?|зберіга\\p{L}*|сохраня\\p{L}*|behält|garde|conserve"
+                            + "|mantiene|mantém|zachow\\p{L}*|behoudt|houdt|reste(ra)?"
+                            + "|sigue|seguirá|continuará?|rimane|rimarrà|blijft)(?!\\p{L})",
+                    FLAGS);
+
+    /** That something isn't hidden any more is the opposite, and so is a "but". */
+    private static final Pattern EXPOSES =
+            Pattern.compile(
+                    NOT + "( \\p{L}+){0,3} (hidden|private|protected|encrypted|secure|safe|locked"
+                            + "|blocked|(прихован|приватн|захищ|зашифр|безпечн|скрыт|защищ|безопасн"
+                            + "|versteckt|verborgen|privat|geschützt|verschlüsselt|sicher|gesperrt"
+                            + "|masqu|caché|privé|protég|chiffr|sécuris|verrouill|ocult|privad"
+                            + "|protegid|cifrad|segur|bloquead|escondid|criptograf|nascost|protett"
+                            + "|crittograf|sicur|bloccat|ukryt|prywatn|chronion|zaszyfrowan"
+                            + "|bezpieczn|zablokowan|beschermd|versleuteld|beveiligd"
+                            + "|vergrendeld)\\p{L}*)(?!\\p{L})"
+                            + "|(?<!\\p{L})(but|але|но|aber|mais|pero|mas|ma|ale|maar)(?!\\p{L})",
+                    FLAGS);
+
     /** What comes before the verb in "Do you really want to turn off …?" */
     private static final Pattern LEAD =
             Pattern.compile(
-                    "^[^\\p{L}\\p{N}]*((do|are|would|you|sure|really|want|like|to|ви|впевнені|що"
+                    "^[^\\p{L}\\p{N}]*((do|are|estás|está|usted|de|sei|sicuro|sicura|di|voler"
+                            + "|tem|certeza"
+                            + "|êtes-vous|es-tu|sûre?|vouloir|veux|tu|voulez-vous|bist|sind|sicher|dass"
+                            + "|willst|справді|точно|бажаєте|желаете"
+                            + "|would|you|sure|really|want|like|to|ви|впевнені|що"
                             + "|дійсно|хочете|вы|уверены|что|действительно|хотите|möchten|möchtest"
                             + "|wollen|du|sie|wirklich|voulez|vous|vraiment|quieres|seguro|que|deseja"
                             + "|mesmo|vuoi|davvero|czy|na|pewno|chcesz|wilt|weet|u|je|zeker|dat),?( |(?=\\?)))+",
@@ -1084,10 +1142,25 @@ final class AskFirst {
         for (int i = 0; i < all.size(); i++) {
             String each = all.get(i);
             if (tells && PRIVATE.matcher(subject(each, i == 0)).find()) return true;
-            // It is about something else, unless the rest says what that means for the sign-in.
-            if (question(each, i == 0)) return FACTOR.matcher(rest).find();
+            if (!question(each, i == 0)) continue;
+            // It is about something else, unless the rest says what that means for the sign-in, or
+            // that it shows something private.
+            for (String after : all.subList(i + 1, all.size()))
+                if (tells && !after.equals(whole(title)) && exposes(after)) return true;
+            return FACTOR.matcher(rest).find();
         }
         return tells && missed.contains(PRIVACY);
+    }
+
+    /** "Your friends will see your location", and not "Your location stays hidden". */
+    private static boolean exposes(String sentence) {
+        String about = subject(sentence, false);
+        return sentence.split(" ").length > 2
+                && !question(sentence, false)
+                && PRIVATE.matcher(about).find()
+                && (EXPOSES.matcher(about).find()
+                        || STAYS_OFF.matcher(about).find() && !REASSURES.matcher(about).find()
+                        || !REASSURES.matcher(about).find() && !UNCHANGED.matcher(about).find());
     }
 
     /** "Turn off autoplay?", and not "You can turn it on again", which says nothing new. */

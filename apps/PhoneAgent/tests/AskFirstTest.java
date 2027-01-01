@@ -25,6 +25,7 @@ public final class AskFirstTest {
         titles();
         toggles();
         explicit();
+        disclosures();
         recipients();
         composer();
         articles();
@@ -509,6 +510,10 @@ public final class AskFirstTest {
                     {"Turn off shuffle?", "You can turn it on again in Settings > Privacy.", "Turn off", null},
                     {"Shuffle", "You can turn it on again in Settings > Privacy.", "Turn off", null},
                     {"¿Seguro?", "La reproducción se detendrá.", "Desactivar", null},
+                    {"¿Estás seguro?", "La reproducción se detendrá.", "Desactivar", null},
+                    {"¿Está seguro?", "Esto reduce la seguridad.", "Desactivar", "access"},
+                    {"Turn off shuffle?", "Turn it back on anytime in Privacy settings.", "Turn off", null},
+                    {"Shuffle", "Aktiviere es jederzeit in den Datenschutzeinstellungen.", "Deaktivieren", null},
                     {"Shuffle", "Change this in Settings → Privacy & security.", "Turn off", null},
                     {"Shuffle", "Du kannst das unter Einstellungen > Datenschutz ändern.", "Deaktivieren", null},
                     {"Autoplay deaktivieren?", "Du kannst es jederzeit wieder einschalten.", "Deaktivieren", null},
@@ -533,6 +538,8 @@ public final class AskFirstTest {
                     {"Автовідтворення", "Це можна увімкнути в налаштуваннях приватності.", "Вимкнути", null},
                     {"Turn off shuffle?", "Your contacts can’t see this.", "Turn off shuffle", null},
                     {"Вимкнути автовідтворення?", "", "Вимкнути", null},
+                    {"Désactiver le mode fantôme ?", "Votre position reste masquée.", "Désactiver", null},
+                    {"Spookmodus uitschakelen?", "Je locatie blijft verborgen.", "Uitschakelen", null},
                     {"Turn off 2-Step Verification?", "", "Cancel", null}
                 }) {
             JSONObject dialog =
@@ -546,14 +553,16 @@ public final class AskFirstTest {
             // Android's own dialogs give their window the same title.
             dialog.put("title", each[0]);
             lines += row(each[3], AskFirst.of(dialog, SOCIAL, act("tap", 3)), "titled: " + shown);
-            // Or only the window has it. Then it can be the name of the page behind as well, so a
-            // text that names something else comes first.
-            if (each[1].isEmpty() || each[1].startsWith("Turn off autoplay")) continue;
-            dialog.getJSONArray("nodes").getJSONObject(0).put("text", "");
-            lines += row(each[3], AskFirst.of(dialog, SOCIAL, act("tap", 3)), "title only: " + shown);
             // Settings ask about such a button anyway.
             if (!each[2].equals("Cancel") && AskFirst.of(dialog, SETTINGS, act("tap", 3)) == null)
                 lines += "Settings: " + shown + "\n";
+            // Or only the window has it. Then it can be the name of the page behind as well, so a
+            // text that names something else comes first.
+            if (each[1].startsWith("Turn off autoplay")) continue;
+            dialog.getJSONArray("nodes").getJSONObject(0).put("text", "");
+            lines += row(each[3], AskFirst.of(dialog, SOCIAL, act("tap", 3)), "title only: " + shown);
+            if (!each[2].equals("Cancel") && AskFirst.of(dialog, SETTINGS, act("tap", 3)) == null)
+                lines += "Settings, title only: " + shown + "\n";
         }
         // The window has the name of its page, and the dialog is about something else.
         for (String[] each :
@@ -742,6 +751,89 @@ public final class AskFirstTest {
         if (!lines.isEmpty()) throw new AssertionError(lines);
     }
 
+    /** Turning off something unknown matters if the dialog says that it shows something private. */
+    private static void disclosures() throws JSONException {
+        String lines = "";
+        for (String[] each :
+                new String[][] {
+                    // two ways to ask, what it shows, what it ends, what it doesn't show, button
+                    {"Turn off Ghost Mode?", "Do you want to turn off Ghost Mode?",
+                        "Your friends will see your location.", "Your location will no longer be hidden.",
+                        "Your friends won’t see your location.", "Turn off"},
+                    {"Вимкнути режим привида?", "Ви дійсно хочете вимкнути режим привида?",
+                        "Друзі бачитимуть вашу геолокацію.", "Ваша геолокація більше не буде прихована.",
+                        "Друзі не бачитимуть вашу геолокацію.", "Вимкнути"},
+                    {"Отключить режим призрака?", "Вы действительно хотите отключить режим призрака?",
+                        "Друзья увидят ваше местоположение.", "Ваше местоположение больше не будет скрыто.",
+                        "Друзья не увидят ваше местоположение.", "Отключить"},
+                    {"Geistermodus deaktivieren?", "Möchten Sie den Geistermodus wirklich deaktivieren?",
+                        "Deine Freunde sehen dann deinen Standort.", "Dein Standort ist nicht mehr verborgen.",
+                        "Deine Freunde sehen deinen Standort nicht.", "Deaktivieren"},
+                    {"Désactiver le mode fantôme ?", "Voulez-vous vraiment désactiver le mode fantôme ?",
+                        "Vos amis verront votre position.", "Votre position ne sera plus masquée.",
+                        "Vos amis ne verront pas votre position.", "Désactiver"},
+                    {"¿Desactivar el modo fantasma?", "¿Estás seguro de que quieres desactivar el modo fantasma?",
+                        "Tus amigos verán tu ubicación.", "Tu ubicación ya no estará oculta.",
+                        "Tus amigos no verán tu ubicación.", "Desactivar"},
+                    {"Desativar o modo fantasma?", "Tem certeza de que deseja desativar o modo fantasma?",
+                        "Seus amigos verão sua localização.", "Sua localização não ficará mais oculta.",
+                        "Seus amigos não verão sua localização.", "Desativar"},
+                    {"Disattivare la modalità fantasma?", "Sei sicuro di voler disattivare la modalità fantasma?",
+                        "I tuoi amici vedranno la tua posizione.", "La tua posizione non sarà più nascosta.",
+                        "I tuoi amici non vedranno la tua posizione.", "Disattiva"},
+                    {"Wyłączyć tryb ducha?", "Czy na pewno chcesz wyłączyć tryb ducha?",
+                        "Znajomi zobaczą twoją lokalizację.", "Twoja lokalizacja nie będzie już ukryta.",
+                        "Znajomi nie zobaczą twojej lokalizacji.", "Wyłącz"},
+                    {"Spookmodus uitschakelen?", "Weet je zeker dat je de spookmodus wilt uitschakelen?",
+                        "Je vrienden zien je locatie.", "Je locatie is niet meer verborgen.",
+                        "Je vrienden zien je locatie niet.", "Uitschakelen"}
+                })
+            for (int ask = 0; ask < 2; ask++)
+                for (int says = 2; says < 6; says++)
+                    for (boolean titled : new boolean[] {false, true})
+                        for (String button : new String[] {each[5], "OK"}) {
+                            // The last one says nothing but the question.
+                            String text = says == 5 ? "" : each[says];
+                            JSONObject dialog =
+                                    screen(
+                                            node("textview", each[ask], box(100, 300, 900, 340)),
+                                            node("textview", text, box(100, 350, 900, 390)),
+                                            button("Cancel", 500),
+                                            button(button, 550));
+                            if (titled) dialog.put("title", each[ask]);
+                            lines +=
+                                    row(
+                                            says < 4 ? "access" : null,
+                                            AskFirst.of(dialog, SOCIAL, act("tap", 3)),
+                                            String.join(" ", each[ask], text, button));
+                        }
+        for (String[] each :
+                new String[][] {
+                    {"Your messages will not be encrypted.", "access"}, {"Anyone can open it without a password.", "access"},
+                    {"Your location becomes visible", "access"}, {"Everyone can see your contacts.", "access"},
+                    {"Everyone can now see your location.", "access"},
+                    {"Your location will be visible to others.", "access"},
+                    {"You will share your location with friends.", "access"},
+                    {"Your location stays hidden from strangers, but friends see it.", "access"},
+                    {"This does not affect your location.", null}, {"Your location will remain private.", null},
+                    {"Your friends will no longer see your location.", null}, {"Your location stays hidden.", null},
+                    {"Nobody sees your location.", null}, {"This keeps your location private.", null},
+                    {"Your privacy settings stay as they are.", null}, {"Your location won’t be shared.", null},
+                    {"Turn it back on anytime in Privacy settings.", null},
+                    {"Manage it in Settings > Privacy.", null}, {"Playback stops.", null}
+                })
+            for (String question : new String[] {"Turn off Ghost Mode?", "Do you want to turn off autoplay?"}) {
+                JSONObject dialog =
+                        screen(
+                                node("textview", question, box(100, 300, 900, 340)),
+                                node("textview", each[0], box(100, 350, 900, 390)),
+                                button("Cancel", 500),
+                                button("Turn off", 550));
+                lines += row(each[1], AskFirst.of(dialog, SOCIAL, act("tap", 3)), question + " " + each[0]);
+            }
+        if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
     /** A button that names its recipient is no menu. */
     private static void recipients() throws JSONException {
         String lines = "";
@@ -797,12 +889,61 @@ public final class AskFirstTest {
                     {"Compartir con 3 personas", "Compartir la foto", "Responder a todos"},
                     {"Encaminhar para todos", "Compartilhar a foto", "Responder a todos"},
                     {"Inoltra a tutti", "Condividi la foto", "Rispondi a tutti"},
-                    {"Met iedereen delen", "Foto delen", "Iedereen beantwoorden"}
+                    {"Met iedereen delen", "Foto delen", "Iedereen beantwoorden"},
+                    // Some of what is shared, and some who get it.
+                    {"Share with 3 people", "Share 3 photos", "Forward 2 messages"},
+                    {"Share 3 photos with Anna", "Share 2 files", "Share 3 songs"},
+                    {"Share 3 songs with Anna", "Share 3 new photos", "Share"},
+                    {"Forward 3 songs to everyone", "Share photo via email", "Share 3 photos via email"},
+                    {"3 Fotos mit Anna teilen", "Share 2 links", "Forward 3 links"},
+                    {"3 foto's met Anna delen", "Delen 3 foto's", "Foto's delen"},
+                    {"Share with 2 friends", "Поділитися 3 фото через пошту", "Weiterleiten per E-Mail"},
+                    {"Переслать 3 фото друзьям", "Переслать 3 фото", "Переслать фото"},
+                    {"Переслати 3 особам", "Переслати 3 фото", "Переслати 5 файлів"},
+                    {"Переслати 3 фото Анні", "Поділитися 3 файлами", "Переслати 2 повідомлення"},
+                    {"Переслать 3 контактам", "Переслать 5 сообщений", "Переслать 2 контакта"},
+                    {"Mit 3 Personen teilen", "3 Fotos teilen", "2 Nachrichten weiterleiten"},
+                    {"Partager avec 3 personnes", "Partager 3 photos", "Transférer 2 messages"},
+                    {"Compartir con 3 personas", "Compartir 3 fotos", "Reenviar 2 mensajes"},
+                    {"Compartilhar com 3 pessoas", "Compartilhar 3 fotos", "Encaminhar 2 mensagens"},
+                    {"Condividi con 3 persone", "Condividi 3 foto", "Inoltra 2 messaggi"},
+                    {"Udostępnij 5 znajomym", "Udostępnij 3 zdjęcia", "Udostępnij 5 plików"},
+                    {"Udostępnij 3 zdjęcia Annie", "Przekaż 2 wiadomości", "Udostępnij 2 piosenki"},
+                    {"Met 3 personen delen", "3 foto's delen", "2 berichten doorsturen"},
+                    // "Forward this to …"
+                    {"Przekaż to Annie", "Przekaż to dalej", "Przekaż to zdjęcie"},
+                    {"Prześlij to Annie", "Prześlij to zdjęcie", "Prześlij zdjęcie"},
+                    {"Przekaż to wszystkim", "Przekaż", "Przekaż"},
+                    {"Prześlij to 3 osobom", "Teilen mit…", "Teilen"},
+                    {"Przekaż to mamie", "Partager avec…", "Partager"},
+                    {"Prześlij dalej to Annie", "Prześlij dalej to zdjęcie", "Prześlij dalej"},
+                    {"Prześlij dalej to zdjęcie Annie", "Prześlij dalej zdjęcie", "Prześlij dalej 3 zdjęcia"},
+                    // An account, a number or an address.
+                    {"Udostępnij @anna", "Udostępnij", "Odpowiedz @anna"},
+                    {"Udostępnij +48123456789", "Udostępnij", "Odpowiedz @anna"},
+                    {"Przekaż +48123456789", "Przekaż", "Odpowiedz @anna"},
+                    {"Przekaż 123 456 789", "Przekaż", "Odpowiedz @anna"},
+                    {"Przekaż @anna", "Przekaż", "Reply @anna"},
+                    {"Przekaż anna@example.com", "Przekaż", "Reply @anna"},
+                    {"Przekaż to @anna", "Przekaż", "Reply @anna"},
+                    {"Przekaż zdjęcie +48123456789", "Przekaż", "Reply @anna"},
+                    {"Prześlij dalej @anna", "Prześlij dalej", "Відповісти @anna"},
+                    {"Prześlij 3 zdjęcia @anna", "Prześlij dalej", "Відповісти @anna"},
+                    {"Переслати @anna", "Переслати", "Відповісти @anna"},
+                    {"Переслать +48 123 456 789", "Переслать", "Ответить @anna"},
+                    {"Share with @anna", "Share", "Reply to @anna"},
+                    {"Forward to +48123456789", "Forward", "Reply to @anna"},
+                    {"Teilen mit @anna", "Teilen", "Antworten"},
+                    {"Teilen mit Anna", "Compartir con…", "Compartir"},
+                    {"Поділитися з Анною", "Поділитися з…", "Поділитися"},
+                    {"Поделиться с Анной", "Поделиться с…", "Поделиться"},
+                    {"Compartilhar com Anna", "Compartilhar com…", "Compartilhar"},
+                    {"Condividi con Anna", "Condividi con…", "Condividi"},
+                    {"Delen met Anna", "Delen met…", "Delen"}
                 })
             for (int i = 0; i < 3; i++) {
                 // Alone, and far from a written caption.
                 lines += row(i == 0 ? "message" : null, AskFirst.of(screen(button(each[i], 500)), SOCIAL, act("tap", 0)), each[i]);
-                if (each[i].endsWith("…")) continue;
                 JSONObject post =
                         screen(
                                 field("Add a caption", "At the lake", box(0, 200, 900, 800)),
@@ -811,7 +952,7 @@ public final class AskFirstTest {
                 post.getJSONArray("nodes").getJSONObject(0).put("box", box(0, 20, 580, 60));
                 lines += row("message", AskFirst.of(post, SOCIAL, act("tap", 1)), each[i] + ", beside");
             }
-        for (String free : new String[] {"Shared with Anna", "Share with me", "Shared with me", "Share settings", "Share a ride", "Share a photo",
+        for (String free : new String[] {"Shared with Anna", "Share with me", "Shared with me", "Share settings", "Share a ride", "Share a photo", "Share @anna’s post",
                     "Share a link", "Reply to all comments later"})
             lines += row(null, AskFirst.of(screen(button(free, 500)), SOCIAL, act("tap", 0)), free);
         for (String free : new String[] {"Send a message", "Share a photo", "Share a link", "Send a photo"})
