@@ -2,7 +2,8 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/Frame">
 
-    <FrameLayout
+    <LinearLayout
+        android:id="@+id/graph_body"
         style="@style/FrameBody"
         android:background="@drawable/frame_active">
 
@@ -10,7 +11,7 @@
             android:id="@+id/graph"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
-    </FrameLayout>
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -19,8 +20,7 @@
 
         <TextView
             android:id="@+id/graph_title"
-            style="@style/FrameTitle"
-            android:layout_marginEnd="0dp" />
+            style="@style/FrameTitle" />
 
         <Space
             android:layout_width="0dp"
@@ -29,7 +29,6 @@
 
         <TextView
             android:id="@+id/rate"
-            style="@style/FrameValue"
-            android:layout_marginStart="0dp" />
+            style="@style/FrameValue" />
     </LinearLayout>
 </FrameLayout>

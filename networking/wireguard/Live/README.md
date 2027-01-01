@@ -2,6 +2,8 @@
 
 The **Live** test app targets Android 13+ on x86_64 emulators and arm64-v8a devices. It uses the same package name as the [offline Manager](../Manager/README.md). Choose one per guest. The build produces a single-ABI APK for private installation or product staging. ARM64 hardware validation is pending.
 
+![Main screen, a tunnel, a blocked tunnel and adding one](screenshots/dashboard.webp)
+
 ## Import a tunnel
 
 Use a disposable [supported configuration](../profiles/README.md#import) with numeric endpoints. Open **WireGuard**. The main screen shows traffic for all tunnels, then one frame per saved tunnel. Under **Add a tunnel**, choose one of the following.

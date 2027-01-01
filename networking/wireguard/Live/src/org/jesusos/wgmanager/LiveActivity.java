@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.net.VpnService;
 import android.os.Bundle;
@@ -19,10 +20,12 @@ import android.text.SpannableString;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.jesusos.wireguard.ManagerSession;
@@ -90,8 +93,8 @@ public final class LiveActivity extends SessionActivity implements ServiceConnec
         title = findViewById(R.id.title);
         newName = findViewById(R.id.new_name);
         power = findViewById(R.id.power);
-        graph(R.id.all_traffic).setRows(5);
-        graph(R.id.one_traffic).setRows(7);
+        prepareTraffic(R.id.all_traffic, 5);
+        prepareTraffic(R.id.one_traffic, 7);
         findViewById(R.id.up).setOnClickListener(v -> back());
         power.setOnClickListener(v -> toggle(power, open));
         onTap(discard, this::leaveEditor);
@@ -110,6 +113,23 @@ public final class LiveActivity extends SessionActivity implements ServiceConnec
                 v -> {
                     if (interactive()) action.run();
                 });
+    }
+
+    private void prepareTraffic(int frame, int rows) {
+        graph(frame).setRows(rows);
+        // The title and the longest rates need about 360dp at the normal text size.
+        Configuration screen = getResources().getConfiguration();
+        if (360 * screen.fontScale <= screen.screenWidthDp - 32) return;
+        View rate = findViewById(frame).findViewById(R.id.rate);
+        ((ViewGroup) rate.getParent()).removeView(rate);
+        rate.setPadding(0, 0, 0, 0);
+        ((ViewGroup) findViewById(frame).findViewById(R.id.graph_body))
+                .addView(
+                        rate,
+                        0,
+                        new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private TrafficView graph(int frame) {
@@ -260,7 +280,8 @@ public final class LiveActivity extends SessionActivity implements ServiceConnec
                             if (dialog != prompt || busy || row(row.number) != row) return;
                             String name = Labels.name(field.getText().toString());
                             if (nameTaken(row.number, name)) {
-                                field.setError(getString(R.string.same_name));
+                                ((TextView) view.findViewById(R.id.rename_problem))
+                                        .setText(R.string.same_name);
                                 return;
                             }
                             prompt.dismiss();
@@ -380,6 +401,10 @@ public final class LiveActivity extends SessionActivity implements ServiceConnec
         review.setText(R.string.summary);
         newName.setHint(getString(R.string.default_name, pending.number));
         newName.requestFocus();
+        newName.post(
+                () ->
+                        getSystemService(InputMethodManager.class)
+                                .showSoftInput(newName, InputMethodManager.SHOW_IMPLICIT));
     }
 
     private void addCard(int number) {
@@ -416,7 +441,9 @@ public final class LiveActivity extends SessionActivity implements ServiceConnec
 
     private void showSamples() {
         String all = getString(R.string.all_tunnels);
-        showTraffic(R.id.all_traffic, all, Traffic.ALL, 5, !samples.isEmpty());
+        boolean off = true;
+        for (Row row : session.rows()) off &= row.state == State.STOPPED;
+        showTraffic(R.id.all_traffic, all, Traffic.ALL, 5, !samples.isEmpty(), off);
         for (int i = 0; i < profiles.getChildCount(); i++) {
             View card = profiles.getChildAt(i);
             Row row = row((Integer) card.getTag());
@@ -426,14 +453,16 @@ public final class LiveActivity extends SessionActivity implements ServiceConnec
         if (row != null) showDetail(row);
     }
 
-    private void showTraffic(int frame, String label, int key, int rows, boolean running) {
+    private void showTraffic(
+            int frame, String label, int key, int rows, boolean running, boolean off) {
         View view = findViewById(frame);
         text((TextView) view.findViewById(R.id.graph_title), label);
         graph(frame).show(service.traffic.levels(key, rows));
         TextView rate = view.findViewById(R.id.rate);
         long tx = service.traffic.tx(key), rx = service.traffic.rx(key);
         if (!running || tx == Traffic.UNKNOWN) {
-            text(rate, getString(running ? R.string.measuring : R.string.off));
+            int state = running ? R.string.measuring : off ? R.string.off : R.string.none;
+            text(rate, getString(state));
             rate.setContentDescription(null);
             return;
         }
@@ -514,7 +543,8 @@ public final class LiveActivity extends SessionActivity implements ServiceConnec
     private void showDetail(Row row) {
         Traffic.Sample sample = samples.get(row.number);
         String label = getString(R.string.traffic);
-        showTraffic(R.id.one_traffic, label, row.number, 7, sample != null);
+        boolean off = row.state == State.STOPPED;
+        showTraffic(R.id.one_traffic, label, row.number, 7, sample != null, off);
         showSwitch(power, row);
         int problem = 0;
         if (blocked(row)) problem = R.string.blocked_detail;
@@ -523,7 +553,7 @@ public final class LiveActivity extends SessionActivity implements ServiceConnec
         show(findViewById(R.id.problem), problem != 0);
         if (problem != 0) text(R.id.problem, getString(problem));
         // Counters belong to a run. Stopping resets them.
-        String none = getString(row.state == State.STOPPED ? R.string.off : R.string.none);
+        String none = getString(off ? R.string.off : R.string.none);
         String handshake = none;
         if (sample != null)
             handshake =

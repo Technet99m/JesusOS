@@ -1,28 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:importantForAutofill="noExcludeDescendants"
     android:importantForContentCapture="noExcludeDescendants"
-    android:padding="20dp">
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingTop="20dp">
 
-    <EditText
-        android:id="@+id/rename_field"
-        style="@style/FrameBody"
-        android:background="@drawable/frame_active"
-        android:filterTouchesWhenObscured="true"
-        android:fontFamily="@string/font"
-        android:imeOptions="actionDone|flagNoPersonalizedLearning|flagNoExtractUi"
-        android:inputType="text"
-        android:maxLength="32"
-        android:minHeight="56dp"
-        android:saveEnabled="false"
-        android:textColor="@color/ink"
-        android:textColorHint="@color/muted"
-        android:textSize="19sp" />
+    <FrameLayout
+        style="@style/Frame"
+        android:layout_marginBottom="4dp">
+
+        <EditText
+            android:id="@+id/rename_field"
+            style="@style/FrameBody"
+            android:background="@drawable/frame_active"
+            android:filterTouchesWhenObscured="true"
+            android:fontFamily="@string/font"
+            android:imeOptions="actionDone|flagNoPersonalizedLearning|flagNoExtractUi"
+            android:inputType="text"
+            android:maxLength="32"
+            android:minHeight="56dp"
+            android:saveEnabled="false"
+            android:textColor="@color/ink"
+            android:textColorHint="@color/muted"
+            android:textSize="19sp" />
+
+        <TextView
+            style="@style/FrameTitle"
+            android:labelFor="@id/rename_field"
+            android:text="@string/name" />
+    </FrameLayout>
 
     <TextView
-        style="@style/FrameTitle"
-        android:labelFor="@id/rename_field"
-        android:text="@string/name" />
-</FrameLayout>
+        android:id="@+id/rename_problem"
+        style="@style/Body"
+        android:accessibilityLiveRegion="polite"
+        android:paddingHorizontal="8dp"
+        android:textColor="@color/danger" />
+</LinearLayout>

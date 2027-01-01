@@ -17,8 +17,8 @@
     <string name="on_waiting">on, waiting for handshake</string>
     <string name="ago">%1$s ago</string>
     <string name="waiting">waiting</string>
-    <string name="totals">↓ %1$s  ↑ %2$s</string>
-    <string name="rates">↓ %1$s/s  ↑ %2$s/s</string>
+    <string name="totals">↓ %1$s\u0020\u0020↑ %2$s</string>
+    <string name="rates">↓ %1$s/s\u0020\u0020↑ %2$s/s</string>
     <string name="spoken_totals">received %1$s, sent %2$s</string>
     <string name="spoken_rates">receiving %1$s per second, sending %2$s per second</string>
     <string name="measuring">measuring</string>
