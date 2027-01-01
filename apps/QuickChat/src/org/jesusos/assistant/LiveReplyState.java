@@ -25,7 +25,7 @@ final class LiveReplyState {
     /** The one main button the card may offer. */
     enum Offer {
         NONE,
-        /** Approvals and questions are only ever answered in the chat. */
+        /** For a request that the card can't show or answer. */
         OPEN_CHAT,
         /** Read the same run again without resending the question or Stop. */
         CHECK_STATUS,
@@ -37,11 +37,30 @@ final class LiveReplyState {
     }
 
     static final class Turn {
-        final String question;
+        String question;
         String answer = "";
+        boolean cut;
+        List<Step> steps = List.of();
 
         Turn(String question) {
             this.question = question;
+        }
+    }
+
+    /** One line of what the agent plans or does. */
+    static final class Step {
+        final String text;
+
+        /** "pending", "running", "done" or "failed". */
+        final String state;
+
+        Step(String text, String state) {
+            this.text = text;
+            this.state = state;
+        }
+
+        boolean done() {
+            return state.equals("done");
         }
     }
 
@@ -77,15 +96,17 @@ final class LiveReplyState {
     /** Whether it runs on this phone. The ID alone doesn't say so once T3 has replaced it. */
     boolean local;
 
-    private String timelinePrompt = "";
+    /** What the agent waits for, or null if only T3 can show it. */
+    LiveAsk ask;
 
-    void matchTimeline(String prompt, String id) {
-        if (!prompt.isEmpty() && prompt.equals(messageId) && !id.isEmpty()) timelinePrompt = id;
-    }
+    /** Whether the service passes an answer on. A linked machine only takes one in its own T3. */
+    boolean answerable;
 
-    String pagePrompt() {
-        return local ? messageId : timelinePrompt;
-    }
+    /** "sending", "stale" or "failed" while an answer to {@link #ask} is under way, or empty. */
+    String answer = "";
+
+    /** Whether the run has used Phone Use, whose Stop button then also ends it. */
+    boolean phone;
 
     /** Whether the user has seen the current outcome. */
     boolean seen = true;
@@ -115,7 +136,6 @@ final class LiveReplyState {
         if (editable()) turns.remove(turns.size() - 1);
         repeated = false;
         command = next;
-        timelinePrompt = "";
         messageId = next.messageId;
         turns.add(new Turn(next.text));
         if (turns.size() > MAX_TURNS) turns.remove(0);
@@ -174,6 +194,9 @@ final class LiveReplyState {
         phase = Phase.SENDING;
         turnId = reason = kind = "";
         truncated = reconnecting = refused = stopped = stopping = queued = false;
+        ask = null;
+        answer = "";
+        phone = false;
         seen = true;
         seq = -1;
     }
@@ -260,6 +283,10 @@ final class LiveReplyState {
         // A failed observation after Stop says nothing about whether the run stopped.
         reason = stopped && unknown ? UNCLEAR : why;
         kind = what;
+        if (next != Phase.WAITING) {
+            ask = null;
+            answer = "";
+        }
         // Even a definitive refusal of a retry can't rule out delivery of the original.
         refused = neverSent;
         // Reconnecting or a state change without text must not wipe what the user is reading.
@@ -271,6 +298,39 @@ final class LiveReplyState {
             truncated = true;
         }
         return true;
+    }
+
+    /** The rest of a snapshot that {@link #apply} has just taken. Steps are complete or null. */
+    void detail(List<Step> steps, LiveAsk open, boolean canAnswer, String answered, String how) {
+        if (steps != null) turn().steps = steps;
+        answerable = canAnswer;
+        boolean same = ask != null && ask.same(open);
+        ask = phase == Phase.WAITING ? open : null;
+        if (ask != null && ask.id.equals(answered)) answer = how;
+        else if (!same || ask == null) answer = "";
+    }
+
+    /**
+     * What was asked before this card began to watch, oldest first, and the question it watches.
+     * Questions that were asked here are on the card already.
+     */
+    void recall(List<Turn> earlier, String question) {
+        if (turns.size() != 1 || !question().isEmpty()) return;
+        turn().question = question;
+        turns.addAll(0, earlier.subList(Math.max(0, earlier.size() - MAX_TURNS + 1), earlier.size()));
+    }
+
+    /** Whether the card itself can take the user's decision now. */
+    boolean asks() {
+        return phase == Phase.WAITING && ask != null && answerable && !stopping;
+    }
+
+    private Turn turn() {
+        return turns.get(turns.size() - 1);
+    }
+
+    List<Step> steps() {
+        return turns.isEmpty() ? List.of() : turn().steps;
     }
 
     /**
@@ -408,9 +468,8 @@ final class LiveReplyState {
                     : Offer.NONE;
         }
         if (phase == Phase.WAITING) {
-            // T3 takes the decision or the answer there. A message from here would only wait
-            // behind it, unseen, and hide that the agent still needs the user.
-            return named() ? Offer.OPEN_CHAT : Offer.NONE;
+            // A message from here would only wait behind the request, unseen.
+            return named() && !asks() ? Offer.OPEN_CHAT : Offer.NONE;
         }
         if (phase != Phase.FAILED || stopped) return Offer.NONE;
         if (refused) return Offer.NEW_CHAT;

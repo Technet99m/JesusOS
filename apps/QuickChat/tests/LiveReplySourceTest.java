@@ -147,6 +147,11 @@ public final class LiveReplySourceTest {
         }
         check("Plain".equals(range.copyText(reply("complete", "Plain", false), false)));
         check(range.withoutReplacement("handle").excerpt == null);
+        // The log shows only what the user typed, also after T3 gives the whole prompt back.
+        check(LiveReplySource.instruction(range.prompt("Nicer", false)).equals("Nicer"));
+        check(LiveReplySource.instruction(range.prompt("Shorter", true)).equals("Shorter"));
+        check(LiveReplySource.instruction("Rewrite it").equals("Rewrite it"));
+        check(text.equals(range.rewritten(answer)) && normal.rewritten(answer) == null);
     }
 
     public static void main(String[] args) {

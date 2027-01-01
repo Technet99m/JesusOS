@@ -12,6 +12,9 @@ final class QuickChat {
     final long updatedAt;
     final boolean finished;
 
+    /** "waiting", "working" or "complete". */
+    final String state;
+
     QuickChat(
             String environmentId,
             String threadId,
@@ -19,7 +22,8 @@ final class QuickChat {
             String preview,
             long updatedAt,
             String projectName,
-            boolean finished) {
+            boolean finished,
+            String state) {
         this.environmentId = environmentId;
         this.threadId = threadId;
         this.title = title;
@@ -27,6 +31,7 @@ final class QuickChat {
         this.updatedAt = updatedAt;
         this.projectName = projectName;
         this.finished = finished;
+        this.state = state;
     }
 
     // Use only the typed instruction, never an attached draft or picture.

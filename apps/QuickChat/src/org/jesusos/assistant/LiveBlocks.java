@@ -30,6 +30,13 @@ final class LiveBlocks {
             this.text = text;
             this.rows = rows;
         }
+
+        boolean same(Block other) {
+            return kind == other.kind
+                    && title.equals(other.title)
+                    && text.equals(other.text)
+                    && java.util.Objects.equals(rows, other.rows);
+        }
     }
 
     // A table can be as long as the answer. More than this isn't read on a phone.

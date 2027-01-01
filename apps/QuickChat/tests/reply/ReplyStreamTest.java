@@ -25,7 +25,41 @@ public final class ReplyStreamTest {
         }
     }
 
+    private static void check(boolean passed) {
+        if (!passed) throw new AssertionError();
+    }
+
+    /** What the card shows of a snapshot, and the answer it gives to exactly that. */
+    private static void snapshot() throws Exception {
+        LiveChat chat = new LiveChat();
+        chat.state = new LiveReplyState("phone", "t1");
+        chat.state.attached("r2");
+        JSONObject s =
+                new JSONObject(
+                        "{\"seq\":1,\"environmentId\":\"phone\",\"threadId\":\"t1\",\"turnId\":\"r2\","
+                                + "\"state\":\"waiting\",\"text\":\"\",\"answerable\":true,"
+                                + "\"question\":\"Now\",\"turns\":[{\"question\":\"Before\","
+                                + "\"text\":\"Then\"}],\"steps\":[{\"text\":\"Look\",\"state\":"
+                                + "\"done\"}],\"ask\":{\"id\":\"a\",\"seen\":\"x\",\"kind\":"
+                                + "\"command\",\"prompt\":\"ls\",\"decisions\":[\"accept\","
+                                + "\"cancel\"]}}");
+        check(chat.take(s, false));
+        check(chat.state.question().equals("Now") && chat.state.turns.size() == 2);
+        check(chat.state.steps().get(0).done() && chat.state.asks());
+        LiveAsk ask = chat.state.ask;
+        check(ask.canAllow && ask.canRefuse && ask.refusal.equals("cancel") && !ask.canExplain);
+        JSONObject answer = chat.reply("accept", null, "");
+        check(answer.length() == 3 && answer.getString("id").equals("a"));
+        check(answer.getString("seen").equals("x"));
+        check(answer.getString("decision").equals("accept"));
+        // Nothing of the conversation itself outlives the process.
+        String saved = chat.save().toString();
+        check(!saved.contains("Now") && !saved.contains("Then") && !saved.contains("Before"));
+        check(LiveChat.restore(new JSONObject(saved)).state.threadId.equals("t1"));
+    }
+
     public static void main(String[] args) throws Exception {
+        snapshot();
         for (String environment : new String[] {"local", "peer"}) {
             JSONObject request =
                     new JSONObject()

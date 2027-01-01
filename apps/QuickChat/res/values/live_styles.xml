@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Terminal text. JetBrains Mono on JesusOS, like the rest of the system. -->
+    <style name="LiveText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">variable-body-medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:lineHeight">25sp</item>
+        <item name="android:textColor">@color/jos_text</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="LiveText.Strong">
+        <item name="android:textColor">@color/jos_accent</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="LiveText.Request">
+        <item name="android:textColor">@color/jos_accent</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="LiveText.Title">
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="LiveText.Quote">
+        <item name="android:textColor">@color/jos_text_muted</item>
+    </style>
+    <style name="LiveText.Code">
+        <item name="android:lineHeight">23sp</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="LiveText.Note">
+        <item name="android:lineHeight">21sp</item>
+        <item name="android:textColor">@color/jos_text_muted</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="LiveText.Section">
+        <item name="android:lineHeight">21sp</item>
+        <item name="android:textColor">@color/jos_accent</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="LiveChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">@dimen/jos_touch</item>
+        <item name="android:layout_marginEnd">6dp</item>
+        <item name="android:background">@drawable/live_chip</item>
+        <item name="android:fontFamily">variable-body-medium</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingHorizontal">12dp</item>
+        <item name="android:textColor">@color/jos_text</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <!-- The line the user types on, after the prompt mark. -->
+    <style name="LiveField">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@null</item>
+        <item name="android:fontFamily">variable-body-medium</item>
+        <item name="android:minHeight">@dimen/jos_touch</item>
+        <item name="android:paddingHorizontal">0dp</item>
+        <item name="android:paddingVertical">12dp</item>
+        <item name="android:textColor">@color/jos_accent</item>
+        <item name="android:textColorHint">@color/jos_text_muted</item>
+        <item name="android:textCursorDrawable">@drawable/live_cursor</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

@@ -22,6 +22,9 @@ final class LiveReplyText {
         final int start;
         int end;
 
+        /** Where a link leads, exactly as written. */
+        String target = "";
+
         Range(Style style, int start, int end) {
             this.style = style;
             this.start = start;
@@ -137,6 +140,9 @@ final class LiveReplyText {
                 int start = out.length();
                 out.append(s, open + 1, close);
                 add(Style.LINK, start, out.length());
+                if (out.length() > start)
+                    ranges.get(ranges.size() - 1).target =
+                            LiveBlocks.target(s.substring(close + 2, end));
                 i = end + 1;
             } else {
                 out.append(c);

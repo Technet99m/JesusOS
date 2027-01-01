@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -16,6 +17,9 @@ import java.util.concurrent.Executors;
 final class PhoneUseWatch {
     interface Listener {
         void onPhoneUse(boolean active, String ended);
+
+        /** Phone Use began or ended to wait for the user's OK. See {@link #ask}. */
+        void onPhoneAsk();
     }
 
     private static final Uri TASKS = Uri.parse("content://org.jesusos.phoneagent.tasks/active");
@@ -35,6 +39,7 @@ final class PhoneUseWatch {
             };
     private boolean watching, active, reading, again;
     private String resultId = "";
+    private LiveAsk ask;
 
     PhoneUseWatch(Context app, Listener listener) {
         this.app = app;
@@ -43,6 +48,46 @@ final class PhoneUseWatch {
 
     boolean active() {
         return active;
+    }
+
+    /** What Phone Use wants to do and only the user can allow, or null. */
+    LiveAsk ask() {
+        return ask;
+    }
+
+    /** {@code how} is accept, decline, or edit with the new text. Phone Use checks it again. */
+    void answer(LiveAsk shown, String how, String text) {
+        ask = null;
+        Bundle args = new Bundle();
+        args.putString("answer", how);
+        args.putString("seen", shown.seen);
+        if (how.equals("edit")) args.putString("text", text);
+        reader.execute(
+                () -> {
+                    call("answerAsk", shown.id, args);
+                    main.post(this::read);
+                });
+    }
+
+    private static LiveAsk ask(Bundle reply) {
+        Bundle open = reply == null ? null : reply.getBundle("ask");
+        if (open == null) return null;
+        String text = open.getString("text", ""), app = open.getString("app", "");
+        boolean cut = open.getBoolean("cut");
+        return new LiveAsk(
+                open.getString("id", ""),
+                open.getString("seen", ""),
+                open.getString("kind", ""),
+                open.getString("title", ""),
+                text,
+                app.isEmpty() ? List.of() : List.of(app),
+                List.of(),
+                !cut,
+                true,
+                false,
+                cut,
+                open.getBoolean("editable"),
+                "decline");
     }
 
     void watch(boolean on) {
@@ -59,6 +104,7 @@ final class PhoneUseWatch {
             app.getContentResolver().unregisterContentObserver(observer);
             main.removeCallbacks(poll);
             active = false;
+            ask = null;
         }
     }
 
@@ -67,7 +113,7 @@ final class PhoneUseWatch {
         String id = resultId;
         resultId = "";
         if (id.isEmpty()) return;
-        reader.execute(() -> call("shown", id));
+        reader.execute(() -> call("shown", id, null));
     }
 
     private void read() {
@@ -80,7 +126,7 @@ final class PhoneUseWatch {
         reading = true;
         reader.execute(
                 () -> {
-                    Bundle reply = call("overview", null);
+                    Bundle reply = call("overview", null, null);
                     main.post(() -> took(reply));
                 });
     }
@@ -95,7 +141,10 @@ final class PhoneUseWatch {
         boolean changed = now != active;
         active = now;
         if (changed && !now) resultId = reply == null ? "" : reply.getString("resultId", "");
+        LiveAsk before = ask;
+        ask = now ? ask(reply) : null;
         if (changed) listener.onPhoneUse(now, reply == null ? "" : reply.getString("ended", ""));
+        if (ask == null ? before != null : !ask.same(before)) listener.onPhoneAsk();
         if (again) {
             again = false;
             read();
@@ -104,10 +153,10 @@ final class PhoneUseWatch {
         }
     }
 
-    private Bundle call(String method, String arg) {
+    private Bundle call(String method, String arg, Bundle extras) {
         if (!AgentProvider.trusted(app)) return null;
         try {
-            return app.getContentResolver().call(TASKS, method, arg, null);
+            return app.getContentResolver().call(TASKS, method, arg, extras);
         } catch (RuntimeException unavailable) {
             return null;
         }

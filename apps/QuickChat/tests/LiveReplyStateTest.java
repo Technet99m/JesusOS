@@ -1,5 +1,6 @@
 package org.jesusos.assistant;
 
+import java.util.List;
 import org.jesusos.assistant.LiveReplyState.Command;
 import org.jesusos.assistant.LiveReplyState.Offer;
 import org.jesusos.assistant.LiveReplyState.Phase;
@@ -43,17 +44,55 @@ public final class LiveReplyStateTest {
         check(s.editable() && !s.running() && s.question().length() == 9000);
     }
 
+    private static LiveAsk ask(String id, String seen) {
+        return new LiveAsk(
+                id, seen, "command", "", "ls", List.of(), List.of(), true, true, false, false, false,
+                "decline");
+    }
+
+    /** Steps, and a request that the card may answer. */
+    private static void detail() {
+        LiveReplyState s = asked("t1");
+        check(snap(s, 1, "working", "", ""));
+        s.detail(List.of(new LiveReplyState.Step("Read", "done")), null, false, "", "");
+        check(s.steps().size() == 1 && s.steps().get(0).done() && !s.asks());
+        check(snap(s, 2, "waiting", "", ""));
+        check(s.offer() == Offer.OPEN_CHAT);
+        LiveAsk first = ask("a", "1");
+        s.detail(null, first, true, "", "");
+        // No steps in a snapshot means no change, and the card now answers by itself.
+        check(s.steps().size() == 1 && s.asks() && s.offer() == Offer.NONE);
+        s.detail(null, first, true, "a", "stale");
+        check(s.answer.equals("stale"));
+        // A late word about the last request says nothing about the next one.
+        s.detail(null, ask("b", "1"), true, "a", "stale");
+        check(s.answer.isEmpty());
+        s.detail(null, ask("b", "1"), false, "", "");
+        check(!s.asks() && s.offer() == Offer.OPEN_CHAT);
+        check(snap(s, 3, "working", "", ""));
+        check(s.ask == null && !s.asks());
+    }
+
+    private static void recall() {
+        LiveReplyState s = new LiveReplyState("phone", "t1");
+        s.attached("r1");
+        LiveReplyState.Turn old = new LiveReplyState.Turn("Before");
+        old.answer = "Then";
+        s.recall(List.of(old), "Now");
+        check(s.turns.size() == 2 && s.turns.get(0).answer.equals("Then"));
+        check(s.question().equals("Now"));
+        // Once only, and never over a question that was asked here.
+        s.recall(List.of(old), "Again");
+        check(s.turns.size() == 2 && s.question().equals("Now"));
+        s = asked("t1");
+        s.recall(List.of(old), "Other");
+        check(s.turns.size() == 1 && s.question().equals("Question"));
+    }
+
     public static void main(String[] args) {
         promotion();
-        LiveReplyState peer = new LiveReplyState("studio", "thread");
-        peer.sent(new Command("c1", "m1", "Again"));
-        peer.matchTimeline("m1", "remote-1");
-        check(peer.pagePrompt().equals("remote-1"));
-        peer.sent(new Command("c2", "m2", "Again"));
-        peer.matchTimeline("m1", "remote-1");
-        check(peer.pagePrompt().isEmpty());
-        peer.matchTimeline("m2", "remote-2");
-        check(peer.pagePrompt().equals("remote-2"));
+        detail();
+        recall();
         // A new conversation takes its IDs from the first snapshot and then keeps them.
         LiveReplyState s = asked("");
         check(s.phase == Phase.SENDING && s.live() && !s.canReply() && s.messageId.equals("m1"));

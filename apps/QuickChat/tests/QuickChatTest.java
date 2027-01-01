@@ -9,9 +9,9 @@ public final class QuickChatTest {
                 || !QuickChat.title("  ").equals("Quick Chat")
                 || !QuickChat.title("🌍".repeat(81)).equals("🌍".repeat(79) + "…"))
             throw new AssertionError("title");
-        QuickChat first = new QuickChat("here", "same", "Piano", "Violin", 3L, "Music", true);
-        QuickChat second = new QuickChat("there", "same", "Piano", "Flight [1]", 7L, "Trips", true);
-        QuickChat third = new QuickChat("there", "third", "Cafe", "Café", 7L, "Trips", false);
+        QuickChat first = new QuickChat("here", "same", "Piano", "Violin", 3L, "Music", true, "complete");
+        QuickChat second = new QuickChat("there", "same", "Piano", "Flight [1]", 7L, "Trips", true, "complete");
+        QuickChat third = new QuickChat("there", "third", "Cafe", "Café", 7L, "Trips", false, "complete");
         List<QuickChat> chats = List.of(first, second, third);
         long now = 2_592_000_000L + first.updatedAt;
         expect(QuickChat.filter(chats, "  ", false, now), second, third, first);

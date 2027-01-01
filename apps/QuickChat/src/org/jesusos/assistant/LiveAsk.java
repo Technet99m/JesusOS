@@ -55,6 +55,9 @@ final class LiveAsk {
     /** Whether the text can be changed before it is allowed. */
     final boolean editable;
 
+    /** What the service calls a refusal: "decline", or "cancel" if that is all T3 offers. */
+    final String refusal;
+
     LiveAsk(
             String id,
             String seen,
@@ -67,7 +70,9 @@ final class LiveAsk {
             boolean canRefuse,
             boolean canExplain,
             boolean cut,
-            boolean editable) {
+            boolean editable,
+            String refusal) {
+        this.refusal = refusal;
         this.id = id;
         this.seen = seen;
         this.kind = kind;
@@ -139,6 +144,13 @@ final class LiveAsk {
             if (now.remove(value)) return;
             if (!q.many) now.clear();
             now.add(value);
+        }
+
+        /** The user's own answer, or empty. */
+        String other(Question q) {
+            for (String value : picked.getOrDefault(q.id, List.of()))
+                if (q.choices.stream().noneMatch(c -> c.value.equals(value))) return value;
+            return "";
         }
 
         /** An own answer replaces the listed ones. Blank text gives them back. */

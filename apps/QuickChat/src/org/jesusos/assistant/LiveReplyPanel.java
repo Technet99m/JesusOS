@@ -7,7 +7,6 @@ import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.window.OnBackInvokedCallback;
@@ -62,6 +61,15 @@ public final class LiveReplyPanel extends LinearLayout {
 
     @Override
     protected void onMeasure(int width, int height) {
+        if (fills) {
+            LayoutParams rest = (LayoutParams) findViewById(R.id.live_frame).getLayoutParams();
+            rest.weight = 1;
+            rest.height = 0;
+            super.onMeasure(
+                    width,
+                    MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(height), MeasureSpec.EXACTLY));
+            return;
+        }
         int max = limit;
         View scroll = findViewById(R.id.live_frame);
         LayoutParams params = (LayoutParams) scroll.getLayoutParams();
@@ -74,7 +82,7 @@ public final class LiveReplyPanel extends LinearLayout {
         max = Math.max(max, rest);
         if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED)
             max = Math.min(max, MeasureSpec.getSize(height));
-        if (getMeasuredHeight() <= max && !fills) return;
+        if (getMeasuredHeight() <= max) return;
         // Everything else keeps its height, and the text gets what is left.
         params.weight = 1;
         params.height = 0;
@@ -99,15 +107,7 @@ public final class LiveReplyPanel extends LinearLayout {
                 View frame = findViewById(R.id.live_frame);
                 ScrollView scroll = findViewById(R.id.live_scroll);
                 boolean inside = event.getY() >= frame.getTop() && event.getY() < frame.getBottom();
-                View page = ((ViewGroup) frame).getChildAt(1);
-                if (inside
-                        && scrolls
-                        && page instanceof LiveReplyPage
-                        && page.isShown()
-                        && ((LiveReplyPage) page).ready()) {
-                    if (dy < 0 || !((LiveReplyPage) page).atTop()) return false;
-                } else if (inside && scrolls && scroll.canScrollVertically(dy > 0 ? -1 : 1))
-                    return false;
+                if (inside && scrolls && scroll.canScrollVertically(dy > 0 ? -1 : 1)) return false;
                 // So does a message that is longer than its field.
                 View field = findViewById(R.id.live_text), row = findViewById(R.id.live_compose);
                 if (row.getVisibility() == VISIBLE

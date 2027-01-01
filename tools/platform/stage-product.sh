@@ -15,6 +15,7 @@ action=$1
 platform=$(pwd -P)
 manifest=$(realpath -e -- "$(dirname "$0")/../..")
 app=$manifest/apps/JesusAssistant
+quick=$manifest/apps/QuickChat
 target=$platform/vendor/extra
 evidence=$(realpath -ms -- "$2")
 [[ -d $evidence && $(realpath -e -- "$evidence") == "$evidence" &&
@@ -106,6 +107,8 @@ grep -Fxq "\$(call inherit-product-if-exists, vendor/extra/product.mk)" "$hook" 
   fail "Expected the LineageOS vendor/extra hook"
 [[ -d $app/src && $(realpath -e -- "$app") == "$app" ]] ||
   fail "Missing or symlinked JesusAssistant source"
+[[ -d $quick/src && $(realpath -e -- "$quick") == "$quick" ]] ||
+  fail "Missing or symlinked QuickChat source"
 
 stage=$run/tree
 module=$stage/JesusAssistant
@@ -120,29 +123,32 @@ endif
 MAKE
 
 copy_input() {
-  local path=$1
-  [[ -f $app/$path && ! -L $app/$path && $(stat -c %h -- "$app/$path") == 1 ]] ||
+  local from=$1 path=$2
+  [[ -f $from/$path && ! -L $from/$path && $(stat -c %h -- "$from/$path") == 1 ]] ||
     fail "Expected a regular, unlinked module input"
+  [[ ! -e $module/$path ]] || fail "Two modules have the same input: $path"
   mkdir -p -- "$(dirname "$module/$path")"
-  install -m 600 -- "$app/$path" "$module/$path"
+  install -m 600 -- "$from/$path" "$module/$path"
 }
-copy_input Android.bp
-copy_input AndroidManifest.xml
-for dir in src res; do
-  [[ ! -L $app/$dir ]] || fail "Symlinked source directory"
-  [[ -e $app/$dir ]] || continue
-  [[ -d $app/$dir ]] || fail "Expected a source directory"
-  find "$app/$dir" -mindepth 1 -print0 | while IFS= read -r -d '' input; do
-    [[ ! -L $input ]] || fail "Symlink in module source"
-    [[ ! -d $input ]] || continue
-    path=${input#"$app/"}
-    case "$path" in
-    res/raw/live_page.js) copy_input "$path" ;;
-    src/*.java | res/*.xml)
-      [[ $path =~ ^[A-Za-z0-9_/-]+\.(java|xml)$ ]] || fail "Unexpected input name"
-      copy_input "$path"
-      ;;
-    esac
+copy_input "$app" Android.bp
+copy_input "$app" AndroidManifest.xml
+# Soong can't read sources outside a module's directory, so both become one.
+for from in "$app" "$quick"; do
+  for dir in src res; do
+    [[ ! -L $from/$dir ]] || fail "Symlinked source directory"
+    [[ -e $from/$dir ]] || continue
+    [[ -d $from/$dir ]] || fail "Expected a source directory"
+    find "$from/$dir" -mindepth 1 -print0 | while IFS= read -r -d '' input; do
+      [[ ! -L $input ]] || fail "Symlink in module source"
+      [[ ! -d $input ]] || continue
+      path=${input#"$from/"}
+      case "$path" in
+      src/*.java | res/*.xml)
+        [[ $path =~ ^[A-Za-z0-9_/-]+\.(java|xml)$ ]] || fail "Unexpected input name"
+        copy_input "$from" "$path"
+        ;;
+      esac
+    done
   done
 done
 

@@ -66,7 +66,8 @@ final class QuickHistory extends BaseAdapter {
                                 "",
                                 row.getLong("updatedAt"),
                                 project,
-                                row.getBoolean("finished")));
+                                row.getBoolean("finished"),
+                                row.optString("state")));
             }
             return chats;
         } catch (Exception unavailable) {

@@ -117,6 +117,7 @@ final class ReplyStream {
                             .put("attach", true);
             copy(request, reply, "messageId");
             copy(request, reply, "turnId");
+            if (request.optBoolean("history")) reply.put("history", true);
             open(reply, false);
         } catch (JSONException malformed) {
             throw new IllegalArgumentException("Malformed reply request");
@@ -126,6 +127,22 @@ final class ReplyStream {
     /** Stops the run. The last snapshot still arrives. */
     void cancel() {
         if (call != null) call.cancel();
+    }
+
+    /**
+     * Passes one tap on the card to the service, which checks it against the open request. It is
+     * lost if the connection is, and the card then shows the request again.
+     */
+    void answer(JSONObject answer) {
+        if (call == null) return;
+        try {
+            byte[] line =
+                    (new JSONObject(answer.toString()).put("operation", "answer") + "\n")
+                            .getBytes(StandardCharsets.UTF_8);
+            call.write(line, "reply-answer");
+        } catch (JSONException malformed) {
+            throw new IllegalArgumentException("Malformed answer");
+        }
     }
 
     /** Stops listening. The run goes on. A message or cancel already requested is still sent. */
@@ -224,11 +241,18 @@ final class ReplyStream {
         private synchronized void sendCancel() {
             if (!cancelled || cancelSent || !answered || ended || socket == null) return;
             cancelSent = true;
+            write(CANCEL, "reply-stop");
+        }
+
+        /** The service has read the request line before it says anything. */
+        synchronized void write(byte[] line, String name) {
             LocalSocket connected = socket;
+            if (connected == null || !answered || ended) return;
             new Thread(
                             () -> {
                                 try {
-                                    connected.getOutputStream().write(CANCEL);
+                                    // One write per line, so that two never mix.
+                                    connected.getOutputStream().write(line);
                                 } catch (IOException lost) {
                                     // Wake the reader so the caller can reattach to confirm the
                                     // outcome.
@@ -238,7 +262,7 @@ final class ReplyStream {
                                     }
                                 }
                             },
-                            "reply-stop")
+                            name)
                     .start();
         }
 
@@ -401,6 +425,9 @@ final class ReplyStream {
                 end.put("seq", end.optLong("seq") + 1).put("state", state).put("reason", reason);
                 end.remove("kind");
                 end.remove("accepted");
+                end.remove("ask");
+                end.remove("answer");
+                end.remove("turns");
                 synchronized (this) {
                     // Once any of it was written, only the service knows if T3 has the message.
                     if (send && !writing) end.put("accepted", false);
@@ -419,6 +446,10 @@ final class ReplyStream {
                     // A skipped snapshot may be the only one that says it was accepted.
                     if (posted && pending.has("accepted") && !snapshot.has("accepted"))
                         snapshot.put("accepted", pending.get("accepted"));
+                    // Earlier questions are sent once.
+                    if (posted && pending.has("turns") && !snapshot.has("turns"))
+                        snapshot.put("turns", pending.get("turns"))
+                                .put("question", pending.opt("question"));
                 } catch (JSONException impossible) {
                     throw new IllegalStateException(impossible);
                 }
