@@ -10,25 +10,146 @@ index 7f51f2e7c61c50de0e0e486d14aa00da40cb67a2..543798e2ecaa73834fd21209a91f6aae
          "MediaDrmSettingsFlagsLib",
          "Settings-change-ids",
          "SettingsLib",
-diff --git a/res/layout/jesus_frame_title.xml b/res/layout/jesus_frame_title.xml
+diff --git a/res/layout-v36/settingslib_expressive_preference.xml b/res/layout-v36/settingslib_expressive_preference.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..217de707f3ca5f1fbf419b6f055bd07daeba99e8
+index 0000000000000000000000000000000000000000..c98f877c1754a0f83fc1620861429a5aef2316bb
 --- /dev/null
-+++ b/res/layout/jesus_frame_title.xml
-@@ -0,0 +1,13 @@
++++ b/res/layout-v36/settingslib_expressive_preference.xml
+@@ -0,0 +1,42 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +    SPDX-FileCopyrightText: The JesusOS Project
 +    SPDX-License-Identifier: Apache-2.0
 +-->
-+<!-- Title of a preference category inside FramedGroups, which draws the line behind it -->
-+<TextView
++<!-- The SettingsLib layout with the lower rows of JesusOS -->
++<com.android.settingslib.widget.DrawableStateLinearLayout
 +    xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:id="@android:id/title"
-+    style="@style/JosText.Frame"
-+    android:layout_width="wrap_content"
++    android:layout_width="match_parent"
 +    android:layout_height="wrap_content"
-+    android:layout_marginStart="@dimen/jos_space_3"/>
++    android:orientation="vertical"
++    android:filterTouchesWhenObscured="false"
++    android:theme="?expressivePreferenceTheme"
++    style="?expressivePreferenceRootLayoutStyle">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:gravity="center_vertical"
++        android:minHeight="@dimen/jos_touch"
++        android:baselineAligned="false"
++        android:orientation="horizontal"
++        android:clipToPadding="false">
++
++        <include layout="@layout/settingslib_expressive_preference_icon_frame"/>
++        <include layout="@layout/settingslib_expressive_preference_text_frame"/>
++
++        <!-- Preference should place its actual preference widget here. -->
++        <LinearLayout
++            android:id="@android:id/widget_frame"
++            android:layout_width="wrap_content"
++            android:layout_height="match_parent"
++            android:gravity="center"
++            android:minWidth="@dimen/settingslib_expressive_space_medium3"
++            android:paddingStart="0dp"
++            android:paddingEnd="0dp"
++            android:orientation="vertical"/>
++    </LinearLayout>
++
++    <include layout="@layout/settingslib_expressive_preference_footer"/>
++
++</com.android.settingslib.widget.DrawableStateLinearLayout>
+diff --git a/res/layout-v36/settingslib_expressive_preference_category.xml b/res/layout-v36/settingslib_expressive_preference_category.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..9ae554583c49d69c16150477c52e395174d4135e
+--- /dev/null
++++ b/res/layout-v36/settingslib_expressive_preference_category.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Replaces the SettingsLib layout: a title for FramedGroups to set into its line. -->
++<LinearLayout
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:filterTouchesWhenObscured="false"
++    android:orientation="vertical">
++
++    <TextView
++        android:id="@android:id/title"
++        style="@style/JosText.Frame"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginHorizontal="@dimen/jos_space_3"/>
++
++    <TextView
++        android:id="@android:id/summary"
++        style="@style/JosText.Note"
++        android:layout_marginHorizontal="@dimen/jos_frame_padding"/>
++</LinearLayout>
+diff --git a/res/layout-v36/settingslib_expressive_preference_switch.xml b/res/layout-v36/settingslib_expressive_preference_switch.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..f8dd236ec9a6be26f7c39a0b303239d14f7ce51f
+--- /dev/null
++++ b/res/layout-v36/settingslib_expressive_preference_switch.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Replaces the SettingsLib switch in every list of Settings with a text square. -->
++<CheckBox
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/switchWidget"
++    style="@style/JosCheck.Bare"
++    android:background="@null"
++    android:clickable="false"
++    android:filterTouchesWhenObscured="false"
++    android:focusable="false"/>
+diff --git a/res/layout-v36/settingslib_expressive_preference_two_target.xml b/res/layout-v36/settingslib_expressive_preference_two_target.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..f4aab0a9d10cd796e819a3e75787d8dfc733bb2d
+--- /dev/null
++++ b/res/layout-v36/settingslib_expressive_preference_two_target.xml
+@@ -0,0 +1,35 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The SettingsLib layout with the lower rows of JesusOS -->
++<com.android.settingslib.widget.DrawableStateLinearLayout
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:theme="?expressiveTwoTargetPreferenceTheme"
++    style="?expressiveTwoTargetPreferenceRootStyle">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:gravity="center_vertical"
++        android:minHeight="@dimen/jos_touch"
++        android:filterTouchesWhenObscured="false"
++        android:orientation="horizontal">
++
++        <include layout="@layout/settingslib_expressive_preference_icon_frame"/>
++
++        <include layout="@layout/settingslib_expressive_preference_text_frame" />
++
++        <include layout="@layout/settingslib_expressive_two_target_divider" />
++
++        <LinearLayout
++            android:id="@android:id/widget_frame"
++            style="?expressiveTwoTargetPreferenceWidgetFrameStyle" />
++
++    </LinearLayout>
++
++    <include layout="@layout/settingslib_expressive_preference_footer"/>
++</com.android.settingslib.widget.DrawableStateLinearLayout>
 diff --git a/res/layout/jesus_home_row.xml b/res/layout/jesus_home_row.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..400abc152213fc10b29f4ba2c23b1d1a80e0ab33
@@ -137,6 +258,193 @@ index 0000000000000000000000000000000000000000..400abc152213fc10b29f4ba2c23b1d1a
 +
 +    </FrameLayout>
 +</LinearLayout>
+diff --git a/res/layout/jesus_nested_category.xml b/res/layout/jesus_nested_category.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..c60055b99a607951b0f71e0f527ce44fd21adbf7
+--- /dev/null
++++ b/res/layout/jesus_nested_category.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- A category that only keeps its rows together inside another one. Takes no space. -->
++<View
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="0dp"
++    android:importantForAccessibility="no"/>
+diff --git a/res/layout/preference_access_point_expressive.xml b/res/layout/preference_access_point_expressive.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..849b094594619667270baeb6b11f3895d46ad99c
+--- /dev/null
++++ b/res/layout/preference_access_point_expressive.xml
+@@ -0,0 +1,67 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The SettingsLib layout with the lower rows of JesusOS -->
++<!-- Based off preference_two_target.xml with Material ripple moved to parent for full ripple. -->
++<LinearLayout
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:orientation="vertical"
++    android:background="?android:attr/selectableItemBackground"
++    android:paddingStart="?android:attr/listPreferredItemPaddingStart"
++    android:paddingEnd="?android:attr/listPreferredItemPaddingEnd"
++    android:clipToPadding="false">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:gravity="center_vertical"
++        android:minHeight="@dimen/jos_touch"
++        android:baselineAligned="false"
++        android:orientation="horizontal"
++        android:clipToPadding="false">
++
++        <include layout="@layout/settingslib_expressive_preference_icon_frame"/>
++
++        <include layout="@layout/settingslib_expressive_preference_text_frame"/>
++
++        <!-- Four squares, filled by WifiEntryPreference. The row's description names the strength. -->
++        <TextView
++            android:id="@+id/signal_squares"
++            style="@style/JosText"
++            android:layout_width="wrap_content"
++            android:layout_marginStart="@dimen/jos_space_3"
++            android:importantForAccessibility="no"
++            android:textColor="@color/jos_accent"
++            android:visibility="gone"/>
++
++        <include layout="@layout/settingslib_expressive_two_target_divider"/>
++
++        <!-- Preference should place its actual preference widget here. -->
++        <LinearLayout
++            android:id="@android:id/widget_frame"
++            android:layout_width="wrap_content"
++            android:layout_height="match_parent"
++            android:minWidth="@dimen/settingslib_expressive_space_medium4"
++            android:gravity="center"
++            android:orientation="vertical"/>
++
++        <ImageButton
++            android:id="@+id/icon_button"
++            android:layout_width="wrap_content"
++            android:layout_height="match_parent"
++            android:minWidth="@dimen/two_target_min_width"
++            android:minHeight="@dimen/min_tap_target_size"
++            android:layout_gravity="center"
++            android:background="?android:attr/selectableItemBackground"
++            android:visibility="gone">
++        </ImageButton>
++
++    </LinearLayout>
++
++    <include layout="@layout/settingslib_expressive_preference_footer"/>
++
++</LinearLayout>
+diff --git a/res/layout/preference_widget_switch_compat.xml b/res/layout/preference_widget_switch_compat.xml
+index e833171d5daa1986b26a5c19fc029803f332b7c1..e07fbacaee82d30617ddc4c0ea25ea1b5341e14d 100644
+--- a/res/layout/preference_widget_switch_compat.xml
++++ b/res/layout/preference_widget_switch_compat.xml
+@@ -1,26 +1,14 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!--
+-  ~ Copyright (C) 2023 The Android Open Source Project
+-  ~
+-  ~ Licensed under the Apache License, Version 2.0 (the "License");
+-  ~ you may not use this file except in compliance with the License.
+-  ~ You may obtain a copy of the License at
+-  ~
+-  ~      http://www.apache.org/licenses/LICENSE-2.0
+-  ~
+-  ~ Unless required by applicable law or agreed to in writing, software
+-  ~ distributed under the License is distributed on an "AS IS" BASIS,
+-  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-  ~ See the License for the specific language governing permissions and
+-  ~ limitations under the License.
+-  -->
+-
+-<com.google.android.material.materialswitch.MaterialSwitch
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Text square in place of the stock switch -->
++<CheckBox
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     android:id="@+id/switchWidget"
+-    android:layout_width="wrap_content"
+-    android:layout_height="wrap_content"
++    style="@style/JosCheck.Bare"
+     android:background="@null"
+     android:clickable="false"
+-    android:focusable="false"
+-    android:theme="@style/Theme.Material3.DynamicColors.DayNight" />
++    android:filterTouchesWhenObscured="false"
++    android:focusable="false"/>
+diff --git a/res/layout/restricted_switch_preference_expressive.xml b/res/layout/restricted_switch_preference_expressive.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..1be412f31633f6a91ddac203a0e8fe3137768b40
+--- /dev/null
++++ b/res/layout/restricted_switch_preference_expressive.xml
+@@ -0,0 +1,52 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Replaces the SettingsLib layout, so this switch looks like every other row. -->
++<LinearLayout
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:baselineAligned="false"
++    android:filterTouchesWhenObscured="false"
++    android:gravity="center_vertical"
++    android:minHeight="@dimen/jos_touch">
++
++    <include layout="@layout/settingslib_expressive_preference_icon_frame"/>
++
++    <LinearLayout
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_weight="1"
++        android:filterTouchesWhenObscured="false"
++        android:orientation="vertical"
++        android:paddingVertical="@dimen/jos_space_2">
++
++        <com.android.settings.widget.ValueRow
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content">
++
++            <TextView
++                android:id="@android:id/title"
++                style="@style/JosRow.Name"/>
++
++            <TextView
++                android:id="@android:id/summary"
++                style="@style/JosRow.Value"/>
++        </com.android.settings.widget.ValueRow>
++
++        <TextView
++            android:id="@+id/additional_summary"
++            style="@style/JosText.Note"
++            android:visibility="gone"/>
++    </LinearLayout>
++
++    <LinearLayout
++        android:id="@android:id/widget_frame"
++        android:layout_width="wrap_content"
++        android:layout_height="match_parent"
++        android:gravity="end|center_vertical"
++        android:orientation="vertical"
++        android:paddingStart="@dimen/jos_space_3"/>
++</LinearLayout>
 diff --git a/res/layout/search_bar.xml b/res/layout/search_bar.xml
 index 45bb5826a7b584a9eaa8c6645b66252d5439ff37..f54599f4314186218eb60d1b7cd6aacff740dd79 100644
 --- a/res/layout/search_bar.xml
@@ -200,12 +508,65 @@ index 1d9d6fa5b5bf8fe5a44b35061683e7d449f49b02..4b1d496e5c8faf6ac6dae701ec18de39
              <include layout="@layout/search_bar"/>
  
          </LinearLayout>
+diff --git a/res/layout/settingslib_expressive_preference_text_frame.xml b/res/layout/settingslib_expressive_preference_text_frame.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a8747ac55e7b818a2f3d1cd0cd292e5ba0e318b
+--- /dev/null
++++ b/res/layout/settingslib_expressive_preference_text_frame.xml
+@@ -0,0 +1,22 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Replaces the SettingsLib layout: the summary stands at the end of the row if it fits there. -->
++<com.android.settings.widget.ValueRow
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="0dp"
++    android:layout_height="wrap_content"
++    android:layout_weight="1"
++    android:filterTouchesWhenObscured="false"
++    android:paddingVertical="@dimen/jos_space_2">
++
++    <TextView
++        android:id="@android:id/title"
++        style="@style/JosRow.Name"/>
++
++    <TextView
++        android:id="@android:id/summary"
++        style="@style/JosRow.Value"/>
++</com.android.settings.widget.ValueRow>
+diff --git a/res/values/jesus_rows.xml b/res/values/jesus_rows.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..d05a9759d8d9f16bff02e4758c25824c9801768c
+--- /dev/null
++++ b/res/values/jesus_rows.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++    SPDX-FileCopyrightText: The JesusOS Project
++    SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Name and value in a row of any Settings page -->
++    <style name="JosRow.Name" parent="JosText">
++        <item name="android:layout_width">wrap_content</item>
++        <item name="android:layout_marginEnd">@dimen/jos_space_3</item>
++        <item name="android:fontFamily">variable-title-medium-emphasized</item>
++        <item name="android:textSize">15sp</item>
++    </style>
++    <style name="JosRow.Value" parent="JosText.Note">
++        <item name="android:layout_width">wrap_content</item>
++        <item name="android:ellipsize">end</item>
++        <item name="android:maxLines">10</item>
++    </style>
++</resources>
 diff --git a/res/values/jesus_settings.xml b/res/values/jesus_settings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..4a5c363308e04a3e8603d713669e088d7e28d58c
+index 0000000000000000000000000000000000000000..d19200ba3b157c8c07d2ab4b088bf533acaf0740
 --- /dev/null
 +++ b/res/values/jesus_settings.xml
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,43 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +    SPDX-FileCopyrightText: The JesusOS Project
@@ -237,6 +598,15 @@ index 0000000000000000000000000000000000000000..4a5c363308e04a3e8603d713669e088d
 +    <string name="jesus_accent_blue">Blue</string>
 +    <string name="jesus_accent_purple">Purple</string>
 +    <string name="jesus_accent_pink">Pink</string>
++
++    <!-- Internet -->
++    <string name="jesus_internet_use_wifi">Use Wi‑Fi</string>
++    <string name="jesus_internet_use_mobile">Use mobile data</string>
++    <string name="jesus_internet_used_this_month">Used this month</string>
++    <string name="jesus_internet_more">More</string>
++    <string name="jesus_internet_hotspot">Hotspot</string>
++    <string name="jesus_internet_flight_mode">Flight mode</string>
++    <string name="jesus_internet_all">All network settings</string>
 +
 +    <string name="jesus_system_this_phone">This phone</string>
 +</resources>
@@ -297,10 +667,10 @@ index a9bc5419bdfe5c70a3ed7b118a33fbd33a7762c3..2ca0fdadfda6b7d65c69d2f318a78a6f
          android:title="@string/conversation_notifs_category">
 diff --git a/res/xml/jesus_top_level_settings.xml b/res/xml/jesus_top_level_settings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..29d6f2d35382e46a66c113ebd102811a66fec6b1
+index 0000000000000000000000000000000000000000..8cd03977d23b84284725f7abb4be46d0c11fc1a0
 --- /dev/null
 +++ b/res/xml/jesus_top_level_settings.xml
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,180 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +    SPDX-FileCopyrightText: The JesusOS Project
@@ -315,11 +685,10 @@ index 0000000000000000000000000000000000000000..29d6f2d35382e46a66c113ebd102811a
 +
 +    <PreferenceCategory
 +        android:key="top_level_connectivity_category"
-+        android:layout="@layout/jesus_frame_title"
 +        android:order="-130"
 +        android:title="@string/jesus_home_connect">
 +        <com.android.settings.widget.HomepagePreference
-+            android:fragment="com.android.settings.network.NetworkDashboardFragment"
++            android:fragment="com.android.settings.network.NetworkProviderSettings"
 +            android:icon="@drawable/ic_settings_wireless_expressive"
 +            android:key="top_level_network"
 +            android:title="@string/provider_internet_settings"
@@ -339,7 +708,6 @@ index 0000000000000000000000000000000000000000..29d6f2d35382e46a66c113ebd102811a
 +
 +    <PreferenceCategory
 +        android:key="top_level_personalize_category"
-+        android:layout="@layout/jesus_frame_title"
 +        android:order="-120"
 +        android:title="@string/jesus_home_look">
 +        <com.android.settings.widget.HomepagePreference
@@ -389,7 +757,6 @@ index 0000000000000000000000000000000000000000..29d6f2d35382e46a66c113ebd102811a
 +
 +    <PreferenceCategory
 +        android:key="top_level_system_info_category"
-+        android:layout="@layout/jesus_frame_title"
 +        android:order="-110"
 +        android:title="@string/jesus_home_phone">
 +        <com.android.settings.widget.HomepagePreference
@@ -430,7 +797,6 @@ index 0000000000000000000000000000000000000000..29d6f2d35382e46a66c113ebd102811a
 +
 +    <PreferenceCategory
 +        android:key="top_level_security_privacy_category"
-+        android:layout="@layout/jesus_frame_title"
 +        android:order="-100"
 +        android:title="@string/jesus_home_private">
 +        <com.android.settings.widget.HomepagePreference
@@ -485,6 +851,120 @@ index 0000000000000000000000000000000000000000..29d6f2d35382e46a66c113ebd102811a
 +            settings:highlightableMenuKey="@string/menu_key_system"/>
 +    </PreferenceCategory>
 +</PreferenceScreen>
+diff --git a/res/xml/network_provider_settings.xml b/res/xml/network_provider_settings.xml
+index 2ce1361d562134589530e628ea1e57f2b780b64b..5877c5bfed4aeae5a3adadebbb84f1379075ab9c 100644
+--- a/res/xml/network_provider_settings.xml
++++ b/res/xml/network_provider_settings.xml
+@@ -57,39 +57,88 @@
+             android:icon="@drawable/ic_settings_ethernet"/>
+     </com.android.settingslib.widget.UntitledPreferenceCategory>
+ 
+-    <SwitchPreferenceCompat
+-        android:key="main_toggle_mobile_data"
+-        android:title="@string/mobile_data_settings_title"
+-        android:summary="@string/mobile_data_settings_summary"
+-        settings:isPreferenceVisible="@bool/config_show_sim_info"
+-        settings:controller="com.android.settings.network.telephony.MobileDataPreferenceController"/>
+-
+-    <PreferenceCategory
+-        android:key="provider_model_mobile_network"
+-        android:title="@string/mobile_data_settings_title"
+-        settings:isPreferenceVisible="@bool/config_show_sim_info"
+-        settings:controller="com.android.settings.network.NetworkMobileProviderController"/>
+-
+     <PreferenceCategory
+         android:key="wifi_category"
+         android:title="@string/wifi_settings">
+         <com.android.settingslib.RestrictedSwitchPreference
+             android:key="main_toggle_wifi"
+-            android:title="@string/wifi_settings_primary_switch_title"
++            android:title="@string/jesus_internet_use_wifi"
+             settings:keywords="@string/keywords_wifi"
+             settings:restrictedSwitchSummary="@string/not_allowed_by_ent"/>
++
++        <!-- The connected network is added above this one. -->
++        <PreferenceCategory
++            android:key="access_points"
++            android:layout="@layout/jesus_nested_category"
++            android:order="100">
++
++            <com.android.settings.wifi.AddWifiNetworkPreference
++                android:key="add_wifi_network"
++                android:title="@string/wifi_add_network"
++                android:icon="@drawable/ic_add_24dp"/>
++        </PreferenceCategory>
+     </PreferenceCategory>
+ 
++    <!-- Hidden by NetworkMobileProviderController on a phone without a SIM -->
+     <PreferenceCategory
+-        android:key="access_points"
+-        android:title="@string/wifi_networks_category">
+-
+-        <com.android.settings.wifi.AddWifiNetworkPreference
+-            android:key="add_wifi_network"
+-            android:title="@string/wifi_add_network"
+-            android:icon="@drawable/ic_add_24dp"/>
++        android:key="mobile_category"
++        android:title="@string/mobile_data_settings_title"
++        settings:isPreferenceVisible="false">
++        <SwitchPreferenceCompat
++            android:key="main_toggle_mobile_data"
++            android:title="@string/jesus_internet_use_mobile"
++            settings:isPreferenceVisible="@bool/config_show_sim_info"
++            settings:controller="com.android.settings.network.telephony.MobileDataPreferenceController"/>
++
++        <PreferenceCategory
++            android:key="provider_model_mobile_network"
++            android:layout="@layout/jesus_nested_category"
++            settings:isPreferenceVisible="@bool/config_show_sim_info"
++            settings:controller="com.android.settings.network.NetworkMobileProviderController"/>
++
++        <com.android.settings.datausage.DataUsagePreference
++            android:key="mobile_data_usage"
++            android:title="@string/jesus_internet_used_this_month"
++            android:order="100"
++            settings:isPreferenceVisible="@bool/config_show_sim_info"
++            settings:searchable="false"/>
+     </PreferenceCategory>
+ 
++    <!-- Search finds these on the page with all network settings. -->
++    <PreferenceCategory
++        android:key="internet_more_category"
++        android:title="@string/jesus_internet_more">
++        <com.android.settingslib.RestrictedPreference
++            android:fragment="com.android.settings.network.tether.TetherSettings"
++            android:key="tether_settings"
++            android:title="@string/jesus_internet_hotspot"
++            settings:controller="com.android.settings.network.TetherPreferenceController"
++            settings:searchable="false"
++            settings:userRestriction="no_config_tethering"
++            settings:useAdminDisabledSummary="true"/>
++
++        <com.android.settingslib.RestrictedSwitchPreference
++            android:key="airplane_mode_on"
++            android:title="@string/jesus_internet_flight_mode"
++            settings:controller="com.android.settings.network.AirplaneModePreferenceController"
++            settings:searchable="false"
++            settings:userRestriction="no_airplane_mode"/>
++
++        <com.android.settings.vpn2.VpnInfoPreference
++            android:fragment="com.android.settings.vpn2.VpnSettings"
++            android:key="vpn_settings"
++            android:title="@string/wireguard_title"
++            settings:searchable="false"
++            settings:userRestriction="no_config_vpn"
++            settings:useAdminDisabledSummary="true"/>
++
++        <!-- SIMs, calls and SMS, Data Saver, Private DNS and the rest of stock Settings -->
++        <Preference
++            android:fragment="com.android.settings.network.NetworkDashboardFragment"
++            android:key="all_network_settings"
++            android:title="@string/jesus_internet_all"
++            settings:searchable="false"/>
++    </PreferenceCategory>
+ 
+     <com.android.settingslib.widget.UntitledPreferenceCategory
+         android:key="wifi_ext_category">
 diff --git a/res/xml/system_dashboard_fragment.xml b/res/xml/system_dashboard_fragment.xml
 index 3dae93a4d867d32d3b54bc9c31158b86d480d648..b1390a22e635a6524c44609365985c9f6cc81590 100644
 --- a/res/xml/system_dashboard_fragment.xml
@@ -587,6 +1067,36 @@ index 0d374c755187d6539d22bd4a3e83de0aecf6b2f8..4f2972b877c51644f1e10a71ea3fff7f
 +        android:key="vpn_group"
 +        settings:isPreferenceVisible="false" />
  </PreferenceScreen>
+diff --git a/src/com/android/settings/SettingsPreferenceFragment.java b/src/com/android/settings/SettingsPreferenceFragment.java
+index b3f1dd2481db511e97db2812395d56e4a4963a1e..25640c046c6662794aa22c0c39a3282576b2c14d 100644
+--- a/src/com/android/settings/SettingsPreferenceFragment.java
++++ b/src/com/android/settings/SettingsPreferenceFragment.java
+@@ -47,6 +47,7 @@ import androidx.preference.PreferenceScreen;
+ import androidx.recyclerview.widget.LinearLayoutManager;
+ import androidx.recyclerview.widget.RecyclerView;
+ 
++import com.android.settings.widget.FramedGroups;
+ import com.android.settings.accessibility.AccessibilityFragmentUtils;
+ import com.android.settings.core.InstrumentedPreferenceFragment;
+ import com.android.settings.core.instrumentation.InstrumentedDialogFragment;
+@@ -179,9 +180,17 @@ public abstract class SettingsPreferenceFragment extends InstrumentedPreferenceF
+         RecyclerView recyclerView =
+                 super.onCreateRecyclerView(inflater, parent, savedInstanceState);
+         recyclerView.setFocusable(false);
++        if (hasFramedGroups()) {
++            recyclerView.addItemDecoration(new FramedGroups(inflater.getContext()));
++        }
+         return AccessibilityFragmentUtils.addCollectionInfoToAccessibilityDelegate(recyclerView);
+     }
+ 
++    /** Whether the groups of this page stand in thin frames. */
++    protected boolean hasFramedGroups() {
++        return true;
++    }
++
+     @Override
+     public void addPreferencesFromResource(@XmlRes int preferencesResId) {
+         super.addPreferencesFromResource(preferencesResId);
 diff --git a/src/com/android/settings/dashboard/DashboardFeatureProviderImpl.java b/src/com/android/settings/dashboard/DashboardFeatureProviderImpl.java
 index 0b24bcb2c80a850cd89b00edbc7031ef35a86178..1bf3a15ba8c730d509bc463f297097484ef0fb39 100644
 --- a/src/com/android/settings/dashboard/DashboardFeatureProviderImpl.java
@@ -684,10 +1194,10 @@ index 6a10e66dd6a631d13e51c3a514f08a04a73c1e40..17f63c4c08c9811e7c483fa68fb21fba
      }
 diff --git a/src/com/android/settings/homepage/HomeValueControllers.kt b/src/com/android/settings/homepage/HomeValueControllers.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..af59e3394898a4e7411dbce9f7b4666ba6d85155
+index 0000000000000000000000000000000000000000..8c6ad9766f4f70f2fb5cab683717da391825daf4
 --- /dev/null
 +++ b/src/com/android/settings/homepage/HomeValueControllers.kt
-@@ -0,0 +1,329 @@
+@@ -0,0 +1,344 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -702,6 +1212,7 @@ index 0000000000000000000000000000000000000000..af59e3394898a4e7411dbce9f7b4666b
 +import android.location.LocationManager
 +import android.media.AudioManager
 +import android.os.UserHandle
++import android.os.UserManager
 +import android.os.storage.StorageManager
 +import android.text.SpannableString
 +import android.text.Spanned
@@ -722,6 +1233,7 @@ index 0000000000000000000000000000000000000000..af59e3394898a4e7411dbce9f7b4666b
 +import com.android.settings.fuelgauge.BatteryInfo
 +import com.android.settings.fuelgauge.BatteryUtils
 +import com.android.settings.network.InternetPreferenceRepository
++import com.android.settings.network.NetworkDashboardFragment
 +import com.android.settings.network.TopLevelNetworkEntryPreferenceController
 +import com.android.settings.safetycenter.TopLevelSafetyCenterEntryPreferenceController
 +import com.android.settings.security.ScreenLockPreferenceDetailsUtils
@@ -782,6 +1294,19 @@ index 0000000000000000000000000000000000000000..af59e3394898a4e7411dbce9f7b4666b
 +class InternetValueController(context: Context, key: String) : HomeValueController(context, key) {
 +    override fun getAvailabilityStatus() =
 +        TopLevelNetworkEntryPreferenceController(mContext, preferenceKey).availabilityStatus
++
++    override fun displayPreference(screen: PreferenceScreen) {
++        super.displayPreference(screen)
++        // The Internet page is empty for a user who may not change Wi-Fi. The stock page is not.
++        val noWifi =
++            mContext
++                .getSystemService(UserManager::class.java)!!
++                .hasUserRestriction(UserManager.DISALLOW_CONFIG_WIFI)
++        if (noWifi || !mContext.resources.getBoolean(R.bool.config_show_internet_settings)) {
++            screen.findPreference<Preference>(preferenceKey)?.fragment =
++                NetworkDashboardFragment::class.java.name
++        }
++    }
 +
 +    override fun values(): Flow<CharSequence> =
 +        InternetPreferenceRepository(mContext).displayInfoFlow().map { info ->
@@ -1018,7 +1543,7 @@ index 0000000000000000000000000000000000000000..af59e3394898a4e7411dbce9f7b4666b
 +        }
 +}
 diff --git a/src/com/android/settings/homepage/TopLevelSettings.java b/src/com/android/settings/homepage/TopLevelSettings.java
-index 0dbf65dfa38383ee9085ae2f1037b15d5e4a2162..ca572d8a6cc72d7d0894101398afde58608fb0de 100644
+index 0dbf65dfa38383ee9085ae2f1037b15d5e4a2162..bcc6b8229bd2299f285bbc3ab15e523c3f1b0d8e 100644
 --- a/src/com/android/settings/homepage/TopLevelSettings.java
 +++ b/src/com/android/settings/homepage/TopLevelSettings.java
 @@ -40,6 +40,7 @@ import androidx.preference.Preference;
@@ -1029,15 +1554,7 @@ index 0dbf65dfa38383ee9085ae2f1037b15d5e4a2162..ca572d8a6cc72d7d0894101398afde58
  import androidx.preference.PreferenceScreen;
  import androidx.recyclerview.widget.RecyclerView;
  import androidx.window.embedding.ActivityEmbeddingController;
-@@ -54,6 +55,7 @@ import com.android.settings.overlay.FeatureFactory;
- import com.android.settings.search.BaseSearchIndexProvider;
- import com.android.settings.support.SupportPreferenceController;
- import com.android.settings.utils.DesktopSettingsUtils;
-+import com.android.settings.widget.FramedGroups;
- import com.android.settings.widget.HomepagePreference;
- import com.android.settings.widget.HomepagePreferenceLayoutHelper.HomepagePreferenceLayout;
- import com.android.settingslib.core.instrumentation.Instrumentable;
-@@ -173,6 +175,20 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
+@@ -173,6 +174,20 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
          }
      }
  
@@ -1058,17 +1575,19 @@ index 0dbf65dfa38383ee9085ae2f1037b15d5e4a2162..ca572d8a6cc72d7d0894101398afde58
      /** Wrap ActivityEmbeddingController#isActivityEmbedded for testing. */
      @VisibleForTesting
      public boolean isActivityEmbedded() {
-@@ -251,6 +267,9 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
-             Bundle savedInstanceState) {
-         RecyclerView recyclerView = super.onCreateRecyclerView(inflater, parent,
-                 savedInstanceState);
-+        if (!DesktopSettingsUtils.shouldShowTopLevelDeviceCategory(getContext())) {
-+            recyclerView.addItemDecoration(new FramedGroups(getContext()));
-+        }
-         recyclerView.setVerticalScrollBarEnabled(false);
-         recyclerView.setHorizontalScrollBarEnabled(false);
+@@ -267,6 +282,11 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
+         return recyclerView;
+     }
  
-@@ -343,7 +362,11 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
++    @Override
++    protected boolean hasFramedGroups() {
++        return !DesktopSettingsUtils.shouldShowTopLevelDeviceCategory(getContext());
++    }
++
+     /** Sets the horizontal padding */
+     public void setPaddingHorizontal(int padding) {
+         mPaddingHorizontal = padding;
+@@ -343,7 +363,11 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
              return mHighlightMixin.onCreateAdapter(this, preferenceScreen, mScrollNeeded);
          }
  
@@ -1081,7 +1600,7 @@ index 0dbf65dfa38383ee9085ae2f1037b15d5e4a2162..ca572d8a6cc72d7d0894101398afde58
      }
  
      @Override
-@@ -393,9 +416,7 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
+@@ -393,9 +417,7 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
              return R.xml.top_level_settings_expressive_desktop;
          }
  
@@ -1092,6 +1611,198 @@ index 0dbf65dfa38383ee9085ae2f1037b15d5e4a2162..ca572d8a6cc72d7d0894101398afde58
      }
  
      public static final BaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+diff --git a/src/com/android/settings/network/NetworkMobileProviderController.java b/src/com/android/settings/network/NetworkMobileProviderController.java
+index 84d9f83528a47050422b6807c7f590604eb6863c..d5a22b3e5d752752a210bab2525f5ad53fae5629 100644
+--- a/src/com/android/settings/network/NetworkMobileProviderController.java
++++ b/src/com/android/settings/network/NetworkMobileProviderController.java
+@@ -86,7 +86,7 @@ public class NetworkMobileProviderController extends BasePreferenceController im
+         mPreferenceScreen = screen;
+         mOriginalExpandedChildrenCount = mPreferenceScreen.getInitialExpandedChildrenCount();
+         mPreferenceCategory = screen.findPreference(PREF_KEY_PROVIDER_MOBILE_NETWORK);
+-        mPreferenceCategory.setVisible(isAvailable());
++        setVisible(isAvailable());
+         // TODO(tomhsu) For the provider model, subscriptionsController shall do more
+         // implementation of preference type change and summary control.
+         mSubscriptionsController.displayPreference(screen);
+@@ -114,7 +114,7 @@ public class NetworkMobileProviderController extends BasePreferenceController im
+                 mPreferenceScreen.setInitialExpandedChildrenCount(mOriginalExpandedChildrenCount);
+             }
+         }
+-        mPreferenceCategory.setVisible(available);
++        setVisible(available);
+     }
+ 
+     /**
+@@ -132,7 +132,15 @@ public class NetworkMobileProviderController extends BasePreferenceController im
+     public void hidePreference(boolean hide, boolean immediately) {
+         mHide = hide;
+         if (immediately) {
+-            mPreferenceCategory.setVisible(hide ? false : isAvailable());
++            setVisible(hide ? false : isAvailable());
++        }
++    }
++
++    /** Shows or hides the SIMs together with the group they stand in. */
++    private void setVisible(boolean visible) {
++        mPreferenceCategory.setVisible(visible);
++        if (mPreferenceCategory.getParent() instanceof PreferenceCategory) {
++            mPreferenceCategory.getParent().setVisible(visible);
+         }
+     }
+ }
+diff --git a/src/com/android/settings/network/NetworkProviderSettings.java b/src/com/android/settings/network/NetworkProviderSettings.java
+index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..90ac59ea3e0abad2b326d12fb3c5d56d4dfd4570 100644
+--- a/src/com/android/settings/network/NetworkProviderSettings.java
++++ b/src/com/android/settings/network/NetworkProviderSettings.java
+@@ -27,6 +27,8 @@ import static com.android.settingslib.interfaces.troubleshooting.ITroubleshootin
+ import static com.android.settingslib.interfaces.troubleshooting.ITroubleshootingInfoProviderService.KEY_PACKAGE_NAME;
+ import static com.android.wifitrackerlib.WifiEntry.CONNECTED_STATE_CONNECTED;
+ 
++import android.app.usage.NetworkStatsManager;
++import android.app.usage.NetworkStats;
+ import android.app.Activity;
+ import android.app.Dialog;
+ import android.app.settings.SettingsEnums;
+@@ -77,6 +79,9 @@ import androidx.preference.PreferenceCategory;
+ import androidx.preference.PreferenceScreen;
+ import androidx.recyclerview.widget.RecyclerView;
+ 
++import com.android.settingslib.core.AbstractPreferenceController;
++import com.android.settings.datausage.lib.DataUsageLib;
++import com.android.settings.datausage.lib.DataUsageFormatter;
+ import com.android.settings.AirplaneModeEnabler;
+ import com.android.settings.R;
+ import com.android.settings.Utils;
+@@ -134,6 +139,8 @@ import com.google.android.setupcompat.util.WizardManagerHelper;
+ import com.google.android.setupdesign.GlifPreferenceLayout;
+ import com.google.android.setupdesign.template.IconMixin;
+ 
++import java.time.LocalDate;
++import java.time.ZoneId;
+ import java.util.Collection;
+ import java.util.HashMap;
+ import java.util.List;
+@@ -184,6 +191,8 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+     private static final String PREF_KEY_SAVED_NETWORKS = "saved_networks";
+     @VisibleForTesting
+     static final String PREF_KEY_DATA_USAGE = "non_carrier_data_usage";
++    private static final String PREF_KEY_MOBILE_DATA_USAGE = "mobile_data_usage";
++    private static final String PREF_KEY_MORE = "internet_more_category";
+     private static final String PREF_KEY_RESET_INTERNET = "resetting_your_internet";
+     private static final String PREF_KEY_WIFI_STATUS_MESSAGE = "wifi_status_message_footer";
+     private static final String PREF_KEY_ETHERNET_INTERFACES = "ethernet_interfaces";
+@@ -576,6 +585,13 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+         return R.xml.network_provider_settings;
+     }
+ 
++    @Override
++    protected List<AbstractPreferenceController> createPreferenceControllers(Context context) {
++        final VpnPreferenceController vpn = new VpnPreferenceController(context);
++        getSettingsLifecycle().addObserver(vpn);
++        return List.of(vpn);
++    }
++
+     private void addPreferences() {
+         mAirplaneModeMsgPreference = findPreference(PREF_KEY_AIRPLANE_MODE_MSG);
+         updateAirplaneModeMsgPreference(mAirplaneModeEnabler.isAirplaneModeOn() /* visible */);
+@@ -609,9 +625,41 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+         }
+         mWifiStatusMessagePreference = findPreference(PREF_KEY_WIFI_STATUS_MESSAGE);
+ 
++        updateMobileDataUsage();
++        if (mIsInSetupWizard) {
++            findPreference(PREF_KEY_MORE).setVisible(false);
++        }
++
+         checkConnectivityRecovering();
+     }
+ 
++    /** Shows what the SIM in use for data has sent and received since the first of the month. */
++    private void updateMobileDataUsage() {
++        final Context context = getContext();
++        final DataUsagePreference usage = findPreference(PREF_KEY_MOBILE_DATA_USAGE);
++        if (mIsInSetupWizard || !mIsAdmin || !SubscriptionManager.isValidSubscriptionId(mSubId)
++                || !DataUsageUtils.hasMobileData(context)) {
++            usage.setVisible(false);
++            return;
++        }
++        final NetworkTemplate template = DataUsageLib.INSTANCE.getMobileTemplate(context, mSubId);
++        usage.setTemplate(template, mSubId);
++        usage.setTitle(R.string.jesus_internet_used_this_month);
++        ThreadUtils.postOnBackgroundThread(() -> {
++            final ZoneId zone = ZoneId.systemDefault();
++            final long start = LocalDate.now(zone).withDayOfMonth(1).atStartOfDay(zone)
++                    .toInstant().toEpochMilli();
++            final NetworkStats.Bucket used = context.getSystemService(NetworkStatsManager.class)
++                    .querySummaryForDevice(template, start, System.currentTimeMillis());
++            if (used == null) {
++                return;
++            }
++            final CharSequence size = new DataUsageFormatter(context)
++                    .formatDataUsage(used.getRxBytes() + used.getTxBytes());
++            ThreadUtils.postOnMainThread(() -> usage.setSummary(size));
++        });
++    }
++
+     private void updateAirplaneModeMsgPreference(boolean visible) {
+         if (mAirplaneModeMsgPreference != null) {
+             mAirplaneModeMsgPreference.setVisible(visible);
+@@ -635,6 +683,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+             mMobileDataPreferenceController = new MobileDataPreferenceController(
+                     getContext(), PREF_KEY_MOBILE_DATA_TOGGLE, getSettingsLifecycle(),
+                     mSubId, mIsInSetupWizard);
++            mMobileDataPreferenceController.setFragmentManager(getParentFragmentManager());
+         }
+         mMobileDataPreferenceController.displayPreference(getPreferenceScreen());
+     }
+@@ -752,6 +801,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+     @Override
+     public void onAttach(Context context) {
+         super.onAttach(context);
++        use(AirplaneModePreferenceController.class).setFragment(this);
+     }
+ 
+     @Override
+@@ -841,6 +891,12 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+     public void onActivityResult(int requestCode, int resultCode, Intent data) {
+         super.onActivityResult(requestCode, resultCode, data);
+ 
++        if (requestCode == AirplaneModePreferenceController.REQUEST_CODE_EXIT_ECM) {
++            use(AirplaneModePreferenceController.class)
++                    .onActivityResult(requestCode, resultCode, data);
++            return;
++        }
++
+         if (!hasWifiManager()) {
+             // Do nothing
+         } else if (requestCode == ADD_NETWORK_REQUEST) {
+diff --git a/src/com/android/settings/network/telephony/MobileDataPreferenceController.java b/src/com/android/settings/network/telephony/MobileDataPreferenceController.java
+index 8772a013e9f3e09d9d887045f1424b102ff10dd5..5c293e7dc4f49626985436855d1819632ddf6e75 100644
+--- a/src/com/android/settings/network/telephony/MobileDataPreferenceController.java
++++ b/src/com/android/settings/network/telephony/MobileDataPreferenceController.java
+@@ -91,7 +91,9 @@ public class MobileDataPreferenceController extends TelephonyTogglePreferenceCon
+ 
+     @Override
+     public int getAvailabilityStatus(int subId) {
+-        if ((Flags.isDualSimOnboardingEnabled() && !mIsInSetupWizard)
++        // The Internet page always has the switch. Stock Settings keeps it on the SIMs page only.
++        final boolean onInternetPage = "main_toggle_mobile_data".equals(getPreferenceKey());
++        if ((Flags.isDualSimOnboardingEnabled() && !mIsInSetupWizard && !onInternetPage)
+                 || mSubscriptionManager.getActiveSubscriptionInfo(subId) == null
+                 || !mSubscriptionManager.isUsableSubscriptionId(subId)
+                 || !DataUsageUtils.hasMobileData(mContext)) {
+@@ -214,6 +216,11 @@ public class MobileDataPreferenceController extends TelephonyTogglePreferenceCon
+         return telMgr;
+     }
+ 
++    /** Needed to ask which SIM to use before data moves to another one. */
++    public void setFragmentManager(FragmentManager fragmentManager) {
++        mFragmentManager = fragmentManager;
++    }
++
+     public void setWifiPickerTrackerHelper(WifiPickerTrackerHelper helper) {
+         mWifiPickerTrackerHelper = helper;
+     }
 diff --git a/src/com/android/settings/vpn2/VpnSettings.java b/src/com/android/settings/vpn2/VpnSettings.java
 index 47743a5daff68d021057612953f8d11e1041a800..3703668614a7a4fb5dfddd6e02fc800c2628d0b7 100644
 --- a/src/com/android/settings/vpn2/VpnSettings.java
@@ -1291,10 +2002,10 @@ index 0000000000000000000000000000000000000000..9549af4513b2230e570de564098bffb0
 +}
 diff --git a/src/com/android/settings/widget/FramedGroups.java b/src/com/android/settings/widget/FramedGroups.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..8629a0f7c3edec33826a0ce4f59f331ed644249f
+index 0000000000000000000000000000000000000000..25fc5e99e6f5b02a595d49218fe885dbd67d0799
 --- /dev/null
 +++ b/src/com/android/settings/widget/FramedGroups.java
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,219 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1308,6 +2019,7 @@ index 0000000000000000000000000000000000000000..8629a0f7c3edec33826a0ce4f59f331e
 +import android.graphics.Paint;
 +import android.graphics.Rect;
 +import android.text.TextUtils;
++import android.util.TypedValue;
 +import android.view.View;
 +import android.widget.TextView;
 +
@@ -1317,7 +2029,10 @@ index 0000000000000000000000000000000000000000..8629a0f7c3edec33826a0ce4f59f331e
 +import androidx.preference.PreferenceCategory;
 +import androidx.preference.PreferenceGroup;
 +import androidx.preference.PreferenceGroupAdapter;
++import androidx.preference.PreferenceViewHolder;
 +import androidx.recyclerview.widget.RecyclerView;
++
++import com.android.settingslib.widget.GroupSectionDividerMixin;
 +
 +import org.jesusos.design.R;
 +
@@ -1325,7 +2040,7 @@ index 0000000000000000000000000000000000000000..8629a0f7c3edec33826a0ce4f59f331e
 + * Draws a thin frame around the rows of every preference category, with the category's title set
 + * into the top line. The same look as {@link org.jesusos.design.FramedGroup}, for lists.
 + *
-+ * <p>Use it with the layout {@code jesus_frame_title} on the categories.
++ * <p>The layout {@code settingslib_expressive_preference_category} of this app provides the title.
 + */
 +public final class FramedGroups extends RecyclerView.ItemDecoration {
 +    private final Paint mLine = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1357,7 +2072,10 @@ index 0000000000000000000000000000000000000000..8629a0f7c3edec33826a0ce4f59f331e
 +        }
 +        if (group(adapter, position) != group(adapter, position - 1)) {
 +            // Half of a title already stands above its line.
-+            out.top = adapter.getItem(position) instanceof PreferenceCategory ? mGap : mSide;
++            out.top = title(view, adapter.getItem(position)) != null ? mGap : mSide;
++        }
++        if (adapter.getItem(position) instanceof GroupSectionDividerMixin) {
++            out.left = out.right = 0; // Brings its own margins
 +        }
 +    }
 +
@@ -1374,9 +2092,6 @@ index 0000000000000000000000000000000000000000..8629a0f7c3edec33826a0ce4f59f331e
 +        for (int i = 0; i < parent.getChildCount(); i++) {
 +            View child = parent.getChildAt(i);
 +            PreferenceGroup group = group(adapter, parent.getChildAdapterPosition(child));
-+            if (group == null) {
-+                continue; // Being removed
-+            }
 +            if (group != current) {
 +                drawFrame(canvas, parent, adapter, first, last);
 +                current = group;
@@ -1395,17 +2110,26 @@ index 0000000000000000000000000000000000000000..8629a0f7c3edec33826a0ce4f59f331e
 +        int from = parent.getChildAdapterPosition(first);
 +        int to = parent.getChildAdapterPosition(last);
 +        PreferenceGroup group = group(adapter, from);
-+        boolean titled = adapter.getItem(from) instanceof PreferenceCategory;
++        if (group == null) {
++            return; // Being removed, or not part of a frame
++        }
++        TextView title = title(first, adapter.getItem(from));
 +        boolean endsHere = group(adapter, to + 1) != group;
-+        if (titled && from == to && endsHere) {
-+            return; // A title without rows
++        boolean onlyHeaders = true;
++        for (int i = from; i <= to && onlyHeaders; i++) {
++            onlyHeaders = adapter.getItem(i) instanceof PreferenceCategory;
++        }
++        if (onlyHeaders && endsHere) {
++            return; // No rows
 +        }
 +
 +        // Where the group goes on outside the visible part, so do its lines.
 +        float beyond = 2 * mRadius;
 +        float top;
-+        if (titled) {
-+            top = first.getY() + first.getHeight() / 2f;
++        if (title != null) {
++            top = first.getY() + title.getTop() + title.getHeight() / 2f;
++        } else if (adapter.getItem(from) instanceof PreferenceCategory) {
++            top = first.getY() + first.getHeight();
 +        } else {
 +            top = group(adapter, from - 1) == group ? -beyond : first.getY();
 +        }
@@ -1415,14 +2139,61 @@ index 0000000000000000000000000000000000000000..8629a0f7c3edec33826a0ce4f59f331e
 +        float right = parent.getWidth() - parent.getPaddingRight() - mSide - half;
 +
 +        canvas.save();
-+        if (titled && first instanceof TextView
-+                && !TextUtils.isEmpty(((TextView) first).getText())) {
-+            canvas.clipOutRect(first.getX(), first.getY(), first.getX() + first.getWidth(),
-+                    first.getY() + first.getHeight());
++        if (title != null) {
++            float x = first.getX() + title.getLeft();
++            float y = first.getY() + title.getTop();
++            canvas.clipOutRect(x, y, x + title.getWidth(), y + title.getHeight());
 +        }
-+        mLine.setColor(group == group(adapter, 0) ? mActiveBorder : mBorder);
++        mLine.setColor(isFirstFrame(adapter, from) ? mActiveBorder : mBorder);
 +        canvas.drawRoundRect(left, top, right, bottom - half, mRadius, mRadius, mLine);
 +        canvas.restore();
++    }
++
++    /**
++     * Takes the filled card of the stock theme away from a row. The frame stands in its place.
++     * Call it after the row was bound and before it gets a highlight.
++     */
++    public static void replaceCard(@NonNull PreferenceViewHolder holder,
++            @Nullable Preference preference) {
++        View row = holder.itemView;
++        if (preference == null || preference instanceof GroupSectionDividerMixin) {
++            return;
++        }
++        int side = 0;
++        int background = 0;
++        if (!(preference instanceof PreferenceCategory)) {
++            side = row.getResources().getDimensionPixelSize(R.dimen.jos_frame_padding);
++            TypedValue ripple = new TypedValue();
++            row.getContext().getTheme().resolveAttribute(
++                    android.R.attr.selectableItemBackground, ripple, true);
++            background = preference.isSelectable() ? ripple.resourceId : 0;
++        }
++        row.setBackgroundResource(background);
++        row.setClipToOutline(false);
++        row.setPaddingRelative(side, 0, side, 0);
++    }
++
++    /** The bright line marks the first frame of a page. */
++    private static boolean isFirstFrame(PreferenceGroupAdapter adapter, int position) {
++        PreferenceGroup group = group(adapter, position);
++        for (int i = 0; i < position; i++) {
++            PreferenceGroup earlier = group(adapter, i);
++            if (earlier != null && earlier != group
++                    && !(adapter.getItem(i) instanceof PreferenceCategory)) {
++                return false;
++            }
++        }
++        return true;
++    }
++
++    /** The visible title of a category, if this row is one. */
++    @Nullable
++    private static TextView title(View row, @Nullable Preference preference) {
++        if (!(preference instanceof PreferenceCategory)
++                || TextUtils.isEmpty(preference.getTitle())) {
++            return null;
++        }
++        return row.findViewById(android.R.id.title);
 +    }
 +
 +    @Nullable
@@ -1432,19 +2203,48 @@ index 0000000000000000000000000000000000000000..8629a0f7c3edec33826a0ce4f59f331e
 +                ? (PreferenceGroupAdapter) adapter : null;
 +    }
 +
-+    /** The category a row belongs to. A title row is part of its own category. */
++    /**
++     * The outermost category a row belongs to, so a category inside another shares its frame.
++     * Rows outside any category belong to the screen. Banners and the like have no frame.
++     */
 +    @Nullable
 +    private static PreferenceGroup group(PreferenceGroupAdapter adapter, int position) {
 +        if (position < 0 || position >= adapter.getItemCount()) {
 +            return null;
 +        }
 +        Preference preference = adapter.getItem(position);
-+        if (preference instanceof PreferenceCategory) {
-+            return (PreferenceCategory) preference;
++        if (preference == null || preference instanceof GroupSectionDividerMixin) {
++            return null;
 +        }
-+        return preference == null ? null : preference.getParent();
++        PreferenceGroup group = preference instanceof PreferenceCategory
++                ? (PreferenceCategory) preference : preference.getParent();
++        while (group != null && group.getParent() != null
++                && group.getParent().getParent() != null) {
++            group = group.getParent();
++        }
++        return group;
 +    }
 +}
+diff --git a/src/com/android/settings/widget/HighlightablePreferenceGroupAdapter.java b/src/com/android/settings/widget/HighlightablePreferenceGroupAdapter.java
+index 71938b31b2d6652cd41fb3cd09e6f155e9ba3fca..f8e99ccf5dbfd4ebe169f7c8a5c9ab191571e079 100644
+--- a/src/com/android/settings/widget/HighlightablePreferenceGroupAdapter.java
++++ b/src/com/android/settings/widget/HighlightablePreferenceGroupAdapter.java
+@@ -47,6 +47,7 @@ import androidx.preference.PreferenceViewHolder;
+ import androidx.recyclerview.widget.RecyclerView;
+ import androidx.recyclerview.widget.RecyclerView.ViewHolder;
+ 
++import com.android.settings.widget.FramedGroups;
+ import com.android.settings.R;
+ import com.android.settings.SettingsPreferenceFragment;
+ import com.android.settings.accessibility.AccessibilityUtil;
+@@ -140,6 +141,7 @@ public class HighlightablePreferenceGroupAdapter extends SettingsPreferenceGroup
+     @Override
+     public void onBindViewHolder(@NonNull PreferenceViewHolder holder, int position) {
+         super.onBindViewHolder(holder, position);
++        FramedGroups.replaceCard(holder, getItem(position));
+         updateBackground(holder, position);
+     }
+ 
 diff --git a/src/com/android/settings/widget/HomepagePreferenceLayoutHelper.java b/src/com/android/settings/widget/HomepagePreferenceLayoutHelper.java
 index b8cd028ebdbdd82ea55f733483ca80732257611a..2e1fd8e68124d81d32e0f98b7f73bfbb0a003f10 100644
 --- a/src/com/android/settings/widget/HomepagePreferenceLayoutHelper.java
@@ -1519,3 +2319,40 @@ index 0000000000000000000000000000000000000000..c06e0bb74f34e49d9d0cd15618204d8c
 +        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 +    }
 +}
+diff --git a/src/com/android/settings/wifi/WifiEntryPreference.java b/src/com/android/settings/wifi/WifiEntryPreference.java
+index b2e1469335262d3e8b0769b0786f9864eda731f9..cfcf775459573bd3847de73af698fd1933d3abac 100644
+--- a/src/com/android/settings/wifi/WifiEntryPreference.java
++++ b/src/com/android/settings/wifi/WifiEntryPreference.java
+@@ -103,6 +103,18 @@ public class WifiEntryPreference extends RestrictedPreference implements
+                 summary.setMaxLines(100);
+             }
+         }
++        final TextView signal = (TextView) view.findViewById(
++                com.android.settings.R.id.signal_squares);
++        if (signal != null) {
++            final boolean known = mLevel >= WifiEntry.WIFI_LEVEL_MIN && getIcon() == null;
++            signal.setVisibility(known ? View.VISIBLE : View.GONE);
++            if (known) {
++                final int filled = Math.min(mLevel, WifiEntry.WIFI_LEVEL_MAX);
++                signal.setText("■".repeat(filled)
++                        + "□".repeat(WifiEntry.WIFI_LEVEL_MAX - filled));
++            }
++        }
++
+         final Drawable drawable = getIcon();
+         if (drawable != null) {
+             drawable.setLevel(mLevel);
+@@ -257,7 +269,12 @@ public class WifiEntryPreference extends RestrictedPreference implements
+             setIcon(null);
+             return;
+         }
+-        setIconWithTint(mIconInjector.getIcon(showX, level));
++        // Squares show the strength. The icon stays for a network that has no internet.
++        if (showX) {
++            setIconWithTint(mIconInjector.getIcon(showX, level));
++        } else {
++            setIcon(null);
++        }
+     }
+ 
+     @VisibleForTesting

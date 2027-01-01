@@ -8,6 +8,7 @@ package com.android.settings.homepage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -65,7 +66,32 @@ public final class HomeScreenCheck {
                 .contains("top_level_priority_modes")) {
             throw new AssertionError("Lost modes");
         }
-        System.out.println("Settings main screen passed");
+        internet(read(app, "network_provider_settings"));
+        System.out.println("Settings main screen and Internet page passed");
+    }
+
+    /** The code finds rows by key, and a second row with the same key would never update. */
+    private static void internet(Element screen) {
+        var keys = keys(screen);
+        keys.removeIf(String::isEmpty);
+        same(keys.size(), new HashSet<>(keys).size(), "unique keys");
+        var groups = Map.of(
+                "wifi_category", List.of("main_toggle_wifi", "access_points"),
+                "mobile_category",
+                List.of("main_toggle_mobile_data", "provider_model_mobile_network",
+                        "mobile_data_usage"),
+                "internet_more_category",
+                List.of("tether_settings", "airplane_mode_on", "vpn_settings",
+                        "all_network_settings"));
+        int found = 0;
+        for (var group : rows(screen)) {
+            var expected = groups.get(group.getAttribute("android:key"));
+            if (expected == null) continue;
+            found++;
+            same(expected, rows(group).stream().map(row -> row.getAttribute("android:key")).toList(),
+                    "Internet rows");
+        }
+        same(groups.size(), found, "Internet groups");
     }
 
     private static void accents() {
