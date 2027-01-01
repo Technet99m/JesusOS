@@ -93,7 +93,7 @@ Scope {
             mobile.swipe(direction)
         }
         function lock(): void {
-            if (!mobile.promptOpen && !mobile.sheet)
+            if (!mobile.sheet)
                 mobile.locked = true
         }
     }
@@ -210,7 +210,9 @@ Scope {
         color: "transparent"
         WlrLayershell.namespace: "jesus-bar"
         WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        // The bar is already mapped when the padlock is tapped. Take
+        // focus immediately while the compositor maps the cover.
+        WlrLayershell.keyboardFocus: mobile.locked ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         MouseArea {
             anchors.fill: parent
             z: 1
@@ -226,7 +228,7 @@ Scope {
                     }
                     const row = start.x < width / 2 ? indicators : buttons
                     const target = row.childAt(start.x - row.x, row.height / 2)
-                    if (!mobile.promptOpen || target === keyboardButton)
+                    if (!mobile.promptOpen || target === keyboardButton || target?.modelData === "lock")
                         target?.trigger?.()
                 } else if (mobile.promptOpen) {
                     return
@@ -705,16 +707,18 @@ Scope {
     Layer {
         id: cover
         visible: mobile.locked
+        color: MobileTheme.tone("#101d20")
         WlrLayershell.namespace: "jesus-cover"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        // Keep the backdrop opaque even during a canceled swipe.
+        Horizon {
+            anchors.fill: parent
+        }
         Item {
             id: face
             width: parent.width
             height: parent.height
-            Horizon {
-                anchors.fill: parent
-            }
             Column {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: parent.height * 0.31 - height / 2
@@ -767,22 +771,28 @@ Scope {
             property: "y"
             duration: 240
             easing.type: Easing.OutCubic
-            onFinished: if (to < 0) {
-                mobile.locked = false
+            onFinished: {
+                if (to < 0 && !mobile.ringing)
+                    mobile.locked = false
                 face.y = 0
             }
         }
         MouseArea {
             anchors.fill: parent
-            property real start
-            enabled: !slide.running
-            onPressed: mouse => start = mouse.y
+            property point start
+            enabled: !slide.running && !mobile.ringing
+            onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
             onPositionChanged: mouse => {
                 if (pressed)
-                    face.y = Math.min(0, mouse.y - start)
+                    face.y = Math.min(0, mouse.y - start.y)
             }
             onReleased: mouse => {
-                slide.to = start - mouse.y > 88 ? -height : 0
+                const up = start.y - mouse.y
+                const across = Math.abs(mouse.x - start.x)
+                // Reserve the same diagonal range as the Quick Chat corners.
+                const corner = start.y >= height - 36 && (start.x <= 40 || start.x >= width - 40)
+                const diagonal = corner && across >= 32 && up < 3 * across
+                slide.to = up > 88 && up >= 2 * across && !diagonal ? -height : 0
                 slide.start()
             }
             onCanceled: face.y = 0

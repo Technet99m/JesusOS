@@ -252,13 +252,39 @@ ShellRoot {
             root.submit(chat)
         }
     }
-    Timer { id: delay; interval: 240; onTriggered: capture.running = true }
+    // Suspend the panel without dismissing its draft. Never attach a frame
+    // from a capture that crossed into the cover or a ringing alert.
+    onBlockedChanged: {
+        if (!blocked)
+            return
+        if (delay.running) {
+            delay.stop()
+            showing = true
+        }
+        if (capture.running)
+            capture.interrupted = true
+    }
+    Timer {
+        id: delay
+        interval: 240
+        onTriggered: {
+            capture.interrupted = false
+            capture.running = true
+        }
+    }
     Process {
         id: capture
+        property bool interrupted: false
         command: ["jesus-t3", "capture", root.current.shortcut === "keyboard" ? "focused" : "DSI-1"]
         stdout: StdioCollector { id: context; waitForEnd: true }
         onExited: code => {
             const data = code === 0 && context.text ? JSON.parse(context.text) : {}
+            if (interrupted || root.blocked) {
+                if (data.screen)
+                    Quickshell.execDetached(["jesus-t3", "discard", data.screen])
+                root.showing = true
+                return
+            }
             root.output = data.output || ""
             Object.assign(root.current, data)
             if (code !== 0 || (data.app && !data.screen)) root.current.error = "Screen capture unavailable"
@@ -365,7 +391,7 @@ ShellRoot {
         // Take focus before the screenshot delay. Otherwise the first keys
         // after the shortcut go into the previously focused application.
         readonly property bool waiting: root.mobileMode && !root.showing && (delay.running || capture.running)
-        visible: root.showing || waiting
+        visible: !root.blocked && (root.showing || waiting)
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Normal
         color: waiting ? "transparent" : (root.mobileMode ? MobileTheme.alpha(MobileTheme.tone("#071111"), 0x48 / 255) : "#48070611")
@@ -373,7 +399,8 @@ ShellRoot {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: root.mobileMode ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
         onVisibleChanged: if (visible) Qt.callLater(() => (waiting && !root.keyboardWasOpen ? guard : entry).forceActiveFocus())
-        onWaitingChanged: if (!waiting && root.showing) Qt.callLater(() => entry.forceActiveFocus())
+        onWaitingChanged: if (!waiting && visible)
+            Qt.callLater(() => entry.forceActiveFocus())
 
         // Keep an open OSK connected to a real text field. Otherwise forward
         // physical keys without summoning the keyboard in the screenshot.
@@ -565,7 +592,8 @@ ShellRoot {
                         color: root.ink
                         placeholderTextColor: root.muted
                         onTextEdited: root.current.draft = text
-                        onAccepted: if (!panel.waiting) root.submit(root.current)
+                        onAccepted: if (panel.visible && !panel.waiting)
+                            root.submit(root.current)
                         Keys.onEscapePressed: root.hide()
                     }
                     Chip {
