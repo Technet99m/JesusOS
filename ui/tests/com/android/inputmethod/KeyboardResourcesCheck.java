@@ -5,7 +5,6 @@
 
 package com.android.inputmethod;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +29,7 @@ public final class KeyboardResourcesCheck {
     public static void main(String[] args) throws Exception {
         Path java = Path.of(args[0], "packages/inputmethods/LatinIME/java");
         Path res = java.resolve("res");
+        Path styles = res.resolve("values/themes-jesusos.xml");
         for (var mode : Map.of("values", "light", "values-night", "dark").entrySet()) {
             Path colors = res.resolve(mode.getKey() + "/themes-jesusos-colors.xml");
             for (var role : ROLES.entrySet()) {
@@ -39,17 +39,18 @@ public final class KeyboardResourcesCheck {
             }
         }
 
-        // KeyboardTheme, the settings list and both enums must agree on the theme's number.
-        String theme =
-                Files.readString(
-                        java.resolve("src/com/android/inputmethod/keyboard/KeyboardTheme.java"));
-        if (!theme.contains("THEME_ID_JESUSOS = 8;")) throw new AssertionError("Theme id");
-        expect(List.of("8", "8"), read(res.resolve("values/attrs.xml"), "//enum[@name='JesusOS']/@value"));
+        // The settings list offers the theme under the number that the keyboard's styles use.
+        List<String> ids = read(res.resolve("values/attrs.xml"), "//enum[@name='JesusOS']/@value");
+        expect(2, ids.size());
+        expect(1L, ids.stream().distinct().count());
         Path themes = res.resolve("values/keyboard-themes.xml");
-        expect(List.of("8"), read(themes, "//integer-array[@name='keyboard_theme_ids']/item[1]/text()"));
+        int entry =
+                read(themes, "//string-array[@name='keyboard_theme_names']/item/text()")
+                        .indexOf("@string/keyboard_theme_jesusos");
         expect(
-                List.of("@string/keyboard_theme_jesusos"),
-                read(themes, "//string-array[@name='keyboard_theme_names']/item[1]/text()"));
+                ids.get(0),
+                read(themes, "//integer-array[@name='keyboard_theme_ids']/item/text()").get(entry));
+        expect(List.of("JesusOS"), read(styles, "//item[@name='themeId']/text()"));
 
         // Every Enter style that depends on the theme must know it, or the keyboard won't load.
         for (String file : List.of("xml", "xml-sw600dp")) {
@@ -70,18 +71,37 @@ public final class KeyboardResourcesCheck {
                         res.resolve("xml/rowkeys_east_slavic1.xml"),
                         uk + "//Key/@*[local-name()='moreKeys']"));
 
-        // The globe comes first, right after the comma, whenever there is a second language.
-        String globe = "//case[@*[local-name()='languageSwitchKeyEnabled']='true']/Key[1]";
-        for (String style :
-                read(
-                        res.resolve("xml/key_space_5kw.xml"),
-                        globe + "/@*[local-name()='keyStyle']")) {
-            expect(List.of("languageSwitchKeyStyle"), List.of(style));
-        }
+        // With a second language, the globe and space are there with and without the emoji key,
+        // in this order and always half as wide as the screen.
+        Path space = res.resolve("xml/key_space_5kw.xml");
+        // A few scripts have rows of their own, with a joiner key.
+        String globe =
+                "//case[@*[local-name()='languageSwitchKeyEnabled']='true']"
+                        + "[not(@*[local-name()='keyboardLayoutSet'])]";
+        String emoji = "[@*[local-name()='emojiKeyEnabled']='true']";
+        String keys = "/Key/@*[local-name()='keyStyle']";
+        String width = "/Key/@*[local-name()='keyWidth']";
+        expect(2, count(space, globe));
+        expect(1, count(space, globe + emoji));
+        expect(
+                List.of("languageSwitchKeyStyle", "emojiKeyStyle", "spaceKeyStyle"),
+                read(space, globe + emoji + keys));
+        expect(List.of("30%p"), read(space, globe + emoji + width));
+        String noEmoji = "[not(@*[local-name()='emojiKeyEnabled'])]";
+        expect(
+                List.of("languageSwitchKeyStyle", "spaceKeyStyle"),
+                read(space, globe + noEmoji + keys));
+        expect(List.of("40%p"), read(space, globe + noEmoji + width));
         System.out.println("Keyboard colours, theme, Ukrainian rows and globe passed");
     }
 
-    private static void expect(List<String> expected, List<String> actual) {
+    private static int count(Path xml, String query) throws Exception {
+        XPath xpath = XPathFactory.newInstance().newXPath();
+        String count = xpath.evaluate("count(" + query + ")", new InputSource(xml.toUri().toString()));
+        return Integer.parseInt(count);
+    }
+
+    private static void expect(Object expected, Object actual) {
         if (!expected.equals(actual)) throw new AssertionError(actual + ", not " + expected);
     }
 

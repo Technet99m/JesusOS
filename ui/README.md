@@ -68,7 +68,7 @@ The built-in keyboard gets a new default theme, **JesusOS**. The other themes st
 - Space shows the language. Sliding on space moves the cursor and never changes the language.
 - On a phone, the Ukrainian rows are `йцукенгшщзхї`, `фівапролджє` and `ячсмитьбю`. Touch and hold `г` for `ґ`. Tablets keep `ї` under `і`.
 
-**English and Ukrainian.** After the setup wizard, the keyboard adds Ukrainian once if the system language is English and the user hasn't chosen keyboard languages. From then on the keyboard's languages no longer follow the system languages. They can be changed in its settings.
+**English and Ukrainian.** After the setup wizard and the first unlock, the keyboard adds Ukrainian once if the system language is English and the user hasn't chosen keyboard languages. From then on the keyboard's languages no longer follow the system languages. They can be changed in its settings.
 
 **Language per chat.** A chat starts in the language last chosen there. Everything else, and a new chat, starts in the language last chosen outside chats. This needs an app that tells the keyboard which chat is open. Other apps switch by hand, as before. The keyboard never reads text or names to find out.
 
