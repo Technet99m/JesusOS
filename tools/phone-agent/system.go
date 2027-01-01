@@ -181,7 +181,7 @@ func (r settingRequest) consent() string {
 	if known := settingNamed(r.Setting); known != nil && known.consent != "" {
 		name = known.consent
 	}
-	return settingConsents[name] + ` Tell the user, and offer to open Android's page for it: device_run with action consent.open and consent "` + name + `". Only the user can allow it there.`
+	return settingConsents[name] + ` Tell the user, and offer to open Android's page for it: device_run with action "consent.open" and args {"consent":"` + name + `"}. Only the user can allow it there.`
 }
 
 // resultFrom copies only the fields in the contract, and only if they make sense.

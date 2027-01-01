@@ -160,9 +160,9 @@ func TestSwitchResults(t *testing.T) {
 		{"system_set", `{"setting":"wifi","value":0}`, `{"ok":false,"error":"unverified"}`, "did not take effect", true},
 		{"system_set", `{"setting":"screen_rotation","value":1}`, `{"ok":false,"error":"automatic"}`, "Set auto_rotate to 0 first if the user wants that. Nothing was changed.", true},
 		// Each missing access names itself, and only the user can give it.
-		{"system_set", `{"setting":"bluetooth","value":1}`, `{"ok":false,"error":"needs_consent"}`, `consent "bluetooth". Only the user can allow it there. Nothing was changed.`, true},
-		{"system_set", `{"setting":"ringer_mode","value":0}`, `{"ok":false,"error":"needs_consent"}`, `consent "do_not_disturb". Only the user`, true},
-		{"system_set", `{"setting":"ring_volume","value":4}`, `{"ok":false,"error":"needs_consent"}`, `consent "do_not_disturb". Only the user`, true},
+		{"system_set", `{"setting":"bluetooth","value":1}`, `{"ok":false,"error":"needs_consent"}`, `args {"consent":"bluetooth"}. Only the user can allow it there. Nothing was changed.`, true},
+		{"system_set", `{"setting":"ringer_mode","value":0}`, `{"ok":false,"error":"needs_consent"}`, `args {"consent":"do_not_disturb"}. Only the user`, true},
+		{"system_set", `{"setting":"ring_volume","value":4}`, `{"ok":false,"error":"needs_consent"}`, `args {"consent":"do_not_disturb"}. Only the user`, true},
 		{"system_get", `{"setting":"bluetooth"}`, `{"ok":false,"error":"needs_consent"}`, "no valid answer", true},
 	} {
 		c := settings(t, replies(test.reply))

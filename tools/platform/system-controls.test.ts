@@ -311,8 +311,8 @@ check("changes nothing that Android or the owner did not allow", async () => {
   const cases: [Partial<Record<Name, number>>, Call, string][] = [
     [{ airplane_mode_on: 1 }, wifi, "Airplane mode is on"],
     [{ radio_refuses: 1 }, wifi, "Android refused to switch it"],
-    [{ bluetooth_connect: 0 }, bluetooth, 'consent "bluetooth"'],
-    [{}, silent, 'consent "do_not_disturb"'],
+    [{ bluetooth_connect: 0 }, bluetooth, '{"consent":"bluetooth"}'],
+    [{}, silent, '{"consent":"do_not_disturb"}'],
     [{ owner_foreground: 0 }, bluetooth, "unlock it"],
   ];
   for (const [change, call, reason] of cases) {
