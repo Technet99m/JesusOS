@@ -26,6 +26,7 @@ java -cp "$work/classes" com.android.systemui.shade.QuickPulldownCheck
 if (($#)); then
   for patch in "$ui"/patches/*.patch; do
     case $(basename "$patch" .patch) in
+      packages_inputmethods_LatinIME) project=packages/inputmethods/LatinIME ;;
       frameworks_base) project=frameworks/base ;;
       packages_overlays_Lineage) project=packages/overlays/Lineage ;;
       packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
@@ -76,6 +77,7 @@ if (($#)); then
     exit 1
   fi
   "$ui/apply.sh" check "$work/platform"
+  java -cp "$work/classes" com.android.inputmethod.KeyboardResourcesCheck "$work/platform"
   java -cp "$work/classes" com.android.systemui.shade.QuickSettingsResourcesCheck "$work/platform"
   for file in "$recovery/res-xxxhdpi/images/fastbootd.png" \
     "$work/platform/vendor/jesus/branding/lineage-sdk/lineage/res/res/values-uk/strings.xml"; do

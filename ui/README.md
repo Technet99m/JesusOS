@@ -56,6 +56,8 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   shows the scientific keys and the overflow menu clears the log. Colours are system roles, so it
   follows the chosen palette and light mode. The package, view IDs and math are the originals.
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
+- **Keyboard (LatinIME):** a JesusOS theme in the system colours and JetBrains Mono, with an accent
+  coloured Enter. See [Keyboard](#keyboard).
 
 ## Home screen widgets
 
@@ -73,6 +75,19 @@ Touch and hold the home screen → **Widgets** and search for **System info** or
 
 **CPU access.** Android doesn't let apps read `/proc/stat`. `vendor/sepolicy` gives this one app its own SELinux domain that can read it and `/proc/loadavg`. The domain has no network access. The app is signed with the platform key so that the policy can recognise it. It requests no privileged permission. On an image without the policy the CPU shows `n/a`.
 
+## Keyboard
+
+The built-in keyboard gets a new default theme, **JesusOS**. The other themes stay in the keyboard's settings, and a theme the user picked is kept. Other installed keyboards are not touched.
+
+- The bottom row is `?123`, comma, globe, space, period and Enter. Enter keeps its real action, such as Send or Search. The emoji key, if the user turned it on, sits between the globe and space.
+- The globe switches between the languages of this keyboard. Touch and hold it, or space, to choose another keyboard. With only one language the globe goes to the next keyboard, as before.
+- Space shows the language. Sliding on space moves the cursor and never changes the language.
+- On a phone, the Ukrainian rows are `йцукенгшщзхї`, `фівапролджє` and `ячсмитьбю`. Touch and hold `г` for `ґ`. Tablets keep `ї` under `і`.
+
+**English and Ukrainian.** After the setup wizard and the first unlock, the keyboard adds Ukrainian once if the system language is English and the user hasn't chosen keyboard languages. From then on the keyboard's languages no longer follow the system languages. They can be changed in its settings.
+
+**Ukrainian suggestions.** LatinIME ships without a Ukrainian dictionary, so it only suggests words it has learned.
+
 ## Upgrading a phone that is already set up
 
 Nothing is reset. What changes depends on what the user chose before:
@@ -80,6 +95,7 @@ Nothing is reset. What changes depends on what the user chose before:
 | Part                                                                  | After the upgrade                                                                           |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Font, borders, corners, bars, dock, page squares, app search          | New look                                                                                    |
+| Keyboard                                                              | New look, and Ukrainian if only English was in use. A chosen theme or language list is kept |
 | Wallpaper                                                             | New one if the user never set a wallpaper, otherwise theirs                                 |
 | Colours                                                               | Rosé Pine with the built-in wallpaper. With their own wallpaper, colours still come from it |
 | A preset colour, icon shape, icon theme or light mode the user picked | Kept                                                                                        |
