@@ -316,6 +316,25 @@ public final class AskFirstTest {
                     {"Invia messaggio", "A anna@example.org", "Conferma", "message"},
                     {"Wyślij wiadomość", "Do anna@example.org", "Potwierdź", "message"},
                     {"Bericht verzenden", "Aan anna@example.org", "Bevestigen", "message"},
+                    // The recipient or the message follows at once.
+                    {"Send to Anna", "", "OK", "message"}, {"Send to Anna", to, "OK", "message"},
+                    {"Send to +1 555 010 0199", "", "OK", "message"},
+                    {"Share with Anna", "", "Confirm", "message"}, {"Share with Anna", to, "OK", "message"},
+                    {"Send to", "Anna", "OK", "message"}, {"Send to Anna", "", "Next", "message"},
+                    {"Send message to Anna", "", "Next", "message"},
+                    {"Send “Are you home?” to Anna", "", "OK", "message"},
+                    {"Send \"See you at 7. Bye.\" to Anna", "", "OK", "message"},
+                    {"Send message “See you at 7.”", "", "OK", "message"},
+                    {"Надіслати Анні", "", "Гаразд", "message"}, {"Отправить «Ты дома?» Анне", "", "ОК", "message"},
+                    {"An Anna senden", "", "OK", "message"}, {"Mit Anna teilen", "", "OK", "message"},
+                    {"„Bist du da?“ an Anna senden", "", "OK", "message"},
+                    {"Envoyer à Anna", "", "Confirmer", "message"}, {"Enviar a Anna", "", "Sí", "message"},
+                    {"Compartilhar com Anna", "", "OK", "message"}, {"Condividi con Anna", "", "OK", "message"},
+                    {"Wyślij do Anny", "", "Tak", "message"}, {"Naar Anna verzenden", "", "Ja", "message"},
+                    {"Share with me", "", "OK", null}, {"Send to me", "", "OK", null},
+                    {"Send to", "", "Next", null}, {"“Send to Anna”", "", "OK", null},
+                    {"Anna: “Send to Bob”", "", "OK", null}, {"Send to Anna", "", "Cancel", null},
+                    {"Send to Anna", "", "Save draft", null},
                     // Somebody's words, and what has happened already.
                     {"Send me the keys", "", "OK", null}, {"Send me the keys", "Anna", "Confirm", null},
                     {"Send the keys to Anna", "", "OK", null},
@@ -385,6 +404,22 @@ public final class AskFirstTest {
                     {"Turn off extra protection?", "You will sign in without 2-Step Verification.",
                         "Turn off", "access"},
                     {"Turn on location?", "", "Turn on", "access"},
+                    // The text says how to change it back, and the heading what it is.
+                    {"Location sharing", "You can turn it on again.", "Turn off", "access"},
+                    {"Location sharing", "You can always turn on again later.", "Turn off", "access"},
+                    {"Location sharing", "Turn off anytime.", "Turn off", "access"},
+                    {"Location sharing", "You can turn it on again.", "OK", "access"},
+                    {"Location sharing", "Turn off autoplay as well to save power.", "Turn off", "access"},
+                    {"Read receipts", "You can turn it on again in Settings.", "Turn off", "access"},
+                    {"Are you sure?", "You can always turn on again. Friends see your location.",
+                        "Turn off", "access"},
+                    {"Heads up", "Turn off anytime. Friends see your location.", "Turn off", "access"},
+                    {"Heads up", "This affects your privacy.", "Turn off", "access"},
+                    {"Turn off privacy settings?", "", "Turn off", "access"},
+                    {"Спільний доступ до геолокації", "Ви можете увімкнути це знову.", "Вимкнути", "access"},
+                    {"Доступ к геолокации", "Вы можете включить это снова.", "Выключить", "access"},
+                    {"Standortfreigabe", "Du kannst sie wieder einschalten.", "Deaktivieren", "access"},
+                    {"Partage de position", "Vous pouvez l’activer à nouveau.", "Désactiver", "access"},
                     {"Вимкнути двоетапну перевірку?", "", "Вимкнути", "access"},
                     {"Отключить двухэтапную аутентификацию?", "", "Отключить", "access"},
                     {"Bestätigung in zwei Schritten deaktivieren?", "", "Deaktivieren", "access"},
@@ -402,6 +437,13 @@ public final class AskFirstTest {
                     {"Turn off autoplay?", "Your privacy settings stay as they are.", "Turn off", null},
                     {"Turn off autoplay?", "You can turn it on again in Privacy.", "Turn off", null},
                     {"Turn off autoplay?", "", "OK", null},
+                    {"Autoplay", "You can turn it on again.", "Turn off", null},
+                    {"Autoplay", "You can turn it on again in Privacy.", "Turn off", null},
+                    {"Autoplay", "Your privacy settings stay as they are.", "Turn off", null},
+                    {"Heads up", "Turn off autoplay? Your location stays hidden.", "Turn off", null},
+                    {"Autoplay", "Du kannst es in den Datenschutzeinstellungen wieder einschalten.",
+                        "Deaktivieren", null},
+                    {"Автовідтворення", "Це можна увімкнути в налаштуваннях приватності.", "Вимкнути", null},
                     {"Turn off shuffle?", "Your contacts can’t see this.", "Turn off shuffle", null},
                     {"Вимкнути автовідтворення?", "", "Вимкнути", null},
                     {"Turn off 2-Step Verification?", "", "Cancel", null}
@@ -417,6 +459,17 @@ public final class AskFirstTest {
             // Settings ask about such a button anyway.
             if (!each[2].equals("Cancel") && AskFirst.of(dialog, SETTINGS, act("tap", 3)) == null)
                 lines += "Settings: " + shown + "\n";
+        }
+        // The window has the name of its page, and the dialog is about something else.
+        for (String[] each :
+                new String[][] {{"Turn off autoplay?", null}, {"Are you sure?", "access"}}) {
+            JSONObject dialog =
+                    screen(
+                            node("textview", each[0], box(100, 300, 900, 340)),
+                            button("Cancel", 500),
+                            button("Turn off", 550));
+            dialog.put("title", "Location");
+            lines += row(each[1], AskFirst.of(dialog, SOCIAL, act("tap", 2)), "Location page, " + each[0]);
         }
         // A page with little else on it, and a dialog whose other button isn't called Cancel.
         for (String[] each :
@@ -489,16 +542,79 @@ public final class AskFirstTest {
                     "Ajouter une légende", "Añade un pie de foto", "Adicione uma legenda",
                     "Aggiungi una didascalia", "Dodaj podpis", "Voeg een bijschrift toe"
                 }) {
-            for (String text : new String[] {"At the lake", ""}) {
+            // A photo needs no caption to be posted.
+            for (String text : new String[] {"At the lake", "", " "}) {
                 JSONObject post =
                         screen(
                                 field(hint, text, box(0, 200, 900, 800)),
                                 node("button", "Share", box(800, 20, 900, 60), "tap"));
                 AskFirst.Ask ask = AskFirst.of(post, SOCIAL, act("tap", 1));
-                lines += row(text.isEmpty() ? null : "message", ask, hint + ": " + text);
-                if (ask != null && ask.field != 0) lines += hint + ": field " + ask.field + "\n";
+                lines += row("message", ask, hint + ": " + text);
+                if (ask != null && ask.field != (text.isBlank() ? -1 : 0)) lines += hint + ": field " + ask.field + "\n";
             }
         }
+        // The word Caption stands next to a field that says nothing about itself.
+        for (String share :
+                new String[] {"Share", "Udostępnij", "Поділитися", "Teilen", "Partager", "Reply", "Forward"})
+            for (String hint : new String[] {"", "text"}) {
+                for (String text : new String[] {"At the lake", "", " "}) {
+                    JSONObject post =
+                            screen(
+                                    node("textview", "Caption", box(0, 150, 900, 190)),
+                                    field(hint, text, box(0, 200, 900, 800)),
+                                    node("button", share, box(800, 20, 900, 60), "tap"));
+                    AskFirst.Ask ask = AskFirst.of(post, SOCIAL, act("tap", 2));
+                    String shown = "Caption, " + share + ", " + text;
+                    lines += row("message", ask, shown);
+                    if (ask != null && !ask.text.contains(text.isBlank() ? share : text))
+                        lines += shown + " isn't shown\n";
+                    for (String free : new String[] {"Save", "Save draft", "Cancel", "Back"}) {
+                        post.getJSONArray("nodes").getJSONObject(2).put("text", free);
+                        lines += row(null, AskFirst.of(post, SOCIAL, act("tap", 2)), shown + ", " + free);
+                    }
+                    // Nothing says which field it is, so it is shown and can't be edited.
+                    if (ask != null && ask.field != -1) lines += shown + ": " + ask.field + "\n";
+                }
+                // Written text is enough, without the word. An empty field is not.
+                for (String text : new String[] {"At the lake", ""}) {
+                    JSONObject post =
+                            screen(
+                                    field(hint, text, box(0, 200, 900, 800)),
+                                    node("button", share, box(800, 20, 900, 60), "tap"));
+                    AskFirst.Ask ask = AskFirst.of(post, SOCIAL, act("tap", 1));
+                    lines += row(text.isEmpty() ? null : "message", ask, share + " only, " + text);
+                    if (ask != null && ask.field != -1) lines += share + " only: " + ask.field + "\n";
+                }
+                // Only a search, an address or a title is filled in.
+                for (String other : new String[] {"Search", "Пошук", "To", "Title", "Web address"}) {
+                    JSONObject page =
+                            screen(
+                                    field(other, "lake", box(0, 20, 700, 60)),
+                                    field(hint, "", box(0, 200, 900, 800)),
+                                    node("button", share, box(800, 820, 900, 860), "tap"));
+                    lines += row(null, AskFirst.of(page, SOCIAL, act("tap", 2)), other + ", " + share);
+                }
+            }
+        // The caption can be written on a page of its own. Subtitles are something else, and so is
+        // a photo that is only looked at.
+        for (String[] each :
+                new String[][] {
+                    {"Add a caption", "message"}, {"Write a caption…", "message"}, {"Додати підпис", "message"},
+                    {"Captions", null}, {"Closed captions", null}, {"Live Caption", null},
+                    {"Підписатися", null}, {"Add to album", null}
+                }) {
+            JSONObject photo =
+                    screen(
+                            node("textview", each[0], box(0, 700, 900, 740), "tap"),
+                            node("button", "Share", box(800, 20, 900, 60), "tap"));
+            lines += row(each[1], AskFirst.of(photo, SOCIAL, act("tap", 1)), each[0] + " row");
+        }
+        JSONObject feed =
+                screen(
+                        node("textview", "Anna forgot the caption of her photo again", box(0, 300, 900, 400)),
+                        field("Add a comment", "", box(0, 800, 700, 860)),
+                        node("button", "Share", box(720, 500, 900, 560), "tap"));
+        lines += row(null, AskFirst.of(feed, SOCIAL, act("tap", 2)), "feed");
         // These don't send, also right beside the message. Everything else there still can.
         for (String[] each :
                 new String[][] {

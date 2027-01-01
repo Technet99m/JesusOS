@@ -417,6 +417,15 @@ final class AskFirst {
                             + "(:.*| (to|with|via|as|now|anyway|до|на|для|з|через|с|à|aux?|avec|par"
                             + "|al?|ad|alla|para|con|com|por|do|przez) .+| (now|anyway)"
                             + "| (?-i:[А-ЯІЇЄҐ]).*)?"
+                            // Straight to whom, or to what the message says.
+                            + "|"
+                            + VERB
+                            + "( "
+                            + SENT_THING
+                            + ")?( (to|with|via|до|на|для|з|с|à|aux?|avec|al?|ad|alla|para|con|com"
+                            + "|do)( (?!(me|us)(?!\\p{L})).+)?| (?-i:[А-ЯІЇЄҐ]).*| “”.*)"
+                            + "|(“” )?(an|mit|aan|naar|met) .+ (senden|schicken|teilen|weiterleiten"
+                            + "|verzenden|versturen|sturen|delen|doorsturen)"
                             + "|((\\p{L}+ ){0,2}"
                             + SENT_THING
                             + "( (an|mit|per|aan|naar|met|via) .+)? (senden|absenden|abschicken"
@@ -442,6 +451,12 @@ final class AskFirst {
 
     private static final Pattern ADDRESS =
             Pattern.compile("[\\p{L}\\p{N}]@[\\p{L}\\p{N}]|^[+(]?\\d[\\d ()-]{6,}$");
+    /** The same within a title, as in "Send to Anna". */
+    private static final Pattern TO_WHOM =
+            Pattern.compile(
+                    "(?<!\\p{L})(to|with|an|mit|до|з|с|à|avec|al?|ad|alla|para|con|com|do|aan|naar"
+                            + "|met) (?-i:[\\p{Lu}\\d+])",
+                    FLAGS);
     private static final Pattern WHERE_TO =
             Pattern.compile(
                     "(to|recipients?|кому|до|одержувач\\p{L}*|отримувач\\p{L}*|получател\\p{L}*|an"
@@ -563,6 +578,24 @@ final class AskFirst {
                     + "|dwuetapow|dwuskładnikow|(twee|2)[\\p{Pd}\\s]?staps|(twee|2) (stappen|factoren)";
     private static final Pattern FACTOR = Pattern.compile(STEPS, FLAGS);
 
+    private static final String PRIVATELY =
+            "(privacy|приватн\\p{L}*|конф[иі]денц\\p{L}*|datenschutz|confidentialité|privacid\\p{L}*"
+                    + "|prywatnoś\\p{L}*|security|безпек\\p{L}*|безопасност\\p{L}*|sicherheit|sécurité"
+                    + "|seguridad|segurança|sicurezza|bezpieczeństw\\p{L}*|beveiliging)";
+    private static final String PAGE =
+            "(settings?|policy|page|menu|налаштуван\\p{L}*|настройк\\p{L}*|einstellung\\p{L}*"
+                    + "|paramètres|ajustes|configura\\p{L}*|impostazioni|ustawieni\\p{L}*"
+                    + "|instellingen)";
+
+    /** Where something can be changed. That a page is about privacy says nothing about this. */
+    private static final Pattern ELSEWHERE =
+            Pattern.compile(
+                    PRIVATELY + "( \\p{L}{1,3} " + PRIVATELY + ")?[- ]?" + PAGE + "|" + PAGE
+                            + "( \\p{L}{1,5}){0,2} " + PRIVATELY
+                            + "|(?<!\\p{L})(in|under|у|в|unter|dans|en|em|w) " + PRIVATELY
+                            + "(?!\\p{L})",
+                    FLAGS);
+
     /** Opens or reads something, whatever the text around it says. */
     private static final Pattern BENIGN =
             Pattern.compile(
@@ -591,12 +624,18 @@ final class AskFirst {
                             + "|zapisz (jako )?(wersję roboczą|szkic)|(als )?concept opslaan",
                     FLAGS);
 
+    /** The words under a photo that is posted. In the plural these are often subtitles. */
+    private static final String CAPTIONS =
+            "(?<![\\p{L}\\p{N}])(?<!(closed|live|auto) )(caption|підпис|подпись"
+                    + "|(bild|foto)unterschrift|beschriftung|légende|pie de foto|leyenda|legenda"
+                    + "|didascalia|podpis|bijschrift)(?!\\p{L})";
+    private static final Pattern CAPTION = Pattern.compile(CAPTIONS, FLAGS);
+
     /** How a field says that it is for the message, and how others say what they are for. */
     private static final Pattern BODY =
             Pattern.compile(
-                    "messag|\\bsms\\b|compose|\\bbody\\b|\\bwrite|reply|comment|chat|caption|підпис"
-                            + "|подпис|bildunterschrift|légende|pie de foto|leyenda|legenda|didascali"
-                            + "|podpis|bijschrift|what.s (on your mind|happening)|повідом"
+                    "messag|\\bsms\\b|compose|\\bbody\\b|\\bwrite|reply|comment|chat|" + CAPTIONS
+                            + "|what.s (on your mind|happening)|повідом"
                             + "|комент|відпов|напис|сообщ|коммент|ответ|nachricht|schreib|antwort"
                             + "|kommentar|écri|rédig|répon|mensaj|escrib|redact|respond|coment|mensag"
                             + "|escrev|scriv|rispo|commen|wiadomo|napisz|odpow|bericht|schrijf"
@@ -813,7 +852,11 @@ final class AskFirst {
         List<String> names = pressed ? labels : few(labels);
         List<Integer> written = app.calendar ? List.of() : messages(nodes, app);
         int field = body(nodes, written);
-        boolean sends = any(labels, SEND) || !written.isEmpty() && any(labels, SHARES);
+        boolean sends =
+                any(labels, SEND)
+                        || !app.calendar
+                                && any(labels, SHARES)
+                                && (!written.isEmpty() || filled(nodes) || captions(nodes));
         // These keep the message or leave it, wherever they are.
         if (!sends && !any(labels, DRAFT) && !any(labels, DISMISS))
             for (int each : field >= 0 ? List.of(field) : written) {
@@ -904,17 +947,25 @@ final class AskFirst {
         int dialog = dialog(nodes);
         // A whole page can be about many things. Its heading is about all of them.
         if (dialog == 0) return bare && PRIVATE.matcher(about).find();
-        String rest = rest(screen, nodes);
-        boolean asks = false;
-        for (String each : whole(rest).split("\n|(?<=[.?!])\\s+")) {
-            if (!TOGGLING.matcher(each).find()) continue;
-            asks = true;
-            if (PRIVATE.matcher(each).find()) return true;
+        String title = clean(screen.optString("title")), rest = rest(screen, nodes);
+        // The window can have the name of the page behind it, so its title comes last.
+        String text = rest.startsWith(title) ? rest.substring(title.length()).strip() : rest;
+        boolean asks = TOGGLING.matcher(rest).find(), first = true;
+        for (String each : whole(text).split("\n|(?<=[.?!])\\s+")) {
+            boolean turning = TOGGLING.matcher(each).find();
+            // "Turn off autoplay?", and not "You can turn it on again", which says nothing new.
+            boolean question =
+                    turning
+                            && specific(each)
+                            && (each.endsWith("?") || first && any(List.of(each), TOGGLES));
+            first = false;
+            String said = question ? each : ELSEWHERE.matcher(each).replaceAll(" ");
+            if (PRIVATE.matcher(said).find() && (bare || turning || asks && dialog > 1)) return true;
             // It is about something else, unless the rest says what that means for the sign-in.
-            if (specific(each)) return FACTOR.matcher(rest).find();
+            if (question) return FACTOR.matcher(rest).find();
         }
         return (bare || asks && dialog > 1)
-                && (PRIVATE.matcher(rest).find() || missed.contains(PRIVACY));
+                && (PRIVATE.matcher(title).find() || missed.contains(PRIVACY));
     }
 
     /** Whether the words say what is turned on or off. */
@@ -1050,13 +1101,17 @@ final class AskFirst {
         String title = "", verb = "";
         boolean where = false;
         for (String each : lines) {
-            String line = whole(each).replaceAll("[.…!]+$", "");
+            String line = whole(each);
+            // A quoted message can say anything. A line that is only a quote is nobody's title.
+            line = QUOTE.matcher(line).replaceAll("“”").replaceAll("[.…!]+$", "");
             if (line.indexOf('.') >= 0) continue; // Sentences.
             boolean address = ADDRESS.matcher(line).find();
             if (address && VERB_FIRST.matcher(line).matches()) return each;
             where |= address || WHERE_TO.matcher(line).matches();
-            if (TITLED.matcher(line).matches()) title = each;
-            else if (VERBS.matcher(line).matches()) verb = each;
+            if (TITLED.matcher(line).matches()) {
+                title = each;
+                where |= TO_WHOM.matcher(line).find();
+            } else if (VERBS.matcher(line).matches()) verb = each;
         }
         if (!title.isEmpty()) return !step || where ? title : "";
         return where ? verb : "";
@@ -1290,6 +1345,38 @@ final class AskFirst {
             if ((app.messages || BODY.matcher(about).find()) && !header(node)) out.add(i);
         }
         return out;
+    }
+
+    /** Whether something is written that can be a message, though its field doesn't say so. */
+    private static boolean filled(JSONArray nodes) {
+        for (int i = 0; i < nodes.length(); i++) {
+            JSONObject node = nodes.optJSONObject(i);
+            if (editable(nodes, i)
+                    && !node.optString("text").isBlank()
+                    && !search(node)
+                    && !header(node)) return true;
+        }
+        return false;
+    }
+
+    /** Whether the page is for posting a photo. Its caption can be empty, or have its own page. */
+    private static boolean captions(JSONArray nodes) {
+        boolean field = false, label = false;
+        for (int i = 0; i < nodes.length(); i++) {
+            JSONObject node = nodes.optJSONObject(i);
+            boolean edits = editable(nodes, i) && !search(node) && !header(node);
+            field |= edits;
+            for (String key : new String[] {"text", "label", "hint"}) {
+                String line = clean(node.optString(key));
+                // Not what somebody wrote, there or anywhere else.
+                if (editable(nodes, i) && key.equals("text")
+                        || line.split(" ").length > 6
+                        || !CAPTION.matcher(line).find()) continue;
+                if (edits || has(node, "actions", "tap")) return true;
+                label = true;
+            }
+        }
+        return field && label;
     }
 
     /** The one field that says it is the message, or -1. Its length or place says nothing. */
