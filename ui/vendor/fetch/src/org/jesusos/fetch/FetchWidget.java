@@ -13,10 +13,10 @@ import android.os.Build;
 import android.provider.Settings;
 import android.widget.RemoteViews;
 
-/** A clock and a short system summary for the first home screen, in the spirit of fastfetch. */
+/** The cross and a short system summary for the first home screen, in the spirit of fastfetch. */
 public final class FetchWidget extends AppWidgetProvider {
     // Characters that fit beside the logo on a 360 dp phone.
-    private static final int HOST = 16;
+    private static final int HOST = 13;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
@@ -30,6 +30,9 @@ public final class FetchWidget extends AppWidgetProvider {
 
         // Counts from boot, so it ticks in the launcher without waking this app.
         views.setChronometer(R.id.uptime, 0, null, true);
+        // Days and hours instead of 55:04:12. Older launchers only have the plain clock.
+        if (Build.VERSION.SDK_INT >= 37)
+            views.setBoolean(R.id.uptime, "setUseAdaptiveFormat", true);
 
         views.setOnClickPendingIntent(R.id.fetch, PendingIntent.getActivity(context, 0,
                 new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)
