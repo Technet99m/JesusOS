@@ -4,7 +4,10 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.VpnService;
 import android.os.Binder;
 import android.os.IBinder;
@@ -25,7 +28,6 @@ import org.jesusos.wireguard.TunnelProfile;
 import java.io.FileDescriptor;
 import java.io.IOException;
 import java.net.InetAddress;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -51,6 +53,28 @@ public final class TunnelService extends VpnService implements TunnelBackend {
     private Thread pump;
     private volatile boolean revoked;
     private boolean restoring;
+    private boolean bootStart;
+
+    private final BroadcastReceiver shutdown =
+            new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (!Intent.ACTION_SHUTDOWN.equals(intent.getAction())) return;
+                    synchronized (controller) {
+                        if (revoked || devices.isEmpty()) return;
+                        Set<String> active = new HashSet<>();
+                        for (TunnelPolicy.Attempt attempt : devices.keySet())
+                            active.add(attempt.id);
+                        BootReceiver.saveAtShutdown(context, active);
+                    }
+                }
+            };
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        registerReceiver(shutdown, new IntentFilter(Intent.ACTION_SHUTDOWN), RECEIVER_NOT_EXPORTED);
+    }
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -61,9 +85,22 @@ public final class TunnelService extends VpnService implements TunnelBackend {
         synchronized (controller) {
             if (revoked) throw new IllegalStateException();
             if (manager == null) {
+                Set<String> saved = BootReceiver.take(this);
                 manager = new ManagerSession(new AndroidVault(this), controller);
-                // A fresh session can delete and reuse slots. Discard any stale selection first.
-                BootReceiver.remember(this, Collections.emptySet());
+                if (!saved.isEmpty()) {
+                    try {
+                        // prepare() can displace another VPN. Check all transports first and
+                        // prepare exactly once. Android rechecks ownership at each establish().
+                        if (!BootReceiver.anotherVpnActive(this) && prepare(this) == null) {
+                            restoring = true;
+                            manager.restore(saved);
+                        }
+                    } catch (RuntimeException unavailable) {
+                        // Leave manual startup available after a platform error.
+                    } finally {
+                        restoring = false;
+                    }
+                }
             }
             return manager;
         }
@@ -74,7 +111,8 @@ public final class TunnelService extends VpnService implements TunnelBackend {
         if (intent != null && Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
             try {
                 showForeground();
-            } catch (IllegalStateException | SecurityException denied) {
+            } catch (RuntimeException denied) {
+                BootReceiver.discard(this);
                 stopSelf(id);
                 return START_NOT_STICKY;
             }
@@ -114,31 +152,20 @@ public final class TunnelService extends VpnService implements TunnelBackend {
     private void restore(int id) {
         synchronized (controller) {
             try {
-                if (revoked || manager != null) return;
-                Set<String> saved = BootReceiver.pending(this);
-                if (saved.isEmpty()) return;
-                restoring = true;
-                session().restore(saved);
-            } catch (StoreException ignored) {
-                // Keep the vault untouched if it could not be opened.
+                bootStart = true;
+                session();
+            } catch (StoreException | RuntimeException unavailable) {
+                // The user can still start tunnels manually after storage recovers.
             } finally {
-                restoring = false;
+                bootStart = false;
                 if (tun == null && stopSelfResult(id)) stopForeground(STOP_FOREGROUND_REMOVE);
             }
         }
     }
 
-    private void rememberActive() {
-        if (revoked) return;
-        Set<String> active = new HashSet<>();
-        for (TunnelPolicy.Attempt attempt : devices.keySet()) active.add(attempt.id);
-        BootReceiver.remember(this, active);
-    }
-
     @Override
     public void onRevoke() {
         synchronized (controller) {
-            BootReceiver.remember(this, Collections.emptySet());
             closeSession();
         }
         stopSelf();
@@ -152,6 +179,7 @@ public final class TunnelService extends VpnService implements TunnelBackend {
 
     @Override
     public void onDestroy() {
+        unregisterReceiver(shutdown);
         synchronized (controller) {
             // Destruction during shutdown is not a user request to disconnect.
             closeSession();
@@ -181,10 +209,7 @@ public final class TunnelService extends VpnService implements TunnelBackend {
             stopSelf();
             return;
         }
-        // A different VPN may have started while we were loading the encrypted profiles.
-        if (revoked
-                || (restoring && tun == null && BootReceiver.anotherVpnActive(this))
-                || prepare(this) != null) throw new IllegalStateException();
+        if (revoked || (!restoring && prepare(this) != null)) throw new IllegalStateException();
         Builder builder =
                 new Builder()
                         .setSession("WireGuard")
@@ -206,7 +231,7 @@ public final class TunnelService extends VpnService implements TunnelBackend {
             throw new AssertionError();
         }
         // Start while the activity is visible. onStartCommand checks the committed TUN.
-        if (tun == null && !restoring) startService(new Intent(this, TunnelService.class));
+        if (tun == null && !bootStart) startService(new Intent(this, TunnelService.class));
         ParcelFileDescriptor next = builder.establish();
         if (next == null) throw new IllegalStateException();
         releaseTun();
@@ -224,16 +249,12 @@ public final class TunnelService extends VpnService implements TunnelBackend {
         devices.put(attempt, device);
         // Ready for dispatch. The UI reports handshake time separately.
         events.online(attempt);
-        rememberActive();
     }
 
     @Override
     public void stop(TunnelPolicy.Attempt attempt) {
         NativeDevice device = devices.remove(attempt);
-        if (device != null) {
-            rememberActive();
-            device.shutdown();
-        }
+        if (device != null) device.shutdown();
     }
 
     long[] stats(ManagerSession.Row row) {
