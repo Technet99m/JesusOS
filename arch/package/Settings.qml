@@ -25,7 +25,9 @@ FloatingWindow {
             if (!appearance.typing)
                 return
             const row = appearance.customRow
-            const bottom = row.mapToItem(contentItem, 0, row.height).y + 20
+            // Rotation with the keyboard open can leave just 84 px for the hint and field.
+            const margin = Math.max(0, Math.min(20, (height - row.height) / 2))
+            const bottom = row.mapToItem(contentItem, 0, row.height).y + margin
             contentY = Math.max(0, Math.min(bottom - height, contentHeight - height))
         }
         onHeightChanged: Qt.callLater(revealCustom)

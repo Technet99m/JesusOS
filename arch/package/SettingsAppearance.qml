@@ -45,6 +45,7 @@ Rectangle {
     // Leaving the field also closes the on-screen keyboard.
     function choose(tint) {
         hex.focus = false
+        hex.edited = false
         MobileTheme.setTint(tint)
         hex.text = MobileTheme.tint
     }
@@ -203,6 +204,8 @@ Rectangle {
                 spacing: 8
                 TextField {
                     id: hex
+                    // Keep unfinished input local when another window changes the tint.
+                    property bool edited: false
                     width: parent.width - apply.width - 8
                     height: 48
                     leftPadding: 48
@@ -219,10 +222,11 @@ Rectangle {
                     selectedTextColor: MobileTheme.accentInk
                     Accessible.name: "Custom hex color"
                     Component.onCompleted: text = MobileTheme.tint
+                    onTextEdited: edited = text !== MobileTheme.tint
                     onTextChanged: custom.refused = false
                     onAccepted: custom.apply()
-                    // Typing replaces the old color.
-                    onActiveFocusChanged: if (activeFocus)
+                    // Select the saved color for replacement, never a resumed draft.
+                    onActiveFocusChanged: if (activeFocus && !edited)
                         Qt.callLater(selectAll)
                     background: Rectangle {
                         radius: 12
@@ -262,7 +266,7 @@ Rectangle {
     Connections {
         target: MobileTheme
         function onTintChanged() {
-            if (!hex.activeFocus)
+            if (!hex.edited)
                 hex.text = MobileTheme.tint
         }
     }

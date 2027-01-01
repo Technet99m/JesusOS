@@ -32,8 +32,18 @@ ShellRoot {
         panel.availableHeight: height - 54 - 48 - 10 - 8 - 8
     }
     Settings {
+        id: settings
         device: phone
         mono: "JetBrains Mono"
+    }
+    function findItem(item, match) {
+        if (match(item))
+            return item
+        for (const child of item.children) {
+            const found = findItem(child, match)
+            if (found)
+                return found
+        }
     }
     IpcHandler {
         target: "test"
@@ -45,6 +55,32 @@ ShellRoot {
         }
         function tint(value: string): void {
             MobileTheme.setTint(value)
+        }
+        function editTint(value: string): void {
+            const field = root.findItem(settings.contentItem, item => item instanceof TextInput)
+            field.text = value
+            field.textEdited()
+            field.accepted()
+            field.focus = false
+        }
+        function resumeTint(width: int, height: int): void {
+            const window = settings.contentItem.Window.window
+            window.width = width
+            window.height = height
+            root.findItem(settings.contentItem, item => item instanceof TextInput).forceActiveFocus()
+        }
+        function editor(): string {
+            const page = settings.contentItem
+            const row = root.findItem(page, item => item instanceof SettingsAppearance).customRow
+            const field = root.findItem(row, item => item instanceof TextInput)
+            const y = row.mapToItem(page, 0, 0).y
+            return JSON.stringify({
+                text: field.text,
+                selected: field.selectedText,
+                refused: row.refused,
+                visible: field.activeFocus && y >= 0 && y + row.height <= page.height,
+                height: page.height
+            })
         }
         function state(): string {
             const all = {

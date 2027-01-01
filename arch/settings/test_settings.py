@@ -293,6 +293,23 @@ class Settings(unittest.TestCase):
         self.start(simulated=True)
         self.become(tint="#87d5d3", panelColor="#304447")
 
+    def test_unfinished_tint_survives_switch_and_short_rotation(self):
+        self.start(simulated=True)
+        self.assertEqual(self.call("editTint fa"), "")
+        self.assertEqual(self.call("tint #b3aef5"), "")
+        self.become(tint="#b3aef5")
+        for width, height in ((350, 501), (782, 102), (630, 84)):
+            self.assertEqual(self.call(f"resumeTint {width} {height}"), "")
+            self.wait(
+                lambda h=height: json.loads(self.call("editor"))["height"] == h,
+                "resize Settings",
+            )
+            self.wait(lambda: json.loads(self.call("editor"))["visible"], "show tint")
+            editor = json.loads(self.call("editor"))
+            self.assertEqual(editor["text"], "fa")
+            self.assertFalse(editor["selected"])
+            self.assertTrue(editor["refused"])
+
     def test_only_the_clock_is_saved_on_the_phone(self):
         self.install(*TOOLS)
         self.start()
