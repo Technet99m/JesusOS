@@ -42,6 +42,9 @@ final class LiveLine {
     private final Listener listener;
     private Context window;
     private LinearLayout line;
+    private WindowManager.LayoutParams params;
+    private LivePlace place;
+    private boolean keyboard, undo;
 
     LiveLine(Context app, Listener listener) {
         this.app = app;
@@ -111,6 +114,8 @@ final class LiveLine {
 
     void show(List<LiveChat> chats, LiveChat replaced) {
         if (line == null && !add()) return;
+        undo = replaced != null;
+        place();
         List<LiveChat> order = sorted(chats);
         List<String[]> parts = new ArrayList<>();
         if (replaced != null)
@@ -194,6 +199,7 @@ final class LiveLine {
         window.getSystemService(WindowManager.class).removeViewImmediate(line);
         StatusProvider.line(app, 0);
         line = null;
+        params = null;
         window = null;
     }
 
@@ -208,7 +214,9 @@ final class LiveLine {
                         R.style.JosTheme);
         line = new Touch(window);
         line.setBaselineAligned(false);
-        WindowManager.LayoutParams params =
+        // Both focus flags together leave the keyboard to the app, but in front of this window. With
+        // only the first one, the line would cover the keys.
+        params =
                 new WindowManager.LayoutParams(
                         Math.min(
                                 window.getResources().getDisplayMetrics().widthPixels - dp(2 * GAP),
@@ -216,6 +224,7 @@ final class LiveLine {
                         dp(HEIGHT),
                         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
                                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                                 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                         PixelFormat.TRANSLUCENT);
@@ -224,6 +233,8 @@ final class LiveLine {
         params.windowAnimations = android.R.style.Animation_Toast;
         params.setFitInsetsTypes(
                 WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        place = LivePlace.BOTTOM;
+        keyboard = false;
         line.setAccessibilityDelegate(
                 new View.AccessibilityDelegate() {
                     @Override
@@ -249,9 +260,7 @@ final class LiveLine {
                     }
                 });
         line.addOnLayoutChangeListener(
-                (v, left, top, right, bottom, a, b, c, d) ->
-                        v.setSystemGestureExclusionRects(
-                                List.of(new Rect(0, 0, right - left, bottom - top))));
+                (v, left, top, right, bottom, a, b, c, d) -> keepGestures());
         try {
             window.getSystemService(WindowManager.class).addView(line, params);
             StatusProvider.line(app, HEIGHT + GAP);
@@ -259,9 +268,42 @@ final class LiveLine {
         } catch (RuntimeException refused) {
             // "Display over other apps" was turned off. The notification still works.
             line = null;
+            params = null;
             window = null;
             return false;
         }
+    }
+
+    /**
+     * Makes way for the keyboard. The window stays, because Android only tells a visible one when
+     * the keyboard is gone. So does the room that apps leave for it.
+     */
+    private void place() {
+        LivePlace next = LivePlace.of(keyboard, undo);
+        if (next == place) return;
+        place = next;
+        boolean away = next == LivePlace.AWAY, above = next == LivePlace.ABOVE;
+        // A screen reader goes by the view. Touches only pass through a window that is clear itself.
+        line.setAlpha(away ? 0 : 1);
+        params.alpha = away ? 0 : 1;
+        if (away) params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        else params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        params.setFitInsetsTypes(
+                WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout()
+                        | (above ? WindowInsets.Type.ime() : 0));
+        params.y = above ? dp(GAP) : 0;
+        keepGestures();
+        window.getSystemService(WindowManager.class).updateViewLayout(line, params);
+    }
+
+    /** A swipe up on the line is the line's, unless it is away. */
+    private void keepGestures() {
+        if (line == null) return;
+        line.setSystemGestureExclusionRects(
+                place == LivePlace.AWAY
+                        ? List.of()
+                        : List.of(new Rect(0, 0, line.getWidth(), line.getHeight())));
     }
 
     private int dp(float value) {
@@ -299,6 +341,19 @@ final class LiveLine {
                                     return true;
                                 }
                             });
+        }
+
+        @Override
+        public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+            boolean open = insets.isVisible(WindowInsets.Type.ime());
+            // Later, because Android is still laying out this window.
+            post(
+                    () -> {
+                        if (line != this) return;
+                        keyboard = open;
+                        place();
+                    });
+            return super.onApplyWindowInsets(insets);
         }
 
         /** The one place that sees every event once, whoever handles it. */

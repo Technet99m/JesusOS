@@ -147,6 +147,14 @@ public final class LiveReplyStateTest {
         check(!undo.releases("b", done, false, false));
     }
 
+    /** The keys stay free, and Undo stays in reach of whoever types on. */
+    private static void place() {
+        check(LivePlace.of(false, false) == LivePlace.BOTTOM);
+        check(LivePlace.of(false, true) == LivePlace.BOTTOM);
+        check(LivePlace.of(true, false) == LivePlace.AWAY);
+        check(LivePlace.of(true, true) == LivePlace.ABOVE);
+    }
+
     /** One touch on the line is either the line's or the Undo button's. */
     private static void touch() {
         LiveTouch t = new LiveTouch(8);
@@ -412,6 +420,7 @@ public final class LiveReplyStateTest {
         owner();
         undo();
         touch();
+        place();
         System.out.println("Live reply state checks passed");
     }
 }
