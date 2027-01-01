@@ -22,8 +22,11 @@
     </style>
 
     <style name="Key">
-        <item name="android:layout_width">58sp</item>
+        <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">3dp</item>
+        <!-- Line heights, not letters. Three hold "kernel" at every text size. -->
+        <item name="android:ems">3</item>
         <item name="android:fontFamily">variable-label-medium-emphasized</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
