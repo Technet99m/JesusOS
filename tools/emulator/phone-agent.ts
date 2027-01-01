@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { infer, requestFrom, requestId } from "./ask-model";
 import { checkLineageShell } from "./identity";
 import type { RecordStep } from "./live-t3";
+import { requireNoController } from "./phone-guest";
 
 const app = "org.jesusos.phoneagent";
 const practice = "org.jesusos.phonepractice";
@@ -250,6 +251,7 @@ export async function phoneAgent(
   const shell = (line: string) => command(["shell", line], 12000);
   const host = phoneBridge(boot, command);
   await checkLineageShell(command, boot);
+  await requireNoController(command);
   const math = mode === "calculator";
   for (const name of [
     ...(math ? [] : ["PhonePractice"]),
@@ -463,6 +465,7 @@ export async function setupDarkThemeLab(
   record: RecordStep,
 ) {
   await checkLineageShell(command, boot);
+  await requireNoController(command);
   for (const apk of ["PhoneAgentTests", "PhoneAgentLab"]) {
     if (
       !/^Success$/m.test(

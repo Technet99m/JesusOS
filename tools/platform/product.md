@@ -45,6 +45,36 @@ Only `Android.bp`, `AndroidManifest.xml`, `src/**/*.java` `res/**/*.xml` and the
 
 Run [build-phone.sh](build-phone.sh) again from a fresh Bash process. Check that the image boots and the package `org.jesusos.assistant` is present before installing any test apps. Verify that the system can invoke the selected assistant from both the launcher and another unlocked app. The staging checks alone do not verify a successful Android build or boot.
 
+## Background volume and brightness
+
+A local T3 chat can read and change media volume and screen brightness with any app in front and Phone Use off. The runtime connects to the abstract socket `org.jesusos.system.v1` in the `org.jesusos.phoneagent` process.
+
+The product grants the controller only what this needs. Staging refuses anything wider.
+
+- `WRITE_SETTINGS` is its only permission. Android grants it to a preinstalled app, so there is no privileged app or allowlist.
+- `android:persistent="true"` starts the process at first unlock. Android 17 silently ignores volume changes from an ordinary background process. It also means `adb install -r` cannot update the built-in controller. The lab suites that install their own copy need an image staged without `JESUSOS_LOCAL`.
+- No new SELinux allow rule. A `neverallow` in [jesus_phone.te](../phone-agent/jesus_phone.te) stops the policy build if another app or service may connect.
+
+The cross-layer test runs the real `phone-mcp` against the real endpoint classes in a private user and network namespace. Android's settings and audio services, the SELinux labels and the persistent process are simulated. It needs Go, a JDK 17 or later and the same JSON library as the [controller checks](../../apps/PhoneAgent/check.sh). Without that variable it is skipped.
+
+```bash
+ANDROID_JSON_JAR=/path/to/json.jar bun test tools/platform/system-controls.test.ts
+```
+
+Check the rest on a booted image that has never had Phone Use enabled. Unlock it once, sign the local T3 chat in, then open another app.
+
+```bash
+adb shell dumpsys package org.jesusos.phoneagent | grep WRITE_SETTINGS     # granted=true
+adb shell ps -AZ | grep org.jesusos.phoneagent                             # u:r:jesus_phone:s0
+adb shell settings get secure enabled_accessibility_services               # no phoneagent
+adb shell dumpsys window | grep mCurrentFocus                              # the other app
+adb shell cmd media_session volume --stream 3 --get
+adb shell settings get system screen_brightness
+adb shell settings get system screen_brightness_mode
+```
+
+Ask the chat to change each setting while the other app stays in front, for example from a linked T3 client. Repeat the last four commands. The values must match the chat's reply, and the mode and front app must not change. Repeat with adaptive brightness on and after a reboot.
+
 ## Include the native mobile client
 
 For a local runtime image, you can also stage a [source-built release](../native-agents/README.md) of `org.jesusos.mobile`. Set these variables before both `apply` and `verify`, alongside `JESUSOS_LOCAL`. Use the lowercase SHA-256 from the verified release record. Keep the APK outside the source trees and provide an absolute path without symlinks or hard links.

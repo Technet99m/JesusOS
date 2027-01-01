@@ -7,6 +7,26 @@ type Command = (
   input?: Uint8Array,
 ) => Promise<string>;
 
+const controller = "org.jesusos.phoneagent";
+
+// Android never updates a persistent app in place. A built-in controller cannot stand in
+// for the test copy either: it refuses the rooted test shell and has no lab provider.
+export async function requireNoController(command: Command) {
+  const listing = await command([
+    "shell",
+    "pm list packages -f --user 0 " + controller,
+  ]);
+  for (const line of listing.split(/\r?\n/)) {
+    const path = line.match(/^package:(.+)=org\.jesusos\.phoneagent$/)?.[1];
+    if (path)
+      throw Error(
+        "Phone Use is already installed at " +
+          path +
+          ", and Android does not replace it. Use a fresh guest with an image without preinstalled Phone Use, staged without JESUSOS_LOCAL",
+      );
+  }
+}
+
 // Setup for an isolated userdebug guest. No task is created or authorised here.
 export async function setupPhoneGuest(
   dir: string,
@@ -15,7 +35,8 @@ export async function setupPhoneGuest(
 ) {
   await checkLineageShell(command, boot);
   const shell = (line: string) => command(["shell", line], 12000);
-  const app = "org.jesusos.phoneagent";
+  const app = controller;
+  await requireNoController(command);
   const installed = await command(
     ["install", "-r", "-t", "--user", "0", join(dir, "PhoneAgent.apk")],
     60000,

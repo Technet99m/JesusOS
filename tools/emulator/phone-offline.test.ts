@@ -105,7 +105,7 @@ test("leave the integrated controller and debugging state intact on the wrong im
       calls.push(args);
       if (args[1]?.includes("boot_id"))
         return "boot 2000 0 Enforcing 1 userdebug lineage_sdk_phone_x86_64 24.0 1";
-      return "package:org.jesusos.phoneagenttests\npackage:org.jesusos.phoneagent";
+      return "package:/data/app/x==/base.apk=org.jesusos.phoneagenttests\npackage:/product/app/JesusPhoneAgent/JesusPhoneAgent.apk=org.jesusos.phoneagent";
     };
     await expect(
       runPhoneTests("", "boot", command, () => {}, tests),
@@ -113,7 +113,7 @@ test("leave the integrated controller and debugging state intact on the wrong im
     expect(calls).toHaveLength(2);
     expect(calls[1]).toEqual([
       "shell",
-      "pm list packages -s --user 0 org.jesusos.phoneagent",
+      "pm list packages -f --user 0 org.jesusos.phoneagent",
     ]);
   }
 });
