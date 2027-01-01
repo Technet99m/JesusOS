@@ -36,6 +36,7 @@ if (($#)); then
       packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
       packages_apps_Contacts) project=packages/apps/Contacts ;;
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
+      packages_apps_Messaging) project=packages/apps/Messaging ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
       packages_apps_LineageParts) project=packages/apps/LineageParts ;;
       packages_apps_ExactCalculator) project=packages/apps/ExactCalculator ;;
