@@ -5,10 +5,13 @@
 package com.android.systemui.shared.system;
 
 import android.graphics.Insets;
+import android.os.IBinder;
 import android.view.InsetsFrameProvider;
 import android.view.WindowInsets;
 import android.view.WindowManager.LayoutParams;
 
+import java.lang.reflect.Proxy;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 
 /** The room for the chat line, with Android's own inset classes and without a device. */
@@ -18,6 +21,7 @@ public final class ChatLineTest {
     public static void main(String[] args) throws Exception {
         room();
         newBar();
+        lateDeath();
         overrides();
         changedInPlace();
         System.out.println("ChatLineTest passed");
@@ -41,6 +45,64 @@ public final class ChatLineTest {
         check(new ChatLine(null, null, null, null).heightDp() == 50);
         line(0);
         check(new ChatLine(null, null, null, null).heightDp() == 0);
+    }
+
+    /** The assistant dies and starts again, and the news of its death comes after the new line. */
+    private static void lateDeath() throws Exception {
+        ArrayDeque<Runnable> main = new ArrayDeque<>();
+        int[] changes = {0};
+        line(0);
+        ChatLine line = new ChatLine(null, main::add, null, () -> changes[0]++);
+        var started = ChatLine.class.getDeclaredField("mStarted");
+        started.setAccessible(true);
+        started.setBoolean(line, true);
+
+        Token first = new Token(), second = new Token();
+        set(line, 50, first);
+        IBinder.DeathRecipient firstGone = first.recipient;
+        check(line.heightDp() == 50 && firstGone != null);
+
+        firstGone.binderDied();
+        set(line, 40, second);
+        // Unlinked with the same recipient. Android throws for any other
+        check(first.recipient == null && second.recipient != null);
+        main.remove().run();
+        check(line.heightDp() == 40 && second.recipient != null && changes[0] == 2);
+
+        second.recipient.binderDied();
+        main.remove().run();
+        check(line.heightDp() == 0 && second.recipient == null && changes[0] == 3);
+        check(main.isEmpty());
+    }
+
+    /** A binder that only knows who wants to hear of its death. */
+    private static final class Token {
+        IBinder.DeathRecipient recipient;
+        final IBinder binder =
+                (IBinder)
+                        Proxy.newProxyInstance(
+                                ChatLineTest.class.getClassLoader(),
+                                new Class<?>[] {IBinder.class},
+                                (proxy, method, args) -> {
+                                    switch (method.getName()) {
+                                        case "linkToDeath":
+                                            check(recipient == null);
+                                            recipient = (IBinder.DeathRecipient) args[0];
+                                            return null;
+                                        case "unlinkToDeath":
+                                            check(recipient == args[0]);
+                                            recipient = null;
+                                            return true;
+                                        default:
+                                            throw new AssertionError(method);
+                                    }
+                                });
+    }
+
+    private static void set(ChatLine line, int height, Token token) throws Exception {
+        var set = ChatLine.class.getDeclaredMethod("set", int.class, IBinder.class);
+        set.setAccessible(true);
+        set.invoke(line, height, token.binder);
     }
 
     /** WindowManager throws if the types change after the window was added. */

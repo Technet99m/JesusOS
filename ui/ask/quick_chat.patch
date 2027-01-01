@@ -30,10 +30,10 @@ index 0f370f7..935c6f1 100644
  }
 diff --git a/packages/SystemUI/shared/src/com/android/systemui/shared/system/ChatLine.java b/packages/SystemUI/shared/src/com/android/systemui/shared/system/ChatLine.java
 new file mode 100644
-index 0000000..9a682bb
+index 0000000..a65b581
 --- /dev/null
 +++ b/packages/SystemUI/shared/src/com/android/systemui/shared/system/ChatLine.java
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,193 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -92,7 +92,7 @@ index 0000000..9a682bb
 +    private boolean mStarted;
 +    private int mHeightDp = sHeightDp;
 +    private IBinder mToken;
-+    private final IBinder.DeathRecipient mGone;
++    private IBinder.DeathRecipient mGone;
 +
 +    /** @param changed runs on the main thread when {@link #heightDp} has changed */
 +    public ChatLine(Context context, Executor main, Executor background, Runnable changed) {
@@ -100,7 +100,6 @@ index 0000000..9a682bb
 +        mMain = main;
 +        mBackground = background;
 +        mChanged = changed;
-+        mGone = () -> mMain.execute(() -> set(0, null));
 +    }
 +
 +    /** Whether the user left the swipe from a bottom corner on. */
@@ -203,8 +202,10 @@ index 0000000..9a682bb
 +        forget();
 +        if (token != null) {
 +            try {
-+                token.linkToDeath(mGone, 0);
++                IBinder.DeathRecipient gone = () -> mMain.execute(() -> gone(token));
++                token.linkToDeath(gone, 0);
 +                mToken = token;
++                mGone = gone;
 +            } catch (RemoteException gone) {
 +                height = 0;
 +            }
@@ -215,9 +216,15 @@ index 0000000..9a682bb
 +        mChanged.run();
 +    }
 +
++    /** This can come late, when another token has already replaced this one. */
++    private void gone(IBinder token) {
++        if (token == mToken) set(0, null);
++    }
++
 +    private void forget() {
 +        if (mToken != null) mToken.unlinkToDeath(mGone, 0);
 +        mToken = null;
++        mGone = null;
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java b/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
@@ -647,7 +654,7 @@ index 81f09e6..043b983 100644
                  && mOptionalInvocationEffectGestureController.get().isGestureEffectEnabled()) {
              mOptionalInvocationEffectGestureController.get().hideGestureEffect();
 diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java b/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
-index 75a441c..3282f4c 100644
+index 75a441c..62260f7 100644
 --- a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
 +++ b/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
 @@ -142,6 +142,7 @@ import com.android.systemui.shared.rotation.RotationButton;
@@ -691,15 +698,20 @@ index 75a441c..3282f4c 100644
              mCommandQueue.removeCallback(this);
              Trace.beginSection("NavigationBar#removeViewImmediate");
              try {
-@@ -1841,7 +1847,13 @@ public class NavigationBar extends ViewController<NavigationBarView> implements
+@@ -1841,7 +1847,18 @@ public class NavigationBar extends ViewController<NavigationBarView> implements
          final InsetsFrameProvider navBarProvider =
                  new InsetsFrameProvider(mInsetsSourceOwner, 0, WindowInsets.Type.navigationBars());
          if (insetsHeight != -1 && !mEdgeBackGestureHandler.isButtonForcedVisible()) {
 -            navBarProvider.setInsetsSize(Insets.of(0, 0, 0, insetsHeight));
 +            final Insets bar = Insets.of(0, 0, 0, insetsHeight);
-+            navBarProvider.setInsetsSize(mChatLine.above(
-+                    bar, true /* atBottom */,
-+                    userContext.getResources().getDisplayMetrics().density));
++            // The line is only on the default display. mIsOnDefaultDisplay isn't set for the first
++            // layout yet.
++            final boolean hasLine =
++                    mContext.getDisplayId() == mDisplayTracker.getDefaultDisplayId();
++            navBarProvider.setInsetsSize(hasLine
++                    ? mChatLine.above(bar, true /* atBottom */,
++                            userContext.getResources().getDisplayMetrics().density)
++                    : bar);
 +            navBarProvider.setInsetsSizeOverrides(ChatLine.without(bar));
 +        } else {
 +            navBarProvider.setInsetsSizeOverrides(ChatLine.without(null));

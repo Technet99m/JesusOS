@@ -127,7 +127,7 @@ tmp=$(mktemp -d)
 (cd "$tmp" && git apply --include='*/AssistantKeyHandoff.java' "$ask/assistant_keyboard.patch" &&
   git apply --include='*/AssistantImeGuard.java' "$ask/assistant_ime.patch")
 javac --release 11 -Xlint:all -Werror -d "$tmp" \
-  $(find "$tmp" -name '*.java') "$ask"/tests/*.java
+  $(find "$tmp" -name '*.java') "$ask"/tests/Assistant*Test.java
 java -cp "$tmp" com.android.server.input.AssistantKeyHandoffTest
 java -cp "$tmp" com.android.server.wm.AssistantImeGuardTest
 ```
