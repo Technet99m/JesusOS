@@ -39,7 +39,7 @@ When a reverse proxy terminates TLS, preserve the external Host header including
 
 ## Offline regression checks
 
-From the patched export’s `apps/mobile`, run `pnpm exec vp test run --project unit src/native/pendingPhoneRoute.test.ts src/lib/rootNavigation.test.ts`. A cold card waits up to 75 seconds for phone registration while saved machines remain usable. A timeout offers the web app without assuming that pairing failed.
+From the patched export’s `apps/mobile`, run `pnpm exec vp test run --project unit src/state/workspaceModel.test.ts src/state/workspace-connection-atoms.test.ts src/native/pendingPhoneRoute.test.ts src/lib/rootNavigation.test.ts`. When Android reports no network, an enabled and connected loopback workspace still counts as ready. Cached data and disconnected sessions do not. A cold card waits up to 75 seconds for phone registration while saved machines remain usable. A timeout offers the web app without assuming that pairing failed.
 
 The native client asks the provider to recheck its session on the first request after 12 hours or after a gateway rejection. An established socket stays open. The transport never retries the rejected request. Run the interceptor fixture with a Kotlin 2.3 compiler. Set `host_cp` to the colon-separated JVM OkHttp 4.12, Okio 3.6 and Android `json-prebuilt.jar` paths, and `react_api` to the React Android 0.88.1 release API jar from Gradle. This test uses a terminal interceptor and needs no device or listening socket.
 

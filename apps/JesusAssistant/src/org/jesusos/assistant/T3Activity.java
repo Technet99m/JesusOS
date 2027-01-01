@@ -490,28 +490,41 @@ public final class T3Activity extends Activity {
         refresh = false;
         // An ordinary launch may need the account cover, but does not need a WebView.
         if (preferMobile && !missed && MobileClient.available(this)) {
-            int launch = ++launchGeneration;
-            worker.execute(
-                    () -> {
-                        Boolean account = AgentsStatus.signedIn();
-                        runOnUiThread(
-                                () -> {
-                                    if (!resumed || launch != launchGeneration) return;
-                                    if (account != null) signedIn = account;
-                                    if (Boolean.TRUE.equals(account))
-                                        preferences().edit().remove(LATER).apply();
-                                    if (Boolean.FALSE.equals(signedIn)
-                                            && requestedPath == null
-                                            && !preferences().getBoolean(LATER, false)) {
-                                        useWithoutAccount = false;
-                                        cover = Cover.SIGNED_OUT;
-                                        render();
-                                    } else launchMobile(reload);
-                                });
-                    });
+            checkMobileAccount(++launchGeneration, reload, SystemClock.elapsedRealtime());
             return;
         }
         showWeb(reload);
+    }
+
+    // jesusd publishes the socket only after its server is ready. A first launch from Home
+    // can arrive earlier. Never let a delayed check open a client after pause or a new launch.
+    private void checkMobileAccount(int launch, boolean reload, long start) {
+        if (!resumed || launch != launchGeneration) return;
+        worker.execute(
+                () -> {
+                    Boolean account = AgentsStatus.signedIn();
+                    runOnUiThread(
+                            () -> {
+                                if (!resumed || launch != launchGeneration) return;
+                                if (account != null) signedIn = account;
+                                if (Boolean.TRUE.equals(account))
+                                    preferences().edit().remove(LATER).apply();
+                                MobileStart next =
+                                        MobileStart.decide(
+                                                signedIn,
+                                                requestedPath != null,
+                                                preferences().getBoolean(LATER, false),
+                                                SystemClock.elapsedRealtime() - start);
+                                if (next == MobileStart.WAIT) {
+                                    root.postDelayed(
+                                            () -> checkMobileAccount(launch, reload, start), 500);
+                                } else if (next == MobileStart.OFFER) {
+                                    useWithoutAccount = false;
+                                    cover = Cover.SIGNED_OUT;
+                                    render();
+                                } else launchMobile(reload);
+                            });
+                });
     }
 
     private void launchMobile(boolean reload) {

@@ -219,7 +219,12 @@ public final class T3Tests extends Instrumentation {
         await(
                 CONNECT_MS,
                 () -> {
-                    if (!APP.equals(activePackage()) || node("t3_cover") == null) return false;
+                    String active = activePackage();
+                    if (MOBILE.equals(active)) {
+                        stage = "sign_in_skipped";
+                        throw new AssertionError();
+                    }
+                    if (!APP.equals(active) || node("t3_cover") == null) return false;
                     failOnError();
                     return button(node("t3_later"));
                 });

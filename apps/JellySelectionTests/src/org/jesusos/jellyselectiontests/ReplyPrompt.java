@@ -39,7 +39,7 @@ final class ReplyPrompt {
             SystemClock.sleep(500);
             if (!returned(origin)) back(windowId);
         }
-        await(5_000, () -> returned(origin));
+        await(5_000, () -> returned(origin) && !keyboard());
     }
 
     private void back(int windowId) {
