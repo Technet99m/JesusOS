@@ -1,5 +1,37 @@
+diff --git a/java/com/android/dialer/app/BaseActivity.java b/java/com/android/dialer/app/BaseActivity.java
+index b672ad9..2982ef4 100644
+--- a/java/com/android/dialer/app/BaseActivity.java
++++ b/java/com/android/dialer/app/BaseActivity.java
+@@ -24,15 +24,25 @@ import androidx.core.view.WindowInsetsCompat;
+ 
+ public class BaseActivity extends AppCompatActivity {
+     public void setupInsets(View rootView) {
+-        // Handle window insets for padding adjustments
++        setupInsets(rootView, View.NO_ID);
++    }
++
++    /** Opt in one bottom editor without resizing other screens for the keyboard. */
++    public void setupInsets(View rootView, int imeTargetId) {
+         ViewCompat.setOnApplyWindowInsetsListener(rootView, (view, insets) -> {
+             Insets systemInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+ 
++            int bottom = systemInsets.bottom;
++            View focus = imeTargetId == View.NO_ID ? null : view.findFocus();
++            if (focus != null && focus.getId() == imeTargetId && focus.isShown()) {
++                bottom = Math.max(bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
++            }
++
+             view.setPadding(
+                 view.getPaddingLeft(),
+                 systemInsets.top,
+                 view.getPaddingRight(),
+-                systemInsets.bottom
++                bottom
+             );
+             return WindowInsetsCompat.CONSUMED;
+         });
 diff --git a/java/com/android/dialer/app/calllog/CallLogFragment.java b/java/com/android/dialer/app/calllog/CallLogFragment.java
-index cd2371f..bcc94f7 100644
+index cd2371f..61e121b 100644
 --- a/java/com/android/dialer/app/calllog/CallLogFragment.java
 +++ b/java/com/android/dialer/app/calllog/CallLogFragment.java
 @@ -62,6 +62,7 @@ import com.android.dialer.common.Assert;
@@ -10,13 +42,15 @@ index cd2371f..bcc94f7 100644
  import com.android.dialer.database.CallLogQueryHandler.Listener;
  import com.android.dialer.location.GeoUtil;
  import com.android.dialer.oem.CequintCallerIdManager;
-@@ -342,6 +343,38 @@ public class CallLogFragment extends Fragment
+@@ -342,6 +343,40 @@ public class CallLogFragment extends Fragment
              new FilteredNumberAsyncQueryHandler(requireActivity()),
              activityType);
      recyclerView.setAdapter(adapter);
 +    if (!isCallLogActivity && callTypeFilter == CallLogQueryHandler.CALL_TYPE_ALL) {
 +      android.widget.EditText search = requireView().findViewById(R.id.phone_history_search);
 +      search.setVisibility(View.VISIBLE);
++      // Focus can move while the IME stays open, without a new inset from the system.
++      search.setOnFocusChangeListener((v, focused) -> v.requestApplyInsets());
 +      search.addTextChangedListener(
 +          new android.text.TextWatcher() {
 +            @Override
@@ -629,9 +663,18 @@ index 0852695..5d98f9e 100644
      if (searchFragment == null) {
        LogUtil.e("MainSearchController.closeSearch", "Search fragment is null.");
 diff --git a/java/com/android/dialer/main/impl/OldMainActivityPeer.java b/java/com/android/dialer/main/impl/OldMainActivityPeer.java
-index fd7d1c4..e77caa6 100644
+index fd7d1c4..d35087c 100644
 --- a/java/com/android/dialer/main/impl/OldMainActivityPeer.java
 +++ b/java/com/android/dialer/main/impl/OldMainActivityPeer.java
+@@ -175,7 +175,7 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
+     initLayout(savedInstanceState);
+     SmartDialPrefix.initializeNanpSettings(activity);
+ 
+-    activity.setupInsets(activity.findViewById(R.id.root_layout));
++    activity.setupInsets(activity.findViewById(R.id.root_layout), R.id.phone_history_search);
+   }
+ 
+   /** should be called before {@link AppCompatActivity#setContentView(int)}. */
 @@ -274,7 +274,15 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
        searchController.onRestoreInstanceState(savedInstanceState);
        bottomNav.selectTab(savedInstanceState.getInt(KEY_CURRENT_TAB));
