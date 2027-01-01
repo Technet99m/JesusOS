@@ -30,11 +30,13 @@ final class PackageActions {
             Pattern.compile("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+");
     private static final Pattern ID = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
     private static final String SCREEN =
-            " locked: ask the user to unlock the phone. busy: finish the phone task or the last"
-                    + " install first. unavailable: Android did not show the screen.";
+            " locked: ask the user to unlock the phone. busy: finish the phone task first."
+                    + " unavailable: Android did not show the screen.";
     private static final String ANSWER =
-            " Returns {operation, package, version, state}. The user then confirms on Android's own"
-                    + " screen, so poll packages.status and never claim success before it says so.";
+            " Returns {operation, package, state}, for an install also version. The user then"
+                    + " confirms on Android's own screen, so poll packages.status and never claim"
+                    + " success before it says so. busy: finish the phone task, or the install or"
+                    + " removal that still waits for the user.";
 
     private final Context context;
     private final PackageManager pm;
@@ -65,7 +67,8 @@ final class PackageActions {
                 "packages.info",
                 free(
                         "Read one installed app. package. Returns its version, signer, install"
-                            + " times and sensitive permissions. not_found: not installed, or it"
+                            + " times and the sensitive Android permissions it can ask for and"
+                            + " holds. Permissions of other apps are not listed. not_found: not installed, or it"
                             + " has no icon and is hidden from Phone Use.",
                         mine::info));
         actions.put(
@@ -90,11 +93,13 @@ final class PackageActions {
                 free(
                         "Read the state of an install or removal. operation. pending or confirming:"
                             + " not finished. installed, updated or removed: Android confirmed it."
-                            + " cancelled: the user declined. expired: nobody answered. unverified:"
+                            + " removed does not say which version. changed: the app changed before"
+                            + " Android asked, so nothing was done. cancelled: the user declined."
+                            + " expired: nobody answered. unverified:"
                             + " Android reported success, but the installed app does not match."
                             + " conflict, incompatible, invalid_app, storage, blocked, failed:"
                             + " Android refused."
-                                + SCREEN
+                                + " unavailable: Android did not show its screen."
                                 + " not_found: unknown, or Phone Use restarted. Check packages.info.",
                         mine::status));
     }
@@ -194,13 +199,13 @@ final class PackageActions {
     private JSONObject open(Intent screen) throws Refusal {
         ready();
         try {
-            if (ForegroundStart.open(context, screen)
-                    .get(ForegroundStart.LIMIT_MS + 1000, TimeUnit.MILLISECONDS))
+            if (ForegroundStart.open(context, screen, () -> true)
+                    .get(2 * ForegroundStart.LIMIT_MS + 1000, TimeUnit.MILLISECONDS))
                 return json("state", "opened");
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
         } catch (Exception late) {
-            // The main thread is stuck. Whether it opens later is unknown.
+            // Others are still ahead of it, or the main thread is stuck. Whether it opens later is unknown.
             throw new ActivityNotFoundException();
         }
         throw new Refusal("unavailable");
@@ -217,7 +222,8 @@ final class PackageActions {
                     + " label, version, versionCode, sha256, signer, sensitive, replaces}. A stage"
                     + " lasts 30 minutes and works once. damaged: the file changed on the way."
                     + " invalid_app: not an APK with a valid signature. incompatible: needs a newer"
-                    + " Android. too_large: over 512 MiB. busy: four stages wait already.";
+                    + " Android. too_large: over 512 MiB. busy: four stages wait already."
+                    + " denied or excluded: this app is off limits for agents.";
         }
 
         @Override
@@ -236,6 +242,12 @@ final class PackageActions {
             String file = AppFacts.line(text(args, 1, "file", 255), 80);
             restricted(UserManager.DISALLOW_INSTALL_APPS);
             ApkStage.Staged staged = ApkStage.add(context, file, size, sha256, from);
+            try {
+                guard(staged.app.name);
+            } catch (Refusal refused) {
+                ApkStage.discard(context, staged.id);
+                throw refused;
+            }
             AppFacts old = AppFacts.installed(pm, staged.app.name);
             try {
                 return json("stage", staged.id, "package", staged.app.name)
@@ -272,7 +284,7 @@ final class PackageActions {
         public Plan plan(JSONObject args) throws Refusal {
             String id = text(args, 1, "stage", 36);
             restricted(UserManager.DISALLOW_INSTALL_APPS);
-            ready();
+            mayChange();
             ApkStage.Staged staged = ApkStage.find(id);
             if (staged == null) throw new Refusal("expired");
             AppFacts app = staged.app;
@@ -294,9 +306,9 @@ final class PackageActions {
                             + "\nSize: " + staged.size + " bytes"
                             + "\nSHA-256: " + staged.sha256
                             + "\nSigned by: " + app.signer()
-                            + "\nCan ask for: "
+                            + "\nSensitive Android permissions: "
                             + (app.sensitive.isEmpty()
-                                    ? "no sensitive permissions"
+                                    ? "none found"
                                     : String.join(", ", app.sensitive))
                             + "\nAndroid asks once more before it installs.";
             return Plan.ask(
@@ -325,7 +337,8 @@ final class PackageActions {
     private final class Uninstall implements DeviceAction {
         @Override
         public String about() {
-            return "Remove an app and its data for good. package. The user approves it."
+            return "Remove an app, normally with its data. package. The user approves it. Android"
+                    + " removes the version that is installed when they confirm on its screen."
                     + ANSWER
                     + " system: part of Android, it can only be disabled under packages.settings."
                     + " denied: this app is off limits for agents. blocked: a device policy forbids"
@@ -336,7 +349,7 @@ final class PackageActions {
         public Plan plan(JSONObject args) throws Refusal {
             restricted(UserManager.DISALLOW_UNINSTALL_APPS);
             restricted(UserManager.DISALLOW_APPS_CONTROL);
-            ready();
+            mayChange();
             AppFacts app = app(args);
             guard(app.name);
             if (app.system) throw new Refusal("system");
@@ -344,10 +357,12 @@ final class PackageActions {
                             AskFirst.DELETE,
                             "Uninstall " + app.label + "?",
                             "Package: " + app.name
-                                    + "\nVersion: " + app.version()
+                                    + "\nVersion now: " + app.version()
                                     + "\nSigned by: " + app.signer()
-                                    + "\nThis also deletes the app's data on this phone. It cannot"
-                                    + " be undone.\nAndroid asks once more before it removes it.",
+                                    + "\nThis also deletes the app's data, unless Android offers to"
+                                    + " keep it. It cannot be undone.\nAndroid asks once more. It"
+                                    + " removes the version that is installed when you confirm"
+                                    + " there.",
                             app.label + " (" + app.name + ")",
                             gone -> PackageOperations.uninstall(context, app))
                     .bind(AppFacts.state(app));
@@ -382,7 +397,13 @@ final class PackageActions {
     /** Whether a screen could open now, so that the user is not asked in vain. */
     private void ready() throws Refusal {
         if (ForegroundStart.locked(context)) throw new Refusal("locked");
-        if (AgentService.running() || PackageOperations.busy()) throw new Refusal("busy");
+        if (AgentService.running()) throw new Refusal("busy");
+    }
+
+    /** One install or removal at a time. Opening an app does not have to wait for it. */
+    private void mayChange() throws Refusal {
+        ready();
+        if (PackageOperations.busy()) throw new Refusal("busy");
     }
 
     private static String text(JSONObject args, int fields, String name, int limit)

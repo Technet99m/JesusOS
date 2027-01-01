@@ -13,6 +13,8 @@ import java.util.List;
 public class Context {
     public static final List<Intent> shown = new ArrayList<>();
     public static boolean foreground;
+    /** Happens while our own window comes to the front. */
+    public static Runnable meanwhile;
     public static File files;
     private static final PackageManager pm = new PackageManager();
 
@@ -43,10 +45,16 @@ public class Context {
             shown.add(intent);
             return;
         }
+        // Otherwise Android can bring back the task of an earlier screen instead of ours.
+        int fresh = Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK;
+        if ((intent.flags & fresh) != fresh) throw new AssertionError("old task");
         if (!foreground) {
             SystemClock.advance(5000); // No error, and nothing happens.
             return;
         }
+        Runnable now = meanwhile;
+        meanwhile = null;
+        if (now != null) now.run();
         try {
             ((Activity) intent.type.getDeclaredConstructor().newInstance()).resume();
         } catch (ReflectiveOperationException impossible) {

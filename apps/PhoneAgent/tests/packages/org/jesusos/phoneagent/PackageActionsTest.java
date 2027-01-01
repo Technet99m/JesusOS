@@ -34,6 +34,7 @@ public final class PackageActionsTest {
         Context.files = Files.createTempDirectory("apk-stage").toFile();
         staging();
         install();
+        permissions();
         update();
         refusedByUser();
         changedTarget();
@@ -42,6 +43,8 @@ public final class PackageActionsTest {
         foreground();
         late();
         uninstall();
+        handoff();
+        hidden();
         screens();
         reads();
         restart();
@@ -114,7 +117,7 @@ public final class PackageActionsTest {
                     "File from the agent: notes.apk",
                     "SHA-256: " + hash(V1),
                     "Signed by: " + hash("a"),
-                    "Can ask for: camera, write settings",
+                    "Sensitive Android permissions: camera, write settings",
                 }) {
             if (!asked.text.contains(part)) throw new AssertionError(part);
         }
@@ -140,6 +143,32 @@ public final class PackageActionsTest {
         error("expired", request("packages.install", "stage", stage));
         same(1, PackageInstaller.committed);
         error("not_found", run("packages.status", "operation", "other"));
+    }
+
+    private static void permissions() throws Exception {
+        String app = NOTES + ";1;1;Notes;a;34;";
+        String health = "android.permission.health.READ_HEART_RATE";
+        String voicemail = "com.android.voicemail.permission.ADD_VOICEMAIL";
+        reset();
+        start("packages.install", "stage", stage(app + health + "," + voicemail));
+        line("Sensitive Android permissions: health read heart rate, add voicemail");
+        // Nobody can write into the question with the name of a permission.
+        for (String other :
+                new String[] {
+                    "",
+                    "android.permission.INTERNET",
+                    "com.evil.CAMERA",
+                    "android.permission.CAMERA ok.CAMERA",
+                    "android.permission.health.UNKNOWN",
+                }) {
+            reset();
+            start("packages.install", "stage", stage(app + other));
+            line("Sensitive Android permissions: none found");
+        }
+    }
+
+    private static void line(String line) {
+        if (!asked.text.contains("\n" + line + "\n")) throw new AssertionError(asked.text);
     }
 
     private static void update() throws Exception {
@@ -257,13 +286,13 @@ public final class PackageActionsTest {
                     "org.jesusos.phoneagent", "org.jesusos.assistant", "org.jesusos.mobile"
                 }) {
             String apk = own + ";1;1;X;a;30;";
-            error("denied", request("packages.install", "stage", stage(apk)));
+            error("denied", put(apk));
+            same(1, PackageInstaller.sessions.size()); // Only the one from above.
             PackageManager.put(apk);
             error("denied", request("packages.uninstall", "package", own));
         }
         SystemClock.advance(ApkStage.LIFE_MS);
         AppExclusions.excluded = NOTES;
-        error("excluded", request("packages.install", "stage", stage(V2)));
         error("excluded", request("packages.uninstall", "package", NOTES));
         error("excluded", run("packages.info", "package", NOTES));
         error("excluded", run("packages.launch", "package", NOTES));
@@ -406,8 +435,7 @@ public final class PackageActionsTest {
         PackageManager.put(V2);
         operation = start("packages.uninstall", "package", NOTES);
         PackageInstaller.ask();
-        PackageManager.installed.remove(NOTES);
-        PackageInstaller.tell(PackageInstaller.STATUS_SUCCESS);
+        PackageInstaller.remove();
         same("removed", state(operation));
 
         reset();
@@ -420,6 +448,75 @@ public final class PackageActionsTest {
         error("blocked", request("packages.uninstall", "package", NOTES));
     }
 
+    /** Android's screens only know the name of the app, so the last look is right before them. */
+    private static void handoff() throws Exception {
+        for (Runnable change :
+                new Runnable[] {
+                    () -> PackageManager.put(apk(3, "a")),
+                    () -> PackageManager.put(V2), // The same version, installed again.
+                    () -> PackageManager.installed.remove(NOTES),
+                }) {
+            for (boolean early : new boolean[] {true, false}) {
+                reset();
+                PackageManager.put(V2);
+                String operation = start("packages.uninstall", "package", NOTES);
+                if (early) change.run();
+                else Context.meanwhile = change;
+                PackageInstaller.ask();
+                same("changed", state(operation));
+                same(0, Context.shown.size());
+
+                // The question of an update also names what it replaces.
+                reset();
+                PackageManager.put(V1);
+                operation = start("packages.install", "stage", stage(V2));
+                if (early) change.run();
+                else Context.meanwhile = change;
+                PackageInstaller.ask();
+                same("changed", state(operation));
+                same(0, Context.shown.size());
+                same(0, PackageInstaller.sessions.size());
+            }
+        }
+        reset();
+        String operation = start("packages.install", "stage", stage(V1));
+        PackageManager.put(V1); // The question said that there was none.
+        PackageInstaller.ask();
+        same("changed", state(operation));
+
+        // Android's screen is open. It removes any version then, so none is promised.
+        reset();
+        PackageManager.put(V2);
+        JSONObject started = result(request("packages.uninstall", "package", NOTES));
+        same(false, started.has("version"));
+        if (!asked.text.contains("installed when you confirm")) throw new AssertionError(asked.text);
+        PackageInstaller.ask();
+        PackageManager.put(apk(3, "a"));
+        PackageInstaller.remove();
+        JSONObject ended =
+                result(run("packages.status", "operation", started.getString("operation")));
+        same("removed", ended.get("state"));
+        same(false, ended.has("version"));
+    }
+
+    /** An excluded app must not show in any answer, not even as what a file would replace. */
+    private static void hidden() throws Exception {
+        for (boolean installed : new boolean[] {true, false}) {
+            reset();
+            if (installed) PackageManager.put(V1);
+            AppExclusions.excluded = NOTES;
+            same("{\"ok\":false,\"error\":\"excluded\"}", put(V2).toString());
+            same(0, PackageInstaller.sessions.size());
+        }
+        // Excluded only after it was staged.
+        reset();
+        PackageManager.put(V1);
+        String stage = stage(V2);
+        AppExclusions.excluded = NOTES;
+        error("excluded", request("packages.install", "stage", stage));
+        same(null, asked);
+    }
+
     private static void screens() throws Exception {
         reset();
         PackageManager.put(V1);
@@ -430,6 +527,25 @@ public final class PackageActionsTest {
         same("package:com.example.bank", shown().data.toString());
         same(null, asked);
         error("denied", run("packages.launch", "package", "com.example.bank"));
+        // An install that waits for the user holds up other changes, but not these two.
+        String operation = start("packages.install", "stage", stage(V2));
+        for (String state : new String[] {"pending", "confirming"}) {
+            same(state, state(operation));
+            same("opened", result(run("packages.launch", "package", NOTES)).get("state"));
+            same("opened", result(run("packages.settings", "package", NOTES)).get("state"));
+            error("busy", request("packages.uninstall", "package", NOTES));
+            error("denied", run("packages.launch", "package", "com.example.bank"));
+            if (state.equals("pending")) PackageInstaller.ask();
+        }
+        PackageInstaller.install();
+        same("updated", state(operation));
+        // Android asks while another screen is still on its way. It waits for its turn.
+        operation = start("packages.install", "stage", stage(V2));
+        Context.meanwhile = PackageInstaller::ask;
+        same("opened", result(run("packages.launch", "package", NOTES)).get("state"));
+        same("com.android.packageinstaller/Confirm", shown().component.name);
+        same("confirming", state(operation));
+        PackageInstaller.tell(PackageInstaller.STATUS_FAILURE_ABORTED);
         error("not_found", run("packages.launch", "package", "com.example.other"));
         Context.shown.clear();
         KeyguardManager.locked = true;
@@ -496,7 +612,7 @@ public final class PackageActionsTest {
         Context.shown.clear();
         answer = null;
         asked = null;
-        meanwhile = null;
+        meanwhile = Context.meanwhile = null;
         opened = false;
         start();
     }

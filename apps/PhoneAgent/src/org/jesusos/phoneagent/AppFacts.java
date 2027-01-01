@@ -13,12 +13,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 /** What Android says about one installed app or one APK. Labels are untrusted app data. */
 final class AppFacts {
     static final int FLAGS =
             PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_PERMISSIONS;
-    private static final String PLATFORM = "android.permission.";
+    // Android's own, such as android.permission.CAMERA, android.permission.health.READ_HEART_RATE
+    // and com.android.voicemail.permission.ADD_VOICEMAIL.
+    private static final Pattern PLATFORM =
+            Pattern.compile(
+                    "(?:android|com\\.android(?:\\.[a-z]+)+)\\.permission"
+                            + "\\.((?:[a-z]+\\.)*[A-Z0-9_]{1,60})");
 
     final String name, label, versionName;
     final long version, installed, updated;
@@ -31,7 +37,10 @@ final class AppFacts {
     /** Certificates this signer has proven to come from. Empty with several signers. */
     private final List<String> past = new ArrayList<>();
 
-    /** Android permissions that protect private data, and those of them it holds now. */
+    /**
+     * Android's own permissions that the user or a special page has to grant, and those of them it
+     * holds now. Permissions that other apps define are left out.
+     */
     final List<String> sensitive = new ArrayList<>(), granted = new ArrayList<>();
 
     private AppFacts(PackageManager pm, PackageInfo info) {
@@ -55,8 +64,8 @@ final class AppFacts {
             if (!sensitive(pm, requested[i])) continue;
             String words =
                     requested[i]
-                            .substring(PLATFORM.length())
-                            .replace('_', ' ')
+                            .replaceFirst(PLATFORM.pattern(), "$1")
+                            .replaceAll("[._]", " ")
                             .toLowerCase(Locale.ROOT);
             sensitive.add(words);
             int[] flags = info.requestedPermissionsFlags;
@@ -111,8 +120,7 @@ final class AppFacts {
 
     private static boolean sensitive(PackageManager pm, String permission) {
         // Anyone can choose the name of their own permission, so only Android's are shown.
-        if (permission == null || !permission.matches("android\\.permission\\.[A-Z0-9_]{1,60}"))
-            return false;
+        if (permission == null || !PLATFORM.matcher(permission).matches()) return false;
         try {
             PermissionInfo info = pm.getPermissionInfo(permission, 0);
             return info.getProtection() == PermissionInfo.PROTECTION_DANGEROUS

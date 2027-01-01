@@ -172,4 +172,10 @@ public class PackageInstaller {
         PackageManager.put(new String(session.content, StandardCharsets.UTF_8));
         tell(STATUS_SUCCESS);
     }
+
+    /** The user taps Uninstall. Android's screen only knows the name, so any version goes. */
+    public static void remove() {
+        PackageManager.installed.remove(removing);
+        tell(STATUS_SUCCESS);
+    }
 }

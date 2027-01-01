@@ -55,7 +55,9 @@ public class PackageManager {
 
     public PermissionInfo getPermissionInfo(String name, int flags) throws NameNotFoundException {
         if (name.endsWith(".UNKNOWN")) throw new NameNotFoundException();
-        return new PermissionInfo(name.endsWith(".CAMERA"), name.endsWith(".WRITE_SETTINGS"));
+        return new PermissionInfo(
+                name.matches(".*\\.(CAMERA|READ_HEART_RATE|ADD_VOICEMAIL)"),
+                name.endsWith(".WRITE_SETTINGS"));
     }
 
     public List<ResolveInfo> queryIntentActivities(Intent intent, int flags) {

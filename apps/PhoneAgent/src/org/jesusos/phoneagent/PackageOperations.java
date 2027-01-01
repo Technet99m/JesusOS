@@ -106,8 +106,12 @@ final class PackageOperations {
     }
 
     private static void same(Context context, String name, AppFacts before) throws Refusal {
+        if (!unchanged(context, name, before)) throw new Refusal("changed");
+    }
+
+    private static boolean unchanged(Context context, String name, AppFacts before) {
         AppFacts now = AppFacts.installed(context.getPackageManager(), name);
-        if (!AppFacts.state(now).equals(AppFacts.state(before))) throw new Refusal("changed");
+        return AppFacts.state(now).equals(AppFacts.state(before));
     }
 
     private static synchronized void start(Context context, Operation mine) throws Refusal {
@@ -183,11 +187,20 @@ final class PackageOperations {
         // Another app can offer a screen for the same action, so name Android's.
         question.setComponent(
                 new ComponentName(screen.activityInfo.packageName, screen.activityInfo.name));
-        ForegroundStart.open(context, question)
+        // Android's removal screen only gets the name, so this is the last look at the version.
+        boolean[] changed = {false};
+        ForegroundStart.open(
+                        context,
+                        question,
+                        () -> {
+                            changed[0] = !unchanged(context, mine.target.name, mine.before);
+                            return !changed[0];
+                        })
                 .thenAccept(
                         opened -> {
                             if (!opened) {
-                                if (finish(mine, "unavailable")) abandon(context, mine);
+                                if (finish(mine, changed[0] ? "changed" : "unavailable"))
+                                    abandon(context, mine);
                                 return;
                             }
                             synchronized (PackageOperations.class) {
@@ -227,11 +240,13 @@ final class PackageOperations {
 
     private static synchronized JSONObject describe(Operation mine) {
         try {
-            return new JSONObject()
-                    .put("operation", mine.id)
-                    .put("package", mine.target.name)
-                    .put("version", mine.target.version)
-                    .put("state", mine.state);
+            JSONObject out =
+                    new JSONObject()
+                            .put("operation", mine.id)
+                            .put("package", mine.target.name)
+                            .put("state", mine.state);
+            // Android removes whatever version is there once the user confirms.
+            return mine.session < 0 ? out : out.put("version", mine.target.version);
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
