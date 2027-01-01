@@ -68,7 +68,24 @@ for module, key in {
 print(f"Verified {count} localized string replacements")
 
 welcome = overlay / "packages/apps/SetupWizard/app/src/main/res/raw/lottie_welcome.json"
-assert json.loads(welcome.read_text())["nm"] == "JesusOS"
+animation = json.loads(welcome.read_text())
+assert animation["nm"] == "JesusOS"
+assert len([s for s in animation["layers"][0]["shapes"] if s["ty"] == "rc"]) == 36
+# The home widget owns the cross. Its viewport can change independently of the overlays.
+android = "{http://schemas.android.com/apk/res/android}"
+logo = Path(__file__).parents[1] / "vendor/fetch/res/drawable/logo.xml"
+source = ET.parse(logo).getroot()
+marks = list(overlay.rglob("drawable*/*.xml"))
+assert len(marks) == 7
+for file in marks:
+    vector = ET.parse(file).getroot()
+    group = vector.find("group")
+    assert group is not None
+    for dimension, axis in [("viewportWidth", "X"), ("viewportHeight", "Y")]:
+        span = float(source.get(android + dimension)) * float(group.get(android + "scale" + axis))
+        inset = float(group.get(android + "translate" + axis))
+        assert inset >= 0 and abs(span + 2 * inset - float(vector.get(android + dimension))) < 0.001
+
 for dpi, width in zip(("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"), (256, 384, 512, 768, 1024)):
     for image in ("logo_image", "logo_image_switch", "fastbootd"):
         png = platform / f"bootable/recovery/res-{dpi}/images/{image}.png"

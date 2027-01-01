@@ -112,6 +112,8 @@ def marks(source, output):
     # safe inset for adaptive icons and the wide aspect ratio of the wizard.
     logo = Path(__file__).parents[1] / "vendor/fetch/res/drawable/logo.xml"
     vector = minidom.parse(str(logo))
+    source_width = float(vector.documentElement.getAttribute("android:viewportWidth"))
+    source_height = float(vector.documentElement.getAttribute("android:viewportHeight"))
     mark = vector.getElementsByTagName("path")[0]
     for module, name, width, height, size, color in [
         (SDK, "ic_launcher_lineageos", 24, 24, 21, "#735594"),
@@ -126,7 +128,7 @@ def marks(source, output):
         relative = Path(module, folder, name + ".xml")
         if not (source / relative).is_file():
             sys.exit(f"Missing logo: {relative}")
-        scale = size / 89
+        scale = size / source_height
         mark.setAttribute("android:fillColor", color)
         target = output / relative
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -137,7 +139,7 @@ def marks(source, output):
     android:width="{width}dp" android:height="{height}dp"
     android:viewportWidth="{width}" android:viewportHeight="{height}">
     <group android:scaleX="{scale}" android:scaleY="{scale}"
-        android:translateX="{(width - 79 * scale) / 2}" android:translateY="{(height - size) / 2}">
+        android:translateX="{(width - source_width * scale) / 2}" android:translateY="{(height - size) / 2}">
         {mark.toxml()}
     </group>
 </vector>
@@ -155,13 +157,13 @@ def marks(source, output):
     layer["shapes"] = [
         {
             "ty": "rc",
-            "p": {"k": [256 + (x - 3.5) * 19, 128 + (y - 4) * 19]},
-            "s": {"k": [17, 17]},
+            "p": {"k": [256 + (x - 3.5) * 15, 128 + (y - 5.5) * 15]},
+            "s": {"k": [12, 12]},
             "r": {"k": 0},
         }
         for x in range(8)
-        for y in range(9)
-        if x in (3, 4) or y in (2, 3)
+        for y in range(12)
+        if x in (3, 4) or y in (3, 4)
     ] + [{"ty": "fl", "c": {"k": [0.58, 0.44, 0.72, 1]}, "o": {"k": 100}, "r": 1}]
     target = output / relative
     target.parent.mkdir(parents=True, exist_ok=True)
