@@ -292,7 +292,8 @@ check("runs exactly what the user approved, once", async () => {
   const agent = chat();
   const result = agent.call("device_request", trash);
   const ask = await card.asked();
-  expect(ask).toMatchObject({
+  // A copy, because Bun puts its matcher into the object.
+  expect({ ...ask }).toMatchObject({
     kind: "delete",
     title: "Delete this mail for good?",
     text: "Trash: 3 messages",
@@ -415,6 +416,12 @@ check("asks only an owner who can see it", async () => {
     expect(failed).toContain(reason);
     expect(failed).toContain("Nothing was changed");
     expect(state().deleted).toBe(0);
+    if (reason === "locked") {
+      const open = { action: "consent.open", args: { consent: "mailbox" } };
+      setState({ ...change, mailbox_granted: 0 });
+      expect((await agent.call("device_run", open)).failed).toContain(reason);
+      expect(state().mailbox_page).toBe(0);
+    }
     await agent.close();
   }
   // The phone locks before the answer.

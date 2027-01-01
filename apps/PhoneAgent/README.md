@@ -112,7 +112,7 @@ A question ends after two minutes. It is refused while a Phone Use task runs, be
 ### Add an action
 
 - Implement [DeviceAction](src/org/jesusos/phoneagent/DeviceAction.java) and add it in [DeviceActions](src/org/jesusos/phoneagent/DeviceActions.java). `plan` must change nothing, because it runs twice. Put everything that identifies the target in `bind`.
-- It asks by default. Add its name to `ActionPolicy` only if it fits the rule above. It can still ask for some targets with `Plan.ask`.
+- It asks by default. Add its name to `ActionPolicy` only if it fits the rule above. It can still ask for some targets with `Plan.ask`. Use `Plan.show` if it opens a screen, so that it is refused while the phone is locked or its screen is off.
 - Return missing access from `needs` and describe it in [Consents](src/org/jesusos/phoneagent/Consents.java). `consent.open` then shows the user its page. Only the user can turn it on there.
 - List a new Android permission in [permissions.txt](permissions.txt) and the manifest, in the same order. Staging and the package check refuse any other.
 
