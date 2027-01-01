@@ -4,7 +4,11 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <!-- System roles, so the app follows the chosen palette. API 34+. -->
-<resources>
+<!-- Every color here is from API 34, and only JesusOS builds use them. The apps that link this
+     library can declare an older minimum, as DocumentsUI does. -->
+<resources
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="NewApi">
     <!-- Overlay and full-screen background -->
     <color name="jos_surface">@android:color/system_surface_light</color>
     <!-- Previews, consent rows, replies -->
