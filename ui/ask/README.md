@@ -52,8 +52,9 @@ navigation bar does. Both use `ChatLine` from SystemUI's shared library. It asks
 - `token` (Binder): when it dies, the room is given back. Without it the height is ignored.
 - `corner` (boolean): false when the user turned the corner swipe off. Then nothing follows the finger.
 
-The bar adds that height to the inset it gives to apps. The line itself, the keyboard and
-the shade keep the normal inset. Only the assistant on the system image counts.
+The bar adds that height to the inset it gives to apps, also if that is 0 because the user turned
+the navigation hint off. The line itself, the keyboard and the shade keep the normal inset. Only the
+assistant on the system image counts.
 
 Apps that hide the navigation bar get no inset, so the line lies over them. The same goes for a
 navigation bar at the side of the screen, as with three buttons in landscape.

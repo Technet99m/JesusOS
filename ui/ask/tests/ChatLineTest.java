@@ -24,13 +24,15 @@ public final class ChatLineTest {
     }
 
     private static void room() throws Exception {
-        check(line(0).above(BAR, 2.625f).equals(BAR));
+        check(line(0).above(BAR, true, 2.625f).equals(BAR));
         // 42 dp and a gap of 8
-        check(line(50).above(BAR, 2.625f).equals(Insets.of(0, 0, 0, 63 + 131)));
-        // Three buttons at the side in landscape, and a hidden bar
+        check(line(50).above(BAR, true, 2.625f).equals(Insets.of(0, 0, 0, 63 + 131)));
+        // Gestures without the navigation hint
+        check(line(50).above(Insets.NONE, true, 2.625f).equals(Insets.of(0, 0, 0, 131)));
+        check(line(0).above(Insets.NONE, true, 2.625f).equals(Insets.NONE));
+        // Three buttons at the side in landscape
         Insets side = Insets.of(0, 0, 126, 0);
-        check(line(50).above(side, 2.625f).equals(side));
-        check(line(50).above(Insets.NONE, 2.625f).equals(Insets.NONE));
+        check(line(50).above(side, false, 2.625f).equals(side));
     }
 
     /** The launcher makes its taskbar again, for example for another theme. */
@@ -63,14 +65,14 @@ public final class ChatLineTest {
     private static void changedInPlace() throws Exception {
         InsetsFrameProvider bar =
                 new InsetsFrameProvider("bar", 0, WindowInsets.Type.navigationBars())
-                        .setInsetsSize(line(0).above(BAR, 1))
+                        .setInsetsSize(line(0).above(BAR, true, 1))
                         .setInsetsSizeOverrides(ChatLine.without(BAR));
         LayoutParams now = new LayoutParams();
         now.providedInsets = new InsetsFrameProvider[] {bar};
         LayoutParams last = new LayoutParams();
         check(last.copyFrom(now) != 0);
 
-        bar.setInsetsSize(line(50).above(BAR, 1));
+        bar.setInsetsSize(line(50).above(BAR, true, 1));
         check(last.copyFrom(now) == 0);
         check(new LayoutParams().copyFrom(now) != 0);
     }

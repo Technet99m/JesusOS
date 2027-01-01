@@ -18,7 +18,7 @@ index d5ddae9..cb2db17 100644
          if (mDragLayer.isAttachedToWindow()) {
              // Copy the current windowLayoutParams to mLastUpdatedLayoutParams and compare the diff.
 diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt b/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt
-index cfec0db..1364b76 100644
+index cfec0db..6ba24d2 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt
 +++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt
 @@ -65,6 +65,7 @@ import com.android.launcher3.taskbar.TaskbarInsetsController.DebugTouchableRegio
@@ -63,20 +63,22 @@ index cfec0db..1364b76 100644
      }
  
      fun onTaskbarOrBubblebarWindowHeightOrInsetsChanged() =
-@@ -251,7 +267,11 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
+@@ -251,7 +267,13 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
          val tappableHeight = controllers.taskbarStashController.tappableHeightToReportToApps
          val res = context.resources
          if (provider.type == navigationBars()) {
 -            provider.insetsSize = getInsetsForGravityWithCutout(contentHeight, gravity, endRotation)
 +            val bar = getInsetsForGravityWithCutout(contentHeight, gravity, endRotation)
++            val atBottom = (gravity and Gravity.BOTTOM) == Gravity.BOTTOM
 +            provider.insetsSize =
-+                if (context.isPrimaryDisplay) chatLine.above(bar, res.displayMetrics.density)
++                if (context.isPrimaryDisplay)
++                    chatLine.above(bar, atBottom, res.displayMetrics.density)
 +                else bar
 +            provider.insetsSizeOverrides = ChatLine.without(bar)
          } else if (provider.type == mandatorySystemGestures()) {
              if (context.isThreeButtonNav) {
                  provider.insetsSize =
-@@ -486,6 +506,7 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
+@@ -486,6 +508,7 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
      override fun dumpLogs(prefix: String, pw: PrintWriter) {
          pw.println("${prefix}TaskbarInsetsController:")
          pw.println("$prefix\twindowHeight=${windowLayoutParams.height}")
