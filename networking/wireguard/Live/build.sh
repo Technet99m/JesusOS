@@ -17,6 +17,8 @@ app=$stage/Live
 mkdir -p "$app/lib/$abi"
 cp -R ../Manager/{res,src} AndroidManifest.xml "$app/"
 cp -R src res assets "$app/"
+# The offline fixture's own screen stays out of the live app.
+rm "$app/src/org/jesusos/wgmanager/ManagerActivity.java" "$app/res/layout/profile.xml"
 # Keep the scanner offline. Only the build fetches ZXing Core, pinned by digest.
 jar="$out/zxing-core-3.5.4.jar"
 if [[ ! -f "$jar" ]]; then

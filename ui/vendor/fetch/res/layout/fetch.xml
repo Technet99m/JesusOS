@@ -8,8 +8,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/fetch"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:padding="8dp">
+    android:layout_height="match_parent">
     <LinearLayout
         android:id="@android:id/background"
         android:layout_width="match_parent"
@@ -48,7 +47,9 @@
                     style="@style/Value"
                     android:text="@string/os_value" />
             </LinearLayout>
-            <LinearLayout style="@style/Row">
+            <LinearLayout
+                android:id="@+id/up_row"
+                style="@style/Row">
                 <TextView
                     style="@style/Key"
                     android:contentDescription="@string/uptime"
@@ -57,7 +58,9 @@
                     android:id="@+id/uptime"
                     style="@style/Value" />
             </LinearLayout>
-            <LinearLayout style="@style/Row">
+            <LinearLayout
+                android:id="@+id/mem_row"
+                style="@style/Row">
                 <TextView
                     style="@style/Key"
                     android:importantForAccessibility="no"
@@ -77,7 +80,9 @@
                     android:id="@+id/disk"
                     style="@style/Value" />
             </LinearLayout>
-            <LinearLayout style="@style/Row">
+            <LinearLayout
+                android:id="@+id/date_row"
+                style="@style/Row">
                 <TextView
                     style="@style/Key"
                     android:text="@string/date" />

@@ -7,10 +7,10 @@
     android:description="@string/widget_description"
     android:initialLayout="@layout/fetch"
     android:minWidth="280dp"
-    android:minHeight="200dp"
+    android:minHeight="110dp"
     android:previewLayout="@layout/fetch"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="5"
-    android:targetCellHeight="3"
+    android:targetCellHeight="2"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />
