@@ -604,6 +604,71 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
   );
   expect(policy).not.toContain("testkey");
   expect(arm("verify").exitCode).toBe(0);
+  const vpn = join(root, "Live.apk");
+  const wgKeys = join(cwd, "vendor/lineage-priv/keys/wireguard");
+  mkdirSync(wgKeys, { mode: 0o700 });
+  file(
+    join(wgKeys, "Android.bp"),
+    readFileSync(join(keys, "Android.bp"), "utf8").replaceAll(
+      name,
+      "jesusos_wg",
+    ),
+  );
+  const wgPub = join(wgKeys, "jesusos_wg.x509.pem");
+  const wgPriv = join(wgKeys, "jesusos_wg.pk8");
+  copyFileSync(pub, wgPub);
+  copyFileSync(priv, wgPriv);
+  const liveFixture = (variant: string) => {
+    const result = Bun.spawnSync([
+      "python3",
+      "-IBc",
+      `import sys, zipfile
+path, variant = sys.argv[1:]
+with zipfile.ZipFile(path, "w") as apk:
+    manifest = 'E: manifest\\n  A: package="org.jesusos.wgmanager"\\n  E: application\\n    A: android:testOnly(0x1)=true\\n    A: android:extractNativeLibs(0x2)=false\\n    E: activity\\n      A: android:name(0x3)=".LiveActivity"\\n'
+    if variant == "wrong-package":
+        manifest = manifest.replace("wgmanager", "other")
+    apk.writestr("AndroidManifest.xml", manifest)
+    apk.writestr("classes.dex", "fixture")
+    machine = 62 if variant == "x86" else 183
+    header = b"\\x7fELF\\x02\\x01" + bytes(10) + b"\\x03\\x00" + machine.to_bytes(2, "little")
+    apk.writestr("lib/arm64-v8a/libwg.so", header, compress_type=8 if variant == "compressed" else 0)
+`,
+      vpn,
+      variant,
+    ]);
+    expect(result.exitCode).toBe(0);
+    return [
+      "JESUSOS_WG_APK=" + vpn,
+      "JESUSOS_WG_SHA256=" +
+        createHash("sha256").update(readFileSync(vpn)).digest("hex"),
+    ];
+  };
+  const stageWg = (args: string[], action = "apply") =>
+    run(action, evidence, [...local, ...mobile, "JESUSOS_ARCH=arm64", ...args]);
+  expect(stageWg(liveFixture("valid")).stderr.toString()).toContain(
+    "separate signing identity",
+  );
+  disposable();
+  for (const variant of ["compressed", "wrong-package", "x86"])
+    expect(stageWg(liveFixture(variant)).exitCode).not.toBe(0);
+  const wg = liveFixture("valid");
+  expect(stageWg([wg[0]]).exitCode).not.toBe(0);
+  expect(
+    stageWg([...wg, "JESUSOS_WG_SHA256=" + "0".repeat(64)]).exitCode,
+  ).not.toBe(0);
+  expect(existsSync(join(staged, "JesusWireGuard"))).toBe(false);
+  const imported = stageWg(wg);
+  expect(imported.exitCode, imported.stderr.toString()).toBe(0);
+  expect(
+    readFileSync(join(staged, "JesusWireGuard/Android.bp"), "utf8"),
+  ).toContain('certificate: ":jesusos_wg"');
+  expect(readFileSync(join(staged, "product.mk"), "utf8")).toContain(
+    "PRODUCT_PACKAGES += JesusWireGuard",
+  );
+  expect(stageWg(wg, "verify").exitCode).toBe(0);
+  expect(arm("verify").exitCode).not.toBe(0);
+  expect(arm().exitCode).toBe(0);
   disposable();
   expect(arm("verify").exitCode).not.toBe(0);
-});
+}, 20000);
