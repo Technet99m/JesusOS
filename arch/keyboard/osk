@@ -47,6 +47,8 @@ scale-in-horizontal-screen-orientation=$landscape
 sources=[('xkb', 'us')]
 SETTINGS
 if [[ ${JESUSOS_SIMULATOR:-} == 1 && -f $XDG_RUNTIME_DIR/keys.so ]]; then
-    exec ld.so --preload "$XDG_RUNTIME_DIR/keys.so" "$squeekboard"
+    # Run Squeekboard directly. Hyprland names the virtual keyboard after
+    # the executable and keyboard.lua scopes the Hide key to that device.
+    export LD_PRELOAD="$XDG_RUNTIME_DIR/keys.so"
 fi
 exec "$squeekboard"
