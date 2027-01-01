@@ -1,3 +1,89 @@
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
+index d5ddae9..cb2db17 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
+@@ -2593,6 +2593,14 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+         return !(mControllers.uiController instanceof LauncherTaskbarUIController);
+     }
+ 
++    /**
++     * Makes the next {@link #notifyUpdateLayoutParams} update the window. The insets are changed in
++     * place, in objects that the last params share, so it can't see that only those have changed.
++     */
++    void forgetLastLayoutParams() {
++        mLastUpdatedLayoutParams = new WindowManager.LayoutParams();
++    }
++
+     void notifyUpdateLayoutParams() {
+         if (mDragLayer.isAttachedToWindow()) {
+             // Copy the current windowLayoutParams to mLastUpdatedLayoutParams and compare the diff.
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt b/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt
+index cfec0db..1364b76 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt
+@@ -65,6 +65,7 @@ import com.android.launcher3.taskbar.TaskbarInsetsController.DebugTouchableRegio
+ import com.android.launcher3.taskbar.TaskbarInsetsController.DebugTouchableRegion.Companion.UI_CONTROLLER_UNTOUCHABLE
+ import com.android.launcher3.testing.shared.ResourceUtils
+ import com.android.launcher3.util.Executors
++import com.android.systemui.shared.system.ChatLine
+ import com.android.wm.shell.Flags
+ import java.io.PrintWriter
+ import kotlin.jvm.optionals.getOrNull
+@@ -95,6 +96,14 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
+             context,
+             this::onTaskbarOrBubblebarWindowHeightOrInsetsChanged,
+         )
++    // Taskbar provides the navigation bar insets, so the room for the assistant's line is added here
++    private val chatLine =
++        ChatLine(
++            context.applicationContext,
++            { context.mainThreadHandler.post(it) },
++            Executors.ORDERED_BG_EXECUTOR,
++            this::onChatLineChanged,
++        )
+     @VisibleForTesting val debugTouchableRegion = DebugTouchableRegion()
+ 
+     // Initialized in init.
+@@ -108,11 +117,18 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
+ 
+         context.addOnDeviceProfileChangeListener(deviceProfileChangeListener)
+         gestureNavSettingsObserver.registerForCallingUser()
++        if (context.isPrimaryDisplay) chatLine.start()
+     }
+ 
+     fun onDestroy() {
+         context.removeOnDeviceProfileChangeListener(deviceProfileChangeListener)
+         gestureNavSettingsObserver.unregister()
++        chatLine.stop()
++    }
++
++    private fun onChatLineChanged() {
++        context.forgetLastLayoutParams()
++        onTaskbarOrBubblebarWindowHeightOrInsetsChanged()
+     }
+ 
+     fun onTaskbarOrBubblebarWindowHeightOrInsetsChanged() =
+@@ -251,7 +267,11 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
+         val tappableHeight = controllers.taskbarStashController.tappableHeightToReportToApps
+         val res = context.resources
+         if (provider.type == navigationBars()) {
+-            provider.insetsSize = getInsetsForGravityWithCutout(contentHeight, gravity, endRotation)
++            val bar = getInsetsForGravityWithCutout(contentHeight, gravity, endRotation)
++            provider.insetsSize =
++                if (context.isPrimaryDisplay) chatLine.above(bar, res.displayMetrics.density)
++                else bar
++            provider.insetsSizeOverrides = ChatLine.without(bar)
+         } else if (provider.type == mandatorySystemGestures()) {
+             if (context.isThreeButtonNav) {
+                 provider.insetsSize =
+@@ -486,6 +506,7 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
+     override fun dumpLogs(prefix: String, pw: PrintWriter) {
+         pw.println("${prefix}TaskbarInsetsController:")
+         pw.println("$prefix\twindowHeight=${windowLayoutParams.height}")
++        pw.println("$prefix\tchatLineDp=${chatLine.heightDp()}")
+         for (provider in windowLayoutParams.providedInsets) {
+             pw.print(
+                 "$prefix\tprovidedInsets: (type=" +
 diff --git a/quickstep/src/com/android/quickstep/SystemUiProxy.kt b/quickstep/src/com/android/quickstep/SystemUiProxy.kt
 index 097c61f..c6bd46e 100644
 --- a/quickstep/src/com/android/quickstep/SystemUiProxy.kt

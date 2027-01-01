@@ -30,7 +30,8 @@ Apply the dispatcher and native patches together before rebuilding. They connect
 the system server to InputDispatcher. To remove the patches, use `--reverse`
 in reverse order, starting with `assistant_dispatch.patch`, `assistant_ime.patch`
 and `assistant_keyboard.patch`. `quick_chat.patch` shares no file with the others. Apply it
-together with `packages_apps_Launcher3.patch`, because Launcher3 calls a method it adds to SystemUI.
+together with `packages_apps_Launcher3.patch`, because Launcher3 uses a method and a class it adds to
+SystemUI.
 
 ## Quick-chat
 
@@ -41,19 +42,38 @@ opens nothing. The distance, time and angle are Android's own. Launcher3 sends t
 `ISystemUiProxy.onAssistantDrag`. The trail takes no touches and is left out of screenshots, so it
 isn't on the screen that quick-chat attaches. Other assistants keep Android's lights.
 
-**Room for the bottom line.** The assistant draws the line of minimized chats itself. SystemUI asks
-`content://org.jesusos.assistant.status` with the method `line`, again after each change of
-`/line`:
+**Room for the bottom line.** The assistant draws the line of minimized chats itself. Whoever provides
+the navigation bar inset has to make room for it. With `enable_taskbar_on_phones`, as in our builds,
+that is Launcher3's taskbar on phones too, and SystemUI has no navigation bar. Without it, SystemUI's
+navigation bar does. Both use `ChatLine` from SystemUI's shared library. It asks
+`content://org.jesusos.assistant.status` with the method `line`, again after each change of `/line`:
 
-- `height` (int): dp above the navigation area, 0 without a line. SystemUI allows up to 64.
+- `height` (int): dp above the navigation area, 0 without a line. Up to 64 is allowed.
 - `token` (Binder): when it dies, the room is given back. Without it the height is ignored.
 - `corner` (boolean): false when the user turned the corner swipe off. Then nothing follows the finger.
 
-The navigation bar adds that height to the inset it gives to apps. The line itself, the keyboard and
+The bar adds that height to the inset it gives to apps. The line itself, the keyboard and
 the shade keep the normal inset. Only the assistant on the system image counts.
 
 Apps that hide the navigation bar get no inset, so the line lies over them. The same goes for a
 navigation bar at the side of the screen, as with three buttons in landscape.
+
+`dumpsys window windows` shows who provides the inset: the window with `providedInsets` of type
+`navigationBars`. `dumpsys activity service TouchInteractionService` prints `chatLineDp`.
+
+`tests/ChatLineTest.java` checks the sizes with Android's own classes. It needs Java 21 and the class
+jar of a finished platform build:
+
+```bash
+ask="$PWD/ui/ask"
+framework=PLATFORM/out/soong/.intermediates/frameworks/base/framework-minus-apex/android_common/combined/framework.jar
+tmp=$(mktemp -d)
+git init -q "$tmp"
+git -C "$tmp" apply --include='*/ChatLine.java' "$ask/quick_chat.patch"
+javac -cp "$framework" -d "$tmp" "$ask/tests/ChatLineTest.java" "$ask/tests/stubs/android/util/Log.java" \
+  "$tmp/packages/SystemUI/shared/src/com/android/systemui/shared/system/ChatLine.java"
+java -cp "$tmp:$framework" com.android.systemui.shared.system.ChatLineTest
+```
 
 ## Keyboard focus
 
