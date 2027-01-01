@@ -30,7 +30,7 @@ test("randomized order is only in rendered pixels, and the host checks the phone
   expect(request.rgb.equals(rgb)).toBe(true);
   expect(new Set(request.expected).size).toBe(5);
   const prompt = visualPrompt(path, sample.source);
-  expect(prompt).toContain("Browser (org.lineageos.jelly)");
+  expect(prompt).toContain("Browser (Jelly)");
   expect(prompt).toContain(path);
   expect(prompt).not.toContain(request.expected.join(","));
   for (const hex of order) expect(prompt).not.toContain(hex);

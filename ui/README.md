@@ -2,19 +2,19 @@
 
 The phone uses Rosé Pine colours, JetBrains Mono, thin borders, small corners and one accent colour.
 
-| Path             | What it is                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------- |
-| `patches/`       | One patch per platform project, for changes that resources cannot make                       |
+| Path             | What it is                                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `patches/`       | One patch per platform project, for changes that resources cannot make                        |
 | `vendor/`        | Installed as `vendor/jesus`: font, resource overlays, wallpaper, boot animation, home widgets |
-| `home/`          | Agents on the first home screen, without the theme. See its [README](home/README.md)         |
-| `design/`        | Shared colours, styles and components for JesusOS apps. See its [README](design/README.md)   |
-| `tools/Art.java` | Draws the wallpaper and boot animation                                                       |
-| `tests/run.sh`   | Palette contrast, widget readings and patch checks                                           |
+| `home/`          | Agents on the first home screen, without the theme. See its [README](home/README.md)          |
+| `design/`        | Shared colours, styles and components for JesusOS apps. See its [README](design/README.md)    |
+| `tools/Art.java` | Draws wallpaper, boot animation, recovery and fastbootd artwork                               |
+| `tests/run.sh`   | Palette contrast, widgets, branding and patch checks                                          |
 
 ## Use
 
 ```sh
-ui/tests/run.sh PLATFORM_DIRECTORY     # needs a JDK; does not write to the platform
+ui/tests/run.sh PLATFORM_DIRECTORY     # uses a JDK and Python 3 on isolated copies
 ui/apply.sh check PLATFORM_DIRECTORY
 ui/apply.sh apply PLATFORM_DIRECTORY
 ui/apply.sh revert PLATFORM_DIRECTORY
@@ -26,6 +26,14 @@ usual. `vendor/lineage` inherits `vendor/jesus/jesus.mk` when it exists.
 The platform patches are separate from the [Ask patches](ask/README.md). Apply both sets before building. Stage the built-in assistant and local runtime as described in [the product guide](../tools/platform/product.md). Keep the user’s AVD and its encryption keys together and cold boot without loading a snapshot or wiping data.
 
 After changing the art, run `java ui/tools/Art.java ui/vendor`.
+
+## Product branding
+
+Use the same JDK and manifest checkout for apply, check and revert. Before updating an existing theme, revert it with its original checkout. The script checks recovery and fastbootd artwork against the synced Git revision before installing the new images. Revert checks the generated files before restoring the originals.
+
+The default strings live in the platform patches so Android also generates the test locales from JesusOS text. [The overlay generator](tools/branding.py) reads each translation separately and installs only the selected labels, graphics and help links under `vendor/jesus/branding`. Settings reads the version and update titles from the platform resource package. The legal page, statistics consent and privacy link still identify the upstream provider. Copyright, license notices and contributor credits remain with their original projects.
+
+The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` properties and private update directory are unchanged. The Updater patch leaves the feed URL alone, including when a private feed is already configured. The default export label is **JesusOS updates**. Previously exported files stay where the user saved them.
 
 ## What the patches do
 
@@ -82,7 +90,7 @@ the home screen → **Widgets** → **System summary** or **JesusOS**. The previ
 
 ## Verification
 
-On the LineageOS 24.0 x86_64 phone, cold boot a copy of a stopped profile with the previous
+On the JesusOS 24.0 x86_64 phone, cold boot a copy of a stopped profile with the previous
 assistant installed. Keep the original data and keys. Check the previous workspace and open
 **Agents** from the app list. Reopen a previous T3 conversation and check both sides of a turn.
 Check Settings, Quick Settings and the lock screen, then switch between light and dark mode.

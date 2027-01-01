@@ -1,0 +1,89 @@
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -7,5 +7,6 @@
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <string name="app_name">Setup Wizard</string>
++    <!-- Modified for JesusOS -->
+-    <string name="os_name" translatable="false">LineageOS</string>
++    <string name="os_name" translatable="false">JesusOS</string>
+ 
+     <string name="lineage_wizard_script_uri" translatable="false">android.resource://org.lineageos.setupwizard/raw/lineage_wizard_script</string>
+@@ -78,10 +79,10 @@
+ 
+     <!-- Recovery update page -->
+-    <string name="update_recovery_title">Update Lineage Recovery</string>
+-    <string name="update_recovery_description">Updates Lineage Recovery on first boot subsequent to every update.</string>
++    <string name="update_recovery_title">Update JesusOS Recovery</string>
++    <string name="update_recovery_description">Updates JesusOS Recovery on first boot subsequent to every update.</string>
+     <string name="update_recovery_warning">Recovery will be updated as soon as you finish the setup. If you wish to keep it intact, disable this feature.</string>
+-    <string name="update_recovery_setting">Update Lineage Recovery alongside the OS</string>
++    <string name="update_recovery_setting">Update JesusOS Recovery alongside the OS</string>
+     <string name="update_recovery_full_description"><xliff:g id="recovery_update_description">%1$s</xliff:g>\n<xliff:g id="recovery_update_warning">%2$s</xliff:g></string>
+ 
+     <!-- LineageOS features page -->
+-    <string name="setup_services">LineageOS features</string>
++    <string name="setup_services">JesusOS features</string>
+diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
+--- a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
+@@ -29,10 +29,12 @@
+         super.onCreate(savedInstanceState)
+ 
++        // Modified for JesusOS
+-        val osName = getString(R.string.os_name)
+-        setDescriptionText(buildDescription(osName))
++        // Statistics still go to the upstream provider under its privacy policy.
++        val provider = "LineageOS"
++        setDescriptionText(buildDescription(provider))
+ 
+-        val metricsHelpImproveLineage = getString(R.string.services_help_improve_cm, osName)
++        val metricsHelpImproveLineage = getString(R.string.services_help_improve_cm, provider)
+         metricsItem.summary =
+-            getString(R.string.services_metrics_label, metricsHelpImproveLineage, osName, osName)
++            getString(R.string.services_metrics_label, metricsHelpImproveLineage, provider, provider)
+         metricsItem.setOnCheckedChangeListener { isChecked ->
+             SetupWizardApp.settingsBundle.putBoolean(KEY_SEND_METRICS, isChecked)
+@@ -60,9 +62,9 @@
+     override val itemEntriesResId = R.xml.lineage_settings_items
+ 
+-    private fun buildDescription(osName: String): CharSequence =
++    private fun buildDescription(provider: String): CharSequence =
+         TextUtils.concat(
+             getString(
+                 R.string.services_full_description,
+-                getString(R.string.services_pp_explanation, osName),
++                getString(R.string.services_pp_explanation, provider),
+                 getString(R.string.services_find_privacy_policy),
+             ),
+diff --git a/app/src/main/res/values-ca/strings.xml b/app/src/main/res/values-ca/strings.xml
+--- a/app/src/main/res/values-ca/strings.xml
++++ b/app/src/main/res/values-ca/strings.xml
+@@ -59,6 +59,7 @@
+     <string name="setup_services">Característiques de LineageOS</string>
++    <!-- Modified for JesusOS -->
+-    <string name="services_pp_explanation">Aquests serveis funcionen per ampliar les capacitats del vostre dispositiu. Les dades s\'utilitzaran d\'acord amb la política de privadesa de &lt;xliff:g id=\"name\" example=\"LineageOS\"&gt;.</string>
++    <string name="services_pp_explanation">Aquests serveis funcionen per ampliar les capacitats del vostre dispositiu. Les dades s\'utilitzaran d\'acord amb la política de privadesa de %1$s.</string>
+     <string name="services_find_privacy_policy">Podeu llegir la política de privadesa en un altre dispositiu visitant:</string>
+     <string name="services_help_improve_cm">Ajuda a millorar <xliff:g id="name" example="LineageOS">%s</xliff:g></string>
+-    <string name="services_metrics_label">&lt;xliff:g id=\"name\" example=\"Help improve LineageOS\"&gt; enviant automàticament dades de diagnòstic i d\'ús a &lt;xliff:g id=\"name\" example=\"LineageOS\"&gt;. Aquesta informació no es pot utilitzar per identificar-vos i dóna un cop de mà als equips que treballen en coses com ara la durada de la bateria, el rendiment de les aplicacions i les noves característiques de &lt;xliff:g id=\"name\" example=\"LineageOS\"&gt;.</string>
++    <string name="services_metrics_label">%1$s enviant automàticament dades de diagnòstic i d\'ús a %2$s. Aquesta informació no es pot utilitzar per identificar-vos i dóna un cop de mà als equips que treballen en coses com ara la durada de la bateria, el rendiment de les aplicacions i les noves característiques de %3$s.</string>
+     <string name="services_metrics_title">Contribuïu amb dades de diagnòstic</string>
+diff --git a/app/src/main/res/values-da/strings.xml b/app/src/main/res/values-da/strings.xml
+--- a/app/src/main/res/values-da/strings.xml
++++ b/app/src/main/res/values-da/strings.xml
+@@ -37,3 +37,4 @@
+     <string name="setup_services">LineageOS-funktioner</string>
++    <!-- Modified for JesusOS -->
+-    <string name="services_pp_explanation">&lt;xliff:g id=\"name\" example=\"LineageOS\"&gt;Disse tjenester virker for at udvide funktionerne på din enhed. Data vil blive brugt i overensstemmelse med  &lt;xliff:g id=\"name\" example=\"LineageOS\"&gt;%1$s&lt;/xliff:g&gt;\'s privatlivspolitik.</string>
++    <string name="services_pp_explanation">Disse tjenester virker for at udvide funktionerne på din enhed. Data vil blive brugt i overensstemmelse med  %1$s\'s privatlivspolitik.</string>
+     <string name="services_help_improve_cm">Hjælp med at forbedre <xliff:g id="name" example="LineageOS">%s</xliff:g></string>
+diff --git a/app/src/main/res/values-sq/strings.xml b/app/src/main/res/values-sq/strings.xml
+--- a/app/src/main/res/values-sq/strings.xml
++++ b/app/src/main/res/values-sq/strings.xml
+@@ -56,3 +56,4 @@
+     <string name="services_help_improve_cm">Ndihmo në përmirësimin e <xliff:g id="name" example="LineageOS">%s</xliff:g></string>
++    <!-- Modified for JesusOS -->
+-    <string name="services_metrics_label">&lt;xliff:g id=\"name\" example=\"Ndihmoni në përmirësimin e LineageOS&gt;%1$s&lt;/xliff:g&gt; duke dërguar automatikisht të dhënat diagnostikuese dhe të përdorimit te &lt;xliff:g id=\"name\" example=\"LineageOS\"&gt;%2$s&lt;/xliff:g&gt;. Ky informacion nuk mund të përdoret për të të identifikuar ty dhe u jep ndihmë ekipeve që punojnë për gjëra të tilla si jetëgjatësia e baterisë, performanca e aplikacionit dhe të reja &lt;xliff:g id=\"name\" example=\"LineageOS\"&gt;%3$s&lt;/xliff:g&gt; veçoritë.</string>
++    <string name="services_metrics_label">%1$s duke dërguar automatikisht të dhënat diagnostikuese dhe të përdorimit te %2$s. Ky informacion nuk mund të përdoret për të të identifikuar ty dhe u jep ndihmë ekipeve që punojnë për gjëra të tilla si jetëgjatësia e baterisë, performanca e aplikacionit dhe të reja %3$s veçoritë.</string>
+     <string name="services_os_nav_keys_label"><b>Përdor butonat virtualë të lundrimit</b> në vend të butonave fizikë.</string>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast checks that need only a JDK: palette contrast, the widgets' numbers, and that apply.sh round-trips.
+# Palette, widget and gesture checks. Platform tests also need Python 3 and Git.
 set -euo pipefail
 ui=$(cd "$(dirname "$0")/.." && pwd) work=$(mktemp -d)
 trap 'find "$work" -delete' EXIT
@@ -34,6 +34,8 @@ if (($#)); then
       packages_apps_Settings) project=packages/apps/Settings ;;
       packages_apps_LineageParts) project=packages/apps/LineageParts ;;
       packages_apps_ExactCalculator) project=packages/apps/ExactCalculator ;;
+      packages_apps_Updater) project=packages/apps/Updater ;;
+      packages_apps_SetupWizard) project=packages/apps/SetupWizard ;;
       lineage-sdk) project=lineage-sdk ;;
       vendor_lineage) project=vendor/lineage ;;
       *)
@@ -48,9 +50,26 @@ if (($#)); then
       git -C "$1/$project" show "HEAD:$path" >"$work/platform/$project/$path"
     done < <(git -C "$work/base" apply --numstat "$patch")
   done
+  # Include all translations from HEAD, never local feed settings or build outputs.
+  platform_root=$1
+  resources() {
+    local project=$1
+    shift
+    mkdir -p "$work/platform/$project"
+    git -C "$platform_root/$project" archive HEAD -- "$@" | tar -xf - -C "$work/platform/$project"
+  }
+  resources lineage-sdk lineage/res/res packages/LineageSettingsProvider/res
+  resources packages/apps/LineageParts res
+  resources packages/apps/SetupWizard app/src/main/res
+  resources packages/apps/Updater app/src/main/res
+  resources packages/apps/Dialer java/com/android/dialer/helplines/res
+  recovery=$work/platform/bootable/recovery
+  git clone -q --shared --no-checkout "$1/bootable/recovery" "$recovery"
+  git -C "$recovery" restore --source=HEAD --worktree -- 'res-*/images/*.png'
   sum() { (cd "$work/platform" && find . -type f -not -path '*/.git/*' | sort | xargs sha256sum); }
   before=$(sum)
   "$ui/apply.sh" apply "$work/platform" >/dev/null
+  python3 -IB "$ui/tests/branding.py" "$work/platform"
   java -cp "$work/classes" com.android.settings.vpn2.WireGuardScreenCheck "$work/platform"
   if "$ui/apply.sh" apply "$work/platform" >/dev/null 2>&1; then
     echo "applied twice" >&2
@@ -58,6 +77,17 @@ if (($#)); then
   fi
   "$ui/apply.sh" check "$work/platform"
   java -cp "$work/classes" com.android.systemui.shade.QuickSettingsResourcesCheck "$work/platform"
+  for file in "$recovery/res-xxxhdpi/images/fastbootd.png" \
+    "$work/platform/vendor/jesus/branding/lineage-sdk/lineage/res/res/values-uk/strings.xml"; do
+    cp "$file" "$work/original"
+    echo "local edit" >>"$file"
+    edited=$(sum)
+    if "$ui/apply.sh" revert "$work/platform" >/dev/null 2>&1 || [[ $(sum) != "$edited" ]]; then
+      echo "Revert failed to protect local changes to $file" >&2
+      exit 1
+    fi
+    mv "$work/original" "$file"
+  done
   "$ui/apply.sh" revert "$work/platform" >/dev/null
   [[ $(sum) == "$before" && ! -e $work/platform/vendor/jesus ]] || {
     echo "revert left changes" >&2
