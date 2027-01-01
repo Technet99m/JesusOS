@@ -510,6 +510,69 @@ index eb8d70c232672a03644cfc7bd7cd46cab6c2818e..e28d7cdb7978357951ce8ca47053aeac
          </shape>
      </item>
      <item>
+diff --git a/packages/SystemUI/res/layout/jesus_lockscreen_foot.xml b/packages/SystemUI/res/layout/jesus_lockscreen_foot.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..abd4d029a26841f6776989f4d72c0d6c261b3b78
+--- /dev/null
++++ b/packages/SystemUI/res/layout/jesus_lockscreen_foot.xml
+@@ -0,0 +1,28 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<merge xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:androidprv="http://schemas.android.com/apk/prv/res/android">
++
++    <com.android.keyguard.EmergencyButton
++        android:id="@+id/jesus_lockscreen_emergency"
++        android:layout_width="wrap_content"
++        android:layout_height="@dimen/jesus_lockscreen_foot_height"
++        android:minWidth="0dp"
++        android:padding="0dp"
++        android:gravity="start|center_vertical"
++        android:textAllCaps="false"
++        android:textSize="@dimen/jesus_lockscreen_text_size" />
++
++    <TextView
++        android:id="@+id/jesus_lockscreen_hint"
++        android:layout_width="wrap_content"
++        android:layout_height="@dimen/jesus_lockscreen_foot_height"
++        android:fontFamily="variable-body-medium"
++        android:gravity="end|center_vertical"
++        android:singleLine="true"
++        android:textColor="@androidprv:color/materialColorOnSurfaceVariant"
++        android:textSize="@dimen/jesus_lockscreen_text_size" />
++</merge>
+diff --git a/packages/SystemUI/res/layout/keyguard_status_bar.xml b/packages/SystemUI/res/layout/keyguard_status_bar.xml
+index e9cf524b826f5be27c3964c9cea2f10539656331..068c3e2e477b4193649ff0236709f65798c3f5ba 100644
+--- a/packages/SystemUI/res/layout/keyguard_status_bar.xml
++++ b/packages/SystemUI/res/layout/keyguard_status_bar.xml
+@@ -80,6 +80,7 @@
+         android:paddingTop="@dimen/status_bar_padding_top"
+         android:layout_marginStart="@dimen/keyguard_carrier_text_margin"
+         android:layout_toStartOf="@id/system_icons_container"
++        android:visibility="gone"
+         android:gravity="center_vertical"
+         android:ellipsize="marquee"
+         android:textDirection="locale"
+@@ -90,4 +91,16 @@
+         systemui:showAirplaneMode="true"
+         systemui:debugLocation="Keyguard" />
+ 
++    <com.android.systemui.statusbar.policy.Clock
++        android:id="@+id/jesus_keyguard_clock"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:paddingTop="@dimen/status_bar_padding_top"
++        android:layout_marginStart="@dimen/keyguard_carrier_text_margin"
++        android:layout_toStartOf="@id/system_icons_container"
++        android:gravity="center_vertical"
++        android:textAppearance="@style/TextAppearance.StatusBar.Default"
++        android:textColor="?attr/wallpaperTextColorSecondary"
++        android:singleLine="true" />
++
+ </com.android.systemui.statusbar.phone.KeyguardStatusBarView>
 diff --git a/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml b/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..be613b1b95cebc28a8f49b2d2c9c55890c2caacc
@@ -529,7 +592,7 @@ index 0000000000000000000000000000000000000000..be613b1b95cebc28a8f49b2d2c9c5589
 +    <dimen name="common_tile_default_tile_height">60dp</dimen>
 +</resources>
 diff --git a/packages/SystemUI/res/values-land/dimens.xml b/packages/SystemUI/res/values-land/dimens.xml
-index 7fedb7b1f50125c47e112c33071f5f2b66db244b..ef6cf9527e45616254db96fcd33a42ff1699eb19 100644
+index 7fedb7b1f50125c47e112c33071f5f2b66db244b..43775fdccff1f073d3a7a3f5db0c8d7101ab6d95 100644
 --- a/packages/SystemUI/res/values-land/dimens.xml
 +++ b/packages/SystemUI/res/values-land/dimens.xml
 @@ -56,7 +56,12 @@
@@ -546,6 +609,15 @@ index 7fedb7b1f50125c47e112c33071f5f2b66db244b..ef6cf9527e45616254db96fcd33a42ff
  
      <dimen name="controls_header_horizontal_padding">12dp</dimen>
      <dimen name="controls_content_margin_horizontal">16dp</dimen>
+@@ -83,7 +88,7 @@
+     <!-- scroll view the size of 2 channel rows -->
+     <dimen name="notification_blocker_channel_list_height">128dp</dimen>
+ 
+-    <dimen name="keyguard_indication_margin_bottom">8dp</dimen>
++    <dimen name="keyguard_indication_margin_bottom">24dp</dimen>
+ 
+     <!-- Keyboard shortcuts helper -->
+     <dimen name="ksh_container_horizontal_margin">48dp</dimen>
 diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
 index 140bb805af522ea0a29cbc1ff4e754227d67f5fc..d27daa0d5e03ce9f3b5df5087da6cea21a8047b5 100644
 --- a/packages/SystemUI/res/values/config.xml
@@ -575,12 +647,25 @@ index 140bb805af522ea0a29cbc1ff4e754227d67f5fc..d27daa0d5e03ce9f3b5df5087da6cea2
      </string-array>
      <!-- The class path of the Safety Quick Settings Tile -->
      <string name="safety_quick_settings_tile_class" translatable="false">
+diff --git a/packages/SystemUI/res/values/dimens.xml b/packages/SystemUI/res/values/dimens.xml
+index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..5c55b82cd426d99f190a8c5a89bd09bdcbfcd314 100644
+--- a/packages/SystemUI/res/values/dimens.xml
++++ b/packages/SystemUI/res/values/dimens.xml
+@@ -994,7 +994,7 @@
+ 
+     <dimen name="keyguard_translate_distance_on_swipe_up">-180dp</dimen>
+ 
+-    <dimen name="keyguard_indication_margin_bottom">32dp</dimen>
++    <dimen name="keyguard_indication_margin_bottom">60dp</dimen>
+     <dimen name="ambient_indication_margin_bottom">71dp</dimen>
+ 
+ 
 diff --git a/packages/SystemUI/res/values/jesus_dimens.xml b/packages/SystemUI/res/values/jesus_dimens.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..13ab9f83348e7119537a23de783680761a42b470
+index 0000000000000000000000000000000000000000..c49e60e171f9f8fee6ac3a4e2e4d1bd0c887fc77
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_dimens.xml
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,30 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -593,13 +678,30 @@ index 0000000000000000000000000000000000000000..13ab9f83348e7119537a23de78368076
 +    <dimen name="status_bar_module_gap">4dp</dimen>
 +    <!-- Hairline around modules, tiles and notifications -->
 +    <dimen name="jesus_border_width">1dp</dimen>
++    <!-- Lock screen -->
++    <dimen name="jesus_lockscreen_cross_height">296dp</dimen>
++    <dimen name="jesus_lockscreen_cross_min_height">96dp</dimen>
++    <dimen name="jesus_lockscreen_margin">24dp</dimen>
++    <dimen name="jesus_lockscreen_gap">14dp</dimen>
++    <dimen name="jesus_lockscreen_name_size">30sp</dimen>
++    <dimen name="jesus_lockscreen_name_margin">40dp</dimen>
++    <dimen name="jesus_lockscreen_charging_size">16sp</dimen>
++    <dimen name="jesus_lockscreen_text_size">14sp</dimen>
++    <dimen name="jesus_lockscreen_lines_margin">40dp</dimen>
++    <dimen name="jesus_lockscreen_line_height">28dp</dimen>
++    <dimen name="jesus_lockscreen_app_width">78dp</dimen>
++    <dimen name="jesus_lockscreen_control_size">48dp</dimen>
++    <dimen name="jesus_lockscreen_control_padding">10dp</dimen>
++    <dimen name="jesus_lockscreen_bars_height">72dp</dimen>
++    <dimen name="jesus_lockscreen_foot_height">48dp</dimen>
++    <dimen name="jesus_lockscreen_foot_margin">12dp</dimen>
 +</resources>
 diff --git a/packages/SystemUI/res/values/jesus_strings.xml b/packages/SystemUI/res/values/jesus_strings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..bab6b54a2c5d4b1e6ad5f6b89039e25a103d8077
+index 0000000000000000000000000000000000000000..519c93e11fbbd8c278e93e67033e19eebc78a56b
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_strings.xml
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,23 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -611,6 +713,17 @@ index 0000000000000000000000000000000000000000..bab6b54a2c5d4b1e6ad5f6b89039e25a
 +        <item quantity="one">%d notification</item>
 +        <item quantity="other">%d notifications</item>
 +    </plurals>
++    <item type="id" name="jesus_lockscreen_cross" />
++
++    <!-- Lock screen -->
++    <string name="jesus_lockscreen_name" translatable="false">jesus os</string>
++    <string name="jesus_lockscreen_charging">charging</string>
++    <string name="jesus_lockscreen_charging_until">charging, full at %1$s</string>
++    <string name="jesus_lockscreen_more">%1$d more</string>
++    <string name="jesus_lockscreen_swipe_open">Swipe up to open</string>
++    <string name="jesus_lockscreen_swipe_pin">Swipe up for PIN</string>
++    <string name="jesus_lockscreen_swipe_pattern">Swipe up for pattern</string>
++    <string name="jesus_lockscreen_swipe_password">Swipe up for password</string>
 +</resources>
 diff --git a/packages/SystemUI/res/values/shade_dimens.xml b/packages/SystemUI/res/values/shade_dimens.xml
 index 01ba1d035c2a9f236ba8692161faa893da81dd8f..281e08f99dbbefa949f1f820a7f4c1f9ab96c576 100644
@@ -1397,6 +1510,736 @@ index 0c36d0af7027734c2864c0122c5db12965e068ce..db242dc7495b190d6423a31e19e943e0
          view.ellipsize =
              if (allowTruncation) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MARQUEE
      }
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/LockscreenCross.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/LockscreenCross.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd2189230bebd50d8226c77b58916905c920eb45
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/LockscreenCross.kt
+@@ -0,0 +1,250 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.keyguard.ui.view
++
++import android.animation.ValueAnimator
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Paint
++import android.graphics.Typeface
++import android.text.TextUtils.TruncateAt
++import android.util.TypedValue
++import android.view.Gravity
++import android.view.View
++import android.view.ViewGroup.LayoutParams.MATCH_PARENT
++import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
++import android.widget.ImageView
++import android.widget.LinearLayout
++import android.widget.TextView
++import com.android.systemui.keyguard.ui.viewmodel.LockscreenCrossViewModel.Charging
++import com.android.systemui.keyguard.ui.viewmodel.LockscreenCrossViewModel.Notifications
++import com.android.systemui.media.controls.shared.model.MediaAction
++import com.android.systemui.media.controls.shared.model.MediaData
++import com.android.systemui.res.R
++import org.jesusos.design.CrossView
++
++/**
++ * The middle of the lock screen: the cross, "jesus os", what is playing and the notifications as
++ * plain lines. The cross gives way when there is little room.
++ */
++class LockscreenCross(context: Context) : LinearLayout(context) {
++    var onNotificationClicked: (String) -> Unit = {}
++
++    private val accent = context.getColor(com.android.internal.R.color.materialColorPrimary)
++    private val muted = context.getColor(com.android.internal.R.color.materialColorOnSurfaceVariant)
++    private val bright = context.getColor(com.android.internal.R.color.materialColorOnSurface)
++    private val margin = dimen(R.dimen.jesus_lockscreen_margin)
++    private val lineHeight = dimen(R.dimen.jesus_lockscreen_line_height)
++
++    private val cross = CrossView(context).apply { setColor(accent) }
++    private val name =
++        text(R.dimen.jesus_lockscreen_name_size, bright, bold = true).apply {
++            setText(R.string.jesus_lockscreen_name)
++            gravity = Gravity.CENTER
++        }
++    private val charging =
++        text(R.dimen.jesus_lockscreen_charging_size, muted).apply {
++            gravity = Gravity.CENTER
++            visibility = GONE
++        }
++    private val player =
++        LinearLayout(context).apply {
++            gravity = Gravity.CENTER_VERTICAL
++            visibility = GONE
++        }
++    private val lines = LinearLayout(context).apply { orientation = VERTICAL }
++    private val bars = SoundBars(context).apply { visibility = GONE }
++
++    init {
++        orientation = VERTICAL
++        gravity = Gravity.CENTER
++        addView(cross, LayoutParams(WRAP_CONTENT, 0))
++        addView(name, params(top = R.dimen.jesus_lockscreen_name_margin))
++        addView(charging, params())
++        addView(player, params(top = R.dimen.jesus_lockscreen_lines_margin))
++        addView(lines, params(top = R.dimen.jesus_lockscreen_lines_margin))
++        addView(
++            bars,
++            LayoutParams(WRAP_CONTENT, dimen(R.dimen.jesus_lockscreen_bars_height)).apply {
++                topMargin = lineHeight
++            },
++        )
++    }
++
++    fun showCharging(state: Charging?) {
++        cross.setFilled(state?.level ?: 1f)
++        charging.text = state?.text
++        charging.visibility = if (state == null) GONE else VISIBLE
++    }
++
++    fun showNotifications(notifications: Notifications) {
++        lines.removeAllViews()
++        for (line in notifications.lines) {
++            val app = text(R.dimen.jesus_lockscreen_text_size, accent, bold = true)
++            app.text = line.app
++            val text = text(R.dimen.jesus_lockscreen_text_size, bright)
++            text.text = line.text
++            val row =
++                LinearLayout(context).apply {
++                    gravity = Gravity.CENTER_VERTICAL
++                    minimumHeight = lineHeight
++                    setPaddingRelative(margin, 0, margin, 0)
++                    addView(app, LayoutParams(dimen(R.dimen.jesus_lockscreen_app_width), WRAP_CONTENT))
++                    addView(
++                        text,
++                        LayoutParams(0, WRAP_CONTENT, 1f).apply {
++                            marginStart = dimen(R.dimen.jesus_lockscreen_gap)
++                        },
++                    )
++                    contentDescription = "${line.app}, ${line.text}"
++                    setOnClickListener { onNotificationClicked(line.key) }
++                }
++            app.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
++            text.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
++            lines.addView(row, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
++        }
++        if (notifications.more > 0 && notifications.lines.isNotEmpty()) {
++            val more = text(R.dimen.jesus_lockscreen_text_size, muted)
++            more.text =
++                resources.getString(R.string.jesus_lockscreen_more, notifications.more)
++            more.setPaddingRelative(margin, 0, margin, 0)
++            more.minimumHeight = lineHeight
++            more.gravity = Gravity.CENTER_VERTICAL
++            lines.addView(more, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
++        }
++        lines.visibility = if (lines.childCount == 0) GONE else VISIBLE
++        updateBars()
++    }
++
++    fun showMedia(media: MediaData?) {
++        player.removeAllViews()
++        player.visibility = if (media == null) GONE else VISIBLE
++        bars.playing = media?.isPlaying == true
++        if (media != null) {
++            val song = text(R.dimen.jesus_lockscreen_text_size, bright)
++            song.text =
++                listOfNotNull(media.song, media.artist).filter { it.isNotBlank() }.joinToString(", ")
++            player.setPaddingRelative(margin, 0, margin, 0)
++            player.addView(song, LayoutParams(0, WRAP_CONTENT, 1f))
++            media.semanticActions?.let {
++                addAction(it.prevOrCustom)
++                addAction(it.playOrPause)
++                addAction(it.nextOrCustom)
++            }
++        }
++        updateBars()
++    }
++
++    private fun addAction(action: MediaAction?) {
++        val run = action?.action ?: return
++        // The player in the shade draws the same icon, and a drawable belongs to one view.
++        val icon = action.icon?.constantState?.newDrawable(resources)?.mutate() ?: return
++        val button = ImageView(context)
++        button.setImageDrawable(icon)
++        button.setColorFilter(accent)
++        button.contentDescription = action.contentDescription
++        button.scaleType = ImageView.ScaleType.FIT_CENTER
++        val padding = dimen(R.dimen.jesus_lockscreen_control_padding)
++        button.setPadding(padding, padding, padding, padding)
++        button.setOnClickListener { run.run() }
++        val size = dimen(R.dimen.jesus_lockscreen_control_size)
++        player.addView(button, LayoutParams(size, size))
++    }
++
++    private fun updateBars() {
++        bars.visibility =
++            if (player.visibility == VISIBLE && lines.visibility == GONE) VISIBLE else GONE
++    }
++
++    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
++        // Everything else first, then the largest cross that still fits.
++        val crossParams = cross.layoutParams as LayoutParams
++        crossParams.height = 0
++        var used = 0
++        for (i in 1 until childCount) {
++            val child = getChildAt(i)
++            if (child.visibility == GONE) continue
++            measureChildWithMargins(child, widthSpec, 0, heightSpec, 0)
++            val lp = child.layoutParams as LayoutParams
++            used += child.measuredHeight + lp.topMargin + lp.bottomMargin
++        }
++        val room = MeasureSpec.getSize(heightSpec) - used
++        val height = minOf(room, dimen(R.dimen.jesus_lockscreen_cross_height))
++        crossParams.height =
++            if (height < dimen(R.dimen.jesus_lockscreen_cross_min_height)) 0 else height
++        super.onMeasure(widthSpec, heightSpec)
++    }
++
++    private fun text(size: Int, color: Int, bold: Boolean = false) =
++        TextView(context).apply {
++            setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(size))
++            setTextColor(color)
++            typeface =
++                Typeface.create(FONT, if (bold) Typeface.BOLD else Typeface.NORMAL)
++            maxLines = 1
++            ellipsize = TruncateAt.END
++        }
++
++    private fun params(top: Int = 0) =
++        LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (top != 0) topMargin = dimen(top) }
++
++    private fun dimen(id: Int) = resources.getDimensionPixelSize(id)
++
++    /** Bars of squares that move while something plays. They do not follow the sound itself. */
++    private class SoundBars(context: Context) : View(context) {
++        var playing = false
++            set(value) {
++                field = value
++                invalidate()
++            }
++
++        private val paint =
++            Paint().apply {
++                color = context.getColor(com.android.internal.R.color.materialColorOutlineVariant)
++            }
++        private val heights = intArrayOf(5, 5, 5, 6, 5, 5, 4, 3, 3, 2, 2, 3, 3, 4, 5, 6, 5, 6, 5, 5, 5)
++        private var frame = 0
++
++        init {
++            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
++        }
++
++        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
++            val height = MeasureSpec.getSize(heightSpec)
++            val pitch = height / ROWS.toFloat()
++            setMeasuredDimension(resolveSize((pitch * heights.size).toInt(), widthSpec), height)
++        }
++
++        override fun onDraw(canvas: Canvas) {
++            val pitch = minOf(height / ROWS.toFloat(), width / heights.size.toFloat())
++            val side = pitch / (1 + GAP)
++            for (column in heights.indices) {
++                // Two slow waves of different length, so that the movement does not look repeated
++                val wave = Math.sin(frame * 0.9 + column * 0.8) + Math.sin(frame * 0.37 + column)
++                val bar = (heights[column] + Math.round(wave).toInt()).coerceIn(1, ROWS)
++                for (row in 0 until bar) {
++                    val left = column * pitch
++                    val top = height - (row + 1) * pitch
++                    canvas.drawRect(left, top, left + side, top + side, paint)
++                }
++            }
++            if (playing && ValueAnimator.areAnimatorsEnabled()) {
++                frame++
++                postInvalidateDelayed(FRAME_MS)
++            }
++        }
++
++        private companion object {
++            const val ROWS = 7
++            const val GAP = 0.22f
++            const val FRAME_MS = 250L
++        }
++    }
++
++    private companion object {
++        /** JetBrains Mono, through the same family as the rest of the system */
++        const val FONT = "variable-body-medium"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
+index 0feca9f66846b1f8d91309acf6d11ce0889b66f8..f4d95ba0ce4f2647a0d007e9015beda08c7b6e95 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
+@@ -29,12 +29,12 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultDeviceEntryS
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultIndicationAreaSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultNotificationStackScrollLayoutSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultSettingsPopupMenuSection
+-import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessibilityOverlaySection
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_AMBIENT_INDICATION_AREA_SECTION
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_BATTERY_CHARGING_SECTION
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
++import com.android.systemui.keyguard.ui.view.layout.sections.LockscreenCrossSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
+ import java.util.Optional
+ import javax.inject.Inject
+@@ -54,7 +54,6 @@ constructor(
+     accessibilityActionsSection: AccessibilityActionsSection,
+     defaultIndicationAreaSection: DefaultIndicationAreaSection,
+     defaultDeviceEntrySection: DefaultDeviceEntrySection,
+-    defaultShortcutsSection: DefaultShortcutsSection,
+     @Named(KEYGUARD_AMBIENT_INDICATION_AREA_SECTION)
+     defaultAmbientIndicationAreaSection: Optional<KeyguardSection>,
+     defaultSettingsPopupMenuSection: DefaultSettingsPopupMenuSection,
+@@ -68,6 +67,7 @@ constructor(
+     clockSection: ClockSection,
+     smartspaceSection: SmartspaceSection,
+     keyguardSliceViewSection: KeyguardSliceViewSection,
++    lockscreenCrossSection: LockscreenCrossSection,
+     udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection,
+ ) : KeyguardBlueprint {
+     override val id: String = DEFAULT
+@@ -76,7 +76,6 @@ constructor(
+         listOfNotNull(
+             accessibilityActionsSection,
+             defaultIndicationAreaSection,
+-            defaultShortcutsSection,
+             defaultAmbientIndicationAreaSection.getOrNull(),
+             defaultSettingsPopupMenuSection,
+             batteryChargingPopupMenuSection.getOrNull(),
+@@ -88,6 +87,7 @@ constructor(
+             aodBurnInSection,
+             clockSection,
+             keyguardSliceViewSection,
++            lockscreenCrossSection,
+             defaultDeviceEntrySection,
+             udfpsAccessibilityOverlaySection, // Add LAST: Intentionally has z-order above others
+         )
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..7144c801fe7fe8abd9227b8031b8898396bb8d18
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt
+@@ -0,0 +1,167 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.keyguard.ui.view.layout.sections
++
++import android.content.Context
++import android.view.LayoutInflater
++import android.view.View
++import android.view.View.OnLayoutChangeListener
++import android.widget.TextView
++import androidx.constraintlayout.widget.ConstraintLayout
++import androidx.constraintlayout.widget.ConstraintSet
++import androidx.constraintlayout.widget.ConstraintSet.BOTTOM
++import androidx.constraintlayout.widget.ConstraintSet.END
++import androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT
++import androidx.constraintlayout.widget.ConstraintSet.PARENT_ID
++import androidx.constraintlayout.widget.ConstraintSet.START
++import androidx.constraintlayout.widget.ConstraintSet.TOP
++import androidx.constraintlayout.widget.ConstraintSet.WRAP_CONTENT
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.repeatOnLifecycle
++import com.android.app.tracing.coroutines.launchTraced as launch
++import com.android.keyguard.EmergencyButtonController
++import com.android.systemui.keyguard.shared.model.KeyguardSection
++import com.android.systemui.keyguard.ui.view.LockscreenCross
++import com.android.systemui.keyguard.ui.viewmodel.LockscreenCrossViewModel
++import com.android.systemui.lifecycle.repeatWhenAttached
++import com.android.systemui.plugins.keyguard.ui.clocks.ClockViewIds
++import com.android.systemui.res.R
++import com.android.systemui.shade.ShadeDisplayAware
++import com.android.systemui.shared.R as sharedR
++import com.android.systemui.util.Utils
++import javax.inject.Inject
++import kotlinx.coroutines.DisposableHandle
++
++/**
++ * The cross with its lines, and Emergency and the unlock hint at the bottom.
++ *
++ * Android's clock stays for the always-on display. While the phone dozes, it and the cross trade
++ * places by transition alpha, which the lock screen uses for nothing else.
++ */
++class LockscreenCrossSection
++@Inject
++constructor(
++    @ShadeDisplayAware private val context: Context,
++    private val viewModel: LockscreenCrossViewModel,
++    private val emergencyButtonControllerFactory: EmergencyButtonController.Factory,
++) : KeyguardSection() {
++    private var binding: DisposableHandle? = null
++    private var dozeAmount = 0f
++
++    override fun addViews(constraintLayout: ConstraintLayout) {
++        constraintLayout.addView(
++            LockscreenCross(context).apply {
++                id = R.id.jesus_lockscreen_cross
++                onNotificationClicked = viewModel::onNotificationClicked
++            }
++        )
++        LayoutInflater.from(context).inflate(R.layout.jesus_lockscreen_foot, constraintLayout, true)
++    }
++
++    override fun bindData(constraintLayout: ConstraintLayout) {
++        val cross: LockscreenCross = constraintLayout.requireViewById(R.id.jesus_lockscreen_cross)
++        val hint: TextView = constraintLayout.requireViewById(R.id.jesus_lockscreen_hint)
++        val emergency =
++            emergencyButtonControllerFactory.create(
++                constraintLayout.requireViewById(R.id.jesus_lockscreen_emergency)
++            )
++        emergency.init()
++
++        // The clock and its neighbours are added and replaced at any time
++        val onLayout = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
++            applyDoze(constraintLayout)
++        }
++        constraintLayout.addOnLayoutChangeListener(onLayout)
++        val collecting =
++            cross.repeatWhenAttached {
++                repeatOnLifecycle(Lifecycle.State.CREATED) {
++                    launch { viewModel.charging.collect(cross::showCharging) }
++                    launch { viewModel.media.collect(cross::showMedia) }
++                    launch { viewModel.notifications.collect(cross::showNotifications) }
++                    launch {
++                        viewModel.hint.collect {
++                            hint.setText(it)
++                            // Emergency is only there with a PIN, pattern or password
++                            emergency.updateEmergencyCallButton()
++                        }
++                    }
++                    launch {
++                        viewModel.dozeAmount.collect {
++                            dozeAmount = it
++                            applyDoze(constraintLayout)
++                        }
++                    }
++                }
++            }
++        binding?.dispose()
++        binding = DisposableHandle {
++            constraintLayout.removeOnLayoutChangeListener(onLayout)
++            collecting.dispose()
++        }
++    }
++
++    private fun applyDoze(constraintLayout: ConstraintLayout) {
++        for (id in DOZE_VIEWS) {
++            constraintLayout.findViewById<View>(id)?.transitionAlpha = dozeAmount
++        }
++        for (id in AWAKE_VIEWS) {
++            constraintLayout.findViewById<View>(id)?.transitionAlpha = 1 - dozeAmount
++        }
++    }
++
++    override fun applyConstraints(constraintSet: ConstraintSet) {
++        val margin = context.resources.getDimensionPixelSize(R.dimen.jesus_lockscreen_margin)
++        val foot = context.resources.getDimensionPixelSize(R.dimen.jesus_lockscreen_foot_margin)
++        constraintSet.apply {
++            val cross = R.id.jesus_lockscreen_cross
++            constrainWidth(cross, MATCH_CONSTRAINT)
++            constrainHeight(cross, MATCH_CONSTRAINT)
++            connect(cross, TOP, PARENT_ID, TOP, Utils.getStatusBarHeaderHeightKeyguard(context))
++            connect(cross, BOTTOM, R.id.device_entry_icon_view, TOP)
++            connect(cross, START, PARENT_ID, START)
++            connect(cross, END, PARENT_ID, END)
++
++            val emergency = R.id.jesus_lockscreen_emergency
++            constrainWidth(emergency, WRAP_CONTENT)
++            // Its controller decides when it shows
++            setVisibilityMode(emergency, ConstraintSet.VISIBILITY_MODE_IGNORE)
++            connect(emergency, START, PARENT_ID, START, margin)
++            connect(emergency, BOTTOM, PARENT_ID, BOTTOM, foot)
++            val hint = R.id.jesus_lockscreen_hint
++            constrainWidth(hint, WRAP_CONTENT)
++            connect(hint, END, PARENT_ID, END, margin)
++            connect(hint, BOTTOM, PARENT_ID, BOTTOM, foot)
++        }
++    }
++
++    override fun removeViews(constraintLayout: ConstraintLayout) {
++        binding?.dispose()
++        binding = null
++        for (id in AWAKE_VIEWS) {
++            constraintLayout.findViewById<View>(id)?.let(constraintLayout::removeView)
++        }
++        for (id in DOZE_VIEWS) {
++            constraintLayout.findViewById<View>(id)?.transitionAlpha = 1f
++        }
++    }
++
++    private companion object {
++        val AWAKE_VIEWS =
++            intArrayOf(
++                R.id.jesus_lockscreen_cross,
++                R.id.jesus_lockscreen_emergency,
++                R.id.jesus_lockscreen_hint,
++            )
++        val DOZE_VIEWS =
++            intArrayOf(
++                ClockViewIds.LOCKSCREEN_CLOCK_VIEW_LARGE,
++                ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
++                R.id.keyguard_slice_view,
++                sharedR.id.bc_smartspace_view,
++                sharedR.id.date_smartspace_view,
++                sharedR.id.weather_smartspace_view,
++            )
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b7ba10272b8eb8d850189a7c1f6f71d42a2f56c
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
+@@ -0,0 +1,245 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.keyguard.ui.viewmodel
++
++import android.app.Notification
++import android.content.Context
++import android.os.RemoteException
++import android.os.UserHandle
++import android.provider.Settings
++import android.text.format.DateFormat
++import com.android.internal.app.IBatteryStats
++import com.android.keyguard.KeyguardSecurityModel
++import com.android.keyguard.KeyguardSecurityModel.SecurityMode
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.dagger.qualifiers.Background
++import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
++import com.android.systemui.media.controls.domain.pipeline.MediaDataManager
++import com.android.systemui.media.controls.shared.model.MediaData
++import com.android.systemui.res.R
++import com.android.systemui.statusbar.notification.NotificationActivityStarter
++import com.android.systemui.statusbar.notification.collection.BundleEntry
++import com.android.systemui.statusbar.notification.collection.ListEntry
++import com.android.systemui.statusbar.notification.collection.NotifPipeline
++import com.android.systemui.statusbar.notification.collection.NotificationEntry
++import com.android.systemui.statusbar.notification.collection.PipelineEntry
++import com.android.systemui.statusbar.pipeline.battery.domain.interactor.BatteryInteractor
++import com.android.systemui.statusbar.policy.KeyguardStateController
++import com.android.systemui.user.domain.interactor.SelectedUserInteractor
++import com.android.systemui.util.settings.SecureSettings
++import com.android.systemui.util.settings.SettingsProxyExt.observerFlow
++import com.android.systemui.utils.coroutines.flow.conflatedCallbackFlow
++import dagger.Lazy
++import java.util.Date
++import javax.inject.Inject
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.ExperimentalCoroutinesApi
++import kotlinx.coroutines.channels.awaitClose
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.flowOn
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.mapLatest
++import kotlinx.coroutines.flow.onStart
++
++/** What the lock screen shows around the cross. */
++@OptIn(ExperimentalCoroutinesApi::class)
++@SysUISingleton
++class LockscreenCrossViewModel
++@Inject
++constructor(
++    @Application private val context: Context,
++    @Background backgroundDispatcher: CoroutineDispatcher,
++    notifPipeline: NotifPipeline,
++    private val notificationActivityStarter: Lazy<NotificationActivityStarter>,
++    private val mediaDataManager: MediaDataManager,
++    secureSettings: SecureSettings,
++    batteryInteractor: BatteryInteractor,
++    private val batteryStats: IBatteryStats,
++    private val keyguardStateController: KeyguardStateController,
++    private val securityModel: KeyguardSecurityModel,
++    private val selectedUserInteractor: SelectedUserInteractor,
++    keyguardInteractor: KeyguardInteractor,
++) {
++    /** One notification. [text] is already the redacted one if Android hides the content. */
++    data class Line(val key: String, val app: String, val text: String)
++
++    /** [more] counts the notifications that have no line. */
++    data class Notifications(val lines: List<Line> = emptyList(), val more: Int = 0)
++
++    /** [level] goes from 0 to 1. */
++    data class Charging(val level: Float, val text: String)
++
++    val dozeAmount: Flow<Float> = keyguardInteractor.dozeAmount
++
++    private val _notifications = MutableStateFlow(Notifications())
++    val notifications: StateFlow<Notifications> = _notifications.asStateFlow()
++
++    private var entries = emptyMap<String, NotificationEntry>()
++
++    init {
++        // This runs after Android has filtered the list for the lock screen and decided which
++        // entries are sensitive, and again when either changes.
++        notifPipeline.addOnAfterRenderListListener(::onListRendered)
++    }
++
++    private fun onListRendered(list: List<PipelineEntry>) {
++        val shown =
++            list
++                .mapNotNull { if (it is ListEntry) it.representativeEntry else null }
++                .take(MAX_LINES)
++        entries = shown.associateBy { it.key }
++        _notifications.value =
++            Notifications(
++                lines = shown.map { Line(it.key, it.appName(), it.lockscreenText()) },
++                more = list.sumOf { if (it is BundleEntry) it.children.size else 1 } - shown.size,
++            )
++    }
++
++    private fun NotificationEntry.appName(): String =
++        sbn.notification.loadHeaderAppName(context).orEmpty()
++
++    private fun NotificationEntry.lockscreenText(): String {
++        val notification =
++            if (isSensitive().value) sbn.notification.publicVersion else sbn.notification
++        val extras = notification?.extras
++        val title = extras?.getCharSequence(Notification.EXTRA_TITLE).oneLine()
++        val text = extras?.getCharSequence(Notification.EXTRA_TEXT).oneLine()
++        return listOf(title, text)
++            .filter { it.isNotEmpty() }
++            .joinToString(": ")
++            .ifEmpty { context.getString(com.android.internal.R.string.notification_hidden_text) }
++    }
++
++    private fun CharSequence?.oneLine() =
++        this?.take(MAX_CHARS)?.replace(WHITESPACE, " ")?.trim().orEmpty()
++
++    /** Opens the notification as a tap in the shade does, with the PIN first where needed. */
++    fun onNotificationClicked(key: String) {
++        val entry = entries[key] ?: return
++        val notification = entry.sbn.notification
++        if (notification.contentIntent == null && notification.fullScreenIntent == null) return
++        val row = entry.row ?: return
++        notificationActivityStarter.get().onNotificationClicked(entry, row)
++    }
++
++    private val activeMedia: Flow<MediaData?> = conflatedCallbackFlow {
++        val players = mutableMapOf<String, MediaData>()
++        fun update() {
++            val active = players.values.filter { it.active && !it.resumption }
++            trySend(active.maxWithOrNull(compareBy({ it.isPlaying == true }, { it.lastActive })))
++        }
++        val listener =
++            object : MediaDataManager.Listener {
++                override fun onMediaDataLoaded(
++                    key: String,
++                    oldKey: String?,
++                    data: MediaData,
++                    immediately: Boolean,
++                ) {
++                    if (oldKey != null) players.remove(oldKey)
++                    players[key] = data
++                    update()
++                }
++
++                override fun onMediaDataRemoved(key: String, userInitiated: Boolean) {
++                    players.remove(key)
++                    update()
++                }
++            }
++        mediaDataManager.addListener(listener)
++        update()
++        awaitClose { mediaDataManager.removeListener(listener) }
++    }
++
++    private val mediaAllowed: Flow<Boolean> =
++        secureSettings
++            .observerFlow(UserHandle.USER_ALL, Settings.Secure.MEDIA_CONTROLS_LOCK_SCREEN)
++            .onStart { emit(Unit) }
++            .map {
++                secureSettings.getBoolForUser(
++                    Settings.Secure.MEDIA_CONTROLS_LOCK_SCREEN,
++                    true,
++                    UserHandle.USER_CURRENT,
++                )
++            }
++            .flowOn(backgroundDispatcher)
++
++    /** What is playing, or null without media or if the user keeps it off the lock screen. */
++    val media: Flow<MediaData?> =
++        combine(activeMedia, mediaAllowed) { media, allowed -> media.takeIf { allowed } }
++            .distinctUntilChanged()
++
++    /** Null when unplugged or full. */
++    val charging: Flow<Charging?> =
++        combine(
++                batteryInteractor.isCharging,
++                batteryInteractor.isFull,
++                batteryInteractor.level,
++            ) { charging, full, level ->
++                level.takeIf { charging && !full }
++            }
++            .distinctUntilChanged()
++            .mapLatest { level -> level?.let { Charging(it / 100f, chargingText()) } }
++            .flowOn(backgroundDispatcher)
++
++    private fun chargingText(): String {
++        val remaining =
++            try {
++                batteryStats.computeChargeTimeRemaining()
++            } catch (e: RemoteException) {
++                -1
++            }
++        if (remaining <= 0) return context.getString(R.string.jesus_lockscreen_charging)
++        val end = Date(System.currentTimeMillis() + remaining)
++        return context.getString(
++            R.string.jesus_lockscreen_charging_until,
++            DateFormat.getTimeFormat(context).format(end),
++        )
++    }
++
++    /** How to get in, for the corner opposite Emergency. */
++    val hint: Flow<Int> =
++        conflatedCallbackFlow {
++                val callback =
++                    object : KeyguardStateController.Callback {
++                        override fun onUnlockedChanged() {
++                            trySend(Unit)
++                        }
++
++                        override fun onKeyguardShowingChanged() {
++                            trySend(Unit)
++                        }
++                    }
++                keyguardStateController.addCallback(callback)
++                trySend(Unit)
++                awaitClose { keyguardStateController.removeCallback(callback) }
++            }
++            .map {
++                if (keyguardStateController.canDismissLockScreen()) {
++                    R.string.jesus_lockscreen_swipe_open
++                } else {
++                    when (securityModel.getSecurityMode(selectedUserInteractor.getSelectedUserId())) {
++                        SecurityMode.PIN -> R.string.jesus_lockscreen_swipe_pin
++                        SecurityMode.Pattern -> R.string.jesus_lockscreen_swipe_pattern
++                        SecurityMode.Password -> R.string.jesus_lockscreen_swipe_password
++                        else -> R.string.jesus_lockscreen_swipe_open
++                    }
++                }
++            }
++            .distinctUntilChanged()
++
++    private companion object {
++        const val MAX_LINES = 3
++        /** More than fits on one line, without copying a whole mail. */
++        const val MAX_CHARS = 200
++        val WHITESPACE = Regex("\\s+")
++    }
++}
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 index 7e5adc5b30bf6d1292705bc25047c53f9810eb40..4ff25bcae76d09a414ffb42c10dc3674f9b9964f 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
@@ -1694,6 +2537,22 @@ index aca00f2446cd11703b5b8dd01555e0750c13fd63..4fd2d804b07418041cabbba5d46139c7
              mMetricsLogger.count(COUNTER_PANEL_OPEN_QS, 1);
              setExpandImmediate(true);
              mNotificationStackScrollLayoutController.setShouldShowShelfOnly(!mSplitShadeEnabled);
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java b/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
+index 78b0da52dfba14a81c8f83fae4104c27908f0b58..24608d1db2bc16bb06a6932616a166b7cb6d6eb1 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
+@@ -658,7 +658,10 @@ public class KeyguardIndicationController {
+     }
+ 
+     private void updateLockScreenBatteryMsg(boolean animate) {
+-        if (mBatteryPresent && (mPowerPluggedIn || mEnableBatteryDefender)) {
++        // Ordinary charging is shown by the cross
++        boolean ordinary = mPowerPluggedIn && !mBatteryDefender && !mIncompatibleCharger
++                && !mBatteryDead;
++        if (mBatteryPresent && !ordinary && (mPowerPluggedIn || mEnableBatteryDefender)) {
+             String powerIndication = computePowerIndication();
+             if (DEBUG_CHARGING_SPEED) {
+                 powerIndication += ",  " + (mChargingWattage / 1000) + " mW";
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/icon/ui/viewbinder/NotificationIconContainerStatusBarViewBinder.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/icon/ui/viewbinder/NotificationIconContainerStatusBarViewBinder.kt
 index 857a8916f2cea877c725b026e5b0b31aa57d87f6..89212ffb5bb14b5501f73ed6a5e8b2ab2cb7cc59 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/icon/ui/viewbinder/NotificationIconContainerStatusBarViewBinder.kt
@@ -1718,6 +2577,69 @@ index 857a8916f2cea877c725b026e5b0b31aa57d87f6..89212ffb5bb14b5501f73ed6a5e8b2ab
      fun bindWhileAttached(view: NotificationIconContainer, displayId: Int): DisposableHandle {
          return traceSection("NICStatusBar#bindWhileAttached") {
              view.repeatWhenAttached {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java
+index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..ec668bd74da9ab9f10724b21dbd81e909228f1d3 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java
+@@ -4147,6 +4147,8 @@ public class NotificationStackScrollLayout
+                 }
+             }
+         }
++        // Invisible while the lock screen shows lines instead: leave its touches to what is below
++        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && getAlpha() == 0f) return false;
+         // dispatch all touches to TouchHandlers, so they can decide whether they want to handle it.
+         return TouchLogger.logDispatchTouch(TAG, ev, super.dispatchTouchEvent(ev));
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModel.kt
+index d72a4b83d7bd5e3b4b7f06c8847ad0dffbed31a2..44c342eb09402b813c090dba1d035dbd62d41b29 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModel.kt
+@@ -434,6 +434,22 @@ constructor(
+             )
+             .dumpValue("isOnLockscreenWithoutShade")
+ 
++    /**
++     * The phone lock screen lists notifications as plain lines, so the cards stay away until the
++     * shade is pulled down. Dozing keeps them, for notifications that light up the screen.
++     */
++    private val areCardsReplacedByLines: Flow<Boolean> =
++        combine(isOnLockscreenWithoutShade, keyguardInteractor.isDozing, shadeModeInteractor.shadeMode) {
++                isOnLockscreen,
++                isDozing,
++                shadeMode ->
++                isOnLockscreen && !isDozing && shadeMode != Split
++            }
++            .distinctUntilChanged()
++
++    private val alphaForLines: Flow<Float> =
++        areCardsReplacedByLines.map { if (it) 0f else 1f }
++
+     /** If the user is visually on the glanceable hub or transitioning to/from it */
+     private val isOnGlanceableHub: Flow<Boolean> =
+         combine(
+@@ -831,7 +847,7 @@ constructor(
+                 if (isKeyguardNotVisible) {
+                     alphaForShadeAndQsExpansion
+                 } else {
+-                    alphaForTransitionsAndShade
++                    combine(alphaForTransitionsAndShade, alphaForLines, ::minOf)
+                 }
+             }
+             .distinctUntilChanged()
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
+index 6c727b4faf5a87f31ca4ffd06eeca7a28cb8d956..f230d33577ee9feaa85e61e6030c3533d14ad01c 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
+@@ -124,7 +124,8 @@ public class KeyguardStatusBarView extends RelativeLayout {
+         mSystemIconsContainer = findViewById(R.id.system_icons_container);
+         mSystemIcons = findViewById(R.id.system_icons);
+         mMultiUserAvatar = findViewById(R.id.multi_user_avatar);
+-        mCarrierLabel = findViewById(R.id.keyguard_carrier_text);
++        // The time takes the place of the carrier
++        mCarrierLabel = findViewById(R.id.jesus_keyguard_clock);
+         mCutoutSpace = findViewById(R.id.cutout_space_view);
+         mStatusIconArea = findViewById(R.id.status_icon_area);
+         mStatusIconContainer = findViewById(R.id.statusIcons);
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
 index bbe51fca66658af87863782be75d58e351377e05..6dca32ea30138bf278df94610e93199cd9c6279b 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
@@ -1765,6 +2687,27 @@ index 311d0bfe6dd3b944b75885f80c439d36105a3ed9..71cb165372c8b5c80135f840401ce279
          if (layoutParams.height != newSystemIconsHeight) {
              layoutParams.height = newSystemIconsHeight;
              systemIconsContainer.setLayoutParams(layoutParams);
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimState.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimState.java
+index 6c20ebc232253d7dd882cbc1b0b9ab2d316c8e03..a8c2d14bd10a811c80fbd250e98cb58a9ab20f2a 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimState.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimState.java
+@@ -102,6 +102,16 @@ public enum ScrimState {
+                     updateScrimColor(mScrimBehind, 1f /* alpha */, mBackgroundColor);
+                 }
+             }
++            // The cross stands on the same plain background as the PIN page, not on the wallpaper
++            mBehindTint = mBouncerSurfaceColor;
++            mBehindAlpha = ScrimState.getColorAlpha(mBouncerSurfaceColor);
++        }
++
++        @Override
++        public void setBouncerSurfaceColor(int surfaceColor) {
++            super.setBouncerSurfaceColor(surfaceColor);
++            mBehindTint = surfaceColor;
++            mBehindAlpha = ScrimState.getColorAlpha(surfaceColor);
+         }
+ 
+         @Override
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
 index 7366cbce90812c3cbbc3541abfebcf7265585f22..0244b6052a52ff5815b6c30a74d0eb761ca5e0e0 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
