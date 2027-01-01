@@ -39,6 +39,9 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
   [home](home/README.md).
 - **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md).
+- **DeskClock:** alarms as framed rows under a picture of a clock, whose hands always show three o'clock.
+  Tapping an alarm opens a page to change it, and an alarm can get louder slowly on its own. **World
+  clock** is in the menu. Clock is always dark and follows the chosen palette.
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
 
 ## Home screen widgets

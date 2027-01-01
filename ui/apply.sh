@@ -8,6 +8,7 @@ fi
 here=$(cd "$(dirname "$0")" && pwd) platform=$(realpath -e -- "$2")
 projects=(frameworks/base packages/overlays/Lineage packages/apps/ThemePicker
   packages/apps/Launcher3 packages/apps/Settings packages/apps/LineageParts lineage-sdk vendor/lineage)
+projects+=(packages/apps/DeskClock)
 target=$platform/vendor/jesus
 
 try() { # DIRECTION PROJECT: would the patch go on (or come off) cleanly?

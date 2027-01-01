@@ -1,0 +1,3727 @@
+diff --git a/Android.bp b/Android.bp
+index 7b36dbb3ec4c1e70836e16a04fd74468bff460ad..edd1e8c1e117a951260e9b1451d29590f0c2ba09 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -18,9 +18,10 @@ android_app {
+         "gen/**/*.java",
+     ],
+     product_specific: true,
+-    min_sdk_version: "31",
++    min_sdk_version: "34",
+     target_sdk_version: "34",
+     static_libs: [
++        "JesusDesign",
+         "androidx.annotation_annotation",
+         "androidx.collection_collection",
+         "androidx.arch.core_core-common",
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index c2d1927fe5e6b9d35ebadb1367b19cf02c7abf28..7dcf99efdba858a4405521f4a468cfa664e670d9 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -76,6 +76,11 @@
+             </intent-filter>
+         </activity>
+ 
++        <activity
++            android:name=".alarms.AlarmEditActivity"
++            android:label="@string/edit_alarm"
++            android:exported="false" />
++
+         <activity
+             android:name=".ringtone.RingtonePickerActivity"
+             android:excludeFromRecents="true"
+diff --git a/res/color/clock_day.xml b/res/color/clock_day.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..6a0d10f31ca7ef090f5f2846f6fb5b0c34ca13c0
+--- /dev/null
++++ b/res/color/clock_day.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:color="@color/jos_accent" android:state_checked="true" />
++    <item android:color="@color/jos_text_muted" />
++</selector>
+diff --git a/res/color/clock_tab_icon.xml b/res/color/clock_tab_icon.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..28b434fc93ad927ea58af35b4548f6c0716a8eaa
+--- /dev/null
++++ b/res/color/clock_tab_icon.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:color="@color/jos_on_accent" android:state_selected="true" />
++    <item android:color="@color/jos_accent" />
++</selector>
+diff --git a/res/color/clock_tab_text.xml b/res/color/clock_tab_text.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..96e9e5bb4f5d21cff18add552ad5a3e9cd7f517d
+--- /dev/null
++++ b/res/color/clock_tab_text.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:color="@color/jos_on_accent" android:state_selected="true" />
++    <item android:color="@color/jos_text" />
++</selector>
+diff --git a/res/drawable/clock_back.xml b/res/drawable/clock_back.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a22259c1ef8fc58963688e1a0dbed0ed1f1dcbe6
+--- /dev/null
++++ b/res/drawable/clock_back.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:autoMirrored="true"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFF"
++        android:pathData="M20,11v2H8l5.5,5.5 -1.4,1.4L4.2,12l7.9,-7.9 1.4,1.4L8,11z" />
++</vector>
+diff --git a/res/drawable/clock_danger.xml b/res/drawable/clock_danger.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..bfa2e9244e99ab677ec3c006b5c594dc6a39f5c6
+--- /dev/null
++++ b/res/drawable/clock_danger.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="@color/jos_ripple">
++    <item>
++        <shape>
++            <corners android:radius="@dimen/jos_radius" />
++            <solid android:color="@color/jos_surface" />
++            <stroke
++                android:width="@dimen/jos_border"
++                android:color="@color/jos_error" />
++        </shape>
++    </item>
++</ripple>
+diff --git a/res/drawable/clock_tab.xml b/res/drawable/clock_tab.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..0dd8b5931479e7461d0bfcd46d75616b55c76f0b
+--- /dev/null
++++ b/res/drawable/clock_tab.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="@color/jos_ripple">
++    <item>
++        <selector>
++            <item android:state_selected="true">
++                <shape>
++                    <corners android:radius="@dimen/jos_radius" />
++                    <solid android:color="@color/jos_accent" />
++                </shape>
++            </item>
++            <item android:drawable="@drawable/jos_card" />
++        </selector>
++    </item>
++</ripple>
+diff --git a/res/layout-land/desk_clock.xml b/res/layout-land/desk_clock.xml
+index 28438a8bdc394d8f8f9b3568995477596c271ae0..1e16e31a1d65677c70aeb3d5308e7900aab4dfb7 100644
+--- a/res/layout-land/desk_clock.xml
++++ b/res/layout-land/desk_clock.xml
+@@ -127,16 +127,6 @@
+ 
+     </androidx.coordinatorlayout.widget.CoordinatorLayout>
+ 
+-    <com.google.android.material.bottomnavigation.BottomNavigationView
+-        android:id="@+id/bottom_view"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:background="?attr/colorSurfaceVariant"
+-        app:menu="@menu/bottom_navigation_menu"
+-        app:itemIconTint="@color/tab_tint_color"
+-        app:itemTextColor="@color/tab_tint_color"
+-        app:itemTextAppearanceActive="@style/navText"
+-        app:itemTextAppearanceInactive="@style/navText"
+-        app:labelVisibilityMode="labeled" />
++    <include layout="@layout/clock_tabs" />
+ 
+ </LinearLayout>
+diff --git a/res/layout/alarm_add.xml b/res/layout/alarm_add.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..4e6e8e08605d3102cbbff58e2a0b41857e105adc
+--- /dev/null
++++ b/res/layout/alarm_add.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<TextView xmlns:android="http://schemas.android.com/apk/res/android"
++    style="@style/JosText.Note"
++    android:layout_marginHorizontal="@dimen/jos_space_4"
++    android:layout_marginBottom="@dimen/jos_space_4"
++    android:background="?android:attr/selectableItemBackground"
++    android:drawableEnd="@drawable/ic_add_24dp"
++    android:drawableTint="@color/jos_accent"
++    android:gravity="center_vertical"
++    android:minHeight="@dimen/jos_touch"
++    android:paddingHorizontal="@dimen/jos_space_4"
++    android:text="@string/button_alarms"
++    android:textSize="16sp" />
+diff --git a/res/layout/alarm_clock.xml b/res/layout/alarm_clock.xml
+index 627ffa617f7560394ca52c3ee05c6da2970c9f81..80e3b051573d86f69543400ade02a409755d4fca 100644
+--- a/res/layout/alarm_clock.xml
++++ b/res/layout/alarm_clock.xml
+@@ -27,22 +27,8 @@
+         android:clipToPadding="false"
+         android:descendantFocusability="beforeDescendants"
+         android:fadingEdgeLength="0dp"
+-        android:paddingBottom="@dimen/fab_height"
+         android:scrollbarStyle="outsideOverlay"
+         android:scrollbars="vertical"
+         android:splitMotionEvents="false" />
+ 
+-    <TextView
+-        android:id="@+id/alarms_empty_view"
+-        style="@style/no_alarms"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:layout_gravity="center"
+-        android:contentDescription="@string/no_alarms"
+-        android:gravity="center_horizontal"
+-        android:paddingBottom="@dimen/fab_height"
+-        android:text="@string/no_alarms"
+-        android:textColor="@color/no_alarms"
+-        android:visibility="gone" />
+-
+ </FrameLayout>
+diff --git a/res/layout/alarm_edit.xml b/res/layout/alarm_edit.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..8902b266fe9c5e7b657f91faa0bdc5d2f3d571ab
+--- /dev/null
++++ b/res/layout/alarm_edit.xml
+@@ -0,0 +1,215 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:fitsSystemWindows="true"
++    android:orientation="vertical">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:gravity="center_vertical"
++        android:paddingStart="@dimen/jos_space_1"
++        android:paddingEnd="@dimen/jos_space_4">
++
++        <ImageButton
++            android:id="@+id/back"
++            style="@style/JosIconButton"
++            android:contentDescription="@string/clock_back"
++            android:src="@drawable/clock_back"
++            android:tint="@color/jos_accent" />
++
++        <TextView
++            style="@style/JosText.Title"
++            android:layout_width="0dp"
++            android:layout_weight="1"
++            android:text="@string/menu_alarm" />
++
++        <CheckBox
++            android:id="@+id/onoff"
++            style="@style/JosCheck.Bare"
++            android:minWidth="@dimen/jos_touch"
++            android:contentDescription="@string/alarm_on" />
++    </LinearLayout>
++
++    <ScrollView
++        android:layout_width="match_parent"
++        android:layout_height="0dp"
++        android:layout_weight="1">
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:orientation="vertical"
++            android:paddingHorizontal="@dimen/jos_space_4"
++            android:paddingVertical="@dimen/jos_space_2">
++
++            <org.jesusos.design.FramedGroup
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginBottom="@dimen/jos_space_4"
++                app:josActive="true"
++                app:josTitle="@string/alarm_time">
++
++                <com.android.deskclock.widget.TextTime
++                    android:id="@+id/digital_clock"
++                    style="@style/JosText.Title"
++                    android:accessibilityHeading="false"
++                    android:background="?android:attr/selectableItemBackground"
++                    android:gravity="center"
++                    android:paddingVertical="@dimen/jos_space_3"
++                    android:textSize="64sp"
++                    app:autoSizeTextType="uniform" />
++            </org.jesusos.design.FramedGroup>
++
++            <org.jesusos.design.FramedGroup
++                android:id="@+id/settings"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content">
++
++                <LinearLayout
++                    android:id="@+id/edit_label"
++                    style="@style/ClockRow">
++
++                    <TextView
++                        style="@style/ClockRow.Name"
++                        android:text="@string/label" />
++
++                    <TextView
++                        android:id="@+id/edit_label_value"
++                        style="@style/ClockRow.Value" />
++                </LinearLayout>
++
++                <LinearLayout
++                    style="@style/ClockRow"
++                    android:background="@null">
++
++                    <TextView
++                        style="@style/ClockRow.Name"
++                        android:layout_marginEnd="@dimen/jos_space_2"
++                        android:text="@string/alarm_days" />
++
++                    <CheckBox
++                        android:id="@+id/day_0"
++                        style="@style/ClockDay" />
++
++                    <CheckBox
++                        android:id="@+id/day_1"
++                        style="@style/ClockDay" />
++
++                    <CheckBox
++                        android:id="@+id/day_2"
++                        style="@style/ClockDay" />
++
++                    <CheckBox
++                        android:id="@+id/day_3"
++                        style="@style/ClockDay" />
++
++                    <CheckBox
++                        android:id="@+id/day_4"
++                        style="@style/ClockDay" />
++
++                    <CheckBox
++                        android:id="@+id/day_5"
++                        style="@style/ClockDay" />
++
++                    <CheckBox
++                        android:id="@+id/day_6"
++                        style="@style/ClockDay" />
++                </LinearLayout>
++
++                <LinearLayout
++                    android:id="@+id/sound"
++                    style="@style/ClockRow">
++
++                    <TextView
++                        style="@style/ClockRow.Name"
++                        android:text="@string/alarm_sound" />
++
++                    <TextView
++                        android:id="@+id/sound_value"
++                        style="@style/ClockRow.Value" />
++                </LinearLayout>
++
++                <CheckBox
++                    android:id="@+id/louder"
++                    style="@style/JosCheck"
++                    android:button="@null"
++                    android:drawableEnd="@drawable/jos_check"
++                    android:drawableTint="@color/jos_check_tint"
++                    android:paddingStart="0dp"
++                    android:text="@string/get_louder"
++                    android:textSize="16sp" />
++
++                <LinearLayout
++                    android:id="@+id/louder_all"
++                    style="@style/ClockRow">
++
++                    <TextView
++                        style="@style/ClockRow.Name"
++                        android:text="@string/get_louder" />
++
++                    <TextView
++                        android:id="@+id/louder_all_value"
++                        style="@style/ClockRow.Value" />
++                </LinearLayout>
++
++                <CheckBox
++                    android:id="@+id/vibrate"
++                    style="@style/JosCheck"
++                    android:button="@null"
++                    android:drawableEnd="@drawable/jos_check"
++                    android:drawableTint="@color/jos_check_tint"
++                    android:paddingStart="0dp"
++                    android:text="@string/alarm_vibrate"
++                    android:textSize="16sp" />
++
++                <LinearLayout
++                    android:id="@+id/snooze"
++                    style="@style/ClockRow">
++
++                    <TextView
++                        style="@style/ClockRow.Name"
++                        android:text="@string/snooze_all" />
++
++                    <TextView
++                        android:id="@+id/snooze_value"
++                        style="@style/ClockRow.Value" />
++                </LinearLayout>
++            </org.jesusos.design.FramedGroup>
++        </LinearLayout>
++    </ScrollView>
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:paddingHorizontal="@dimen/jos_space_4"
++        android:paddingTop="@dimen/jos_space_2"
++        android:paddingBottom="@dimen/jos_space_4">
++
++        <Button
++            android:id="@+id/delete"
++            style="@style/JosButton.Danger"
++            android:layout_width="0dp"
++            android:layout_marginEnd="@dimen/jos_space_2"
++            android:layout_weight="1"
++            android:background="@drawable/clock_danger"
++            android:minHeight="56dp"
++            android:text="@string/delete"
++            android:textSize="16sp" />
++
++        <Button
++            android:id="@+id/save"
++            style="@style/JosButton.Primary"
++            android:layout_width="0dp"
++            android:layout_weight="1"
++            android:minHeight="56dp"
++            android:text="@string/save"
++            android:textSize="16sp" />
++    </LinearLayout>
++</LinearLayout>
+diff --git a/res/layout/alarm_item.xml b/res/layout/alarm_item.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..08e3070e39e6e9f1c1329da6db24dd8d19bc6130
+--- /dev/null
++++ b/res/layout/alarm_item.xml
+@@ -0,0 +1,52 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<org.jesusos.design.FramedGroup xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/alarm"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:layout_marginHorizontal="@dimen/jos_space_4"
++    android:layout_marginBottom="@dimen/jos_space_2">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:gravity="center_vertical"
++        android:minHeight="56dp">
++
++        <LinearLayout
++            android:id="@+id/alarm_open"
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:background="?android:attr/selectableItemBackground"
++            android:gravity="center_vertical"
++            android:minHeight="56dp">
++
++            <com.android.deskclock.widget.TextTime
++                android:id="@+id/digital_clock"
++                style="@style/JosText.Title"
++                android:layout_width="wrap_content"
++                android:accessibilityHeading="false"
++                android:textSize="30sp" />
++
++            <TextView
++                android:id="@+id/days_of_week"
++                style="@style/JosText.Note"
++                android:gravity="center_horizontal"
++                android:paddingHorizontal="@dimen/jos_space_2" />
++        </LinearLayout>
++
++        <CheckBox
++            android:id="@+id/onoff"
++            style="@style/JosCheck.Bare"
++            android:minWidth="@dimen/jos_touch" />
++    </LinearLayout>
++
++    <Button
++        android:id="@+id/preemptive_dismiss_button"
++        style="@style/JosButton"
++        android:visibility="gone" />
++</org.jesusos.design.FramedGroup>
+diff --git a/res/layout/alarm_picture.xml b/res/layout/alarm_picture.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..2789da835c95e5bd1ab0593802abef419e51ae7f
+--- /dev/null
++++ b/res/layout/alarm_picture.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<com.android.deskclock.widget.PixelArtView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:layout_marginBottom="@dimen/jos_space_6" />
+diff --git a/res/layout/alarm_time_collapsed.xml b/res/layout/alarm_time_collapsed.xml
+deleted file mode 100644
+index 1e03f7bae8449aab086d0fd21181f8a418b0c418..0000000000000000000000000000000000000000
+--- a/res/layout/alarm_time_collapsed.xml
++++ /dev/null
+@@ -1,130 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?><!--
+-  Copyright (C) 2016 The Android Open Source Project
+-
+-  Licensed under the Apache License, Version 2.0 (the "License");
+-  you may not use this file except in compliance with the License.
+-  You may obtain a copy of the License at
+-
+-      http://www.apache.org/licenses/LICENSE-2.0
+-
+-  Unless required by applicable law or agreed to in writing, software
+-  distributed under the License is distributed on an "AS IS" BASIS,
+-  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-  See the License for the specific language governing permissions and
+-  limitations under the License.
+-  -->
+-
+-<androidx.constraintlayout.widget.ConstraintLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    xmlns:tools="http://schemas.android.com/tools"
+-    style="@style/MaterialCardViewStyle"
+-    android:layout_width="match_parent"
+-    android:layout_height="wrap_content"
+-    android:background="@drawable/alarm_background"
+-    android:importantForAccessibility="no">
+-
+-    <include layout="@layout/centered_guidelines" />
+-
+-    <TextView
+-        android:id="@+id/label"
+-        android:layout_width="0.0dip"
+-        android:layout_height="@dimen/touch_target_min_size"
+-        android:background="?selectableItemBackground"
+-        android:drawablePadding="@dimen/alarm_horizontal_padding"
+-        android:ellipsize="end"
+-        android:focusable="true"
+-        android:gravity="start|center"
+-        android:hint="@string/add_label"
+-        android:paddingStart="4.0dip"
+-        android:paddingEnd="4.0dip"
+-        android:singleLine="true"
+-        android:textAlignment="viewStart"
+-        android:textAppearance="@style/body"
+-        app:layout_constraintEnd_toStartOf="@id/arrow"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <include
+-        layout="@layout/alarm_time_summary"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        app:layout_constraintEnd_toStartOf="@id/end_guide_thin"
+-        app:layout_constraintHorizontal_bias="0"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/label" />
+-
+-    <com.google.android.material.button.MaterialButton
+-        style="?attr/materialIconButtonStyle"
+-        android:id="@+id/arrow"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:contentDescription="@string/expand_alarm"
+-        android:focusable="true"
+-        app:layout_constraintEnd_toEndOf="@id/end_guide_extreme_thin"
+-        app:layout_constraintTop_toTopOf="parent"
+-        app:icon="@drawable/ic_caret_down"
+-        app:iconTint="@null" />
+-
+-    <com.google.android.material.materialswitch.MaterialSwitch
+-        android:id="@+id/onoff"
+-        android:theme="@style/Theme.DeskClock.MaterialSwitch"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:layout_marginEnd="6.0dip"
+-        android:focusable="true"
+-        android:minWidth="@dimen/touch_target_min_size"
+-        android:minHeight="@dimen/touch_target_min_size"
+-        android:text=""
+-        android:textOn=""
+-        android:textOff=""
+-        app:layout_constraintEnd_toStartOf="@id/end_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/digital_clock" />
+-
+-    <com.android.deskclock.widget.EllipsizeLayout
+-        android:id="@+id/ellipse_layout"
+-        android:layout_width="0.0dip"
+-        android:layout_height="@dimen/touch_target_min_size"
+-        android:background="@android:color/transparent"
+-        android:focusable="false"
+-        android:gravity="center_vertical"
+-        app:layout_constraintBottom_toTopOf="@id/repeat_days"
+-        app:layout_constraintEnd_toStartOf="@id/onoff"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/digital_clock">
+-
+-        <TextView
+-            android:id="@+id/days_of_week"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:ellipsize="none"
+-            android:focusable="false"
+-            android:maxLines="1"
+-            android:paddingHorizontal="@dimen/icon_margin"
+-            android:paddingLeft="@dimen/icon_margin"
+-            android:paddingRight="@dimen/icon_margin"
+-            android:textAppearance="@style/body"
+-            android:visibility="visible"
+-            tools:text="Mo.,Tue.,Wed." />
+-    </com.android.deskclock.widget.EllipsizeLayout>
+-
+-    <Button
+-        android:id="@+id/preemptive_dismiss_button"
+-        style="?borderlessButtonStyle"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:drawablePadding="@dimen/alarm_horizontal_padding"
+-        android:focusable="true"
+-        android:gravity="center_vertical"
+-        android:minHeight="@dimen/touch_target_min_size"
+-        android:paddingStart="@dimen/icon_margin"
+-        android:paddingEnd="0dp"
+-        android:textAllCaps="false"
+-        android:textAppearance="@style/body"
+-        android:textColor="?attr/colorPrimary"
+-        android:visibility="gone"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/ellipse_layout"
+-        tools:text="Dismiss"
+-        tools:visibility="visible" />
+-</androidx.constraintlayout.widget.ConstraintLayout>
+diff --git a/res/layout/alarm_time_expanded.xml b/res/layout/alarm_time_expanded.xml
+deleted file mode 100644
+index 22a7e95232431918120824af98c9568c7a775ec5..0000000000000000000000000000000000000000
+--- a/res/layout/alarm_time_expanded.xml
++++ /dev/null
+@@ -1,207 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?><!--
+-  Copyright (C) 2016 The Android Open Source Project
+-
+-  Licensed under the Apache License, Version 2.0 (the "License");
+-  you may not use this file except in compliance with the License.
+-  You may obtain a copy of the License at
+-
+-      http://www.apache.org/licenses/LICENSE-2.0
+-
+-  Unless required by applicable law or agreed to in writing, software
+-  distributed under the License is distributed on an "AS IS" BASIS,
+-  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-  See the License for the specific language governing permissions and
+-  limitations under the License.
+-  -->
+-
+-<androidx.constraintlayout.widget.ConstraintLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    xmlns:tools="http://schemas.android.com/tools"
+-    style="@style/MaterialCardViewStyle"
+-    android:layout_width="match_parent"
+-    android:layout_height="wrap_content"
+-    android:background="@drawable/alarm_background"
+-    android:importantForAccessibility="no">
+-
+-    <include layout="@layout/centered_guidelines" />
+-
+-    <TextView
+-        android:id="@+id/edit_label"
+-        android:layout_width="0.0dip"
+-        android:layout_height="@dimen/touch_target_min_size"
+-        android:background="?selectableItemBackground"
+-        android:drawablePadding="@dimen/alarm_horizontal_padding"
+-        android:ellipsize="end"
+-        android:focusable="true"
+-        android:gravity="start|center"
+-        android:hint="@string/add_label"
+-        android:paddingStart="4.0dip"
+-        android:paddingEnd="4.0dip"
+-        android:singleLine="true"
+-        android:textAlignment="viewStart"
+-        android:textAppearance="@style/body"
+-        app:drawableStartCompat="@drawable/ic_label"
+-        app:drawableTint="?colorControlNormal"
+-        app:layout_constraintEnd_toStartOf="@id/arrow"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <include
+-        layout="@layout/alarm_time_summary"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        app:layout_constraintEnd_toStartOf="@id/end_guide_thin"
+-        app:layout_constraintHorizontal_bias="0"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/edit_label" />
+-
+-    <com.google.android.material.button.MaterialButton
+-        style="?attr/materialIconButtonStyle"
+-        android:id="@+id/arrow"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:contentDescription="@string/collapse_alarm"
+-        android:focusable="true"
+-        app:layout_constraintEnd_toEndOf="@id/end_guide_extreme_thin"
+-        app:layout_constraintTop_toTopOf="parent"
+-        app:icon="@drawable/ic_caret_up"
+-        app:iconTint="@null" />
+-
+-    <com.google.android.material.materialswitch.MaterialSwitch
+-        android:id="@+id/onoff"
+-        android:theme="@style/Theme.DeskClock.MaterialSwitch"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:layout_marginEnd="6.0dip"
+-        android:focusable="true"
+-        android:minWidth="@dimen/touch_target_min_size"
+-        android:minHeight="@dimen/touch_target_min_size"
+-        android:text=""
+-        android:textOn=""
+-        android:textOff=""
+-        app:layout_constraintEnd_toStartOf="@id/end_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/digital_clock" />
+-
+-    <com.android.deskclock.widget.EllipsizeLayout
+-        android:id="@+id/ellipse_layout"
+-        android:layout_width="0.0dip"
+-        android:layout_height="@dimen/touch_target_min_size"
+-        android:background="@android:color/transparent"
+-        android:focusable="false"
+-        android:gravity="center_vertical"
+-        app:layout_constraintBottom_toTopOf="@id/repeat_days"
+-        app:layout_constraintEnd_toStartOf="@id/onoff"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/digital_clock">
+-
+-        <TextView
+-            android:id="@+id/days_of_week"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:ellipsize="none"
+-            android:focusable="false"
+-            android:maxLines="1"
+-            android:paddingHorizontal="@dimen/icon_margin"
+-            android:paddingLeft="@dimen/icon_margin"
+-            android:paddingRight="@dimen/icon_margin"
+-            android:textAppearance="@style/body"
+-            android:visibility="visible"
+-            tools:text="Mo.,Tue.,Wed." />
+-    </com.android.deskclock.widget.EllipsizeLayout>
+-
+-    <include
+-        android:id="@+id/repeat_days"
+-        layout="@layout/days_of_week"
+-        android:layout_width="0.0dip"
+-        android:layout_height="@dimen/touch_target_min_size"
+-        android:layout_marginHorizontal="4.0dip"
+-        android:layout_marginLeft="4.0dip"
+-        android:layout_marginRight="4.0dip"
+-        android:focusable="false"
+-        android:visibility="visible"
+-        app:layout_constraintEnd_toStartOf="@id/end_guide_very_thin"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_very_thin"
+-        app:layout_constraintTop_toBottomOf="@id/ellipse_layout" />
+-
+-    <TextView
+-        android:id="@+id/choose_ringtone"
+-        android:layout_width="0.0dip"
+-        android:layout_height="@dimen/touch_target_min_size"
+-        android:background="?selectableItemBackground"
+-        android:drawablePadding="@dimen/alarm_horizontal_padding"
+-        android:ellipsize="marquee"
+-        android:focusable="true"
+-        android:gravity="start|center"
+-        android:marqueeRepeatLimit="marquee_forever"
+-        android:paddingStart="@dimen/icon_margin"
+-        android:paddingEnd="@dimen/icon_margin"
+-        android:scrollHorizontally="true"
+-        android:singleLine="true"
+-        android:textAlignment="viewStart"
+-        android:textAppearance="@style/body"
+-        app:drawableStartCompat="@drawable/ic_ringtone"
+-        app:layout_constraintEnd_toStartOf="@id/end_guide_thin"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/repeat_days"
+-        tools:text="Standard (Hassium)" />
+-
+-    <CheckBox
+-        android:id="@+id/vibrate_onoff"
+-        android:layout_width="0.0dip"
+-        android:layout_height="@dimen/touch_target_min_size"
+-        android:background="?selectableItemBackground"
+-        android:button="@null"
+-        android:drawablePadding="@dimen/alarm_horizontal_padding"
+-        android:focusable="true"
+-        android:paddingStart="4.0dip"
+-        android:paddingEnd="4.0dip"
+-        android:text="@string/alarm_vibrate"
+-        android:textAppearance="@style/body"
+-        android:drawableStart="@drawable/ic_vibrate"
+-        android:drawableEnd="@drawable/selector_checkbox_material"
+-        app:layout_constraintEnd_toStartOf="@id/end_guide_thin"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/choose_ringtone" />
+-
+-
+-    <Button
+-        android:id="@+id/preemptive_dismiss_button"
+-        style="?borderlessButtonStyle"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:drawablePadding="@dimen/alarm_horizontal_padding"
+-        android:focusable="true"
+-        android:gravity="center_vertical"
+-        android:minHeight="@dimen/touch_target_min_size"
+-        android:paddingStart="@dimen/icon_margin"
+-        android:paddingEnd="0dp"
+-        android:textAllCaps="false"
+-        android:textAppearance="@style/body"
+-        android:textColor="?attr/colorPrimary"
+-        android:visibility="gone"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/vibrate_onoff"
+-        tools:text="Dismiss"
+-        tools:visibility="visible" />
+-
+-    <Button
+-        android:id="@+id/delete"
+-        style="?borderlessButtonStyle"
+-        android:layout_width="wrap_content"
+-        android:layout_height="@dimen/touch_target_min_size"
+-        android:layout_marginBottom="@dimen/alarm_clock_expanded_vertical_margin"
+-        android:background="?selectableItemBackground"
+-        android:drawableStart="@drawable/ic_delete_small"
+-        android:drawablePadding="@dimen/alarm_horizontal_padding"
+-        android:focusable="true"
+-        android:gravity="start|center"
+-        android:paddingStart="@dimen/icon_margin"
+-        android:paddingEnd="@dimen/checkbox_start_padding"
+-        android:text="@string/delete"
+-        android:textAllCaps="false"
+-        android:textAppearance="@style/body"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintStart_toEndOf="@id/start_guide_thin"
+-        app:layout_constraintTop_toBottomOf="@id/preemptive_dismiss_button" />
+-</androidx.constraintlayout.widget.ConstraintLayout>
+diff --git a/res/layout/alarm_time_summary.xml b/res/layout/alarm_time_summary.xml
+deleted file mode 100644
+index b2c04b1e77ab99f6c3d82327c90beaaead7e1a92..0000000000000000000000000000000000000000
+--- a/res/layout/alarm_time_summary.xml
++++ /dev/null
+@@ -1,25 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (C) 2015 The Android Open Source Project
+-
+-     Licensed under the Apache License, Version 2.0 (the "License");
+-     you may not use this file except in compliance with the License.
+-     You may obtain a copy of the License at
+-
+-          http://www.apache.org/licenses/LICENSE-2.0
+-
+-     Unless required by applicable law or agreed to in writing, software
+-     distributed under the License is distributed on an "AS IS" BASIS,
+-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-     See the License for the specific language governing permissions and
+-     limitations under the License.
+--->
+-
+-<com.android.deskclock.widget.TextTime
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:tools="http://schemas.android.com/tools"
+-    android:id="@+id/digital_clock"
+-    style="@style/display_time"
+-    android:layout_width="wrap_content"
+-    android:layout_height="wrap_content"
+-    android:background="?attr/selectableItemBackground"
+-    tools:text="08:30" />
+diff --git a/res/layout/clock_tabs.xml b/res/layout/clock_tabs.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..fa1e34ac0755506f0d9ce6d56b1627aec5441f02
+--- /dev/null
++++ b/res/layout/clock_tabs.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- World clock has no tile. It opens from the menu. -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/tabs"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:paddingHorizontal="@dimen/jos_space_4"
++    android:paddingTop="@dimen/jos_space_2"
++    android:paddingBottom="@dimen/jos_space_4">
++
++    <TextView
++        android:id="@+id/page_alarm"
++        style="@style/ClockTab"
++        android:drawableTop="@drawable/ic_tab_alarm_static"
++        android:text="@string/menu_alarm" />
++
++    <TextView
++        android:id="@+id/page_timer"
++        style="@style/ClockTab"
++        android:layout_marginHorizontal="@dimen/jos_space_2"
++        android:drawableTop="@drawable/ic_tab_timer_static"
++        android:text="@string/menu_timer" />
++
++    <TextView
++        android:id="@+id/page_stopwatch"
++        style="@style/ClockTab"
++        android:drawableTop="@drawable/ic_tab_stopwatch_static"
++        android:text="@string/menu_stopwatch" />
++</LinearLayout>
+diff --git a/res/layout/days_of_week.xml b/res/layout/days_of_week.xml
+deleted file mode 100644
+index 1d4cc386a7df04bf591de0e1239d3a5a4aad3eba..0000000000000000000000000000000000000000
+--- a/res/layout/days_of_week.xml
++++ /dev/null
+@@ -1,17 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<androidx.constraintlayout.widget.ConstraintLayout android:focusable="false" android:layout_width="match_parent" android:layout_height="wrap_content"
+-    xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+-    <androidx.constraintlayout.widget.Guideline android:orientation="vertical" android:id="@+id/one_seventh" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_percent="0.143" />
+-    <androidx.constraintlayout.widget.Guideline android:orientation="vertical" android:id="@+id/two_sevenths" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_percent="0.286" />
+-    <androidx.constraintlayout.widget.Guideline android:orientation="vertical" android:id="@+id/three_sevenths" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_percent="0.429" />
+-    <androidx.constraintlayout.widget.Guideline android:orientation="vertical" android:id="@+id/four_sevenths" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_percent="0.571" />
+-    <androidx.constraintlayout.widget.Guideline android:orientation="vertical" android:id="@+id/five_sevenths" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_percent="0.714" />
+-    <androidx.constraintlayout.widget.Guideline android:orientation="vertical" android:id="@+id/six_sevenths" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_percent="0.857" />
+-    <CheckBox android:id="@+id/day_button_0" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" style="@style/DayButtonStyle" />
+-    <CheckBox android:id="@+id/day_button_1" app:layout_constraintStart_toEndOf="@id/one_seventh" app:layout_constraintTop_toTopOf="parent" style="@style/DayButtonStyle" />
+-    <CheckBox android:id="@+id/day_button_2" app:layout_constraintStart_toEndOf="@id/two_sevenths" app:layout_constraintTop_toTopOf="parent" style="@style/DayButtonStyle" />
+-    <CheckBox android:id="@+id/day_button_3" app:layout_constraintStart_toEndOf="@id/three_sevenths" app:layout_constraintTop_toTopOf="parent" style="@style/DayButtonStyle" />
+-    <CheckBox android:id="@+id/day_button_4" app:layout_constraintStart_toEndOf="@id/four_sevenths" app:layout_constraintTop_toTopOf="parent" style="@style/DayButtonStyle" />
+-    <CheckBox android:id="@+id/day_button_5" app:layout_constraintStart_toEndOf="@id/five_sevenths" app:layout_constraintTop_toTopOf="parent" style="@style/DayButtonStyle" />
+-    <CheckBox android:id="@+id/day_button_6" app:layout_constraintStart_toEndOf="@id/six_sevenths" app:layout_constraintTop_toTopOf="parent" style="@style/DayButtonStyle" />
+-</androidx.constraintlayout.widget.ConstraintLayout>
+diff --git a/res/layout/desk_clock.xml b/res/layout/desk_clock.xml
+index 9d45b560bcd2a6a073a1265848c20f0a65d3dfe4..4f1e2e09197ace03871757dcf9cc0cc8ce3d8ce5 100644
+--- a/res/layout/desk_clock.xml
++++ b/res/layout/desk_clock.xml
+@@ -117,15 +117,6 @@
+         </androidx.constraintlayout.widget.ConstraintLayout>
+     </androidx.coordinatorlayout.widget.CoordinatorLayout>
+ 
+-    <com.google.android.material.bottomnavigation.BottomNavigationView
+-        android:id="@+id/bottom_view"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:background="?attr/colorSurfaceVariant"
+-        app:menu="@menu/bottom_navigation_menu"
+-        app:itemIconTint="@color/tab_tint_color"
+-        app:itemTextColor="@color/tab_tint_color"
+-        app:itemTextAppearanceActive="@style/navText"
+-        app:itemTextAppearanceInactive="@style/navText"
+-        app:labelVisibilityMode="labeled" />
++    <include layout="@layout/clock_tabs" />
++
+ </LinearLayout>
+diff --git a/res/menu/bottom_navigation_menu.xml b/res/menu/bottom_navigation_menu.xml
+deleted file mode 100644
+index 1ad8469dee7e9936801f7fe3583f996c69a644d5..0000000000000000000000000000000000000000
+--- a/res/menu/bottom_navigation_menu.xml
++++ /dev/null
+@@ -1,23 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<menu xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item
+-        android:id="@+id/page_alarm"
+-        android:enabled="true"
+-        android:icon="@drawable/ic_tab_alarm"
+-        android:title="@string/menu_alarm"/>
+-    <item
+-        android:id="@+id/page_clock"
+-        android:enabled="true"
+-        android:icon="@drawable/ic_tab_clock"
+-        android:title="@string/menu_clock"/>
+-    <item
+-        android:id="@+id/page_timer"
+-        android:enabled="true"
+-        android:icon="@drawable/ic_tab_timer"
+-        android:title="@string/menu_timer"/>
+-    <item
+-        android:id="@+id/page_stopwatch"
+-        android:enabled="true"
+-        android:icon="@drawable/ic_tab_stopwatch"
+-        android:title="@string/menu_stopwatch"/>
+-</menu>
+diff --git a/res/values/jesus_clock.xml b/res/values/jesus_clock.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a8acb3a3d291142e5f01577629e64460de0cab63
+--- /dev/null
++++ b/res/values/jesus_clock.xml
+@@ -0,0 +1,71 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <item name="page_clock" type="id" />
++    <string name="world_clock">World clock</string>
++    <string name="clock_back">Back</string>
++    <string name="alarm_time">Time</string>
++    <string name="edit_alarm">Edit alarm</string>
++    <string name="alarm_days">Days</string>
++    <string name="get_louder">Get louder slowly</string>
++    <string name="get_louder_all">On for all alarms</string>
++    <string name="snooze_all">Snooze, all alarms</string>
++    <string name="save">Save</string>
++    <string name="discard_title">Discard changes?</string>
++    <string name="discard">Discard</string>
++    <string name="alarm_on">Alarm on</string>
++    <plurals name="snooze_minutes">
++        <item quantity="one">%d minute</item>
++        <item quantity="other">%d minutes</item>
++    </plurals>
++
++    <style name="ClockTab">
++        <item name="android:layout_width">0dp</item>
++        <item name="android:layout_height">wrap_content</item>
++        <item name="android:layout_weight">1</item>
++        <item name="android:background">@drawable/clock_tab</item>
++        <item name="android:drawablePadding">@dimen/jos_space_2</item>
++        <item name="android:drawableTint">@color/clock_tab_icon</item>
++        <item name="android:focusable">true</item>
++        <item name="android:gravity">center</item>
++        <item name="android:maxLines">1</item>
++        <item name="android:paddingHorizontal">@dimen/jos_space_1</item>
++        <item name="android:paddingVertical">18dp</item>
++        <item name="android:textColor">@color/clock_tab_text</item>
++        <item name="android:textSize">15sp</item>
++    </style>
++    <!-- One setting of an alarm: its name, then the value -->
++    <style name="ClockRow">
++        <item name="android:layout_width">match_parent</item>
++        <item name="android:layout_height">wrap_content</item>
++        <item name="android:background">?android:attr/selectableItemBackground</item>
++        <item name="android:gravity">center_vertical</item>
++        <item name="android:minHeight">@dimen/jos_touch</item>
++        <item name="android:orientation">horizontal</item>
++    </style>
++    <style name="ClockRow.Name" parent="JosText">
++        <item name="android:layout_width">wrap_content</item>
++        <item name="android:textSize">16sp</item>
++    </style>
++    <style name="ClockRow.Value" parent="JosText.Note">
++        <item name="android:layout_width">0dp</item>
++        <item name="android:layout_weight">1</item>
++        <item name="android:gravity">end</item>
++        <item name="android:layout_marginStart">@dimen/jos_space_3</item>
++        <item name="android:textSize">16sp</item>
++    </style>
++    <style name="ClockDay">
++        <item name="android:layout_width">0dp</item>
++        <item name="android:layout_height">@dimen/jos_touch</item>
++        <item name="android:layout_weight">1</item>
++        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
++        <item name="android:button">@null</item>
++        <item name="android:gravity">center</item>
++        <item name="android:minWidth">0dp</item>
++        <item name="android:textColor">@color/clock_day</item>
++        <item name="android:textSize">15sp</item>
++    </style>
++</resources>
+diff --git a/res/values/themes.xml b/res/values/themes.xml
+index 9c481b7e713f23a24c48ecda07119083c23a0456..54eb06bfb53d61584284587ad6a65f7da8edecf4 100644
+--- a/res/values/themes.xml
++++ b/res/values/themes.xml
+@@ -19,7 +19,7 @@
+ 
+     <style name="Theme.DeskClock" parent="Theme.Material3Expressive.DynamicColors.Dark.NoActionBar">
+         <item name="android:colorBackgroundFloating">?attr/colorBackgroundFloating</item>
+-        <item name="android:navigationBarColor">?attr/colorSurfaceVariant</item>
++        <item name="android:navigationBarColor">?attr/colorSurface</item>
+         <item name="popupMenuBackground">@drawable/popup_background</item>
+         <item name="floatingActionButtonStyle">@style/Widget.DeskClock.FloatingActionButton</item>
+ 
+@@ -37,7 +37,17 @@
+         <item name="snackbarStyle">@style/SnackBarStyle</item>
+         <item name="snackbarButtonStyle">@style/SnackBarButtonStyle</item>
+         <item name="snackbarTextViewStyle">@style/SnackBarTextStyle</item>
+-        <item name="actionBarSize">64dp</item>
++        <item name="actionBarSize">@dimen/jos_touch</item>
++        <!-- The palette of JesusOS, in its dark version: Clock is always dark -->
++        <item name="colorPrimary">@color/jos_accent</item>
++        <item name="colorOnPrimary">@color/jos_on_accent</item>
++        <item name="colorSecondary">@color/jos_info</item>
++        <item name="colorSurface">@color/jos_surface</item>
++        <item name="colorSurfaceVariant">@color/jos_card</item>
++        <item name="colorOnSurface">@color/jos_text</item>
++        <item name="colorOnSurfaceVariant">@color/jos_text_muted</item>
++        <item name="colorOutline">@color/jos_border</item>
++        <item name="colorError">@color/jos_error</item>
+     </style>
+ 
+     <style name="Theme.DeskClock.Settings">
+diff --git a/src/com/android/deskclock/AlarmClockFragment.java b/src/com/android/deskclock/AlarmClockFragment.java
+index fcb74854e4ad8d59c990a9e026938ffa6623e62b..56480ef228deb92ee468a3de2bde43ddb88d709c 100644
+--- a/src/com/android/deskclock/AlarmClockFragment.java
++++ b/src/com/android/deskclock/AlarmClockFragment.java
+@@ -22,33 +22,36 @@ import android.app.Activity;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.database.Cursor;
+-import android.graphics.drawable.Drawable;
+ import android.os.Bundle;
+ import android.os.SystemClock;
+ import android.view.LayoutInflater;
+ import android.view.View;
+ import android.view.ViewGroup;
+ import android.widget.ImageView;
+-import android.widget.TextView;
+ 
++import androidx.activity.result.ActivityResult;
++import androidx.activity.result.ActivityResultLauncher;
++import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult;
+ import androidx.annotation.NonNull;
+ import androidx.loader.app.LoaderManager;
+ import androidx.loader.content.CursorLoader;
+ import androidx.loader.content.Loader;
++import androidx.recyclerview.widget.ConcatAdapter;
+ import androidx.recyclerview.widget.LinearLayoutManager;
+ import androidx.recyclerview.widget.RecyclerView;
+ 
++import com.android.deskclock.alarms.AlarmEditActivity;
+ import com.android.deskclock.alarms.AlarmTimeClickHandler;
+ import com.android.deskclock.alarms.AlarmUpdateHandler;
+ import com.android.deskclock.alarms.ScrollHandler;
+ import com.android.deskclock.alarms.TimePickerDialogFragment;
+ import com.android.deskclock.alarms.dataadapter.AlarmItemHolder;
+-import com.android.deskclock.alarms.dataadapter.CollapsedAlarmViewHolder;
+-import com.android.deskclock.alarms.dataadapter.ExpandedAlarmViewHolder;
++import com.android.deskclock.alarms.dataadapter.AlarmViewHolder;
++import com.android.deskclock.data.DataModel;
++import com.android.deskclock.events.Events;
+ import com.android.deskclock.provider.Alarm;
+ import com.android.deskclock.provider.AlarmInstance;
+ import com.android.deskclock.uidata.UiDataModel;
+-import com.android.deskclock.widget.EmptyViewController;
+ import com.android.deskclock.widget.toast.SnackbarManager;
+ import com.android.deskclock.widget.toast.ToastManager;
+ import com.google.android.material.snackbar.Snackbar;
+@@ -72,8 +75,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+     // can not be found, and toast message will pop up that the alarm has be deleted.
+     public static final String SCROLL_TO_ALARM_INTENT_EXTRA = "deskclock.scroll.to.alarm";
+ 
+-    private static final String KEY_EXPANDED_ID = "expandedId";
+-
+     // Updates "Today/Tomorrow" in the UI when midnight passes.
+     private final Runnable mMidnightUpdater = new MidnightRunnable();
+ 
+@@ -84,16 +85,17 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+     // Data
+     private CursorLoader mCursorLoader;
+     private long mScrollToAlarmId = Alarm.INVALID_ID;
+-    private long mExpandedAlarmId = Alarm.INVALID_ID;
+     private long mCurrentUpdateToken;
+ 
+     // Controllers
+     private ItemAdapter<AlarmItemHolder> mItemAdapter;
+     private AlarmUpdateHandler mAlarmUpdateHandler;
+-    private EmptyViewController mEmptyViewController;
+     private AlarmTimeClickHandler mAlarmTimeClickHandler;
+     private LinearLayoutManager mLayoutManager;
+ 
++    private final ActivityResultLauncher<Intent> mEditor =
++            registerForActivityResult(new StartActivityForResult(), this::onEdited);
++
+     /**
+      * The public no-arg constructor required by all fragments.
+      */
+@@ -105,9 +107,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+     public void onCreate(Bundle savedState) {
+         super.onCreate(savedState);
+         mCursorLoader = (CursorLoader) LoaderManager.getInstance(this).initLoader(0, null, this);
+-        if (savedState != null) {
+-            mExpandedAlarmId = savedState.getLong(KEY_EXPANDED_ID, Alarm.INVALID_ID);
+-        }
+     }
+ 
+     @Override
+@@ -117,70 +116,29 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+         final Context context = getActivity();
+ 
+         mRecyclerView = v.findViewById(R.id.alarms_recycler_view);
+-        mLayoutManager = new LinearLayoutManager(context) {
+-            @Override
+-            protected void calculateExtraLayoutSpace(@NonNull RecyclerView.State state,
+-                                                     @NonNull int[] extraLayoutSpace) {
+-                // We need enough space so after expand/collapse, other items are still
+-                // shown properly. The multiplier was chosen after tests
+-                extraLayoutSpace[0] = 2 * getHeight();
+-                extraLayoutSpace[1] = extraLayoutSpace[0];
+-
+-            }
+-        };
++        mLayoutManager = new LinearLayoutManager(context);
+         mRecyclerView.setLayoutManager(mLayoutManager);
+         mMainLayout = v.findViewById(R.id.main);
+         mAlarmUpdateHandler = new AlarmUpdateHandler(context, this, mMainLayout);
+-        final TextView emptyView = v.findViewById(R.id.alarms_empty_view);
+-        final Drawable noAlarms = Utils.getVectorDrawable(context, R.drawable.ic_noalarms);
+-        emptyView.setCompoundDrawablesWithIntrinsicBounds(null, noAlarms, null, null);
+-        mEmptyViewController = new EmptyViewController(mMainLayout, mRecyclerView, emptyView);
+-        mAlarmTimeClickHandler = new AlarmTimeClickHandler(this, savedState, mAlarmUpdateHandler,
+-                this);
++        mAlarmTimeClickHandler = new AlarmTimeClickHandler(this, mAlarmUpdateHandler);
+ 
+         mItemAdapter = new ItemAdapter<>();
+         mItemAdapter.setHasStableIds();
+-        mItemAdapter.withViewTypes(new CollapsedAlarmViewHolder.Factory(inflater),
+-                null, CollapsedAlarmViewHolder.VIEW_TYPE);
+-        mItemAdapter.withViewTypes(new ExpandedAlarmViewHolder.Factory(context),
+-                null, ExpandedAlarmViewHolder.VIEW_TYPE);
+-        mItemAdapter.setOnItemChangedListener(new ItemAdapter.OnItemChangedListener() {
+-            @Override
+-            public void onItemChanged(ItemAdapter.ItemHolder<?> holder) {
+-                if (((AlarmItemHolder) holder).isExpanded()) {
+-                    if (mExpandedAlarmId != holder.itemId) {
+-                        // Collapse the prior expanded alarm.
+-                        final AlarmItemHolder aih = mItemAdapter.findItemById(mExpandedAlarmId);
+-                        if (aih != null) {
+-                            aih.collapse();
+-                        }
+-                        // Record the freshly expanded alarm.
+-                        mExpandedAlarmId = holder.itemId;
+-                        final RecyclerView.ViewHolder viewHolder =
+-                                mRecyclerView.findViewHolderForItemId(mExpandedAlarmId);
+-                        if (viewHolder != null) {
+-                            smoothScrollTo(viewHolder.getBindingAdapterPosition());
+-                        }
+-                    }
+-                } else if (mExpandedAlarmId == holder.itemId) {
+-                    // The expanded alarm is now collapsed so update the tracking id.
+-                    mExpandedAlarmId = Alarm.INVALID_ID;
+-                }
+-            }
+-
+-            @Override
+-            public void onItemChanged(ItemAdapter.ItemHolder<?> holder, Object payload) {
+-                /* No additional work to do */
+-            }
+-        });
++        mItemAdapter.withViewTypes(new AlarmViewHolder.Factory(inflater), null,
++                AlarmViewHolder.VIEW_TYPE);
+         final ScrollPositionWatcher scrollPositionWatcher = new ScrollPositionWatcher();
+         mRecyclerView.addOnLayoutChangeListener(scrollPositionWatcher);
+         mRecyclerView.addOnScrollListener(scrollPositionWatcher);
+-        mRecyclerView.setAdapter(mItemAdapter);
+-        final ItemAnimator itemAnimator = new ItemAnimator();
+-        itemAnimator.setChangeDuration(150L);
+-        itemAnimator.setMoveDuration(150L);
+-        mRecyclerView.setItemAnimator(itemAnimator);
++        mRecyclerView.setAdapter(new ConcatAdapter(
++                new ConcatAdapter.Config.Builder()
++                        .setStableIdMode(ConcatAdapter.Config.StableIdMode.SHARED_STABLE_IDS)
++                        .build(),
++                new FixedRow(R.layout.alarm_picture, null),
++                mItemAdapter,
++                new FixedRow(R.layout.alarm_add, view -> {
++                    mAlarmUpdateHandler.hideUndoBar();
++                    startCreatingAlarm();
++                })));
+         return v;
+     }
+ 
+@@ -262,8 +220,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+     @Override
+     public void onSaveInstanceState(@NonNull Bundle outState) {
+         super.onSaveInstanceState(outState);
+-        mAlarmTimeClickHandler.saveInstance(outState);
+-        outState.putLong(KEY_EXPANDED_ID, mExpandedAlarmId);
+     }
+ 
+     @Override
+@@ -272,9 +228,33 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+         ToastManager.cancelToast();
+     }
+ 
+-    public void setLabel(Alarm alarm, String label) {
+-        alarm.label = label;
+-        mAlarmUpdateHandler.asyncUpdateAlarm(alarm, false, true);
++    public void editAlarm(Alarm alarm) {
++        mAlarmUpdateHandler.hideUndoBar();
++        mEditor.launch(AlarmEditActivity.createIntent(requireContext(), alarm));
++    }
++
++    /** Stores what the editor returned. */
++    private void onEdited(ActivityResult result) {
++        final Intent data = result.getData();
++        if (result.getResultCode() != Activity.RESULT_OK || data == null) {
++            return;
++        }
++        final Alarm before = data.getParcelableExtra(AlarmEditActivity.EXTRA_ORIGINAL, Alarm.class);
++        final Alarm alarm = data.getParcelableExtra(AlarmEditActivity.EXTRA_ALARM, Alarm.class);
++        if (data.getBooleanExtra(AlarmEditActivity.EXTRA_DELETE, false)) {
++            Events.sendAlarmEvent(R.string.action_delete, R.string.label_deskclock);
++            mAlarmUpdateHandler.asyncDeleteAlarm(before);
++            return;
++        }
++        if (!alarm.alert.equals(before.alert)) {
++            // New alarms start with the sound chosen last.
++            DataModel.getDataModel().setDefaultAlarmRingtoneUri(alarm.alert);
++        }
++        // A new name or sound keeps a snoozed alarm snoozed.
++        final boolean minor = alarm.enabled == before.enabled && alarm.hour == before.hour
++                && alarm.minutes == before.minutes && alarm.daysOfWeek.equals(before.daysOfWeek);
++        setSmoothScrollStableId(alarm.id);
++        mAlarmUpdateHandler.asyncUpdateAlarm(alarm, !minor && alarm.enabled, minor);
+     }
+ 
+     @NonNull
+@@ -322,26 +302,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+             mCurrentUpdateToken = updateToken;
+             mItemAdapter.setItems(items);
+ 
+-            // Show or hide the empty view as appropriate.
+-            final boolean noAlarms = items.isEmpty();
+-            mEmptyViewController.setEmpty(noAlarms);
+-            if (noAlarms) {
+-                // Ensure the drop shadow is hidden when no alarms exist.
+-                setTabScrolledToTop(true);
+-            }
+-
+-            // Expand the correct alarm.
+-            if (mExpandedAlarmId != Alarm.INVALID_ID) {
+-                final AlarmItemHolder aih = mItemAdapter.findItemById(mExpandedAlarmId);
+-                if (aih != null) {
+-                    mAlarmTimeClickHandler.setSelectedAlarm(aih.item);
+-                    aih.expand();
+-                } else {
+-                    mAlarmTimeClickHandler.setSelectedAlarm(null);
+-                    mExpandedAlarmId = Alarm.INVALID_ID;
+-                }
+-            }
+-
+             // Scroll to the selected alarm.
+             if (mScrollToAlarmId != Alarm.INVALID_ID) {
+                 scrollToAlarm(mScrollToAlarmId);
+@@ -365,8 +325,8 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+         }
+ 
+         if (alarmPosition >= 0) {
+-            mItemAdapter.findItemById(alarmId).expand();
+-            smoothScrollTo(alarmPosition);
++            // The picture is the first row.
++            smoothScrollTo(alarmPosition + 1);
+         } else {
+             // Trying to display a deleted alarm should only happen from a missed notification for
+             // an alarm that has been marked deleted after use.
+@@ -386,15 +346,12 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+ 
+     @Override
+     public void onFabClick(@NonNull ImageView fab) {
+-        mAlarmUpdateHandler.hideUndoBar();
+-        startCreatingAlarm();
++        // The row below the alarms adds one.
+     }
+ 
+     @Override
+     public void onUpdateFab(@NonNull ImageView fab) {
+-        fab.setVisibility(View.VISIBLE);
+-        fab.setImageResource(R.drawable.ic_add_24dp);
+-        fab.setContentDescription(fab.getResources().getString(R.string.button_alarms));
++        fab.setVisibility(View.INVISIBLE);
+     }
+ 
+     @Override
+@@ -405,12 +362,10 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+ 
+     @Override
+     public int getFabTargetVisibility() {
+-        return View.VISIBLE;
++        return View.INVISIBLE;
+     }
+ 
+     private void startCreatingAlarm() {
+-        // Clear the currently selected alarm.
+-        mAlarmTimeClickHandler.setSelectedAlarm(null);
+         TimePickerDialogFragment.show(this);
+     }
+ 
+@@ -419,8 +374,42 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+         mAlarmTimeClickHandler.onTimeSet(hourOfDay, minute);
+     }
+ 
+-    public void removeItem(AlarmItemHolder itemHolder) {
+-        mItemAdapter.removeItem(itemHolder);
++    /** A single row above or below the alarms. */
++    private static final class FixedRow extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
++        private final int mLayout;
++        private final View.OnClickListener mListener;
++
++        FixedRow(int layout, View.OnClickListener listener) {
++            mLayout = layout;
++            mListener = listener;
++            setHasStableIds(true);
++        }
++
++        @NonNull
++        @Override
++        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
++            final View view = LayoutInflater.from(parent.getContext()).inflate(mLayout, parent,
++                    false);
++            if (mListener != null) {
++                view.setOnClickListener(mListener);
++            }
++            return new RecyclerView.ViewHolder(view) {};
++        }
++
++        @Override
++        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
++        }
++
++        @Override
++        public int getItemCount() {
++            return 1;
++        }
++
++        @Override
++        public long getItemId(int position) {
++            // Alarms count up from 1.
++            return -mLayout;
++        }
+     }
+ 
+     /**
+diff --git a/src/com/android/deskclock/DeskClock.java b/src/com/android/deskclock/DeskClock.java
+index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..812152902b2f1aea02ec7c9567e6c1fb2dc71769 100644
+--- a/src/com/android/deskclock/DeskClock.java
++++ b/src/com/android/deskclock/DeskClock.java
+@@ -46,6 +46,7 @@ import androidx.appcompat.app.ActionBar;
+ import androidx.appcompat.widget.Toolbar;
+ import androidx.fragment.app.Fragment;
+ 
++import com.android.deskclock.actionbarmenu.MenuItemController;
+ import com.android.deskclock.actionbarmenu.OptionsMenuManager;
+ import com.android.deskclock.actionbarmenu.SettingsMenuItemController;
+ import com.android.deskclock.data.DataModel;
+@@ -58,8 +59,6 @@ import com.android.deskclock.timer.TimerService;
+ import com.android.deskclock.uidata.TabListener;
+ import com.android.deskclock.uidata.UiDataModel;
+ import com.android.deskclock.widget.toast.SnackbarManager;
+-import com.google.android.material.bottomnavigation.BottomNavigationView;
+-import com.google.android.material.navigation.NavigationBarView;
+ import com.google.android.material.snackbar.Snackbar;
+ 
+ import java.util.ArrayList;
+@@ -70,7 +69,7 @@ import java.util.List;
+  * clocks, timers and a stopwatch.
+  */
+ public class DeskClock extends BaseActivity
+-        implements FabContainer, LabelDialogFragment.AlarmLabelDialogHandler {
++        implements FabContainer {
+ 
+     /** Coordinates handling of context menu items. */
+     private final OptionsMenuManager mOptionsMenuManager = new OptionsMenuManager();
+@@ -112,9 +111,6 @@ public class DeskClock extends BaseActivity
+     /** The view that displays the current tab's title */
+     private TextView mTitleView;
+ 
+-    /** The bottom navigation bar */
+-    private BottomNavigationView mBottomNavigation;
+-
+     private FragmentUtils mFragmentUtils;
+ 
+     /** {@code true} when a settings change necessitates recreating this activity. */
+@@ -159,7 +155,8 @@ public class DeskClock extends BaseActivity
+         }
+ 
+         // Configure the menu item controllers add behavior to the toolbar.
+-        mOptionsMenuManager.addMenuItemController(new SettingsMenuItemController(this, true));
++        mOptionsMenuManager.addMenuItemController(new WorldClockMenuItemController(),
++                new SettingsMenuItemController(this, false));
+ 
+         // Inflate the menu during creation to avoid a double layout pass. Otherwise, the menu
+         // inflation occurs *after* the initial draw and a second layout pass adds in the menu.
+@@ -230,8 +227,12 @@ public class DeskClock extends BaseActivity
+ 
+         mFragmentUtils = new FragmentUtils(this);
+         // Mirror changes made to the selected tab into UiDataModel.
+-        mBottomNavigation = findViewById(R.id.bottom_view);
+-        mBottomNavigation.setOnItemSelectedListener(mNavigationListener);
++        for (UiDataModel.Tab tab : UiDataModel.Tab.values()) {
++            final View tile = findViewById(tab.getPageResId());
++            if (tile != null) {
++                tile.setOnClickListener(view -> selectTab(tab));
++            }
++        }
+ 
+         // Honor changes to the selected tab from outside entities.
+         UiDataModel.getUiDataModel().addTabListener(mTabChangeWatcher);
+@@ -239,44 +240,46 @@ public class DeskClock extends BaseActivity
+         mTitleView = findViewById(R.id.title_view);
+     }
+ 
+-    private final NavigationBarView.OnItemSelectedListener mNavigationListener
+-            = new BottomNavigationView.OnItemSelectedListener() {
++    private void selectTab(UiDataModel.Tab selectedTab) {
++        UiDataModel.Tab currentTab = UiDataModel.getUiDataModel().getSelectedTab();
++        DeskClockFragment currentFrag = mFragmentUtils.getDeskClockFragment(currentTab);
++        DeskClockFragment selectedFrag = mFragmentUtils.getDeskClockFragment(selectedTab);
+ 
+-        @Override
+-        public boolean onNavigationItemSelected(@NonNull MenuItem item) {
+-            UiDataModel.Tab selectedTab = null;
+-            int itemId = item.getItemId();
+-            if (itemId == R.id.page_alarm) {
+-                selectedTab = UiDataModel.Tab.ALARMS;
+-            } else if (itemId == R.id.page_clock) {
+-                selectedTab = UiDataModel.Tab.CLOCKS;
+-            } else if (itemId == R.id.page_timer) {
+-                selectedTab = UiDataModel.Tab.TIMERS;
+-            } else if (itemId == R.id.page_stopwatch) {
+-                selectedTab = UiDataModel.Tab.STOPWATCH;
++        int currentVisibility = currentFrag.getFabTargetVisibility();
++        int targetVisibility = selectedFrag.getFabTargetVisibility();
++        if (currentVisibility != targetVisibility) {
++            if (targetVisibility == View.VISIBLE) {
++                mShowAnimation.start();
++            } else {
++                mHideAnimation.start();
+             }
++        }
++        UiDataModel.getUiDataModel().setSelectedTab(selectedTab);
++    }
+ 
+-            if (selectedTab != null) {
+-                UiDataModel.Tab currentTab = UiDataModel.getUiDataModel().getSelectedTab();
+-                DeskClockFragment currentFrag = mFragmentUtils.getDeskClockFragment(currentTab);
+-                DeskClockFragment selectedFrag = mFragmentUtils.getDeskClockFragment(selectedTab);
+-
+-                int currentVisibility = currentFrag.getFabTargetVisibility();
+-                int targetVisibility = selectedFrag.getFabTargetVisibility();
+-                if (currentVisibility != targetVisibility) {
+-                    if (targetVisibility == View.VISIBLE) {
+-                        mShowAnimation.start();
+-                    } else {
+-                        mHideAnimation.start();
+-                    }
+-                }
+-                UiDataModel.getUiDataModel().setSelectedTab(selectedTab);
+-                return true;
+-            }
++    /** World clock has no tile of its own. */
++    private final class WorldClockMenuItemController implements MenuItemController {
++        @Override
++        public int getId() {
++            return R.id.page_clock;
++        }
+ 
+-            return false;
++        @Override
++        public void onCreateOptionsItem(Menu menu) {
++            menu.add(Menu.NONE, getId(), Menu.NONE, R.string.world_clock)
++                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
++        }
++
++        @Override
++        public void onPrepareOptionsItem(MenuItem item) {
+         }
+-    };
++
++        @Override
++        public boolean onOptionsItemSelected(MenuItem item) {
++            selectTab(UiDataModel.Tab.CLOCKS);
++            return true;
++        }
++    }
+ 
+     @Override
+     protected void onStart() {
+@@ -354,17 +357,6 @@ public class DeskClock extends BaseActivity
+         return mOptionsMenuManager.onOptionsItemSelected(item) || super.onOptionsItemSelected(item);
+     }
+ 
+-    /**
+-     * Called by the LabelDialogFormat class after the dialog is finished.
+-     */
+-    @Override
+-    public void onDialogLabelSet(Alarm alarm, String label, String tag) {
+-        final Fragment frag = getSupportFragmentManager().findFragmentByTag(tag);
+-        if (frag instanceof AlarmClockFragment) {
+-            ((AlarmClockFragment) frag).setLabel(alarm, label);
+-        }
+-    }
+-
+     /**
+      * Listens for keyboard activity for the tab fragments to handle if necessary. A tab may want to
+      * respond to key presses even if they are not currently focused.
+@@ -534,15 +526,23 @@ public class DeskClock extends BaseActivity
+     }
+ 
+     /**
+-     * Configure the {@link #mBottomNavigation} to display UiDataModel's selected tab.
++     * Configure the tiles to display UiDataModel's selected tab.
+      */
+     private void updateCurrentTab() {
+         // Fetch the selected tab from the source of truth: UiDataModel.
+         final UiDataModel.Tab selectedTab = UiDataModel.getUiDataModel().getSelectedTab();
+-        // Update the selected tab in the mBottomNavigation if it does not agree with UiDataModel.
+-        mBottomNavigation.setSelectedItemId(selectedTab.getPageResId());
++        for (UiDataModel.Tab tab : UiDataModel.Tab.values()) {
++            final View tile = findViewById(tab.getPageResId());
++            if (tile != null) {
++                tile.setSelected(tab == selectedTab);
++            }
++        }
+         mFragmentUtils.showFragment(selectedTab);
+-        mTitleView.setText(selectedTab.getLabelResId());
++        // A tile already names the other tabs.
++        mTitleView.setText(selectedTab == UiDataModel.Tab.CLOCKS
++                ? getText(R.string.world_clock) : null);
++        setTitle(selectedTab == UiDataModel.Tab.CLOCKS
++                ? R.string.world_clock : selectedTab.getLabelResId());
+     }
+ 
+     /**
+diff --git a/src/com/android/deskclock/DeskClockApplication.java b/src/com/android/deskclock/DeskClockApplication.java
+index 28854ebcb1680a8bbdb92dc4189db0586668faff..23a8f4e25708419408c6fc6f96068aef577dec7f 100644
+--- a/src/com/android/deskclock/DeskClockApplication.java
++++ b/src/com/android/deskclock/DeskClockApplication.java
+@@ -22,11 +22,12 @@ import android.content.Context;
+ import android.content.SharedPreferences;
+ import android.preference.PreferenceManager;
+ 
++import androidx.appcompat.app.AppCompatDelegate;
++
+ import com.android.deskclock.controller.Controller;
+ import com.android.deskclock.data.DataModel;
+ import com.android.deskclock.events.LogEventTracker;
+ import com.android.deskclock.uidata.UiDataModel;
+-import com.google.android.material.color.DynamicColors;
+ 
+ public class DeskClockApplication extends Application {
+ 
+@@ -34,6 +35,9 @@ public class DeskClockApplication extends Application {
+     public void onCreate() {
+         super.onCreate();
+ 
++        // Clock has no light theme. This gives it the dark version of the shared colours.
++        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
++
+         final Context applicationContext = getApplicationContext();
+         final SharedPreferences prefs = getDefaultSharedPreferences(applicationContext);
+ 
+@@ -41,7 +45,6 @@ public class DeskClockApplication extends Application {
+         UiDataModel.getUiDataModel().init(applicationContext, prefs);
+         Controller.getController().setContext(applicationContext);
+         Controller.getController().addEventTracker(new LogEventTracker(applicationContext));
+-        DynamicColors.applyToActivitiesIfAvailable(this);
+     }
+ 
+     /**
+diff --git a/src/com/android/deskclock/ItemAnimator.java b/src/com/android/deskclock/ItemAnimator.java
+deleted file mode 100644
+index 169b8baf573bbd9b6f876b4cb2a8bd37b70a30e9..0000000000000000000000000000000000000000
+--- a/src/com/android/deskclock/ItemAnimator.java
++++ /dev/null
+@@ -1,315 +0,0 @@
+-/*
+- * Copyright (C) 2016 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-package com.android.deskclock;
+-
+-import static android.view.View.TRANSLATION_X;
+-import static android.view.View.TRANSLATION_Y;
+-
+-import android.animation.Animator;
+-import android.animation.AnimatorListenerAdapter;
+-import android.animation.AnimatorSet;
+-import android.animation.ObjectAnimator;
+-import android.animation.PropertyValuesHolder;
+-import android.view.View;
+-
+-import androidx.annotation.NonNull;
+-import androidx.collection.ArrayMap;
+-import androidx.recyclerview.widget.RecyclerView.ViewHolder;
+-import androidx.recyclerview.widget.SimpleItemAnimator;
+-
+-import java.util.ArrayList;
+-import java.util.List;
+-import java.util.Map;
+-
+-public class ItemAnimator extends SimpleItemAnimator {
+-
+-    private final List<Animator> mAddAnimatorsList = new ArrayList<>();
+-    private final List<Animator> mRemoveAnimatorsList = new ArrayList<>();
+-    private final List<Animator> mChangeAnimatorsList = new ArrayList<>();
+-    private final List<Animator> mMoveAnimatorsList = new ArrayList<>();
+-
+-    private final Map<ViewHolder, Animator> mAnimators = new ArrayMap<>();
+-
+-    @Override
+-    public boolean animateRemove(final ViewHolder holder) {
+-        endAnimation(holder);
+-
+-        final float prevAlpha = holder.itemView.getAlpha();
+-
+-        final Animator removeAnimator = ObjectAnimator.ofFloat(holder.itemView, View.ALPHA, 0f);
+-        removeAnimator.setDuration(getRemoveDuration());
+-        removeAnimator.addListener(new AnimatorListenerAdapter() {
+-            @Override
+-            public void onAnimationStart(Animator animator) {
+-                dispatchRemoveStarting(holder);
+-            }
+-
+-            @Override
+-            public void onAnimationEnd(Animator animator) {
+-                animator.removeAllListeners();
+-                mAnimators.remove(holder);
+-                holder.itemView.setAlpha(prevAlpha);
+-                dispatchRemoveFinished(holder);
+-            }
+-        });
+-        mRemoveAnimatorsList.add(removeAnimator);
+-        mAnimators.put(holder, removeAnimator);
+-        return true;
+-    }
+-
+-    @Override
+-    public boolean animateAdd(final ViewHolder holder) {
+-        endAnimation(holder);
+-
+-        final float prevAlpha = holder.itemView.getAlpha();
+-        holder.itemView.setAlpha(0f);
+-
+-        final Animator addAnimator = ObjectAnimator.ofFloat(holder.itemView, View.ALPHA, 1f)
+-                .setDuration(getAddDuration());
+-        addAnimator.addListener(new AnimatorListenerAdapter() {
+-            @Override
+-            public void onAnimationStart(Animator animator) {
+-                dispatchAddStarting(holder);
+-            }
+-
+-            @Override
+-            public void onAnimationEnd(Animator animator) {
+-                animator.removeAllListeners();
+-                mAnimators.remove(holder);
+-                holder.itemView.setAlpha(prevAlpha);
+-                dispatchAddFinished(holder);
+-            }
+-        });
+-        mAddAnimatorsList.add(addAnimator);
+-        mAnimators.put(holder, addAnimator);
+-        return true;
+-    }
+-
+-    @Override
+-    public boolean animateMove(final ViewHolder holder, int fromX, int fromY, int toX, int toY) {
+-        endAnimation(holder);
+-
+-        final int deltaX = toX - fromX;
+-        final int deltaY = toY - fromY;
+-        final long moveDuration = getMoveDuration();
+-
+-        if (deltaX == 0 && deltaY == 0) {
+-            dispatchMoveFinished(holder);
+-            return false;
+-        }
+-
+-        final View view = holder.itemView;
+-        final float prevTranslationX = view.getTranslationX();
+-        final float prevTranslationY = view.getTranslationY();
+-        view.setTranslationX(-deltaX);
+-        view.setTranslationY(-deltaY);
+-
+-        final ObjectAnimator moveAnimator;
+-        if (deltaX != 0 && deltaY != 0) {
+-            final PropertyValuesHolder moveX = PropertyValuesHolder.ofFloat(TRANSLATION_X, 0f);
+-            final PropertyValuesHolder moveY = PropertyValuesHolder.ofFloat(TRANSLATION_Y, 0f);
+-            moveAnimator = ObjectAnimator.ofPropertyValuesHolder(holder.itemView, moveX, moveY);
+-        } else if (deltaX != 0) {
+-            final PropertyValuesHolder moveX = PropertyValuesHolder.ofFloat(TRANSLATION_X, 0f);
+-            moveAnimator = ObjectAnimator.ofPropertyValuesHolder(holder.itemView, moveX);
+-        } else {
+-            final PropertyValuesHolder moveY = PropertyValuesHolder.ofFloat(TRANSLATION_Y, 0f);
+-            moveAnimator = ObjectAnimator.ofPropertyValuesHolder(holder.itemView, moveY);
+-        }
+-
+-        moveAnimator.setDuration(moveDuration);
+-        moveAnimator.setInterpolator(AnimatorUtils.INTERPOLATOR_FAST_OUT_SLOW_IN);
+-        moveAnimator.addListener(new AnimatorListenerAdapter() {
+-            @Override
+-            public void onAnimationStart(Animator animator) {
+-                dispatchMoveStarting(holder);
+-            }
+-
+-            @Override
+-            public void onAnimationEnd(Animator animator) {
+-                animator.removeAllListeners();
+-                mAnimators.remove(holder);
+-                view.setTranslationX(prevTranslationX);
+-                view.setTranslationY(prevTranslationY);
+-                dispatchMoveFinished(holder);
+-            }
+-        });
+-        mMoveAnimatorsList.add(moveAnimator);
+-        mAnimators.put(holder, moveAnimator);
+-
+-        return true;
+-    }
+-
+-    @Override
+-    public boolean animateChange(@NonNull final ViewHolder oldHolder,
+-            @NonNull final ViewHolder newHolder, @NonNull ItemHolderInfo preInfo,
+-            @NonNull ItemHolderInfo postInfo) {
+-        endAnimation(oldHolder);
+-        endAnimation(newHolder);
+-
+-        if (oldHolder == newHolder) {
+-            dispatchChangeFinished(newHolder, false);
+-            return false;
+-        } else if (!(oldHolder instanceof OnAnimateChangeListener) ||
+-                !(newHolder instanceof OnAnimateChangeListener)) {
+-            // Both holders must implement OnAnimateChangeListener in order to animate.
+-            dispatchChangeFinished(oldHolder, true);
+-            dispatchChangeFinished(newHolder, true);
+-            return false;
+-        }
+-
+-        final long changeDuration = getChangeDuration();
+-        final Animator oldChangeAnimator = ((OnAnimateChangeListener) oldHolder)
+-                .onAnimateChange(oldHolder, newHolder, changeDuration);
+-        if (oldChangeAnimator != null) {
+-            oldChangeAnimator.addListener(new AnimatorListenerAdapter() {
+-                @Override
+-                public void onAnimationStart(Animator animator) {
+-                    dispatchChangeStarting(oldHolder, true);
+-                }
+-
+-                @Override
+-                public void onAnimationEnd(Animator animator) {
+-                    animator.removeAllListeners();
+-                    mAnimators.remove(oldHolder);
+-                    dispatchChangeFinished(oldHolder, true);
+-                }
+-            });
+-            mAnimators.put(oldHolder, oldChangeAnimator);
+-            mChangeAnimatorsList.add(oldChangeAnimator);
+-        } else {
+-            dispatchChangeFinished(oldHolder, true);
+-        }
+-
+-        final Animator newChangeAnimator = ((OnAnimateChangeListener) newHolder)
+-                .onAnimateChange(oldHolder, newHolder, changeDuration);
+-        if (newChangeAnimator != null) {
+-            newChangeAnimator.addListener(new AnimatorListenerAdapter() {
+-                @Override
+-                public void onAnimationStart(Animator animator) {
+-                    dispatchChangeStarting(newHolder, false);
+-                }
+-
+-                @Override
+-                public void onAnimationEnd(Animator animator) {
+-                    animator.removeAllListeners();
+-                    mAnimators.remove(newHolder);
+-                    dispatchChangeFinished(newHolder, false);
+-                }
+-            });
+-            mAnimators.put(newHolder, newChangeAnimator);
+-            mChangeAnimatorsList.add(newChangeAnimator);
+-        } else {
+-            dispatchChangeFinished(newHolder, false);
+-        }
+-
+-        return true;
+-    }
+-
+-    @Override
+-    public boolean animateChange(ViewHolder oldHolder,
+-            ViewHolder newHolder, int fromLeft, int fromTop, int toLeft, int toTop) {
+-        /* Unused */
+-        throw new IllegalStateException("This method should not be used");
+-    }
+-
+-    @Override
+-    public void runPendingAnimations() {
+-        final AnimatorSet removeAnimatorSet = new AnimatorSet();
+-        removeAnimatorSet.playTogether(mRemoveAnimatorsList);
+-        mRemoveAnimatorsList.clear();
+-
+-        final AnimatorSet addAnimatorSet = new AnimatorSet();
+-        addAnimatorSet.playTogether(mAddAnimatorsList);
+-        mAddAnimatorsList.clear();
+-
+-        final AnimatorSet changeAnimatorSet = new AnimatorSet();
+-        changeAnimatorSet.playTogether(mChangeAnimatorsList);
+-        mChangeAnimatorsList.clear();
+-
+-        final AnimatorSet moveAnimatorSet = new AnimatorSet();
+-        moveAnimatorSet.playTogether(mMoveAnimatorsList);
+-        mMoveAnimatorsList.clear();
+-
+-        final AnimatorSet pendingAnimatorSet = new AnimatorSet();
+-        pendingAnimatorSet.addListener(new AnimatorListenerAdapter() {
+-            @Override
+-            public void onAnimationEnd(Animator animator) {
+-                animator.removeAllListeners();
+-                dispatchFinishedWhenDone();
+-            }
+-        });
+-        // Required order: removes, then changes & moves simultaneously, then additions. There are
+-        // redundant edges because changes or moves may be empty, causing the removes to incorrectly
+-        // play immediately.
+-        pendingAnimatorSet.play(removeAnimatorSet).before(changeAnimatorSet);
+-        pendingAnimatorSet.play(removeAnimatorSet).before(moveAnimatorSet);
+-        pendingAnimatorSet.play(changeAnimatorSet).with(moveAnimatorSet);
+-        pendingAnimatorSet.play(addAnimatorSet).after(changeAnimatorSet);
+-        pendingAnimatorSet.play(addAnimatorSet).after(moveAnimatorSet);
+-        pendingAnimatorSet.start();
+-    }
+-
+-    @Override
+-    public void endAnimation(@NonNull ViewHolder holder) {
+-        final Animator animator = mAnimators.get(holder);
+-
+-        mAnimators.remove(holder);
+-        mAddAnimatorsList.remove(animator);
+-        mRemoveAnimatorsList.remove(animator);
+-        mChangeAnimatorsList.remove(animator);
+-        mMoveAnimatorsList.remove(animator);
+-
+-        if (animator != null) {
+-            animator.end();
+-        }
+-
+-        dispatchFinishedWhenDone();
+-    }
+-
+-    @Override
+-    public void endAnimations() {
+-        final List<Animator> animatorList = new ArrayList<>(mAnimators.values());
+-        for (Animator animator : animatorList) {
+-            animator.end();
+-        }
+-        dispatchFinishedWhenDone();
+-    }
+-
+-    @Override
+-    public boolean isRunning() {
+-        return !mAnimators.isEmpty();
+-    }
+-
+-    private void dispatchFinishedWhenDone() {
+-        if (!isRunning()) {
+-            dispatchAnimationsFinished();
+-        }
+-    }
+-
+-    @Override
+-    public boolean canReuseUpdatedViewHolder(@NonNull ViewHolder viewHolder,
+-            @NonNull List<Object> payloads) {
+-        final boolean defaultReusePolicy = super.canReuseUpdatedViewHolder(viewHolder, payloads);
+-        // Whenever we have a payload, this is an in-place animation.
+-        return !payloads.isEmpty() || defaultReusePolicy;
+-    }
+-
+-    public interface OnAnimateChangeListener {
+-        Animator onAnimateChange(ViewHolder oldHolder, ViewHolder newHolder, long duration);
+-    }
+-}
+diff --git a/src/com/android/deskclock/alarms/AlarmEditActivity.java b/src/com/android/deskclock/alarms/AlarmEditActivity.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..83a5a155ed96fe0d0ac693e6040d3135e422cce4
+--- /dev/null
++++ b/src/com/android/deskclock/alarms/AlarmEditActivity.java
+@@ -0,0 +1,237 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.deskclock.alarms;
++
++import android.content.Context;
++import android.content.Intent;
++import android.graphics.Typeface;
++import android.net.Uri;
++import android.os.Bundle;
++import android.os.VibrationEffect;
++import android.os.Vibrator;
++import android.view.View;
++import android.widget.CheckBox;
++import android.widget.TextView;
++
++import androidx.activity.OnBackPressedCallback;
++import androidx.activity.result.ActivityResultLauncher;
++import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult;
++import androidx.annotation.NonNull;
++import androidx.appcompat.app.AlertDialog;
++
++import com.android.deskclock.BaseActivity;
++import com.android.deskclock.LabelDialogFragment;
++import com.android.deskclock.R;
++import com.android.deskclock.data.DataModel;
++import com.android.deskclock.provider.Alarm;
++import com.android.deskclock.ringtone.RingtonePickerActivity;
++import com.android.deskclock.settings.SettingsActivity;
++import com.android.deskclock.uidata.UiDataModel;
++import com.android.deskclock.widget.TextTime;
++
++import org.jesusos.design.FramedGroup;
++
++import java.util.List;
++
++/**
++ * Changes one alarm. Nothing is stored here: the caller gets the changed alarm, or the request to
++ * delete it, when the user confirms.
++ */
++public final class AlarmEditActivity extends BaseActivity
++        implements TimePickerDialogFragment.OnTimeSetListener,
++        LabelDialogFragment.AlarmLabelDialogHandler {
++
++    /** The alarm as it was, and with the changes. */
++    public static final String EXTRA_ORIGINAL = "original";
++    public static final String EXTRA_ALARM = "alarm";
++    public static final String EXTRA_DELETE = "delete";
++
++    private static final int[] DAYS = {R.id.day_0, R.id.day_1, R.id.day_2, R.id.day_3,
++            R.id.day_4, R.id.day_5, R.id.day_6};
++
++    private Alarm mOriginal;
++    private Alarm mAlarm;
++    private boolean mHasVibrator;
++    private OnBackPressedCallback mConfirmDiscard;
++
++    private final ActivityResultLauncher<Intent> mSoundPicker =
++            registerForActivityResult(new StartActivityForResult(), result -> {
++                final Uri sound = result.getData() == null ? null : result.getData().getData();
++                if (sound != null) {
++                    mAlarm.alert = sound;
++                    bind();
++                }
++            });
++
++    public static Intent createIntent(Context context, Alarm alarm) {
++        return new Intent(context, AlarmEditActivity.class).putExtra(EXTRA_ORIGINAL, alarm);
++    }
++
++    @Override
++    protected void onCreate(Bundle state) {
++        super.onCreate(state);
++        mOriginal = getIntent().getParcelableExtra(EXTRA_ORIGINAL, Alarm.class);
++        // A second copy, so the changes don't reach the original.
++        mAlarm = state != null ? state.getParcelable(EXTRA_ALARM, Alarm.class)
++                : copy(mOriginal);
++        setContentView(R.layout.alarm_edit);
++        mHasVibrator = getSystemService(Vibrator.class).hasVibrator();
++
++        mConfirmDiscard = new OnBackPressedCallback(false) {
++            @Override
++            public void handleOnBackPressed() {
++                new AlertDialog.Builder(AlarmEditActivity.this)
++                        .setTitle(R.string.discard_title)
++                        .setPositiveButton(R.string.discard, (dialog, which) -> finish())
++                        .setNegativeButton(android.R.string.cancel, null)
++                        .show();
++            }
++        };
++        getOnBackPressedDispatcher().addCallback(this, mConfirmDiscard);
++
++        onClick(R.id.back, v -> getOnBackPressedDispatcher().onBackPressed());
++        onClick(R.id.digital_clock, v -> TimePickerDialogFragment.show(
++                getSupportFragmentManager(), mAlarm.hour, mAlarm.minutes));
++        onClick(R.id.edit_label, v -> LabelDialogFragment.show(getSupportFragmentManager(),
++                LabelDialogFragment.newInstance(mAlarm, mAlarm.label, null)));
++        onClick(R.id.sound, v -> mSoundPicker.launch(
++                RingtonePickerActivity.createAlarmRingtoneResultIntent(this, mAlarm)));
++        final View.OnClickListener clockSettings =
++                v -> startActivity(new Intent(this, SettingsActivity.class));
++        onClick(R.id.snooze, clockSettings);
++        onClick(R.id.louder_all, clockSettings);
++        onCheck(R.id.onoff, on -> mAlarm.enabled = on);
++        onCheck(R.id.louder, on -> mAlarm.increasingVolume = on);
++        onCheck(R.id.vibrate, on -> {
++            mAlarm.vibrate = on;
++            if (on) {
++                // Show what the alarm will feel like.
++                getSystemService(Vibrator.class).vibrate(VibrationEffect.createOneShot(300,
++                        VibrationEffect.DEFAULT_AMPLITUDE));
++            }
++        });
++
++        final List<Integer> weekdays =
++                DataModel.getDataModel().getWeekdayOrder().getCalendarDays();
++        for (int i = 0; i < DAYS.length; i++) {
++            final int weekday = weekdays.get(i);
++            final CheckBox day = findViewById(DAYS[i]);
++            day.setText(UiDataModel.getUiDataModel().getShortWeekday(weekday));
++            day.setContentDescription(UiDataModel.getUiDataModel().getLongWeekday(weekday));
++            onCheck(DAYS[i], on -> mAlarm.daysOfWeek = mAlarm.daysOfWeek.setBit(weekday, on));
++        }
++
++        onClick(R.id.delete, v -> finishWith(new Intent().putExtra(EXTRA_DELETE, true)));
++        onClick(R.id.save, v -> finishWith(new Intent().putExtra(EXTRA_ALARM, mAlarm)));
++    }
++
++    @Override
++    protected void onResume() {
++        super.onResume();
++        // The settings for all alarms may have changed.
++        bind();
++    }
++
++    @Override
++    protected void onSaveInstanceState(@NonNull Bundle outState) {
++        super.onSaveInstanceState(outState);
++        outState.putParcelable(EXTRA_ALARM, mAlarm);
++    }
++
++    @Override
++    public void onTimeSet(int hourOfDay, int minute) {
++        mAlarm.hour = hourOfDay;
++        mAlarm.minutes = minute;
++        // Whoever sets a time wants it to ring.
++        mAlarm.enabled = true;
++        bind();
++    }
++
++    @Override
++    public void onDialogLabelSet(Alarm alarm, String label, String tag) {
++        mAlarm.label = label;
++        bind();
++    }
++
++    private void bind() {
++        final DataModel model = DataModel.getDataModel();
++        this.<TextTime>findViewById(R.id.digital_clock).setTime(mAlarm.hour, mAlarm.minutes);
++        this.<FramedGroup>findViewById(R.id.settings).setTitle(mAlarm.label);
++        setValue(R.id.edit_label_value, mAlarm.label);
++        setValue(R.id.sound_value, model.getRingtoneTitle(mAlarm.alert));
++        final int snooze = model.getSnoozeLength();
++        setValue(R.id.snooze_value,
++                getResources().getQuantityString(R.plurals.snooze_minutes, snooze, snooze));
++
++        check(R.id.onoff, mAlarm.enabled);
++        check(R.id.louder, mAlarm.increasingVolume);
++        check(R.id.vibrate, mAlarm.vibrate);
++        findViewById(R.id.vibrate).setVisibility(mHasVibrator ? View.VISIBLE : View.GONE);
++
++        // While the setting covers all alarms, a switch for this one would change nothing.
++        final boolean all = model.getAlarmCrescendoDuration() > 0;
++        findViewById(R.id.louder).setVisibility(all ? View.GONE : View.VISIBLE);
++        findViewById(R.id.louder_all).setVisibility(all ? View.VISIBLE : View.GONE);
++        setValue(R.id.louder_all_value, getString(R.string.get_louder_all));
++
++        final List<Integer> weekdays = model.getWeekdayOrder().getCalendarDays();
++        for (int i = 0; i < DAYS.length; i++) {
++            final boolean on = mAlarm.daysOfWeek.isBitOn(weekdays.get(i));
++            check(DAYS[i], on);
++            this.<CheckBox>findViewById(DAYS[i]).setTypeface(null,
++                    on ? Typeface.BOLD : Typeface.NORMAL);
++        }
++        mConfirmDiscard.setEnabled(!same(mOriginal, mAlarm));
++    }
++
++    private void finishWith(Intent result) {
++        setResult(RESULT_OK, result.putExtra(EXTRA_ORIGINAL, mOriginal));
++        finish();
++    }
++
++    private void setValue(int id, String value) {
++        this.<TextView>findViewById(id).setText(value);
++    }
++
++    private void check(int id, boolean checked) {
++        this.<CheckBox>findViewById(id).setChecked(checked);
++    }
++
++    private void onClick(int id, View.OnClickListener listener) {
++        findViewById(id).setOnClickListener(listener);
++    }
++
++    private interface OnCheck {
++        void onCheck(boolean checked);
++    }
++
++    private void onCheck(int id, OnCheck listener) {
++        onClick(id, v -> {
++            listener.onCheck(((CheckBox) v).isChecked());
++            bind();
++        });
++    }
++
++    private static Alarm copy(Alarm alarm) {
++        final Alarm copy = new Alarm(alarm.hour, alarm.minutes);
++        copy.id = alarm.id;
++        copy.enabled = alarm.enabled;
++        copy.daysOfWeek = alarm.daysOfWeek;
++        copy.vibrate = alarm.vibrate;
++        copy.label = alarm.label;
++        copy.alert = alarm.alert;
++        copy.deleteAfterUse = alarm.deleteAfterUse;
++        copy.increasingVolume = alarm.increasingVolume;
++        return copy;
++    }
++
++    private static boolean same(Alarm a, Alarm b) {
++        return a.enabled == b.enabled && a.hour == b.hour && a.minutes == b.minutes
++                && a.daysOfWeek.equals(b.daysOfWeek) && a.vibrate == b.vibrate
++                && a.label.equals(b.label) && a.alert.equals(b.alert)
++                && a.increasingVolume == b.increasingVolume;
++    }
++}
+diff --git a/src/com/android/deskclock/alarms/AlarmKlaxon.java b/src/com/android/deskclock/alarms/AlarmKlaxon.java
+index f2c59d804721615b579594eda53b330b7b1d4a29..412d0e98918813f8c681843ec1c857923ea00d4e 100644
+--- a/src/com/android/deskclock/alarms/AlarmKlaxon.java
++++ b/src/com/android/deskclock/alarms/AlarmKlaxon.java
+@@ -20,6 +20,7 @@ import android.content.Context;
+ import android.media.AudioAttributes;
+ import android.os.VibrationEffect;
+ import android.os.Vibrator;
++import android.text.format.DateUtils;
+ 
+ import com.android.deskclock.AsyncRingtonePlayer;
+ import com.android.deskclock.LogUtils;
+@@ -31,6 +32,9 @@ import com.android.deskclock.provider.AlarmInstance;
+  */
+ final class AlarmKlaxon {
+ 
++    /** How long an alarm that gets louder slowly takes to reach full volume. */
++    private static final long INCREASING_VOLUME_DURATION = 30 * DateUtils.SECOND_IN_MILLIS;
++
+     private static final long[] VIBRATE_PATTERN = {500, 500};
+ 
+     private static boolean sStarted = false;
+@@ -53,7 +57,11 @@ final class AlarmKlaxon {
+         LogUtils.v("AlarmKlaxon.start()");
+ 
+         if (!AlarmInstance.NO_RINGTONE_URI.equals(instance.mRingtone)) {
+-            final long crescendoDuration = DataModel.getDataModel().getAlarmCrescendoDuration();
++            // The setting for all alarms wins. Otherwise each alarm decides for itself.
++            long crescendoDuration = DataModel.getDataModel().getAlarmCrescendoDuration();
++            if (crescendoDuration == 0 && instance.mIncreasingVolume) {
++                crescendoDuration = INCREASING_VOLUME_DURATION;
++            }
+             getAsyncRingtonePlayer(context).play(instance.mRingtone, crescendoDuration);
+         }
+ 
+diff --git a/src/com/android/deskclock/alarms/AlarmTimeClickHandler.java b/src/com/android/deskclock/alarms/AlarmTimeClickHandler.java
+index f74974b2c02b3a8fac6d2c3d4194413ef2bc63bc..3394216233901a766effba9947421bd686e4a16f 100644
+--- a/src/com/android/deskclock/alarms/AlarmTimeClickHandler.java
++++ b/src/com/android/deskclock/alarms/AlarmTimeClickHandler.java
+@@ -18,24 +18,15 @@ package com.android.deskclock.alarms;
+ 
+ import android.content.Context;
+ import android.content.Intent;
+-import android.os.Bundle;
+-import android.os.VibrationEffect;
+-import android.os.Vibrator;
+ 
+ import androidx.fragment.app.Fragment;
+ 
+ import com.android.deskclock.AlarmClockFragment;
+-import com.android.deskclock.LabelDialogFragment;
+ import com.android.deskclock.LogUtils;
+ import com.android.deskclock.R;
+-import com.android.deskclock.alarms.dataadapter.AlarmItemHolder;
+-import com.android.deskclock.data.DataModel;
+ import com.android.deskclock.events.Events;
+ import com.android.deskclock.provider.Alarm;
+ import com.android.deskclock.provider.AlarmInstance;
+-import com.android.deskclock.ringtone.RingtonePickerActivity;
+-
+-import java.util.Calendar;
+ 
+ /**
+  * Click handler for an alarm time item.
+@@ -44,38 +35,16 @@ public final class AlarmTimeClickHandler {
+ 
+     private static final LogUtils.Logger LOGGER = new LogUtils.Logger("AlarmTimeClickHandler");
+ 
+-    private static final String KEY_PREVIOUS_DAY_MAP = "previousDayMap";
+-
+     private final Fragment mFragment;
+     private final Context mContext;
+     private final AlarmUpdateHandler mAlarmUpdateHandler;
+-    private final ScrollHandler mScrollHandler;
+ 
+-    private Alarm mSelectedAlarm;
+-    private Bundle mPreviousDaysOfWeekMap;
+-
+-    public AlarmTimeClickHandler(Fragment fragment, Bundle savedState,
+-            AlarmUpdateHandler alarmUpdateHandler, ScrollHandler smoothScrollController) {
++    public AlarmTimeClickHandler(Fragment fragment, AlarmUpdateHandler alarmUpdateHandler) {
+         mFragment = fragment;
+         mContext = mFragment.getActivity() != null
+                 ? mFragment.getActivity().getApplicationContext()
+                 : null;
+         mAlarmUpdateHandler = alarmUpdateHandler;
+-        mScrollHandler = smoothScrollController;
+-        if (savedState != null) {
+-            mPreviousDaysOfWeekMap = savedState.getBundle(KEY_PREVIOUS_DAY_MAP);
+-        }
+-        if (mPreviousDaysOfWeekMap == null) {
+-            mPreviousDaysOfWeekMap = new Bundle();
+-        }
+-    }
+-
+-    public void setSelectedAlarm(Alarm selectedAlarm) {
+-        mSelectedAlarm = selectedAlarm;
+-    }
+-
+-    public void saveInstance(Bundle outState) {
+-        outState.putBundle(KEY_PREVIOUS_DAY_MAP, mPreviousDaysOfWeekMap);
+     }
+ 
+     public void setAlarmEnabled(Alarm alarm, boolean newState) {
+@@ -88,51 +57,8 @@ public final class AlarmTimeClickHandler {
+         }
+     }
+ 
+-    public void setAlarmVibrationEnabled(Alarm alarm, boolean newState) {
+-        if (newState != alarm.vibrate) {
+-            alarm.vibrate = newState;
+-            Events.sendAlarmEvent(R.string.action_toggle_vibrate, R.string.label_deskclock);
+-            mAlarmUpdateHandler.asyncUpdateAlarm(alarm, false, true);
+-            LOGGER.d("Updating vibrate state to " + newState);
+-
+-            if (newState) {
+-                // Buzz the vibrator to preview the alarm firing behavior.
+-                final Vibrator v = (Vibrator) mContext.getSystemService(Context.VIBRATOR_SERVICE);
+-                if (v.hasVibrator()) {
+-                    v.vibrate(VibrationEffect.createOneShot(300,
+-                            VibrationEffect.DEFAULT_AMPLITUDE));
+-                }
+-            }
+-        }
+-    }
+-
+-    public void setDayOfWeekEnabled(Alarm alarm, boolean checked, int index) {
+-        final Calendar now = Calendar.getInstance();
+-        final Calendar oldNextAlarmTime = alarm.getNextAlarmTime(now);
+-
+-        final int weekday = DataModel.getDataModel().getWeekdayOrder().getCalendarDays().get(index);
+-        alarm.daysOfWeek = alarm.daysOfWeek.setBit(weekday, checked);
+-
+-        // if the change altered the next scheduled alarm time, tell the user
+-        final Calendar newNextAlarmTime = alarm.getNextAlarmTime(now);
+-        final boolean popupToast = !oldNextAlarmTime.equals(newNextAlarmTime);
+-        mAlarmUpdateHandler.asyncUpdateAlarm(alarm, popupToast, false);
+-    }
+-
+-    public void onDeleteClicked(AlarmItemHolder itemHolder) {
+-        if (mFragment instanceof AlarmClockFragment) {
+-            ((AlarmClockFragment) mFragment).removeItem(itemHolder);
+-        }
+-        final Alarm alarm = itemHolder.item;
+-        Events.sendAlarmEvent(R.string.action_delete, R.string.label_deskclock);
+-        mAlarmUpdateHandler.asyncDeleteAlarm(alarm);
+-        LOGGER.d("Deleting alarm.");
+-    }
+-
+-    public void onClockClicked(Alarm alarm) {
+-        mSelectedAlarm = alarm;
+-        Events.sendAlarmEvent(R.string.action_set_time, R.string.label_deskclock);
+-        TimePickerDialogFragment.show(mFragment, alarm.hour, alarm.minutes);
++    public void onEditClicked(Alarm alarm) {
++        ((AlarmClockFragment) mFragment).editAlarm(alarm);
+     }
+ 
+     public void dismissAlarmInstance(AlarmInstance alarmInstance) {
+@@ -143,37 +69,12 @@ public final class AlarmTimeClickHandler {
+         mAlarmUpdateHandler.showPredismissToast(alarmInstance);
+     }
+ 
+-    public void onRingtoneClicked(Context context, Alarm alarm) {
+-        mSelectedAlarm = alarm;
+-        Events.sendAlarmEvent(R.string.action_set_ringtone, R.string.label_deskclock);
+-
+-        final Intent intent =
+-                RingtonePickerActivity.createAlarmRingtonePickerIntent(context, alarm);
+-        context.startActivity(intent);
+-    }
+-
+-    public void onEditLabelClicked(Alarm alarm) {
+-        Events.sendAlarmEvent(R.string.action_set_label, R.string.label_deskclock);
+-        final LabelDialogFragment fragment =
+-                LabelDialogFragment.newInstance(alarm, alarm.label, mFragment.getTag());
+-        LabelDialogFragment.show(mFragment.getParentFragmentManager(), fragment);
+-    }
+-
++    /** Creates an alarm at the given time. */
+     public void onTimeSet(int hourOfDay, int minute) {
+-        if (mSelectedAlarm == null) {
+-            // If mSelectedAlarm is null then we're creating a new alarm.
+-            final Alarm a = new Alarm();
+-            a.hour = hourOfDay;
+-            a.minutes = minute;
+-            a.enabled = true;
+-            mAlarmUpdateHandler.asyncAddAlarm(a);
+-        } else {
+-            mSelectedAlarm.hour = hourOfDay;
+-            mSelectedAlarm.minutes = minute;
+-            mSelectedAlarm.enabled = true;
+-            mScrollHandler.setSmoothScrollStableId(mSelectedAlarm.id);
+-            mAlarmUpdateHandler.asyncUpdateAlarm(mSelectedAlarm, true, false);
+-            mSelectedAlarm = null;
+-        }
++        final Alarm a = new Alarm();
++        a.hour = hourOfDay;
++        a.minutes = minute;
++        a.enabled = true;
++        mAlarmUpdateHandler.asyncAddAlarm(a);
+     }
+ }
+diff --git a/src/com/android/deskclock/alarms/AlarmUpdateHandler.java b/src/com/android/deskclock/alarms/AlarmUpdateHandler.java
+index 1e46f6ee798978411589d3cfb0cb331bf3ed1fef..1cdc44f8ee31a92926c260cdb813eab9b61ce65d 100644
+--- a/src/com/android/deskclock/alarms/AlarmUpdateHandler.java
++++ b/src/com/android/deskclock/alarms/AlarmUpdateHandler.java
+@@ -119,6 +119,7 @@ public final class AlarmUpdateHandler {
+                     // Copy over minor change data to the instance; we don't know
+                     // exactly which minor field changed, so just copy them all.
+                     newInstance.mVibrate = alarm.vibrate;
++                    newInstance.mIncreasingVolume = alarm.increasingVolume;
+                     newInstance.mRingtone = alarm.alert;
+                     newInstance.mLabel = alarm.label;
+                     // Since we copied the mId of the old instance and the mId is used
+diff --git a/src/com/android/deskclock/alarms/TimePickerDialogFragment.java b/src/com/android/deskclock/alarms/TimePickerDialogFragment.java
+index 582fff5dd6300c3634944ad0a61048994b18ab9e..415241d985f53450bfe7907a4d3f62d552c36bb8 100644
+--- a/src/com/android/deskclock/alarms/TimePickerDialogFragment.java
++++ b/src/com/android/deskclock/alarms/TimePickerDialogFragment.java
+@@ -45,7 +45,8 @@ public class TimePickerDialogFragment extends DialogFragment {
+     @NonNull
+     @Override
+     public Dialog onCreateDialog(Bundle savedInstanceState) {
+-        final OnTimeSetListener listener = ((OnTimeSetListener) getParentFragment());
++        final OnTimeSetListener listener = (OnTimeSetListener)
++                (getParentFragment() != null ? getParentFragment() : getActivity());
+ 
+         final Calendar now = Calendar.getInstance();
+         final Bundle args = getArguments() == null ? Bundle.EMPTY : getArguments();
+@@ -67,7 +68,11 @@ public class TimePickerDialogFragment extends DialogFragment {
+             throw new IllegalArgumentException("Fragment must implement OnTimeSetListener");
+         }
+ 
+-        final FragmentManager manager = parentFragment.getChildFragmentManager();
++        show(parentFragment.getChildFragmentManager(), hourOfDay, minute);
++    }
++
++    /** Shows the picker for an activity that implements {@link OnTimeSetListener}. */
++    public static void show(FragmentManager manager, int hourOfDay, int minute) {
+         if (manager.isDestroyed()) {
+             return;
+         }
+diff --git a/src/com/android/deskclock/alarms/dataadapter/AlarmItemHolder.java b/src/com/android/deskclock/alarms/dataadapter/AlarmItemHolder.java
+index b534cd8476200958610bcc7c80883289651276d4..02bcc4db964c5b50cee2e5c86d891834da89aaa9 100644
+--- a/src/com/android/deskclock/alarms/dataadapter/AlarmItemHolder.java
++++ b/src/com/android/deskclock/alarms/dataadapter/AlarmItemHolder.java
+@@ -16,8 +16,6 @@
+ 
+ package com.android.deskclock.alarms.dataadapter;
+ 
+-import android.os.Bundle;
+-
+ import com.android.deskclock.ItemAdapter;
+ import com.android.deskclock.alarms.AlarmTimeClickHandler;
+ import com.android.deskclock.provider.Alarm;
+@@ -25,10 +23,8 @@ import com.android.deskclock.provider.AlarmInstance;
+ 
+ public class AlarmItemHolder extends ItemAdapter.ItemHolder<Alarm> {
+ 
+-    private static final java.lang.String EXPANDED_KEY = "expanded";
+     private final AlarmInstance mAlarmInstance;
+     private final AlarmTimeClickHandler mAlarmTimeClickHandler;
+-    private boolean mExpanded;
+ 
+     public AlarmItemHolder(Alarm alarm, AlarmInstance alarmInstance,
+             AlarmTimeClickHandler alarmTimeClickHandler) {
+@@ -39,8 +35,7 @@ public class AlarmItemHolder extends ItemAdapter.ItemHolder<Alarm> {
+ 
+     @Override
+     public int getItemViewType() {
+-        return isExpanded() ?
+-                ExpandedAlarmViewHolder.VIEW_TYPE : CollapsedAlarmViewHolder.VIEW_TYPE;
++        return AlarmViewHolder.VIEW_TYPE;
+     }
+ 
+     public AlarmTimeClickHandler getAlarmTimeClickHandler() {
+@@ -50,34 +45,4 @@ public class AlarmItemHolder extends ItemAdapter.ItemHolder<Alarm> {
+     public AlarmInstance getAlarmInstance() {
+         return mAlarmInstance;
+     }
+-
+-    public void expand() {
+-        if (!isExpanded()) {
+-            mExpanded = true;
+-            notifyItemChanged();
+-        }
+-    }
+-
+-    public void collapse() {
+-        if (isExpanded()) {
+-            mExpanded = false;
+-            notifyItemChanged();
+-        }
+-    }
+-
+-    public boolean isExpanded() {
+-        return mExpanded;
+-    }
+-
+-    @Override
+-    public void onSaveInstanceState(Bundle bundle) {
+-        super.onSaveInstanceState(bundle);
+-        bundle.putBoolean(EXPANDED_KEY, mExpanded);
+-    }
+-
+-    @Override
+-    public void onRestoreInstanceState(Bundle bundle) {
+-        super.onRestoreInstanceState(bundle);
+-        mExpanded = bundle.getBoolean(EXPANDED_KEY);
+-    }
+ }
+diff --git a/src/com/android/deskclock/alarms/dataadapter/AlarmItemViewHolder.java b/src/com/android/deskclock/alarms/dataadapter/AlarmItemViewHolder.java
+deleted file mode 100644
+index e7a4fc85fd452b3515cd61ac08a157d87fd85eb3..0000000000000000000000000000000000000000
+--- a/src/com/android/deskclock/alarms/dataadapter/AlarmItemViewHolder.java
++++ /dev/null
+@@ -1,150 +0,0 @@
+-/*
+- * Copyright (C) 2015 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-package com.android.deskclock.alarms.dataadapter;
+-
+-import android.animation.Animator;
+-import android.content.Context;
+-import android.graphics.Typeface;
+-import android.view.View;
+-import android.widget.CompoundButton;
+-import android.widget.ImageView;
+-import android.widget.TextView;
+-
+-import com.android.deskclock.AlarmUtils;
+-import com.android.deskclock.AnimatorUtils;
+-import com.android.deskclock.ItemAdapter;
+-import com.android.deskclock.ItemAnimator;
+-import com.android.deskclock.R;
+-import com.android.deskclock.data.DataModel;
+-import com.android.deskclock.data.Weekdays;
+-import com.android.deskclock.provider.Alarm;
+-import com.android.deskclock.provider.AlarmInstance;
+-import com.android.deskclock.widget.EllipsizeLayout;
+-import com.android.deskclock.widget.TextTime;
+-import com.google.android.material.button.MaterialButton;
+-
+-import java.util.Calendar;
+-
+-/**
+- * Abstract ViewHolder for alarm time items.
+- */
+-public abstract class AlarmItemViewHolder extends ItemAdapter.ItemViewHolder<AlarmItemHolder>
+-        implements ItemAnimator.OnAnimateChangeListener {
+-
+-    public static final float CLOCK_ENABLED_ALPHA = 1f;
+-    public static final float CLOCK_DISABLED_ALPHA = 0.69f;
+-
+-    public static final float ANIM_STANDARD_DELAY_MULTIPLIER = 1f / 6f;
+-    public static final float ANIM_LONG_DURATION_MULTIPLIER = 2f / 3f;
+-    public static final float ANIM_SHORT_DURATION_MULTIPLIER = 1f / 4f;
+-    public static final float ANIM_SHORT_DELAY_INCREMENT_MULTIPLIER =
+-            1f - ANIM_LONG_DURATION_MULTIPLIER - ANIM_SHORT_DURATION_MULTIPLIER;
+-    public static final float ANIM_LONG_DELAY_INCREMENT_MULTIPLIER =
+-            1f - ANIM_STANDARD_DELAY_MULTIPLIER - ANIM_SHORT_DURATION_MULTIPLIER;
+-
+-    public final TextTime clock;
+-    public final CompoundButton onOff;
+-    public final MaterialButton arrow;
+-    public final TextView preemptiveDismissButton;
+-    public final TextView daysOfWeek;
+-    public final EllipsizeLayout ellipsizeLayout;
+-
+-    public float annotationsAlpha = CLOCK_ENABLED_ALPHA;
+-
+-    public AlarmItemViewHolder(View itemView) {
+-        super(itemView);
+-
+-        clock = itemView.findViewById(R.id.digital_clock);
+-        onOff = itemView.findViewById(R.id.onoff);
+-        arrow = itemView.findViewById(R.id.arrow);
+-        daysOfWeek = itemView.findViewById(R.id.days_of_week);
+-        preemptiveDismissButton = itemView.findViewById(R.id.preemptive_dismiss_button);
+-        ellipsizeLayout  = itemView.findViewById(R.id.ellipse_layout);
+-        preemptiveDismissButton.setOnClickListener(v -> {
+-            final AlarmInstance alarmInstance = getItemHolder().getAlarmInstance();
+-            if (alarmInstance != null) {
+-                getItemHolder().getAlarmTimeClickHandler().dismissAlarmInstance(alarmInstance);
+-            }
+-        });
+-        onOff.setOnCheckedChangeListener((compoundButton, checked) ->
+-                getItemHolder().getAlarmTimeClickHandler().setAlarmEnabled(
+-                        getItemHolder().item, checked));
+-    }
+-
+-    @Override
+-    protected void onBindItemView(final AlarmItemHolder itemHolder) {
+-        final Alarm alarm = itemHolder.item;
+-        bindOnOffSwitch(alarm);
+-        bindClock(alarm);
+-        final Context context = itemView.getContext();
+-        itemView.setContentDescription(clock.getText() + " " + alarm.getLabelOrDefault(context));
+-    }
+-
+-    protected void bindOnOffSwitch(Alarm alarm) {
+-        if (onOff.isChecked() != alarm.enabled) {
+-            onOff.setChecked(alarm.enabled);
+-        }
+-    }
+-
+-    protected void bindClock(Alarm alarm) {
+-        clock.setTime(alarm.hour, alarm.minutes);
+-        clock.setAlpha(alarm.enabled ? CLOCK_ENABLED_ALPHA : CLOCK_DISABLED_ALPHA);
+-        Typeface oldTypeface = alarm.enabled ? clock.getTypeface() : null;
+-        clock.setTypeface(oldTypeface, alarm.enabled ? Typeface.BOLD : Typeface.NORMAL);
+-    }
+-
+-    protected void bindPreemptiveDismissButton(Context context, Alarm alarm,
+-            AlarmInstance alarmInstance) {
+-        final boolean canBind = alarm.canPreemptivelyDismiss() && alarmInstance != null;
+-        if (canBind) {
+-            preemptiveDismissButton.setVisibility(View.VISIBLE);
+-            final String dismissText = alarm.instanceState == AlarmInstance.SNOOZE_STATE
+-                    ? context.getString(R.string.alarm_alert_snooze_until,
+-                            AlarmUtils.getAlarmText(context, alarmInstance, false))
+-                    : context.getString(R.string.alarm_alert_dismiss_text);
+-            preemptiveDismissButton.setText(dismissText);
+-            preemptiveDismissButton.setClickable(true);
+-        } else {
+-            preemptiveDismissButton.setVisibility(View.GONE);
+-            preemptiveDismissButton.setClickable(false);
+-        }
+-    }
+-
+-    protected void bindRepeatText(Context context, Alarm alarm) {
+-        if (alarm.daysOfWeek.isRepeating()) {
+-            final Weekdays.Order weekdayOrder = DataModel.getDataModel().getWeekdayOrder();
+-            final String daysOfWeekText = alarm.daysOfWeek.toString(context, weekdayOrder);
+-            daysOfWeek.setText(daysOfWeekText);
+-
+-            final String string = alarm.daysOfWeek.toAccessibilityString(context, weekdayOrder);
+-            daysOfWeek.setContentDescription(string);
+-        } else {
+-            final String labelText = Alarm.isTomorrow(alarm, Calendar.getInstance()) ?
+-                    context.getString(R.string.alarm_tomorrow) :
+-                    context.getString(R.string.alarm_today);
+-            daysOfWeek.setText(labelText);
+-        }
+-    }
+-
+-    protected Animator getBoundsAnimator(View from, View to, long duration) {
+-        final Animator animator = AnimatorUtils
+-                .getBoundsAnimator(from, from, to)
+-                .setDuration(duration);
+-        animator.setInterpolator(AnimatorUtils.INTERPOLATOR_FAST_OUT_SLOW_IN);
+-        return animator;
+-    }
+-}
+diff --git a/src/com/android/deskclock/alarms/dataadapter/AlarmViewHolder.java b/src/com/android/deskclock/alarms/dataadapter/AlarmViewHolder.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..9acb9c4d8117d8fb2222d8fba64ce95d79e83f28
+--- /dev/null
++++ b/src/com/android/deskclock/alarms/dataadapter/AlarmViewHolder.java
+@@ -0,0 +1,160 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.deskclock.alarms.dataadapter;
++
++import android.content.Context;
++import android.content.res.Configuration;
++import android.graphics.Typeface;
++import android.text.Spannable;
++import android.text.SpannableStringBuilder;
++import android.text.Spanned;
++import android.text.style.ForegroundColorSpan;
++import android.text.style.StyleSpan;
++import android.view.Gravity;
++import android.view.LayoutInflater;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.CheckBox;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import com.android.deskclock.AlarmUtils;
++import com.android.deskclock.ItemAdapter;
++import com.android.deskclock.R;
++import com.android.deskclock.alarms.AlarmTimeClickHandler;
++import com.android.deskclock.data.DataModel;
++import com.android.deskclock.data.Weekdays;
++import com.android.deskclock.provider.Alarm;
++import com.android.deskclock.provider.AlarmInstance;
++import com.android.deskclock.uidata.UiDataModel;
++import com.android.deskclock.widget.TextTime;
++
++import org.jesusos.design.FramedGroup;
++
++import java.util.Calendar;
++
++/** An alarm in the list: its time, its days and a square that turns it on. */
++public final class AlarmViewHolder extends ItemAdapter.ItemViewHolder<AlarmItemHolder> {
++
++    public static final int VIEW_TYPE = R.layout.alarm_item;
++
++    /** From this font size the days stand below the time. */
++    private static final float LARGE_TEXT = 1.3f;
++
++    private final View mOpen;
++    private final TextTime mTime;
++    private final TextView mDays;
++    private final CheckBox mOnOff;
++    private final TextView mDismiss;
++
++    private AlarmViewHolder(View itemView) {
++        super(itemView);
++        mOpen = itemView.findViewById(R.id.alarm_open);
++        mTime = itemView.findViewById(R.id.digital_clock);
++        mDays = itemView.findViewById(R.id.days_of_week);
++        mOnOff = itemView.findViewById(R.id.onoff);
++        mDismiss = itemView.findViewById(R.id.preemptive_dismiss_button);
++
++        final Configuration configuration = itemView.getResources().getConfiguration();
++        if (configuration.fontScale >= LARGE_TEXT) {
++            ((LinearLayout) mOpen).setOrientation(LinearLayout.VERTICAL);
++            ((LinearLayout) mOpen).setGravity(Gravity.CENTER_VERTICAL);
++            mDays.setGravity(Gravity.START);
++            mDays.setPadding(0, 0, 0, mDays.getPaddingStart());
++        }
++
++        mOpen.setOnClickListener(v -> handler().onEditClicked(getItemHolder().item));
++        mOnOff.setOnClickListener(v ->
++                handler().setAlarmEnabled(getItemHolder().item, mOnOff.isChecked()));
++        mDismiss.setOnClickListener(v -> {
++            final AlarmInstance instance = getItemHolder().getAlarmInstance();
++            if (instance != null) {
++                handler().dismissAlarmInstance(instance);
++            }
++        });
++    }
++
++    private AlarmTimeClickHandler handler() {
++        return getItemHolder().getAlarmTimeClickHandler();
++    }
++
++    @Override
++    protected void onBindItemView(AlarmItemHolder itemHolder) {
++        final Alarm alarm = itemHolder.item;
++        final Context context = itemView.getContext();
++
++        final FramedGroup frame = (FramedGroup) itemView;
++        frame.setTitle(alarm.label);
++        frame.setActive(alarm.enabled);
++
++        final int color = context.getColor(
++                alarm.enabled ? R.color.jos_text : R.color.jos_text_muted);
++        mTime.setTextColor(color);
++        mTime.setTime(alarm.hour, alarm.minutes);
++        bindDays(context, alarm);
++        mOnOff.setChecked(alarm.enabled);
++
++        final String name = mTime.getText()
++                + (alarm.label.isEmpty() ? "" : ", " + alarm.label);
++        mOnOff.setContentDescription(name);
++        mOpen.setContentDescription(name + ", " + mDays.getContentDescription() + ", "
++                + context.getString(R.string.edit_alarm));
++
++        final AlarmInstance instance = itemHolder.getAlarmInstance();
++        final boolean dismissible = alarm.canPreemptivelyDismiss() && instance != null;
++        mDismiss.setVisibility(dismissible ? View.VISIBLE : View.GONE);
++        if (dismissible) {
++            mDismiss.setText(alarm.instanceState == AlarmInstance.SNOOZE_STATE
++                    ? context.getString(R.string.alarm_alert_snooze_until,
++                            AlarmUtils.getAlarmText(context, instance, false))
++                    : context.getString(R.string.alarm_alert_dismiss_text));
++        }
++    }
++
++    private void bindDays(Context context, Alarm alarm) {
++        if (!alarm.daysOfWeek.isRepeating()) {
++            mDays.setText(Alarm.isTomorrow(alarm, Calendar.getInstance())
++                    ? R.string.alarm_tomorrow : R.string.alarm_today);
++            mDays.setContentDescription(mDays.getText());
++            return;
++        }
++        final Weekdays.Order order = DataModel.getDataModel().getWeekdayOrder();
++        final SpannableStringBuilder letters = new SpannableStringBuilder();
++        for (int day : order.getCalendarDays()) {
++            if (letters.length() > 0) {
++                letters.append(' ');
++            }
++            final int start = letters.length();
++            letters.append(UiDataModel.getUiDataModel().getShortWeekday(day));
++            if (alarm.daysOfWeek.isBitOn(day)) {
++                mark(letters, start, new StyleSpan(Typeface.BOLD));
++                if (alarm.enabled) {
++                    mark(letters, start,
++                            new ForegroundColorSpan(context.getColor(R.color.jos_accent)));
++                }
++            }
++        }
++        mDays.setText(letters);
++        mDays.setContentDescription(alarm.daysOfWeek.toAccessibilityString(context, order));
++    }
++
++    private static void mark(Spannable text, int start, Object span) {
++        text.setSpan(span, start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
++    }
++
++    public static final class Factory implements ItemAdapter.ItemViewHolder.Factory {
++        private final LayoutInflater mLayoutInflater;
++
++        public Factory(LayoutInflater layoutInflater) {
++            mLayoutInflater = layoutInflater;
++        }
++
++        @Override
++        public ItemAdapter.ItemViewHolder<?> createViewHolder(ViewGroup parent, int viewType) {
++            return new AlarmViewHolder(mLayoutInflater.inflate(viewType, parent, false));
++        }
++    }
++}
+diff --git a/src/com/android/deskclock/alarms/dataadapter/CollapsedAlarmViewHolder.java b/src/com/android/deskclock/alarms/dataadapter/CollapsedAlarmViewHolder.java
+deleted file mode 100644
+index 02e47ffa5c704747fec7c62f45f37612f02ded64..0000000000000000000000000000000000000000
+--- a/src/com/android/deskclock/alarms/dataadapter/CollapsedAlarmViewHolder.java
++++ /dev/null
+@@ -1,206 +0,0 @@
+-/*
+- * Copyright (C) 2015 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-package com.android.deskclock.alarms.dataadapter;
+-
+-import android.animation.Animator;
+-import android.animation.AnimatorListenerAdapter;
+-import android.animation.AnimatorSet;
+-import android.animation.ObjectAnimator;
+-import android.content.Context;
+-import android.view.LayoutInflater;
+-import android.view.View;
+-import android.view.ViewGroup;
+-import android.widget.TextView;
+-
+-import androidx.recyclerview.widget.RecyclerView.ViewHolder;
+-
+-import com.android.deskclock.AnimatorUtils;
+-import com.android.deskclock.ItemAdapter;
+-import com.android.deskclock.R;
+-import com.android.deskclock.events.Events;
+-import com.android.deskclock.provider.Alarm;
+-import com.android.deskclock.provider.AlarmInstance;
+-
+-/**
+- * A ViewHolder containing views for an alarm item in collapsed stated.
+- */
+-public final class CollapsedAlarmViewHolder extends AlarmItemViewHolder {
+-
+-    public static final int VIEW_TYPE = R.layout.alarm_time_collapsed;
+-
+-    private final TextView alarmLabel;
+-
+-    private CollapsedAlarmViewHolder(View itemView) {
+-        super(itemView);
+-
+-        alarmLabel = itemView.findViewById(R.id.label);
+-
+-        // Expand handler
+-        itemView.setOnClickListener(v -> {
+-            Events.sendAlarmEvent(R.string.action_expand_implied, R.string.label_deskclock);
+-            getItemHolder().expand();
+-        });
+-        alarmLabel.setOnClickListener(v -> {
+-            Events.sendAlarmEvent(R.string.action_expand_implied, R.string.label_deskclock);
+-            getItemHolder().expand();
+-        });
+-        arrow.setOnClickListener(v -> {
+-            Events.sendAlarmEvent(R.string.action_expand, R.string.label_deskclock);
+-            getItemHolder().expand();
+-        });
+-        // Edit time handler
+-        clock.setOnClickListener(v -> {
+-            getItemHolder().getAlarmTimeClickHandler().onClockClicked(getItemHolder().item);
+-            Events.sendAlarmEvent(R.string.action_expand_implied, R.string.label_deskclock);
+-            getItemHolder().expand();
+-        });
+-
+-        itemView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+-    }
+-
+-    @Override
+-    protected void onBindItemView(AlarmItemHolder itemHolder) {
+-        super.onBindItemView(itemHolder);
+-        final Alarm alarm = itemHolder.item;
+-        final AlarmInstance alarmInstance = itemHolder.getAlarmInstance();
+-        final Context context = itemView.getContext();
+-        bindRepeatText(context, alarm);
+-        bindReadOnlyLabel(context, alarm);
+-        bindPreemptiveDismissButton(context, alarm, alarmInstance);
+-        bindAnnotations(alarm);
+-        bindAnnotations(alarm);
+-    }
+-
+-    @Override
+-    protected void onRecycleItemView() {
+-        daysOfWeek.setVisibility(View.VISIBLE);
+-        ellipsizeLayout.setVisibility(View.VISIBLE);
+-        arrow.setVisibility(View.VISIBLE);
+-        clock.setVisibility(View.VISIBLE);
+-        onOff.setVisibility(View.VISIBLE);
+-    }
+-
+-    private void bindReadOnlyLabel(Context context, Alarm alarm) {
+-        if (alarm.label != null && alarm.label.length() != 0) {
+-            alarmLabel.setText(alarm.label);
+-            alarmLabel.setVisibility(View.VISIBLE);
+-            alarmLabel.setContentDescription(context.getString(R.string.label_description)
+-                    + " " + alarm.label);
+-        } else {
+-            alarmLabel.setVisibility(View.GONE);
+-        }
+-    }
+-
+-    private void bindAnnotations(Alarm alarm) {
+-        annotationsAlpha = alarm.enabled ? CLOCK_ENABLED_ALPHA : CLOCK_DISABLED_ALPHA;
+-        setChangingViewsAlpha(annotationsAlpha);
+-    }
+-
+-    @Override
+-    public Animator onAnimateChange(final ViewHolder oldHolder, ViewHolder newHolder,
+-                                    long duration) {
+-        if (!(oldHolder instanceof AlarmItemViewHolder)
+-                || !(newHolder instanceof AlarmItemViewHolder)) {
+-            return null;
+-        }
+-
+-        final boolean isCollapsing = this == newHolder;
+-        setChangingViewsAlpha(isCollapsing ? 0f : annotationsAlpha);
+-
+-        final Animator changeAnimatorSet = isCollapsing
+-                ? createCollapsingAnimator((AlarmItemViewHolder) oldHolder, duration)
+-                : createExpandingAnimator((AlarmItemViewHolder) newHolder, duration);
+-        changeAnimatorSet.addListener(new AnimatorListenerAdapter() {
+-            @Override
+-            public void onAnimationEnd(Animator animator) {
+-                arrow.setTranslationY(0f);
+-                setChangingViewsAlpha(annotationsAlpha);
+-                arrow.jumpDrawablesToCurrentState();
+-            }
+-        });
+-        return changeAnimatorSet;
+-    }
+-
+-    private Animator createExpandingAnimator(AlarmItemViewHolder newHolder, long duration) {
+-        final AnimatorSet alphaAnimatorSet = new AnimatorSet();
+-        alphaAnimatorSet.playTogether(
+-                ObjectAnimator.ofFloat(alarmLabel, View.ALPHA, 0f),
+-                ObjectAnimator.ofFloat(preemptiveDismissButton, View.ALPHA, 0f));
+-        alphaAnimatorSet.setDuration((long) (duration * ANIM_SHORT_DURATION_MULTIPLIER));
+-
+-        final Animator boundsAnimator = getBoundsAnimator(itemView, newHolder.itemView, duration);
+-        final Animator switchAnimator = getBoundsAnimator(onOff, newHolder.onOff, duration);
+-        final Animator clockAnimator = getBoundsAnimator(clock, newHolder.clock, duration);
+-        final Animator ellipseAnimator = getBoundsAnimator(ellipsizeLayout,
+-                newHolder.ellipsizeLayout, duration);
+-
+-        final AnimatorSet animatorSet = new AnimatorSet();
+-        animatorSet.playTogether(alphaAnimatorSet, boundsAnimator, switchAnimator, clockAnimator,
+-                ellipseAnimator);
+-        animatorSet.addListener(new AnimatorListenerAdapter() {
+-            @Override
+-            public void onAnimationEnd(Animator animation) {
+-                super.onAnimationEnd(animation);
+-                clock.setVisibility(View.INVISIBLE);
+-                onOff.setVisibility(View.INVISIBLE);
+-                arrow.setVisibility(View.INVISIBLE);
+-                ellipsizeLayout.setVisibility(View.INVISIBLE);
+-            }
+-        });
+-        return animatorSet;
+-    }
+-
+-    private Animator createCollapsingAnimator(AlarmItemViewHolder oldHolder, long duration) {
+-        final AnimatorSet alphaAnimatorSet = new AnimatorSet();
+-        alphaAnimatorSet.playTogether(
+-                ObjectAnimator.ofFloat(alarmLabel, View.ALPHA, annotationsAlpha),
+-                ObjectAnimator.ofFloat(daysOfWeek, View.ALPHA, annotationsAlpha),
+-                ObjectAnimator.ofFloat(preemptiveDismissButton, View.ALPHA, annotationsAlpha));
+-        final long standardDelay = (long) (duration * ANIM_STANDARD_DELAY_MULTIPLIER);
+-        alphaAnimatorSet.setDuration(standardDelay);
+-        alphaAnimatorSet.setStartDelay(duration - standardDelay);
+-
+-        final View newView = itemView;
+-        final Animator boundsAnimator = AnimatorUtils.getBoundsAnimator(newView, oldHolder.itemView,
+-                        newView).setDuration(duration);
+-        boundsAnimator.setInterpolator(AnimatorUtils.INTERPOLATOR_FAST_OUT_SLOW_IN);
+-
+-        final AnimatorSet animatorSet = new AnimatorSet();
+-        animatorSet.playTogether(alphaAnimatorSet, boundsAnimator);
+-        return animatorSet;
+-    }
+-
+-    private void setChangingViewsAlpha(float alpha) {
+-        alarmLabel.setAlpha(alpha);
+-        daysOfWeek.setAlpha(alpha);
+-        preemptiveDismissButton.setAlpha(alpha);
+-    }
+-
+-    public static class Factory implements ItemAdapter.ItemViewHolder.Factory {
+-        private final LayoutInflater mLayoutInflater;
+-
+-        public Factory(LayoutInflater layoutInflater) {
+-            mLayoutInflater = layoutInflater;
+-        }
+-
+-        @Override
+-        public ItemAdapter.ItemViewHolder<?> createViewHolder(ViewGroup parent, int viewType) {
+-            return new CollapsedAlarmViewHolder(mLayoutInflater.inflate(
+-                    viewType, parent, false /* attachToRoot */));
+-        }
+-    }
+-}
+diff --git a/src/com/android/deskclock/alarms/dataadapter/ExpandedAlarmViewHolder.java b/src/com/android/deskclock/alarms/dataadapter/ExpandedAlarmViewHolder.java
+deleted file mode 100644
+index a3ae8382b35192a44237820c9b8949fab4ffd8a1..0000000000000000000000000000000000000000
+--- a/src/com/android/deskclock/alarms/dataadapter/ExpandedAlarmViewHolder.java
++++ /dev/null
+@@ -1,431 +0,0 @@
+-/*
+- * Copyright (C) 2015 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-package com.android.deskclock.alarms.dataadapter;
+-
+-import android.animation.Animator;
+-import android.animation.AnimatorListenerAdapter;
+-import android.animation.AnimatorSet;
+-import android.animation.ObjectAnimator;
+-import android.animation.PropertyValuesHolder;
+-import android.content.Context;
+-import android.graphics.Color;
+-import android.graphics.drawable.Drawable;
+-import android.graphics.drawable.LayerDrawable;
+-import android.os.Vibrator;
+-import android.view.LayoutInflater;
+-import android.view.View;
+-import android.view.ViewGroup;
+-import android.widget.CheckBox;
+-import android.widget.CompoundButton;
+-import android.widget.TextView;
+-
+-import androidx.constraintlayout.widget.ConstraintLayout;
+-import androidx.core.content.ContextCompat;
+-import androidx.recyclerview.widget.RecyclerView.ViewHolder;
+-
+-import com.android.deskclock.AnimatorUtils;
+-import com.android.deskclock.ItemAdapter;
+-import com.android.deskclock.R;
+-import com.android.deskclock.ThemeUtils;
+-import com.android.deskclock.Utils;
+-import com.android.deskclock.alarms.AlarmTimeClickHandler;
+-import com.android.deskclock.data.DataModel;
+-import com.android.deskclock.events.Events;
+-import com.android.deskclock.provider.Alarm;
+-import com.android.deskclock.provider.AlarmInstance;
+-import com.android.deskclock.uidata.UiDataModel;
+-
+-import java.util.List;
+-
+-/**
+- * A ViewHolder containing views for an alarm item in expanded state.
+- */
+-public final class ExpandedAlarmViewHolder extends AlarmItemViewHolder {
+-    public static final int VIEW_TYPE = R.layout.alarm_time_expanded;
+-
+-    private final TextView editLabel;
+-    private final ConstraintLayout repeatDays;
+-    private final CompoundButton[] dayButtons;
+-    private final CheckBox vibrate;
+-    private final TextView ringtone;
+-    private final TextView delete;
+-
+-    private final boolean mHasVibrator;
+-
+-    private ExpandedAlarmViewHolder(View itemView, boolean hasVibrator) {
+-        super(itemView);
+-
+-        mHasVibrator = hasVibrator;
+-
+-        delete = itemView.findViewById(R.id.delete);
+-        vibrate = itemView.findViewById(R.id.vibrate_onoff);
+-        ringtone = itemView.findViewById(R.id.choose_ringtone);
+-        editLabel = itemView.findViewById(R.id.edit_label);
+-        repeatDays = itemView.findViewById(R.id.repeat_days);
+-
+-        final Context context = itemView.getContext();
+-        itemView.setBackground(new LayerDrawable(new Drawable[] {
+-                ContextCompat.getDrawable(context, R.drawable.alarm_background),
+-                ThemeUtils.resolveDrawable(context, R.attr.selectableItemBackground)
+-        }));
+-
+-        // Build button for each day.
+-        final List<Integer> weekdays = DataModel.getDataModel().getWeekdayOrder().getCalendarDays();
+-        dayButtons = new CompoundButton[] {
+-                itemView.findViewById(R.id.day_button_0),
+-                itemView.findViewById(R.id.day_button_1),
+-                itemView.findViewById(R.id.day_button_2),
+-                itemView.findViewById(R.id.day_button_3),
+-                itemView.findViewById(R.id.day_button_4),
+-                itemView.findViewById(R.id.day_button_5),
+-                itemView.findViewById(R.id.day_button_6),
+-        };
+-        for (int i = 0; i < dayButtons.length; i++) {
+-            final CompoundButton dayButton = dayButtons[i];
+-            final int weekday = weekdays.get(i);
+-            dayButton.setText(UiDataModel.getUiDataModel().getShortWeekday(weekday));
+-            dayButton.setContentDescription(UiDataModel.getUiDataModel().getLongWeekday(weekday));
+-        }
+-
+-        // Collapse handler
+-        itemView.setOnClickListener(v -> {
+-            Events.sendAlarmEvent(R.string.action_collapse_implied, R.string.label_deskclock);
+-            getItemHolder().collapse();
+-        });
+-        arrow.setOnClickListener(v -> {
+-            Events.sendAlarmEvent(R.string.action_collapse, R.string.label_deskclock);
+-            getItemHolder().collapse();
+-        });
+-        // Edit time handler
+-        clock.setOnClickListener(v ->
+-                getAlarmTimeClickHandler().onClockClicked(getItemHolder().item));
+-        // Edit label handler
+-        editLabel.setOnClickListener(v ->
+-                getAlarmTimeClickHandler().onEditLabelClicked(getItemHolder().item));
+-        // Vibrator checkbox handler
+-        vibrate.setOnClickListener(v ->
+-                getAlarmTimeClickHandler().setAlarmVibrationEnabled(getItemHolder().item,
+-                ((CheckBox) v).isChecked()));
+-        // Ringtone editor handler
+-        ringtone.setOnClickListener(v ->
+-                getAlarmTimeClickHandler().onRingtoneClicked(context, getItemHolder().item));
+-        // Delete alarm handler
+-        delete.setOnClickListener(v -> {
+-            getAlarmTimeClickHandler().onDeleteClicked(getItemHolder());
+-            v.announceForAccessibility(context.getString(R.string.alarm_deleted));
+-        });
+-        // Day buttons handler
+-        for (int i = 0; i < dayButtons.length; i++) {
+-            final int buttonIndex = i;
+-            dayButtons[i].setOnClickListener(view -> {
+-                final boolean isChecked = ((CompoundButton) view).isChecked();
+-                getAlarmTimeClickHandler().setDayOfWeekEnabled(getItemHolder().item,
+-                        isChecked, buttonIndex);
+-            });
+-        }
+-
+-        itemView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+-    }
+-
+-    @Override
+-    protected void onBindItemView(final AlarmItemHolder itemHolder) {
+-        super.onBindItemView(itemHolder);
+-
+-        final Alarm alarm = itemHolder.item;
+-        final AlarmInstance alarmInstance = itemHolder.getAlarmInstance();
+-        final Context context = itemView.getContext();
+-        bindEditLabel(context, alarm);
+-        bindDaysOfWeekButtons(alarm, context);
+-        bindVibrator(alarm);
+-        bindRingtone(context, alarm);
+-        bindPreemptiveDismissButton(context, alarm, alarmInstance);
+-        bindRepeatText(context, alarm);
+-        bindAnnotations(alarm);
+-
+-        // If this view is bound without coming from a CollapsedAlarmViewHolder (e.g.
+-        // when calling expand() before this alarm was visible in it's collapsed state),
+-        // the animation listeners won't do the showing and therefore lead to unwanted
+-        // half-visible state
+-        arrow.setVisibility(View.VISIBLE);
+-        clock.setVisibility(View.VISIBLE);
+-        onOff.setVisibility(View.VISIBLE);
+-        ellipsizeLayout.setVisibility(View.VISIBLE);
+-        ringtone.setAlpha(1f);
+-        preemptiveDismissButton.setAlpha(1f);
+-        vibrate.setAlpha(1f);
+-        delete.setAlpha(1f);
+-        setChangingViewsAlpha(1f);
+-    }
+-
+-    private void bindRingtone(Context context, Alarm alarm) {
+-        final String title = DataModel.getDataModel().getRingtoneTitle(alarm.alert);
+-        ringtone.setText(title);
+-
+-        final String description = context.getString(R.string.ringtone_description);
+-        ringtone.setContentDescription(description + " " + title);
+-
+-        final boolean silent = Utils.RINGTONE_SILENT.equals(alarm.alert);
+-        final Drawable icon = Utils.getVectorDrawable(context,
+-                silent ? R.drawable.ic_ringtone_silent : R.drawable.ic_ringtone);
+-        ringtone.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null);
+-    }
+-
+-    private void bindDaysOfWeekButtons(Alarm alarm, Context context) {
+-        final List<Integer> weekdays = DataModel.getDataModel().getWeekdayOrder().getCalendarDays();
+-        for (int i = 0; i < weekdays.size(); i++) {
+-            final CompoundButton dayButton = dayButtons[i];
+-            if (alarm.daysOfWeek.isBitOn(weekdays.get(i))) {
+-                dayButton.setChecked(true);
+-                dayButton.setTextColor(ThemeUtils.resolveColor(context,
+-                        android.R.attr.windowBackground));
+-            } else {
+-                dayButton.setChecked(false);
+-                dayButton.setTextColor(Color.WHITE);
+-            }
+-        }
+-    }
+-
+-    private void bindEditLabel(Context context, Alarm alarm) {
+-        editLabel.setText(alarm.label);
+-        editLabel.setContentDescription(alarm.label != null && alarm.label.length() > 0
+-                ? context.getString(R.string.label_description) + " " + alarm.label
+-                : context.getString(R.string.no_label_specified));
+-    }
+-
+-    private void bindVibrator(Alarm alarm) {
+-        if (!mHasVibrator) {
+-            vibrate.setVisibility(View.INVISIBLE);
+-        } else {
+-            vibrate.setVisibility(View.VISIBLE);
+-            vibrate.setChecked(alarm.vibrate);
+-        }
+-    }
+-
+-    private void bindAnnotations(Alarm alarm) {
+-        annotationsAlpha = alarm.enabled ? CLOCK_ENABLED_ALPHA : CLOCK_DISABLED_ALPHA;
+-        setChangingViewsAlpha(annotationsAlpha);
+-    }
+-
+-    private AlarmTimeClickHandler getAlarmTimeClickHandler() {
+-        return getItemHolder().getAlarmTimeClickHandler();
+-    }
+-
+-    @Override
+-    public Animator onAnimateChange(final ViewHolder oldHolder, ViewHolder newHolder,
+-                                    long duration) {
+-        if (!(oldHolder instanceof AlarmItemViewHolder)
+-                || !(newHolder instanceof AlarmItemViewHolder)) {
+-            return null;
+-        }
+-
+-        final boolean isExpanding = this == newHolder;
+-        AnimatorUtils.setBackgroundAlpha(itemView, isExpanding ? 0 : 255);
+-        setChangingViewsAlpha(isExpanding ? 0f : annotationsAlpha);
+-
+-        final Animator changeAnimatorSet = isExpanding
+-                ? createExpandingAnimator((AlarmItemViewHolder) oldHolder, duration)
+-                : createCollapsingAnimator((AlarmItemViewHolder) newHolder, duration);
+-        changeAnimatorSet.addListener(new AnimatorListenerAdapter() {
+-            @Override
+-            public void onAnimationEnd(Animator animator) {
+-                AnimatorUtils.setBackgroundAlpha(itemView, 255);
+-                arrow.setTranslationY(0f);
+-                setChangingViewsAlpha(annotationsAlpha);
+-                arrow.jumpDrawablesToCurrentState();
+-                arrow.setVisibility(isExpanding ? View.VISIBLE : View.INVISIBLE);
+-                clock.setVisibility(isExpanding ? View.VISIBLE : View.INVISIBLE);
+-                onOff.setVisibility(isExpanding ? View.VISIBLE : View.INVISIBLE);
+-                ellipsizeLayout.setVisibility(isExpanding ? View.VISIBLE : View.INVISIBLE);
+-            }
+-        });
+-        return changeAnimatorSet;
+-    }
+-
+-    private Animator createCollapsingAnimator(AlarmItemViewHolder newHolder, long duration) {
+-        final boolean daysVisible = repeatDays.getVisibility() == View.VISIBLE;
+-        final int numberOfItems = countNumberOfItems();
+-
+-        final Animator backgroundAnimator = ObjectAnimator.ofPropertyValuesHolder(itemView,
+-                PropertyValuesHolder.ofInt(AnimatorUtils.BACKGROUND_ALPHA, 255, 0));
+-        backgroundAnimator.setDuration(duration);
+-
+-        final Animator boundsAnimator = getBoundsAnimator(itemView, newHolder.itemView, duration);
+-        final Animator switchAnimator = getBoundsAnimator(onOff, newHolder.onOff, duration);
+-        final Animator clockAnimator = getBoundsAnimator(clock, newHolder.clock, duration);
+-        final Animator ellipseAnimator = getBoundsAnimator(ellipsizeLayout,
+-                newHolder.ellipsizeLayout, duration);
+-
+-        final long shortDuration = (long) (duration * ANIM_SHORT_DURATION_MULTIPLIER);
+-        final Animator editLabelAnimation = ObjectAnimator.ofFloat(editLabel, View.ALPHA, 0f)
+-                .setDuration(shortDuration);
+-        final Animator repeatDaysAnimation = ObjectAnimator.ofFloat(repeatDays, View.ALPHA, 0f)
+-                .setDuration(shortDuration);
+-        final Animator vibrateAnimation = ObjectAnimator.ofFloat(vibrate, View.ALPHA, 0f)
+-                .setDuration(shortDuration);
+-        final Animator ringtoneAnimation = ObjectAnimator.ofFloat(ringtone, View.ALPHA, 0f)
+-                .setDuration(shortDuration);
+-        final Animator dismissAnimation = ObjectAnimator.ofFloat(preemptiveDismissButton,
+-                View.ALPHA, 0f).setDuration(shortDuration);
+-        final Animator deleteAnimation = ObjectAnimator.ofFloat(delete, View.ALPHA, 0f)
+-                .setDuration(shortDuration);
+-
+-        // Set the staggered delays; use the first portion (duration * (1 - 1/4 - 1/6)) of the time,
+-        // so that the final animation, with a duration of 1/4 the total duration, finishes exactly
+-        // before the collapsed holder begins expanding.
+-        long startDelay = 0L;
+-        final long delayIncrement = (long) (duration * ANIM_LONG_DELAY_INCREMENT_MULTIPLIER)
+-                / (numberOfItems - 1);
+-        deleteAnimation.setStartDelay(startDelay);
+-        if (preemptiveDismissButton.getVisibility() == View.VISIBLE) {
+-            startDelay += delayIncrement;
+-            dismissAnimation.setStartDelay(startDelay);
+-        }
+-        startDelay += delayIncrement;
+-        editLabelAnimation.setStartDelay(startDelay);
+-        startDelay += delayIncrement;
+-        vibrateAnimation.setStartDelay(startDelay);
+-        ringtoneAnimation.setStartDelay(startDelay);
+-        startDelay += delayIncrement;
+-        if (daysVisible) {
+-            repeatDaysAnimation.setStartDelay(startDelay);
+-        }
+-
+-        final AnimatorSet animatorSet = new AnimatorSet();
+-        animatorSet.playTogether(backgroundAnimator, boundsAnimator,
+-                repeatDaysAnimation, vibrateAnimation, ringtoneAnimation, editLabelAnimation,
+-                deleteAnimation, dismissAnimation, switchAnimator, clockAnimator, ellipseAnimator);
+-        animatorSet.addListener(new AnimatorListenerAdapter() {
+-            @Override
+-            public void onAnimationStart(Animator animation) {
+-                newHolder.clock.setVisibility(View.INVISIBLE);
+-                newHolder.onOff.setVisibility(View.INVISIBLE);
+-                newHolder.arrow.setVisibility(View.INVISIBLE);
+-                newHolder.ellipsizeLayout.setVisibility(View.INVISIBLE);
+-            }
+-
+-            @Override
+-            public void onAnimationEnd(Animator animation) {
+-                super.onAnimationEnd(animation);
+-                newHolder.clock.setVisibility(View.VISIBLE);
+-                newHolder.onOff.setVisibility(View.VISIBLE);
+-                newHolder.arrow.setVisibility(View.VISIBLE);
+-                newHolder.ellipsizeLayout.setVisibility(View.VISIBLE);
+-            }
+-        });
+-        return animatorSet;
+-    }
+-
+-    private Animator createExpandingAnimator(AlarmItemViewHolder oldHolder, long duration) {
+-        arrow.setVisibility(View.INVISIBLE);
+-        clock.setVisibility(View.INVISIBLE);
+-        onOff.setVisibility(View.INVISIBLE);
+-        ellipsizeLayout.setVisibility(View.INVISIBLE);
+-        ringtone.setAlpha(0f);
+-        preemptiveDismissButton.setAlpha(0f);
+-        vibrate.setAlpha(0f);
+-        delete.setAlpha(0f);
+-        setChangingViewsAlpha(0f);
+-
+-        final View newView = itemView;
+-        final Animator boundsAnimator = AnimatorUtils.getBoundsAnimator(newView, oldHolder.itemView,
+-                newView);
+-        boundsAnimator.setDuration(duration);
+-        boundsAnimator.setInterpolator(AnimatorUtils.INTERPOLATOR_FAST_OUT_SLOW_IN);
+-
+-        final Animator backgroundAnimator = ObjectAnimator.ofPropertyValuesHolder(newView,
+-                PropertyValuesHolder.ofInt(AnimatorUtils.BACKGROUND_ALPHA, 0, 255));
+-        backgroundAnimator.setDuration(duration);
+-
+-        final long longDuration = (long) (duration * ANIM_LONG_DURATION_MULTIPLIER);
+-        final Animator repeatDaysAnimation = ObjectAnimator.ofFloat(repeatDays, View.ALPHA, 1f)
+-                .setDuration(longDuration);
+-        final Animator ringtoneAnimation = ObjectAnimator.ofFloat(ringtone, View.ALPHA, 1f)
+-                .setDuration(longDuration);
+-        final Animator dismissAnimation = ObjectAnimator.ofFloat(preemptiveDismissButton,
+-                View.ALPHA, 1f).setDuration(longDuration);
+-        final Animator vibrateAnimation = ObjectAnimator.ofFloat(vibrate, View.ALPHA, 1f)
+-                .setDuration(longDuration);
+-        final Animator editLabelAnimation = ObjectAnimator.ofFloat(editLabel, View.ALPHA, 1f)
+-                .setDuration(longDuration);
+-        final Animator deleteAnimation = ObjectAnimator.ofFloat(delete, View.ALPHA, 1f)
+-                .setDuration(longDuration);
+-
+-        // Set the stagger delays; delay the first by the amount of time it takes for the collapse
+-        // to complete, then stagger the expansion with the remaining time.
+-        long startDelay = (long) (duration * ANIM_STANDARD_DELAY_MULTIPLIER);
+-        final int numberOfItems = countNumberOfItems();
+-        final long delayIncrement = (long) (duration * ANIM_SHORT_DELAY_INCREMENT_MULTIPLIER)
+-                / (numberOfItems - 1);
+-        final boolean daysVisible = repeatDays.getVisibility() == View.VISIBLE;
+-        if (daysVisible) {
+-            repeatDaysAnimation.setStartDelay(startDelay);
+-            startDelay += delayIncrement;
+-        }
+-        ringtoneAnimation.setStartDelay(startDelay);
+-        vibrateAnimation.setStartDelay(startDelay);
+-        startDelay += delayIncrement;
+-        editLabelAnimation.setStartDelay(startDelay);
+-        startDelay += delayIncrement;
+-        if (preemptiveDismissButton.getVisibility() == View.VISIBLE) {
+-            dismissAnimation.setStartDelay(startDelay);
+-            startDelay += delayIncrement;
+-        }
+-        deleteAnimation.setStartDelay(startDelay);
+-
+-        final AnimatorSet animatorSet = new AnimatorSet();
+-        animatorSet.playTogether(backgroundAnimator, boundsAnimator,
+-                repeatDaysAnimation, vibrateAnimation, ringtoneAnimation, editLabelAnimation,
+-                deleteAnimation, dismissAnimation);
+-        return animatorSet;
+-    }
+-
+-    private int countNumberOfItems() {
+-        // Always between 4 and 6 items.
+-        int numberOfItems = 4;
+-        if (preemptiveDismissButton.getVisibility() == View.VISIBLE) {
+-            numberOfItems++;
+-        }
+-        if (repeatDays.getVisibility() == View.VISIBLE) {
+-            numberOfItems++;
+-        }
+-        return numberOfItems;
+-    }
+-
+-    private void setChangingViewsAlpha(float alpha) {
+-        editLabel.setAlpha(alpha);
+-        repeatDays.setAlpha(alpha);
+-        preemptiveDismissButton.setAlpha(alpha);
+-        daysOfWeek.setAlpha(alpha);
+-    }
+-
+-    public static class Factory implements ItemAdapter.ItemViewHolder.Factory {
+-
+-        private final LayoutInflater mLayoutInflater;
+-        private final boolean mHasVibrator;
+-
+-        public Factory(Context context) {
+-            mLayoutInflater = LayoutInflater.from(context);
+-            mHasVibrator = (context.getSystemService(Vibrator.class)).hasVibrator();
+-        }
+-
+-        @Override
+-        public ItemAdapter.ItemViewHolder<?> createViewHolder(ViewGroup parent, int viewType) {
+-            final View itemView = mLayoutInflater.inflate(viewType, parent, false);
+-            return new ExpandedAlarmViewHolder(itemView, mHasVibrator);
+-        }
+-    }
+-}
+diff --git a/src/com/android/deskclock/ringtone/RingtonePickerActivity.java b/src/com/android/deskclock/ringtone/RingtonePickerActivity.java
+index 50c0fa544520d7d366806789bc7fc987d780643d..93a8f557aaa99b066c0bda8fd1c3ef2d0b5d6f17 100644
+--- a/src/com/android/deskclock/ringtone/RingtonePickerActivity.java
++++ b/src/com/android/deskclock/ringtone/RingtonePickerActivity.java
+@@ -79,6 +79,9 @@ public class RingtonePickerActivity extends ToolbarBaseActivity
+     /** Key to an extra that defines resource id to the title of this activity. */
+     private static final String EXTRA_TITLE = "extra_title";
+ 
++    /** Key to an extra that leaves storing the sound to the caller. */
++    private static final String EXTRA_RETURN_RESULT = "extra_return_result";
++
+     /** Key to an extra that identifies the alarm to which the selected ringtone is attached. */
+     private static final String EXTRA_ALARM_ID = "extra_alarm_id";
+ 
+@@ -125,6 +128,13 @@ public class RingtonePickerActivity extends ToolbarBaseActivity
+                 .putExtra(EXTRA_DEFAULT_RINGTONE_NAME, R.string.default_alarm_ringtone_title);
+     }
+ 
++    /**
++     * @return an intent for a caller that stores the sound itself. The result's data is the sound.
++     */
++    public static Intent createAlarmRingtoneResultIntent(Context context, Alarm alarm) {
++        return createAlarmRingtonePickerIntent(context, alarm).putExtra(EXTRA_RETURN_RESULT, true);
++    }
++
+     /**
+      * @return an intent that launches the ringtone picker to edit the ringtone of all timers
+      */
+@@ -185,8 +195,17 @@ public class RingtonePickerActivity extends ToolbarBaseActivity
+     }
+ 
+     @Override
+-    protected void onPause() {
++    public void finish() {
+         if (mSelectedRingtoneUri != null) {
++            setResult(RESULT_OK, new Intent().setData(mSelectedRingtoneUri));
++        }
++        super.finish();
++    }
++
++    @Override
++    protected void onPause() {
++        if (mSelectedRingtoneUri != null
++                && !getIntent().getBooleanExtra(EXTRA_RETURN_RESULT, false)) {
+             if (mAlarmId != -1) {
+                 final Context context = getApplicationContext();
+                 final ContentResolver cr = getContentResolver();
+diff --git a/src/com/android/deskclock/widget/EmptyViewController.java b/src/com/android/deskclock/widget/EmptyViewController.java
+deleted file mode 100644
+index 005378e084516769653b72394dabe55c134a2d06..0000000000000000000000000000000000000000
+--- a/src/com/android/deskclock/widget/EmptyViewController.java
++++ /dev/null
+@@ -1,74 +0,0 @@
+-/*
+- * Copyright (C) 2015 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-package com.android.deskclock.widget;
+-
+-import android.transition.Fade;
+-import android.transition.Transition;
+-import android.transition.TransitionManager;
+-import android.transition.TransitionSet;
+-import android.view.View;
+-import android.view.ViewGroup;
+-
+-/**
+- * Controller that displays empty view and handles animation appropriately.
+- */
+-public final class EmptyViewController {
+-
+-    private static final int ANIMATION_DURATION = 300;
+-
+-    private final Transition mEmptyViewTransition;
+-    private final ViewGroup mMainLayout;
+-    private final View mContentView;
+-    private final View mEmptyView;
+-    private boolean mIsEmpty;
+-
+-    /**
+-     * Constructor of the controller.
+-     *
+-     * @param contentView  The view that should be displayed when empty view is hidden.
+-     * @param emptyView The view that should be displayed when main view is empty.
+-     */
+-    public EmptyViewController(ViewGroup mainLayout, View contentView, View emptyView) {
+-        mMainLayout = mainLayout;
+-        mContentView = contentView;
+-        mEmptyView = emptyView;
+-        mEmptyViewTransition = new TransitionSet()
+-                .setOrdering(TransitionSet.ORDERING_SEQUENTIAL)
+-                .addTarget(contentView)
+-                .addTarget(emptyView)
+-                .addTransition(new Fade(Fade.OUT))
+-                .addTransition(new Fade(Fade.IN))
+-                .setDuration(ANIMATION_DURATION);
+-
+-    }
+-
+-    /**
+-     * Sets the state for the controller. If it's empty, it will display the empty view.
+-     *
+-     * @param isEmpty Whether or not the controller should transition into empty state.
+-     */
+-    public void setEmpty(boolean isEmpty) {
+-        if (mIsEmpty == isEmpty) {
+-            return;
+-        }
+-        mIsEmpty = isEmpty;
+-        // State changed, perform transition.
+-        TransitionManager.beginDelayedTransition(mMainLayout, mEmptyViewTransition);
+-        mEmptyView.setVisibility(mIsEmpty ? View.VISIBLE : View.GONE);
+-        mContentView.setVisibility(mIsEmpty ? View.GONE : View.VISIBLE);
+-    }
+-}
+diff --git a/src/com/android/deskclock/widget/PixelArtView.java b/src/com/android/deskclock/widget/PixelArtView.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..3e71c8cb46921921575f686a3c8f6ab84084d700
+--- /dev/null
++++ b/src/com/android/deskclock/widget/PixelArtView.java
+@@ -0,0 +1,77 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.deskclock.widget;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.util.AttributeSet;
++import android.view.View;
++
++import com.android.deskclock.R;
++
++/** Draws a picture made of squares. It is decoration, so screen readers skip it. */
++public final class PixelArtView extends View {
++
++    /**
++     * The clock above the alarms. Its hands always show three o'clock: it is a picture, not the
++     * current time. {@code #} is the accent, {@code +} a tick and {@code o} a hand.
++     */
++    public static final String[] CLOCK = {
++            "......#####......",
++            "....##.....##....",
++            "..##....+....##..",
++            "..#.....o.....#..",
++            ".#......o......#.",
++            ".#......o......#.",
++            "#.......o.......#",
++            "#.......o.......#",
++            "#.+.....ooooo.+.#",
++            "#...............#",
++            "#...............#",
++            ".#.............#.",
++            ".#.............#.",
++            "..#...........#..",
++            "..##....+....##..",
++            "....##.....##....",
++            "......#####......",
++    };
++
++    private final Paint mPaint = new Paint();
++    private final int mSquare;
++    private final int mStep;
++    private String[] mRows = CLOCK;
++
++    public PixelArtView(Context context, AttributeSet attrs) {
++        super(context, attrs);
++        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
++        mSquare = getResources().getDimensionPixelSize(R.dimen.jos_square);
++        mStep = mSquare + getResources().getDimensionPixelSize(R.dimen.jos_square_gap);
++    }
++
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        setMeasuredDimension(
++                resolveSize(mRows[0].length() * mStep - (mStep - mSquare), widthMeasureSpec),
++                resolveSize(mRows.length * mStep - (mStep - mSquare), heightMeasureSpec));
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        final int left = (getWidth() - mRows[0].length() * mStep + mStep - mSquare) / 2;
++        for (int row = 0; row < mRows.length; row++) {
++            for (int column = 0; column < mRows[row].length(); column++) {
++                final char kind = mRows[row].charAt(column);
++                if (kind == '.') continue;
++                mPaint.setColor(getContext().getColor(kind == 'o' ? R.color.jos_text
++                        : kind == '+' ? R.color.jos_border : R.color.jos_accent));
++                final int x = left + column * mStep;
++                final int y = row * mStep;
++                canvas.drawRect(x, y, x + mSquare, y + mSquare, mPaint);
++            }
++        }
++    }
++}

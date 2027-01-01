@@ -32,6 +32,7 @@ if (($#)); then
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
       packages_apps_LineageParts) project=packages/apps/LineageParts ;;
+      packages_apps_DeskClock) project=packages/apps/DeskClock ;;
       lineage-sdk) project=lineage-sdk ;;
       vendor_lineage) project=vendor/lineage ;;
       *)
