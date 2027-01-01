@@ -174,6 +174,11 @@ func TestSettingsRunInOrder(t *testing.T) {
 	}
 	// A call that is still waiting can be taken back, without any effect or answer.
 	c.write(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":19}}`)
+	// Lines are handled in order, so this answer means that the cancellation was applied.
+	c.write(`{"jsonrpc":"2.0","id":99,"method":"ping"}`)
+	if got := c.read(); got.ID != float64(99) {
+		t.Fatalf("ping: %s", c.raw)
+	}
 	close(release)
 	for i := range 19 {
 		if got := c.read(); got.ID != float64(i) || !strings.Contains(c.raw, `\"value\":`+strconv.Itoa(i)+`,`) {
