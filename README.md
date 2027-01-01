@@ -21,7 +21,9 @@ The [MVP plan](PLAN.md) has two acceptance paths.
 
 This Git repository contains the Android Repo manifest. Cloning it is enough to edit the project definition and roadmap. The platform source lives in a separate workspace managed by [Repo](https://source.android.com/docs/setup/reference/repo).
 
-- `jesus-24.0` is the JesusOS development base. Open pull requests against this branch in this fork.
+- `main` is the development branch and the source for emulator builds. Open feature and fix PRs against `main` in this fork.
+- `prod` is the source for OnePlus OTAs. Promote tested changes from `main` with a [release PR](tools/ota/README.md#promote-a-release). Merging alone does not publish or install an update.
+- `jesus-24.0` remains available for older checkouts. Switch to the appropriate branch below when preparing a new build.
 - `lineage-24.0` preserves the initial upstream branch. Track subsequent changes from [LineageOS/android](https://github.com/LineageOS/android) and review them before integration.
 - [Upstream notes](UPSTREAM.mkdn) describe LineageOS itself. Use the JesusOS URL below for this project.
 
@@ -30,7 +32,7 @@ This Git repository contains the Android Repo manifest. Cloning it is enough to 
 Start with the default manifest on an x86_64 Linux host with KVM. Follow the [LineageOS host setup instructions](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for build packages. Use an empty directory on an SSD separate from this Git checkout. Plan for 64 GB RAM and about 500 GiB free for one target including cache and headroom.
 
 ```sh
-repo init -u https://github.com/Technet99m/JesusOS.git -b jesus-24.0 --git-lfs --no-clone-bundle --depth=1
+repo init -u https://github.com/Technet99m/JesusOS.git -b main --git-lfs --no-clone-bundle --depth=1
 repo list -a -p | grep -E '^(device/generic/goldfish|prebuilts/android-emulator|vendor/lineage)$'
 ```
 
@@ -85,6 +87,6 @@ Run `bun test tools` for host tests with simulated command-line tools. Keep cred
 After the [emulator acceptance tests](PLAN.md#oneplus-8-pro-sign-off), select the device manifest below and repeat the sync. It includes the same platform plus the device tree, shared hardware and kernel. Follow the [device build guide](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for vendor extraction and hardware builds.
 
 ```sh
-repo init -u https://github.com/Technet99m/JesusOS.git -b jesus-24.0 -m instantnoodlep.xml --git-lfs --no-clone-bundle
+repo init -u https://github.com/Technet99m/JesusOS.git -b prod -m instantnoodlep.xml --git-lfs --no-clone-bundle
 repo list -a -p | grep -E '^(device/oneplus/|hardware/(oneplus|oplus)$|kernel/oneplus/)'
 ```
