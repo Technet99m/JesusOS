@@ -453,6 +453,8 @@ test("emulator userdebug includes the pinned mobile APK with the assistant signe
   const env = [...local, ...mobileFixture()];
   const result = run("apply", evidence, env);
   expect(result.exitCode, result.stderr.toString()).toBe(0);
+  expect(existsSync(join(staged, "Ardia"))).toBe(false);
+  expect(existsSync(join(staged, "overlay-home/frameworks"))).toBe(false);
   const bp = readFileSync(join(staged, "JesusMobile/Android.bp"), "utf8");
   expect(bp).toContain("android_app_import {");
   expect(bp).toContain('certificate: "testkey"');
@@ -570,6 +572,15 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
   chmodSync(priv, 0o644);
   expect(arm().stderr.toString()).toContain("owner-only");
   chmodSync(priv, 0o600);
+  const browser = "Ardia-1.1.5.apk";
+  const input = join(root, "runtime", browser);
+  const digest = createHash("sha256").update("signed fixture").digest("hex");
+  file(join(dirname(script), "ardia.sha256"), `${digest}  ${browser}\n`);
+  expect(arm().stderr.toString()).toContain(browser);
+  file(input, "different release");
+  expect(arm().exitCode).not.toBe(0);
+  expect(existsSync(staged)).toBe(false);
+  file(input, "signed fixture");
   const result = arm();
   expect(result.exitCode, result.stderr.toString()).toBe(0);
   const mk = readFileSync(join(staged, "product.mk"), "utf8");
@@ -579,6 +590,21 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
   expect(mk).toContain("lineage_instantnoodlep-userdebug");
   expect(mk).toContain("PRODUCT_PACKAGES += JesusRuntime");
   expect(mk).toContain("PRODUCT_PACKAGES += JesusPhoneAgent");
+  expect(mk).toContain("PRODUCT_PACKAGES += Ardia");
+  const browserModule = readFileSync(join(staged, "Ardia/Android.bp"), "utf8");
+  expect(browserModule).toContain(`apk: "${browser}"`);
+  expect(browserModule).toContain("preprocessed: true");
+  expect(browserModule).not.toContain("certificate:");
+  expect(readFileSync(join(staged, "Ardia", browser), "utf8")).toBe(
+    "signed fixture",
+  );
+  const browserConfig = join(
+    staged,
+    "overlay-home/frameworks/base/core/res/res/values/jesusos_browser.xml",
+  );
+  expect(readFileSync(browserConfig, "utf8")).toContain(
+    'name="config_defaultBrowser" translatable="false">com.ardia.browser.android</string>',
+  );
   expect(mk).toContain("PRODUCT_PACKAGES += JesusMobile");
   expect(mk).toContain(
     "PRODUCT_PRIVATE_SEPOLICY_DIRS += vendor/extra/runtime-policy",

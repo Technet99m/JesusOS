@@ -232,6 +232,38 @@ fi
 # emulator camera overlay or a host-ABI runtime on a handset.
 if [[ $goarch == arm64 ]]; then
   python3 -IB "$manifest/tools/platform/handset.py" "$stage"
+  # Keep the upstream signature so that ordinary Ardia updates work.
+  browser=$stage/Ardia
+  mkdir "$browser"
+  apk=Ardia-1.1.5.apk
+  [[ -f $JESUSOS_LOCAL/$apk && ! -L $JESUSOS_LOCAL/$apk ]] ||
+    fail "Expected the official $apk in JESUSOS_LOCAL"
+  install -m 600 "$JESUSOS_LOCAL/$apk" "$browser/$apk"
+  (cd "$browser" && sha256sum --check --strict "$manifest/tools/platform/ardia.sha256")
+  cat >"$browser/Android.bp" <<'BP'
+android_app_import {
+    name: "Ardia",
+    apk: "Ardia-1.1.5.apk",
+    product_specific: true,
+    preprocessed: true,
+    optional_uses_libs: [
+        "androidx.window.extensions",
+        "androidx.window.sidecar",
+    ],
+}
+BP
+  cat >>"$stage/product.mk" <<'MAKE'
+ifeq ($(TARGET_PRODUCT)-$(TARGET_BUILD_VARIANT),lineage_instantnoodlep-userdebug)
+PRODUCT_PACKAGES += Ardia
+endif
+MAKE
+  values=$stage/overlay-home/frameworks/base/core/res/res/values
+  mkdir -p "$values"
+  cat >"$values/jesusos_browser.xml" <<'XML'
+<resources>
+    <string name="config_defaultBrowser" translatable="false">com.ardia.browser.android</string>
+</resources>
+XML
   for file in "$stage/product.mk" "$stage/shortcut/product.mk"; do
     [[ -f $file ]] || continue
     sed -i 's/lineage_sdk_phone_x86_64/lineage_instantnoodlep/g' "$file"
