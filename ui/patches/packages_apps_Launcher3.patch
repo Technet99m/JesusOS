@@ -2086,10 +2086,10 @@ index 5ed1a6315c5cc7b3f355e459f036c3c90bbf6918..9ee5099d350e072810b014cd18ad9838
  
 diff --git a/src/com/android/launcher3/graphics/theme/FramedIcons.kt b/src/com/android/launcher3/graphics/theme/FramedIcons.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..361d74ffcc206c00d3ce298a55ae8491b97aac97
+index 0000000000000000000000000000000000000000..feda40cebb85d6f309a604c307740c474263e8a9
 --- /dev/null
 +++ b/src/com/android/launcher3/graphics/theme/FramedIcons.kt
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,155 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -2102,6 +2102,7 @@ index 0000000000000000000000000000000000000000..361d74ffcc206c00d3ce298a55ae8491
 +import android.graphics.Paint
 +import android.graphics.Rect
 +import android.graphics.drawable.AdaptiveIconDrawable
++import androidx.annotation.VisibleForTesting
 +import com.android.launcher3.R
 +import com.android.launcher3.icons.BaseIconFactory
 +import com.android.launcher3.icons.BitmapInfo
@@ -2136,12 +2137,17 @@ index 0000000000000000000000000000000000000000..361d74ffcc206c00d3ce298a55ae8491
 +        context: Context,
 +        originalIcon: AdaptiveIconDrawable,
 +        info: BitmapInfo?,
-+    ): AdaptiveIconDrawable? =
-+        base.createThemedAdaptiveIcon(
++    ): AdaptiveIconDrawable? {
++        val icon = (info?.themedBitmap as? FramedBitmap)?.icon
++        // A picture has no layers that fit in the frame. Without this icon, animations and
++        // dragging use the framed one as it is.
++        if (icon === ThemedBitmap.NOT_SUPPORTED) return null
++        return base.createThemedAdaptiveIcon(
 +            context,
 +            originalIcon,
-+            info?.copy(themedBitmap = (info.themedBitmap as? FramedBitmap)?.icon),
++            info?.copy(themedBitmap = icon),
 +        )
++    }
 +}
 +
 +private class FramedBitmap(val icon: ThemedBitmap) : ThemedBitmap by icon {
@@ -2179,8 +2185,8 @@ index 0000000000000000000000000000000000000000..361d74ffcc206c00d3ce298a55ae8491
 +        )
 +}
 +
-+private class FrameDelegate(
-+    private val icon: FastBitmapDrawableDelegate,
++class FrameDelegate(
++    @get:VisibleForTesting val icon: FastBitmapDrawableDelegate,
 +    private val isPicture: Boolean,
 +    fillColor: Int,
 +    frameColor: Int,
@@ -2240,16 +2246,33 @@ index 0000000000000000000000000000000000000000..361d74ffcc206c00d3ce298a55ae8491
 +    }
 +}
 diff --git a/src/com/android/launcher3/graphics/theme/MonoIconThemeFactory.kt b/src/com/android/launcher3/graphics/theme/MonoIconThemeFactory.kt
-index ff957a6899c619207b74f7fa3f5ae0aea5c1677e..3f24cc1527f7ba75f17cf84370d31c094bfd4001 100644
+index ff957a6899c619207b74f7fa3f5ae0aea5c1677e..01fb0d88044de67dd05b6c9687599897a704bddc 100644
 --- a/src/com/android/launcher3/graphics/theme/MonoIconThemeFactory.kt
 +++ b/src/com/android/launcher3/graphics/theme/MonoIconThemeFactory.kt
-@@ -45,7 +45,8 @@ object MonoIconThemeFactory : IconThemeFactory {
+@@ -16,8 +16,10 @@
+ 
+ package com.android.launcher3.graphics.theme
+ 
++import com.android.launcher3.R
+ import com.android.launcher3.icons.IconThemeController
+ import com.android.launcher3.icons.mono.MonoIconThemeController
++import com.android.launcher3.icons.mono.ThemedIconDelegate
+ import com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_THEMED_ICON_ENABLED
+ import com.android.launcher3.logging.StatsLogManager.StatsLogger
+ 
+@@ -45,7 +47,14 @@ object MonoIconThemeFactory : IconThemeFactory {
      const val MONO_FACTORY_ID = "mono-icons"
  
      // Use a constant to allow equality check in verifyIconState
 -    val MONO_THEME_CONTROLLER = MonoIconThemeController(shouldForceThemeIcon = true)
 +    val MONO_THEME_CONTROLLER: IconThemeController =
-+        FramedIconThemeController(MonoIconThemeController())
++        FramedIconThemeController(
++            MonoIconThemeController { context ->
++                // The same fill as behind icons that keep their picture
++                ThemedIconDelegate.getColors(context)
++                    .copy(iconBackgroundColor = context.getColor(R.color.icon_frame_fill))
++            }
++        )
  
      override fun logThemeEvent(themeId: String, logger: StatsLogger) {
          logger.log(LAUNCHER_THEMED_ICON_ENABLED)
@@ -2748,3 +2771,110 @@ index 0000000000000000000000000000000000000000..2debcea3d595bac84767773b25dd94b1
 +        assertEquals(0, getRowsNotForAccessibility(List.of(), -1));
 +    }
 +}
+diff --git a/tests/multivalentTests/src/com/android/launcher3/graphics/ThemeManagerTest.kt b/tests/multivalentTests/src/com/android/launcher3/graphics/ThemeManagerTest.kt
+index d5fb40e800a5d68d634d23f6656bb021629ac93d..7ad9b534424593b334de6e1fbc2027b1f40647d0 100644
+--- a/tests/multivalentTests/src/com/android/launcher3/graphics/ThemeManagerTest.kt
++++ b/tests/multivalentTests/src/com/android/launcher3/graphics/ThemeManagerTest.kt
+@@ -21,7 +21,7 @@ import androidx.test.filters.SmallTest
+ import com.android.launcher3.FakeLauncherPrefs
+ import com.android.launcher3.dagger.LauncherAppComponent
+ import com.android.launcher3.dagger.LauncherAppSingleton
+-import com.android.launcher3.icons.mono.MonoIconThemeController
++import com.android.launcher3.graphics.theme.FramedIconThemeController
+ import com.android.launcher3.util.AllModulesForTest
+ import com.android.launcher3.util.Executors.MAIN_EXECUTOR
+ import com.android.launcher3.util.FakePrefsModule
+@@ -58,7 +58,7 @@ class ThemeManagerTest {
+         TestUtil.runOnExecutorSync(MAIN_EXECUTOR) {}
+         assertTrue(themeManager.isMonoThemeEnabled)
+         assertThat(themeManager.iconState.themeController)
+-            .isInstanceOf(MonoIconThemeController::class.java)
++            .isInstanceOf(FramedIconThemeController::class.java)
+ 
+         themeManager.isMonoThemeEnabled = false
+         TestUtil.runOnExecutorSync(MAIN_EXECUTOR) {}
+diff --git a/tests/multivalentTests/src/com/android/launcher3/graphics/theme/FramedIconThemeControllerTest.kt b/tests/multivalentTests/src/com/android/launcher3/graphics/theme/FramedIconThemeControllerTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..d97b6783007baea26d506b988159703f79242a00
+--- /dev/null
++++ b/tests/multivalentTests/src/com/android/launcher3/graphics/theme/FramedIconThemeControllerTest.kt
+@@ -0,0 +1,47 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.graphics.theme
++
++import android.graphics.Color
++import android.graphics.drawable.AdaptiveIconDrawable
++import android.graphics.drawable.ColorDrawable
++import android.platform.uiautomatorhelpers.DeviceHelpers.context
++import android.util.DisplayMetrics
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import androidx.test.filters.SmallTest
++import com.android.launcher3.icons.BaseIconFactory
++import com.android.launcher3.icons.mono.MonoIconThemeController
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Test
++import org.junit.runner.RunWith
++
++@SmallTest
++@RunWith(AndroidJUnit4::class)
++class FramedIconThemeControllerTest {
++
++    private val iconFactory = BaseIconFactory(context, DisplayMetrics.DENSITY_MEDIUM, 30)
++    private val controller = FramedIconThemeController(MonoIconThemeController())
++
++    @Test
++    fun `picture is animated as it is`() {
++        assertNull(animatedIcon(AdaptiveIconDrawable(ColorDrawable(Color.BLACK), null, null)))
++    }
++
++    @Test
++    fun `symbol is animated in layers`() {
++        assertNotNull(
++            animatedIcon(
++                AdaptiveIconDrawable(ColorDrawable(Color.BLACK), null, ColorDrawable(Color.RED))
++            )
++        )
++    }
++
++    private fun animatedIcon(icon: AdaptiveIconDrawable): AdaptiveIconDrawable? {
++        val info = iconFactory.createBadgedIconBitmap(icon)
++        val themed = controller.createThemedBitmap(icon, info, iconFactory)
++        return controller.createThemedAdaptiveIcon(context, icon, info.copy(themedBitmap = themed))
++    }
++}
+diff --git a/tests/multivalentTests/src/com/android/launcher3/workspace/ThemeIconsTest.kt b/tests/multivalentTests/src/com/android/launcher3/workspace/ThemeIconsTest.kt
+index b83957ebea9606cbefec0606fa9dcdbb3cbe51e3..45d76dd2bf3b52d57d5c6ae2d71a29016a3cb1f7 100644
+--- a/tests/multivalentTests/src/com/android/launcher3/workspace/ThemeIconsTest.kt
++++ b/tests/multivalentTests/src/com/android/launcher3/workspace/ThemeIconsTest.kt
+@@ -34,6 +34,7 @@ import com.android.launcher3.Launcher
+ import com.android.launcher3.Utilities
+ import com.android.launcher3.accessibility.LauncherAccessibilityDelegate
+ import com.android.launcher3.dagger.LauncherComponentProvider.get
++import com.android.launcher3.graphics.theme.FrameDelegate
+ import com.android.launcher3.icons.mono.ThemedIconDelegate
+ import com.android.launcher3.model.data.ItemInfo
+ import com.android.launcher3.popup.ArrowPopup
+@@ -147,7 +148,7 @@ class ThemeIconsTest : BaseLauncherActivityTest<Launcher>() {
+         scrollToAppIcon(APP_NAME)
+         val btv =
+             launcherActivity.getFromLauncher { l: Launcher ->
+-                verifyIconTheme(APP_NAME, l.appsView, false)
++                verifyIconTheme(APP_NAME, l.appsView, true)
+             }
+ 
+         launcherTestInteractions.addToWorkspace(btv!!)
+@@ -260,7 +261,9 @@ class ThemeIconsTest : BaseLauncherActivityTest<Launcher>() {
+     ): BubbleTextView {
+         val icon = findBtv(title, parent)
+         Assert.assertNotNull(icon!!.icon)
+-        Assert.assertEquals(isThemed, icon.icon.delegate is ThemedIconDelegate)
++        val frame = icon.icon.delegate as? FrameDelegate
++        Assert.assertEquals(isThemed, frame != null)
++        Assert.assertEquals(isThemed, frame?.icon is ThemedIconDelegate)
+         return icon
+     }
+ 
