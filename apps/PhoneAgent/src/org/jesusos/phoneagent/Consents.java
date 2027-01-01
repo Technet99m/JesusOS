@@ -2,6 +2,7 @@ package org.jesusos.phoneagent;
 
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.provider.Settings;
 import java.util.Map;
 import java.util.TreeMap;
@@ -32,6 +33,22 @@ final class Consents {
                                 + " read and touch the screen during a task.",
                         AgentService::connected,
                         () -> show(context, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+        add(
+                all,
+                new Consent(
+                        "install_apps",
+                        "Allow Phone Use to install unknown apps in Android's settings. The user"
+                                + " still approves every single app.",
+                        context.getPackageManager()::canRequestPackageInstalls,
+                        () ->
+                                show(
+                                        context,
+                                        new Intent(
+                                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                Uri.fromParts(
+                                                        "package",
+                                                        context.getPackageName(),
+                                                        null)))));
         return all;
     }
 

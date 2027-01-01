@@ -63,7 +63,7 @@ test("stage only the product controller and assign its socket domain to the sign
   });
 });
 
-test("stage the settings endpoint with one permission and no other way in", () => {
+test("stage only the reviewed permissions and no other way in", () => {
   fixture((stage) => {
     const result = Bun.spawnSync(["bash", helper, stage]);
     expect(result.exitCode, result.stderr.toString()).toBe(0);
@@ -71,6 +71,8 @@ test("stage the settings endpoint with one permission and no other way in", () =
     const manifest = read("JesusPhoneAgent/AndroidManifest.xml");
     expect(manifest.match(/<uses-permission[^>]*>/g)).toEqual([
       '<uses-permission android:name="android.permission.WRITE_SETTINGS" />',
+      '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
+      '<uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />',
     ]);
     expect(manifest).toContain('android:persistent="true"');
     expect(read("runtime-policy/jesus_phone.te")).toContain(

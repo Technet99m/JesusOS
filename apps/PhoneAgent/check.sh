@@ -110,5 +110,11 @@ if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/system" "${system[@]}" \
         "$src"/{SystemEndpoint,SystemControls,Brightness,MediaVolume,JsonLine}.java
     java -cp "$work/system:$ANDROID_JSON_JAR" org.jesusos.phoneagent.SystemEndpointTest
+    mkdir "$work/packages"
+    mapfile -d '' packages < <(find "$here/tests/packages" -name '*.java' -print0)
+    javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/packages" "${packages[@]}" \
+        "$src"/{ActionBroker,ActionPolicy,AskFirst,Consent,DeviceAction,Fields,Plan,Refusal,Upload}.java \
+        "$src"/{ApkStage,AppFacts,ForegroundStart,PackageActions,PackageOperations,PackageResult}.java
+    java -cp "$work/packages:$ANDROID_JSON_JAR" org.jesusos.phoneagent.PackageActionsTest
 fi
 echo 'Phone Use package and socket checks passed'

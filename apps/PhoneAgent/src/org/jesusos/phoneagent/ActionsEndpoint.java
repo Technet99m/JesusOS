@@ -8,7 +8,10 @@ import android.os.PowerManager;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.UserManager;
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -25,6 +28,7 @@ final class ActionsEndpoint extends Thread {
     private static final int MAX_REQUEST = 16 * 1024; // As in phone-mcp.
     // The user decides about one action at a time, and a read may wait for news. The rest is quick.
     private static final int WORKERS = 6;
+    private static final long FILE_MS = 60_000;
     private static final long ASK_MS = 120_000;
     private final Context context;
     private final ActionBroker broker;
@@ -82,9 +86,25 @@ final class ActionsEndpoint extends Thread {
             request = new JSONObject(); // Answered as invalid.
         }
         OutputStream out = peer.getOutputStream();
-        String reply = broker.answer(request, new HungUp(peer));
+        String reply =
+                "put".equals(request.opt("op"))
+                        ? broker.take(request, () -> file(peer))
+                        : broker.answer(request, new HungUp(peer));
         out.write((reply + "\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
+    }
+
+    /** Asks for the file only now, so a refusal never leaves the runtime in the middle of it. */
+    private static InputStream file(LocalSocket peer) throws IOException {
+        long end = SystemClock.elapsedRealtime() + FILE_MS;
+        peer.getOutputStream().write("{\"ready\":true}\n".getBytes(StandardCharsets.UTF_8));
+        return new FilterInputStream(peer.getInputStream()) {
+            @Override
+            public int read(byte[] out, int from, int length) throws IOException {
+                if (SystemClock.elapsedRealtime() > end) throw new InterruptedIOException();
+                return super.read(out, from, length);
+            }
+        };
     }
 
     /** True for good once the runtime has closed its side, or sent more than its request. */

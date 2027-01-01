@@ -27,6 +27,7 @@ const initial = {
   mailbox_page: 0,
   mails: 3,
   deleted: 0,
+  received: 0,
 };
 type Name = keyof typeof initial;
 const thread = "01a2a46a-1433-77d0-af13-e4ab61bada7f";
@@ -81,6 +82,7 @@ beforeAll(async () => {
     "Plan",
     "Refusal",
     "ThemeScope",
+    "Upload",
   ].map((name) => join(source, name + ".java"));
   const fake = [...new Bun.Glob("**/*.java").scanSync(fakes)].map((file) =>
     join(fakes, file),
@@ -354,6 +356,7 @@ check("names missing access and shows its page without granting it", async () =>
       asks_user: true,
       needs_consent: ["mailbox"],
     }),
+    expect.objectContaining({ action: "packages.stage", asks_user: false }),
   ]);
   expect(consents).toEqual([
     { consent: "mailbox", how: "Turn on Mailbox in Settings.", granted: false },
@@ -383,4 +386,31 @@ check("neither side serves an unexpected peer", async () => {
   expect(await card.look()).toEqual({});
   expect(state().deleted).toBe(0);
   await stranger.close();
+});
+
+check("sends a file only after Android agreed to take it", async () => {
+  const agent = chat();
+  const path = join(dir, "notes.apk");
+  writeFileSync(path, "x".repeat(5000));
+  expect(await agent.call("device_stage_apk", { path })).toEqual({
+    file: "notes.apk",
+    size: 5000,
+  });
+  expect(state().received).toBe(5000);
+  setState({ mailbox_granted: 0 });
+  const missing = await agent.call("device_stage_apk", { path });
+  expect(missing.failed).toContain("Turn on Mailbox in Settings.");
+  setState({ owner_foreground: 0 });
+  expect((await agent.call("device_stage_apk", { path })).failed).toContain(
+    "locked",
+  );
+  expect(state().received).toBe(0);
+  const folder = await agent.call("device_stage_apk", { path: dir });
+  expect(folder.failed).toContain("cannot read a file");
+  // Without the file there is nothing to take.
+  const plain = { action: "packages.stage", args: { file: "notes.apk" } };
+  setState();
+  expect((await agent.call("device_run", plain)).failed).toContain("no_file");
+  expect(await card.look()).toEqual({});
+  await agent.close();
 });
