@@ -288,6 +288,64 @@ index 0000000000000000000000000000000000000000..f1ad6793dff37f73b67f463096c727e1
 +    <solid android:color="@color/materialColorPrimary" />
 +    <corners android:radius="@dimen/search_row_radius" />
 +</shape>
+diff --git a/res/drawable/themed_icon_ardia.xml b/res/drawable/themed_icon_ardia.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..02967d55fefdb2d49f3952e020fc6fc8276e75ec
+--- /dev/null
++++ b/res/drawable/themed_icon_ardia.xml
+@@ -0,0 +1,28 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The browser's own logo. Its parts differ in strength, because icons have one colour. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="820"
++    android:viewportHeight="820">
++    <group
++        android:translateX="-102"
++        android:translateY="-102">
++        <path
++            android:fillAlpha="0.6"
++            android:fillColor="#fff"
++            android:pathData="M102 609C102 603 102 600 102 596C102 592 102 587 102 583C102 579 102 574 103 570C103 566 103 562 104 557C104 553 105 549 106 544C109 529 115 515 122 501C130 488 140 475 151 465C162 454 175 445 189 438C203 431 217 427 233 424C248 422 264 421 279 424C282 424 285 425 289 425C292 426 295 427 298 427C301 428 304 429 308 430C310 431 313 432 317 433C320 434 323 436 326 436C327 437 328 437 328 437C329 438 330 438 330 438C331 438 332 439 332 439C333 439 334 439 335 440C335 440 336 440 337 440C337 441 338 441 339 441C339 442 340 442 341 442C342 442 342 443 343 443C349 445 355 448 360 451C366 453 372 456 378 459C383 462 389 465 395 467C400 470 406 473 412 476C417 479 423 482 429 485C434 488 440 491 446 493C452 496 458 498 464 501C470 503 475 505 482 507C509 516 538 521 567 523C568 523 568 523 569 523C569 523 569 523 570 523C572 525 574 528 576 530C543 560 507 587 471 613C434 639 396 662 356 684C317 706 277 725 236 743C194 760 149 767 106 779C105 768 104 756 103 744C102 731 102 716 102 699C102 687 102 673 102 650C102 637 102 623 102 609Z" />
++        <path
++            android:fillAlpha="0.85"
++            android:fillColor="#fff"
++            android:pathData="M106 779C151 765 194 749 237 731C279 713 321 693 361 670C401 647 440 623 478 596C516 569 552 540 586 509C596 500 604 492 612 485C621 477 629 469 637 461C646 454 655 446 665 439C674 433 684 426 694 421C705 416 716 412 727 409C740 406 754 405 767 405C781 405 794 408 807 411C820 415 833 421 844 428C856 435 867 443 876 453C885 463 893 474 900 486C905 495 908 505 912 514C915 524 917 534 918 544C920 554 921 564 921 575C922 584 922 594 922 605C922 613 922 622 922 636C922 641 922 646 922 650C922 673 922 687 922 699C922 716 922 731 921 744C920 758 919 771 917 784C915 795 913 806 909 816C906 826 902 835 898 843C895 848 892 852 889 856C886 861 883 865 880 869C876 872 872 876 869 880C865 883 861 886 856 889C852 892 848 895 843 898C835 902 826 906 816 909C806 913 795 915 784 917C771 919 758 920 744 921C731 922 716 922 699 922C687 922 673 922 650 922C558 922 466 922 374 922C351 922 337 922 325 922C308 922 293 922 280 921C266 920 253 919 240 917C229 915 218 913 208 909C198 906 189 902 181 898C176 895 172 892 168 889C163 886 159 883 155 880C152 876 148 872 144 869C141 865 138 861 135 856C132 852 129 848 126 843C122 835 118 826 115 816C111 806 109 795 107 784C107 782 107 781 106 779Z" />
++        <path
++            android:fillAlpha="1"
++            android:fillColor="#fff"
++            android:pathData="M661 251C661 333 594 400 512 400C430 400 363 333 363 251C363 169 430 102 512 102C594 102 661 169 661 251Z" />
++    </group>
++</vector>
+diff --git a/res/drawable/themed_icon_t3_code.xml b/res/drawable/themed_icon_t3_code.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..95885b3202ccf883a4773e66f0206a79c5cb002f
+--- /dev/null
++++ b/res/drawable/themed_icon_t3_code.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="96"
++    android:viewportHeight="96">
++    <group
++        android:translateX="-14.73"
++        android:translateY="-17.48">
++        <path
++            android:fillColor="#fff"
++            android:pathData="M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM86.7253 93.96C82.832 93.96 78.9653 93.4533 75.1253 92.44C71.2853 91.3733 68.032 89.88 65.3653 87.96L70.4053 78.04C72.5386 79.5867 75.0186 80.8133 77.8453 81.72C80.672 82.6267 83.5253 83.08 86.4053 83.08C89.6586 83.08 92.2186 82.44 94.0853 81.16C95.952 79.88 96.8853 78.12 96.8853 75.88C96.8853 73.7467 96.0586 72.0667 94.4053 70.84C92.752 69.6133 90.0853 69 86.4053 69H80.4853V60.44L96.0853 42.76L97.5253 47.4H68.1653V37H107.365V45.4L91.8453 63.08L85.2853 59.32H89.0453C95.9253 59.32 101.125 60.8667 104.645 63.96C108.165 67.0533 109.925 71.0267 109.925 75.88C109.925 79.0267 109.099 81.9867 107.445 84.76C105.792 87.48 103.259 89.6933 99.8453 91.4C96.432 93.1067 92.0586 93.96 86.7253 93.96Z" />
++    </group>
++</vector>
 diff --git a/res/layout/all_apps_empty_search.xml b/res/layout/all_apps_empty_search.xml
 index 80f2b8e1d621471c9017fd6e099bbfab0136b882..1abe77c1edc60b139ee57db9d1b00cbc4f8f11dd 100644
 --- a/res/layout/all_apps_empty_search.xml
@@ -451,10 +509,10 @@ index 0000000000000000000000000000000000000000..9cda6f94a1600df0acf58f504ad48c08
 +</resources>
 diff --git a/res/values/jesus.xml b/res/values/jesus.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..3bb79e238d1dd2245821b711e1c6b2616474b402
+index 0000000000000000000000000000000000000000..503607fe66f7d4e593c78615628457b4e4c4816a
 --- /dev/null
 +++ b/res/values/jesus.xml
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,53 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -502,6 +560,11 @@ index 0000000000000000000000000000000000000000..3bb79e238d1dd2245821b711e1c6b261
 +    <!-- Squares over the wallpaper, which doesn't follow the light theme. -->
 +    <color name="workspace_square">@android:color/system_primary_fixed_dim</color>
 +    <color name="workspace_square_on_light">@android:color/system_on_primary_fixed_variant</color>
++
++    <!-- Thin frame around every app icon -->
++    <color name="icon_frame">@color/materialColorOutlineVariant</color>
++    <color name="icon_frame_fill">@color/materialColorSurfaceContainer</color>
++    <dimen name="icon_frame_width">1dp</dimen>
 +</resources>
 diff --git a/res/xml/device_profiles.xml b/res/xml/device_profiles.xml
 index e0082ae727b7371824bc2ffb2e89988d6f42f045..a9a2a761b8b2393f075a98109470da50b4b2161a 100644
@@ -653,6 +716,20 @@ index e0082ae727b7371824bc2ffb2e89988d6f42f045..a9a2a761b8b2393f075a98109470da50
              launcher:startAlignTaskbar="true"
              launcher:startAlignTaskbarLandscape="true"
              launcher:canBeDefault="true" />
+diff --git a/res/xml/grayscale_icon_map.xml b/res/xml/grayscale_icon_map.xml
+index f6383ceb1efdca73dc2e2cb9e41a7a855305073d..27e3803cd588876c9ef96bc13d0cefc9103ab952 100644
+--- a/res/xml/grayscale_icon_map.xml
++++ b/res/xml/grayscale_icon_map.xml
+@@ -14,4 +14,8 @@
+      See the License for the specific language governing permissions and
+      limitations under the License.
+ -->
+-<icons></icons>
++<icons>
++    <icon package="com.ardia.browser.android" drawable="@drawable/themed_icon_ardia" />
++    <icon package="org.jesusos.assistant" drawable="@drawable/themed_icon_t3_code" />
++    <icon package="org.jesusos.mobile" drawable="@drawable/themed_icon_t3_code" />
++</icons>
 diff --git a/res/xml/launcher_preferences.xml b/res/xml/launcher_preferences.xml
 index 3ef77952145555bb6aa2dd445ffb1251904c8c20..8ad9f45f2a2a77bf9faee33bf4dee4d594c2e70f 100644
 --- a/res/xml/launcher_preferences.xml
@@ -1896,6 +1973,175 @@ index 5ed1a6315c5cc7b3f355e459f036c3c90bbf6918..9ee5099d350e072810b014cd18ad9838
  
          @JvmField val DEFAULT_SHAPE_DELEGATE = pickBestShape(shapeStr = "")
  
+diff --git a/src/com/android/launcher3/graphics/theme/FramedIcons.kt b/src/com/android/launcher3/graphics/theme/FramedIcons.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..361d74ffcc206c00d3ce298a55ae8491b97aac97
+--- /dev/null
++++ b/src/com/android/launcher3/graphics/theme/FramedIcons.kt
+@@ -0,0 +1,149 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.graphics.theme
++
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.ColorFilter
++import android.graphics.Paint
++import android.graphics.Rect
++import android.graphics.drawable.AdaptiveIconDrawable
++import com.android.launcher3.R
++import com.android.launcher3.icons.BaseIconFactory
++import com.android.launcher3.icons.BitmapInfo
++import com.android.launcher3.icons.FastBitmapDrawable
++import com.android.launcher3.icons.FastBitmapDrawableDelegate
++import com.android.launcher3.icons.FastBitmapDrawableDelegate.DelegateFactory
++import com.android.launcher3.icons.GraphicsUtils.resizeToContentSize
++import com.android.launcher3.icons.IconShape
++import com.android.launcher3.icons.IconThemeController
++import com.android.launcher3.icons.SourceHint
++import com.android.launcher3.icons.ThemedBitmap
++
++/** Draws themed icons in a thin frame. Icons without a symbol keep their picture, inside it. */
++class FramedIconThemeController(private val base: IconThemeController) :
++    IconThemeController by base {
++
++    override fun createThemedBitmap(
++        icon: AdaptiveIconDrawable,
++        info: BitmapInfo,
++        factory: BaseIconFactory,
++        sourceHint: SourceHint?,
++    ): ThemedBitmap = FramedBitmap(base.createThemedBitmap(icon, info, factory, sourceHint))
++
++    override fun decode(
++        bytes: ByteArray,
++        info: BitmapInfo,
++        factory: BaseIconFactory,
++        sourceHint: SourceHint,
++    ): ThemedBitmap = FramedBitmap(base.decode(bytes, info, factory, sourceHint))
++
++    override fun createThemedAdaptiveIcon(
++        context: Context,
++        originalIcon: AdaptiveIconDrawable,
++        info: BitmapInfo?,
++    ): AdaptiveIconDrawable? =
++        base.createThemedAdaptiveIcon(
++            context,
++            originalIcon,
++            info?.copy(themedBitmap = (info.themedBitmap as? FramedBitmap)?.icon),
++        )
++}
++
++private class FramedBitmap(val icon: ThemedBitmap) : ThemedBitmap by icon {
++
++    override fun newDelegateFactory(info: BitmapInfo, context: Context): DelegateFactory =
++        FrameFactory(
++            icon.newDelegateFactory(info, context),
++            isPicture = icon === ThemedBitmap.NOT_SUPPORTED,
++            fillColor = context.getColor(R.color.icon_frame_fill),
++            frameColor = context.getColor(R.color.icon_frame),
++            frameWidth = context.resources.getDimension(R.dimen.icon_frame_width),
++        )
++}
++
++private class FrameFactory(
++    private val icon: DelegateFactory,
++    private val isPicture: Boolean,
++    private val fillColor: Int,
++    private val frameColor: Int,
++    private val frameWidth: Float,
++) : DelegateFactory {
++
++    override fun newDelegate(
++        bitmapInfo: BitmapInfo,
++        iconShape: IconShape,
++        paint: Paint,
++        host: FastBitmapDrawable,
++    ): FastBitmapDrawableDelegate =
++        FrameDelegate(
++            icon.newDelegate(bitmapInfo, iconShape, paint, host),
++            isPicture,
++            fillColor,
++            frameColor,
++            frameWidth,
++        )
++}
++
++private class FrameDelegate(
++    private val icon: FastBitmapDrawableDelegate,
++    private val isPicture: Boolean,
++    fillColor: Int,
++    frameColor: Int,
++    private val frameWidth: Float,
++) : FastBitmapDrawableDelegate by icon {
++
++    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor }
++    private val line =
++        Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            style = Paint.Style.STROKE
++            color = frameColor
++        }
++    private val inside = Rect()
++
++    override fun drawContent(
++        info: BitmapInfo,
++        iconShape: IconShape,
++        canvas: Canvas,
++        bounds: Rect,
++        paint: Paint,
++    ) {
++        if (isPicture) {
++            canvas.resizeToContentSize(bounds, iconShape.pathSize.toFloat()) {
++                drawPath(iconShape.path, fill)
++            }
++            inside.set(bounds)
++            inside.inset(
++                (bounds.width() * PICTURE_INSET).toInt(),
++                (bounds.height() * PICTURE_INSET).toInt(),
++            )
++            icon.drawContent(info, iconShape, canvas, inside, paint)
++        } else {
++            icon.drawContent(info, iconShape, canvas, bounds, paint)
++        }
++        canvas.resizeToContentSize(bounds, iconShape.pathSize.toFloat()) {
++            // Half of the line is cut off with everything else outside the shape.
++            line.strokeWidth = 2 * frameWidth * iconShape.pathSize / bounds.width()
++            clipPath(iconShape.path)
++            drawPath(iconShape.path, line)
++        }
++    }
++
++    override fun setAlpha(alpha: Int) {
++        icon.setAlpha(alpha)
++        fill.alpha = alpha
++        line.alpha = alpha
++    }
++
++    override fun updateFilter(filter: ColorFilter?) {
++        icon.updateFilter(filter)
++        fill.colorFilter = filter
++        line.colorFilter = filter
++    }
++
++    private companion object {
++        const val PICTURE_INSET = 0.14f
++    }
++}
+diff --git a/src/com/android/launcher3/graphics/theme/MonoIconThemeFactory.kt b/src/com/android/launcher3/graphics/theme/MonoIconThemeFactory.kt
+index ff957a6899c619207b74f7fa3f5ae0aea5c1677e..3f24cc1527f7ba75f17cf84370d31c094bfd4001 100644
+--- a/src/com/android/launcher3/graphics/theme/MonoIconThemeFactory.kt
++++ b/src/com/android/launcher3/graphics/theme/MonoIconThemeFactory.kt
+@@ -45,7 +45,8 @@ object MonoIconThemeFactory : IconThemeFactory {
+     const val MONO_FACTORY_ID = "mono-icons"
+ 
+     // Use a constant to allow equality check in verifyIconState
+-    val MONO_THEME_CONTROLLER = MonoIconThemeController(shouldForceThemeIcon = true)
++    val MONO_THEME_CONTROLLER: IconThemeController =
++        FramedIconThemeController(MonoIconThemeController())
+ 
+     override fun logThemeEvent(themeId: String, logger: StatsLogger) {
+         logger.log(LAUNCHER_THEMED_ICON_ENABLED)
 diff --git a/src/com/android/launcher3/graphics/theme/ThemePreference.kt b/src/com/android/launcher3/graphics/theme/ThemePreference.kt
 index 3f8f102fda59c06bf880ba28a1c5cdd8d9b2ab44..488eb646bd1c6a9756a6c8c461b305d27deedb79 100644
 --- a/src/com/android/launcher3/graphics/theme/ThemePreference.kt
@@ -1908,6 +2154,56 @@ index 3f8f102fda59c06bf880ba28a1c5cdd8d9b2ab44..488eb646bd1c6a9756a6c8c461b305d2
 +        private val THEME_ID = backedUpItem(KEY_ICON_THEME, MONO_THEME_VALUE.toString())
  
          @VisibleForTesting val LEGACY_MONO_THEME_ICON = backedUpItem("themed_icons", false)
+ 
+diff --git a/src/com/android/launcher3/icons/LauncherIconProvider.java b/src/com/android/launcher3/icons/LauncherIconProvider.java
+index 10cd5cb07f4bb837db765e524c04ca8a4b0889d5..d30e034faba6b4c98cc94c7fea2871ec3745415b 100644
+--- a/src/com/android/launcher3/icons/LauncherIconProvider.java
++++ b/src/com/android/launcher3/icons/LauncherIconProvider.java
+@@ -16,8 +16,12 @@
+ package com.android.launcher3.icons;
+ 
+ import android.content.Context;
++import android.content.pm.ApplicationInfo;
++import android.content.pm.ComponentInfo;
+ import android.content.res.Resources;
+ import android.content.res.XmlResourceParser;
++import android.graphics.drawable.AdaptiveIconDrawable;
++import android.graphics.drawable.Drawable;
+ import android.text.TextUtils;
+ import android.util.ArrayMap;
+ import android.util.Log;
+@@ -66,11 +70,31 @@ public class LauncherIconProvider extends IconProvider {
+         return getThemedIconMap().get(packageName);
+     }
+ 
++    @Override
++    public Drawable getIcon(ComponentInfo info, int iconDpi) {
++        return withLogo(super.getIcon(info, iconDpi), info.packageName);
++    }
++
++    @Override
++    public Drawable getIcon(ApplicationInfo info, int iconDpi) {
++        return withLogo(super.getIcon(info, iconDpi), info.packageName);
++    }
++
++    /** The icon map also replaces a symbol that the app has. */
++    private Drawable withLogo(Drawable icon, String packageName) {
++        ThemeData logo = getThemeDataForPackage(packageName);
++        return logo != null && icon instanceof AdaptiveIconDrawable app
++                ? new AdaptiveIconDrawable(
++                        app.getBackground(), app.getForeground(), logo.loadPaddedDrawable())
++                : icon;
++    }
++
+     @Override
+     public void updateSystemState() {
+         super.updateSystemState();
+         mSystemState = mSystemState.withTheme(
+-                mThemeManager.getIconState().getThemeCode(),
++                // Icons saved before they had logos are loaded again.
++                mThemeManager.getIconState().getThemeCode() + ",logos",
+                 mThemeManager.getIconState().isCircle());
+     }
  
 diff --git a/src/com/android/launcher3/pageindicators/PageIndicatorDots.java b/src/com/android/launcher3/pageindicators/PageIndicatorDots.java
 index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..0a2b10452037ce526cc4c2583c583ae6e8619541 100644
