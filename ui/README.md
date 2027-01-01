@@ -2,19 +2,19 @@
 
 The phone uses Rosé Pine colours, JetBrains Mono, thin borders, small corners and one accent colour.
 
-| Path             | What it is                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------- |
-| `patches/`       | One patch per platform project, for changes that resources cannot make                       |
+| Path             | What it is                                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `patches/`       | One patch per platform project, for changes that resources cannot make                        |
 | `vendor/`        | Installed as `vendor/jesus`: font, resource overlays, wallpaper, boot animation, home widgets |
-| `home/`          | Agents on the first home screen, without the theme. See its [README](home/README.md)         |
-| `design/`        | Shared colours, styles and components for JesusOS apps. See its [README](design/README.md)   |
-| `tools/Art.java` | Draws the wallpaper and boot animation                                                       |
-| `tests/run.sh`   | Palette contrast, widget readings and patch checks                                           |
+| `home/`          | Agents on the first home screen, without the theme. See its [README](home/README.md)          |
+| `design/`        | Shared colours, styles and components for JesusOS apps. See its [README](design/README.md)    |
+| `tools/Art.java` | Draws wallpaper, boot animation, recovery and fastbootd artwork                               |
+| `tests/run.sh`   | Palette contrast, widgets, branding and patch checks                                          |
 
 ## Use
 
 ```sh
-ui/tests/run.sh PLATFORM_DIRECTORY     # needs a JDK; does not write to the platform
+ui/tests/run.sh PLATFORM_DIRECTORY     # uses a JDK and Python 3 on isolated copies
 ui/apply.sh check PLATFORM_DIRECTORY
 ui/apply.sh apply PLATFORM_DIRECTORY
 ui/apply.sh revert PLATFORM_DIRECTORY
@@ -26,6 +26,14 @@ usual. `vendor/lineage` inherits `vendor/jesus/jesus.mk` when it exists.
 The platform patches are separate from the [Ask patches](ask/README.md). Apply both sets before building. Stage the built-in assistant and local runtime as described in [the product guide](../tools/platform/product.md). Keep the user’s AVD and its encryption keys together and cold boot without loading a snapshot or wiping data.
 
 After changing the art, run `java ui/tools/Art.java ui/vendor`.
+
+## Product branding
+
+Use the same JDK and manifest checkout for apply, check and revert. Before updating an existing theme, revert it with its original checkout. The script checks recovery and fastbootd artwork against the synced Git revision before installing the new images. Revert checks the generated files before restoring the originals.
+
+The default strings live in the platform patches so Android also generates the test locales from JesusOS text. [The overlay generator](tools/branding.py) reads each translation separately and installs only the selected labels, graphics and help links under `vendor/jesus/branding`. Settings reads the version and update titles from the platform resource package. The legal page, statistics consent and privacy link still identify the upstream provider. Copyright, license notices and contributor credits remain with their original projects.
+
+The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` properties and private update directory are unchanged. The Updater patch leaves the feed URL alone, including when a private feed is already configured. The default export label is **JesusOS updates**. Previously exported files stay where the user saved them.
 
 ## What the patches do
 
@@ -52,6 +60,8 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
   shows the scientific keys and the overflow menu clears the log. Colours are system roles, so it
   follows the chosen palette and light mode. The package, view IDs and math are the originals.
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
+- **Keyboard (LatinIME):** a JesusOS theme in the system colours and JetBrains Mono, with an accent
+  coloured Enter. See [Keyboard](#keyboard).
 
 ## Home screen widgets
 
@@ -69,6 +79,35 @@ Touch and hold the home screen → **Widgets** and search for **System info** or
 
 **CPU access.** Android doesn't let apps read `/proc/stat`. `vendor/sepolicy` gives this one app its own SELinux domain that can read it and `/proc/loadavg`. The domain has no network access. The app is signed with the platform key so that the policy can recognise it. It requests no privileged permission. On an image without the policy the CPU shows `n/a`.
 
+## Keyboard
+
+The built-in keyboard gets a new default theme, **JesusOS**. The other themes stay in the keyboard's settings, and a theme the user picked is kept. Other installed keyboards are not touched.
+
+- The bottom row is `?123`, comma, globe, space, period and Enter. Enter keeps its real action, such as Send or Search. The emoji key, if the user turned it on, sits between the globe and space.
+- The globe switches between the languages of this keyboard. Touch and hold it, or space, to choose another keyboard. With only one language the globe goes to the next keyboard, as before.
+- Space shows the language. Sliding on space moves the cursor and never changes the language.
+- On a phone, the Ukrainian rows are `йцукенгшщзхї`, `фівапролджє` and `ячсмитьбю`. Touch and hold `г` for `ґ`. Tablets keep `ї` under `і`.
+
+**English and Ukrainian.** After the setup wizard and the first unlock, the keyboard adds Ukrainian once if the system language is English and the user hasn't chosen keyboard languages. From then on the keyboard's languages no longer follow the system languages. They can be changed in its settings.
+
+**Language per chat.** A chat starts in the language last chosen there. Everything else, and a new chat, starts in the language last chosen outside chats. This needs an app that tells the keyboard which chat is open. Other apps switch by hand, as before. The keyboard never reads text or names to find out.
+
+An app identifies the chat in `onCreateInputConnection`, or once per text field:
+
+```java
+textView.getInputExtras(true)
+        .putString("org.jesusos.inputmethod.extra.CONVERSATION_ID", id);
+inputMethodManager.restartInput(textView); // only if the chat changes in a focused field
+```
+
+- `id` is stable for the chat, unique within the app and at most 128 characters. Longer ones are ignored.
+- It is opaque: a random value stored with the chat. Never a name, a phone number, or a database id that a later chat could get.
+- Leave it out if no chat is open yet, for example while choosing who to write to.
+
+The keyboard stores a salted hash of the app and `id` with the language, for the last 500 chats, and only reads it after the first unlock. With `IME_FLAG_NO_PERSONALIZED_LEARNING` it stores nothing and remembers the language until the keyboard's process ends.
+
+**Ukrainian suggestions.** LatinIME ships without a Ukrainian dictionary, so it only suggests words it has learned.
+
 ## Upgrading a phone that is already set up
 
 Nothing is reset. What changes depends on what the user chose before:
@@ -76,6 +115,7 @@ Nothing is reset. What changes depends on what the user chose before:
 | Part                                                                  | After the upgrade                                                                           |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Font, borders, corners, bars, dock, page squares, app search          | New look                                                                                    |
+| Keyboard                                                              | New look, and Ukrainian if only English was in use. A chosen theme or language list is kept |
 | Wallpaper                                                             | New one if the user never set a wallpaper, otherwise theirs                                 |
 | Colours                                                               | Rosé Pine with the built-in wallpaper. With their own wallpaper, colours still come from it |
 | A preset colour, icon shape, icon theme or light mode the user picked | Kept                                                                                        |
@@ -86,7 +126,7 @@ the home screen → **Widgets** → **System summary** or **JesusOS**. The previ
 
 ## Verification
 
-On the LineageOS 24.0 x86_64 phone, cold boot a copy of a stopped profile with the previous
+On the JesusOS 24.0 x86_64 phone, cold boot a copy of a stopped profile with the previous
 assistant installed. Keep the original data and keys. Check the previous workspace and open
 **Agents** from the app list. Reopen a previous T3 conversation and check both sides of a turn.
 Check Settings, Quick Settings and the lock screen, then switch between light and dark mode.

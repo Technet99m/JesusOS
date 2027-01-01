@@ -1,6 +1,6 @@
 # Add JesusAssistant to the emulator image
 
-Build the unmodified [LineageOS phone](../../README.md#build-and-test-the-phone) first. This optional step uses the existing `vendor/extra/product.mk` hook in `vendor/lineage/config/common.mk`. By default it adds [JesusAssistant](../../apps/JesusAssistant) to `lineage_sdk_phone_x86_64-userdebug`. The product overlay selects the preinstalled assistant by default. On an unlocked phone, hold Power to open the [assistant prompt](../emulator/README.md#check-the-reply-prompt). It starts in text-only mode until you enable screen access. Power and Volume Up open the power menu.
+Build the unmodified [upstream phone](../../README.md#build-and-test-the-phone) first. This optional step uses the existing `vendor/extra/product.mk` hook in `vendor/lineage/config/common.mk`. By default it adds [JesusAssistant](../../apps/JesusAssistant) to `lineage_sdk_phone_x86_64-userdebug`. The product overlay selects the preinstalled assistant by default. On an unlocked phone, hold Power to open the [assistant prompt](../emulator/README.md#check-the-reply-prompt). It starts in text-only mode until you enable screen access. Power and Volume Up open the power menu.
 
 The phone inherits `generic_system.mk`, which reserves the root and system paths. The target's relaxed artifact checks still reject unapproved additions there. Keep `product_specific: true,` in the app's `Android.bp` so Soong installs the APK under `product/app/JesusAssistant/` without an allowlist exception.
 
@@ -10,7 +10,7 @@ Apply the [pinned patches](../../ui/ask/README.md) once in the synced platform p
 
 ## Add the system theme
 
-After applying the Ask changes, run these from the manifest checkout. Set `PLATFORM` to the absolute path of the synced phone tree.
+Both phone targets get the [JesusOS branding](../../ui/README.md#product-branding) through this step. After applying the Ask changes, run these from the manifest checkout. Set `PLATFORM` to the absolute path of the synced phone tree.
 
 ```sh
 ui/tests/run.sh "$PLATFORM"
@@ -134,7 +134,7 @@ After assembly verify the signer with `apksigner verify --print-certs` and check
 
 ### Check the handset components
 
-Use Lineage's product setup to load the Qualcomm namespaces. In the staged handset checkout, compile just the app, controller, overlay, runtime and policy targets. Keep the checkout idle throughout this check.
+Use the upstream product setup to load the Qualcomm namespaces. In the staged handset checkout, compile just the app, controller, overlay, runtime and policy targets. Keep the checkout idle throughout this check.
 
 ```bash
 source build/envsetup.sh

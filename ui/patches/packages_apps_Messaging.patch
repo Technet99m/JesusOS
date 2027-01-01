@@ -1,0 +1,2154 @@
+diff --git a/res/color/tab_text_color.xml b/res/color/tab_text_color.xml
+index 498d1e4..0065505 100644
+--- a/res/color/tab_text_color.xml
++++ b/res/color/tab_text_color.xml
+@@ -16,8 +16,8 @@
+ -->
+ <selector xmlns:android="http://schemas.android.com/apk/res/android">
+     <item
+-        android:color="@android:color/system_accent1_50"
++        android:color="@color/chat_primary"
+         android:state_selected="true"/>
+     <item
+-        android:color="@color/translucent_white" />
++        android:color="@color/chat_on_surface_variant" />
+ </selector>
+\ No newline at end of file
+diff --git a/res/drawable/attachment_audio_preview_background.xml b/res/drawable/attachment_audio_preview_background.xml
+index d2298cc..5c82db4 100644
+--- a/res/drawable/attachment_audio_preview_background.xml
++++ b/res/drawable/attachment_audio_preview_background.xml
+@@ -15,6 +15,5 @@
+     limitations under the License.
+ -->
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+-    <solid android:color="@color/attachment_bg_color" />
+-    <corners android:radius="@dimen/attachment_rounded_corner_radius" />
++    <solid android:color="@color/chat_primary" />
+ </shape>
+diff --git a/res/drawable/chat_divider.xml b/res/drawable/chat_divider.xml
+new file mode 100644
+index 0000000..1aea3cf
+--- /dev/null
++++ b/res/drawable/chat_divider.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:gravity="bottom" android:height="1dp" android:drawable="@color/chat_outline_variant" />
++</layer-list>
+diff --git a/res/drawable/chat_image_frame.xml b/res/drawable/chat_image_frame.xml
+new file mode 100644
+index 0000000..71d6d03
+--- /dev/null
++++ b/res/drawable/chat_image_frame.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <stroke android:width="1dp" android:color="@color/chat_outline_variant" />
++</shape>
+diff --git a/res/drawable/msg_bubble_input_rounded.xml b/res/drawable/msg_bubble_input_rounded.xml
+index e66d863..bcb10bc 100644
+--- a/res/drawable/msg_bubble_input_rounded.xml
++++ b/res/drawable/msg_bubble_input_rounded.xml
+@@ -9,5 +9,5 @@
+     android:shape="rectangle">
+ 
+     <solid android:color="@color/compose_send_text_background_color" />
+-    <corners android:radius="28dp" />
++    <stroke android:width="1dp" android:color="@color/chat_outline_variant" />
+ </shape>
+diff --git a/res/drawable/send_arrow_background.xml b/res/drawable/send_arrow_background.xml
+index 4434997..4d5e0a7 100644
+--- a/res/drawable/send_arrow_background.xml
++++ b/res/drawable/send_arrow_background.xml
+@@ -14,19 +14,7 @@
+     See the License for the specific language governing permissions and
+     limitations under the License.
+ -->
+-<selector
+-    xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item
+-        android:state_pressed="true">
+-        <shape
+-            android:shape="oval" >
+-            <solid android:color="@color/compose_message_send_color_pressed" />
+-        </shape>
+-     </item>
+-    <item>
+-        <shape
+-            android:shape="oval" >
+-            <solid android:color="@color/compose_message_send_color" />
+-        </shape>
+-    </item>
+-</selector>
+\ No newline at end of file
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="?android:attr/colorControlHighlight">
++    <item android:drawable="@color/compose_message_send_color" />
++</ripple>
+diff --git a/res/drawable/widget_top_background.xml b/res/drawable/widget_top_background.xml
+index 1476c95..dadca0d 100644
+--- a/res/drawable/widget_top_background.xml
++++ b/res/drawable/widget_top_background.xml
+@@ -15,7 +15,7 @@
+     limitations under the License.
+ -->
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+-    <solid android:color="@color/action_bar_background_color" />
++    <solid android:color="@android:color/system_accent1_600" />
+     <corners android:radius="2dp"
+              android:bottomRightRadius="0dp"
+              android:topRightRadius="2dp"
+diff --git a/res/layout/audio_attachment_view.xml b/res/layout/audio_attachment_view.xml
+index 042be80..b4806e9 100644
+--- a/res/layout/audio_attachment_view.xml
++++ b/res/layout/audio_attachment_view.xml
+@@ -57,7 +57,7 @@
+         style="@android:style/Widget.ProgressBar.Horizontal"
+         android:layout_width="0dp"
+         android:layout_weight="1"
+-        android:layout_height="@dimen/audio_progress_bar_height"
++        android:layout_height="18dp"
+         android:layout_gravity="center" />
+ 
+ </merge>
+diff --git a/res/layout/blocked_participants_activity.xml b/res/layout/blocked_participants_activity.xml
+index 770078e..42c9257 100644
+--- a/res/layout/blocked_participants_activity.xml
++++ b/res/layout/blocked_participants_activity.xml
+@@ -19,6 +19,5 @@
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     android:name="com.android.messaging.ui.BlockedParticipantsFragment"
+     android:id="@+id/blocked_participants_fragment"
+-    android:theme="@style/Theme.MaterialComponents.Light.DarkActionBar"
+     android:layout_width="fill_parent"
+     android:layout_height="match_parent" />
+diff --git a/res/layout/compose_message_view.xml b/res/layout/compose_message_view.xml
+index 4ebb7fe..41265d0 100644
+--- a/res/layout/compose_message_view.xml
++++ b/res/layout/compose_message_view.xml
+@@ -113,6 +113,7 @@
+                         android:layout_height="wrap_content"
+                         android:layout_gravity="center_vertical"
+                         android:src="@drawable/ic_attachment_dark"
++                        android:tint="@color/chat_primary"
+                         android:minHeight="48dp"
+                         android:minWidth="48dp"
+                         android:paddingTop="@dimen/compose_message_attachment_padding_topBottom"
+@@ -160,10 +161,20 @@
+                         app:contactIconSize="normal"
+                         app:reveal="true"
+                         android:clickable="true" />
++                    <ImageButton
++                        android:id="@+id/voice_message_button"
++                        android:layout_width="48dp"
++                        android:layout_height="48dp"
++                        android:src="@drawable/ic_mp_audio_mic"
++                        android:tint="@color/chat_on_primary"
++                        android:background="@drawable/send_arrow_background"
++                        android:contentDescription="@string/mediapicker_audioChooserDescription"
++                        android:visibility="gone" />
+                     <ImageButton
+                         android:id="@+id/send_message_button"
+-                        android:layout_width="@dimen/conversation_message_contact_icon_size"
+-                        android:layout_height="@dimen/conversation_message_contact_icon_size"
++                        android:layout_width="48dp"
++                        android:layout_height="48dp"
++                        android:tint="@color/chat_on_primary"
+                         android:src="@drawable/ic_send_light"
+                         android:background="@drawable/send_arrow_background"
+                         android:contentDescription="@string/sendButtonContentDescription"
+diff --git a/res/layout/contact_picker_fragment.xml b/res/layout/contact_picker_fragment.xml
+index ce32a64..77b9874 100644
+--- a/res/layout/contact_picker_fragment.xml
++++ b/res/layout/contact_picker_fragment.xml
+@@ -27,7 +27,7 @@
+         android:layout_width="match_parent"
+         android:minHeight="?attr/actionBarSize"
+         android:background="@color/action_bar_background_color"
+-        app:theme="@style/ThemeOverlay.AppCompat.ActionBar">
++        android:theme="@style/ChatToolbar">
+ 
+         <com.android.messaging.ui.MaxHeightScrollView
+             android:layout_width="match_parent"
+diff --git a/res/layout/conversation_list_item_view.xml b/res/layout/conversation_list_item_view.xml
+index 382796a..1fc3fda 100644
+--- a/res/layout/conversation_list_item_view.xml
++++ b/res/layout/conversation_list_item_view.xml
+@@ -56,6 +56,7 @@
+ 
+     <FrameLayout
+         android:id="@+id/swipeableContainer"
++        android:foreground="@drawable/chat_divider"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:importantForAccessibility="no" >
+@@ -132,6 +133,29 @@
+                             android:layout_gravity="center_vertical"
+                             android:paddingBottom="2dp" />
+                     </LinearLayout>
++                    <TextView
++                        android:id="@+id/conversation_timestamp"
++                        style="@style/ConversationListItemViewTextStyle"
++                        android:layout_width="wrap_content"
++                        android:layout_height="wrap_content"
++                        android:maxWidth="96dp"
++                        android:ellipsize="end"
++                        android:maxLines="2"
++                        android:textSize="12sp" />
++                    <TextView
++                        android:id="@+id/chat_unread"
++                        android:layout_width="wrap_content"
++                        android:layout_height="wrap_content"
++                        android:layout_marginStart="6dp"
++                        android:gravity="center"
++                        android:minWidth="22dp"
++                        android:minHeight="22dp"
++                        android:paddingHorizontal="3dp"
++                        android:background="@color/chat_primary"
++                        android:textColor="@color/chat_on_primary"
++                        android:fontFamily="monospace"
++                        android:textSize="12sp"
++                        android:visibility="gone" />
+                     <ImageView
+                             android:id="@+id/work_profile_icon"
+                             android:layout_width="wrap_content"
+@@ -158,11 +182,7 @@
+                     android:layout_height="wrap_content"
+                     android:paddingBottom="3dp"
+                     android:ellipsize="end" />
+-                <TextView
+-                    android:id="@+id/conversation_timestamp"
+-                    style="@style/ConversationListItemViewTextStyle"
+-                    android:layout_width="wrap_content"
+-                    android:layout_height="wrap_content" />
++
+             </LinearLayout>
+ 
+             <!-- The attachment preview on the right side of the view -->
+diff --git a/res/layout/conversation_message_view.xml b/res/layout/conversation_message_view.xml
+index 8905ba3..117231d 100644
+--- a/res/layout/conversation_message_view.xml
++++ b/res/layout/conversation_message_view.xml
+@@ -63,7 +63,8 @@
+                 android:layout_gravity="center_vertical"
+                 android:visibility="gone"
+                 app:placeholderDrawable="@drawable/attachment_image_placeholder_background"
+-                app:cornerRadius="@dimen/attachment_rounded_corner_radius"
++                app:cornerRadius="0dp"
++                android:foreground="@drawable/chat_image_frame"
+                 android:contentDescription="@string/message_image_content_description" />
+ 
+         </LinearLayout>
+@@ -75,6 +76,16 @@
+             android:orientation="vertical"
+             android:forceDarkAllowed="false">
+ 
++            <TextView
++                android:id="@+id/message_sender_name"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:layout_marginBottom="4dp"
++                android:importantForAccessibility="no"
++                android:textStyle="bold"
++                style="@style/ConversationMessageStatus"
++                android:visibility="gone" />
++
+             <LinearLayout
+                 android:id="@+id/message_title_layout"
+                 android:orientation="vertical"
+@@ -135,13 +146,7 @@
+                 android:gravity="center_vertical"
+                 android:importantForAccessibility="noHideDescendants" >
+ 
+-                <TextView
+-                    android:id="@+id/message_sender_name"
+-                    android:layout_width="wrap_content"
+-                    android:layout_height="wrap_content"
+-                    android:layout_marginRight="4dp"
+-                    style="@style/ConversationMessageStatus"
+-                    android:visibility="gone" />
++
+                 <TextView
+                     android:id="@+id/message_status"
+                     android:layout_width="wrap_content"
+diff --git a/res/layout/mediapicker_audio_chooser.xml b/res/layout/mediapicker_audio_chooser.xml
+index fbe8cf0..9451235 100644
+--- a/res/layout/mediapicker_audio_chooser.xml
++++ b/res/layout/mediapicker_audio_chooser.xml
+@@ -89,7 +89,8 @@
+         android:layout_height="match_parent"
+         android:text="@string/enable_permission_procedure"
+         android:contentDescription="@string/enable_permission_procedure_description"
+-        android:background="@android:color/white"
++        android:background="@color/chat_surface"
++        android:textColor="@color/chat_on_surface"
+         android:gravity="center"
+         android:visibility="gone" />
+ 
+diff --git a/res/layout/mediapicker_camera_chooser.xml b/res/layout/mediapicker_camera_chooser.xml
+index 4abbb38..cc126af 100644
+--- a/res/layout/mediapicker_camera_chooser.xml
++++ b/res/layout/mediapicker_camera_chooser.xml
+@@ -97,7 +97,8 @@
+         android:layout_height="match_parent"
+         android:text="@string/enable_permission_procedure"
+         android:contentDescription="@string/enable_permission_procedure_description"
+-        android:background="@android:color/white"
++        android:background="@color/chat_surface"
++        android:textColor="@color/chat_on_surface"
+         android:gravity="center"
+         android:visibility="gone" />
+ </FrameLayout>
+diff --git a/res/layout/mediapicker_gallery_chooser.xml b/res/layout/mediapicker_gallery_chooser.xml
+index a98bb5a..01ddb30 100644
+--- a/res/layout/mediapicker_gallery_chooser.xml
++++ b/res/layout/mediapicker_gallery_chooser.xml
+@@ -15,37 +15,68 @@
+     See the License for the specific language governing permissions and
+     limitations under the License.
+ -->
+-<FrameLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
++<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:background="@color/attachment_bg_color">
++    android:fillViewport="true"
++    android:background="@color/chat_surface">
+ 
+-    <FrameLayout
+-        android:id="@+id/mediapicker_enabled"
++    <LinearLayout
+         android:layout_width="match_parent"
+-        android:layout_height="match_parent" >
++        android:layout_height="wrap_content"
++        android:layout_margin="8dp"
++        android:padding="4dp"
++        android:gravity="center_vertical"
++        android:orientation="vertical"
++        android:background="@drawable/chat_image_frame">
+ 
+-        <TextView
+-            style="@style/ContactPickerHintText"
+-            android:layout_width="wrap_content"
++        <LinearLayout
++            android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+-            android:layout_gravity="top|center"
+-            android:layout_marginTop="16dp"
+-            android:text="@string/mediapicker_galleryChooserDescription"
+-            android:importantForAccessibility="no" />
++            android:orientation="horizontal"
++            android:baselineAligned="false">
+ 
+-        <ImageView
+-            android:layout_width="wrap_content"
++            <TextView
++                android:id="@+id/attach_camera"
++                style="@style/AttachmentTile"
++                android:drawableTop="@drawable/ic_camera_light"
++                android:text="@string/attach_camera"
++                android:contentDescription="@string/mediapicker_cameraChooserDescription" />
++
++            <TextView
++                android:id="@+id/attach_photos"
++                style="@style/AttachmentTile"
++                android:drawableTop="@drawable/ic_image_light"
++                android:text="@string/attach_photos"
++                android:contentDescription="@string/mediapicker_galleryChooserDescription" />
++
++            <TextView
++                android:id="@+id/attach_file"
++                style="@style/AttachmentTile"
++                android:drawableTop="@drawable/ic_attachment_dark"
++                android:text="@string/attach_file"
++                android:contentDescription="@string/attach_file" />
++        </LinearLayout>
++
++        <LinearLayout
++            android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+-            android:layout_gravity="center"
+-            android:scaleType="center"
+-            android:src="@drawable/ic_image_light"
+-            android:scaleX="1.33"
+-            android:scaleY="1.33"
+-            app:tint="@color/primary_color"
+-            android:importantForAccessibility="no"
+-            android:contentDescription="@null" />
+-    </FrameLayout>
+-</FrameLayout>
++            android:orientation="horizontal"
++            android:baselineAligned="false">
++
++            <TextView
++                android:id="@+id/attach_contact"
++                style="@style/AttachmentTile"
++                android:drawableTop="@drawable/ic_person_light"
++                android:text="@string/attach_contact"
++                android:contentDescription="@string/mediapicker_contactChooserDescription" />
++
++            <TextView
++                android:id="@+id/attach_voice"
++                style="@style/AttachmentTile"
++                android:drawableTop="@drawable/ic_mp_audio_mic"
++                android:text="@string/attach_voice"
++                android:contentDescription="@string/mediapicker_audioChooserDescription" />
++        </LinearLayout>
++    </LinearLayout>
++</ScrollView>
+diff --git a/res/layout/mediapicker_tab_button.xml b/res/layout/mediapicker_tab_button.xml
+index 353c871..1eb6e50 100644
+--- a/res/layout/mediapicker_tab_button.xml
++++ b/res/layout/mediapicker_tab_button.xml
+@@ -20,5 +20,6 @@
+     android:layout_width="48dp"
+     android:layout_height="48dp"
+     android:background="@drawable/mediapicker_tab_button_background"
++    android:tint="@color/chat_on_primary"
+     android:contentDescription="@null">
+ </ImageButton>
+\ No newline at end of file
+diff --git a/res/layout/people_and_options_activity.xml b/res/layout/people_and_options_activity.xml
+index e17df23..c1d22e2 100644
+--- a/res/layout/people_and_options_activity.xml
++++ b/res/layout/people_and_options_activity.xml
+@@ -19,6 +19,5 @@
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     android:name="com.android.messaging.ui.conversationsettings.PeopleAndOptionsFragment"
+     android:id="@+id/people_and_options_fragment"
+-    android:theme="@style/Theme.MaterialComponents.Light.DarkActionBar"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent" />
+diff --git a/res/layout/permission_check_activity.xml b/res/layout/permission_check_activity.xml
+index 57f665c..9c74d26 100644
+--- a/res/layout/permission_check_activity.xml
++++ b/res/layout/permission_check_activity.xml
+@@ -46,7 +46,7 @@
+     <View
+         android:layout_width="match_parent"
+         android:layout_height="1dp"
+-        android:background="@android:color/white" />
++        android:background="@color/chat_on_primary" />
+     <!-- Buttons -->
+     <LinearLayout
+         android:layout_width="match_parent"
+diff --git a/res/layout/vcard_detail_activity.xml b/res/layout/vcard_detail_activity.xml
+index 2bcfde0..3da4b14 100644
+--- a/res/layout/vcard_detail_activity.xml
++++ b/res/layout/vcard_detail_activity.xml
+@@ -19,6 +19,5 @@
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     android:name="com.android.messaging.ui.VCardDetailFragment"
+     android:id="@+id/vcard_detail_fragment"
+-    android:theme="@style/Theme.MaterialComponents.Light.DarkActionBar"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent" />
+diff --git a/res/layout/widget_conversation_list_item.xml b/res/layout/widget_conversation_list_item.xml
+index 200dbf5..673ba37 100644
+--- a/res/layout/widget_conversation_list_item.xml
++++ b/res/layout/widget_conversation_list_item.xml
+@@ -125,7 +125,7 @@
+                 android:maxLines="2"
+                 android:textSize="13sp"
+                 android:layout_marginBottom="5dip"
+-                android:textColor="@color/conversation_list_error"
++                android:textColor="@color/widget_outgoing_error"
+                 android:ellipsize="end" />
+ 
+         </LinearLayout>
+diff --git a/res/layout/widget_message_item_incoming.xml b/res/layout/widget_message_item_incoming.xml
+index 4e061d3..05d5fea 100644
+--- a/res/layout/widget_message_item_incoming.xml
++++ b/res/layout/widget_message_item_incoming.xml
+@@ -92,7 +92,7 @@
+             android:layout_width="wrap_content"
+             android:textAppearance="?android:attr/textAppearanceSmallInverse"
+             android:singleLine="true"
+-            android:textColor="@color/timestamp_text_incoming" />
++            android:textColor="@color/widget_incoming_text_color" />
+ 
+         <FrameLayout
+             android:id="@+id/attachmentFrame"
+diff --git a/res/layout/widget_message_item_outgoing.xml b/res/layout/widget_message_item_outgoing.xml
+index 6217c18..650d6f5 100644
+--- a/res/layout/widget_message_item_outgoing.xml
++++ b/res/layout/widget_message_item_outgoing.xml
+@@ -92,7 +92,7 @@
+             android:layout_width="wrap_content"
+             android:textAppearance="?android:attr/textAppearanceSmallInverse"
+             android:singleLine="true"
+-            android:textColor="@color/timestamp_text_outgoing" />
++            android:textColor="@color/widget_outgoing_text_color" />
+ 
+         <FrameLayout
+             android:id="@+id/attachmentFrame"
+diff --git a/res/layout/widget_missing_permission.xml b/res/layout/widget_missing_permission.xml
+index 712ad02..0884606 100644
+--- a/res/layout/widget_missing_permission.xml
++++ b/res/layout/widget_missing_permission.xml
+@@ -22,5 +22,5 @@
+     android:text="@string/required_permissions_promo"
+     android:gravity="center"
+     style="@android:style/TextAppearance.Medium"
+-    android:background="@color/action_bar_background_color"
++    android:background="@android:color/system_accent1_600"
+     android:freezesText="true" />
+diff --git a/res/menu/attachment_chooser_menu.xml b/res/menu/attachment_chooser_menu.xml
+index f0d9a3e..97bc647 100644
+--- a/res/menu/attachment_chooser_menu.xml
++++ b/res/menu/attachment_chooser_menu.xml
+@@ -21,6 +21,7 @@
+     xmlns:tools="http://schemas.android.com/tools" >
+     <item
+         android:id="@+id/action_confirm_selection"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_checkmark_light"
+         android:orderInCategory="100"
+         android:title="@string/action_confirm_selection"
+diff --git a/res/menu/compose_menu.xml b/res/menu/compose_menu.xml
+index a8f6fe5..dc8895e 100644
+--- a/res/menu/compose_menu.xml
++++ b/res/menu/compose_menu.xml
+@@ -23,6 +23,7 @@
+     <!-- This must always be the first item so it appears right next to the chip view -->
+     <item
+         android:id="@+id/action_delete_text"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_cancel_small_light"
+         android:orderInCategory="0"
+         android:title="@string/chips_text_delete_button_content_description"
+@@ -30,6 +31,7 @@
+ 
+     <item
+         android:id="@+id/action_ime_dialpad_toggle"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_numeric_dialpad"
+         android:orderInCategory="100"
+         android:title="@string/numeric_text_keyboard_toggle_button_content_description"
+@@ -37,6 +39,7 @@
+ 
+     <item
+         android:id="@+id/action_add_more_participants"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_people_add_light"
+         android:orderInCategory="110"
+         android:title="@string/add_more_participants_button_content_description"
+@@ -44,6 +47,7 @@
+ 
+     <item
+         android:id="@+id/action_confirm_participants"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_checkmark_light"
+         android:orderInCategory="120"
+         android:title="@string/confrim_participants_button_content_description"
+diff --git a/res/menu/conversation_list_fragment_menu.xml b/res/menu/conversation_list_fragment_menu.xml
+index e0a848f..f611817 100644
+--- a/res/menu/conversation_list_fragment_menu.xml
++++ b/res/menu/conversation_list_fragment_menu.xml
+@@ -21,6 +21,7 @@
+ 
+     <item android:id="@+id/action_start_new_conversation"
+         android:title="@string/start_new_conversation"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_add_white"
+         android:visible="false"
+         appcompat:showAsAction="ifRoom" />
+diff --git a/res/menu/conversation_menu.xml b/res/menu/conversation_menu.xml
+index 57e561b..9719e86 100644
+--- a/res/menu/conversation_menu.xml
++++ b/res/menu/conversation_menu.xml
+@@ -21,6 +21,7 @@
+ 
+     <item
+         android:id="@+id/action_call"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_phone_small_light"
+         android:orderInCategory="80"
+         android:title="@string/action_call"
+@@ -28,6 +29,7 @@
+ 
+     <item
+         android:id="@+id/action_add_contact"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_person_add_light"
+         android:orderInCategory="90"
+         android:title="@string/action_add_contact"
+diff --git a/res/menu/vcard_detail_fragment_menu.xml b/res/menu/vcard_detail_fragment_menu.xml
+index ea923cb..4284740 100644
+--- a/res/menu/vcard_detail_fragment_menu.xml
++++ b/res/menu/vcard_detail_fragment_menu.xml
+@@ -20,6 +20,7 @@
+ 
+     <item
+         android:id="@+id/action_add_contact"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_person_add_light"
+         android:orderInCategory="100"
+         android:title="@string/action_add_contact"
+diff --git a/res/values-night/lineage_colors.xml b/res/values-night/lineage_colors.xml
+index 1958fb2..c3dbac8 100644
+--- a/res/values-night/lineage_colors.xml
++++ b/res/values-night/lineage_colors.xml
+@@ -16,14 +16,22 @@
+     limitations under the License.
+ -->
+ <resources>
+-    <color name="lineage_accent">@android:color/system_accent1_100</color>
++    <color name="lineage_accent">@color/chat_primary</color>
+ 
+-    <color name="window_background">@android:color/system_neutral1_900</color>
++    <color name="window_background">@color/chat_surface</color>
+ 
+-    <color name="compose_send_text_background_color">@android:color/system_neutral1_600</color>
++    <color name="compose_send_text_background_color">@android:color/system_surface_container_high_dark</color>
+ 
+-    <color name="fab_fg_color">@android:color/black</color>
++    <color name="fab_fg_color">@color/chat_on_primary</color>
+ 
+-    <color name="attachment_bg_color">@android:color/system_neutral1_800</color>
+-    <color name="subject_editor_bubble">@android:color/system_accent1_800</color>
++    <color name="attachment_bg_color">@color/chat_surface_container</color>
++
++    <color name="chat_primary">@android:color/system_primary_dark</color>
++    <color name="chat_on_primary">@android:color/system_on_primary_dark</color>
++    <color name="chat_surface">@android:color/system_surface_dark</color>
++    <color name="chat_on_surface">@android:color/system_on_surface_dark</color>
++    <color name="chat_on_surface_variant">@android:color/system_on_surface_variant_dark</color>
++    <color name="chat_outline_variant">@android:color/system_outline_variant_dark</color>
++    <color name="chat_surface_container">@android:color/system_surface_container_dark</color>
++    <color name="chat_error">@android:color/system_error_dark</color>
+ </resources>
+diff --git a/res/values/colors.xml b/res/values/colors.xml
+index 1b48f34..45bd964 100644
+--- a/res/values/colors.xml
++++ b/res/values/colors.xml
+@@ -16,76 +16,75 @@
+     limitations under the License.
+ -->
+ <resources>
+-    <color name="primary_color">@android:color/system_accent1_600</color>
++    <color name="primary_color">@color/chat_primary</color>
+     <color name="permission_check_activity_background">@color/primary_color</color>
+ 
+     <!--  Action bar -->
+-    <color name="action_bar_title_text_color">@android:color/system_neutral1_0</color>
+-    <color name="action_bar_background_color">@android:color/system_accent1_600</color>
+-    <color name="action_bar_background_color_dark">@android:color/system_accent1_700</color>
++    <color name="action_bar_title_text_color">@color/chat_on_surface</color>
++    <color name="action_bar_background_color">@color/chat_surface</color>
++    <color name="action_bar_background_color_dark">@color/chat_surface</color>
+     <color name="contextual_action_bar_background_color">@android:color/system_accent1_600</color>
+-    <color name="archived_conversation_action_bar_background_color">@android:color/system_accent1_700</color>
+-    <color name="archived_conversation_action_bar_background_color_dark">@android:color/system_accent1_600</color>
++    <color name="archived_conversation_action_bar_background_color">@color/chat_surface_container</color>
++    <color name="archived_conversation_action_bar_background_color_dark">@color/chat_surface_container</color>
+ 
+     <!-- Conversation list -->
+-    <color name="conversation_list_item_read">#636363</color>
+-    <color name="conversation_list_item_unread">#323232</color>
+-    <color name="conversation_list_error">#F05A24</color>
+-    <color name="conversation_list_name">#DE000000</color>
+-    <color name="conversation_list_details">#8A000000</color>
+-
+-    <color name="conversation_compose_divider_start">#44000000</color>
+-
+-    <color name="message_text">#000000</color>
+-    <color name="timestamp_text_outgoing">#99323232</color>
+-    <color name="timestamp_text_incoming">#99ffffff</color>
+-    <color name="timestamp_text_failed">#99ff0000</color>
+-    <color name="compose_send_text_color">#000000</color>
+-
+-    <color name="message_title_text">#ff323232</color>
+-    <color name="message_download_failed_status_text">#000000</color>
+-    <color name="message_info_text">#99ffffff</color>
+-    <color name="message_info_text_incoming_download_failed">#6a6a6a</color>
+-    <color name="message_download_failed_timestamp_text">#007fce</color>
+-    <color name="message_failed_timestamp_text">#99ff0000</color>
+-    <color name="message_action_status_text">#ffffffff</color>
+-    <color name="message_action_info_text">#99ffffff</color>
+-    <color name="message_action_timestamp_text">#ffffffff</color>
++    <color name="conversation_list_item_read">@color/chat_on_surface_variant</color>
++    <color name="conversation_list_item_unread">@color/chat_primary</color>
++    <color name="conversation_list_error">@color/chat_error</color>
++    <color name="conversation_list_name">@color/chat_on_surface</color>
++    <color name="conversation_list_details">@color/chat_on_surface_variant</color>
++
++    <color name="conversation_compose_divider_start">@color/chat_outline_variant</color>
++
++    <color name="message_text">@color/chat_on_surface</color>
++    <color name="timestamp_text_outgoing">@color/chat_on_primary</color>
++    <color name="timestamp_text_incoming">@color/chat_on_surface_variant</color>
++    <color name="compose_send_text_color">@color/chat_on_surface</color>
++
++    <color name="message_title_text">@color/chat_on_surface</color>
++    <color name="message_download_failed_status_text">@color/chat_on_surface</color>
++    <color name="message_info_text">@color/chat_on_surface_variant</color>
++    <color name="message_info_text_incoming_download_failed">@color/chat_on_surface_variant</color>
++    <color name="message_download_failed_timestamp_text">@color/chat_error</color>
++    <color name="message_failed_timestamp_text">@color/chat_on_primary</color>
++    <color name="message_action_status_text">@color/chat_on_surface</color>
++    <color name="message_action_info_text">@color/chat_on_surface</color>
++    <color name="message_action_timestamp_text">@color/chat_on_surface</color>
+ 
+     <color name="background_item_pressed">#6733b5e5</color>
+ 
+-    <color name="subject_editor_bubble">#ffffffff</color>
+-    <color name="message_text_color_incoming">#ffffffff</color>
+-    <color name="message_text_color_incoming_download_failed">#6a6a6a</color>
+-    <color name="message_text_color_outgoing">#ff323232</color>
++    <color name="subject_editor_bubble">@color/compose_send_text_background_color</color>
++    <color name="message_text_color_incoming">@color/chat_on_surface</color>
++    <color name="message_text_color_incoming_download_failed">@color/chat_on_surface</color>
++    <color name="message_text_color_outgoing">@color/chat_on_primary</color>
+     <color name="conversation_background">@color/window_background</color>
+-    <color name="conversation_edge_effect">#9d9d9d</color>
+-    <color name="compose_message_send_color">@color/lineage_accent</color>
++    <color name="conversation_edge_effect">@color/chat_primary</color>
++    <color name="compose_message_send_color">@color/chat_primary</color>
+     <color name="compose_message_send_color_pressed">#999999</color>
+-    <color name="message_bubble_color_outgoing">#ffffffff</color>
+-    <color name="message_error_bubble_color_incoming">#e2e2e2</color>
+-    <color name="message_audio_button_color_incoming">#ffffffff</color>
+-    <color name="message_bubble_color_selected">@android:color/system_accent3_300</color>
++    <color name="message_bubble_color_outgoing">@color/chat_primary</color>
++    <color name="message_error_bubble_color_incoming">@color/chat_error</color>
++    <color name="message_audio_button_color_incoming">@color/chat_primary</color>
++    <color name="message_bubble_color_selected">@color/chat_surface_container</color>
+     <color name="message_image_selected_tint">#7f040000</color>
+ 
+     <!-- Base color used for color filtering. -->
+     <color name="color_filter_base_color">#ff0000</color>
+ 
+     <color name="contact_avatar_pressed_color">#40000000</color>
+-    <color name="contact_list_text_primary">#4d4d4d</color>
+-    <color name="contact_list_text_secondary">#999999</color>
+-
+-    <color name="compose_contact_text">@android:color/white</color>
+-    <color name="compose_contact_faint_text">#a0ffffff</color>
+-    <color name="compose_contact_divider">#44000000</color>
+-    <color name="contact_picker_tab_pressed">#ddffffff</color>
+-    <color name="contact_picker_tab_underline">@android:color/white</color>
++    <color name="contact_list_text_primary">@color/chat_on_surface</color>
++    <color name="contact_list_text_secondary">@color/chat_on_surface_variant</color>
++
++    <color name="compose_contact_text">@color/chat_on_surface</color>
++    <color name="compose_contact_faint_text">@color/chat_on_surface_variant</color>
++    <color name="compose_contact_divider">@color/chat_outline_variant</color>
++    <color name="contact_picker_tab_pressed">@color/chat_outline_variant</color>
++    <color name="contact_picker_tab_underline">@color/chat_primary</color>
+     <color name="contact_list_alphabet_header">@color/lineage_accent</color>
+-    <color name="contact_picker_background">#ffffff</color>
++    <color name="contact_picker_background">@color/chat_surface</color>
+     <color name="chips_dropdown_background_activated">#4285f4</color>
+     <color name="chips_dropdown_background_pressed">#ededed</color>
+-    <color name="chips_background_color">#33000000</color>
+-    <color name="chips_text_color">@android:color/white</color>
++    <color name="chips_background_color">@color/chat_surface_container</color>
++    <color name="chips_text_color">@color/chat_on_surface</color>
+ 
+     <color name="translucent_white">#80ffffff</color>
+ 
+@@ -108,14 +107,14 @@
+ 
+     <color name="letter_tile_font_color">#ffffff</color>
+ 
+-    <color name="audio_picker_level_primary_color">#29000000</color>
++    <color name="audio_picker_level_primary_color">@color/chat_primary</color>
+     <color name="audio_record_control_button_stroke">#30000000</color>
+-    <color name="audio_picker_hint_text_color">#40000000</color>
+-    <color name="audio_picker_timer_text_color">#323232</color>
+-    <color name="audio_attachment_timer_text_color">#323232</color>
+-    <color name="audio_progress_bar_color">@color/lineage_accent</color>
++    <color name="audio_picker_hint_text_color">@color/chat_on_surface_variant</color>
++    <color name="audio_picker_timer_text_color">@color/chat_on_surface</color>
++    <color name="audio_attachment_timer_text_color">@color/chat_on_surface</color>
++    <color name="audio_progress_bar_color">@color/chat_primary</color>
+ 
+-    <color name="contact_picker_hint_text_color">#40000000</color>
++    <color name="contact_picker_hint_text_color">@color/chat_on_surface_variant</color>
+ 
+     <color name="notification_sender_text">#DE000000</color>
+     <color name="notification_secondary_text">#8A000000</color>
+@@ -125,33 +124,36 @@
+     <color name="notification_warning_color">#ff0000</color>
+     <color name="notification_subject_color">#DE000000</color>
+ 
+-    <color name="participant_list_text_primary">#4d4d4d</color>
+-    <color name="people_and_options_header_text">#6d6d6d</color>
+-    <color name="people_and_options_list_divider">#cccccc</color>
++    <color name="participant_list_text_primary">@color/chat_on_surface</color>
++    <color name="people_and_options_header_text">@color/chat_on_surface_variant</color>
++    <color name="people_and_options_list_divider">@color/chat_outline_variant</color>
+ 
+     <color name="fab_color">@color/lineage_accent</color>
+ 
+-    <color name="message_body_size_text_color">#555555</color>
+-    <color name="mms_indicator_color">#681faf</color>
+-    <color name="list_empty_text">#6d6d6d</color>
++    <color name="message_body_size_text_color">@color/chat_on_surface_variant</color>
++    <color name="mms_indicator_color">@color/chat_primary</color>
++    <color name="list_empty_text">@color/chat_on_surface_variant</color>
+     <color name="unblock_item_text_color">@color/lineage_accent</color>
+     <color name="open_conversation_animation_background_shadow">#40000000</color>
+-    <color name="compose_notification_bar_background">@color/primary_color</color>
++    <color name="compose_notification_bar_background">@color/chat_surface</color>
+ 
+-    <color name="sim_selector_text_primary">#4d4d4d</color>
+-    <color name="sim_selector_text_secondary">#999999</color>
+-    <color name="sim_selector_background_end">#cceeeeee</color>
+-    <color name="sim_selector_background_start">#ffeeeeee</color>
++    <color name="sim_selector_text_primary">@color/chat_on_surface</color>
++    <color name="sim_selector_text_secondary">@color/chat_on_surface_variant</color>
++    <color name="sim_selector_background_end">@color/chat_surface</color>
++    <color name="sim_selector_background_start">@color/chat_surface_container</color>
+ 
+     <color name="text_highlight_color">@android:color/system_accent1_100</color>
+     <color name="search_view_text_cursor">#b0dddddd</color>
+ 
+-    <color name="settings_list_text_primary">#4d4d4d</color>
+-    <color name="settings_list_text_secondary">#6d6d6d</color>
+-    <color name="group_mms_setting_text_color">#333333</color>
++    <color name="settings_list_text_primary">@color/chat_on_surface</color>
++    <color name="settings_list_text_secondary">@color/chat_on_surface_variant</color>
++    <color name="group_mms_setting_text_color">@color/chat_on_surface</color>
+ 
+     <color name="contact_picker_button_text_color">@color/primary_color</color>
+ 
++    <!-- Widget bubbles are fixed dark (incoming) and light (outgoing) in both modes. -->
++    <color name="widget_incoming_error">@android:color/system_error_dark</color>
++    <color name="widget_outgoing_error">@android:color/system_error_light</color>
+     <color name="widget_text_color">#424242</color>
+     <color name="widget_incoming_text_color">@android:color/white</color>
+     <color name="widget_outgoing_text_color">#424242</color>
+@@ -161,5 +163,5 @@
+ 
+     <color name="fastscroll_track_color">#1e000000</color>
+     <color name="fastscroll_thumb_color">#42000000</color>
+-    <color name="fastscroll_preview_text_color">#ffffff</color>
++    <color name="fastscroll_preview_text_color">@color/chat_on_primary</color>
+ </resources>
+diff --git a/res/values/lineage_colors.xml b/res/values/lineage_colors.xml
+index 77ee55a..10189f4 100644
+--- a/res/values/lineage_colors.xml
++++ b/res/values/lineage_colors.xml
+@@ -16,15 +16,24 @@
+     limitations under the License.
+ -->
+ <resources>
+-    <color name="lineage_accent">@android:color/system_accent1_600</color>
++    <color name="lineage_accent">@color/chat_primary</color>
+ 
+-    <color name="window_background">@android:color/system_neutral1_50</color>
++    <color name="window_background">@color/chat_surface</color>
+ 
+     <color name="navigation_bar_bg">@color/window_background</color>
+ 
+-    <color name="compose_send_text_background_color">@android:color/white</color>
++    <color name="compose_send_text_background_color">@android:color/system_surface_container_high_light</color>
+ 
+-    <color name="fab_fg_color">@android:color/white</color>
++    <color name="fab_fg_color">@color/chat_on_primary</color>
+ 
+-    <color name="attachment_bg_color">@android:color/system_neutral1_0</color>
++    <color name="attachment_bg_color">@color/chat_surface_container</color>
++
++    <color name="chat_primary">@android:color/system_primary_light</color>
++    <color name="chat_on_primary">@android:color/system_on_primary_light</color>
++    <color name="chat_surface">@android:color/system_surface_light</color>
++    <color name="chat_on_surface">@android:color/system_on_surface_light</color>
++    <color name="chat_on_surface_variant">@android:color/system_on_surface_variant_light</color>
++    <color name="chat_outline_variant">@android:color/system_outline_variant_light</color>
++    <color name="chat_surface_container">@android:color/system_surface_container_light</color>
++    <color name="chat_error">@android:color/system_error_light</color>
+ </resources>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 4dee609..5c49c2d 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -48,6 +48,12 @@
+          to a number that he/she typed. eg. "Send to 650-555-1234" -->
+     <string name="contact_list_send_to_text">Send to <xliff:g id="destination">%s</xliff:g></string>
+ 
++    <string name="attach_camera">Camera</string>
++    <string name="attach_photos">Photos</string>
++    <string name="attach_file">File</string>
++    <string name="attach_contact">Contact</string>
++    <string name="attach_voice">Voice</string>
++
+     <string name="mediapicker_cameraChooserDescription">Capture pictures or video</string>
+     <string name="mediapicker_galleryChooserDescription">Choose images from this device</string>
+     <string name="mediapicker_audioChooserDescription">Record audio</string>
+diff --git a/res/values/styles.xml b/res/values/styles.xml
+index cb035b9..b535eff 100644
+--- a/res/values/styles.xml
++++ b/res/values/styles.xml
+@@ -19,8 +19,14 @@
+     <!--
+         Base application theme
+     -->
+-    <style name="BugleBaseTheme" parent="Theme.MaterialComponents.Light.DarkActionBar">
+-        <item name="android:forceDarkAllowed">true</item>
++    <style name="BugleBaseTheme" parent="Theme.MaterialComponents.DayNight">
++        <item name="android:forceDarkAllowed">false</item>
++        <item name="android:windowBackground">@color/window_background</item>
++        <item name="android:statusBarColor">@color/action_bar_background_color</item>
++        <item name="android:windowLightStatusBar">@bool/light_navigation_bar</item>
++        <item name="actionBarTheme">@style/ChatToolbar</item>
++        <item name="colorSurface">@color/chat_surface</item>
++        <item name="colorOnSurface">@color/chat_on_surface</item>
+         <item name="android:navigationBarColor">@color/navigation_bar_bg</item>
+         <item name="android:windowLightNavigationBar">@bool/light_navigation_bar</item>
+         <item name="android:elegantTextHeight">true</item>
+@@ -39,7 +45,7 @@
+         <item name="preferenceTheme">@style/AppPreferenceThemeOverlay</item>
+     </style>
+ 
+-    <style name="LaunchTheme" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
++    <style name="LaunchTheme" parent="BugleBaseTheme">
+          <item name="colorPrimary">@color/action_bar_background_color</item>
+          <item name="colorPrimaryDark">@color/action_bar_background_color_dark</item>
+          <item name="android:elegantTextHeight">true</item>
+@@ -88,13 +94,21 @@
+         <item name="android:windowNoDisplay">true</item>
+     </style>
+ 
+-    <style name="BugleActionBar" parent="@style/Widget.AppCompat.Light.ActionBar.Solid">
++    <style name="ChatToolbar" parent="ThemeOverlay.AppCompat.ActionBar">
++        <item name="colorControlNormal">@color/chat_on_surface</item>
++        <item name="android:colorControlNormal">@color/chat_on_surface</item>
++        <item name="android:textColorSecondary">@color/chat_on_surface_variant</item>
++        <item name="android:textColorPrimary">@color/chat_on_surface</item>
++    </style>
++
++    <style name="BugleActionBar" parent="@style/Widget.AppCompat.ActionBar.Solid">
+         <item name="height">@dimen/action_bar_height</item>
+         <item name="displayOptions">showTitle</item>
+         <item name="titleTextStyle">@style/BugleActionBarTitleTextStyle</item>
+     </style>
+ 
+     <style name="BugleActionBarTitleTextStyle" parent="@style/TextAppearance.AppCompat.Widget.ActionBar.Title">
++        <item name="android:fontFamily">monospace</item>
+       <item name="android:textColor">@color/action_bar_title_text_color</item>
+       <item name="android:textSize">@dimen/action_bar_text_size</item>
+       <item name="android:lines">1</item>
+@@ -110,6 +124,7 @@
+     </style>
+ 
+     <style name="ConversationMessageText">
++        <item name="android:fontFamily">monospace</item>
+         <item name="android:background">@null</item>
+         <item name="android:textAlignment">viewStart</item>
+     </style>
+@@ -139,7 +154,7 @@
+         <item name="android:singleLine">false</item>
+         <item name="android:textSize">@dimen/conversation_compose_send_text_size</item>
+         <item name="android:gravity">center_vertical</item>
+-        <item name="android:fontFamily">sans-serif</item>
++        <item name="android:fontFamily">monospace</item>
+         <item name="android:paddingStart">@dimen/compose_message_text_box_padding_side</item>
+         <item name="android:paddingEnd">@dimen/compose_message_text_box_padding_side</item>
+         <item name="android:layout_marginEnd">8dp</item>
+@@ -150,6 +165,7 @@
+         <item name="android:textCursorDrawable">@null</item>
+         <item name="android:inputType">textShortMessage|textAutoCorrect|textCapSentences|textMultiLine</item>
+         <item name="android:colorAccent">@color/lineage_accent</item>
++        <item name="android:textColorHint">@color/chat_on_surface_variant</item>
+     </style>
+ 
+     <style name="ConversationComposeSubjectText" parent="ConversationComposeSendText">
+@@ -175,6 +191,7 @@
+     </style>
+ 
+     <style name="RecipientEditTextView">
++        <item name="android:fontFamily">monospace</item>
+         <item name="android:textSize">@dimen/recipient_edit_text_size</item>
+         <item name="android:textColor">@color/compose_contact_text</item>
+         <item name="android:textColorHint">@color/compose_contact_faint_text</item>
+@@ -201,17 +218,39 @@
+         <item name="android:textColor">@android:color/white</item>
+     </style>
+ 
++    <style name="AttachmentTile">
++        <item name="android:layout_width">0dp</item>
++        <item name="android:layout_weight">1</item>
++        <item name="android:layout_height">match_parent</item>
++        <item name="android:minHeight">76dp</item>
++        <item name="android:layout_margin">4dp</item>
++        <item name="android:padding">8dp</item>
++        <item name="android:gravity">center</item>
++        <item name="android:fontFamily">monospace</item>
++        <item name="android:textSize">14sp</item>
++        <item name="android:drawablePadding">6dp</item>
++        <item name="android:drawableTint">@color/chat_primary</item>
++        <item name="android:textColor">@color/chat_on_surface</item>
++        <item name="android:background">@color/chat_surface_container</item>
++        <item name="android:foreground">?android:attr/selectableItemBackground</item>
++        <item name="android:focusable">true</item>
++        <item name="android:clickable">true</item>
++    </style>
++
+     <style name="AudioPickerHintText">
++        <item name="android:fontFamily">monospace</item>
+         <item name="android:textSize">@dimen/audio_picker_text_size</item>
+         <item name="android:textColor">@color/audio_picker_hint_text_color</item>
+     </style>
+ 
+     <style name="AudioPickerTimerText">
++        <item name="android:fontFamily">monospace</item>
+         <item name="android:textSize">@dimen/audio_picker_text_size</item>
+         <item name="android:textColor">@color/audio_picker_timer_text_color</item>
+     </style>
+ 
+     <style name="AudioAttachmentTimerText">
++        <item name="android:fontFamily">monospace</item>
+         <item name="android:textSize">@dimen/audio_attachment_text_size</item>
+         <item name="android:textColor">@color/audio_attachment_timer_text_color</item>
+         <item name="android:layout_marginEnd">16dp</item>
+@@ -278,6 +317,7 @@
+     </style>
+ 
+     <style name="ConversationListItemViewTextStyle">
++        <item name="android:fontFamily">monospace</item>
+         <item name="android:includeFontPadding">false</item>
+         <item name="android:textSize">14sp</item>
+         <item name="android:background">@null</item>
+@@ -418,12 +458,13 @@
+     </style>
+ 
+     <style name="MessageSimIndicator">
++        <item name="android:fontFamily">monospace</item>
+         <item name="android:textSize">@dimen/conversation_status_text_size</item>
+         <item name="android:layout_marginStart">4dp</item>
+     </style>
+ 
+     <style name="ColorAccentBlueOverrideStyle">
+-        <item name="colorAccent">@color/action_bar_background_color</item>
++        <item name="colorAccent">@color/chat_primary</item>
+     </style>
+ 
+     <style name="ColorAccentGrayOverrideStyle">
+@@ -558,7 +599,7 @@
+         <item name="android:paddingStart">40dp</item>
+         <item name="android:paddingEnd">40dp</item>
+         <item name="android:textSize">16sp</item>
+-        <item name="android:textColor">@android:color/white</item>
++        <item name="android:textColor">@color/chat_on_primary</item>
+         <item name="android:fontFamily">roboto-regular</item>
+     </style>
+     <style name="PromoScreenTextStyle.CenterAligned">
+@@ -570,7 +611,7 @@
+         <item name="android:textAllCaps">true</item>
+         <item name="android:textStyle">bold</item>
+         <item name="android:background">?android:attr/selectableItemBackground</item>
+-        <item name="android:textColor">@android:color/white</item>
++        <item name="android:textColor">@color/chat_on_primary</item>
+         <item name="android:gravity">center</item>
+     </style>
+     <style name="DirectoryHeaderStyle">
+diff --git a/src/com/android/messaging/datamodel/DatabaseHelper.java b/src/com/android/messaging/datamodel/DatabaseHelper.java
+index 3eb6a26..8f8066a 100644
+--- a/src/com/android/messaging/datamodel/DatabaseHelper.java
++++ b/src/com/android/messaging/datamodel/DatabaseHelper.java
+@@ -782,6 +782,36 @@ public class DatabaseHelper extends SQLiteOpenHelper {
+         DataModel.get().onCreateTables(db);
+     }
+ 
++    @Override
++    public void onOpen(SQLiteDatabase db) {
++        super.onOpen(db);
++        // Keep this additive. Older releases rebuild the entire message store on downgrade.
++        // Use a side table so the ID never travels in conversation exports or shared projections.
++        if (db.isReadOnly()) return;
++        // Once installed, the triggers maintain the mapping without scanning chats on startup.
++        try (Cursor installed = db.rawQuery("SELECT count(*) FROM sqlite_master WHERE name IN "
++                + "('chat_input','chat_input_create','chat_input_remove','unread_by_chat')", null)) {
++            if (installed.moveToFirst() && installed.getInt(0) == 4) return;
++        }
++        db.beginTransaction();
++        try {
++            db.execSQL("CREATE INDEX IF NOT EXISTS unread_by_chat ON messages"
++                    + "(conversation_id, message_status) WHERE read=0");
++            db.execSQL("CREATE TABLE IF NOT EXISTS chat_input (chat INTEGER PRIMARY KEY,"
++                    + " token TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))))");
++            db.execSQL("CREATE TRIGGER IF NOT EXISTS chat_input_create AFTER INSERT ON"
++                    + " conversations BEGIN INSERT OR REPLACE INTO chat_input(chat)"
++                    + " VALUES (NEW._id); END");
++            db.execSQL("CREATE TRIGGER IF NOT EXISTS chat_input_remove AFTER DELETE ON"
++                    + " conversations BEGIN DELETE FROM chat_input WHERE chat=OLD._id; END");
++            db.execSQL("INSERT INTO chat_input(chat) SELECT _id FROM conversations"
++                    + " WHERE _id NOT IN (SELECT chat FROM chat_input)");
++            db.setTransactionSuccessful();
++        } finally {
++            db.endTransaction();
++        }
++    }
++
+     @Override
+     public void onCreate(SQLiteDatabase db) {
+         createDatabase(db);
+diff --git a/src/com/android/messaging/datamodel/MessagingContentProvider.java b/src/com/android/messaging/datamodel/MessagingContentProvider.java
+index 7ca66c1..e1c04f6 100644
+--- a/src/com/android/messaging/datamodel/MessagingContentProvider.java
++++ b/src/com/android/messaging/datamodel/MessagingContentProvider.java
+@@ -57,6 +57,7 @@ public class MessagingContentProvider extends ContentProvider {
+     private static final String CONTENT_AUTHORITY = "content://" + AUTHORITY + '/';
+ 
+     // Conversations query
++    public static final String INPUT_TOKEN = "input_token";
+     private static final String CONVERSATIONS_QUERY = "conversations";
+ 
+     public static final Uri CONVERSATIONS_URI = Uri.parse(CONTENT_AUTHORITY + CONVERSATIONS_QUERY);
+@@ -250,7 +251,7 @@ public class MessagingContentProvider extends ContentProvider {
+     }
+ 
+     @Override
+-    public Cursor query(@NonNull final Uri uri, final String[] projection, String selection,
++    public Cursor query(@NonNull final Uri uri, String[] projection, String selection,
+                         final String[] selectionArgs, String sortOrder) {
+         final SQLiteQueryBuilder queryBuilder = new SQLiteQueryBuilder();
+ 
+@@ -266,6 +267,15 @@ public class MessagingContentProvider extends ContentProvider {
+                 break;
+             case CONVERSATION_QUERY_CODE:
+                 queryBuilder.setTables(ConversationListItemData.getConversationListView());
++                // Only the compose metadata loader asks for this extra column. A read-only
++                // database from an earlier release may not yet have the side table.
++                if (projection != null && projection.length > 0
++                        && INPUT_TOKEN.equals(projection[projection.length - 1])) {
++                    projection = projection.clone();
++                    final String token = getDatabaseWrapper().getDatabase().isReadOnly()
++                            ? "NULL" : "(SELECT token FROM chat_input WHERE chat=conversation_list_view._id)";
++                    projection[projection.length - 1] = token + " AS " + INPUT_TOKEN;
++                }
+                 if (uri.getPathSegments().size() == 2) {
+                     queryBuilder.appendWhere(ConversationColumns._ID + "=?");
+                     // Get the conversation id from the uri
+diff --git a/src/com/android/messaging/datamodel/data/ConversationData.java b/src/com/android/messaging/datamodel/data/ConversationData.java
+index 95c60a1..06a7d3e 100644
+--- a/src/com/android/messaging/datamodel/data/ConversationData.java
++++ b/src/com/android/messaging/datamodel/data/ConversationData.java
+@@ -153,7 +153,8 @@ public class ConversationData extends BindableData {
+                 final Uri uri =
+                         MessagingContentProvider.buildConversationMetadataUri(mConversationId);
+                 loader = new BoundCursorLoader(bindingId, mContext, uri,
+-                        ConversationListItemData.PROJECTION, null, null, null);
++                        ConversationListItemData.withColumn(MessagingContentProvider.INPUT_TOKEN),
++                        null, null, null);
+             } else {
+                 LogUtil.w(TAG, "Creating messages loader after unbinding mConversationId = " +
+                         mConversationId);
+@@ -170,11 +171,14 @@ public class ConversationData extends BindableData {
+                 if (data.moveToNext()) {
+                     Assert.isTrue(data.getCount() == 1);
+                     mConversationMetadata.bind(data);
++                    mInputToken = data.getString(data.getColumnIndexOrThrow(
++                            MessagingContentProvider.INPUT_TOKEN));
+                     mListeners.onConversationMetadataUpdated(ConversationData.this);
+                 } else {
+                     // Close the conversation, no meta data means conversation was deleted
+                     LogUtil.w(TAG, "Meta data loader returned nothing for mConversationId = " +
+                             mConversationId);
++                    mInputToken = null;
+                     mListeners.closeConversation(mConversationId);
+                     // Notify the widget the conversation is deleted so it can go into its
+                     // configure state.
+@@ -195,6 +199,7 @@ public class ConversationData extends BindableData {
+             // Check if data still bound to the requesting ui element
+             if (isBound(loader.getBindingId())) {
+                 // Clear the conversation meta data
++                mInputToken = null;
+                 mConversationMetadata = new ConversationListItemData();
+                 mListeners.onConversationMetadataUpdated(ConversationData.this);
+             } else {
+@@ -425,12 +430,17 @@ public class ConversationData extends BindableData {
+     private final ConversationParticipantsData mParticipantData;
+     private final SelfParticipantsData mSelfParticipantsData;
+     private ConversationListItemData mConversationMetadata;
++    private String mInputToken;
+     private final SubscriptionListData mSubscriptionListData;
+     private LoaderManager mLoaderManager;
+     private long mLastMessageTimestamp = LAST_MESSAGE_TIMESTAMP_NaN;
+     private int mMessageCount = MESSAGE_COUNT_NaN;
+     private String mLastMessageId;
+ 
++    public String getInputToken() {
++        return mInputToken;
++    }
++
+     public ConversationData(final Context context, final ConversationDataListener listener,
+             final String conversationId) {
+         Assert.isTrue(conversationId != null);
+diff --git a/src/com/android/messaging/datamodel/data/ConversationListData.java b/src/com/android/messaging/datamodel/data/ConversationListData.java
+index c33ebf8..8760156 100644
+--- a/src/com/android/messaging/datamodel/data/ConversationListData.java
++++ b/src/com/android/messaging/datamodel/data/ConversationListData.java
+@@ -100,7 +100,12 @@ public class ConversationListData extends BindableData
+                 case CONVERSATION_LIST_LOADER:
+                     loader = new BoundCursorLoader(bindingId, mContext,
+                             MessagingContentProvider.CONVERSATIONS_URI,
+-                            ConversationListItemData.PROJECTION,
++                            ConversationListItemData.withColumn(
++                                    "(SELECT count(*) FROM messages WHERE "
++                                            + "conversation_id=conversation_list_view._id"
++                                            + " AND read=0 AND message_status >= "
++                                            + MessageData.BUGLE_STATUS_FIRST_INCOMING
++                                            + ") AS unread_count"),
+                             mArchivedMode ? WHERE_ARCHIVED : WHERE_NOT_ARCHIVED,
+                             null,       // selection args
+                             SORT_ORDER);
+diff --git a/src/com/android/messaging/datamodel/data/ConversationListItemData.java b/src/com/android/messaging/datamodel/data/ConversationListItemData.java
+index 73cfbd2..18bb0dc 100644
+--- a/src/com/android/messaging/datamodel/data/ConversationListItemData.java
++++ b/src/com/android/messaging/datamodel/data/ConversationListItemData.java
+@@ -414,6 +414,12 @@ public class ConversationListItemData {
+         ConversationListViewColumns.IS_ENTERPRISE,
+     };
+ 
++    static String[] withColumn(String column) {
++        String[] result = java.util.Arrays.copyOf(PROJECTION, PROJECTION.length + 1);
++        result[PROJECTION.length] = column;
++        return result;
++    }
++
+     private static final int INDEX_ID = 0;
+     private static final int INDEX_CONVERSATION_NAME = 1;
+     private static final int INDEX_CONVERSATION_ICON = 2;
+diff --git a/src/com/android/messaging/ui/AudioPlaybackProgressBar.java b/src/com/android/messaging/ui/AudioPlaybackProgressBar.java
+index 3003d4d..f61cf3f 100644
+--- a/src/com/android/messaging/ui/AudioPlaybackProgressBar.java
++++ b/src/com/android/messaging/ui/AudioPlaybackProgressBar.java
+@@ -19,13 +19,14 @@ package com.android.messaging.ui;
+ import android.animation.ObjectAnimator;
+ import android.animation.TimeAnimator;
+ import android.content.Context;
+-import android.graphics.drawable.ClipDrawable;
+-import android.graphics.drawable.Drawable;
++import android.graphics.Canvas;
++import android.graphics.Paint;
+ import android.os.SystemClock;
+ import android.util.AttributeSet;
+-import android.view.Gravity;
+ import android.widget.ProgressBar;
+ 
++import com.android.messaging.R;
++
+ /**
+  * Shows a styled progress bar that is synchronized with the playback state of an audio attachment.
+  */
+@@ -35,6 +36,7 @@ public class AudioPlaybackProgressBar extends ProgressBar implements PlaybackSta
+     private long mCumulativeTime = 0;
+     private long mCurrentPlayStartTime = 0;
+     private boolean mIncoming = false;
++    private final Paint mBar = new Paint();
+ 
+     public AudioPlaybackProgressBar(final Context context, final AttributeSet attrs) {
+         super(context, attrs);
+@@ -99,13 +101,21 @@ public class AudioPlaybackProgressBar extends ProgressBar implements PlaybackSta
+     }
+ 
+     private void updateAppearance() {
+-        final Drawable drawable =
+-                ConversationDrawables.get().getAudioProgressDrawable(mIncoming);
+-        final ClipDrawable clipDrawable = new ClipDrawable(drawable, Gravity.START,
+-                ClipDrawable.HORIZONTAL);
+-        setProgressDrawable(clipDrawable);
+-        setBackground(ConversationDrawables.get()
+-                .getAudioProgressBackgroundDrawable(mIncoming));
++        mBar.setColor(getContext().getColor(mIncoming ? R.color.chat_primary : R.color.chat_on_primary));
++        invalidate();
++    }
++
++    @Override
++    protected synchronized void onDraw(Canvas canvas) {
++        // Display elapsed playback, without pretending to have waveform samples.
++        float unit = getResources().getDisplayMetrics().density;
++        int count = Math.max(1, (int) (getWidth() / (5 * unit)));
++        float step = (float) getWidth() / count;
++        for (int i = 0; i < count; i++) {
++            int index = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? count - i - 1 : i;
++            mBar.setAlpha(index * getMax() < getProgress() * count ? 255 : 95);
++            canvas.drawRect(i * step, 0, (i + 0.6f) * step, getHeight(), mBar);
++        }
+     }
+ 
+     public void setVisualStyle(final boolean incoming) {
+diff --git a/src/com/android/messaging/ui/ConversationDrawables.java b/src/com/android/messaging/ui/ConversationDrawables.java
+index a9f30c4..b3da33c 100644
+--- a/src/com/android/messaging/ui/ConversationDrawables.java
++++ b/src/com/android/messaging/ui/ConversationDrawables.java
+@@ -18,8 +18,8 @@ package com.android.messaging.ui;
+ 
+ import android.content.Context;
+ import android.content.res.Resources;
+-import android.content.res.TypedArray;
+ import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
+ 
+ import androidx.core.content.res.ResourcesCompat;
+ 
+@@ -34,15 +34,8 @@ import com.android.messaging.util.ImageUtils;
+ public class ConversationDrawables {
+     private static ConversationDrawables sInstance;
+ 
+-    // Cache the color filtered bubble drawables so that we don't need to create a
+-    // new one for each ConversationMessageView.
+-    private Drawable mIncomingBubbleNoArrowDrawable;
+-    private Drawable mOutgoingBubbleNoArrowDrawable;
+     private Drawable mAudioPlayButtonDrawable;
+     private Drawable mAudioPauseButtonDrawable;
+-    private Drawable mIncomingAudioProgressBackgroundDrawable;
+-    private Drawable mOutgoingAudioProgressBackgroundDrawable;
+-    private Drawable mAudioProgressForegroundDrawable;
+     private Drawable mFastScrollThumbDrawable;
+     private Drawable mFastScrollThumbPressedDrawable;
+     private Drawable mFastScrollPreviewDrawableLeft;
+@@ -53,7 +46,6 @@ public class ConversationDrawables {
+     private int mIncomingAudioButtonColor;
+     private int mSelectedBubbleColor;
+     private int mThemeColor;
+-    private TypedArray mColors;
+ 
+     public static ConversationDrawables get() {
+         if (sInstance == null) {
+@@ -76,20 +68,10 @@ public class ConversationDrawables {
+         final Resources resources = mContext.getResources();
+         final Resources.Theme theme = mContext.getTheme();
+ 
+-        mIncomingBubbleNoArrowDrawable = ResourcesCompat.getDrawable(resources,
+-                R.drawable.message_bubble_incoming_no_arrow, theme);
+-        mOutgoingBubbleNoArrowDrawable = ResourcesCompat.getDrawable(resources,
+-                R.drawable.message_bubble_outgoing_no_arrow, theme);
+         mAudioPlayButtonDrawable = ResourcesCompat.getDrawable(resources,
+                 R.drawable.ic_play_light, theme);
+         mAudioPauseButtonDrawable = ResourcesCompat.getDrawable(resources,
+                 R.drawable.ic_pause_light, theme);
+-        mIncomingAudioProgressBackgroundDrawable = ResourcesCompat.getDrawable(resources,
+-                R.drawable.audio_progress_bar_background_incoming, theme);
+-        mOutgoingAudioProgressBackgroundDrawable = ResourcesCompat.getDrawable(resources,
+-                R.drawable.audio_progress_bar_background_outgoing, theme);
+-        mAudioProgressForegroundDrawable = ResourcesCompat.getDrawable(resources,
+-                R.drawable.audio_progress_bar_progress, theme);
+         mFastScrollThumbDrawable = ResourcesCompat.getDrawable(resources,
+                 R.drawable.fastscroll_thumb, theme);
+         mFastScrollThumbPressedDrawable = ResourcesCompat.getDrawable(resources,
+@@ -105,42 +87,23 @@ public class ConversationDrawables {
+                 resources.getColor(R.color.message_audio_button_color_incoming, theme);
+         mSelectedBubbleColor = resources.getColor(R.color.message_bubble_color_selected, theme);
+         mThemeColor = resources.getColor(R.color.primary_color, theme);
+-        mColors = resources.obtainTypedArray(R.array.letter_tile_colors);
+     }
+ 
+-    public Drawable getBubbleDrawable(final boolean selected, final boolean incoming,
+-                                      final boolean isError, final String identifier) {
+-        final Drawable protoDrawable;
+-        if (incoming) {
+-            protoDrawable = mIncomingBubbleNoArrowDrawable;
+-        } else {
+-            protoDrawable = mOutgoingBubbleNoArrowDrawable;
++    public Drawable getBubbleDrawable(boolean selected, boolean incoming, boolean isError) {
++        GradientDrawable bubble = new GradientDrawable();
++        bubble.setColor(selected ? mSelectedBubbleColor :
++                incoming ? mContext.getColor(R.color.chat_surface) : mOutgoingBubbleColor);
++        if (incoming || selected) {
++            int line = Math.max(1, Math.round(mContext.getResources().getDisplayMetrics().density));
++            bubble.setStroke(selected ? line * 2 : line,
++                    selected ? mThemeColor : isError ? mIncomingErrorBubbleColor
++                            : mContext.getColor(R.color.chat_outline_variant));
+         }
+-
+-        int color;
+-        if (selected) {
+-            color = mSelectedBubbleColor;
+-        } else if (incoming) {
+-            if (isError) {
+-                color = mIncomingErrorBubbleColor;
+-            } else {
+-                if (identifier != null &&
+-                        mContext.getResources().getBoolean(R.bool.contact_colors)) {
+-                    int idcolor = Math.abs(identifier.hashCode()) % mColors.length();
+-                    color = mColors.getColor(idcolor, mThemeColor);
+-                } else {
+-                    color = mThemeColor;
+-                }
+-            }
+-        } else {
+-            color = mOutgoingBubbleColor;
+-        }
+-
+-        return ImageUtils.getTintedDrawable(mContext, protoDrawable, color);
++        return bubble;
+     }
+ 
+     private int getAudioButtonColor(final boolean incoming) {
+-        return incoming ? mIncomingAudioButtonColor : mThemeColor;
++        return incoming ? mIncomingAudioButtonColor : mContext.getColor(R.color.chat_on_primary);
+     }
+ 
+     public Drawable getPlayButtonDrawable(final boolean incoming) {
+@@ -153,16 +116,6 @@ public class ConversationDrawables {
+                 mContext, mAudioPauseButtonDrawable, getAudioButtonColor(incoming));
+     }
+ 
+-    public Drawable getAudioProgressDrawable(final boolean incoming) {
+-        return ImageUtils.getTintedDrawable(
+-                mContext, mAudioProgressForegroundDrawable, getAudioButtonColor(incoming));
+-    }
+-
+-    public Drawable getAudioProgressBackgroundDrawable(final boolean incoming) {
+-        return incoming ? mIncomingAudioProgressBackgroundDrawable :
+-            mOutgoingAudioProgressBackgroundDrawable;
+-    }
+-
+     public Drawable getFastScrollThumbDrawable(final boolean pressed) {
+         if (pressed) {
+             return ImageUtils.getTintedDrawable(mContext, mFastScrollThumbPressedDrawable,
+diff --git a/src/com/android/messaging/ui/PermissionCheckActivity.java b/src/com/android/messaging/ui/PermissionCheckActivity.java
+index 1f05c33..bbe6d53 100644
+--- a/src/com/android/messaging/ui/PermissionCheckActivity.java
++++ b/src/com/android/messaging/ui/PermissionCheckActivity.java
+@@ -31,7 +31,6 @@ import androidx.annotation.NonNull;
+ import com.android.messaging.Factory;
+ import com.android.messaging.R;
+ import com.android.messaging.util.OsUtil;
+-import com.android.messaging.util.UiUtils;
+ 
+ /**
+  * Activity to check if the user has required permissions. If not, it will try to prompt the user
+@@ -54,7 +53,6 @@ public class PermissionCheckActivity extends Activity {
+         }
+ 
+         setContentView(R.layout.permission_check_activity);
+-        UiUtils.setStatusBarColor(this, getColor(R.color.permission_check_activity_background));
+ 
+         findViewById(R.id.exit).setOnClickListener(view -> finish());
+ 
+diff --git a/src/com/android/messaging/ui/contact/ContactPickerFragment.java b/src/com/android/messaging/ui/contact/ContactPickerFragment.java
+index 66162bf..d32902f 100644
+--- a/src/com/android/messaging/ui/contact/ContactPickerFragment.java
++++ b/src/com/android/messaging/ui/contact/ContactPickerFragment.java
+@@ -183,6 +183,7 @@ public class ContactPickerFragment extends Fragment implements ContactPickerData
+ 
+         mToolbar = view.findViewById(R.id.toolbar);
+         mToolbar.setNavigationIcon(R.drawable.ic_arrow_back_light);
++        mToolbar.getNavigationIcon().mutate().setTint(requireContext().getColor(R.color.chat_on_surface));
+         mToolbar.setNavigationContentDescription(R.string.back);
+         mToolbar.setNavigationOnClickListener(v -> mHost.onBackButtonPressed());
+ 
+diff --git a/src/com/android/messaging/ui/conversation/ComposeMessageView.java b/src/com/android/messaging/ui/conversation/ComposeMessageView.java
+index 9204fa0..3534732 100644
+--- a/src/com/android/messaging/ui/conversation/ComposeMessageView.java
++++ b/src/com/android/messaging/ui/conversation/ComposeMessageView.java
+@@ -118,12 +118,16 @@ public class ComposeMessageView extends LinearLayout
+     // There is a draft
+     private static final int SEND_WIDGET_MODE_SEND_BUTTON = 3;
+ 
++    private static final String INPUT_CONVERSATION =
++            "org.jesusos.inputmethod.extra.CONVERSATION_ID";
++
+     private PlainTextEditText mComposeEditText;
+     private PlainTextEditText mComposeSubjectText;
+     private TextView mMessageBodySize;
+     private TextView mMmsIndicator;
+     private SimIconView mSelfSendIcon;
+     private ImageButton mSendButton;
++    private ImageButton mVoiceButton;
+     private View mSubjectView;
+     private ImageButton mDeleteSubjectButton;
+     private AttachmentPreview mAttachmentPreview;
+@@ -168,6 +172,22 @@ public class ComposeMessageView extends LinearLayout
+         mBinding = BindingBase.createBinding(this);
+     }
+ 
++    void setInputToken(String token) {
++        // Only the body editor is chat-scoped. Never expose a recipient, draft or thread ID.
++        if (token != null && !token.matches("[0-9a-f]{32}")) token = null;
++        Bundle extras = mComposeEditText.getInputExtras(true);
++        if (TextUtils.equals(extras.getString(INPUT_CONVERSATION), token)) return;
++        if (token == null) {
++            extras.remove(INPUT_CONVERSATION);
++        } else {
++            extras.putString(INPUT_CONVERSATION, token);
++        }
++        if (mComposeEditText.isFocused()) {
++            getContext().getSystemService(android.view.inputmethod.InputMethodManager.class)
++                    .restartInput(mComposeEditText);
++        }
++    }
++
+     /**
+      * Host calls this to bind view to DraftMessageData object
+      */
+@@ -187,6 +207,7 @@ public class ComposeMessageView extends LinearLayout
+      * Host calls this to unbind view
+      */
+     public void unbind() {
++        setInputToken(null);
+         mBinding.unbind();
+         mHost = null;
+         mInputManager.onDetach();
+@@ -251,6 +272,10 @@ public class ComposeMessageView extends LinearLayout
+ 
+         mSubjectView = findViewById(R.id.subject_view);
+ 
++        mVoiceButton = findViewById(R.id.voice_message_button);
++        mVoiceButton.setOnClickListener(v -> mInputManager.openMediaPicker(true /* voice */));
++        mVoiceButton.setOnLongClickListener(v -> mSelfSendIcon.performLongClick());
++
+         mSendButton = findViewById(R.id.send_message_button);
+         mSendButton.setOnClickListener(clickView ->
+                 sendMessageInternal(true /* checkMessageSize */));
+@@ -283,9 +308,10 @@ public class ComposeMessageView extends LinearLayout
+         });
+ 
+         mAttachMediaButton = findViewById(R.id.attach_media_button);
++        setSendWidgetAccessibilityTraversalOrder(mSendWidgetMode);
+         mAttachMediaButton.setOnClickListener(clickView -> {
+             // Showing the media picker is treated as starting to compose the message.
+-            mInputManager.showHideMediaPicker(true /* show */, true /* animate */);
++            mInputManager.openMediaPicker(false /* voice */);
+         });
+ 
+         mAttachmentPreview = findViewById(R.id.attachment_draft_view);
+@@ -720,6 +746,12 @@ public class ComposeMessageView extends LinearLayout
+             mSelfSendIcon.setImageResourceUri(null);
+         }
+ 
++        final boolean showVoice = !hasWorkingDraft && selfSendButtonUri != null
++                && sendWidgetMode == SEND_WIDGET_MODE_SELF_AVATAR;
++        mVoiceButton.setVisibility(showVoice ? VISIBLE : GONE);
++        if (showVoice || sendWidgetMode == SEND_WIDGET_MODE_SIM_SELECTOR) {
++            mSelfSendIcon.setVisibility(showVoice ? GONE : VISIBLE);
++        }
+         if (mSendWidgetMode != sendWidgetMode || sendWidgetMode == SEND_WIDGET_MODE_SIM_SELECTOR) {
+             setSendButtonAccessibility(sendWidgetMode);
+             mSendWidgetMode = sendWidgetMode;
+@@ -836,6 +868,9 @@ public class ComposeMessageView extends LinearLayout
+     private void setSendWidgetAccessibilityTraversalOrder(final int mode) {
+         mAttachMediaButton.setAccessibilityTraversalBefore(R.id.compose_message_text);
+         switch (mode) {
++            case SEND_WIDGET_MODE_SELF_AVATAR:
++                mComposeEditText.setAccessibilityTraversalBefore(R.id.voice_message_button);
++                break;
+             case SEND_WIDGET_MODE_SIM_SELECTOR:
+                 mComposeEditText.setAccessibilityTraversalBefore(R.id.self_send_icon);
+                 break;
+@@ -970,6 +1005,8 @@ public class ComposeMessageView extends LinearLayout
+ 
+     @Override
+     public void setAccessibility(boolean enabled) {
++        mVoiceButton.setImportantForAccessibility(enabled
++                ? IMPORTANT_FOR_ACCESSIBILITY_YES : IMPORTANT_FOR_ACCESSIBILITY_NO);
+         if (enabled) {
+             mAttachMediaButton.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+             mComposeEditText.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+diff --git a/src/com/android/messaging/ui/conversation/ConversationFragment.java b/src/com/android/messaging/ui/conversation/ConversationFragment.java
+index 68fbb21..dda99cf 100644
+--- a/src/com/android/messaging/ui/conversation/ConversationFragment.java
++++ b/src/com/android/messaging/ui/conversation/ConversationFragment.java
+@@ -88,7 +88,6 @@ import com.android.messaging.datamodel.data.ParticipantData;
+ import com.android.messaging.datamodel.data.SubscriptionListData.SubscriptionListEntry;
+ import com.android.messaging.ui.AttachmentPreview;
+ import com.android.messaging.ui.BugleActionBarActivity;
+-import com.android.messaging.ui.ConversationDrawables;
+ import com.android.messaging.ui.SnackBar;
+ import com.android.messaging.ui.UIIntents;
+ import com.android.messaging.ui.animation.PopupTransitionAnimation;
+@@ -606,6 +605,7 @@ public class ConversationFragment extends Fragment implements ConversationDataLi
+         // Bind the compose message view to the DraftMessageData
+         mComposeMessageView.bind(DataModel.get().createDraftMessageData(
+                 mBinding.getData().getConversationId()), this);
++        mComposeMessageView.setInputToken(mBinding.getData().getInputToken());
+ 
+         return view;
+     }
+@@ -929,6 +929,7 @@ public class ConversationFragment extends Fragment implements ConversationDataLi
+         }
+         // Ensure that the action bar is updated with the current data.
+         invalidateOptionsMenu();
++        mComposeMessageView.setInputToken(conversationData.getInputToken());
+         mHost.onConversationMetadataUpdated();
+         mAdapter.notifyDataSetChanged();
+     }
+@@ -1141,6 +1142,7 @@ public class ConversationFragment extends Fragment implements ConversationDataLi
+     @Override
+     public void closeConversation(final String conversationId) {
+         if (TextUtils.equals(conversationId, mConversationId)) {
++            if (mComposeMessageView != null) mComposeMessageView.setInputToken(null);
+             mHost.onFinishCurrentConversation();
+             // TODO: Explicitly transition to ConversationList (or just go back)?
+         }
+@@ -1467,7 +1469,7 @@ public class ConversationFragment extends Fragment implements ConversationDataLi
+     }
+ 
+     private void updateActionAndStatusBarColor(final ActionBar actionBar) {
+-        final int themeColor = ConversationDrawables.get().getConversationThemeColor();
++        final int themeColor = requireContext().getColor(R.color.chat_surface);
+         actionBar.setBackgroundDrawable(new ColorDrawable(themeColor));
+         UiUtils.setStatusBarColor(getActivity(), themeColor);
+     }
+diff --git a/src/com/android/messaging/ui/conversation/ConversationInputManager.java b/src/com/android/messaging/ui/conversation/ConversationInputManager.java
+index 0a5f328..c2012df 100644
+--- a/src/com/android/messaging/ui/conversation/ConversationInputManager.java
++++ b/src/com/android/messaging/ui/conversation/ConversationInputManager.java
+@@ -188,8 +188,15 @@ public class ConversationInputManager implements ConversationInput.ConversationI
+         mMediaInput.resetViewHolderState();
+     }
+ 
+-    public void showHideMediaPicker(final boolean show, final boolean animate) {
+-        showHideInternal(mMediaInput, show, animate);
++    public void openMediaPicker(final boolean voice) {
++        if (!mConversationDataModel.isBound()) return;
++        mMediaInput.mStartingType = voice ? MediaPicker.MEDIA_TYPE_AUDIO : MediaPicker.MEDIA_TYPE_IMAGE;
++        if (mMediaInput.mShowing) {
++            // The user can switch directly between the tray and recorder.
++            mMediaInput.show(true);
++        } else {
++            showHideInternal(mMediaInput, true, true);
++        }
+     }
+ 
+     /**
+@@ -322,11 +329,13 @@ public class ConversationInputManager implements ConversationInput.ConversationI
+         }
+ 
+         private MediaPicker mMediaPicker;
++        private int mStartingType = MediaPicker.MEDIA_TYPE_DEFAULT;
+ 
+         @Override
+         public boolean show(boolean animate) {
+             if (mMediaPicker == null) {
+                 mMediaPicker = getExistingOrCreateMediaPicker();
++                if (mMediaPicker == null) return false;
+                 setConversationThemeColor(ConversationDrawables.get().getConversationThemeColor());
+                 mMediaPicker.setSubscriptionDataProvider(mHost);
+                 mMediaPicker.setDraftMessageDataModel(mDraftDataModel);
+@@ -393,7 +402,8 @@ public class ConversationInputManager implements ConversationInput.ConversationI
+                 });
+             }
+ 
+-            mMediaPicker.open(MediaPicker.MEDIA_TYPE_DEFAULT, animate);
++            mMediaPicker.open(mStartingType, animate);
++            mStartingType = MediaPicker.MEDIA_TYPE_DEFAULT;
+ 
+             return isOpen();
+         }
+diff --git a/src/com/android/messaging/ui/conversation/ConversationMessageView.java b/src/com/android/messaging/ui/conversation/ConversationMessageView.java
+index c58dd0e..5bc9907 100644
+--- a/src/com/android/messaging/ui/conversation/ConversationMessageView.java
++++ b/src/com/android/messaging/ui/conversation/ConversationMessageView.java
+@@ -37,6 +37,7 @@ import android.view.View;
+ import android.view.ViewGroup;
+ import android.view.WindowManager;
+ import android.widget.FrameLayout;
++import android.widget.ImageView;
+ import android.widget.ImageView.ScaleType;
+ import android.widget.LinearLayout;
+ import android.widget.TextView;
+@@ -107,7 +108,7 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+     private View mSubjectView;
+     private TextView mSubjectLabel;
+     private TextView mSubjectText;
+-    private View mDeliveredBadge;
++    private ImageView mDeliveredBadge;
+     private ViewGroup mMessageMetadataView;
+     private ViewGroup mMessageTextAndInfoView;
+     private TextView mSimNameView;
+@@ -400,7 +401,7 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+                 mData.getMmsSubject());
+         final boolean subjectVisible = !TextUtils.isEmpty(subjectText);
+ 
+-        final boolean senderNameVisible = !mOneOnOne && !mData.getCanClusterWithNextMessage()
++        final boolean senderNameVisible = !mOneOnOne && !mData.getCanClusterWithPreviousMessage()
+                 && mData.getIsIncoming();
+         if (senderNameVisible) {
+             mSenderNameTextView.setText(mData.getSenderDisplayName());
+@@ -427,8 +428,8 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+         mDeliveredBadge.setVisibility(deliveredBadgeVisible ? View.VISIBLE : View.GONE);
+ 
+         // Update the sim indicator.
+-        final boolean showSimIconAsIncoming = mData.getIsIncoming() &&
+-                (!mData.hasAttachments() || shouldShowMessageTextBubble());
++        final boolean onSurface = isSelected() || mData.getIsIncoming() ||
++                (mData.hasAttachments() && !shouldShowMessageTextBubble());
+         final SubscriptionListEntry subscriptionEntry =
+                 mHost.getSubscriptionEntryForSelfParticipant(mData.getSelfParticipantId(),
+                         true /* excludeDefault */);
+@@ -440,21 +441,20 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+                     R.string.incoming_sim_name_text, subscriptionEntry.displayName) :
+                         subscriptionEntry.displayName;
+             mSimNameView.setText(simNameText);
+-            mSimNameView.setTextColor(showSimIconAsIncoming ? getResources().getColor(
+-                    R.color.timestamp_text_incoming, getContext().getTheme()) :
+-                    subscriptionEntry.displayColor);
++            mSimNameView.setTextColor(getContext().getColor(
++                    onSurface ? R.color.chat_on_surface_variant : R.color.chat_on_primary));
+             mSimNameView.setVisibility(VISIBLE);
+         } else {
+             mSimNameView.setText(null);
+             mSimNameView.setVisibility(GONE);
+         }
+ 
+-        final boolean metadataVisible = senderNameVisible || statusVisible
++        final boolean metadataVisible = statusVisible
+                 || deliveredBadgeVisible || simNameVisible;
+         mMessageMetadataView.setVisibility(metadataVisible ? View.VISIBLE : View.GONE);
+ 
+         final boolean messageTextAndOrInfoVisible = titleVisible || subjectVisible
+-                || mData.hasText() || metadataVisible;
++                || mData.hasText() || senderNameVisible || metadataVisible;
+         mMessageTextAndInfoView.setVisibility(
+                 messageTextAndOrInfoVisible ? View.VISIBLE : View.GONE);
+ 
+@@ -689,8 +689,7 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+                 textBackground = drawableProvider.getBubbleDrawable(
+                         isSelected(),
+                         incoming,
+-                        mData.hasIncomingErrorStatus(),
+-                        mData.getSenderContactLookupKey());
++                        mData.hasIncomingErrorStatus());
+                 textMinHeight = messageTextMinHeightDefault;
+                 textTopMargin = messageTopPaddingClustered;
+                 textTopPadding = textTopPaddingDefault;
+@@ -717,8 +716,7 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+             textBackground = drawableProvider.getBubbleDrawable(
+                     isSelected(),
+                     incoming,
+-                    mData.hasIncomingErrorStatus(),
+-                    mData.getSenderContactLookupKey());
++                    mData.hasIncomingErrorStatus());
+             textMinHeight = messageTextMinHeightDefault;
+             textTopMargin = 0;
+             textTopPadding = textTopPaddingDefault;
+@@ -960,14 +958,17 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+         if (infoColorResId >= 0) {
+             mMmsInfoTextView.setTextColor(getResources().getColor(infoColorResId, theme));
+         }
+-        if (timestampColorResId == R.color.timestamp_text_incoming &&
+-                mData.hasAttachments() && !shouldShowMessageTextBubble()) {
+-            timestampColorResId = R.color.timestamp_text_outgoing;
++        if (mData.hasAttachments() && !shouldShowMessageTextBubble()) {
++            timestampColorResId = timestampColorResId == R.color.message_failed_timestamp_text
++                    || timestampColorResId == R.color.message_download_failed_timestamp_text
++                    ? R.color.chat_error : R.color.chat_on_surface_variant;
+         }
+-        mStatusTextView.setTextColor(getResources().getColor(timestampColorResId, theme));
++        final int timestampColor = getResources().getColor(timestampColorResId, theme);
++        mStatusTextView.setTextColor(timestampColor);
++        mDeliveredBadge.setColorFilter(timestampColor);
+ 
+         mSubjectLabel.setTextColor(getResources().getColor(subjectLabelColorResId, theme));
+-        mSenderNameTextView.setTextColor(getResources().getColor(timestampColorResId, theme));
++        mSenderNameTextView.setTextColor(getContext().getColor(R.color.chat_primary));
+     }
+ 
+     /**
+@@ -1076,8 +1077,7 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+             final AudioAttachmentView audioView = (AudioAttachmentView) view;
+             audioView.bindMessagePartData(attachment, mData.getIsIncoming(), isSelected());
+             audioView.setBackground(ConversationDrawables.get().getBubbleDrawable(
+-                    isSelected(), mData.getIsIncoming(), mData.hasIncomingErrorStatus(),
+-                    mData.getSenderContactLookupKey()));
++                    isSelected(), mData.getIsIncoming(), mData.hasIncomingErrorStatus()));
+         }
+ 
+         @Override
+@@ -1093,8 +1093,7 @@ public class ConversationMessageView extends FrameLayout implements View.OnClick
+             personView.bind(DataModel.get().createVCardContactItemData(getContext(),
+                     attachment));
+             personView.setBackground(ConversationDrawables.get().getBubbleDrawable(
+-                    isSelected(), mData.getIsIncoming(), mData.hasIncomingErrorStatus(),
+-                    mData.getSenderContactLookupKey()));
++                    isSelected(), mData.getIsIncoming(), mData.hasIncomingErrorStatus()));
+             final int nameTextColorRes;
+             final int detailsTextColorRes;
+             if (isSelected()) {
+diff --git a/src/com/android/messaging/ui/conversationlist/ConversationListItemView.java b/src/com/android/messaging/ui/conversationlist/ConversationListItemView.java
+index e36f782..a9c68a5 100644
+--- a/src/com/android/messaging/ui/conversationlist/ConversationListItemView.java
++++ b/src/com/android/messaging/ui/conversationlist/ConversationListItemView.java
+@@ -57,7 +57,6 @@ import com.android.messaging.ui.SnackBarInteraction;
+ import com.android.messaging.util.Assert;
+ import com.android.messaging.util.ImageUtils;
+ import com.android.messaging.util.PhoneUtils;
+-import com.android.messaging.util.Typefaces;
+ import com.android.messaging.util.UiUtils;
+ import com.android.messaging.util.UriUtil;
+ 
+@@ -126,6 +125,8 @@ public class ConversationListItemView extends FrameLayout implements OnClickList
+     private TextView mSnippetTextView;
+     private TextView mSubjectTextView;
+     private TextView mTimestampTextView;
++    private TextView mUnreadBadge;
++    private int mUnreadCount;
+     private ContactIconView mContactIconView;
+     private ImageView mContactCheckmarkView;
+     private ImageView mFailedStatusIconView;
+@@ -152,6 +153,7 @@ public class ConversationListItemView extends FrameLayout implements OnClickList
+         mSubjectTextView = findViewById(R.id.conversation_subject);
+         mWorkProfileIconView = findViewById(R.id.work_profile_icon);
+         mTimestampTextView = findViewById(R.id.conversation_timestamp);
++        mUnreadBadge = findViewById(R.id.chat_unread);
+         mContactIconView = findViewById(R.id.conversation_icon);
+         mContactCheckmarkView = findViewById(R.id.conversation_checkmark);
+         mFailedStatusIconView = findViewById(R.id.conversation_failed_status_icon);
+@@ -167,8 +169,8 @@ public class ConversationListItemView extends FrameLayout implements OnClickList
+         mListItemReadColor = resources.getColor(R.color.conversation_list_item_read, theme);
+         mListItemUnreadColor = resources.getColor(R.color.conversation_list_item_unread, theme);
+ 
+-        mListItemReadTypeface = Typefaces.getRobotoNormal();
+-        mListItemUnreadTypeface = Typefaces.getRobotoBold();
++        mListItemReadTypeface = Typeface.MONOSPACE;
++        mListItemUnreadTypeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
+ 
+         setTransitionGroup(true);
+     }
+@@ -191,8 +193,8 @@ public class ConversationListItemView extends FrameLayout implements OnClickList
+     }
+ 
+     private void setConversationName() {
+-        if (mData.getIsRead() || mData.getShowDraft()) {
+-            mConversationNameView.setTextColor(mListItemReadColor);
++        if (mUnreadCount == 0 || mData.getShowDraft()) {
++            mConversationNameView.setTextColor(getContext().getColor(R.color.chat_on_surface));
+             mConversationNameView.setTypeface(mListItemReadTypeface);
+         } else {
+             mConversationNameView.setTextColor(mListItemUnreadColor);
+@@ -365,6 +367,10 @@ public class ConversationListItemView extends FrameLayout implements OnClickList
+         // Update our UI model
+         mHostInterface = hostInterface;
+         mData.bind(cursor);
++        final int unreadIndex = cursor.getColumnIndex("unread_count");
++        mUnreadCount = unreadIndex < 0 ? 0 : cursor.getInt(unreadIndex);
++        mUnreadBadge.setVisibility(mUnreadCount > 0 ? VISIBLE : GONE);
++        mUnreadBadge.setText(mUnreadCount > 99 ? "99+" : Integer.toString(mUnreadCount));
+ 
+         resetAnimatingState();
+ 
+@@ -379,7 +385,7 @@ public class ConversationListItemView extends FrameLayout implements OnClickList
+         final int typefaceStyle = mData.getShowDraft() ? Typeface.ITALIC : Typeface.NORMAL;
+         final String snippetText = getSnippetText();
+ 
+-        if (mData.getIsRead() || mData.getShowDraft()) {
++        if (mUnreadCount == 0 || mData.getShowDraft()) {
+             maxLines = TextUtils.isEmpty(snippetText) ? 0 : NO_UNREAD_SNIPPET_LINE_COUNT;
+             color = mListItemReadColor;
+             typeface = mListItemReadTypeface;
+@@ -402,6 +408,12 @@ public class ConversationListItemView extends FrameLayout implements OnClickList
+         setContentDescription(buildContentDescription(resources, mData,
+                 mConversationNameView.getPaint()));
+ 
++        if (mUnreadCount > 0) {
++            setContentDescription(TextUtils.concat(getContentDescription(), ", ",
++                    resources.getQuantityString(R.plurals.notification_new_messages,
++                            mUnreadCount, mUnreadCount)));
++        }
++
+         final boolean isDefaultSmsApp = PhoneUtils.getDefault().isDefaultSmsApp();
+         // don't show the error state unless we're the default sms app
+         if (mData.getIsFailedStatus() && isDefaultSmsApp) {
+diff --git a/src/com/android/messaging/ui/mediapicker/AudioMediaChooser.java b/src/com/android/messaging/ui/mediapicker/AudioMediaChooser.java
+index 9236552..6c09133 100644
+--- a/src/com/android/messaging/ui/mediapicker/AudioMediaChooser.java
++++ b/src/com/android/messaging/ui/mediapicker/AudioMediaChooser.java
+@@ -41,13 +41,13 @@ class AudioMediaChooser extends MediaChooser implements
+     AudioMediaChooser(final MediaPicker mediaPicker) {
+         super(mediaPicker);
+         mRequestPermissionLauncher = mediaPicker.registerForActivityResult(
+-                new ActivityResultContracts.RequestPermission(), granted -> {
+-                    if (mEnabledView == null) {
+-                        return;
+-                    }
+-                    mEnabledView.setVisibility(granted ? View.VISIBLE : View.GONE);
+-                    mMissingPermissionView.setVisibility(granted ? View.GONE : View.VISIBLE);
+-        });
++                new ActivityResultContracts.RequestPermission(), this::updatePermissionState);
++    }
++
++    private void updatePermissionState(boolean granted) {
++        if (mEnabledView == null) return;
++        mEnabledView.setVisibility(granted ? View.VISIBLE : View.GONE);
++        mMissingPermissionView.setVisibility(granted ? View.GONE : View.VISIBLE);
+     }
+ 
+     @Override
+@@ -88,6 +88,8 @@ class AudioMediaChooser extends MediaChooser implements
+         view.setThemeColor(mMediaPicker.getConversationThemeColor());
+         mEnabledView = view.findViewById(R.id.mediapicker_enabled);
+         mMissingPermissionView = view.findViewById(R.id.missing_permission_view);
++        // A permission result can arrive before the deferred chooser page is inflated.
++        updatePermissionState(OsUtil.hasRecordAudioPermission());
+         return view;
+     }
+ 
+diff --git a/src/com/android/messaging/ui/mediapicker/AudioRecordView.java b/src/com/android/messaging/ui/mediapicker/AudioRecordView.java
+index a1f5a14..3c4beaa 100644
+--- a/src/com/android/messaging/ui/mediapicker/AudioRecordView.java
++++ b/src/com/android/messaging/ui/mediapicker/AudioRecordView.java
+@@ -18,7 +18,6 @@ package com.android.messaging.ui.mediapicker;
+ 
+ import android.content.Context;
+ import android.content.res.Resources;
+-import android.graphics.Color;
+ import android.graphics.PorterDuff;
+ import android.graphics.Rect;
+ import android.graphics.Typeface;
+@@ -226,11 +225,12 @@ public class AudioRecordView extends FrameLayout implements
+         final GradientDrawable backgroundDrawable = ((GradientDrawable) ResourcesCompat.getDrawable(
+                 res, R.drawable.audio_record_control_button_background, theme));
+         if (isRecording()) {
+-            foregroundDrawable.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_ATOP);
++            foregroundDrawable.setColorFilter(getContext().getColor(R.color.chat_on_primary),
++                    PorterDuff.Mode.SRC_ATOP);
+             backgroundDrawable.setColor(mThemeColor);
+         } else {
+             foregroundDrawable.setColorFilter(mThemeColor, PorterDuff.Mode.SRC_ATOP);
+-            backgroundDrawable.setColor(Color.WHITE);
++            backgroundDrawable.setColor(getContext().getColor(R.color.chat_surface));
+         }
+         mRecordButtonVisual.setImageDrawable(foregroundDrawable);
+         mRecordButtonVisual.setBackground(backgroundDrawable);
+diff --git a/src/com/android/messaging/ui/mediapicker/DocumentImagePicker.java b/src/com/android/messaging/ui/mediapicker/DocumentImagePicker.java
+index 305fdd4..69de351 100644
+--- a/src/com/android/messaging/ui/mediapicker/DocumentImagePicker.java
++++ b/src/com/android/messaging/ui/mediapicker/DocumentImagePicker.java
+@@ -16,11 +16,13 @@
+  */
+ package com.android.messaging.ui.mediapicker;
+ 
+-import android.content.Intent;
++import android.content.ActivityNotFoundException;
++import android.content.ContentResolver;
+ import android.net.Uri;
+-import android.os.Bundle;
+ import android.os.Handler;
+ import android.os.Looper;
++import android.support.v7.mms.pdu.ContentType;
++import android.widget.Toast;
+ 
+ import androidx.activity.result.ActivityResultLauncher;
+ import androidx.activity.result.PickVisualMediaRequest;
+@@ -28,15 +30,14 @@ import androidx.activity.result.contract.ActivityResultContracts;
+ import androidx.fragment.app.Fragment;
+ 
+ import com.android.messaging.Factory;
++import com.android.messaging.R;
+ import com.android.messaging.datamodel.MediaScratchFileProvider;
+ import com.android.messaging.datamodel.data.PendingAttachmentData;
+-import com.android.messaging.ui.UIIntents;
+ import com.android.messaging.util.BugleGservicesKeys;
+ import com.android.messaging.util.LogUtil;
+ import com.android.messaging.util.FileUtil;
+ import com.android.messaging.util.ImageUtils;
+ 
+-import java.util.ArrayList;
+ import java.util.List;
+ import java.util.concurrent.ExecutorService;
+ import java.util.concurrent.Executors;
+@@ -70,6 +71,7 @@ public class DocumentImagePicker {
+     private static final String EXTRA_PHOTO_URL = "photo_url";
+ 
+     private final ActivityResultLauncher<PickVisualMediaRequest> mPickMultipleMedia;
++    private final ActivityResultLauncher<String[]> mPickFile;
+ 
+     /**
+      * Creates a new instance of DocumentImagePicker.
+@@ -90,6 +92,21 @@ public class DocumentImagePicker {
+                         onDocumentsPicked(uris);
+                     }
+                 });
++        mPickFile = mFragment.registerForActivityResult(
++                new ActivityResultContracts.OpenDocument(), uri -> {
++                    if (uri != null && ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
++                        prepareDocumentForAttachment(uri, true);
++                    }
++                });
++    }
++
++    void launchFilePicker() {
++        try {
++            mPickFile.launch(new String[]{"image/*", "video/*", "audio/*"});
++        } catch (ActivityNotFoundException e) {
++            Toast.makeText(mFragment.requireContext(), R.string.activity_not_found_message,
++                    Toast.LENGTH_SHORT).show();
++        }
+     }
+ 
+     /**
+@@ -103,11 +120,18 @@ public class DocumentImagePicker {
+ 
+     public void onDocumentsPicked(List<Uri> uris) {
+         for (Uri uri: uris) {
+-            prepareDocumentForAttachment(uri);
++            prepareDocumentForAttachment(uri, false);
+         }
+     }
+ 
+-    private void prepareDocumentForAttachment(final Uri documentUri) {
++    private void showAttachmentError() {
++        if (mFragment.isAdded()) {
++            Toast.makeText(mFragment.requireContext(), R.string.attachment_load_failed_dialog_message,
++                    Toast.LENGTH_SHORT).show();
++        }
++    }
++
++    private void prepareDocumentForAttachment(final Uri documentUri, boolean fromFile) {
+         // Notify our listener with a PendingAttachmentData containing the metadata.
+         // Asynchronously get the content type for the picked image since
+         // ImageUtils.getContentType() potentially involves I/O and can be expensive.
+@@ -124,13 +148,22 @@ public class DocumentImagePicker {
+                 }
+                 contentType = null;
+             } else {
+-                contentType = ImageUtils.getContentType(
+-                        Factory.get().getApplicationContext().getContentResolver(), documentUri);
++                ContentResolver resolver = Factory.get().getApplicationContext().getContentResolver();
++                // Document IDs need not contain a filename. Never guess an image type for File.
++                try {
++                    contentType = fromFile ? resolver.getType(documentUri)
++                            : ImageUtils.getContentType(resolver, documentUri);
++                } catch (SecurityException | IllegalArgumentException e) {
++                    handler.post(this::showAttachmentError);
++                    return;
++                }
+             }
+ 
+             handler.post(() -> {
+-                if (contentType == null) {
+-                    return;     // bad uri on input
++                if (!ContentType.isImageType(contentType) && !ContentType.isVideoType(contentType)
++                        && !ContentType.isAudioType(contentType)) {
++                    showAttachmentError();
++                    return;
+                 }
+                 // Ask the listener to create a temporary placeholder item to show the progress.
+                 final PendingAttachmentData pendingItem =
+@@ -139,5 +172,6 @@ public class DocumentImagePicker {
+                 mListener.onDocumentSelected(pendingItem);
+             });
+         });
++        executor.shutdown();
+     }
+ }
+diff --git a/src/com/android/messaging/ui/mediapicker/GalleryMediaChooser.java b/src/com/android/messaging/ui/mediapicker/GalleryMediaChooser.java
+index 9dbc2ed..179f330 100644
+--- a/src/com/android/messaging/ui/mediapicker/GalleryMediaChooser.java
++++ b/src/com/android/messaging/ui/mediapicker/GalleryMediaChooser.java
+@@ -64,14 +64,25 @@ class GalleryMediaChooser extends MediaChooser {
+                 container /* root */,
+                 false /* attachToRoot */);
+ 
+-        final View enabledView = view.findViewById(R.id.mediapicker_enabled);
+-        enabledView.setOnClickListener(v -> {
+-            // Launch an external picker to pick item from document picker as attachment.
+-            mDocumentImagePicker.launchPicker();
+-        });
++        bindChooser(view, R.id.attach_camera, CameraMediaChooser.class);
++        bindChooser(view, R.id.attach_contact, ContactMediaChooser.class);
++        bindChooser(view, R.id.attach_voice, AudioMediaChooser.class);
++        view.findViewById(R.id.attach_photos).setOnClickListener(
++                v -> mDocumentImagePicker.launchPicker());
++        view.findViewById(R.id.attach_file).setOnClickListener(
++                v -> mDocumentImagePicker.launchFilePicker());
+         return view;
+     }
+ 
++    private void bindChooser(View root, int id, Class<? extends MediaChooser> type) {
++        View tile = root.findViewById(id);
++        if (mMediaPicker.findEnabledChooser(type) == null) {
++            tile.setVisibility(View.GONE);
++        } else {
++            tile.setOnClickListener(v -> mMediaPicker.selectEnabledChooser(type));
++        }
++    }
++
+     @Override
+     int getActionBarTitleResId() {
+         return R.string.mediapicker_gallery_title;
+diff --git a/src/com/android/messaging/ui/mediapicker/MediaChooser.java b/src/com/android/messaging/ui/mediapicker/MediaChooser.java
+index eb66cc2..78c9cd6 100644
+--- a/src/com/android/messaging/ui/mediapicker/MediaChooser.java
++++ b/src/com/android/messaging/ui/mediapicker/MediaChooser.java
+@@ -135,7 +135,10 @@ abstract class MediaChooser extends BasePagerViewHolder
+             actionBar.setDisplayHomeAsUpEnabled(true);
+             actionBar.show();
+             // Use X instead of <- in the action bar
+-            actionBar.setHomeAsUpIndicator(R.drawable.ic_cancel_small_light);
++            android.graphics.drawable.Drawable close =
++                    getContext().getDrawable(R.drawable.ic_cancel_small_light).mutate();
++            close.setTint(getContext().getColor(R.color.chat_on_surface));
++            actionBar.setHomeAsUpIndicator(close);
+             actionBar.setTitle(actionBarTitleResId);
+         }
+     }
+diff --git a/src/com/android/messaging/ui/mediapicker/MediaPicker.java b/src/com/android/messaging/ui/mediapicker/MediaPicker.java
+index c362398..18f0dd0 100644
+--- a/src/com/android/messaging/ui/mediapicker/MediaPicker.java
++++ b/src/com/android/messaging/ui/mediapicker/MediaPicker.java
+@@ -192,6 +192,7 @@ public class MediaPicker extends Fragment implements DraftMessageSubscriptionDat
+         if (mStartingMediaTypeOnAttach != MEDA_TYPE_INVALID) {
+             // open() was previously called. Do the pending open now.
+             doOpen(mStartingMediaTypeOnAttach, mAnimateOnAttach);
++            mStartingMediaTypeOnAttach = MEDA_TYPE_INVALID;
+         }
+     }
+ 
+@@ -347,6 +348,14 @@ public class MediaPicker extends Fragment implements DraftMessageSubscriptionDat
+                 // getActivity() will be null at this point
+                 Factory.get().getApplicationContext());
+ 
++        // Both camera and gallery offer images, and gallery also accepts audio.
++        // Route explicit compose actions to the correct page, even on an open panel.
++        if (startingMediaType == MEDIA_TYPE_IMAGE) {
++            selectEnabledChooser(GalleryMediaChooser.class);
++        } else if (startingMediaType == MEDIA_TYPE_AUDIO) {
++            selectEnabledChooser(AudioMediaChooser.class);
++        }
++
+         // If no specific starting type is specified (i.e. MEDIA_TYPE_DEFAULT), try to get the
+         // last opened chooser index from shared prefs.
+         if (startingMediaType == MEDIA_TYPE_DEFAULT) {
+@@ -384,6 +393,18 @@ public class MediaPicker extends Fragment implements DraftMessageSubscriptionDat
+         }
+     }
+ 
++    MediaChooser findEnabledChooser(Class<? extends MediaChooser> type) {
++        for (MediaChooser chooser : mEnabledChoosers) {
++            if (type.isInstance(chooser)) return chooser;
++        }
++        return null;
++    }
++
++    void selectEnabledChooser(Class<? extends MediaChooser> type) {
++        MediaChooser chooser = findEnabledChooser(type);
++        if (chooser != null) selectChooser(chooser);
++    }
++
+     /** @return True if the media picker is open */
+     public boolean isOpen() {
+         return mOpen;
+@@ -442,6 +463,7 @@ public class MediaPicker extends Fragment implements DraftMessageSubscriptionDat
+     /** Hides the media picker, and frees up any resources it’s using */
+     public void dismiss(final boolean animate) {
+         mOpen = false;
++        mStartingMediaTypeOnAttach = MEDA_TYPE_INVALID;
+         if (mMediaPickerPanel != null) {
+             mMediaPickerPanel.setExpanded(false, animate, MediaPickerPanel.PAGE_NOT_SET);
+         }
+diff --git a/src/com/android/messaging/widget/WidgetConversationService.java b/src/com/android/messaging/widget/WidgetConversationService.java
+index 6b854c3..18fac1f 100644
+--- a/src/com/android/messaging/widget/WidgetConversationService.java
++++ b/src/com/android/messaging/widget/WidgetConversationService.java
+@@ -378,8 +378,8 @@ public class WidgetConversationService extends RemoteViewsService {
+                 final Spannable colorStr = new SpannableString(statusText);
+                 if (showInRed) {
+                     colorStr.setSpan(new ForegroundColorSpan(
+-                            mContext.getResources().getColor(R.color.timestamp_text_failed,
+-                                    mContext.getTheme())),
++                            mContext.getColor(message.getIsIncoming()
++                                    ? R.color.widget_incoming_error : R.color.widget_outgoing_error)),
+                             0, statusText.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                 }
+                 remoteViews.setTextViewText(R.id.date, colorStr);

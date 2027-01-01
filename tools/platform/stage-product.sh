@@ -100,10 +100,10 @@ arm64)
 esac
 for file in .repo/manifest.xml "$hook" "$product"; do
   [[ -f $file && $(realpath -e -- "$file") == "$platform/$file" ]] ||
-    fail "Run from the synced LineageOS platform root"
+    fail "Run from the synced JesusOS platform root"
 done
 grep -Fxq "\$(call inherit-product-if-exists, vendor/extra/product.mk)" "$hook" ||
-  fail "Expected the LineageOS vendor/extra hook"
+  fail "Expected the vendor/extra hook"
 [[ -d $app/src && $(realpath -e -- "$app") == "$app" ]] ||
   fail "Missing or symlinked JesusAssistant source"
 
@@ -310,4 +310,4 @@ if [[ -n $previous ]]; then
 else
   mv --no-copy --update=none-fail -T -- "$stage" "$target"
 fi
-echo "Staged JesusAssistant for the LineageOS phone userdebug product"
+echo "Staged JesusAssistant for the JesusOS phone userdebug product"
