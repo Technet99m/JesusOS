@@ -1693,7 +1693,7 @@ index 9c481b7e713f23a24c48ecda07119083c23a0456..54eb06bfb53d61584284587ad6a65f7d
  
      <style name="Theme.DeskClock.Settings">
 diff --git a/src/com/android/deskclock/AlarmClockFragment.java b/src/com/android/deskclock/AlarmClockFragment.java
-index fcb74854e4ad8d59c990a9e026938ffa6623e62b..6744d837ea392db098f8b2f353fb574c0a0b69c8 100644
+index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c99036dbf0 100644
 --- a/src/com/android/deskclock/AlarmClockFragment.java
 +++ b/src/com/android/deskclock/AlarmClockFragment.java
 @@ -22,33 +22,37 @@ import android.app.Activity;
@@ -1866,7 +1866,16 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..6744d837ea392db098f8b2f353fb574c
          return v;
      }
  
-@@ -262,8 +225,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -191,6 +154,8 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+         if (!isTabSelected()) {
+             TimePickerDialogFragment.removeTimeEditDialog(getParentFragmentManager());
+         }
++        // The editor leads to the settings, where the first day of the week may have changed.
++        mItemAdapter.notifyDataSetChanged();
+     }
+ 
+     @Override
+@@ -262,8 +227,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
      @Override
      public void onSaveInstanceState(@NonNull Bundle outState) {
          super.onSaveInstanceState(outState);
@@ -1875,7 +1884,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..6744d837ea392db098f8b2f353fb574c
      }
  
      @Override
-@@ -272,9 +233,33 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -272,9 +235,29 @@ public final class AlarmClockFragment extends DeskClockFragment implements
          ToastManager.cancelToast();
      }
  
@@ -1904,15 +1913,11 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..6744d837ea392db098f8b2f353fb574c
 +            // New alarms start with the sound chosen last.
 +            DataModel.getDataModel().setDefaultAlarmRingtoneUri(alarm.alert);
 +        }
-+        // A new name or sound keeps a snoozed alarm snoozed.
-+        final boolean minor = alarm.enabled == before.enabled && alarm.hour == before.hour
-+                && alarm.minutes == before.minutes && alarm.daysOfWeek.equals(before.daysOfWeek);
-+        setSmoothScrollStableId(alarm.id);
-+        mAlarmUpdateHandler.asyncUpdateAlarm(alarm, !minor && alarm.enabled, minor);
++        mAlarmUpdateHandler.asyncEditAlarm(before, alarm);
      }
  
      @NonNull
-@@ -322,26 +307,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -322,26 +305,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
              mCurrentUpdateToken = updateToken;
              mItemAdapter.setItems(items);
  
@@ -1939,7 +1944,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..6744d837ea392db098f8b2f353fb574c
              // Scroll to the selected alarm.
              if (mScrollToAlarmId != Alarm.INVALID_ID) {
                  scrollToAlarm(mScrollToAlarmId);
-@@ -365,8 +330,8 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -365,8 +328,8 @@ public final class AlarmClockFragment extends DeskClockFragment implements
          }
  
          if (alarmPosition >= 0) {
@@ -1950,7 +1955,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..6744d837ea392db098f8b2f353fb574c
          } else {
              // Trying to display a deleted alarm should only happen from a missed notification for
              // an alarm that has been marked deleted after use.
-@@ -386,15 +351,12 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -386,15 +349,12 @@ public final class AlarmClockFragment extends DeskClockFragment implements
  
      @Override
      public void onFabClick(@NonNull ImageView fab) {
@@ -1968,7 +1973,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..6744d837ea392db098f8b2f353fb574c
      }
  
      @Override
-@@ -405,12 +367,10 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -405,12 +365,10 @@ public final class AlarmClockFragment extends DeskClockFragment implements
  
      @Override
      public int getFabTargetVisibility() {
@@ -1982,7 +1987,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..6744d837ea392db098f8b2f353fb574c
          TimePickerDialogFragment.show(this);
      }
  
-@@ -419,8 +379,43 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -419,8 +377,43 @@ public final class AlarmClockFragment extends DeskClockFragment implements
          mAlarmTimeClickHandler.onTimeSet(hourOfDay, minute);
      }
  
@@ -2029,7 +2034,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..6744d837ea392db098f8b2f353fb574c
  
      /**
 diff --git a/src/com/android/deskclock/DeskClock.java b/src/com/android/deskclock/DeskClock.java
-index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..e02b73be943db39b66642785a0e145cb49be144e 100644
+index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..5e61fc042e76c651bfade7e07c69e02194a3ad18 100644
 --- a/src/com/android/deskclock/DeskClock.java
 +++ b/src/com/android/deskclock/DeskClock.java
 @@ -44,22 +44,19 @@ import androidx.annotation.NonNull;
@@ -2198,7 +2203,16 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..e02b73be943db39b66642785a0e145cb
      /**
       * Listens for keyboard activity for the tab fragments to handle if necessary. A tab may want to
       * respond to key presses even if they are not currently focused.
-@@ -534,15 +524,23 @@ public class DeskClock extends BaseActivity
+@@ -411,6 +401,8 @@ public class DeskClock extends BaseActivity
+ 
+     @Override
+     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
++        // Fragments get the answers they asked for, such as an edited alarm, through this call.
++        super.onActivityResult(requestCode, resultCode, data);
+         // Recreate the activity if any settings have been changed
+         if (requestCode == SettingsMenuItemController.REQUEST_CHANGE_SETTINGS
+                 && resultCode == RESULT_OK) {
+@@ -534,15 +526,23 @@ public class DeskClock extends BaseActivity
      }
  
      /**
@@ -3107,10 +3121,10 @@ index 00091abb42da77460de9dc64348013ec8084ed78..11e10bf9f88edae605702817a56c5ef5
  }
 diff --git a/src/com/android/deskclock/alarms/AlarmEditActivity.java b/src/com/android/deskclock/alarms/AlarmEditActivity.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..af9d64c221ae52a60a9acf123ee24f9ac67d24e0
+index 0000000000000000000000000000000000000000..6f834d3b31cb6de44df8f8f77aa7e6b2d7fabbfa
 --- /dev/null
 +++ b/src/com/android/deskclock/alarms/AlarmEditActivity.java
-@@ -0,0 +1,258 @@
+@@ -0,0 +1,253 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -3237,16 +3251,6 @@ index 0000000000000000000000000000000000000000..af9d64c221ae52a60a9acf123ee24f9a
 +            }
 +        });
 +
-+        final List<Integer> weekdays =
-+                DataModel.getDataModel().getWeekdayOrder().getCalendarDays();
-+        for (int i = 0; i < DAYS.length; i++) {
-+            final int weekday = weekdays.get(i);
-+            final CheckBox day = findViewById(DAYS[i]);
-+            day.setText(UiDataModel.getUiDataModel().getShortWeekday(weekday));
-+            day.setContentDescription(UiDataModel.getUiDataModel().getLongWeekday(weekday));
-+            onCheck(DAYS[i], on -> mAlarm.daysOfWeek = mAlarm.daysOfWeek.setBit(weekday, on));
-+        }
-+
 +        onClick(R.id.delete, v -> finishWith(new Intent().putExtra(EXTRA_DELETE, true)));
 +        onClick(R.id.save, v -> finishWith(new Intent().putExtra(EXTRA_ALARM, mAlarm)));
 +    }
@@ -3254,7 +3258,7 @@ index 0000000000000000000000000000000000000000..af9d64c221ae52a60a9acf123ee24f9a
 +    @Override
 +    protected void onResume() {
 +        super.onResume();
-+        // The settings for all alarms may have changed.
++        // The settings for all alarms, or the first day of the week, may have changed.
 +        bind();
 +    }
 +
@@ -3302,9 +3306,14 @@ index 0000000000000000000000000000000000000000..af9d64c221ae52a60a9acf123ee24f9a
 +
 +        final List<Integer> weekdays = model.getWeekdayOrder().getCalendarDays();
 +        for (int i = 0; i < DAYS.length; i++) {
-+            final boolean on = mAlarm.daysOfWeek.isBitOn(weekdays.get(i));
-+            check(DAYS[i], on);
++            final int weekday = weekdays.get(i);
++            final boolean on = mAlarm.daysOfWeek.isBitOn(weekday);
 +            final CheckBox day = findViewById(DAYS[i]);
++            day.setText(UiDataModel.getUiDataModel().getShortWeekday(weekday));
++            day.setContentDescription(UiDataModel.getUiDataModel().getLongWeekday(weekday));
++            onCheck(DAYS[i], checked ->
++                    mAlarm.daysOfWeek = mAlarm.daysOfWeek.setBit(weekday, checked));
++            day.setChecked(on);
 +            day.setTypeface(day.getTypeface(), on ? Typeface.BOLD : Typeface.NORMAL);
 +        }
 +        mConfirmDiscard.setEnabled(!same(mOriginal, mAlarm));
@@ -3572,17 +3581,143 @@ index f74974b2c02b3a8fac6d2c3d4194413ef2bc63bc..3394216233901a766effba9947421bd6
      }
  }
 diff --git a/src/com/android/deskclock/alarms/AlarmUpdateHandler.java b/src/com/android/deskclock/alarms/AlarmUpdateHandler.java
-index 1e46f6ee798978411589d3cfb0cb331bf3ed1fef..1cdc44f8ee31a92926c260cdb813eab9b61ce65d 100644
+index 1e46f6ee798978411589d3cfb0cb331bf3ed1fef..200cb899dfc7d70043ffaebf4edfc84819677615 100644
 --- a/src/com/android/deskclock/alarms/AlarmUpdateHandler.java
 +++ b/src/com/android/deskclock/alarms/AlarmUpdateHandler.java
-@@ -119,6 +119,7 @@ public final class AlarmUpdateHandler {
-                     // Copy over minor change data to the instance; we don't know
-                     // exactly which minor field changed, so just copy them all.
-                     newInstance.mVibrate = alarm.vibrate;
-+                    newInstance.mIncreasingVolume = alarm.increasingVolume;
-                     newInstance.mRingtone = alarm.alert;
-                     newInstance.mLabel = alarm.label;
-                     // Since we copied the mId of the old instance and the mId is used
+@@ -17,6 +17,7 @@
+ package com.android.deskclock.alarms;
+ 
+ import android.content.ContentResolver;
++import android.content.ContentValues;
+ import android.content.Context;
+ import android.os.Handler;
+ import android.os.Looper;
+@@ -108,39 +109,79 @@ public final class AlarmUpdateHandler {
+ 
+             // Update alarm
+             Alarm.updateAlarm(cr, alarm);
++            updateInstances(alarm, popToast, minorUpdate, handler);
++        });
++    }
+ 
+-            if (minorUpdate) {
+-                // just update the instance in the database and update notifications.
+-                final List<AlarmInstance> instanceList =
+-                        AlarmInstance.getInstancesByAlarmId(cr, alarm.id);
+-                for (AlarmInstance instance : instanceList) {
+-                    // Make a copy of the existing instance
+-                    final AlarmInstance newInstance = new AlarmInstance(instance);
+-                    // Copy over minor change data to the instance; we don't know
+-                    // exactly which minor field changed, so just copy them all.
+-                    newInstance.mVibrate = alarm.vibrate;
+-                    newInstance.mRingtone = alarm.alert;
+-                    newInstance.mLabel = alarm.label;
+-                    // Since we copied the mId of the old instance and the mId is used
+-                    // as the primary key in the AlarmInstance table, this will replace
+-                    // the existing instance.
+-                    AlarmInstance.updateInstance(cr, newInstance);
+-                    // Update the notification for this instance.
+-                    AlarmNotifications.updateNotification(mAppContext, newInstance);
+-                }
++    /**
++     * Stores on the background what the user changed in an editor. Everything else keeps the value
++     * it has by then: the alarm may have rung, been dismissed or been deleted in the meantime.
++     *
++     * @param before The alarm as the editor first showed it.
++     * @param after  The alarm as the user left it.
++     */
++    public void asyncEditAlarm(final Alarm before, final Alarm after) {
++        ExecutorService executor = Executors.newSingleThreadExecutor();
++        Handler handler = new Handler(Looper.getMainLooper());
++        executor.execute(() -> {
++            final ContentResolver cr = mAppContext.getContentResolver();
++            final ContentValues changes = after.getChangesFrom(before);
++            if (changes.isEmpty()) {
+                 return;
+             }
+-            // Otherwise, this is a major update and we're going to re-create the alarm
+-            AlarmStateManager.deleteAllInstances(mAppContext, alarm.id);
++            // The list scrolls to the alarm when it loads the change.
++            mScrollHandler.setSmoothScrollStableId(before.id);
++            final Alarm stored = Alarm.getAlarm(cr, before.id);
++            // Only the changed columns are written, so a dismissal at this moment isn't undone.
++            cr.update(Alarm.getContentUri(before.id), changes, null, null);
++            final Alarm alarm = Alarm.getAlarm(cr, before.id);
++            if (stored == null || alarm == null) {
++                mScrollHandler.setSmoothScrollStableId(Alarm.INVALID_ID);
++                handler.post(() -> SnackbarManager.show(Snackbar.make(mSnackbarAnchor,
++                        R.string.alarm_deleted, Snackbar.LENGTH_LONG)));
++                return;
++            }
++            // A new name or sound keeps a snoozed alarm snoozed.
++            updateInstances(alarm, true, alarm.ringsLike(stored), handler);
++        });
++    }
+ 
+-            final AlarmInstance finalInstance = alarm.enabled ? setupAlarmInstance(alarm) : null;
++    /** Brings the instances of a stored alarm up to date. Runs on the background. */
++    private void updateInstances(Alarm alarm, boolean popToast, boolean minorUpdate,
++            Handler handler) {
++        final ContentResolver cr = mAppContext.getContentResolver();
++        if (minorUpdate) {
++            // just update the instance in the database and update notifications.
++            final List<AlarmInstance> instanceList =
++                    AlarmInstance.getInstancesByAlarmId(cr, alarm.id);
++            for (AlarmInstance instance : instanceList) {
++                // Make a copy of the existing instance
++                final AlarmInstance newInstance = new AlarmInstance(instance);
++                // Copy over minor change data to the instance; we don't know
++                // exactly which minor field changed, so just copy them all.
++                newInstance.mVibrate = alarm.vibrate;
++                newInstance.mIncreasingVolume = alarm.increasingVolume;
++                newInstance.mRingtone = alarm.alert;
++                newInstance.mLabel = alarm.label;
++                // Since we copied the mId of the old instance and the mId is used
++                // as the primary key in the AlarmInstance table, this will replace
++                // the existing instance.
++                AlarmInstance.updateInstance(cr, newInstance);
++                // Update the notification for this instance.
++                AlarmNotifications.updateNotification(mAppContext, newInstance);
++            }
++            return;
++        }
++        // Otherwise, this is a major update and we're going to re-create the alarm
++        AlarmStateManager.deleteAllInstances(mAppContext, alarm.id);
+ 
+-            handler.post(() -> {
+-                if (popToast && finalInstance != null) {
+-                    AlarmUtils.popAlarmSetSnackbar(
+-                            mSnackbarAnchor, finalInstance.getAlarmTime().getTimeInMillis());
+-                }
+-            });
++        final AlarmInstance finalInstance = alarm.enabled ? setupAlarmInstance(alarm) : null;
++
++        handler.post(() -> {
++            if (popToast && finalInstance != null) {
++                AlarmUtils.popAlarmSetSnackbar(
++                        mSnackbarAnchor, finalInstance.getAlarmTime().getTimeInMillis());
++            }
+         });
+     }
+ 
+@@ -158,12 +199,15 @@ public final class AlarmUpdateHandler {
+                 // Nothing to do here, just return.
+                 return;
+             }
++            final ContentResolver cr = mAppContext.getContentResolver();
++            // Undo brings back what is deleted now, not what the caller saw earlier.
++            final Alarm stored = Alarm.getAlarm(cr, alarm.id);
+             AlarmStateManager.deleteAllInstances(mAppContext, alarm.id);
+-            final boolean deleted = Alarm.deleteAlarm(mAppContext.getContentResolver(), alarm.id);
++            final boolean deleted = Alarm.deleteAlarm(cr, alarm.id);
+ 
+             handler.post(() -> {
+                 if (deleted) {
+-                    mDeletedAlarm = alarm;
++                    mDeletedAlarm = stored;
+                     showUndoBar();
+                 }
+             });
 diff --git a/src/com/android/deskclock/alarms/TimePickerDialogFragment.java b/src/com/android/deskclock/alarms/TimePickerDialogFragment.java
 index 582fff5dd6300c3634944ad0a61048994b18ab9e..415241d985f53450bfe7907a4d3f62d552c36bb8 100644
 --- a/src/com/android/deskclock/alarms/TimePickerDialogFragment.java
@@ -4654,6 +4789,44 @@ index a3ae8382b35192a44237820c9b8949fab4ffd8a1..00000000000000000000000000000000
 -        }
 -    }
 -}
+diff --git a/src/com/android/deskclock/provider/Alarm.java b/src/com/android/deskclock/provider/Alarm.java
+index dd57e7f6b4fdc8ba8a9955b737ff350201436f9c..b11d32935f2f187564c834f151f5b3c366ece9fc 100644
+--- a/src/com/android/deskclock/provider/Alarm.java
++++ b/src/com/android/deskclock/provider/Alarm.java
+@@ -37,6 +37,7 @@ import com.android.deskclock.data.Weekdays;
+ import java.util.Calendar;
+ import java.util.LinkedList;
+ import java.util.List;
++import java.util.Objects;
+ 
+ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
+     /**
+@@ -253,6 +254,25 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
+         contentResolver.update(getContentUri(alarm.id), values, null, null);
+     }
+ 
++    /** Whether this alarm rings at the same times as {@code other}. */
++    public boolean ringsLike(Alarm other) {
++        return enabled == other.enabled && hour == other.hour && minutes == other.minutes
++                && daysOfWeek.equals(other.daysOfWeek);
++    }
++
++    /** @return the columns in which this alarm differs from {@code before}, an earlier copy */
++    public ContentValues getChangesFrom(Alarm before) {
++        final ContentValues changes = createContentValues(this);
++        final ContentValues old = createContentValues(before);
++        changes.keySet().removeIf(column -> Objects.equals(changes.get(column), old.get(column)));
++        if (!ringsLike(before)) {
++            // Whoever changes when an alarm rings also means the switch beside it, even if the
++            // alarm was dismissed in the meantime.
++            changes.put(ENABLED, enabled ? 1 : 0);
++        }
++        return changes;
++    }
++
+     public static boolean deleteAlarm(ContentResolver contentResolver, long alarmId) {
+         if (alarmId == INVALID_ID) return false;
+         int deletedRows = contentResolver.delete(getContentUri(alarmId), "", null);
 diff --git a/src/com/android/deskclock/ringtone/RingtonePickerActivity.java b/src/com/android/deskclock/ringtone/RingtonePickerActivity.java
 index 50c0fa544520d7d366806789bc7fc987d780643d..e73bb2cc70e659371ea4acbb809a6ca7c36d6c9d 100644
 --- a/src/com/android/deskclock/ringtone/RingtonePickerActivity.java
@@ -5540,3 +5713,34 @@ index 0000000000000000000000000000000000000000..aaab58ae18cbd2b6382bbfe87b6fba24
 +        }
 +    }
 +}
+diff --git a/src/com/android/deskclock/widget/ToolbarBaseActivity.java b/src/com/android/deskclock/widget/ToolbarBaseActivity.java
+index 2aed7e95e6ac5cf1f28824b2cb054fe0d8438331..f3d7a242294e65a69f34044e672938c6693a83f7 100644
+--- a/src/com/android/deskclock/widget/ToolbarBaseActivity.java
++++ b/src/com/android/deskclock/widget/ToolbarBaseActivity.java
+@@ -17,6 +17,8 @@
+ package com.android.deskclock.widget;
+ 
+ import android.app.ActionBar;
++import android.content.Context;
++import android.content.res.Configuration;
+ import android.graphics.BlendMode;
+ import android.graphics.BlendModeColorFilter;
+ import android.os.Bundle;
+@@ -36,6 +38,17 @@ import com.android.deskclock.ThemeUtils;
+  */
+ public class ToolbarBaseActivity extends FragmentActivity {
+ 
++    @Override
++    protected void attachBaseContext(Context base) {
++        super.attachBaseContext(base);
++        // Clock is always dark. AppCompat sees to that only in its own activities.
++        final Configuration night = new Configuration();
++        night.uiMode = Configuration.UI_MODE_NIGHT_YES;
++        // 0 keeps the text size of the phone.
++        night.fontScale = 0;
++        applyOverrideConfiguration(night);
++    }
++
+     @Override
+     protected void onCreate(@Nullable Bundle savedInstanceState) {
+         super.onCreate(savedInstanceState);
