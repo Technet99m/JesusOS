@@ -8,7 +8,7 @@ fi
 here=$(cd "$(dirname "$0")" && pwd) platform=$(realpath -e -- "$2")
 projects=(frameworks/base packages/overlays/Lineage packages/apps/ThemePicker
   packages/apps/Launcher3 packages/apps/Settings packages/apps/LineageParts packages/apps/ExactCalculator
-  packages/apps/DeskClock lineage-sdk vendor/lineage)
+  lineage-sdk vendor/lineage)
 target=$platform/vendor/jesus
 
 try() { # DIRECTION PROJECT: would the patch go on (or come off) cleanly?
@@ -22,6 +22,8 @@ files() { # Product files, as "source<TAB>path under vendor/jesus"
   (cd "$here/vendor" && find . -type f -printf 'vendor/%P\t%P\n')
   (cd "$here/design" && find AndroidManifest.xml res src -type f -printf 'design/%p\tdesign/%p\n')
 }
+
+projects+=(packages/apps/DeskClock)
 
 # Look at every project before touching any, so a conflict never leaves half a theme.
 failed=0

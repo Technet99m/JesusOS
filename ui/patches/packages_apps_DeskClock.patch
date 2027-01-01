@@ -3581,7 +3581,7 @@ index f74974b2c02b3a8fac6d2c3d4194413ef2bc63bc..3394216233901a766effba9947421bd6
      }
  }
 diff --git a/src/com/android/deskclock/alarms/AlarmUpdateHandler.java b/src/com/android/deskclock/alarms/AlarmUpdateHandler.java
-index 1e46f6ee798978411589d3cfb0cb331bf3ed1fef..200cb899dfc7d70043ffaebf4edfc84819677615 100644
+index 1e46f6ee798978411589d3cfb0cb331bf3ed1fef..36393140740353141951353d0a0ec59662cc381d 100644
 --- a/src/com/android/deskclock/alarms/AlarmUpdateHandler.java
 +++ b/src/com/android/deskclock/alarms/AlarmUpdateHandler.java
 @@ -17,6 +17,7 @@
@@ -3592,7 +3592,7 @@ index 1e46f6ee798978411589d3cfb0cb331bf3ed1fef..200cb899dfc7d70043ffaebf4edfc848
  import android.content.Context;
  import android.os.Handler;
  import android.os.Looper;
-@@ -108,39 +109,79 @@ public final class AlarmUpdateHandler {
+@@ -108,39 +109,84 @@ public final class AlarmUpdateHandler {
  
              // Update alarm
              Alarm.updateAlarm(cr, alarm);
@@ -3637,13 +3637,16 @@ index 1e46f6ee798978411589d3cfb0cb331bf3ed1fef..200cb899dfc7d70043ffaebf4edfc848
              }
 -            // Otherwise, this is a major update and we're going to re-create the alarm
 -            AlarmStateManager.deleteAllInstances(mAppContext, alarm.id);
-+            // The list scrolls to the alarm when it loads the change.
-+            mScrollHandler.setSmoothScrollStableId(before.id);
 +            final Alarm stored = Alarm.getAlarm(cr, before.id);
-+            // Only the changed columns are written, so a dismissal at this moment isn't undone.
-+            cr.update(Alarm.getContentUri(before.id), changes, null, null);
-+            final Alarm alarm = Alarm.getAlarm(cr, before.id);
-+            if (stored == null || alarm == null) {
++            Alarm alarm = null;
++            if (stored != null) {
++                // The list scrolls to the alarm when it loads the change.
++                mScrollHandler.setSmoothScrollStableId(before.id);
++                // Only the changed columns are written, so a dismissal at this moment isn't undone.
++                cr.update(Alarm.getContentUri(before.id), changes, null, null);
++                alarm = Alarm.getAlarm(cr, before.id);
++            }
++            if (alarm == null) {
 +                mScrollHandler.setSmoothScrollStableId(Alarm.INVALID_ID);
 +                handler.post(() -> SnackbarManager.show(Snackbar.make(mSnackbarAnchor,
 +                        R.string.alarm_deleted, Snackbar.LENGTH_LONG)));
@@ -3652,6 +3655,8 @@ index 1e46f6ee798978411589d3cfb0cb331bf3ed1fef..200cb899dfc7d70043ffaebf4edfc848
 +            // A new name or sound keeps a snoozed alarm snoozed.
 +            updateInstances(alarm, true, alarm.ringsLike(stored), handler);
 +        });
++        // Ends the thread after the work above.
++        executor.shutdown();
 +    }
  
 -            final AlarmInstance finalInstance = alarm.enabled ? setupAlarmInstance(alarm) : null;
@@ -3700,7 +3705,7 @@ index 1e46f6ee798978411589d3cfb0cb331bf3ed1fef..200cb899dfc7d70043ffaebf4edfc848
          });
      }
  
-@@ -158,12 +199,15 @@ public final class AlarmUpdateHandler {
+@@ -158,12 +204,15 @@ public final class AlarmUpdateHandler {
                  // Nothing to do here, just return.
                  return;
              }
