@@ -53,6 +53,18 @@ public final class PaletteCheck {
                                 dark ? "dark" : "light", pair[0], contrast);
                     }
                 }
+                // The icon of a filled button while pressed, under the 18% of jos_ripple
+                NamedPalette palette = entry.getValue();
+                double pressed = ColorUtils.calculateContrast(
+                        palette.resolve("on_primary", dark, 0),
+                        ColorUtils.blendARGB(palette.resolve("primary", dark, 0),
+                                palette.resolve("on_surface", dark, 0), 0.18f));
+                count++;
+                if (pressed < 3) {
+                    failed++;
+                    System.out.printf("%06X %s: pressed button is %.2f%n", entry.getKey(),
+                            dark ? "dark" : "light", pressed);
+                }
                 for (String[] pair : pairs) {
                     double contrast = ColorUtils.calculateContrast(
                             entry.getValue().resolve(pair[0], dark, 0),
