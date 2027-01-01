@@ -66,6 +66,13 @@ public final class HomeScreenCheck {
                 "accounts_and_backup", "emergency")) {
             if (!system.contains("top_level_" + key)) throw new AssertionError("Lost " + key);
         }
+        // They are filled with the colour of the page, and only the main screen tints its icons.
+        for (String icon : List.of("drawable/ic_settings_about_device",
+                "drawable-sw600dp/ic_settings_about_device", "drawable/ic_settings_accessibility",
+                "drawable/ic_settings_accounts", "drawable/ic_settings_emergency")) {
+            same("?android:attr/colorControlNormal",
+                    read(app, "../" + icon).getAttribute("android:tint"), icon);
+        }
         if (!keys(read(app, "configure_notification_settings"))
                 .contains("top_level_priority_modes")) {
             throw new AssertionError("Lost modes");

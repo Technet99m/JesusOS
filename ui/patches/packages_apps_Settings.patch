@@ -88,6 +88,76 @@ index 0000000000000000000000000000000000000000..b7cede8e68da3bf0cb8e1fe451f7abb8
 +<inset xmlns:android="http://schemas.android.com/apk/res/android"
 +    android:drawable="@drawable/jos_check"
 +    android:insetRight="21dp" />
+diff --git a/res/drawable-sw600dp/ic_settings_about_device.xml b/res/drawable-sw600dp/ic_settings_about_device.xml
+index a7164823762245908329e05ffa03bd3e626720fe..52a8afd60ce6e69407100a9c9cbe1ad17337c86d 100644
+--- a/res/drawable-sw600dp/ic_settings_about_device.xml
++++ b/res/drawable-sw600dp/ic_settings_about_device.xml
+@@ -17,7 +17,8 @@
+         android:width="24dp"
+         android:height="24dp"
+         android:viewportWidth="48"
+-        android:viewportHeight="48">
++        android:viewportHeight="48"
++        android:tint="?android:attr/colorControlNormal">
+     <path
+         android:pathData="M9,46q-1.25,0 -2.125,-0.875T6,43L6,5q0,-1.25 0.875,-2.125T9,2h30q1.25,0 2.125,0.875T42,5v38q0,1.25 -0.875,2.125T39,46ZM9,38.5L9,43h30v-4.5ZM19.9,41.75h8.2v-2h-8.2ZM9,35.5h30v-26L9,9.5ZM9,6.5h30L39,5L9,5ZM9,6.5L9,5v1.5ZM9,38.5L9,43Z"
+         android:fillType="evenOdd"
+diff --git a/res/drawable/ic_settings_about_device.xml b/res/drawable/ic_settings_about_device.xml
+index 3675c8bc100e8e855319fe456fdf2241b49c207e..742fc704dcf4588d412f6df90a709154dba9b804 100644
+--- a/res/drawable/ic_settings_about_device.xml
++++ b/res/drawable/ic_settings_about_device.xml
+@@ -17,7 +17,8 @@
+         android:width="24dp"
+         android:height="24dp"
+         android:viewportWidth="24.0"
+-        android:viewportHeight="24.0">
++        android:viewportHeight="24.0"
++        android:tint="?android:attr/colorControlNormal">
+     <path
+         android:pathData="M7,1L17,1.01C18.1,1.01 19,1.9 19,3V21C19,22.1 18.1,23 17,23H7C5.9,23 5,22.1 5,21V3C5,1.9 5.9,1 7,1ZM7,21H17V20H7V21ZM17,18H7V6H17V18ZM7,3V4H17V3H7ZM11,7H13V9H11V7ZM13,11H11V17H13V11Z"
+         android:fillType="evenOdd"
+diff --git a/res/drawable/ic_settings_accessibility.xml b/res/drawable/ic_settings_accessibility.xml
+index 58a5fc2e6ad51421b9214169faa56d1b74030986..72df98c8fc5271d1b54296e092e6ae71f5a8e59a 100644
+--- a/res/drawable/ic_settings_accessibility.xml
++++ b/res/drawable/ic_settings_accessibility.xml
+@@ -17,7 +17,8 @@
+         android:width="24dp"
+         android:height="24dp"
+         android:viewportWidth="24.0"
+-        android:viewportHeight="24.0">
++        android:viewportHeight="24.0"
++        android:tint="?android:attr/colorControlNormal">
+     <path
+         android:pathData="M14,2C14,3.1 13.1,4 12,4C10.9,4 10,3.1 10,2C10,0.9 10.9,0 12,0C13.1,0 14,0.9 14,2ZM12,5C14.83,5 17.89,4.7 20.5,4L21,6C19.14,6.5 17,6.83 15,7V20H13V14H11V20H9V7C7,6.83 4.86,6.5 3,6L3.5,4C6.11,4.7 9.17,5 12,5Z"
+         android:fillType="evenOdd"
+diff --git a/res/drawable/ic_settings_accounts.xml b/res/drawable/ic_settings_accounts.xml
+index c0c93dd506539662bb46e34accf66929c8dc966a..927f4e9d67545e71ba5e0baeb3752f62573f2adb 100644
+--- a/res/drawable/ic_settings_accounts.xml
++++ b/res/drawable/ic_settings_accounts.xml
+@@ -17,7 +17,8 @@
+         android:width="24dp"
+         android:height="24dp"
+         android:viewportWidth="24.0"
+-        android:viewportHeight="24.0">
++        android:viewportHeight="24.0"
++        android:tint="?android:attr/colorControlNormal">
+     <path
+         android:pathData="M19,3H5C3.89,3 3,3.9 3,5V19C3,20.1 3.89,21 5,21H19C20.1,21 21,20.1 21,19V5C21,3.9 20.1,3 19,3ZM19,5V15.79C16.52,14.37 13.23,14 12,14C10.77,14 7.48,14.37 5,15.79V5H19ZM5,18.23V19H19V18.23C17.26,16.66 13.68,16 12,16C10.32,16 6.74,16.66 5,18.23Z"
+         android:fillType="evenOdd"
+diff --git a/res/drawable/ic_settings_emergency.xml b/res/drawable/ic_settings_emergency.xml
+index d331e3e41611236c5fe08b582f8d63014094e898..f619110674c5f5d763d1c0e687bbfffa95aadc24 100644
+--- a/res/drawable/ic_settings_emergency.xml
++++ b/res/drawable/ic_settings_emergency.xml
+@@ -17,7 +17,8 @@
+         android:width="24dp"
+         android:height="24dp"
+         android:viewportWidth="24.0"
+-        android:viewportHeight="24.0">
++        android:viewportHeight="24.0"
++        android:tint="?android:attr/colorControlNormal">
+     <path
+         android:pathData="M20.79,9.23l-2,-3.46l-4.79,2.77l0,-5.54l-4,0l0,5.54l-4.79,-2.77l-2,3.46l4.79,2.77l-4.79,2.77l2,3.46l4.79,-2.77l0,5.54l4,0l0,-5.54l4.79,2.77l2,-3.46l-4.79,-2.77z"
+         android:fillColor="?android:attr/colorPrimary"/>
 diff --git a/res/drawable/jesus_row_check.xml b/res/drawable/jesus_row_check.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..161c443d28f7deab85a93351f91286c8359ff31e
