@@ -3742,6 +3742,68 @@ index dd57e7f6b4fdc8ba8a9955b737ff350201436f9c..b11d32935f2f187564c834f151f5b3c3
      public static boolean deleteAlarm(ContentResolver contentResolver, long alarmId) {
          if (alarmId == INVALID_ID) return false;
          int deletedRows = contentResolver.delete(getContentUri(alarmId), "", null);
+diff --git a/src/com/android/deskclock/provider/ClockDatabaseHelper.java b/src/com/android/deskclock/provider/ClockDatabaseHelper.java
+index c30590b7fae01d579f94f9f08558c04646443e24..ab71189ea9cd0bd1a9ad1fcec26bdb08e225299f 100644
+--- a/src/com/android/deskclock/provider/ClockDatabaseHelper.java
++++ b/src/com/android/deskclock/provider/ClockDatabaseHelper.java
+@@ -19,6 +19,7 @@ package com.android.deskclock.provider;
+ import android.content.ContentValues;
+ import android.content.Context;
+ import android.database.Cursor;
++import android.database.DatabaseUtils;
+ import android.database.SQLException;
+ import android.database.sqlite.SQLiteDatabase;
+ import android.database.sqlite.SQLiteOpenHelper;
+@@ -83,6 +84,7 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
+     static final String OLD_ALARMS_TABLE_NAME = "alarms";
+     static final String ALARMS_TABLE_NAME = "alarm_templates";
+     static final String INSTANCES_TABLE_NAME = "alarm_instances";
++    private static final String LAST_ALARM_ID_TABLE_NAME = "last_alarm_id";
+     private static final String SELECTED_CITIES_TABLE_NAME = "selected_cities";
+ 
+     private static void createAlarmsTable(SQLiteDatabase db, String alarmsTableName) {
+@@ -145,6 +147,27 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
+         db.execSQL(insertMe + DEFAULT_ALARM_2);
+     }
+ 
++    @Override
++    public void onOpen(SQLiteDatabase db) {
++        if (!db.isReadOnly()) {
++            // No new version is needed for this: an older Clock leaves the table alone.
++            db.execSQL("CREATE TABLE IF NOT EXISTS " + LAST_ALARM_ID_TABLE_NAME
++                    + " (_id INTEGER PRIMARY KEY);");
++            rememberAlarmIds(db);
++        }
++    }
++
++    /**
++     * Keeps the highest alarm id ever used. SQLite alone gives the id of a deleted alarm to the
++     * next one, and then an editor still open for the old alarm would change the new one.
++     */
++    private static void rememberAlarmIds(SQLiteDatabase db) {
++        db.execSQL("INSERT OR IGNORE INTO " + LAST_ALARM_ID_TABLE_NAME + " SELECT _id FROM "
++                + ALARMS_TABLE_NAME + " ORDER BY _id DESC LIMIT 1;");
++        db.execSQL("DELETE FROM " + LAST_ALARM_ID_TABLE_NAME + " WHERE _id < (SELECT MAX(_id) FROM "
++                + LAST_ALARM_ID_TABLE_NAME + ");");
++    }
++
+     @Override
+     public void onUpgrade(SQLiteDatabase db, int oldVersion, int currentVersion) {
+         LogUtils.v("Upgrading alarms database from version %d to %d", oldVersion, currentVersion);
+@@ -297,7 +320,13 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
+                 }
+             }
+ 
++            if (values.get(ClockContract.AlarmsColumns._ID) == null) {
++                values.put(ClockContract.AlarmsColumns._ID, 1 + DatabaseUtils.longForQuery(db,
++                        "SELECT IFNULL(MAX(_id), 0) FROM " + LAST_ALARM_ID_TABLE_NAME, null));
++            }
++
+             rowId = db.insert(ALARMS_TABLE_NAME, ClockContract.AlarmsColumns.RINGTONE, values);
++            rememberAlarmIds(db);
+             db.setTransactionSuccessful();
+         } finally {
+             db.endTransaction();
 diff --git a/src/com/android/deskclock/ringtone/RingtonePickerActivity.java b/src/com/android/deskclock/ringtone/RingtonePickerActivity.java
 index 50c0fa544520d7d366806789bc7fc987d780643d..e73bb2cc70e659371ea4acbb809a6ca7c36d6c9d 100644
 --- a/src/com/android/deskclock/ringtone/RingtonePickerActivity.java
