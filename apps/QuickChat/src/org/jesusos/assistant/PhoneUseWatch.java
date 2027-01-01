@@ -41,7 +41,7 @@ final class PhoneUseWatch {
     private boolean watching, active, reading, again;
     private String resultId = "";
     private LiveAsk ask;
-    private String askCall;
+    private String askCall = "";
 
     /** The answer that Phone Use hasn't taken yet. What was read before that is out of date. */
     private LiveAsk answering;
@@ -60,7 +60,7 @@ final class PhoneUseWatch {
         return ask;
     }
 
-    /** The call whose task waits for {@link #ask}. Empty if unknown, null for a phone setting. */
+    /** The call that waits for {@link #ask}, or empty. Then no chat shows it. */
     String askCall() {
         return askCall;
     }
@@ -167,10 +167,10 @@ final class PhoneUseWatch {
         active = now;
         if (changed && !now) resultId = reply == null ? "" : reply.getString("resultId", "");
         LiveAsk before = ask;
-        // A phone setting needs no Phone Use task, so this can come without one.
+        // A device action needs no Phone Use task, so this can come without one.
         ask = ask(reply);
         if (ask != null && ask.same(answering)) ask = null;
-        askCall = ask == null ? null : reply.getBundle("ask").getString("call");
+        askCall = ask == null ? "" : reply.getBundle("ask").getString("call", "");
         if (changed)
             listener.onPhoneUse(
                     now,
