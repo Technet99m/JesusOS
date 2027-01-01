@@ -267,7 +267,7 @@ index a7d76755bb77da667bb35f03eb8fa110cb01f85c..788764990e653c903e7e3c92c3f3dfd5
              }
  
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt
-index ab4e20498ca4580557386769f6541352294e2116..e6a67a186cc582e1e4deac04e5d2082a5053bd62 100644
+index ab4e20498ca4580557386769f6541352294e2116..e200fe57e7ad21f55c80446143218d8130b843ad 100644
 --- a/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt
 @@ -35,10 +35,11 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultDeviceEntryS
@@ -300,15 +300,7 @@ index ab4e20498ca4580557386769f6541352294e2116..e6a67a186cc582e1e4deac04e5d2082a
      @Mock
      private lateinit var udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection
  
-@@ -84,7 +86,6 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
-                 accessibilityActionsSection,
-                 defaultIndicationAreaSection,
-                 mDefaultDeviceEntrySection,
--                defaultShortcutsSection,
-                 defaultAmbientIndicationAreaSection,
-                 defaultSettingsPopupMenuSection,
-                 batteryChargingPopupMenuSection,
-@@ -96,6 +97,7 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
+@@ -96,6 +98,7 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
                  clockSection,
                  smartspaceSection,
                  keyguardSliceViewSection,
