@@ -1,6 +1,79 @@
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java b/quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java
+index d19ab83d4f696340e8fd5f8d6bd58165c0e3168c..78996309e6ff66f8e67b1c14d699b9fec90dd2cf 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java
+@@ -27,6 +27,7 @@ import com.android.launcher3.Launcher;
+ import com.android.launcher3.LauncherState;
+ import com.android.launcher3.LauncherUiState;
+ import com.android.launcher3.R;
++import com.android.launcher3.allapps.LauncherAllAppsContainerView;
+ import com.android.launcher3.util.Themes;
+ import com.android.launcher3.views.ActivityContext;
+ import com.android.launcher3.views.ScrimColors;
+@@ -109,6 +110,12 @@ public class AllAppsState extends LauncherState {
+         return R.string.all_apps_list_label;
+     }
+ 
++    /** Whether the home screen stays as it is behind the apps, only darker. */
++    private static boolean isFlat(ActivityContext context) {
++        return shouldReduceWorkspaceBlurUsage(context.asContext())
++                || LauncherAllAppsContainerView.isSearchPanel(context.getDeviceProfile());
++    }
++
+     @Override
+     public float getVerticalProgress(Launcher launcher) {
+         return 0f;
+@@ -116,7 +123,7 @@ public class AllAppsState extends LauncherState {
+ 
+     @Override
+     public ScaleAndTranslation getWorkspaceScaleAndTranslation(Launcher launcher) {
+-        final float scale = shouldReduceWorkspaceBlurUsage(launcher)
++        final float scale = isFlat(launcher)
+                 ? NO_SCALE
+                 : launcher.getDeviceProfile().getWorkspaceProfile().getWorkspaceContentScale();
+         return new ScaleAndTranslation(scale, NO_OFFSET, NO_OFFSET);
+@@ -124,19 +131,24 @@ public class AllAppsState extends LauncherState {
+ 
+     @Override
+     protected float getDepthUnchecked(ActivityContext context) {
+-        return shouldReduceWorkspaceBlurUsage(context.asContext())
++        return isFlat(context)
+                 ? 0f
+                 : context.getDeviceProfile().getBottomSheetProfile().getBottomSheetDepth();
+     }
+ 
+     @Override
+     public boolean shouldBlurWorkspace(Launcher launcher, LauncherState targetState) {
+-        return !shouldReduceWorkspaceBlurUsage(launcher) && (targetState == ALL_APPS
++        return !isFlat(launcher) && (targetState == ALL_APPS
+                 || targetState == NORMAL);
+     }
+ 
+     @Override
+     public int getVisibleElements(LauncherUiState launcherUiState) {
++        if (!Flags.allAppsSurface() && LauncherAllAppsContainerView.isSearchPanel(
++                launcherUiState.getDeviceProfileRef().getValue())) {
++            // The panel takes the place of the dock.
++            return ALL_APPS_CONTENT;
++        }
+         return Flags.allAppsSurface() ? HOTSEAT_ICONS
+                 : ALL_APPS_CONTENT | FLOATING_SEARCH_BAR | HOTSEAT_ICONS;
+     }
+@@ -170,7 +182,10 @@ public class AllAppsState extends LauncherState {
+             // No scrim.
+             return super.getWorkspaceScrimColor(launcher);
+         }
+-        int backgroundColor = Themes.getAttrColor(launcher, R.attr.allAppsScrimColor);
++        int backgroundColor = LauncherAllAppsContainerView.isSearchPanel(
++                launcher.getDeviceProfile())
++                ? launcher.getColor(R.color.search_dim)
++                : Themes.getAttrColor(launcher, R.attr.allAppsScrimColor);
+         return new ScrimColors(backgroundColor, /* foregroundColor */ Color.TRANSPARENT);
+     }
+ }
 diff --git a/res/color/dock_background.xml b/res/color/dock_background.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..4548d8ae7d4a457b55e1c585e1d2ec3af7805ce8
+index 0000000000000000000000000000000000000000..5e1fa79b7a8111ee40711b0c7ef117a24405b343
 --- /dev/null
 +++ b/res/color/dock_background.xml
 @@ -0,0 +1,8 @@
@@ -10,23 +83,25 @@ index 0000000000000000000000000000000000000000..4548d8ae7d4a457b55e1c585e1d2ec3a
 +     SPDX-License-Identifier: Apache-2.0
 +-->
 +<selector xmlns:android="http://schemas.android.com/apk/res/android">
-+    <item android:alpha="0.72" android:color="@color/materialColorSurface" />
++    <item android:color="@color/materialColorSurfaceContainer" />
 +</selector>
 diff --git a/res/drawable/bg_all_apps_searchbox.xml b/res/drawable/bg_all_apps_searchbox.xml
-index b95e468c187056693427aa73030044138f2445d2..97dae1ac5545a92b1fec6bcf8b7ca37f9e9703d7 100644
+index b95e468c187056693427aa73030044138f2445d2..e3a70f92d1cb8a84210d1e3f70202824e6ad6a1d 100644
 --- a/res/drawable/bg_all_apps_searchbox.xml
 +++ b/res/drawable/bg_all_apps_searchbox.xml
-@@ -15,5 +15,6 @@
+@@ -14,6 +14,6 @@
+      limitations under the License.
  -->
  <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-     <solid android:color="?attr/allappsHeaderProtectionColor" />
-+    <stroke android:width="1dp" android:color="@color/materialColorOutlineVariant" />
-     <corners android:radius="@dimen/rounded_button_radius" />
+-    <solid android:color="?attr/allappsHeaderProtectionColor" />
+-    <corners android:radius="@dimen/rounded_button_radius" />
++    <solid android:color="@color/materialColorSurfaceContainer" />
++    <corners android:radius="@dimen/search_row_radius" />
  </shape>
 \ No newline at end of file
 diff --git a/res/drawable/dock_background.xml b/res/drawable/dock_background.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..69858f76c6e13a3fb76da0ffb865bcf2689f0100
+index 0000000000000000000000000000000000000000..962179d7bf0f1c48f51374b0f567a98f20c663d9
 --- /dev/null
 +++ b/res/drawable/dock_background.xml
 @@ -0,0 +1,10 @@
@@ -37,7 +112,7 @@ index 0000000000000000000000000000000000000000..69858f76c6e13a3fb76da0ffb865bcf2
 +-->
 +<shape xmlns:android="http://schemas.android.com/apk/res/android">
 +    <solid android:color="@color/dock_background" />
-+    <stroke android:width="1dp" android:color="@color/materialColorOutlineVariant" />
++    <stroke android:width="1dp" android:color="@color/materialColorPrimary" />
 +    <corners android:radius="@dimen/dock_radius" />
 +</shape>
 diff --git a/res/drawable/ic_prompt.xml b/res/drawable/ic_prompt.xml
@@ -63,27 +138,111 @@ index 0000000000000000000000000000000000000000..ab36cb7ff27da9a82140b8a32349dd25
 +        android:strokeLineCap="square"
 +        android:strokeWidth="2.5" />
 +</vector>
+diff --git a/res/drawable/search_cursor.xml b/res/drawable/search_cursor.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a857816ceb462fe862c80dc624268d66c46706b3
+--- /dev/null
++++ b/res/drawable/search_cursor.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/materialColorPrimary" />
++    <size android:width="10dp" />
++</shape>
+diff --git a/res/drawable/search_panel.xml b/res/drawable/search_panel.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..80a957b1a634d57ebf127aacf78848b78f1b5d40
+--- /dev/null
++++ b/res/drawable/search_panel.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/materialColorSurface" />
++    <stroke android:width="1dp" android:color="@color/materialColorPrimary" />
++    <corners android:radius="@dimen/dock_radius" />
++</shape>
+diff --git a/res/drawable/search_row_picked.xml b/res/drawable/search_row_picked.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..f1ad6793dff37f73b67f463096c727e19316930a
+--- /dev/null
++++ b/res/drawable/search_row_picked.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/materialColorPrimary" />
++    <corners android:radius="@dimen/search_row_radius" />
++</shape>
+diff --git a/res/layout/all_apps_empty_search.xml b/res/layout/all_apps_empty_search.xml
+index 80f2b8e1d621471c9017fd6e099bbfab0136b882..1abe77c1edc60b139ee57db9d1b00cbc4f8f11dd 100644
+--- a/res/layout/all_apps_empty_search.xml
++++ b/res/layout/all_apps_empty_search.xml
+@@ -23,7 +23,7 @@
+     android:paddingBottom="8dp"
+     android:paddingLeft="16dp"
+     android:paddingRight="16dp"
+-    android:fontFamily="sans-serif-medium"
++    android:fontFamily="variable-title-small"
+     android:textSize="14sp"
+     android:textColor="@color/materialColorOutline"
+     android:focusable="false" />
 diff --git a/res/layout/all_apps_row.xml b/res/layout/all_apps_row.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..8aeaa065593e1b21e765f5f583474acf84f8d1fa
+index 0000000000000000000000000000000000000000..100d9e2b2a0fb43e20706aa46d9bcb4e635cbbda
 --- /dev/null
 +++ b/res/layout/all_apps_row.xml
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,15 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
 +     SPDX-License-Identifier: Apache-2.0
 +-->
 +<!-- An app in a one-column app list: icon first, name beside it. -->
-+<com.android.launcher3.BubbleTextView xmlns:android="http://schemas.android.com/apk/res/android"
++<com.android.launcher3.allapps.SearchRow xmlns:android="http://schemas.android.com/apk/res/android"
 +    xmlns:launcher="http://schemas.android.com/apk/res-auto"
 +    style="@style/BaseIcon.AllApps"
 +    android:id="@+id/icon"
 +    android:gravity="center_vertical|start"
++    android:paddingStart="@dimen/search_row_padding"
++    android:paddingEnd="@dimen/search_row_padding"
 +    launcher:iconDisplay="all_apps"
 +    launcher:layoutHorizontal="true" />
+diff --git a/res/layout/dock_search.xml b/res/layout/dock_search.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..6bb5f6d075b90d3f1f52175ca56105aff8842889
+--- /dev/null
++++ b/res/layout/dock_search.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The bar behind the main apps. Icons sit on top of it, so a tap beside them opens search. -->
++<TextView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="wrap_content"
++    android:layout_height="wrap_content"
++    android:background="@drawable/dock_background"
++    android:contentDescription="@string/all_apps_search_bar_hint"
++    android:fontFamily="variable-title-medium"
++    android:gravity="center_vertical"
++    android:maxLines="1"
++    android:paddingStart="@dimen/dock_search_padding"
++    android:textColor="@color/materialColorOnSurfaceVariant"
++    android:textSize="16sp" />
 diff --git a/res/layout/page_indicator_dots_with_arrows.xml b/res/layout/page_indicator_dots_with_arrows.xml
-index e4f3b4f243e0a02266bc7a98473e765e71729514..4dfc6f9c03f30752169f506a97cd280f82c32dba 100644
+index e4f3b4f243e0a02266bc7a98473e765e71729514..0e9bc9c5411238659c7af4fb4befdc7eea99eb98 100644
 --- a/res/layout/page_indicator_dots_with_arrows.xml
 +++ b/res/layout/page_indicator_dots_with_arrows.xml
 @@ -15,6 +15,7 @@
@@ -98,15 +257,15 @@ index e4f3b4f243e0a02266bc7a98473e765e71729514..4dfc6f9c03f30752169f506a97cd280f
              android:visibility="gone" />
  
          <com.android.launcher3.pageindicators.PageIndicatorDots
-+            launcher:numbered="true"
++            launcher:squares="true"
              android:id="@+id/page_indicator_dots"
              android:layout_width="wrap_content"
              android:layout_height="match_parent"
 diff --git a/res/layout/search_container_all_apps.xml b/res/layout/search_container_all_apps.xml
-index ae11514047292c8794f11a56e32d3171ea3a1816..c6b94b02cd04d8a61f083756fdbfe69117475c26 100644
+index ae11514047292c8794f11a56e32d3171ea3a1816..db98efba9a056eaf3bf3cdd547a81affef31267b 100644
 --- a/res/layout/search_container_all_apps.xml
 +++ b/res/layout/search_container_all_apps.xml
-@@ -30,13 +30,14 @@
+@@ -30,13 +30,15 @@
      android:inputType="text|textNoSuggestions|textCapWords"
      android:maxLines="1"
      android:paddingVertical="12dp"
@@ -120,16 +279,31 @@ index ae11514047292c8794f11a56e32d3171ea3a1816..c6b94b02cd04d8a61f083756fdbfe691
      android:scrollHorizontally="true"
      android:singleLine="true"
      android:textColor="@color/materialColorOnSurface"
-     android:textColorHint="?attr/allAppsSearchTextColor"
--    android:textSize="20sp" />
+-    android:textColorHint="?attr/allAppsSearchTextColor"
++    android:textColorHint="@android:color/transparent"
 +    android:fontFamily="variable-title-medium"
-+    android:textSize="16sp" />
++    android:textCursorDrawable="@drawable/search_cursor"
+     android:textSize="20sp" />
+diff --git a/res/values-night/jesus.xml b/res/values-night/jesus.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..9cda6f94a1600df0acf58f504ad48c08b01ce521
+--- /dev/null
++++ b/res/values-night/jesus.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <color name="workspace_square">@color/materialColorPrimary</color>
++</resources>
 diff --git a/res/values/jesus.xml b/res/values/jesus.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..cd1800ca75fa4bbdea2f74469ca85d840d0061b3
+index 0000000000000000000000000000000000000000..ba86d0a9b479cdf1af0020a1e45131acd58fad68
 --- /dev/null
 +++ b/res/values/jesus.xml
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,45 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -137,17 +311,43 @@ index 0000000000000000000000000000000000000000..cd1800ca75fa4bbdea2f74469ca85d84
 +-->
 +<resources>
 +    <dimen name="all_apps_row_icon_gap">16dp</dimen>
-+    <dimen name="workspace_number_width">24dp</dimen>
-+    <dimen name="workspace_number_height">20dp</dimen>
-+    <dimen name="workspace_number_gap">4dp</dimen>
-+    <dimen name="workspace_number_radius">5dp</dimen>
-+    <dimen name="workspace_number_text_size">12sp</dimen>
-+    <dimen name="dock_radius">14dp</dimen>
++    <dimen name="workspace_square_size">9dp</dimen>
++    <dimen name="workspace_square_gap">6dp</dimen>
++    <dimen name="workspace_squares_height">20dp</dimen>
++    <!-- Towards the widgets, because the dock is higher than its icons -->
++    <dimen name="workspace_squares_lift">4dp</dimen>
++
++    <dimen name="dock_radius">10dp</dimen>
++    <dimen name="dock_margin">16dp</dimen>
++    <dimen name="dock_height">72dp</dimen>
++    <dimen name="dock_icons_end">4dp</dimen>
++    <!-- Kept free beside the icons for the word "search" -->
++    <dimen name="dock_search_width">92dp</dimen>
++    <dimen name="dock_search_padding">14dp</dimen>
++    <string name="dock_search">search</string>
++
++    <!-- The list that opens from the dock: a line to type in and six rows -->
++    <color name="search_dim">#cc0f0d17</color>
++    <dimen name="search_panel_height">405dp</dimen>
++    <dimen name="search_panel_padding">8dp</dimen>
++    <dimen name="search_panel_gap">12dp</dimen>
++    <dimen name="search_row_height">54dp</dimen>
++    <dimen name="search_row_radius">7dp</dimen>
++    <dimen name="search_row_padding">12dp</dimen>
++    <dimen name="search_note_text_size">13sp</dimen>
++    <plurals name="search_new">
++        <item quantity="one">%d new</item>
++        <item quantity="other">%d new</item>
++    </plurals>
 +
 +    <declare-styleable name="PageIndicatorDots">
-+        <!-- Draw page numbers instead of dots -->
-+        <attr name="numbered" format="boolean" />
++        <!-- Draw squares instead of dots -->
++        <attr name="squares" format="boolean" />
 +    </declare-styleable>
++
++    <!-- Squares over the wallpaper, which doesn't follow the light theme. -->
++    <color name="workspace_square">@android:color/system_primary_fixed_dim</color>
++    <color name="workspace_square_on_light">@android:color/system_on_primary_fixed_variant</color>
 +</resources>
 diff --git a/res/xml/device_profiles.xml b/res/xml/device_profiles.xml
 index e0082ae727b7371824bc2ffb2e89988d6f42f045..a9a2a761b8b2393f075a98109470da50b4b2161a 100644
@@ -328,21 +528,181 @@ index 0def97e9863834537f026be4eff8198c9056fba4..796604b08c3a4319af310b6caffa20e3
              defaultIconSize = mDeviceProfile.getAllAppsProfile().getIconSizePx();
              mShouldShowLabel = SHOW_DRAWER_LABELS.get(context);
              mThemeAllAppsIcons = ALLAPPS_THEMED_ICONS.get(context);
+diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
+index fd203ab04c0f542cd748ee3cf967a49e737fc23b..39e20b768986bfdb2f408ec789125dc1eebfcbf9 100644
+--- a/src/com/android/launcher3/DeviceProfile.java
++++ b/src/com/android/launcher3/DeviceProfile.java
+@@ -939,6 +939,15 @@ public class DeviceProfile {
+                             + mDeviceProperties.getInsets().right,
+                     getHotseatBarBottomPadding());
+         }
++        if (hasDockSearch()) {
++            Resources res = context.getResources();
++            int margin = res.getDimensionPixelSize(R.dimen.dock_margin);
++            int start = margin + res.getDimensionPixelSize(R.dimen.dock_search_width);
++            int end = margin + res.getDimensionPixelSize(R.dimen.dock_icons_end);
++            boolean rtl = Utilities.isRtl(res);
++            hotseatBarPadding.left = mDeviceProperties.getInsets().left + (rtl ? end : start);
++            hotseatBarPadding.right = mDeviceProperties.getInsets().right + (rtl ? start : end);
++        }
+         return hotseatBarPadding;
+     }
+ 
+@@ -1039,6 +1048,13 @@ public class DeviceProfile {
+         }
+     }
+ 
++    /** Whether the dock is a bar with search beside the main apps: on phones held upright. */
++    public boolean hasDockSearch() {
++        return !isVerticalBarLayout() && !inv.isFixedLandscape
++                && !mDeviceProperties.isLargeScreen()
++                && !mDeviceProperties.getTaskbarConfiguration().isTaskbarPresent();
++    }
++
+     public boolean isHotseatQsbEnabled() {
+         return mIsHotseatQsbEnabled;
+     }
 diff --git a/src/com/android/launcher3/Hotseat.java b/src/com/android/launcher3/Hotseat.java
-index 1fe1e931af532922420a7862d84bf238d99f2596..8c196f75452334141caa415473d4626c7d4119cf 100644
+index 1fe1e931af532922420a7862d84bf238d99f2596..db00593fc8881b3f7ffd08f4396936fe2e13b28f 100644
 --- a/src/com/android/launcher3/Hotseat.java
 +++ b/src/com/android/launcher3/Hotseat.java
-@@ -194,7 +194,10 @@ public class Hotseat extends CellLayout implements Insettable {
+@@ -26,13 +26,18 @@ import android.animation.ObjectAnimator;
+ import android.animation.ValueAnimator;
+ import android.content.Context;
+ import android.graphics.Rect;
++import android.text.SpannableString;
++import android.text.style.ForegroundColorSpan;
+ import android.util.AttributeSet;
+ import android.view.Gravity;
++import android.view.LayoutInflater;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewDebug;
+ import android.view.ViewGroup;
++import android.view.ViewTreeObserver;
+ import android.widget.FrameLayout;
++import android.widget.TextView;
+ 
+ import androidx.annotation.IntDef;
+ import androidx.annotation.Nullable;
+@@ -98,6 +103,12 @@ public class Hotseat extends CellLayout implements Insettable {
+     private final MultiPropertyFactory mIconsTranslationXFactory;
+ 
+     private final @Nullable View mQsb;
++    /** The bar behind the icons, which opens search. */
++    private final TextView mSearch;
++    private final ViewTreeObserver.OnPreDrawListener mSearchFollowsIcons = () -> {
++        followIcons();
++        return true;
++    };
+ 
+     public Hotseat(Context context) {
+         this(context, null);
+@@ -112,6 +123,21 @@ public class Hotseat extends CellLayout implements Insettable {
+         mQsb = LauncherComponentProvider.get(context).getQsbWidgetFactory().createView(this);
+ 
+         addView(mQsb);
++        mSearch = (TextView) LayoutInflater.from(context)
++                .inflate(R.layout.dock_search, this, false);
++        String prompt = "> ";
++        SpannableString label =
++                new SpannableString(prompt + context.getString(R.string.dock_search));
++        label.setSpan(new ForegroundColorSpan(
++                context.getColor(R.color.materialColorPrimary)), 0, prompt.length(), 0);
++        mSearch.setText(label);
++        mSearch.setOnClickListener(v -> {
++            if (ActivityContext.lookupContext(getContext()) instanceof Launcher launcher) {
++                launcher.toggleAllApps(true);
++            }
++        });
++        // Behind the icons, so they get their taps first
++        addView(mSearch, 0);
+         mIconsAlphaChannels = new MultiValueAlpha(getShortcutsAndWidgets(),
+                 ALPHA_CHANNEL_CHANNELS_COUNT);
+         mIconsAlphaChannels.setUpdateVisibility(true);
+@@ -169,6 +195,7 @@ public class Hotseat extends CellLayout implements Insettable {
+         removeAllViewsInLayout();
+         mHasVerticalHotseat = hasVerticalHotseat;
+         DeviceProfile dp = mActivity.getDeviceProfile();
++        followIcons();
+ 
+         if (bubbleBarEnabled) {
+             if (dp.shouldAdjustHotseatForBubbleBar(getContext(), hasBubbles)) {
+@@ -194,7 +221,11 @@ public class Hotseat extends CellLayout implements Insettable {
          resetCellSize(dp);
          if (hasVerticalHotseat) {
              setGridSize(1, dp.getHotseatProfile().getNumShownIcons());
 +            getShortcutsAndWidgets().setBackground(null);
          } else {
 +            // On the icon container, so it follows every hotseat alpha and translation.
-+            getShortcutsAndWidgets().setBackgroundResource(R.drawable.dock_background);
++            getShortcutsAndWidgets().setBackgroundResource(
++                    dp.hasDockSearch() ? 0 : R.drawable.dock_background);
              setGridSize(dp.getHotseatProfile().getNumShownIcons(), 1);
          }
      }
+@@ -330,6 +361,39 @@ public class Hotseat extends CellLayout implements Insettable {
+         return false;
+     }
+ 
++    @Override
++    protected void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        getViewTreeObserver().addOnPreDrawListener(mSearchFollowsIcons);
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        getViewTreeObserver().removeOnPreDrawListener(mSearchFollowsIcons);
++        super.onDetachedFromWindow();
++    }
++
++    /** The bar fades and moves with the icons, whoever animates them. */
++    private void followIcons() {
++        View icons = getShortcutsAndWidgets();
++        mSearch.setAlpha(icons.getAlpha());
++        mSearch.setTranslationX(icons.getTranslationX());
++        mSearch.setVisibility(
++                mActivity.getDeviceProfile().hasDockSearch() ? icons.getVisibility() : GONE);
++    }
++
++    private void layoutSearch(int width) {
++        Rect insets = mActivity.getDeviceProfile().getDeviceProperties().getInsets();
++        int margin = getResources().getDimensionPixelSize(R.dimen.dock_margin);
++        int height = getResources().getDimensionPixelSize(R.dimen.dock_height);
++        int barWidth = width - insets.left - insets.right - 2 * margin;
++        View icons = getShortcutsAndWidgets();
++        int top = (icons.getTop() + icons.getBottom() - height) / 2;
++        mSearch.measure(makeMeasureSpec(barWidth, MeasureSpec.EXACTLY),
++                makeMeasureSpec(height, MeasureSpec.EXACTLY));
++        mSearch.layout(insets.left + margin, top, insets.left + margin + barWidth, top + height);
++    }
++
+     @Override
+     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+@@ -348,6 +412,7 @@ public class Hotseat extends CellLayout implements Insettable {
+     @Override
+     protected void onLayout(boolean changed, int l, int t, int r, int b) {
+         super.onLayout(changed, l, t, r, b);
++        layoutSearch(r - l);
+ 
+         if (mQsb == null || mQsb.getVisibility() == View.GONE) {
+             return;
+diff --git a/src/com/android/launcher3/Launcher.java b/src/com/android/launcher3/Launcher.java
+index 9d3341aa308553b5165417c9c26c497fd9fac67d..f24e6d0f5b3f95603aab53eb005c072a665c0647 100644
+--- a/src/com/android/launcher3/Launcher.java
++++ b/src/com/android/launcher3/Launcher.java
+@@ -1503,6 +1503,10 @@ public class Launcher extends StatefulActivity<LauncherState>
+                         public void onAnimationSuccess(Animator animator) {
+                             if (focusSearch
+                                     && mAppsView.getSearchUiManager().getEditText() != null) {
++                                if (mAppsView.isSearchPanel()) {
++                                    mAppsView.getSearchUiManager().focusSearchField();
++                                    return;
++                                }
+                                 mAppsView.getSearchUiManager().getEditText()
+                                     .requestFocusExplicitly();
+                             }
 diff --git a/src/com/android/launcher3/LauncherPrefs.kt b/src/com/android/launcher3/LauncherPrefs.kt
 index c624c3530d337025fae12fc942798af8a22c9d20..d084354fe9cdd186b61a7bcdab7c375b4daf3ba5 100644
 --- a/src/com/android/launcher3/LauncherPrefs.kt
@@ -356,11 +716,132 @@ index c624c3530d337025fae12fc942798af8a22c9d20..d084354fe9cdd186b61a7bcdab7c375b
          @JvmField val DRAWER_OPEN_KEYBOARD = backedUpItem("pref_drawer_open_keyboard", false)
          @JvmField val SHOW_DESKTOP_LABELS = backedUpItem("pref_desktop_show_labels", true)
          @JvmField val SHOW_DRAWER_LABELS = backedUpItem("pref_drawer_show_labels", true)
+diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
+index b5d4b5de847f9ec13a5914d4aac7873c5d715ba2..cbeb3bcabbcd1d32134e546327260ec2380cb046 100644
+--- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
++++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
+@@ -400,7 +400,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+         if (!mSearchTransitionController.isRunning() && goingToSearch == isSearching()) {
+             return;
+         }
+-        mFastScroller.setVisibility(goingToSearch ? INVISIBLE : VISIBLE);
++        mFastScroller.setVisibility(goingToSearch || isSearchPanel() ? INVISIBLE : VISIBLE);
+         if (goingToSearch) {
+             // Fade out the button to pause work apps.
+             mWorkManager.onActivePageChanged(SEARCH);
+@@ -1211,6 +1211,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+         InsettableFrameLayout.dispatchInsets(this, insets);
+     }
+ 
++    /** Whether this is a framed list over the home screen instead of a page of its own. */
++    public boolean isSearchPanel() {
++        return false;
++    }
++
+     /**
+      * Returns a padding in case a scrim is shown on the bottom of the view and a padding is needed.
+      */
+@@ -1267,11 +1272,14 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+     }
+ 
+     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
+-        int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight);
++        boolean panel = isSearchPanel();
++        int bottomPadding = panel ? 0 : Math.max(mInsets.bottom, mNavBarScrimHeight);
+         mAH.forEach(adapterHolder -> {
+             adapterHolder.mPadding.bottom = bottomPadding;
+-            adapterHolder.mPadding.left = grid.getAllAppsProfile().getPadding().left;
+-            adapterHolder.mPadding.right = grid.getAllAppsProfile().getPadding().right;
++            adapterHolder.mPadding.left =
++                    panel ? 0 : grid.getAllAppsProfile().getPadding().left;
++            adapterHolder.mPadding.right =
++                    panel ? 0 : grid.getAllAppsProfile().getPadding().right;
+             adapterHolder.applyPadding();
+         });
+     }
+@@ -1445,6 +1453,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+     @Override
+     public void drawOnScrimWithScaleAndBottomOffset(
+             Canvas canvas, float scale, @Px int bottomOffsetPx) {
++        // The panel has its own background.
++        if (isSearchPanel()) return;
+         final View panel = mBottomSheetBackground;
+         final float translationY = ((View) panel.getParent()).getTranslationY();
+ 
+diff --git a/src/com/android/launcher3/allapps/AllAppsRecyclerView.java b/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
+index 162d6cf68537d66f1eb6ea6cb2de0b86f1201617..0c1518dce795b5f2f23eeff01fb850565dfa4c05 100644
+--- a/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
++++ b/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
+@@ -55,6 +55,7 @@ import com.android.launcher3.R;
+ import com.android.launcher3.Utilities;
+ import com.android.launcher3.logging.StatsLogManager;
+ import com.android.launcher3.views.ActivityContext;
++import com.android.launcher3.views.RecyclerViewFastScroller;
+ 
+ import java.util.ArrayList;
+ import java.util.Arrays;
+@@ -112,6 +113,14 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
+         pool.setMaxRecycledViews(AllAppsGridAdapter.VIEW_TYPE_ALL_APPS_DIVIDER, 1);
+     }
+ 
++    /** Null in the search panel, a short list with a line to type in. */
++    @Override
++    public RecyclerViewFastScroller getScrollbar() {
++        ActivityAllAppsContainerView<?> apps = ActivityContext.lookupContext(getContext())
++                .getAppsView();
++        return apps != null && apps.isSearchPanel() ? null : super.getScrollbar();
++    }
++
+     @Override
+     public void onDraw(Canvas c) {
+         if (DEBUG) {
+diff --git a/src/com/android/launcher3/allapps/AlphabeticalAppsList.java b/src/com/android/launcher3/allapps/AlphabeticalAppsList.java
+index b0e467f94b91cb86ae5bd4b884d271fbfbcfa417..3ab2a34d1a53bacc4f7b76950ff56c19140a8b47 100644
+--- a/src/com/android/launcher3/allapps/AlphabeticalAppsList.java
++++ b/src/com/android/launcher3/allapps/AlphabeticalAppsList.java
+@@ -62,6 +62,8 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
+     public static final String TAG = "AlphabeticalAppsList";
+     public static final String PRIVATE_SPACE_PACKAGE = "com.android.privatespace";
+ 
++    private static final int MOST_USED_COUNT = 5;
++
+     private final WorkProfileManager mWorkProviderManager;
+ 
+     private final PrivateProfileManager mPrivateProviderManager;
+@@ -313,7 +315,19 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
+                                     R.string.work_profile_edu_section), 0));
+                     Log.d(TAG, "Adding FastScrollSection for work edu card.");
+                 }
+-                position = addAppsWithSections(mApps, position);
++                List<AppInfo> byName = mApps;
++                if (mWorkProviderManager == null && mNumAppsPerRowAllApps == 1) {
++                    // A list with names starts with what is opened most, then the rest by name.
++                    List<AppInfo> most = MostUsed.top(
++                            mActivityContext.asContext(), mApps, MOST_USED_COUNT);
++                    for (AppInfo app : most) {
++                        mAdapterItems.add(AdapterItem.asApp(app));
++                        position++;
++                    }
++                    byName = new ArrayList<>(mApps);
++                    byName.removeAll(most);
++                }
++                position = addAppsWithSections(byName, position);
+             }
+             if (Flags.enablePrivateSpace()) {
+                 position = addPrivateSpaceItems(position);
 diff --git a/src/com/android/launcher3/allapps/BaseAllAppsAdapter.java b/src/com/android/launcher3/allapps/BaseAllAppsAdapter.java
-index d2e844951cfa92c207aef5388524c1396f019e58..259427b384216956d97bbea144c11b968478f7e4 100644
+index d2e844951cfa92c207aef5388524c1396f019e58..ef42b136f3a4abb72a2219b5c6f0952c8c619a6f 100644
 --- a/src/com/android/launcher3/allapps/BaseAllAppsAdapter.java
 +++ b/src/com/android/launcher3/allapps/BaseAllAppsAdapter.java
-@@ -368,6 +368,9 @@ public abstract class BaseAllAppsAdapter
+@@ -283,6 +283,7 @@ public abstract class BaseAllAppsAdapter
+                 BubbleTextView icon = (BubbleTextView) holder.itemView;
+                 icon.reset();
+                 icon.applyFromApplicationInfo(adapterItem.itemInfo);
++                if (icon instanceof SearchRow row) row.setPicked(position == 0);
+                 icon.setOnFocusChangeListener(mIconFocusListener);
+                 icon.configureMinimalPopup(
+                         holder.getItemViewType() == VIEW_TYPE_PRIVATE_SPACE_APP_ICON);
+@@ -368,6 +369,9 @@ public abstract class BaseAllAppsAdapter
              layout = twoLines
                      ? R.layout.all_apps_icon_workspace_twoline
                      : R.layout.all_apps_icon_workspace;
@@ -370,6 +851,354 @@ index d2e844951cfa92c207aef5388524c1396f019e58..259427b384216956d97bbea144c11b96
          } else {
              layout = twoLines ? R.layout.all_apps_icon_twoline : R.layout.all_apps_icon;
          }
+@@ -380,7 +384,10 @@ public abstract class BaseAllAppsAdapter
+         icon.setCustomActionsListener(mIconCustomActionsListener);
+         // Ensure the all apps icon height matches the workspace icons in portrait mode.
+         icon.getLayoutParams().height =
+-                mActivityContext.getDeviceProfile().getAllAppsProfile().getCellHeightPx();
++                icon instanceof SearchRow
++                        ? icon.getResources().getDimensionPixelSize(R.dimen.search_row_height)
++                        : mActivityContext.getDeviceProfile().getAllAppsProfile()
++                                .getCellHeightPx();
+         return icon;
+     }
+ 
+diff --git a/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java b/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java
+index 6daba6810207e69217d4c269490bdcd51925080a..f46f5e96ac12b40bbf07325b828225d390c37603 100644
+--- a/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java
++++ b/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java
+@@ -16,11 +16,16 @@
+ package com.android.launcher3.allapps;
+ 
+ import android.content.Context;
++import android.content.res.Resources;
++import android.graphics.Rect;
+ import android.util.AttributeSet;
++import android.view.MotionEvent;
+ import android.view.WindowInsets;
+ 
++import com.android.launcher3.DeviceProfile;
+ import com.android.launcher3.Launcher;
+ import com.android.launcher3.LauncherState;
++import com.android.launcher3.R;
+ import com.android.launcher3.statemanager.StateManager;
+ 
+ /**
+@@ -28,6 +33,10 @@ import com.android.launcher3.statemanager.StateManager;
+  */
+ public class LauncherAllAppsContainerView extends ActivityAllAppsContainerView<Launcher> {
+ 
++    private final Rect mSystemBars = new Rect();
++    private int mKeyboard;
++    private boolean mTouchedOutside;
++
+     public LauncherAllAppsContainerView(Context context) {
+         this(context, null);
+     }
+@@ -40,9 +49,86 @@ public class LauncherAllAppsContainerView extends ActivityAllAppsContainerView<L
+         super(context, attrs, defStyleAttr);
+     }
+ 
++    /** Whether the apps open as a framed list over the home screen: on phones held upright. */
++    public static boolean isSearchPanel(DeviceProfile dp) {
++        return dp.hasDockSearch() && dp.getAllAppsProfile().getNumShownAllAppsColumns() == 1;
++    }
++
++    @Override
++    public boolean isSearchPanel() {
++        return isSearchPanel(mActivityContext.getDeviceProfile());
++    }
++
++    @Override
++    public void setInsets(Rect insets) {
++        super.setInsets(insets);
++        mSystemBars.set(insets);
++        layoutPanel();
++    }
++
++    @Override
++    public WindowInsets dispatchApplyWindowInsets(WindowInsets insets) {
++        mKeyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
++        layoutPanel();
++        return super.dispatchApplyWindowInsets(insets);
++    }
++
++    /** Puts the panel above the keyboard or the navigation bar, and no higher than it needs. */
++    private void layoutPanel() {
++        boolean panel = isSearchPanel();
++        // Rows scroll under the line to type in.
++        setClipChildren(panel);
++        mBottomSheetBackground.setBackgroundResource(panel ? R.drawable.search_panel : 0);
++        findViewById(R.id.bottom_sheet_handle).setVisibility(panel ? GONE : VISIBLE);
++        MarginLayoutParams frame =
++                (MarginLayoutParams) mBottomSheetBackground.getLayoutParams();
++        MarginLayoutParams field = (MarginLayoutParams) mSearchContainer.getLayoutParams();
++        Resources res = getResources();
++        int inside = panel ? res.getDimensionPixelSize(R.dimen.search_panel_padding) : 0;
++        // The line to type in is drawn this much lower than it is laid out.
++        int overlap = panel ? res.getDimensionPixelSize(
++                R.dimen.all_apps_search_bar_content_overlap) : 0;
++        frame.setMargins(-inside, overlap - inside, -inside, -inside);
++        mBottomSheetBackground.setLayoutParams(frame);
++        if (!panel) return;
++        mFastScroller.setVisibility(INVISIBLE);
++        field.topMargin = 0;
++        mSearchContainer.setLayoutParams(field);
++        int gap = res.getDimensionPixelSize(R.dimen.search_panel_gap);
++        int side = res.getDimensionPixelSize(R.dimen.dock_margin) + inside;
++        int bottom = Math.max(mKeyboard, mSystemBars.bottom) + gap + inside;
++        int height = mActivityContext.getDeviceProfile().getDeviceProperties().getHeightPx();
++        int top = Math.max(mSystemBars.top + gap + inside,
++                height - bottom + inside
++                        - res.getDimensionPixelSize(R.dimen.search_panel_height));
++        setPadding(side, top - overlap, side, bottom);
++    }
++
++    @Override
++    public void reset(boolean animate, boolean exitSearch, boolean clearScrim) {
++        super.reset(animate, exitSearch, clearScrim);
++        // What is used most may have changed.
++        if (isSearchPanel()) getPersonalAppList().updateAdapterItems();
++    }
++
++    @Override
++    public boolean onTouchEvent(MotionEvent ev) {
++        if (!isSearchPanel() || !isInAllApps()) return super.onTouchEvent(ev);
++        boolean outside = !mActivityContext.getDragLayer()
++                .isEventOverView(getVisibleContainerView(), ev);
++        if (ev.getAction() == MotionEvent.ACTION_DOWN) mTouchedOutside = outside;
++        if (!mTouchedOutside) {
++            super.onTouchEvent(ev);
++        } else if (ev.getAction() == MotionEvent.ACTION_UP && outside) {
++            mActivityContext.getStateManager().goToState(LauncherState.NORMAL);
++        }
++        // Nothing may reach the home screen behind it.
++        return true;
++    }
++
+     @Override
+     protected int computeNavBarScrimHeight(WindowInsets insets) {
+-        return insets.getTappableElementInsets().bottom;
++        return isSearchPanel() ? 0 : insets.getTappableElementInsets().bottom;
+     }
+ 
+     @Override
+diff --git a/src/com/android/launcher3/allapps/MostUsed.java b/src/com/android/launcher3/allapps/MostUsed.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..aa33363b9519c7be418e4b8f8755b210b077da36
+--- /dev/null
++++ b/src/com/android/launcher3/allapps/MostUsed.java
+@@ -0,0 +1,72 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.allapps;
++
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.os.Process;
++
++import com.android.launcher3.LauncherSettings.Favorites;
++import com.android.launcher3.model.data.AppInfo;
++import com.android.launcher3.model.data.ItemInfo;
++
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.concurrent.TimeUnit;
++
++/**
++ * Counts how often apps are opened from the launcher, for the top of the search list. Newer
++ * openings count more. The counts stay in the launcher, and work and private apps have none.
++ */
++public final class MostUsed {
++    private static final String FILE = "most_used";
++    private static final double HALF_LIFE = TimeUnit.DAYS.toMillis(14);
++
++    private MostUsed() {}
++
++    /** Call when an item was opened. */
++    public static void record(Context context, ItemInfo item) {
++        ComponentName name = item.getTargetComponent();
++        if (name == null || item.itemType != Favorites.ITEM_TYPE_APPLICATION
++                || !Process.myUserHandle().equals(item.user)) {
++            return;
++        }
++        SharedPreferences prefs = prefs(context);
++        String key = name.flattenToShortString();
++        long now = System.currentTimeMillis();
++        prefs.edit().putString(key, now + " " + (score(prefs, key, now) + 1)).apply();
++    }
++
++    /** The apps opened most, without those that were never opened. */
++    static List<AppInfo> top(Context context, List<AppInfo> apps, int count) {
++        SharedPreferences prefs = prefs(context);
++        long now = System.currentTimeMillis();
++        Map<AppInfo, Double> scores = new HashMap<>();
++        for (AppInfo app : apps) {
++            if (app.componentName == null || !Process.myUserHandle().equals(app.user)) continue;
++            double score = score(prefs, app.componentName.flattenToShortString(), now);
++            if (score > 0) scores.put(app, score);
++        }
++        return scores.entrySet().stream()
++                .sorted(Map.Entry.<AppInfo, Double>comparingByValue().reversed())
++                .limit(count).map(Map.Entry::getKey).toList();
++    }
++
++    private static double score(SharedPreferences prefs, String key, long now) {
++        String[] value = prefs.getString(key, "").split(" ");
++        if (value.length != 2) return 0;
++        return decay(Double.parseDouble(value[1]), now - Long.parseLong(value[0]));
++    }
++
++    static double decay(double score, long age) {
++        return score * Math.pow(.5, Math.max(0, age) / HALF_LIFE);
++    }
++
++    private static SharedPreferences prefs(Context context) {
++        return context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
++    }
++}
+diff --git a/src/com/android/launcher3/allapps/SearchRow.java b/src/com/android/launcher3/allapps/SearchRow.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..2027ab5cfb4522e082d9beffdfcaacc02cd76559
+--- /dev/null
++++ b/src/com/android/launcher3/allapps/SearchRow.java
+@@ -0,0 +1,88 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.allapps;
++
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.graphics.Canvas;
++import android.text.TextPaint;
++import android.util.AttributeSet;
++import android.view.View;
++
++import com.android.launcher3.BubbleTextView;
++import com.android.launcher3.R;
++import com.android.launcher3.dot.DotInfo;
++import com.android.launcher3.model.data.ItemInfo;
++import com.android.launcher3.views.ActivityContext;
++
++/** An app in the search list: icon, name, and what is new in it at the far side. */
++public class SearchRow extends BubbleTextView {
++    private final TextPaint mNotePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++    private final ColorStateList mNameColor;
++    private final int mSide;
++    private final int mNoteGap;
++
++    private String mNote = "";
++    private boolean mPicked;
++
++    public SearchRow(Context context) {
++        this(context, null);
++    }
++
++    public SearchRow(Context context, AttributeSet attrs) {
++        this(context, attrs, 0);
++    }
++
++    public SearchRow(Context context, AttributeSet attrs, int defStyle) {
++        super(context, attrs, defStyle);
++        mNameColor = getTextColors();
++        mSide = getResources().getDimensionPixelSize(R.dimen.search_row_padding);
++        mNoteGap = getResources().getDimensionPixelSize(R.dimen.all_apps_row_icon_gap);
++        mNotePaint.setTextSize(getResources().getDimension(R.dimen.search_note_text_size));
++    }
++
++    /** The picked row is the one that Enter opens. */
++    public void setPicked(boolean picked) {
++        mPicked = picked;
++        if (picked) {
++            setBackgroundResource(R.drawable.search_row_picked);
++            setTextColor(getContext().getColor(R.color.materialColorOnPrimary));
++        } else {
++            setBackground(null);
++            setTextColor(mNameColor);
++        }
++    }
++
++    @Override
++    public void applyDotState(ItemInfo info, boolean animate) {
++        super.applyDotState(info, animate);
++        ActivityContext activity = ActivityContext.lookupContext(getContext());
++        DotInfo dot = activity.getDotInfoForItem(info);
++        int count = dot == null ? 0 : dot.getNotificationCount();
++        mNote = count == 0 ? ""
++                : getResources().getQuantityString(R.plurals.search_new, count, count);
++        mNotePaint.setTypeface(getTypeface());
++        int note = mNote.isEmpty() ? 0 : mNoteGap + Math.round(mNotePaint.measureText(mNote));
++        setPaddingRelative(mSide, getPaddingTop(), mSide + note, getPaddingBottom());
++        invalidate();
++    }
++
++    /** The number at the far side says it instead. */
++    @Override
++    protected void drawDotIfNecessary(Canvas canvas) {}
++
++    @Override
++    public void onDraw(Canvas canvas) {
++        super.onDraw(canvas);
++        if (mNote.isEmpty()) return;
++        boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
++        mNotePaint.setColor(getContext().getColor(mPicked
++                ? R.color.materialColorOnPrimary : R.color.materialColorOnSurfaceVariant));
++        mNotePaint.setTextAlign(rtl ? TextPaint.Align.LEFT : TextPaint.Align.RIGHT);
++        canvas.drawText(mNote, getScrollX() + (rtl ? mSide : getWidth() - mSide),
++                getScrollY() + (getHeight() - mNotePaint.ascent() - mNotePaint.descent()) / 2f,
++                mNotePaint);
++    }
++}
+diff --git a/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java b/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
+index 404943d13f84e04b96e6e6962aeca3817c5dbf11..a2928143f2e3784b6e387f3a912e89cfe7de9ebd 100644
+--- a/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
++++ b/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
+@@ -100,6 +100,10 @@ public class AppsSearchContainerLayout extends ExtendedEditText
+ 
+     @Override
+     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        if (mAppsView.isSearchPanel()) {
++            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++            return;
++        }
+         // Update the width to match the grid padding
+         DeviceProfile dp = mLauncher.getDeviceProfile();
+         int myRequestedWidth = getSize(widthMeasureSpec);
+diff --git a/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java b/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java
+index 4a8c96b3bd37a493e753d73e83a2721e723603f6..d7688138b17870e985daf973ae701e22faf6c83e 100644
+--- a/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java
++++ b/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java
+@@ -19,8 +19,11 @@ import android.view.LayoutInflater;
+ import android.view.View;
+ import android.view.ViewGroup;
+ 
++import androidx.recyclerview.widget.RecyclerView.ViewHolder;
++
+ import com.android.launcher3.BubbleTextView;
+ import com.android.launcher3.allapps.AllAppsGridAdapter;
++import com.android.launcher3.allapps.SearchRow;
+ import com.android.launcher3.model.data.ItemInfo;
+ import com.android.launcher3.views.ActivityContext;
+ 
+@@ -60,6 +63,12 @@ public class DefaultSearchAdapterProvider extends SearchAdapterProvider<Activity
+             return mLauncher.startActivitySafely(
+                     mHighlightedView, itemInfo.getIntent(), itemInfo) != null;
+         }
++        // In a list with names, the first one is picked.
++        ViewHolder first = mLauncher.getAppsView().getActiveRecyclerView()
++                .findViewHolderForAdapterPosition(0);
++        if (first != null && first.itemView instanceof SearchRow) {
++            return first.itemView.performClick();
++        }
+         return false;
+     }
+ 
 diff --git a/src/com/android/launcher3/graphics/ThemeManager.kt b/src/com/android/launcher3/graphics/ThemeManager.kt
 index 5ed1a6315c5cc7b3f355e459f036c3c90bbf6918..9ee5099d350e072810b014cd18ad98387777bf3b 100644
 --- a/src/com/android/launcher3/graphics/ThemeManager.kt
@@ -397,7 +1226,7 @@ index 3f8f102fda59c06bf880ba28a1c5cdd8d9b2ab44..488eb646bd1c6a9756a6c8c461b305d2
          @VisibleForTesting val LEGACY_MONO_THEME_ICON = backedUpItem("themed_icons", false)
  
 diff --git a/src/com/android/launcher3/pageindicators/PageIndicatorDots.java b/src/com/android/launcher3/pageindicators/PageIndicatorDots.java
-index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..4667f9134591529065e2ae97845374581a32f5c2 100644
+index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..0a2b10452037ce526cc4c2583c583ae6e8619541 100644
 --- a/src/com/android/launcher3/pageindicators/PageIndicatorDots.java
 +++ b/src/com/android/launcher3/pageindicators/PageIndicatorDots.java
 @@ -25,6 +25,7 @@ import android.animation.ObjectAnimator;
@@ -413,7 +1242,7 @@ index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..4667f9134591529065e2ae9784537458
      private final boolean mIsRtl;
  
 +    /** Null when this indicator shows plain dots. */
-+    private final @Nullable WorkspaceNumbers mNumbers;
++    private final @Nullable WorkspaceSquares mSquares;
 +
      private int mNumPages;
      private int mActivePage;
@@ -424,13 +1253,22 @@ index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..4667f9134591529065e2ae9784537458
          mIsRtl = Utilities.isRtl(getResources());
 +
 +        TypedArray a = context.obtainStyledAttributes(attrs, R.styleable.PageIndicatorDots);
-+        mNumbers = a.getBoolean(R.styleable.PageIndicatorDots_numbered, false)
-+                ? new WorkspaceNumbers(context) : null;
++        mSquares = a.getBoolean(R.styleable.PageIndicatorDots_squares, false)
++                ? new WorkspaceSquares(context) : null;
 +        a.recycle();
      }
  
      @Override
-@@ -236,6 +245,7 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+@@ -225,6 +234,8 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+ 
+     @Override
+     public void setShouldAutoHide(boolean shouldAutoHide) {
++        // Squares stay, like the workspaces in a bar.
++        shouldAutoHide &= mSquares == null;
+         mShouldAutoHide = shouldAutoHide;
+         if (shouldAutoHide && mPaginationPaint.getAlpha() > INVISIBLE_ALPHA) {
+             hideAfterDelay();
+@@ -236,6 +247,7 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
      @Override
      public void setPaintColor(int color) {
          mPaginationPaint.setColor(color);
@@ -438,38 +1276,38 @@ index 42438eb6f42e8ff29cd03b3a0d26b8e7ada71bd4..4667f9134591529065e2ae9784537458
      }
  
      private void hideAfterDelay() {
-@@ -418,6 +428,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+@@ -418,6 +430,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
  
      @Override
      protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-+        if (mNumbers != null) {
++        if (mSquares != null) {
 +            setMeasuredDimension(
-+                    resolveSize(mNumbers.getWidth(mNumPages), widthMeasureSpec),
-+                    resolveSize(mNumbers.getHeight(), heightMeasureSpec));
++                    resolveSize(mSquares.getWidth(mNumPages), widthMeasureSpec),
++                    resolveSize(mSquares.getHeight(), heightMeasureSpec));
 +            return;
 +        }
          // Add extra spacing of mDotRadius on all sides so than entry animation could be run
          int width = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY ?
                  MeasureSpec.getSize(widthMeasureSpec) :
-@@ -440,6 +456,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
+@@ -440,6 +458,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
              return;
          }
  
-+        if (mNumbers != null) {
-+            mNumbers.draw(canvas, getWidth(), getHeight(), mNumPages, mCurrentPosition, mIsRtl,
-+                    mPaginationPaint.getColor());
++        if (mSquares != null) {
++            mSquares.draw(canvas, getWidth(), getHeight(), mNumPages, mCurrentPosition, mIsRtl,
++                    mPaginationPaint.getAlpha());
 +            return;
 +        }
 +
          float circleGap = mCircleGap;
          float x = ((float) getWidth() / 2) - (mCircleGap * ((float) mNumPages - 1) / 2);
          float y = getHeight() / 2;
-diff --git a/src/com/android/launcher3/pageindicators/WorkspaceNumbers.java b/src/com/android/launcher3/pageindicators/WorkspaceNumbers.java
+diff --git a/src/com/android/launcher3/pageindicators/WorkspaceSquares.java b/src/com/android/launcher3/pageindicators/WorkspaceSquares.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..40079230714f09a0c339b064c1d866cb6a64e1e4
+index 0000000000000000000000000000000000000000..75cdf93c5f58fed515f80391ffd611ca305a10e3
 --- /dev/null
-+++ b/src/com/android/launcher3/pageindicators/WorkspaceNumbers.java
-@@ -0,0 +1,83 @@
++++ b/src/com/android/launcher3/pageindicators/WorkspaceSquares.java
+@@ -0,0 +1,68 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -479,80 +1317,85 @@ index 0000000000000000000000000000000000000000..40079230714f09a0c339b064c1d866cb
 +import android.content.Context;
 +import android.content.res.Resources;
 +import android.graphics.Canvas;
-+import android.graphics.Color;
 +import android.graphics.Paint;
-+import android.graphics.Typeface;
 +
 +import com.android.launcher3.R;
++import com.android.launcher3.util.Themes;
 +
-+/** Draws home screen pages as numbered workspaces, with a box that slides to the current one. */
-+final class WorkspaceNumbers {
-+    private static final float INACTIVE_ALPHA = 0.6f;
-+    private static final float FILL_ALPHA = 0.16f;
-+    private static final float STROKE_ALPHA = 0.5f;
++/** Draws home screen pages as text squares: the current one filled, the others empty. */
++final class WorkspaceSquares {
++    private static final float EMPTY_ALPHA = 0.6f;
 +
-+    private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
-+    private final Paint mBox = new Paint(Paint.ANTI_ALIAS_FLAG);
-+    private final float mCellWidth;
-+    private final float mCellHeight;
++    private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final float mSize;
 +    private final float mGap;
-+    private final float mRadius;
++    private final float mHeight;
++    private final float mLift;
++    private final int mColor;
 +
-+    WorkspaceNumbers(Context context) {
++    WorkspaceSquares(Context context) {
 +        Resources res = context.getResources();
-+        mCellWidth = res.getDimension(R.dimen.workspace_number_width);
-+        mCellHeight = res.getDimension(R.dimen.workspace_number_height);
-+        mGap = res.getDimension(R.dimen.workspace_number_gap);
-+        mRadius = res.getDimension(R.dimen.workspace_number_radius);
-+        mText.setTextAlign(Paint.Align.CENTER);
-+        mText.setTextSize(res.getDimension(R.dimen.workspace_number_text_size));
-+        mText.setTypeface(Typeface.create("variable-label-medium-emphasized", Typeface.NORMAL));
-+        mBox.setStrokeWidth(res.getDisplayMetrics().density);
++        mSize = res.getDimension(R.dimen.workspace_square_size);
++        mGap = res.getDimension(R.dimen.workspace_square_gap);
++        mHeight = res.getDimension(R.dimen.workspace_squares_height);
++        mLift = res.getDimension(R.dimen.workspace_squares_lift);
++        mColor = context.getColor(
++                Themes.getAttrBoolean(context, R.attr.isWorkspaceDarkText)
++                        ? R.color.workspace_square_on_light : R.color.workspace_square);
++        mPaint.setStrokeWidth(res.getDisplayMetrics().density);
 +    }
 +
 +    int getWidth(int pages) {
-+        return (int) Math.ceil(pages * mCellWidth + Math.max(0, pages - 1) * mGap);
++        return (int) Math.ceil(pages * mSize + Math.max(0, pages - 1) * mGap);
 +    }
 +
 +    int getHeight() {
-+        return (int) Math.ceil(mCellHeight);
++        return (int) Math.ceil(mHeight);
 +    }
 +
-+    /** Draws in the given colour, whose alpha fades everything. */
++    /** Draws everything with the given opacity. */
 +    void draw(Canvas canvas, int width, int height, int pages, float position, boolean rtl,
-+            int color) {
-+        final float alpha = Color.alpha(color) / 255f;
-+        mText.setColor(color);
-+        mBox.setColor(color);
++            int alpha) {
++        mPaint.setColor(mColor);
 +        // Shrink the step rather than overflow when there are many pages.
-+        float step = mCellWidth + mGap;
-+        if (pages > 1) step = Math.min(step, (width - mCellWidth) / (pages - 1));
-+        final float first = (width - (pages - 1) * step) / 2f;
-+        final float centerY = height / 2f;
-+
-+        final float activeX = first + (rtl ? pages - 1 - position : position) * step;
-+        final float halfStroke = mBox.getStrokeWidth() / 2f;
-+        final float halfWidth = mCellWidth / 2f - halfStroke;
-+        final float halfHeight = Math.min(mCellHeight, height) / 2f - halfStroke;
-+        mBox.setStyle(Paint.Style.FILL);
-+        mBox.setAlpha(Math.round(255 * alpha * FILL_ALPHA));
-+        canvas.drawRoundRect(activeX - halfWidth, centerY - halfHeight, activeX + halfWidth,
-+                centerY + halfHeight, mRadius, mRadius, mBox);
-+        mBox.setStyle(Paint.Style.STROKE);
-+        mBox.setAlpha(Math.round(255 * alpha * STROKE_ALPHA));
-+        canvas.drawRoundRect(activeX - halfWidth, centerY - halfHeight, activeX + halfWidth,
-+                centerY + halfHeight, mRadius, mRadius, mBox);
-+
-+        final float baseline = centerY - (mText.ascent() + mText.descent()) / 2f;
++        float step = mSize + mGap;
++        if (pages > 1) step = Math.min(step, (width - mSize) / (pages - 1));
++        final float first = (width - (pages - 1) * step - mSize) / 2f;
++        final float top = Math.max(0, (height - mSize) / 2f - mLift);
++        final float half = mPaint.getStrokeWidth() / 2f;
 +        for (int i = 0; i < pages; i++) {
-+            final float active = Math.max(0f, 1f - Math.abs(position - i));
-+            mText.setAlpha(Math.round(
-+                    255 * alpha * (INACTIVE_ALPHA + (1f - INACTIVE_ALPHA) * active)));
-+            canvas.drawText(Integer.toString(i + 1), first + (rtl ? pages - 1 - i : i) * step,
-+                    baseline, mText);
++            final float filled = Math.max(0f, 1f - Math.abs(position - i));
++            final float left = first + (rtl ? pages - 1 - i : i) * step;
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setAlpha(Math.round(alpha * filled));
++            canvas.drawRect(left, top, left + mSize, top + mSize, mPaint);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setAlpha(Math.round(alpha * (EMPTY_ALPHA + (1f - EMPTY_ALPHA) * filled)));
++            canvas.drawRect(left + half, top + half, left + mSize - half, top + mSize - half,
++                    mPaint);
 +        }
 +    }
 +}
+diff --git a/src/com/android/launcher3/views/ActivityContext.java b/src/com/android/launcher3/views/ActivityContext.java
+index 3874e2e24672090323b60dda81af7b5b24e30366..9f1c7318c7066187a482a7ec8b7cc1468790b533 100644
+--- a/src/com/android/launcher3/views/ActivityContext.java
++++ b/src/com/android/launcher3/views/ActivityContext.java
+@@ -68,6 +68,7 @@ import com.android.launcher3.R;
+ import com.android.launcher3.UndoDeleteController;
+ import com.android.launcher3.Utilities;
+ import com.android.launcher3.allapps.ActivityAllAppsContainerView;
++import com.android.launcher3.allapps.MostUsed;
+ import com.android.launcher3.celllayout.CellPosMapper;
+ import com.android.launcher3.dagger.ActivityContextComponent;
+ import com.android.launcher3.dot.DotInfo;
+@@ -478,6 +479,7 @@ public interface ActivityContext extends SavedStateRegistryOwner {
+                         intent.getComponent(), user, intent.getSourceBounds(), optsBundle);
+             }
+             if (item != null) {
++                MostUsed.record(context, item);
+                 InstanceId instanceId = new InstanceIdSequence().newInstanceId();
+                 logAppLaunch(getStatsLogManager(), item, instanceId);
+             }
 diff --git a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java b/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
 index ed7362d9337d390cc3acb146720f6e873b78c72f..326a2b8d8cf2d19a46deb6f689a3ef16986e0e2a 100644
 --- a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
@@ -572,7 +1415,7 @@ index ed7362d9337d390cc3acb146720f6e873b78c72f..326a2b8d8cf2d19a46deb6f689a3ef16
          Advanceable target = getAdvanceable();
 diff --git a/src/com/android/launcher3/widget/LiveWidgets.java b/src/com/android/launcher3/widget/LiveWidgets.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..53f60a2575918dd7d43da0ae1379ff5dd9dd54fa
+index 0000000000000000000000000000000000000000..e20dd05b977f0169dea61348326fcbaf2aaa0edb
 --- /dev/null
 +++ b/src/com/android/launcher3/widget/LiveWidgets.java
 @@ -0,0 +1,139 @@
