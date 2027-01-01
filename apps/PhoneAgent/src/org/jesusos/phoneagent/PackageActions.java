@@ -75,14 +75,14 @@ final class PackageActions {
                         mine::info));
         actions.put(
                 "packages.launch",
-                free(
+                screen(
                         "Bring an app to the front. package. Only opens it. denied: this app is"
                             + " never opened for agents."
                                 + SCREEN,
                         mine::launch));
         actions.put(
                 "packages.settings",
-                free(
+                screen(
                         "Open Android's page of an app, where the user can change permissions, force"
                             + " stop, disable it or clear its data. package."
                                 + SCREEN,
@@ -111,6 +111,19 @@ final class PackageActions {
     }
 
     private static DeviceAction free(String about, Read read) {
+        return action(about, args -> Plan.free(read.plan(args)));
+    }
+
+    /** Opens something in front, so the owner has to see it. */
+    private static DeviceAction screen(String about, Read read) {
+        return action(about, args -> Plan.show(read.plan(args)));
+    }
+
+    private interface Planner {
+        Plan plan(JSONObject args) throws Refusal;
+    }
+
+    private static DeviceAction action(String about, Planner planner) {
         return new DeviceAction() {
             @Override
             public String about() {
@@ -119,7 +132,7 @@ final class PackageActions {
 
             @Override
             public Plan plan(JSONObject args) throws Refusal {
-                return Plan.free(read.plan(args));
+                return planner.plan(args);
             }
         };
     }

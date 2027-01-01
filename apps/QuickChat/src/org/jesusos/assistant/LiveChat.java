@@ -2,6 +2,8 @@ package org.jesusos.assistant;
 
 import android.graphics.Bitmap;
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jesusos.assistant.LiveReplySource.Edit;
@@ -43,8 +45,29 @@ final class LiveChat {
     /** Unsent text, and what was there before the user started to speak. */
     String written = "", spokenAfter = "";
 
-    /** What was sent as an answer to the request {@link #toldTo}, until it is known to be taken. */
-    private String told = "", toldTo = "";
+    /** The user's own words that went along with an answer, until they are known to be taken. */
+    private static final class Told {
+        final LiveAsk to;
+        final String text;
+
+        /** Written as one of the answers to pick. The request still shows it while it is open. */
+        final boolean picked;
+
+        /** Whether the service had it, and whether the request has closed since. */
+        boolean reached, closed;
+
+        Told(LiveAsk to, String text, boolean picked) {
+            this.to = to;
+            this.text = text;
+            this.picked = picked;
+        }
+    }
+
+    // By request. A verdict can come after its request has closed and another one is open.
+    private final Map<String, Told> told = new LinkedHashMap<>();
+
+    /** Whether the last snapshot gave words back whose request is no longer open. */
+    boolean returned;
 
     int note;
 
@@ -135,6 +158,7 @@ final class LiveChat {
         String title = name(s, "title"), machine = name(s, "environment");
         if (!title.isEmpty()) state.title = title;
         if (!machine.isEmpty()) state.machine = machine;
+        state.capped = s.optBoolean("capped");
         JSONArray turns = s.optJSONArray("turns");
         if (turns != null) {
             List<LiveReplyState.Turn> earlier = new ArrayList<>();
@@ -173,9 +197,17 @@ final class LiveChat {
 
     /** The user's own words go along with an answer. They come back if nobody takes it. */
     void tell(String text) {
-        told = text;
-        toldTo = state.ask.id;
+        told.put(state.ask.id, new Told(state.ask, text, false));
         written = "";
+    }
+
+    /** The same for the answers the user wrote instead of picking one. */
+    void tellPicks() {
+        List<String> own = new ArrayList<>();
+        for (LiveAsk.Question q : state.ask.questions)
+            if (!picks.other(q).isEmpty()) own.add(picks.other(q));
+        if (!own.isEmpty())
+            told.put(state.ask.id, new Told(state.ask, String.join("\n\n", own), true));
     }
 
     /** Puts a text back into the field, before anything written since. */
@@ -183,13 +215,31 @@ final class LiveChat {
         written = unsent() ? text + "\n\n" + written : text;
     }
 
+    /**
+     * A closed request isn't proof that the agent got the answer. Somebody else may have answered it
+     * first, and then the service says so only later. So the words stay here until their own
+     * verdict, or the end of the run.
+     */
     private void settle(String answered, String how) {
-        if (told.isEmpty()) return;
-        boolean refused = answered.equals(toldTo) && (how.equals("failed") || how.equals("stale"));
-        boolean open = state.ask != null && state.ask.id.equals(toldTo);
-        if (refused || open && again || state.phase == LiveReplyState.Phase.FAILED) giveBack(told);
-        else if (open || state.reconnecting) return;
-        told = toldTo = "";
+        returned = false;
+        for (Iterator<Told> all = told.values().iterator(); all.hasNext(); ) {
+            Told each = all.next();
+            boolean open = state.ask != null && state.ask.id.equals(each.to.id);
+            boolean verdict = answered.equals(each.to.id);
+            if (verdict && how.equals("sending")) each.reached = true;
+            boolean refused = verdict && (how.equals("failed") || how.equals("stale"));
+            boolean failed = state.phase == LiveReplyState.Phase.FAILED && !each.closed;
+            if (refused || open && again || state.ended() && (failed || !each.reached)) {
+                if (!each.picked || !each.to.same(state.ask)) {
+                    giveBack(each.text);
+                    returned = !open;
+                }
+            } else if (!state.ended()) {
+                if (!open && !state.reconnecting) each.closed = true;
+                continue;
+            }
+            all.remove();
+        }
     }
 
     /** A rewrite was sent with instructions around it. Only the user's own words are shown. */

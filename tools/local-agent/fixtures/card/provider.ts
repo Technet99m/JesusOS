@@ -74,6 +74,23 @@ const save = (t: Thread) => {
   writeFileSync(file(t.id) + ".new", JSON.stringify(t), { mode: 0o600 });
   renameSync(file(t.id) + ".new", file(t.id));
 };
+// What T3 lets this turn do without asking. Read by checkAccess. Holds no message text.
+const receipt = (p: any) =>
+  appendFileSync(
+    `${dir}/access.jsonl`,
+    JSON.stringify({
+      // Full access names the few things that may still ask, and sends no word such as "never".
+      approval:
+        typeof p.approvalPolicy === "string"
+          ? p.approvalPolicy
+          : Object.entries(p.approvalPolicy?.granular ?? {})
+              .filter(([, asks]) => asks)
+              .map(([name]) => name)
+              .join(","),
+      sandbox: p.sandboxPolicy?.type ?? p.sandbox ?? null,
+    }) + "\n",
+    { mode: 0o600 },
+  );
 const load = (id: unknown): Thread | null => {
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) return null;
   try {
@@ -416,6 +433,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         fail(-32600, "a turn is already running");
         break;
       }
+      receipt(p);
       const stop = new AbortController(),
         id = uuid(),
         began = Date.now();

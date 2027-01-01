@@ -294,7 +294,7 @@ check("runs exactly what the user approved, once", async () => {
   const agent = chat();
   const result = agent.call("device_request", trash);
   const ask = await card.asked();
-  // A copy, because Bun writes the matcher for the call into what it checks.
+  // A copy, because Bun puts its matcher into the object.
   expect({ ...ask }).toMatchObject({
     kind: "delete",
     title: "Delete this mail for good?",
@@ -404,33 +404,43 @@ check("a question ends with its call, its turn and its client", async () => {
   }
 });
 
-check("asks only an owner who can see it", async () => {
-  for (const [change, reason] of [
-    [{ locked: 1 }, "locked"],
-    [{ owner_foreground: 0 }, "locked"],
-    [{ phone_use: 1 }, "Phone Use task is running"],
-    [{}, "nowhere to show"],
-  ] as const) {
-    setState(change);
+check(
+  "asks only an owner who can see it",
+  async () => {
+    for (const [change, reason] of [
+      [{ locked: 1 }, "locked"],
+      [{ owner_foreground: 0 }, "locked"],
+      [{ phone_use: 1 }, "Phone Use task is running"],
+      [{}, "nowhere to show"],
+    ] as const) {
+      setState(change);
+      const agent = chat();
+      // Nobody claims the last one, and Phone Use's own bar is off.
+      const { failed } = await agent.call("device_request", trash);
+      expect(failed).toContain(reason);
+      expect(failed).toContain("Nothing was changed");
+      expect(state().deleted).toBe(0);
+      if (reason === "locked") {
+        const open = { action: "consent.open", args: { consent: "mailbox" } };
+        setState({ ...change, mailbox_granted: 0 });
+        expect((await agent.call("device_run", open)).failed).toContain(reason);
+        expect(state().mailbox_page).toBe(0);
+      }
+      await agent.close();
+    }
+    // The phone locks before the answer.
+    setState();
     const agent = chat();
-    // Nobody claims the last one, and Phone Use's own bar is off.
-    const { failed } = await agent.call("device_request", trash);
-    expect(failed).toContain(reason);
-    expect(failed).toContain("Nothing was changed");
+    const result = agent.call("device_request", trash);
+    const ask = await card.asked();
+    setState({ locked: 1 });
+    expect(await card.answer(ask)).not.toBe("answered");
+    expect((await result).failed).toContain("locked");
     expect(state().deleted).toBe(0);
     await agent.close();
-  }
-  // The phone locks before the answer.
-  setState();
-  const agent = chat();
-  const result = agent.call("device_request", trash);
-  const ask = await card.asked();
-  setState({ locked: 1 });
-  expect(await card.answer(ask)).not.toBe("answered");
-  expect((await result).failed).toContain("locked");
-  expect(state().deleted).toBe(0);
-  await agent.close();
-});
+  },
+  30000,
+); // A question that nothing can show stays open for 12 seconds.
 
 check(
   "names missing access and shows its page without granting it",

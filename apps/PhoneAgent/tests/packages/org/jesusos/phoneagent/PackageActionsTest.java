@@ -28,7 +28,7 @@ public final class PackageActionsTest {
     private static String answer; // Null approves.
     private static AskFirst.Ask asked;
     private static Runnable meanwhile;
-    private static boolean active, opened;
+    private static boolean active, lit, opened;
 
     public static void main(String[] args) throws Exception {
         Context.files = Files.createTempDirectory("apk-stage").toFile();
@@ -551,6 +551,11 @@ public final class PackageActionsTest {
         KeyguardManager.locked = true;
         error("locked", run("packages.launch", "package", NOTES));
         KeyguardManager.locked = false;
+        lit = false; // Unlocked, but nobody can see what opens.
+        error("locked", run("packages.launch", "package", NOTES));
+        error("locked", run("packages.settings", "package", NOTES));
+        same("Notes", result(run("packages.info", "package", NOTES)).get("label"));
+        lit = true;
         AgentService.running = true;
         error("busy", run("packages.launch", "package", NOTES));
         AgentService.running = false;
@@ -615,7 +620,7 @@ public final class PackageActionsTest {
         PackageManager.allowed = PackageManager.installerScreen = true;
         KeyguardManager.locked = AgentService.running = false;
         UserManager.restriction = AppExclusions.excluded = null;
-        Context.foreground = active = true;
+        Context.foreground = active = lit = true;
         Context.shown.clear();
         answer = null;
         asked = null;
@@ -660,7 +665,7 @@ public final class PackageActionsTest {
 
                             @Override
                             public boolean present() {
-                                return active && !KeyguardManager.locked;
+                                return active && lit && !KeyguardManager.locked;
                             }
                         },
                         SystemClock::elapsedRealtime);

@@ -153,6 +153,7 @@ final class ActionBroker {
         if (!plan.asks()) {
             // An action that isn't listed as free has to say what it does.
             if (!free) throw new Refusal("unavailable");
+            if (plan.shows() && !owner.present()) throw new Refusal("locked");
             if (gone.getAsBoolean()) throw new Refusal("cancelled");
             return commit(plan, gone);
         }

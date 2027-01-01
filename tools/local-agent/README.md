@@ -43,7 +43,8 @@ once. If you previously chose a colour scheme only in the web client, you
 may need to reselect it after upgrading.
 
 New installations and old settings without a saved mode default to requiring
-approval. Explicit choices, existing drafts and existing threads can differ.
+approval. New [Quick Chats start in Full access](jesusd/README.md#full-access-chats)
+whatever that default says. Explicit choices, existing drafts and existing threads can differ.
 The upstream UI can run commands as the runtime user. Check its access mode
 before sending and use a dedicated test account. The camera and lock screen
 actions have their own consent flows. Only use trusted projects on this

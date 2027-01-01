@@ -61,9 +61,13 @@ func fixtureDaemon(t *testing.T) *daemon {
 	}
 	return d
 }
-func pairCode(t *testing.T, d *daemon) string {
+func pairCode(t *testing.T, d *daemon, scopes ...string) string {
 	t.Helper()
-	c := exec.Command(d.t3, "auth", "pairing", "create", "--base-dir", d.base, "--ttl", "5m", "--label", "Fixture", "--json")
+	args := []string{"auth", "pairing", "create", "--base-dir", d.base, "--ttl", "5m", "--label", "Fixture", "--json"}
+	for _, scope := range scopes {
+		args = append(args, "--scope", scope)
+	}
+	c := exec.Command(d.t3, args...)
 	c.Dir, c.Env = d.work, d.env()
 	b, err := c.Output()
 	var result struct{ Credential, Token string }
@@ -139,6 +143,9 @@ func TestPeerCardRealServer(t *testing.T) {
 		t.Fatalf("got %d projects", len(projects))
 	}
 	env := a.peers.state.EnvironmentID
+	if a.peers.state.mode() != fullAccess {
+		t.Fatal("linked with less than the code allows")
+	}
 	act(peerRequest{Action: "select", EnvironmentID: env, ProjectID: projects[0].ID})
 	s := newService(anyone, a.call)
 	s.stream = a.streamReply
@@ -240,6 +247,7 @@ func TestPeerCardRealServer(t *testing.T) {
 	}
 	r.ThreadID = first["threadId"].(string)
 	checkModel(t, b, r.ThreadID)
+	checkAccess(t, b, r.ThreadID, "full-access", "mcp_elicitations/dangerFullAccess")
 	r.ModelSelection = nil
 	r.CommandID = "2a6b2022-2419-4ffc-8b83-110f673487f4"
 	r.MessageID = "9bb14e4c-10f1-430f-8889-fcdd03bc786e"
@@ -320,6 +328,7 @@ func TestPeerCardRealServer(t *testing.T) {
 	}
 	r.ThreadID = image["threadId"].(string)
 	checkModel(t, b, r.ThreadID)
+	checkAccess(t, b, r.ThreadID, "full-access")
 	r.ModelSelection = nil
 	// Treat the acknowledgement as lost. No turn ID is available to the
 	// phone. Recover from the original message and deterministic thread ID.
@@ -468,6 +477,32 @@ func TestPeerCardRealServer(t *testing.T) {
 	if send(r, false)["state"] != "failed" {
 		t.Fatal("unlinked request allowed")
 	}
+	// A code without the scopes for full access still links, and a new chat there asks as before.
+	a.peers.route.close()
+	act(peerRequest{Action: "link", Approve: true, URL: "https://example.com", CA: string(ca), PairingCode: pairCode(t, b, "orchestration:read", "orchestration:operate")})
+	act(peerRequest{Action: "select", EnvironmentID: env, ProjectID: projects[0].ID})
+	if a.peers.state.mode() != peerAccess {
+		t.Fatal("linked with more than the code allows")
+	}
+	limited := testCard()
+	limited.EnvironmentID, limited.RouteID = env, a.peers.state.RouteID
+	limited.CommandID = "6c0f9f8e-59c4-4a55-9a5c-2f8ad34f3a11"
+	limited.MessageID = "0b8f5b06-62f3-41f1-8f4c-c83c0b0a0c11"
+	last := send(limited, false)
+	if last["state"] != "complete" || last["capped"] != true || first["capped"] != nil {
+		t.Fatal("limited link", last["state"], last["capped"], first["capped"])
+	}
+	checkAccess(t, b, last["threadId"].(string), "approval-required")
+	// T3 itself holds the link to its access. Nothing here can raise it.
+	a.peers.state.Access = fullAccess
+	limited.CommandID = "6c0f9f8e-59c4-4a55-9a5c-2f8ad34f3a12"
+	limited.MessageID = "0b8f5b06-62f3-41f1-8f4c-c83c0b0a0c12"
+	last = send(limited, false)
+	if last["state"] != "complete" || last["capped"] != true || a.peers.state.mode() != peerAccess {
+		t.Fatal("link above its access", last["state"], last["reason"], last["capped"])
+	}
+	checkAccess(t, b, last["threadId"].(string), "approval-required")
+	act(peerRequest{Action: "unlink", EnvironmentID: env})
 }
 
 // Simulate the Android lease. TLS still terminates in the test daemon, and

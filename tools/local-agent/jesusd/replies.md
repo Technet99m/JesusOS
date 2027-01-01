@@ -78,7 +78,9 @@ on the same socket:
 
 - An answer whose `id` or `seen` does not match the request that is open now is
   refused and reported as `{"answer":{"state":"stale"}}`, also when no request is
-  open any more. It is never applied to another request.
+  open any more. It is never applied to another request. The card keeps what the
+  user typed until the verdict for that `id` arrives, also if the request leaves the
+  snapshot first, and gives it back after `stale` or `failed`.
 - `accept`, `decline` and `cancel` are possible when `decisions` lists them.
   Agreeing for a whole session or for good is possible only in T3. So is
   agreeing to text that is too long for the card, which `truncated` marks.
@@ -105,17 +107,35 @@ read the file. `quickHistory` reports each chat as `waiting`, `working` or
 
 ## What the permissions cover
 
-T3 0.1.18 supports an approval-required link. The phone's service uses a
-separate local MCP grant to list projects, launch and continue conversations
-and stop a specific run. This grant can cover the local machine and its linked
+New chats start in Full access, on this phone and on a linked machine. The mode is
+part of the request that creates the thread. Existing threads keep theirs, and T3's
+own default is not read or changed.
+
+For a linked machine, linking first asks for a grant that covers Full access. T3
+needs `settings:write` and `source-control:write` for that, which its standard
+pairing codes carry. If the code allows less, T3 refuses before it uses the code up,
+and the service links for approval-required chats instead. It does the same for the
+local half of the link. `access` in the link status is the lower of the two. A link
+made by an older version has none and stays approval-required.
+
+If T3 still refuses Full access at a launch, it has started nothing. The service then
+launches the same request as approval-required and lowers `access` for later chats.
+While a link gives less, every snapshot of its chats carries `"capped": true`, and the card
+says to link again with a new code for Full access. Nothing raises a grant later.
+
+T3 checks the runtime policy of a managed machine only when a chat starts. A launch
+through the file client that such a policy refuses shows as unconfirmed.
+
+The phone's service uses a separate local MCP grant to list projects, launch and
+continue conversations and stop a specific run. This grant can cover the local machine and its linked
 machines. The service restricts the card to one selected project and its own
 threads. A remote approval still needs review in T3.
 
 T3 rejects linked launches with attachments. A second pairing code can give
 the phone a direct client session with read and operate access on that same
 server. The service checks the link and project before upload. It rechecks
-the thread, project, approval-required mode and default interaction mode
-before dispatch. The check and dispatch are separate server operations.
+the thread, project, runtime mode and default interaction mode before
+dispatch. The mode may not be higher than the link allows. The check and dispatch are separate server operations.
 Avoid changing permissions concurrently. A thread created through the file
 client continues through it. A failed request never falls back to a more
 powerful session. Without the file permission the phone cannot send files

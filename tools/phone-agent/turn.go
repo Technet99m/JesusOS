@@ -266,13 +266,17 @@ func (s *server) endRun(ctx context.Context, t turn) bool {
 		s.mu.Unlock()
 		return false
 	}
-	s.current = &call{cancel: func() {}}
+	// A call that comes now waits for this, because nothing else of the user is running.
+	ending := make(chan struct{})
+	s.ending = ending
 	s.workers.Add(1)
 	s.mu.Unlock()
 	defer s.workers.Done()
 	s.cancelRun()
+	ended := !s.open
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.current = nil
-	return !s.open
+	s.ending = nil
+	s.mu.Unlock()
+	close(ending)
+	return ended
 }

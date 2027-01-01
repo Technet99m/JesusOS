@@ -4,17 +4,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.os.Bundle;
 
-/**
- * What the user can turn off in quick-chat, and the "Ask me before" rules. Phone Use keeps the
- * rules, because it is the one that stops before it acts.
- */
+/** What the user can turn off in quick-chat. What the phone asks first is fixed. */
 final class QuickChatSettings {
-    static final String MESSAGE = "message", CALENDAR = "calendar", SETTINGS = "settings";
-
-    private static final Uri TASKS = Uri.parse("content://org.jesusos.phoneagent.tasks");
     // AssistUtils.INVOCATION_TYPE_KEY and INVOCATION_TYPE_TOUCH_GESTURE, which the SDK doesn't have.
     private static final String INVOCATION = "invocation_type";
     private static final int CORNER = 1;
@@ -72,27 +65,5 @@ final class QuickChatSettings {
 
     private static ComponentName menu(Context context) {
         return new ComponentName(context, RewriteActivity.class);
-    }
-
-    /** Null while Phone Use doesn't answer. Not on the main thread. */
-    static Bundle rules(Context context) {
-        Bundle reply = call(context, "askRules", null, null);
-        return reply != null && reply.containsKey(MESSAGE) ? reply : null;
-    }
-
-    static boolean rule(Context context, String name, boolean on) {
-        Bundle value = new Bundle();
-        value.putBoolean("on", on);
-        Bundle reply = call(context, "setAskRule", name, value);
-        return reply != null && "saved".equals(reply.getString("state"));
-    }
-
-    private static Bundle call(Context context, String method, String arg, Bundle extras) {
-        if (!AgentProvider.trusted(context)) return null;
-        try {
-            return context.getContentResolver().call(TASKS, method, arg, extras);
-        } catch (RuntimeException unavailable) {
-            return null;
-        }
     }
 }
