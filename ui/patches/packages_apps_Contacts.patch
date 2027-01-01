@@ -1,3 +1,19 @@
+diff --git a/res/drawable/contact_picker_frame.xml b/res/drawable/contact_picker_frame.xml
+new file mode 100644
+index 0000000..f5f4f38
+--- /dev/null
++++ b/res/drawable/contact_picker_frame.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="16dp">
++    <shape android:shape="rectangle">
++        <solid android:color="@color/ct_surface"/>
++        <stroke android:width="1dp" android:color="@color/ct_accent"/>
++        <corners android:radius="16dp"/>
++    </shape>
++</inset>
 diff --git a/res/drawable/contacts_field.xml b/res/drawable/contacts_field.xml
 new file mode 100644
 index 0000000..487b83a
@@ -71,6 +87,62 @@ index f728d36..1262235 100644
 +            android:textColor="@color/ct_accent"/>
 +    </FrameLayout>
  </LinearLayout>
+diff --git a/res/layout/contact_number_picker.xml b/res/layout/contact_number_picker.xml
+new file mode 100644
+index 0000000..0716b93
+--- /dev/null
++++ b/res/layout/contact_number_picker.xml
+@@ -0,0 +1,31 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:orientation="vertical"
++    android:padding="12dp">
++    <TextView
++        android:id="@+id/contact_number_title"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:accessibilityHeading="true"
++        android:fontFamily="variable-title-large-emphasized"
++        android:padding="12dp"
++        android:textColor="@color/ct_accent"
++        android:textSize="18sp"/>
++    <ListView
++        android:id="@+id/contact_numbers"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_weight="1"
++        android:divider="@color/ct_border"
++        android:dividerHeight="1dp"/>
++    <android.widget.Button
++        android:id="@+id/contact_number_cancel"
++        style="@style/ContactActionRow"
++        android:fontFamily="variable-body-medium"
++        android:text="@android:string/cancel"
++        android:textColor="@color/ct_accent"/>
++</LinearLayout>
+diff --git a/res/layout/contact_number_row.xml b/res/layout/contact_number_row.xml
+new file mode 100644
+index 0000000..c5b1139
+--- /dev/null
++++ b/res/layout/contact_number_row.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<TextView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:fontFamily="variable-body-medium"
++    android:gravity="start|center_vertical"
++    android:minHeight="52dp"
++    android:padding="12dp"
++    android:textColor="@color/ct_text"
++    android:textDirection="ltr"
++    android:textSize="16sp"/>
 diff --git a/res/layout/quickcontact_content.xml b/res/layout/quickcontact_content.xml
 index b6cff4b..2027951 100644
 --- a/res/layout/quickcontact_content.xml
@@ -173,14 +245,15 @@ index b6cff4b..2027951 100644
  
 diff --git a/res/values-night/ct_palette.xml b/res/values-night/ct_palette.xml
 new file mode 100644
-index 0000000..5d6a709
+index 0000000..321a23d
 --- /dev/null
 +++ b/res/values-night/ct_palette.xml
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,12 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- SPDX-FileCopyrightText: The JesusOS Project
 +     SPDX-License-Identifier: Apache-2.0 -->
 +<resources>
++    <color name="ct_surface">@android:color/system_surface_dark</color>
 +    <color name="ct_card">@android:color/system_surface_container_dark</color>
 +    <color name="ct_border">@android:color/system_outline_variant_dark</color>
 +    <color name="ct_text">@android:color/system_on_surface_dark</color>
@@ -226,14 +299,15 @@ index 0000000..c376533
 +</resources>
 diff --git a/res/values/ct_palette.xml b/res/values/ct_palette.xml
 new file mode 100644
-index 0000000..4deed5a
+index 0000000..e20e195
 --- /dev/null
 +++ b/res/values/ct_palette.xml
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,12 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- SPDX-FileCopyrightText: The JesusOS Project
 +     SPDX-License-Identifier: Apache-2.0 -->
 +<resources>
++    <color name="ct_surface">@android:color/system_surface_light</color>
 +    <color name="ct_card">@android:color/system_surface_container_light</color>
 +    <color name="ct_border">@android:color/system_outline_variant_light</color>
 +    <color name="ct_text">@android:color/system_on_surface_light</color>
@@ -376,10 +450,18 @@ index e8d1661..8bf1c80 100644
          final boolean showSelectedContactOptions =
                  mActionBarAdapter.isSelectionMode() && getSelectedContactIds().size() != 0;
 diff --git a/src/com/android/contacts/quickcontact/QuickContactActivity.java b/src/com/android/contacts/quickcontact/QuickContactActivity.java
-index eeaf115..c666bd0 100644
+index eeaf115..48000bc 100644
 --- a/src/com/android/contacts/quickcontact/QuickContactActivity.java
 +++ b/src/com/android/contacts/quickcontact/QuickContactActivity.java
-@@ -1145,6 +1145,91 @@ public class QuickContactActivity extends ContactsActivity {
+@@ -286,6 +286,7 @@ public class QuickContactActivity extends ContactsActivity {
+     private boolean mOnlyOnePhoneNumber;
+     private boolean mOnlyOneEmail;
+     private ProgressDialog mProgressDialog;
++    private android.app.Dialog mNumberPicker;
+     private SaveServiceListener mListener;
+ 
+     private QuickContactImageView mPhotoView;
+@@ -1145,6 +1146,110 @@ public class QuickContactActivity extends ContactsActivity {
          dismissProgressBar();
      }
  
@@ -450,14 +532,33 @@ index eeaf115..c666bd0 100644
 +                    }
 +                    CharSequence[] names = new CharSequence[choices.size()];
 +                    for (int i = 0; i < choices.size(); i++) names[i] = choices.get(i).getHeader();
-+                    new android.app.AlertDialog.Builder(this)
-+                            .setItems(
-+                                    names,
-+                                    (dialog, which) -> {
-+                                        if (bound == mContactData)
-+                                            openNumberAction(button, choices.get(which), message);
-+                                    })
-+                            .show();
++                    if (mNumberPicker != null) return;
++                    android.app.Dialog picker = new android.app.Dialog(this);
++                    picker.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
++                    picker.setContentView(R.layout.contact_number_picker);
++                    picker.setCanceledOnTouchOutside(true);
++                    picker.getWindow().setGravity(android.view.Gravity.BOTTOM);
++                    picker.getWindow()
++                            .setBackgroundDrawableResource(R.drawable.contact_picker_frame);
++                    android.widget.TextView title = picker.findViewById(R.id.contact_number_title);
++                    title.setText(message ? R.string.contacts_message : R.string.call_other);
++                    picker.setTitle(title.getText());
++                    android.widget.ListView numbers = picker.findViewById(R.id.contact_numbers);
++                    numbers.setAdapter(
++                            new android.widget.ArrayAdapter<>(
++                                    this, R.layout.contact_number_row, names));
++                    numbers.setOnItemClickListener(
++                            (list, row, which, rowId) -> {
++                                if (!picker.isShowing()) return;
++                                picker.dismiss();
++                                if (bound == mContactData)
++                                    openNumberAction(button, choices.get(which), message);
++                            });
++                    picker.findViewById(R.id.contact_number_cancel)
++                            .setOnClickListener(row -> picker.cancel());
++                    picker.setOnDismissListener(dialog -> mNumberPicker = null);
++                    mNumberPicker = picker;
++                    picker.show();
 +                });
 +    }
 +
@@ -471,7 +572,7 @@ index eeaf115..c666bd0 100644
      private void populateContactAndAboutCard(
              Cp2DataCardModel cp2DataCardModel, boolean shouldAddPhoneticName) {
          mCachedCp2DataCardModel = cp2DataCardModel;
-@@ -1156,6 +1241,7 @@ public class QuickContactActivity extends ContactsActivity {
+@@ -1156,6 +1261,7 @@ public class QuickContactActivity extends ContactsActivity {
          final List<List<Entry>> contactCardEntries = cp2DataCardModel.contactCardEntries;
          final List<List<Entry>> aboutCardEntries = cp2DataCardModel.aboutCardEntries;
          final String customAboutCardName = cp2DataCardModel.customAboutCardName;
@@ -479,3 +580,11 @@ index eeaf115..c666bd0 100644
  
          if (contactCardEntries.size() > 0) {
              mContactCard.initialize(
+@@ -2467,6 +2573,7 @@ public class QuickContactActivity extends ContactsActivity {
+ 
+     @Override
+     public void onDestroy() {
++        if (mNumberPicker != null) mNumberPicker.dismiss();
+         LocalBroadcastManager.getInstance(this).unregisterReceiver(mListener);
+         super.onDestroy();
+     }
