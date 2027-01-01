@@ -58,7 +58,9 @@ public final class ReplyStreamTest {
         s.getJSONObject("ask").put("seen", "y");
         check(chat.take(s, false) && !chat.again && chat.about != null);
         check(!chat.about.fits(chat.state.ask));
-        check(chat.state.phoneCalls.equals(java.util.List.of("call")));
+        check(chat.state.phoneCalls.equals(java.util.List.of("call")) && !chat.state.capped);
+        check(chat.take(new JSONObject(s.toString()).put("seq", 3).put("capped", true), false));
+        check(chat.state.capped);
         chat.state.answer = "sending";
         chat.state.reconnect();
         check(chat.take(s.put("seq", 1), false) && chat.again && chat.state.answer.isEmpty());
@@ -149,9 +151,108 @@ public final class ReplyStreamTest {
         check(chat.take(state(4, "failed", ""), false) && chat.written.isEmpty());
     }
 
+    private static JSONObject verdict(JSONObject s, String id, String how) throws Exception {
+        return s.put("answer", new JSONObject().put("id", id).put("state", how));
+    }
+
+    /** The request can close before the service says that the answer came too late. */
+    private static void lateVerdicts() throws Exception {
+        for (String how : new String[] {"stale", "failed"}) {
+            LiveChat chat = told();
+            // Somebody else answered it. Nobody has said yet what became of this answer.
+            check(chat.take(state(3, "working", ""), false) && chat.written.isEmpty());
+            check(chat.take(state(4, "working", ""), false) && chat.written.isEmpty());
+            check(!chat.returned);
+            check(chat.take(verdict(state(5, "working", ""), "a", how), false));
+            check(chat.written.equals(REPLY) && chat.returned);
+            // Once.
+            chat.written = "";
+            check(chat.take(verdict(state(6, "working", ""), "a", how), false));
+            check(chat.written.isEmpty() && !chat.returned);
+        }
+        // Another request is open by then. Its own verdict never returns these words.
+        LiveChat chat = told();
+        check(chat.take(waiting(3, "b", "z", null, ""), false) && chat.written.isEmpty());
+        check(chat.take(verdict(waiting(4, "b", "z", null, ""), "b", "stale"), false));
+        check(chat.written.isEmpty());
+        check(chat.take(verdict(waiting(5, "b", "z", null, ""), "a", "stale"), false));
+        check(chat.written.equals(REPLY) && chat.state.ask.id.equals("b"));
+        // Two answers wait for their verdicts, which come in any order.
+        chat = told();
+        check(chat.take(waiting(3, "b", "z", null, ""), false));
+        chat.tell("Second");
+        check(chat.take(verdict(waiting(4, "b", "z", null, ""), "a", "stale"), false));
+        check(chat.written.equals(REPLY));
+        chat.written = "";
+        check(chat.take(verdict(waiting(5, "b", "z", null, ""), "b", "failed"), false));
+        check(chat.written.equals("Second") && !chat.returned);
+        // The run ends and the service never had the answer.
+        chat = new LiveChat();
+        chat.state = new LiveReplyState("phone", "t1");
+        chat.state.attached("r1");
+        check(chat.take(waiting(1, "a", "x", null, ""), false));
+        chat.tell(REPLY);
+        check(chat.take(state(2, "complete", ""), false) && chat.written.equals(REPLY));
+    }
+
+    private static JSONObject question(int seq, String seen, String how) throws Exception {
+        JSONObject s = waiting(seq, "a", seen, how, "");
+        JSONObject choice = new JSONObject().put("label", "Amber").put("value", "Amber");
+        s.getJSONObject("ask")
+                .put("kind", "question")
+                .put(
+                        "questions",
+                        new org.json.JSONArray()
+                                .put(
+                                        new JSONObject()
+                                                .put("id", "color")
+                                                .put("question", "Which?")
+                                                .put("custom", true)
+                                                .put(
+                                                        "options",
+                                                        new org.json.JSONArray().put(choice))));
+        return s;
+    }
+
+    /** An answer of one's own is the user's text too. A picked one is not. */
+    private static void ownAnswers() throws Exception {
+        for (boolean own : new boolean[] {true, false}) {
+            LiveChat chat = new LiveChat();
+            chat.state = new LiveReplyState("phone", "t1");
+            chat.state.attached("r1");
+            check(chat.take(question(1, "x", null), false));
+            LiveAsk.Question color = chat.state.ask.questions.get(0);
+            if (own) chat.picks.write(color, "Teal");
+            else chat.picks.toggle(color, "Amber");
+            chat.tellPicks();
+            chat.state.answer = "sending";
+            check(chat.take(question(2, "x", "sending"), false) && chat.written.isEmpty());
+            // While the same question is open, the answer stays where it was written.
+            check(chat.take(question(3, "x", "failed"), false) && chat.again);
+            check(chat.written.isEmpty() && chat.picks.complete(chat.state.ask) != null);
+            chat.again = false; // As the card does after each snapshot.
+            chat.tellPicks();
+            check(chat.take(question(4, "x", "sending"), false));
+            check(chat.take(state(5, "working", ""), false) && chat.written.isEmpty());
+            check(chat.take(verdict(state(6, "working", ""), "a", "stale"), false));
+            check(chat.written.equals(own ? "Teal" : "") && chat.returned == own);
+        }
+        // The question changed under the answer.
+        LiveChat chat = new LiveChat();
+        chat.state = new LiveReplyState("phone", "t1");
+        chat.state.attached("r1");
+        check(chat.take(question(1, "x", null), false));
+        chat.picks.write(chat.state.ask.questions.get(0), "Teal");
+        chat.tellPicks();
+        check(chat.take(question(2, "y", "stale"), false) && chat.written.equals("Teal"));
+        check(chat.picks.complete(chat.state.ask) == null);
+    }
+
     public static void main(String[] args) throws Exception {
         snapshot();
         words();
+        lateVerdicts();
+        ownAnswers();
         for (String environment : new String[] {"local", "peer"}) {
             JSONObject request =
                     new JSONObject()

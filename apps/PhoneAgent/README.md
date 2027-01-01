@@ -36,14 +36,39 @@ The launcher runs `/product/bin/jos/phone-mcp --android --task-stdin` for that t
 
 The separate manual controller and lock-screen path retain their narrower actions, limits and Android result checks. Only the dedicated theme path expects a night-mode configuration change.
 
-## Ask me before
+## What waits for your OK
 
-Three rules decide which actions wait for the user, in any app: **messages** and **calendar** changes are on, **settings** changes are off. T3 Code shows them under **Ask me before**. Only the built-in, same-signer assistant may read them with `askRules` or change them with `setAskRule`.
+Phone Use asks only before security, privacy, account or app changes and before anything that can't be taken back. The policy is fixed. No setting, chat or model turns it off. [AskFirst](src/org/jesusos/phoneagent/AskFirst.java) holds the rules.
 
-- The controller checks the screen right before it taps, and holds the run. The model can't answer or skip this. System controls follow the settings rule too.
-- The question names the app and shows the message it found. Quick Chat shows it when the card is on the screen, otherwise a bar over the app does. **Send** or **Save** goes on, **Edit** replaces the message first, and **Skip** refuses.
-- After an answer, the controller reads the screen again. If the app, the message or the control changed, nothing is tapped. A locked phone never counts as an answer.
-- It only knows what is on the screen. An unclear control next to a written message counts as its Send button, so some harmless taps ask as well. An app that hides its text or sends without a tap can get past it. Don't rely on the rules with real accounts.
+| Goes ahead                                                     | Waits for you, once per action                                 |
+| -------------------------------------------------------------- | -------------------------------------------------------------- |
+| Opening apps, reading, scrolling, searching                    | Sending, posting, replying to an invitation, calling           |
+| Writing and changing a draft                                   | Buying, paying, ordering, subscribing                          |
+| Display, sound, rotation, vibration, Battery Saver             | Deleting, resetting, discarding                                |
+| Wi-Fi, Bluetooth and airplane mode, and networks already saved | Joining a new network, pairing a device                        |
+| Calendar events without guests                                 | Saving or leaving an event with guests                         |
+|                                                                | Installing, updating, removing or force stopping apps          |
+|                                                                | Permissions, privacy and security switches, signing in and out |
+|                                                                | Other changes in Settings, and controls nobody can read        |
+
+- The controller checks the screen right before it acts, and holds the run. The question names the app, the control and the text it found. Quick Chat shows it when its card is on the screen, otherwise a bar over the app does.
+- **Allow**, **Send** or **Save** covers this one action. **Edit** replaces a message first, and **Skip** refuses. The same action a second time is a new question with a new ID.
+- After an answer, the controller reads the screen again. If the app, the text or the control changed, nothing is tapped. A locked phone, a stopped run, a question nothing could show and no answer within its time all count as no.
+- Text that is cut off can't be allowed here. Finish that step on the phone yourself.
+- Android's own permission dialogs, lock screen and protected windows stay out of reach, also after an **Allow**.
+- Only the built-in, same-signer assistant can read or answer a question. The local agent service, T3, a shell command and the model can't, whatever mode the chat is in.
+
+[Device actions](#device-actions) follow the same policy without the screen: an agent asks with `device_request`, and the question comes up in the same place. Code in this app that acts without a Phone Use run asks through `Asks.approve`. It blocks a worker thread until the user answers, and returns null only after an **Allow** for exactly that question. The caller checks its target again before it acts.
+
+### What it can't see
+
+The rules know only what the accessibility tree says, and the words of ten languages (English, Ukrainian, Russian, German, French, Spanish, Portuguese, Italian, Polish and Dutch).
+
+- In another language, a button that the rules can't read asks. So do buttons without a name and taps on a drawn surface, such as a game or a map. Expect more questions there.
+- A readable label outside the word lists goes ahead. So does a list entry that deletes or sends without saying so, and an app that hides its text or mislabels a control.
+- An app can send or save by itself, for example when a draft closes.
+
+This is a check on Phone Use, not a sandbox for the app in front. Don't rely on it with accounts you can't afford to lose.
 
 ## Guest transport
 
@@ -148,7 +173,7 @@ A question ends after two minutes. It is refused while a Phone Use task runs, be
 ### Add an action
 
 - Implement [DeviceAction](src/org/jesusos/phoneagent/DeviceAction.java) and add it in [DeviceActions](src/org/jesusos/phoneagent/DeviceActions.java). `plan` must change nothing, because it runs twice. Put everything that identifies the target in `bind`.
-- It asks by default. Add its name to `ActionPolicy` only if it fits the rule above. It can still ask for some targets with `Plan.ask`.
+- It asks by default. Add its name to `ActionPolicy` only if it fits the rule above. It can still ask for some targets with `Plan.ask`. Use `Plan.show` if it opens a screen, so that it is refused while the phone is locked or its screen is off.
 - Return missing access from `needs` and describe it in [Consents](src/org/jesusos/phoneagent/Consents.java). `consent.open` then shows the user its page. Only the user can turn it on there.
 - List a new Android permission in [permissions.txt](permissions.txt) and the manifest, in the same order. Staging and the package check refuse any other.
 

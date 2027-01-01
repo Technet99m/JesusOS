@@ -3,8 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -26,6 +29,45 @@ func fixtureModel(t *testing.T, d *daemon, route string) *cardModel {
 	}
 	t.Fatalf("fixture model missing: error=%s choices=%v", result.Error, result.Models)
 	return nil
+}
+
+// checkAccess reads the mode of a thread from T3, and what the provider's turns got by it.
+func checkAccess(t *testing.T, d *daemon, id, mode string, turns ...string) {
+	t.Helper()
+	api, release, err := d.replyAPI(t.Context(), "orchestration:read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	var shell struct {
+		Threads []struct{ ID, RuntimeMode string }
+	}
+	if err := api.get(t.Context(), "/api/orchestration/shell", &shell); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(shell.Threads, func(th struct{ ID, RuntimeMode string }) bool { return th.ID == id && th.RuntimeMode == mode }) {
+		t.Fatalf("want %s: %+v", mode, shell.Threads)
+	}
+	// T3's setting stays as it was, whatever the thread got.
+	data, err := os.ReadFile(filepath.Join(d.base, "userdata/settings.json"))
+	if err != nil || !strings.Contains(strings.ReplaceAll(string(data), " ", ""), `"defaultRuntimeMode":"approval-required"`) {
+		t.Fatal("T3's default mode changed", err)
+	}
+	data, err = os.ReadFile(filepath.Join(d.home, ".codex/fixture/access.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for line := range strings.Lines(string(data)) {
+		var row struct{ Approval, Sandbox string }
+		if err := json.Unmarshal([]byte(line), &row); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, row.Approval+"/"+row.Sandbox)
+	}
+	if len(turns) > 0 && !slices.Equal(got, turns) {
+		t.Fatal("provider turns", got)
+	}
 }
 
 func checkModel(t *testing.T, d *daemon, id string) {
@@ -96,7 +138,7 @@ func TestModelCatalog(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"providers":[
  {"instanceId":"x","enabled":true,"installed":true,"status":"ready","models":[{"slug":"ok"},{"slug":"ok"},{"slug":"hidden"},{"slug":"old","isLegacy":true},{"slug":"a|b"}]},
  {"instanceId":"y","enabled":true,"installed":true,"status":"ready","auth":{"status":"unauthenticated"},"models":[{"slug":"bad"}]},
- {"instanceId":"z","enabled":true,"installed":true,"status":"warning","supportedRuntimeModes":["full-access"],"models":[{"slug":"unsafe"}]}
+ {"instanceId":"z","enabled":true,"installed":true,"status":"warning","supportedRuntimeModes":["approval-required"],"models":[{"slug":"limited"}]}
  ],"settings":{"providerModelPreferences":{"x":{"hiddenModels":["hidden"]}}}}`), &config); err != nil {
 		t.Fatal(err)
 	}
@@ -139,15 +181,18 @@ func TestLinkedReasoningCatalog(t *testing.T) {
 	f, peer := openFakePeer(t)
 	defer peer.close()
 	f.tool = map[string]any{"providers": []any{map[string]any{
-		"providerInstanceId": "studio", "canRunChildTask": true, "runtimeModes": []string{peerAccess},
+		"providerInstanceId": "studio", "canRunChildTask": true, "runtimeModes": []string{fullAccess},
 		"models": []any{map[string]any{"id": "vision", "options": []any{
 			map[string]any{"id": "reasoningEffort", "values": []any{"medium", true, "max", "medium", "invalid/id"}},
 			map[string]any{"id": "serviceTier", "values": []string{"premium"}},
 		}}},
 	}}}
-	got := peer.models(t.Context(), "studio")
+	got := peer.models(t.Context(), "studio", fullAccess)
 	if !reflect.DeepEqual(got, modelList{{"studio", "vision", []string{"medium", "max"}}}) {
 		t.Fatal(got)
+	}
+	if got := peer.models(t.Context(), "studio", peerAccess); len(got) != 0 {
+		t.Fatal("offered a model that can't work with this access", got)
 	}
 }
 
@@ -167,7 +212,7 @@ func TestLocalModelRefresh(t *testing.T) {
 		{"refresh failed", failed, "", 2, 0},
 		{"already ready", ready, "", 1, 1},
 		{"disabled", prefix + `"enabled":false}]}`, "", 1, 0},
-		{"mode unavailable", prefix + `"enabled":true,"supportedRuntimeModes":["full-access"]}]}`, "", 1, 0},
+		{"mode unavailable", prefix + `"enabled":true,"supportedRuntimeModes":["approval-required"]}]}`, "", 1, 0},
 		{"other provider", `{"providers":[{"instanceId":"other","enabled":true}]}`, "", 1, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

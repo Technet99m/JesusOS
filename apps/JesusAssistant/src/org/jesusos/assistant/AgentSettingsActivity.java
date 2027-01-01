@@ -15,7 +15,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.Switch;
 import android.widget.TextView;
-import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -39,8 +38,6 @@ public final class AgentSettingsActivity extends Activity {
     private Boolean service, signedIn;
     private JSONObject checked;
     private boolean checkFailed;
-    // Null while Phone Use doesn't answer.
-    private Bundle rules;
     private CancellationSignal probe;
 
     @Override
@@ -91,9 +88,6 @@ public final class AgentSettingsActivity extends Activity {
                 R.id.quick_rewrite,
                 R.string.quick_rewrite,
                 on -> QuickChatSettings.rewrite(this, on));
-        rule(R.id.ask_message, R.string.ask_message, QuickChatSettings.MESSAGE);
-        rule(R.id.ask_calendar, R.string.ask_calendar, QuickChatSettings.CALENDAR);
-        rule(R.id.ask_settings, R.string.ask_settings, QuickChatSettings.SETTINGS);
     }
 
     @Override
@@ -163,7 +157,6 @@ public final class AgentSettingsActivity extends Activity {
                             AgentsStatus.systemApp(getApplicationContext())
                                     && AgentsStatus.serviceRuns();
                     Boolean account = runs ? AgentsStatus.signedIn() : null;
-                    Bundle asks = QuickChatSettings.rules(getApplicationContext());
                     runOnUiThread(
                             () -> {
                                 refreshing = false;
@@ -171,7 +164,6 @@ public final class AgentSettingsActivity extends Activity {
                                     StatusProvider.changed(this);
                                 service = runs;
                                 signedIn = account;
-                                rules = asks;
                                 if (!resumed) return;
                                 render();
                                 root.postDelayed(tick, REFRESH_MS);
@@ -191,9 +183,6 @@ public final class AgentSettingsActivity extends Activity {
         checked(R.id.quick_corner, QuickChatSettings.corner(this));
         checked(R.id.quick_screen, QuickChatSettings.screen(this));
         checked(R.id.quick_rewrite, QuickChatSettings.rewrite(this));
-        checked(R.id.ask_message, rule(QuickChatSettings.MESSAGE));
-        checked(R.id.ask_calendar, rule(QuickChatSettings.CALENDAR));
-        checked(R.id.ask_settings, rule(QuickChatSettings.SETTINGS));
 
         boolean supported = AgentMode.supported(this);
         boolean on = AgentMode.saved(this);
@@ -278,36 +267,6 @@ public final class AgentSettingsActivity extends Activity {
                         view -> {
                             if (resumed && hasWindowFocus()) action.run();
                         });
-    }
-
-    private Boolean rule(String name) {
-        return rules == null ? null : rules.getBoolean(name);
-    }
-
-    private void rule(int id, int title, String name) {
-        check(
-                id,
-                title,
-                on ->
-                        worker.execute(
-                                () -> {
-                                    boolean saved =
-                                            QuickChatSettings.rule(
-                                                    getApplicationContext(), name, on);
-                                    Bundle now = QuickChatSettings.rules(getApplicationContext());
-                                    runOnUiThread(
-                                            () -> {
-                                                rules = now;
-                                                if (!resumed) return;
-                                                render();
-                                                if (!saved)
-                                                    Toast.makeText(
-                                                                    this,
-                                                                    R.string.ask_not_saved,
-                                                                    Toast.LENGTH_LONG)
-                                                            .show();
-                                            });
-                                }));
     }
 
     /** A line that turns something on or off. It shows what was saved, not what was tapped. */

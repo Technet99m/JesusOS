@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="agent_title">Phone access</string>
-    <string name="agent_intro">Agents can look at your screen. When Phone Use is on, agents can use all supported apps by default. Under “Ask me before”, you choose what waits for your OK. You can turn off access to individual apps below.</string>
+    <string name="agent_intro">Agents can look at your screen. When Phone Use is on, agents can use all supported apps by default. They always wait for your OK before they send or publish something, buy, delete for good, or change apps, accounts, access or privacy. You can turn off access to individual apps below.</string>
     <string name="agent_sent">Screens and app content may be sent to the connected host computer and to a remote AI model. Both may keep what they receive.</string>
     <string name="agent_test_only">This is a test build. Use test accounts only, and don’t open anything private.</string>
     <string name="agent_steps">Android then asks you to choose JesusOS Assistant as the digital assistant and to allow screen access. Nothing in Android’s settings changes unless you choose it there.</string>

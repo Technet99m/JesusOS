@@ -136,6 +136,7 @@ type replyTarget struct {
 	project           string
 	daemon            *daemon
 	fileThread        bool
+	capped            bool // the link gives less than full access
 }
 
 // This client can only open a thread from the phone's own project. Resolve
@@ -194,7 +195,7 @@ func (t *replyTarget) prepare(ctx context.Context, r *cardRequest, root string) 
 		if r.QuickTitle != "" {
 			title = r.QuickTitle
 		}
-		err := t.api.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "create"), "threadId": r.ThreadID, "projectId": p.ID, "title": title, "modelSelection": model, "runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"})
+		err := t.api.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "create"), "threadId": r.ThreadID, "projectId": p.ID, "title": title, "modelSelection": model, "runtimeMode": fullAccess, "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"})
 		if err != nil || r.QuickTitle == "" {
 			return err
 		}
@@ -261,6 +262,9 @@ func (w *replyWriter) emit(m map[string]any) error {
 	}
 	if _, ok := out["truncated"]; !ok {
 		out["truncated"] = false
+	}
+	if w.target.capped {
+		out["capped"] = true
 	}
 	w.decorate(out)
 	w.last = out

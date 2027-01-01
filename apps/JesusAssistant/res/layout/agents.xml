@@ -87,30 +87,6 @@
             android:layout_marginTop="@dimen/jos_space_6"
             android:accessibilityHeading="true"
             android:paddingHorizontal="@dimen/jos_space_6"
-            android:text="@string/ask_first" />
-
-        <LinearLayout
-            style="@style/AgentsGroup"
-            android:layout_marginTop="@dimen/jos_space_2">
-
-            <include
-                android:id="@+id/ask_message"
-                layout="@layout/agents_check" />
-
-            <include
-                android:id="@+id/ask_calendar"
-                layout="@layout/agents_check" />
-
-            <include
-                android:id="@+id/ask_settings"
-                layout="@layout/agents_check" />
-        </LinearLayout>
-
-        <TextView
-            style="@style/JosText.Label"
-            android:layout_marginTop="@dimen/jos_space_6"
-            android:accessibilityHeading="true"
-            android:paddingHorizontal="@dimen/jos_space_6"
             android:text="@string/agents_advanced" />
 
         <LinearLayout

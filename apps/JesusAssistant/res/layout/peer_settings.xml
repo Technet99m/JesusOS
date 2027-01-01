@@ -188,6 +188,10 @@
                 <include
                     android:id="@+id/peer_project"
                     layout="@layout/agents_row" />
+
+                <include
+                    android:id="@+id/peer_access"
+                    layout="@layout/agents_row" />
             </LinearLayout>
 
             <Button

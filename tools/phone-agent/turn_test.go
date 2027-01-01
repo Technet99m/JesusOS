@@ -165,6 +165,65 @@ func TestALaterTurnCannotContinueTheRun(t *testing.T) {
 	})
 }
 
+// The phone may take a while to confirm that the earlier run has ended.
+func TestACallWaitsWhileAnEarlierTurnEnds(t *testing.T) {
+	for _, next := range []string{"runs", "is cancelled", "loses its client"} {
+		t.Run(next, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				home, path := codexTurn(t)
+				p := newPhone()
+				c, hangUp := chatIn(t, p, home)
+				c.start("phone_start", startArgs)
+				c.result()
+				p.mu.Lock()
+				p.replies["cancel"] = []string{"hang", "stopped"}
+				p.mu.Unlock()
+				appendTo(t, path, line("turn_aborted", turnID)+line("task_started", laterTurn))
+				time.Sleep(time.Second)
+				before := p.sent()
+				if !strings.HasSuffix(before, " cancel") {
+					t.Fatal(before)
+				}
+
+				began := time.Now()
+				c.meta = metaOf(laterTurn)
+				c.start("phone_start", startArgs)
+				synctest.Wait()
+				if p.sent() != before {
+					t.Error("did not wait:", p.sent())
+				}
+				// It holds the phone already, so another call is still refused.
+				go io.WriteString(c.in, `{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"phone_apps","arguments":{}}}`+"\n")
+				if reply := c.read(); reply.ID != 8.0 || !strings.Contains(c.raw, "Another phone call is still running") {
+					t.Fatal(c.raw)
+				}
+				switch next {
+				case "is cancelled":
+					c.write(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}}`)
+					time.Sleep(2 * cancelWait)
+				case "loses its client":
+					hangUp()
+				default:
+					if content, failed := c.result(); failed || content[0]["text"] != launching {
+						t.Error(c.raw)
+					}
+					if waited := time.Since(began); waited >= cancelWait {
+						t.Errorf("waited %s", waited)
+					}
+					if !strings.HasPrefix(p.sent(), before+" cancel start observe") {
+						t.Error(p.sent())
+					}
+					return
+				}
+				// The earlier run is still given back, and nothing new starts.
+				if p.sent() != before+" cancel" {
+					t.Error(p.sent())
+				}
+			})
+		})
+	}
+}
+
 func TestNoStartWithoutATurnToFollow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		home, path := codexTurn(t)

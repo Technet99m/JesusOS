@@ -72,8 +72,29 @@ another app in front. Android limits a value to its range and reads it back. The
 reports that value, and says so if the range limited it, if Android still works on it,
 if the owner must allow it first, or if the outcome is unknown.
 
-The automatic approval setting applies only to these three servers. Shell commands
-keep their existing approval policy.
+T3 doesn't ask before calls to these three servers. The ordinary settings never ask at
+all. Phone Use and `device_request` ask on the phone itself before
+[steps that need your OK](../../../apps/PhoneAgent/README.md#what-waits-for-your-ok),
+and nothing that runs as UID 5901 can answer that question.
+
+### Full access chats
+
+New Quick Chats start in Full access, so T3 doesn't ask before a shell command or a file
+change either. Codex then runs without its own sandbox. Other chats keep the mode they have,
+and T3's default for new ones stays as it is.
+
+Such a shell runs as UID 5901 in `jesus_runtime`, like the service itself:
+
+- Android still enforces its permissions and SELinux. The shell can't tap, install an app,
+  change a protected setting or answer a question of the phone.
+- It can read and change everything of that UID, which includes the model sign-in, the link
+  to another machine and T3's own data. It can also call T3 and the phone tools directly,
+  and answer T3's own approvals, also those of chats that still ask.
+- So device actions that need the user must ask in the signed controller when they run.
+  A check in a tool description, in this service or in T3 is no protection.
+
+On a linked machine a Full access chat has whatever its T3 user has there. The phone's
+questions don't cover that machine.
 
 The default T3 provider gets Android DNS and CA support through a loopback relay. Its temporary password lives in the private provider home. Processes that share the runtime UID can read it. The relay accepts TLS tunnels to the sign-in and model hosts on port 443. If it cannot start, local threads remain available.
 
