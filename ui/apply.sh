@@ -19,10 +19,21 @@ images=(res-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/images/{logo_image,logo_image_switc
 mkdir "$work/original"
 git -C "$recovery" archive HEAD -- "${images[@]}" | tar -xf - -C "$work/original"
 
+apply_patch() {
+  local project=$1
+  shift
+  # SetupWizard's title hunk keeps its leading context but ends before
+  # the privacy text, which differs between platform revisions.
+  if [[ $project == packages/apps/SetupWizard ]]; then
+    set -- --unidiff-zero "$@"
+  fi
+  git -C "$platform/$project" apply "$@" "$here/patches/${project//\//_}.patch"
+}
+
 try() { # DIRECTION PROJECT: would the patch go on (or come off) cleanly?
   local flag=()
   [[ $1 == revert ]] && flag=(--reverse)
-  git -C "$platform/$2" apply --check "${flag[@]}" "$here/patches/${2//\//_}.patch" 2>/dev/null
+  apply_patch "$2" --check "${flag[@]}" 2>/dev/null
 }
 files() { # Product files, as "source<TAB>path under vendor/jesus"
   (cd "$here/vendor" && find . -type f -printf 'vendor/%P\t%P\n')
@@ -75,7 +86,7 @@ if [[ $1 == apply ]]; then
     exit 1
   }
   for project in "${projects[@]}"; do
-    git -C "$platform/$project" apply "$here/patches/${project//\//_}.patch"
+    apply_patch "$project"
   done
   while IFS=$'\t' read -r from to; do
     install -D -m 644 "$here/$from" "$target/$to"
@@ -84,7 +95,7 @@ if [[ $1 == apply ]]; then
   art=recovery
 else
   for project in "${projects[@]}"; do
-    git -C "$platform/$project" apply --reverse "$here/patches/${project//\//_}.patch"
+    apply_patch "$project" --reverse
   done
   while IFS=$'\t' read -r _ to; do
     [[ ! -e $target/$to ]] || rm -- "$target/$to"
