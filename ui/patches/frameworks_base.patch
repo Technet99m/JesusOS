@@ -522,6 +522,35 @@ index 0000000000000000000000000000000000000000..11f4a6c15415e910d137d41f2bfc8c06
 +        android:fillColor="#FFF"
 +        android:pathData="M4,2h16a2,2 0 0 1 2,2v12a2,2 0 0 1 -2,2H6l-4,4V4a2,2 0 0 1 2,-2z" />
 +</vector>
+diff --git a/packages/SystemUI/res/drawable/notif_footer_btn_background.xml b/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
+index 7ffcc53e6df1cfe6d0fda7fc1e9dd0d56e3f48b7..346127f8e861a67f61e57f7dfe86a0d60a81830e 100644
+--- a/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
++++ b/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
+@@ -17,19 +17,16 @@
+ <ripple xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:androidprv="http://schemas.android.com/apk/prv/res/android"
+     android:color="?android:attr/colorControlHighlight">
+-    <item>
++    <item android:id="@android:id/mask">
+         <inset
+             android:insetBottom="4dp"
+             android:insetTop="4dp">
+             <shape android:shape="rectangle">
+-                <corners android:radius="20dp" />
++                <corners android:radius="@dimen/jesus_tile_radius" />
+                 <padding
+-                    android:left="20dp"
+-                    android:right="20dp" />
+-                <!-- TODO(b/294830092): Update to the blur surface effect color token when
+-                                        the resource workaround is resolved and
+-                                        notification_shade_blur is enabled. -->
+-                <solid android:color="@color/materialColorSurfaceContainerHigh" />
++                    android:left="18dp"
++                    android:right="18dp" />
++                <solid android:color="@android:color/white" />
+             </shape>
+         </inset>
+     </item>
 diff --git a/packages/SystemUI/res/drawable/notification_material_bg.xml b/packages/SystemUI/res/drawable/notification_material_bg.xml
 index eb8d70c232672a03644cfc7bd7cd46cab6c2818e..e28d7cdb7978357951ce8ca47053aeacb82a9730 100644
 --- a/packages/SystemUI/res/drawable/notification_material_bg.xml
@@ -598,6 +627,55 @@ index e9cf524b826f5be27c3964c9cea2f10539656331..068c3e2e477b4193649ff0236709f657
 +        android:singleLine="true" />
 +
  </com.android.systemui.statusbar.phone.KeyguardStatusBarView>
+diff --git a/packages/SystemUI/res/layout/notification_2025_footer.xml b/packages/SystemUI/res/layout/notification_2025_footer.xml
+index c8561a302b503e28d329117bb097b9f9f5348c4c..9bc3aff1520cf7d7b84df34d17c432146f1203a7 100644
+--- a/packages/SystemUI/res/layout/notification_2025_footer.xml
++++ b/packages/SystemUI/res/layout/notification_2025_footer.xml
+@@ -44,30 +44,31 @@
+             android:layout_height="wrap_content">
+ 
+             <com.android.systemui.statusbar.notification.row.FooterViewButton
+-                android:id="@+id/history_button"
++                android:id="@+id/dismiss_text"
+                 style="@style/TextAppearance.NotificationFooterButton"
+-                android:layout_width="wrap_content"
++                android:layout_width="0dp"
+                 android:layout_height="48dp"
++                android:layout_marginEnd="8dp"
++                android:gravity="start|center_vertical"
+                 android:background="@drawable/notif_footer_btn_background"
+-                android:contentDescription="@string/notification_history_button_description"
+-                android:drawableStart="@drawable/notif_footer_btn_history"
++                android:contentDescription="@string/accessibility_clear_all"
+                 android:focusable="true"
++                android:text="@string/clear_all_notifications_text"
++                android:ellipsize="end"
++                android:maxLines="1"
++                app:layout_constraintEnd_toStartOf="@id/history_button"
+                 app:layout_constraintStart_toStartOf="parent" />
+ 
+             <com.android.systemui.statusbar.notification.row.FooterViewButton
+-                android:id="@+id/dismiss_text"
++                android:id="@+id/history_button"
+                 style="@style/TextAppearance.NotificationFooterButton"
+-                android:layout_width="0dp"
++                android:layout_width="wrap_content"
+                 android:layout_height="48dp"
+-                android:layout_marginHorizontal="8dp"
+                 android:background="@drawable/notif_footer_btn_background"
+-                android:contentDescription="@string/accessibility_clear_all"
++                android:contentDescription="@string/notification_history_button_description"
++                android:drawableStart="@drawable/notif_footer_btn_history"
+                 android:focusable="true"
+-                android:text="@string/clear_all_notifications_text"
+-                android:ellipsize="end"
+-                android:maxLines="1"
+-                app:layout_constraintEnd_toStartOf="@id/settings_button"
+-                app:layout_constraintStart_toEndOf="@id/history_button" />
++                app:layout_constraintEnd_toStartOf="@id/settings_button" />
+ 
+             <com.android.systemui.statusbar.notification.row.FooterViewButton
+                 android:id="@+id/settings_button"
 diff --git a/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml b/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..be613b1b95cebc28a8f49b2d2c9c55890c2caacc
@@ -673,9 +751,18 @@ index 140bb805af522ea0a29cbc1ff4e754227d67f5fc..d27daa0d5e03ce9f3b5df5087da6cea2
      <!-- The class path of the Safety Quick Settings Tile -->
      <string name="safety_quick_settings_tile_class" translatable="false">
 diff --git a/packages/SystemUI/res/values/dimens.xml b/packages/SystemUI/res/values/dimens.xml
-index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..5c55b82cd426d99f190a8c5a89bd09bdcbfcd314 100644
+index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..2d1d748b29b1c91ba5b3318b6a7001972f763140 100644
 --- a/packages/SystemUI/res/values/dimens.xml
 +++ b/packages/SystemUI/res/values/dimens.xml
+@@ -352,7 +352,7 @@
+     <dimen name="notification_min_interaction_height">40dp</dimen>
+ 
+     <!-- Radius for notifications corners without adjacent notifications -->
+-    <dimen name="notification_corner_radius">28dp</dimen>
++    <dimen name="notification_corner_radius">10dp</dimen>
+ 
+     <!-- Stroke width for notifications focus state overlay, see id/notification_focus_outline -->
+     <dimen name="notification_focus_stroke_width">3dp</dimen>
 @@ -994,7 +994,7 @@
  
      <dimen name="keyguard_translate_distance_on_swipe_up">-180dp</dimen>
@@ -687,10 +774,10 @@ index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..5c55b82cd426d99f190a8c5a89bd09bd
  
 diff --git a/packages/SystemUI/res/values/jesus_dimens.xml b/packages/SystemUI/res/values/jesus_dimens.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..c15f32fe63518befeef2370d6791411596ca26cd
+index 0000000000000000000000000000000000000000..d1d2a7d962a10f71c81dde12eea0291b71c3d0ed
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_dimens.xml
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,37 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -706,6 +793,9 @@ index 0000000000000000000000000000000000000000..c15f32fe63518befeef2370d67914115
 +    <!-- Shade -->
 +    <dimen name="jesus_tile_radius">10dp</dimen>
 +    <dimen name="jesus_shade_gap">6dp</dimen>
++    <dimen name="jesus_frame_title_size">13sp</dimen>
++    <dimen name="jesus_frame_title_start">18dp</dimen>
++    <dimen name="jesus_frame_title_gap">6dp</dimen>
 +
 +    <!-- Lock screen -->
 +    <dimen name="jesus_lockscreen_cross_height">296dp</dimen>
@@ -4414,11 +4504,136 @@ index 857a8916f2cea877c725b026e5b0b31aa57d87f6..89212ffb5bb14b5501f73ed6a5e8b2ab
      fun bindWhileAttached(view: NotificationIconContainer, displayId: Int): DisposableHandle {
          return traceSection("NICStatusBar#bindWhileAttached") {
              view.repeatWhenAttached {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ExpandableNotificationRow.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ExpandableNotificationRow.java
+index 05c6bffd289fa19abc36f91f8486d386f77c206b..29177f483227d1a775b3886881ebad42146e8724 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ExpandableNotificationRow.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ExpandableNotificationRow.java
+@@ -1316,6 +1316,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
+         if (notificationRowTransparency()) {
+             updateBackgroundTint();
+         }
++        updateInFrame();
+         setChronometerRunning(mLastChronometerRunning);
+         if (isAboveShelf() != wasAboveShelf) {
+             mAboveShelfChangedListener.onAboveShelfStateChanged(!wasAboveShelf);
+@@ -1873,6 +1874,12 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
+         if (notificationRowTransparency()) {
+             updateBackgroundTint();
+         }
++        updateInFrame();
++    }
++
++    /** A heads-up is a window of its own, all others share the frame of the shade. */
++    private void updateInFrame() {
++        mBackgroundNormal.setInFrame(!isPinned() && !isHeadsUpAnimatingAway());
+     }
+ 
+     public void setHeadsUpAnimatingAwayListener(Consumer<Boolean> listener) {
+@@ -2368,6 +2375,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
+     @Override
+     protected void onFinishInflate() {
+         super.onFinishInflate();
++        updateInFrame();
+         mPublicLayout = findViewById(R.id.expandedPublic);
+         mPrivateLayout = findViewById(R.id.expanded);
+         mLayouts = new NotificationContentView[]{mPrivateLayout, mPublicLayout};
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
+index 22525f49239b1368b8e3accc1106f2e8a4e49fe4..81d6199d707507adcf7f3268ea76811b6faa45d5 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
+@@ -23,6 +23,7 @@ import static com.android.systemui.util.ColorUtilKt.hexColorString;
+ import android.content.Context;
+ import android.content.res.ColorStateList;
+ import android.graphics.Canvas;
++import android.graphics.Color;
+ import android.graphics.Path;
+ import android.graphics.PorterDuff;
+ import android.graphics.Rect;
+@@ -87,6 +88,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
+     // True only if the dismiss button is visible.
+     private boolean mDrawDismissButtonCutout = false;
+     private boolean mOnKeyguard = true;
++    private boolean mInFrame;
+ 
+     public NotificationBackgroundView(Context context, AttributeSet attrs) {
+         super(context, attrs);
+@@ -390,10 +392,22 @@ public class NotificationBackgroundView extends View implements Dumpable,
+         return ((LayerDrawable) mBackground).getDrawable(1);
+     }
+ 
++    /** In the open shade one frame surrounds all notifications, so they have none of their own. */
++    public void setInFrame(boolean inFrame) {
++        if (mInFrame == inFrame) return;
++        mInFrame = inFrame;
++        if (mBackground != null) setTint(mTintColor);
++    }
++
+     public void setTint(int tintColor) {
+         Drawable baseLayer = getBaseBackgroundLayer();
+         if (notificationRowTransparency()) {
+-            ((GradientDrawable) baseLayer.mutate()).setColor(tintColor);
++            GradientDrawable shape = (GradientDrawable) baseLayer.mutate();
++            // A notification with its own colour keeps it, others show the frame's background
++            shape.setColor(mInFrame && tintColor == mNormalColor ? Color.TRANSPARENT : tintColor);
++            shape.setStroke(
++                    mInFrame ? 0 : getResources().getDimensionPixelSize(R.dimen.jesus_border_width),
++                    mContext.getColor(com.android.internal.R.color.materialColorOutlineVariant));
+         } else {
+             baseLayer.mutate().setTintMode(PorterDuff.Mode.SRC_ATOP);
+             baseLayer.setTint(tintColor);
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java
-index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..ec668bd74da9ab9f10724b21dbd81e909228f1d3 100644
+index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..41aefb2a309b86b2cd7e923452edf641a22f67ed 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java
-@@ -4147,6 +4147,8 @@ public class NotificationStackScrollLayout
+@@ -502,6 +502,11 @@ public class NotificationStackScrollLayout
+     private boolean mHeadsUpGoingAwayAnimationsAllowed = true;
+     private final Runnable mReflingAndAnimateScroll = this::animateScroll;
+     private int mCornerRadius;
++    private final NotificationsFrame mFrame = new NotificationsFrame();
++    private final ViewTreeObserver.OnPreDrawListener mFrameUpdater = () -> {
++        if (mFrame.update(this)) invalidate();
++        return true;
++    };
+     private int mMinimumPaddings;
+     private int mQsTilePadding;
+     private int mSidePaddings;
+@@ -806,6 +811,8 @@ public class NotificationStackScrollLayout
+     }
+ 
+     void updateBgColor() {
++        mFrame.updateResources(mContext);
++        invalidate();
+         for (int i = 0; i < getChildCount(); i++) {
+             View child = getChildAt(i);
+             if (child instanceof ActivatableNotificationView activatableView) {
+@@ -814,6 +821,18 @@ public class NotificationStackScrollLayout
+         }
+     }
+ 
++    @Override
++    protected void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        getViewTreeObserver().addOnPreDrawListener(mFrameUpdater);
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        getViewTreeObserver().removeOnPreDrawListener(mFrameUpdater);
++        super.onDetachedFromWindow();
++    }
++
+     private void onJustBeforeDraw() {
+         if (SceneContainerFlag.isEnabled()) {
+             if (mChildrenUpdateRequested) {
+@@ -988,6 +1007,7 @@ public class NotificationStackScrollLayout
+         mMinInteractionHeight = res.getDimensionPixelSize(
+                 R.dimen.notification_min_interaction_height);
+         mCornerRadius = res.getDimensionPixelSize(R.dimen.notification_corner_radius);
++        mFrame.updateResources(context);
+         mHeadsUpInset = mStatusBarHeight + res.getDimensionPixelSize(
+                 R.dimen.heads_up_status_bar_padding);
+         mQsScrollBoundaryPosition = SystemBarUtils.getQuickQsOffsetHeight(mContext);
+@@ -4147,6 +4167,8 @@ public class NotificationStackScrollLayout
                  }
              }
          }
@@ -4427,6 +4642,156 @@ index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..ec668bd74da9ab9f10724b21dbd81e90
          // dispatch all touches to TouchHandlers, so they can decide whether they want to handle it.
          return TouchLogger.logDispatchTouch(TAG, ev, super.dispatchTouchEvent(ev));
      }
+@@ -6874,6 +6896,7 @@ public class NotificationStackScrollLayout
+             mBlurNode.setRenderEffect(mBlurEffect);
+             Canvas blurCanvas = mBlurNode.beginRecording();
+             // draw all the children (except HUNs) on the blurred canvas
++            mFrame.draw(blurCanvas, isLayoutRtl());
+             super.dispatchDraw(blurCanvas);
+             mBlurNode.endRecording();
+             // apply clipping to the canvas
+@@ -6897,6 +6920,7 @@ public class NotificationStackScrollLayout
+                 //  of in dispatchDraw
+                 applyClipToCanvas(canvas);
+             }
++            mFrame.draw(canvas, isLayoutRtl());
+             super.dispatchDraw(canvas);
+         }
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationsFrame.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationsFrame.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..2e441f3a31e7cffbf41b88f544ac4984184f3816
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationsFrame.java
+@@ -0,0 +1,128 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.statusbar.notification.stack;
++
++import android.content.Context;
++import android.content.res.Resources;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.RectF;
++import android.graphics.Typeface;
++import android.view.View;
++import android.view.ViewGroup;
++
++import com.android.systemui.res.R;
++import com.android.systemui.statusbar.notification.row.ExpandableNotificationRow;
++import com.android.systemui.statusbar.notification.row.ExpandableView;
++
++import java.util.ArrayList;
++
++/**
++ * One thin frame around all notifications of the open shade, with its title set into the border and
++ * a line between two notifications. It follows the rows, so it also moves with their animations.
++ */
++final class NotificationsFrame {
++    private final Paint mLine = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final RectF mBounds = new RectF();
++    private final ArrayList<Float> mPlaces = new ArrayList<>();
++    private final ArrayList<Float> mNext = new ArrayList<>();
++    private int mAlpha;
++    private String mTitle;
++    private float mRadius;
++    private float mTitleStart;
++    private float mTitleGap;
++
++    void updateResources(Context context) {
++        Resources res = context.getResources();
++        mLine.setStyle(Paint.Style.STROKE);
++        mLine.setStrokeWidth(res.getDimension(R.dimen.jesus_border_width));
++        mLine.setColor(context.getColor(
++                com.android.internal.R.color.materialColorOutlineVariant));
++        mText.setColor(context.getColor(com.android.internal.R.color.materialColorPrimary));
++        mText.setTextSize(res.getDimension(R.dimen.jesus_frame_title_size));
++        mText.setTypeface(Typeface.create("variable-label-medium-emphasized", Typeface.NORMAL));
++        mTitle = res.getString(R.string.notification_section_header_alerting);
++        mRadius = res.getDimension(R.dimen.notification_corner_radius);
++        mTitleStart = res.getDimension(R.dimen.jesus_frame_title_start);
++        mTitleGap = res.getDimension(R.dimen.jesus_frame_title_gap);
++    }
++
++    /** Whether the frame and not the row itself draws the border of this view. */
++    static boolean contains(View view) {
++        return view instanceof ExpandableNotificationRow row
++                && row.getVisibility() == View.VISIBLE
++                && !row.isPinned()
++                && !row.isHeadsUpAnimatingAway();
++    }
++
++    /**
++     * Reads the places of the rows. Moving a row does not draw its parent again, so this runs
++     * before every frame.
++     *
++     * @return whether the frame has to be drawn again
++     */
++    boolean update(ViewGroup stack) {
++        mNext.clear();
++        float top = Float.MAX_VALUE;
++        float bottom = -1;
++        float alpha = 0;
++        float left = 0;
++        float right = 0;
++        for (int i = 0; i < stack.getChildCount(); i++) {
++            View view = stack.getChildAt(i);
++            if (!contains(view) || view.getAlpha() == 0) continue;
++            ExpandableView row = (ExpandableView) view;
++            float start = row.getTranslationY() + row.getClipTopAmount();
++            float end = row.getTranslationY() + row.getActualHeight() - row.getClipBottomAmount();
++            if (end <= start) continue;
++            mNext.add(start);
++            top = Math.min(top, start);
++            bottom = Math.max(bottom, end);
++            alpha = Math.max(alpha, row.getAlpha());
++            left = row.getLeft();
++            right = row.getRight();
++        }
++        mNext.add(top);
++        mNext.add(bottom);
++        mNext.add(alpha);
++        mNext.add(left);
++        mNext.add(right);
++        if (mNext.equals(mPlaces)) return false;
++        mPlaces.clear();
++        mPlaces.addAll(mNext);
++        mBounds.set(left, top, right, bottom);
++        mAlpha = Math.round(alpha * 255);
++        return true;
++    }
++
++    void draw(Canvas canvas, boolean rtl) {
++        if (mBounds.bottom <= mBounds.top) return;
++        mLine.setAlpha(mAlpha);
++        mText.setAlpha(mAlpha);
++        float half = mLine.getStrokeWidth() / 2;
++        float top = mBounds.top + half;
++        float width = mText.measureText(mTitle);
++        float x = rtl ? mBounds.right - mTitleStart - width : mBounds.left + mTitleStart;
++        int save = canvas.save();
++        // The border stops where the title is
++        canvas.clipOutRect(x - mTitleGap, top - mTitleGap, x + width + mTitleGap, top + mTitleGap);
++        canvas.drawRoundRect(mBounds.left + half, top, mBounds.right - half,
++                mBounds.bottom - half, mRadius, mRadius, mLine);
++        canvas.restoreToCount(save);
++        Paint.FontMetrics metrics = mText.getFontMetrics();
++        canvas.drawText(mTitle, x, top - (metrics.ascent + metrics.descent) / 2, mText);
++
++        // The last five numbers are the frame itself
++        for (int i = 0; i < mPlaces.size() - 5; i++) {
++            float y = mPlaces.get(i) - half;
++            // None above the first row
++            if (y > mBounds.top + mRadius && y < mBounds.bottom - mRadius) {
++                canvas.drawLine(mBounds.left + mTitleStart, y, mBounds.right - mTitleStart, y,
++                        mLine);
++            }
++        }
++    }
++}
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModel.kt
 index d72a4b83d7bd5e3b4b7f06c8847ad0dffbed31a2..44c342eb09402b813c090dba1d035dbd62d41b29 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModel.kt

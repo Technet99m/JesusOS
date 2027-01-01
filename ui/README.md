@@ -39,7 +39,7 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
 
 - **SystemUI:** six exact palettes (Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest),
   chosen in Wallpaper & style. Any other colour, or raised contrast, keeps stock Material You.
-  Borders on tiles and notifications.
+  Borders on tiles and pop-up notifications.
 - **Status bar:** framed modules with their own background: the time in lilac, one notification
   count, the connection icons and the battery as five squares. The battery turns pink from 20%
   and shows a bolt while charging. The lock screen and the shade keep a plain bar.
@@ -56,6 +56,8 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   brightness and media volume, the same in both stages of the shade. **Edit** moves everything by
   dragging, takes tiles out and changes the length of the sliders; TalkBack has an action for each.
   Android still keeps the list of tiles, and only their places are saved here, for each user.
+- **Notifications in the shade:** one frame with its title set into the border and a line between two
+  notifications. Clear all is plain text below it, next to Android's history and settings buttons.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
