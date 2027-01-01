@@ -19,8 +19,7 @@ import javax.imageio.ImageIO;
 final class Art {
     // Rosé Pine
     static final Color BASE = new Color(0x191724), ROSE = new Color(0xEBBCBA),
-            IRIS = new Color(0xC4A7E7), TEXT = new Color(0xE0DEF4), MUTED = new Color(0x6E6A86),
-            LINE = new Color(0x26233A);
+            IRIS = new Color(0xC4A7E7), TEXT = new Color(0xE0DEF4);
 
     public static void main(String[] args) throws Exception {
         System.setProperty("java.awt.headless", "true");
@@ -128,74 +127,71 @@ final class Art {
         g.fill(new Rectangle2D.Double(x - tall * .02, ground - tall * .2, tall * .04, tall * .3));
     }
 
-    static final int WIDTH = 1080, HEIGHT = 720, FPS = 30;
+    // Android centres the frames without scaling them, so these are pixels of a 1080 wide screen.
+    static final int WIDTH = 1080, HEIGHT = 1000, TOP = 24, PITCH = 66, COLUMNS = 8, ROWS = 12;
 
+    /**
+     * The cross fills from the bottom, one square a frame, then stays full. It is decoration and
+     * says nothing about progress. Both parts are of type p, so they stop as soon as Android is up.
+     */
     static void bootAnimation(Path vendor) throws Exception {
         Font font = Font.createFont(Font.TRUETYPE_FONT,
-                vendor.resolve("fonts/JetBrainsMono.ttf").toFile()).deriveFont(44f);
-        String name = "jesus os";
-        int cells = cells().size();
+                vendor.resolve("fonts/JetBrainsMono.ttf").toFile()).deriveFont(79f);
+        java.util.List<int[]> cross = cross();
         try (ZipOutputStream zip = new ZipOutputStream(
                 Files.newOutputStream(vendor.resolve("bootanimation.zip")))) {
             // The bootanimation service maps frames directly and needs them uncompressed.
             zip.setMethod(ZipOutputStream.STORED);
-            entry(zip, "desc.txt", String.format("%d %d %d%nc 1 0 part0 #191724%nc 0 0 part1 "
-                    + "#191724%n", WIDTH, HEIGHT, FPS).replace("\r", "")
-                    .getBytes(StandardCharsets.US_ASCII));
-            // The logo fills in, then the name is typed. After that a glint runs down the logo
-            // and the cursor blinks until the system is up.
-            int intro = 60;
-            for (int f = 0; f < intro; f++) {
-                int typed = Math.max(0, Math.min(name.length(), (f - 28) / 3));
-                entry(zip, String.format("part0/%03d.png", f),
-                        frame(font, name.substring(0, typed), Math.min(cells, f), -1, true));
+            // Only whole frame rates work. 9 a second is 111 ms a square.
+            entry(zip, "desc.txt", (WIDTH + " " + HEIGHT + " 9\np 1 0 part0 #191724\n"
+                    + "p 0 0 part1 #191724\n").getBytes(StandardCharsets.US_ASCII));
+            for (int filled = 0; filled < cross.size(); filled++) {
+                entry(zip, String.format("part0/%03d.png", filled), frame(font, cross, filled));
             }
-            for (int f = 0; f < 60; f++) {
-                entry(zip, String.format("part1/%03d.png", f),
-                        frame(font, name, cells, f / 60.0, f < 30));
-            }
+            entry(zip, "part1/000.png", frame(font, cross, cross.size()));
         }
     }
 
-    /** The logo as cells on an 8 by 9 grid, top to bottom. */
-    static java.util.List<int[]> cells() {
+    /** Column and row of each square in the order they fill: bottom row first, left to right. */
+    static java.util.List<int[]> cross() {
         java.util.List<int[]> out = new ArrayList<>();
-        for (int y = 0; y < 9; y++) {
-            for (int x = 0; x < 8; x++) {
-                if (x == 3 || x == 4 || y == 2 || y == 3) out.add(new int[] {x, y});
+        for (int y = ROWS - 1; y >= 0; y--) {
+            for (int x = 0; x < COLUMNS; x++) {
+                if (x == 3 || x == 4 || y == 3 || y == 4) out.add(new int[] {x, y});
             }
         }
         return out;
     }
 
-    static byte[] frame(Font font, String text, int filled, double glint, boolean cursor)
-            throws Exception {
+    static byte[] frame(Font font, java.util.List<int[]> cross, int filled) throws Exception {
         BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = canvas(image);
         g.setColor(BASE);
         g.fillRect(0, 0, WIDTH, HEIGHT);
-        int cell = 40, gap = 4, left = (WIDTH - 8 * cell + gap) / 2, top = 100, n = 0;
-        for (int[] at : cells()) {
-            Color color = n++ < filled ? IRIS : LINE;
-            if (glint >= 0) {
-                double distance = Math.abs(glint * 16 - 3 - at[1]);
-                color = mix(IRIS, ROSE, Math.max(0, 1 - distance / 2.5));
+        // The same square, gap and outline as CrossView in ui/design.
+        int side = 54, left = (WIDTH - (COLUMNS - 1) * PITCH - side) / 2, n = 0;
+        float stroke = side / 12f;
+        g.setColor(IRIS);
+        g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+        for (int[] at : cross) {
+            int x = left + at[0] * PITCH, y = TOP + at[1] * PITCH;
+            if (n++ < filled) {
+                g.fillRect(x, y, side, side);
+            } else {
+                g.draw(new Rectangle2D.Double(x + stroke / 2, y + stroke / 2,
+                        side - stroke, side - stroke));
             }
-            g.setColor(color);
-            g.fillRect(left + at[0] * cell, top + at[1] * cell, cell - gap, cell - gap);
         }
-        g.setFont(font);
-        FontMetrics metrics = g.getFontMetrics();
-        int advance = metrics.charWidth('m'), line = 590;
-        int start = (WIDTH - 11 * advance) / 2;
-        g.setColor(MUTED);
-        g.drawString("~", start, line);
+        // Java cannot pick the bold weight of a variable font, and its own bold is too wide. This
+        // outline gives the strokes their bold width and keeps the spacing.
+        Shape name = font.createGlyphVector(g.getFontRenderContext(), "jesus os").getOutline();
+        Rectangle2D bounds = name.getBounds2D();
+        g.translate(WIDTH / 2.0 - bounds.getCenterX(), TOP + ROWS * PITCH + 144);
         g.setColor(TEXT);
-        g.drawString(text, start + 2 * advance, line);
-        if (cursor) {
-            g.setColor(IRIS);
-            g.fillRect(start + (2 + text.length()) * advance + 2, line - 38, advance - 4, 48);
-        }
+        g.setStroke(new BasicStroke(font.getSize2D() * .028f, BasicStroke.CAP_BUTT,
+                BasicStroke.JOIN_MITER));
+        g.fill(name);
+        g.draw(name);
         g.dispose();
         var bytes = new java.io.ByteArrayOutputStream();
         ImageIO.write(image, "png", bytes);
