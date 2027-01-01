@@ -393,9 +393,20 @@ ShellRoot {
         font.family: root.uiFont
     }
 
+    component PromptCaption: Caption {
+        textFormat: Text.PlainText
+        color: root.accent
+        font.pixelSize: card.compact ? 14 : 15
+        font.weight: Font.DemiBold
+        maximumLineCount: card.compact || (root.mobileMode && !root.heading) ? 2 : 1
+        wrapMode: maximumLineCount > 1 ? Text.Wrap : Text.NoWrap
+        elide: Text.ElideRight
+    }
+
     component Chip: Rectangle {
         id: chip
         required property string title
+        property bool wrapTitle: false
         signal tapped()
         implicitHeight: Math.min(44, card.rowHeight)
         radius: 13
@@ -405,12 +416,14 @@ ShellRoot {
         Accessible.onPressAction: tapped()
         Caption {
             anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: chip.wrapTitle ? 8 : 12
+            anchors.rightMargin: anchors.leftMargin
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             text: chip.title
             textFormat: Text.PlainText
+            wrapMode: chip.wrapTitle ? Text.WordWrap : Text.NoWrap
+            maximumLineCount: chip.wrapTitle ? 2 : 1
             elide: Text.ElideRight
             color: root.ink
             font.pixelSize: 14
@@ -467,7 +480,10 @@ ShellRoot {
             // A landscape keyboard may leave only two touch rows. Keep the
             // same text field mounted and focused as the columns reflow.
             readonly property bool compact: root.mobileMode && panel.height < 300 && panel.width >= 480
+            readonly property bool shortActions: root.mobileMode && width < (compact ? 720 : 400)
             readonly property bool compactRetry: compact && width < 600 && root.current.captureFailed
+            // A capture error uses the title slot in the two-row layout.
+            readonly property bool inlineSource: compact && !!root.current.app && (root.current.captureFailed || (width < 600 && !statusLine.text))
             readonly property bool tight: root.mobileMode && !compact && panel.height < 410
             readonly property int inset: compact ? (panel.height < 108 ? 3 : 6) : tight ? 10 : 16
             readonly property int rowHeight: compact ? Math.min(48, Math.max(0, Math.floor((panel.height - 2 * inset - layout.rowSpacing) / 2))) : 48
@@ -494,22 +510,16 @@ ShellRoot {
                     id: promptTitle
                     Layout.fillWidth: true
                     Layout.maximumWidth: layout.columns === 2 ? layout.width * 0.4 : Infinity
-                    Caption {
+                    PromptCaption {
                         Layout.fillWidth: true
-                        Layout.leftMargin: card.compact ? 10 : 0
-                        text: root.heading || (card.compact && statusLine.text) || (root.current.app ? "T3 Code   /   " + root.current.app : "T3 Code")
-                        textFormat: Text.PlainText
-                        color: root.accent
-                        font.pixelSize: card.compact ? 14 : 15
-                        maximumLineCount: card.compact ? 2 : 1
-                        wrapMode: card.compact ? Text.Wrap : Text.NoWrap
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
+                        Layout.leftMargin: card.compact ? 6 : 0
+                        text: root.heading || (card.compact && statusLine.text)
+                              || (root.current.app && !card.inlineSource ? "T3 Code   /   " + root.current.app : "T3 Code")
                     }
                     Chip {
                         visible: !root.heading && !root.simulated
-                        Layout.preferredWidth: card.compactRetry ? 44 : 94
-                        title: card.compactRetry ? "↗" : "Open  ↗"
+                        Layout.preferredWidth: card.shortActions ? 44 : 94
+                        title: card.shortActions ? "↗" : "Open  ↗"
                         Accessible.name: "Open T3 Code"
                         onTapped: {
                             Quickshell.execDetached(["jesus-t3", "open", root.current.thread, root.current.environment])
@@ -546,16 +556,19 @@ ShellRoot {
                     Layout.fillWidth: true
                     Chip {
                         Layout.fillWidth: true
-                        Layout.minimumWidth: card.compact ? 110 : 0
-                        title: root.simulated ? (card.width < 400 || (card.compact && root.chats.length) ? "Offline" : "Offline simulator") : root.current.destination + (root.current.thread ? "" : "  ▾")
+                        Layout.minimumWidth: card.compact ? 126 : 0
+                        wrapTitle: root.mobileMode && card.rowHeight >= 40
+                        title: root.simulated ? (card.width < 400 || (card.compact && root.chats.length) ? "Offline" : "Offline simulator")
+                               : root.current.destination + (root.current.thread ? "" : root.mobileMode ? "\u00a0▾" : "  ▾")
                         enabled: !root.simulated && !root.current.thread && !root.current.busy && !root.current.dispatching
                         onTapped: root.destinations()
                     }
                     Chip {
                         id: reopen
                         visible: root.chats.length && !root.chats.includes(root.current)
-                        Layout.preferredWidth: card.compactRetry ? 84 : root.current.captureFailed ? 124 : 144
-                        title: card.compactRetry ? "Reopen" : root.mobileMode ? "Reopen chat" : "Reopen last chat"
+                        Layout.preferredWidth: card.shortActions ? 84 : root.current.captureFailed ? 124 : 144
+                        title: card.shortActions ? "Reopen" : root.mobileMode ? "Reopen chat" : "Reopen last chat"
+                        Accessible.name: "Reopen last chat"
                         onTapped: root.selectChat(root.chats[0])
                     }
                     Chip {
@@ -655,6 +668,12 @@ ShellRoot {
                     Layout.fillWidth: true
                     visible: !root.heading
                     Layout.columnSpan: contextRow.visible || response.visible ? 1 : layout.columns
+                    PromptCaption {
+                        visible: card.inlineSource
+                        Layout.maximumWidth: parent.Layout.columnSpan === 2 ? layout.width * 0.4 : 88
+                        Layout.leftMargin: 6
+                        text: root.current.app
+                    }
                     TextField {
                         id: entry
                         font.family: root.uiFont
