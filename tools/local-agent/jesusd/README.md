@@ -58,6 +58,11 @@ enabled in T3 Code, `phone_apps` lists supported apps without starting a task.
 apps and ordinary Settings pages without a per-app prompt. The separate
 lock-screen request still uses the restricted dark theme path.
 
+Typed device actions have their own process, `phone-mcp --android --actions`. `device_actions`
+lists them, `device_run` runs those that need no question and `device_request` asks the user
+to approve one exact action, which then runs once. See
+[Device actions](../../../apps/PhoneAgent/README.md#device-actions).
+
 Media volume and screen brightness have their own process, `phone-mcp --android --system`.
 `system_get` reads one of them and `system_set` changes it, in raw Android units. Both
 use the abstract socket `org.jesusos.system.v1` of the signed controller, with the same
@@ -66,8 +71,8 @@ with Phone Use off and another app in front. Android limits a value to its range
 reads it back. The tool reports that value, and says so if the range limited it, if
 adaptive brightness can move it again, or if the outcome is unknown.
 
-T3 doesn't ask before calls to these two servers. Volume and brightness never ask at
-all. Phone Use asks on the phone itself before
+T3 doesn't ask before calls to these three servers. Volume and brightness never ask at
+all. Phone Use and `device_request` ask on the phone itself before
 [steps that need your OK](../../../apps/PhoneAgent/README.md#what-waits-for-your-ok),
 and nothing that runs as UID 5901 can answer that question.
 

@@ -1,5 +1,5 @@
 // Command phoneagent is the stdio MCP server for Phone Use inside the Android guest and,
-// with --system, for its background settings.
+// with --system, for its background settings or, with --actions, for its device actions.
 // It checks message shapes only. Android decides what an action may do.
 package main
 
@@ -246,6 +246,9 @@ func (s *server) tools() []object {
 	if s.system != nil {
 		return systemTools()
 	}
+	if s.device != nil {
+		return actionTools()
+	}
 	return tools(s.interactive)
 }
 
@@ -400,11 +403,15 @@ type server struct {
 	closing     sync.Once
 
 	system *system // Set in system mode, which uses none of the fields for runs.
+	device *device // The same in actions mode.
 
-	mu      sync.Mutex // Guards out, current and closed. Whoever is current owns grant, open, turn and unwatch.
-	closed  bool
-	current *call // The phone does one thing at a time, so there is no queue.
-	calls   sync.WaitGroup
+	mu     sync.Mutex // Guards out, current, ending and closed.
+	closed bool
+	// The phone does one thing at a time, so there is no queue. Whoever is current owns grant, open, turn and unwatch.
+	current *call
+	// Set while endRun gives the phone back and owns those fields. The current call waits until it is closed.
+	ending chan struct{}
+	calls  sync.WaitGroup
 }
 
 type rpcError struct {
@@ -510,7 +517,16 @@ func (s *server) call(id json.RawMessage, tool string, args, meta json.RawMessag
 	go func() {
 		defer s.workers.Done()
 		defer cancel()
-		result := s.perform(ctx, mine.turn, tool, request)
+		s.mu.Lock()
+		ending := s.ending
+		s.mu.Unlock()
+		if ending != nil {
+			<-ending // An earlier turn has just ended. This takes at most cancelWait.
+		}
+		var result object
+		if ctx.Err() == nil {
+			result = s.perform(ctx, mine.turn, tool, request)
+		}
 		// After a timeout this stays busy until the exchange really ends.
 		s.mu.Lock()
 		if ctx.Err() != nil && tool != "phone_apps" {
@@ -589,6 +605,12 @@ func (s *server) handle(line []byte) {
 				s.cancelSystem(string(params["requestId"]))
 				return
 			}
+			if s.device != nil {
+				if id := string(params["requestId"]); id != "" {
+					s.cancelDevice(id)
+				}
+				return
+			}
 			s.mu.Lock()
 			if s.current != nil && s.current.id == string(params["requestId"]) {
 				s.current.cancelled = true
@@ -625,6 +647,9 @@ func (s *server) handle(line []byte) {
 		if s.system != nil {
 			name, instructions = "phone-system", systemInstructions
 		}
+		if s.device != nil {
+			name, instructions = "phone-device", actionsInstructions
+		}
 		s.send(id, object{
 			"protocolVersion": wanted,
 			"capabilities":    object{"tools": object{}},
@@ -646,6 +671,10 @@ func (s *server) handle(line []byte) {
 			s.callSystem(id, name, params["arguments"])
 			return
 		}
+		if s.device != nil {
+			s.callDevice(id, name, params["arguments"], params["_meta"])
+			return
+		}
 		s.call(id, name, params["arguments"], params["_meta"])
 	default:
 		s.send(id, nil, &rpcError{-32601, "Method not found"})
@@ -653,7 +682,7 @@ func (s *server) handle(line []byte) {
 }
 
 // serve reads newline-delimited JSON-RPC until input ends. It then answers every
-// call or, in interactive mode, cancels it together with the run.
+// call or, in interactive mode, cancels it together with the run. Actions mode cancels too.
 func (s *server) serve(in io.Reader) {
 	reader := bufio.NewReaderSize(in, maxLine)
 	for {
@@ -674,6 +703,9 @@ func (s *server) serve(in io.Reader) {
 	}
 	if s.interactive {
 		s.close()
+	}
+	if s.device != nil {
+		s.cancelDevice("") // Nobody is left to hear the answer.
 	}
 	s.calls.Wait()
 }
@@ -706,6 +738,15 @@ func main() {
 			os.Exit(2)
 		}
 		s := &server{out: os.Stdout, system: newSystem(systemEndpoint, uid)}
+		s.serve(os.Stdin)
+		return
+	}
+	if args, ok := actionsMode(os.Args[1:]); ok {
+		uid, err := controllerUID(args)
+		if err != nil {
+			os.Exit(2)
+		}
+		s := &server{out: os.Stdout, device: newDevice(actionsEndpoint, uid)}
 		s.serve(os.Stdin)
 		return
 	}

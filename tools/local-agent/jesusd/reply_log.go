@@ -39,7 +39,7 @@ type replyDetail struct {
 	Pattern     string
 	Patterns    []string
 	ToolName    string
-	phoneCall   string // identity of a call that started a phone task
+	phoneCall   string // identity of a call that the phone can ask the user about
 	Steps       []struct{ ID, Text, Status string }
 	RequestKind string
 	Prompt      string
@@ -55,8 +55,8 @@ type replyDetail struct {
 }
 
 // detailFields names the fields each item type may fill. Anything else is never read, except for the IDs
-// of a phone_start call, of which only a digest is kept. Only the shape of a listed field can be wrong,
-// and then the detail is left out.
+// of a phone_start or device_request call, of which only a digest is kept. Only the shape of a listed field can be
+// wrong, and then the detail is left out.
 var detailFields = map[string][]string{
 	"command_execution":  {"title", "input", "description"},
 	"file_change":        {"title", "fileName"},
@@ -102,13 +102,14 @@ func (i *replyItem) UnmarshalJSON(raw []byte) error {
 
 var codexTurnID = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
-// phoneCallID identifies one phone_start call by Codex's IDs for its turn and item. Phone Use gets the same identity
-// with the call itself, so that Stop and questions there reach this run and no other, even if another run asks for
-// the same task. See callOf in tools/phone-agent. It is "" when T3 does not say which call this is.
+// phoneCallID identifies one phone_start or device_request call by Codex's IDs for its turn and item. Phone Use gets
+// the same identity with the call itself, so that Stop and questions there reach this run and no other, even if another
+// run asks for the same thing. See callOf in tools/phone-agent. It is "" when T3 does not say which call this is.
 func phoneCallID(tool string, providerTurn, nativeItem json.RawMessage) string {
 	var turn string
 	var item struct{ Driver, NativeID string }
-	if !strings.HasSuffix(tool, "phone_start") || json.Unmarshal(providerTurn, &turn) != nil ||
+	asks := strings.HasSuffix(tool, "phone_start") || strings.HasSuffix(tool, "device_request")
+	if !asks || json.Unmarshal(providerTurn, &turn) != nil ||
 		json.Unmarshal(nativeItem, &item) != nil || item.Driver != "codex" || item.NativeID == "" {
 		return ""
 	}
@@ -189,7 +190,7 @@ func (p *replyProjection) putSteps(i *replyItem) {
 	p.steps[i.ID] = r
 }
 
-// phoneCalls lists the newest calls of the watched run that started a phone task.
+// phoneCalls lists the newest calls of the watched run that the phone can ask the user about.
 func (p *replyProjection) phoneCalls() []string {
 	last := map[string]int64{}
 	for _, r := range p.steps {

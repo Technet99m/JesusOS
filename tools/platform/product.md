@@ -61,6 +61,8 @@ The cross-layer test runs the real `phone-mcp` against the real endpoint classes
 ANDROID_JSON_JAR=/path/to/json.jar bun test tools/platform/system-controls.test.ts
 ```
 
+[device-actions.test.ts](device-actions.test.ts) does the same for [device actions](../../apps/PhoneAgent/README.md#device-actions), from `phone-mcp` to the question on the card. It needs `ANDROID_ALL_JAR`, an android-all library for Android 17, instead of the JSON library.
+
 Check the rest on a booted image that has never had Phone Use enabled. Unlock it once, sign the local T3 chat in, then open another app.
 
 ```bash

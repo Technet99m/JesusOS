@@ -420,6 +420,7 @@ function localFixture(goarch: "amd64" | "arm64") {
     "tools/phone-agent/build-mcp.sh",
     "apps/PhoneAgent/Android.bp",
     "apps/PhoneAgent/AndroidManifest.xml",
+    "apps/PhoneAgent/permissions.txt",
     "apps/PhoneAgent/native/peer.c",
     "apps/PhoneAgent/src/org/jesusos/phoneagent/AgentService.java",
   ])

@@ -67,7 +67,7 @@ Phone Use asks only before security, privacy, account or app changes and before 
 - Android's own permission dialogs, lock screen and protected windows stay out of reach, also after an **Allow**.
 - Only the built-in, same-signer assistant can read or answer a question. The local agent service, T3, a shell command and the model can't, whatever mode the chat is in.
 
-Code in this app that acts without a Phone Use run asks through `Asks.approve`. It blocks a worker thread until the user answers, and returns null only after an **Allow** for exactly that question. The caller checks its target again before it acts.
+[Device actions](#device-actions) follow the same policy without the screen: an agent asks with `device_request`, and the question comes up in the same place. Code in this app that acts without a Phone Use run asks through `Asks.approve`. It blocks a worker thread until the user answers, and returns null only after an **Allow** for exactly that question. The caller checks its target again before it acts.
 
 ### What it can't see
 
@@ -121,6 +121,44 @@ Only the local agent runtime can use it: UID 5901 with the exact socket label `u
 The app is `persistent` because Android 17 silently ignores volume changes from a process without foreground audio control. Android keeps a persistent system app running and restarts it after a crash. This also applies to the accessibility service in the same process. Its one permission, `WRITE_SETTINGS`, is granted to apps in the system image. A sideloaded copy needs **Modify system settings** and is not kept running.
 
 Android refuses to update an installed persistent app, so `adb install -r` fails with “Persistent apps are not updateable”. Use a fresh guest, or build the app into the image.
+
+## Device actions
+
+Chats start with Full Access, so T3 does not ask before a tool call. For actions on the phone, [ActionBroker](src/org/jesusos/phoneagent/ActionBroker.java) is the gate. It runs in this app, behind the abstract socket `org.jesusos.actions.v1` with the same peer checks as the system controls. `phone-mcp --android --actions` gives a chat three tools:
+
+| Tool             | What it does                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `device_actions` | Lists the actions, whether each asks the user, and the access that is still missing.                                 |
+| `device_run`     | Runs an action that needs no question. Any other action is refused with `approval_required`.                         |
+| `device_request` | Asks the user to approve one exact action on the card of the chat or the Phone Use bar. If they agree, runs it once. |
+
+Only the names in [ActionPolicy](src/org/jesusos/phoneagent/ActionPolicy.java) run without a question: reading what the user has allowed, opening something in front, and changes that are easy to undo. Everything else asks. That covers security, privacy, accounts, apps, sending, buying and deleting. No setting, argument or earlier answer changes this.
+
+For an action that asks:
+
+1. The action checks its arguments and finds its target. It writes the question itself. Hidden characters are shown as `<U+202E>`. Text that is too long to show is refused.
+2. The question is bound to a hash of the action, its arguments, the Android user, everything shown and every fact the action adds, such as a version or signer.
+3. Only the signed assistant or this app’s own bar can answer. Neither the socket nor `phone-mcp` carries an approval, so the agent’s shell cannot give one.
+4. After the answer the action looks up its target again. If anything in the hash differs, the phone is locked, the chat turn ended or the connection closed, nothing runs.
+5. The action runs once. Asking for the same thing again needs a new answer.
+
+A question ends after two minutes. It is refused while a Phone Use task runs, because that task could tap the answer. Requests, arguments and exceptions are never logged.
+
+### Add an action
+
+- Implement [DeviceAction](src/org/jesusos/phoneagent/DeviceAction.java) and add it in [DeviceActions](src/org/jesusos/phoneagent/DeviceActions.java). `plan` must change nothing, because it runs twice. Put everything that identifies the target in `bind`.
+- It asks by default. Add its name to `ActionPolicy` only if it fits the rule above. It can still ask for some targets with `Plan.ask`. Use `Plan.show` if it opens a screen, so that it is refused while the phone is locked or its screen is off.
+- Return missing access from `needs` and describe it in [Consents](src/org/jesusos/phoneagent/Consents.java). `consent.open` then shows the user its page. Only the user can turn it on there.
+- List a new Android permission in [permissions.txt](permissions.txt) and the manifest, in the same order. Staging and the package check refuse any other.
+
+Two actions come with the broker: `consent.open`, and `phone_use.set_app_access`, which changes **App access** for one app and always asks.
+
+### What this does not cover
+
+- Inside an app, Phone Use only sees the screen. [AskFirst](src/org/jesusos/phoneagent/AskFirst.java) recognizes consequential controls by their labels and place, which can miss one. Prefer an action over the screen where one exists.
+- Approval needs a Codex chat turn that `phone-mcp` can follow. Other providers on the phone get a refusal from `device_request`.
+- The `call` in a request only picks the chat that shows the question. A shell in the runtime can forge it, but not what the question says.
+- An app’s confirmation is not proof of the result. For example, a message handed to an app may still fail to send.
 
 ## Product staging
 

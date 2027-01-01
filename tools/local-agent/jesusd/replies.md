@@ -59,10 +59,11 @@ Each snapshot may carry `steps`, at most 40 lines of `id`, `kind`, `text` and
 the steps are that plan. Otherwise they are the commands, files, searches and
 tools it used. Tool output, tool arguments and reasoning never leave the daemon.
 
-`phoneCalls` identifies the newest 8 `phone_start` calls of the run, each as the
-SHA-256 digest of its Codex turn ID and call ID. Phone Use reports the call that
-started its current or last task, so its Stop button and its questions reach only
-that run, even if another chat asks for the same task. A call that T3 cannot
+`phoneCalls` identifies the newest 8 `phone_start` and `device_request` calls of
+the run, each as the SHA-256 digest of its Codex turn ID and call ID. Phone Use
+reports the call that started its current or last task, or that needs an
+approval. Its Stop button and its questions therefore reach only that run, even
+if another chat asks for the same thing. A call that T3 cannot
 identify is left out, and then Stop ends only the phone task.
 
 While T3 waits for the user, `ask` describes one request. Approvals come before

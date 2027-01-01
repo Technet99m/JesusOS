@@ -28,9 +28,9 @@ for apk in "$1" "${2:-}"; do
     grep -Fq 'android.permission.BIND_ACCESSIBILITY_SERVICE' <<<"$manifest"
     grep -Eq 'android:persistent\(0x[0-9a-f]+\)=true' <<<"$manifest"
     permissions=$("$tools/aapt2" dump permissions "$apk")
-    if [[ $permissions != "package: org.jesusos.phoneagent
-uses-permission: name='android.permission.WRITE_SETTINGS'" ]]; then
-        echo 'Phone Use may request only WRITE_SETTINGS, for brightness' >&2
+    allowed=$(sed "s/.*/uses-permission: name='&'/" "$here/permissions.txt")
+    if [[ $permissions != "package: org.jesusos.phoneagent"$'\n'"$allowed" ]]; then
+        echo 'Phone Use may request only the access in permissions.txt, in that order' >&2
         exit 1
     fi
     if [[ $apk == "$1" ]]; then
@@ -105,6 +105,11 @@ if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/asks" \
         "${asks[@]}" "$src"/{Asks,AskFirst,Fields}.java
     java -cp "$work/asks:$ANDROID_JSON_JAR" org.jesusos.phoneagent.AsksTest
+    mkdir "$work/actions"
+    mapfile -d '' actions < <(find "$here/tests/actions" -name '*.java' -print0)
+    javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/actions" "${actions[@]}" \
+        "$src"/{ActionBroker,ActionPolicy,AskFirst,Consent,DeviceAction,OpenConsent,Plan,Refusal}.java
+    java -cp "$work/actions:$ANDROID_JSON_JAR" org.jesusos.phoneagent.ActionBrokerTest
     mkdir "$work/endpoint"
     mapfile -d '' endpoint < <(find "$here/tests/endpoint" -name '*.java' -print0)
     javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/endpoint" \
