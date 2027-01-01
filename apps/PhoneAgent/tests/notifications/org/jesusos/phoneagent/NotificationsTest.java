@@ -369,6 +369,47 @@ public final class NotificationsTest {
         SystemClock.elapsed += NotificationStore.KEEP_MS;
         same(1, ok("notifications.history", "{}").getJSONArray("notifications").length());
 
+        // The same for anything else that only the reply or the app's own bookkeeping has.
+        for (int i = 0; i < 3; i++) {
+            reset();
+            id = post(chat("a", "Anna", "Lunch?", intent));
+            cursor = ok("notifications.history", "{}").getString("cursor");
+            SystemClock.elapsed += NotificationStore.KEEP_MS;
+            int change = i;
+            meanwhile = () -> show(changed(change, 1, intent));
+            int sent = intent.sent.size();
+            error("stale", "notifications.reply", reply(id, "x"));
+            same(true, asked != null);
+            same(sent, intent.sent.size());
+            renewed = post(changed(i, 1, intent));
+            same(false, id.equals(renewed));
+            same(renewed, onlyId(ok("notifications.history", "{}")));
+            page = ok("notifications.history", "{\"after\":\"" + cursor + "\"}");
+            same(0, page.getJSONArray("notifications").length());
+            SystemClock.elapsed++;
+            same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+            renewed = post(changed(i, 2, intent));
+            same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+            meanwhile = () -> {};
+            ok("notifications.reply", reply(renewed, "x"));
+            StatusBarNotification fresh = changed(i, 2, intent);
+            fresh.getNotification().extras.with(Notification.EXTRA_TEXT, "Dinner?");
+            renewed = post(fresh);
+            same(renewed, onlyId(ok("notifications.history", "{}")));
+            page = ok("notifications.history", "{\"after\":\"" + cursor + "\"}");
+            same("Dinner?", only(page).get("text"));
+            SystemClock.elapsed += NotificationStore.KEEP_MS;
+            same(renewed, onlyId(ok("notifications.history", "{}")));
+        }
+
+        reset();
+        post(chat("a", "Anna", "Lunch?", intent));
+        SystemClock.elapsed += NotificationStore.KEEP_MS;
+        same(null, post(plain("a", CHAT, "Anna", "Lunch?")));
+        same(1, ok("notifications.history", "{}").getJSONArray("notifications").length());
+        SystemClock.elapsed++;
+        same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+
         // Lockdown and an app the user blocked.
         reset();
         post(chat("a", "Anna", "Lunch?", intent));
@@ -383,6 +424,18 @@ public final class NotificationsTest {
                 null,
                 NotificationListenerService.REASON_LOCKDOWN);
         same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+    }
+
+    /** Anna's message with another reply field, button name or shortcut. */
+    private static StatusBarNotification changed(int what, int version, PendingIntent intent) {
+        StatusBarNotification posted = chat("a", "Anna", "Lunch?", intent);
+        RemoteInput input = new RemoteInput(what == 0 ? "key" + version : "key", true);
+        String name = what == 1 ? "Reply " + version : "Reply";
+        Notification notification = posted.getNotification();
+        Action action = new Action(name, intent, Action.SEMANTIC_ACTION_REPLY, input);
+        if (what == 2) notification.shortcut = "private" + version;
+        notification.actions = new Action[] {action};
+        return posted;
     }
 
     private static void bounds() throws Exception {
@@ -664,6 +717,26 @@ public final class NotificationsTest {
             reset();
             unclear(chat("a", name, "Lunch?", shared));
         }
+        // A name of which nothing can be seen, also for a group. Android draws the last ones empty.
+        for (String name :
+                new String[] {
+                    "\u200d", "\u200d \u200d", "\u00a0\u200d", "\ufe0f", "\u034f", "\u3164",
+                    "\u115f\u1160", "\uffa0", "\u2800"
+                }) {
+            reset();
+            unclear(chat("a", name, "Lunch?", shared));
+            same(false, only(ok("notifications.list", "{}")).has("title"));
+            reset();
+            unclear(people(name, shared, true, new Person("Anna", "1")));
+        }
+        for (String name :
+                new String[] {"👨\u200d👩\u200d👧", "❤\ufe0f", "1\ufe0f\u20e3", "김", "नि", "."}) {
+            reset();
+            PendingIntent seen = intent(CHAT);
+            ok("notifications.reply", reply(post(chat("a", name, "Lunch?", seen)), "x"));
+            same(true, asked.text.startsWith("To: " + name + "\n"));
+            same(1, seen.sent.size());
+        }
         // Without any reply there is nothing unclear.
         reset();
         post(plain("n", NEWS, "", "x"));
@@ -698,6 +771,7 @@ public final class NotificationsTest {
         Action unmarked =
                 new Action("Answer", intent(CHAT), Action.SEMANTIC_ACTION_NONE, text);
         Action nameless = new Action("", intent(CHAT), Action.SEMANTIC_ACTION_NONE, text);
+        Action invisible = new Action("\u200d", intent(CHAT), Action.SEMANTIC_ACTION_NONE, text);
         Action marked = new Action("Delete", intent(CHAT), 4, text);
         Object[][] cases = {
             // The category alone is also used for other things, such as reminders.
@@ -708,6 +782,7 @@ public final class NotificationsTest {
             {true, false, new Action[] {unmarked, marked}},
             {true, false, new Action[] {unmarked, note}},
             {true, false, new Action[] {nameless}},
+            {true, false, new Action[] {invisible}},
         };
         for (Object[] one : cases) {
             boolean conversation = (boolean) one[0], works = (boolean) one[1];
@@ -861,7 +936,7 @@ public final class NotificationsTest {
         }
 
         // Only a message without any sender is the user's own.
-        for (Person sender : new Person[] {unnamed, hidden, null}) {
+        for (Person sender : new Person[] {unnamed, hidden, new Person("\u3164", null), null}) {
             reset();
             post(people(null, intent(CHAT), false, sender));
             JSONObject message =

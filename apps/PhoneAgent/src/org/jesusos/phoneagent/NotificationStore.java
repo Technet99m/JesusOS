@@ -104,15 +104,17 @@ final class NotificationStore {
         long now = SystemClock.elapsedRealtime();
         expire(now);
         Entry old = active.get(note.key);
-        boolean same = old != null && old.note.digest.equals(note.digest);
         boolean record = arrived && !note.ongoing;
-        if (same && Objects.equals(old.action, action)) {
+        if (old != null
+                && old.note.digest.equals(note.digest)
+                && Objects.equals(old.action, action)) {
             // A read can be faster than the event.
             if (record && old.sequence == 0) record(old);
             return old;
         }
         // An app can renew the reply of an unchanged notification. That ends the old ID but is
         // nothing new to read, and doesn't keep it any longer.
+        boolean same = old != null && old.note.content.equals(note.content);
         Entry entry = new Entry(note, action, same ? old.seen : now, same ? old.sequence : 0);
         active.put(note.key, entry);
         if (old != null) retire(old);

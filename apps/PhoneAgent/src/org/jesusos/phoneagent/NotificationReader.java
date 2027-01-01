@@ -98,7 +98,7 @@ final class NotificationReader {
                                     actions[i].actionIntent,
                                     inputs[0],
                                     i,
-                                    NotificationNote.line(text(actions[i].title), 40))
+                                    NotificationNote.name(text(actions[i].title), 40))
                             : null;
             all++;
             int meaning = actions[i].getSemanticAction();

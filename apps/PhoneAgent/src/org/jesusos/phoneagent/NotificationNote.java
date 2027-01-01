@@ -25,6 +25,10 @@ final class NotificationNote {
     private static final Pattern CODE =
             Pattern.compile("(?<![\\p{L}\\p{N}])\\p{Nd}(?:[ -]?\\p{Nd}){3,9}(?![\\p{L}\\p{N}])");
 
+    /** Marks that need a letter, and letters and symbols that are drawn empty. */
+    private static final Pattern BLANK =
+            Pattern.compile("[\\p{M}\\u115f\\u1160\\u2800\\u3164\\uffa0]");
+
     static final class Message {
         final String from, text;
         final long time;
@@ -73,7 +77,14 @@ final class NotificationNote {
         String reply;
     }
 
-    final String key, app, label, group, category, title, detail, text, digest;
+    final String key, app, label, group, category, title, detail, text;
+
+    /**
+     * The complete text, and that with everything else that a reply depends on. Only the first one
+     * says whether there is something new to read.
+     */
+    final String content, digest;
+
     final int uid;
     final long time;
     final boolean summary, ongoing, redacted, groupChat;
@@ -95,10 +106,11 @@ final class NotificationNote {
         summary = draft.summary;
         ongoing = draft.ongoing;
         answerable = draft.reply != null;
-        digest = digest(draft);
+        content = content(draft);
+        digest = digest(draft, content);
         redacted = draft.secret || code(draft);
         groupChat = draft.groupChat;
-        title = redacted || !draft.titled ? "" : line(draft.title, MAX_TITLE);
+        title = redacted || !draft.titled ? "" : name(draft.title, MAX_TITLE);
         detail = redacted ? "" : line(draft.detail, MAX_TITLE);
         clear = !title.isEmpty() && whole(draft.title) && whole(draft.detail);
         List<Message> kept = new ArrayList<>();
@@ -107,7 +119,7 @@ final class NotificationNote {
             for (Message m : draft.messages.subList(from, draft.messages.size()))
                 kept.add(
                         new Message(
-                                line(m.from, MAX_TITLE),
+                                name(m.from, MAX_TITLE),
                                 cut(m.text, MAX_MESSAGE),
                                 m.time,
                                 m.outgoing));
@@ -168,6 +180,12 @@ final class NotificationNote {
         return cut(line(value), limit);
     }
 
+    /** The same for a name. Empty if nobody could see it. */
+    static String name(String value, int limit) {
+        String line = line(value, limit);
+        return Fields.visible(BLANK.matcher(line).replaceAll("")) ? line : "";
+    }
+
     private static String line(String value) {
         return Fields.clean(value).replaceAll("[\\s\\p{Z}]+", " ").trim();
     }
@@ -196,17 +214,25 @@ final class NotificationNote {
     }
 
     /** Covers the complete text, not the shortened one, so that no change goes unnoticed. */
-    private static String digest(Draft draft) {
+    private static String content(Draft draft) {
+        MessageDigest hash = sha256();
+        add(hash, draft.title, draft.detail, draft.text, Boolean.toString(draft.secret));
+        add(hash, draft.groupChat + " " + draft.titled);
+        for (Message m : draft.messages) add(hash, m.from, m.text, m.time + " " + m.outgoing);
+        return Base64.getEncoder().encodeToString(hash.digest());
+    }
+
+    private static String digest(Draft draft, String content) {
+        MessageDigest hash = sha256();
+        add(hash, content, draft.key, draft.app, draft.label, Integer.toString(draft.uid));
+        add(hash, draft.reply == null ? "" : "reply " + draft.reply);
+        for (String id : draft.identity) add(hash, id);
+        return Base64.getEncoder().encodeToString(hash.digest());
+    }
+
+    private static MessageDigest sha256() {
         try {
-            MessageDigest hash = MessageDigest.getInstance("SHA-256");
-            add(hash, draft.key, draft.app, draft.label, Integer.toString(draft.uid));
-            add(hash, draft.title, draft.detail, draft.text, Boolean.toString(draft.secret));
-            add(hash, draft.reply == null ? "" : "reply " + draft.reply);
-            add(hash, draft.groupChat + " " + draft.titled, "" + draft.identity.size());
-            for (String id : draft.identity) add(hash, id);
-            for (Message m : draft.messages)
-                add(hash, m.from, m.text, m.time + " " + m.outgoing);
-            return Base64.getEncoder().encodeToString(hash.digest());
+            return MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }
