@@ -1,0 +1,167 @@
+package org.jesusos.assistant;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * What the agent needs from the user, exactly as the card shows it. {@code seen} names this content
+ * to the service, which refuses an answer to anything else. No Android code.
+ */
+final class LiveAsk {
+    static final class Choice {
+        final String label, note, value;
+
+        Choice(String label, String note, String value) {
+            this.label = label;
+            this.note = note;
+            this.value = value;
+        }
+    }
+
+    static final class Question {
+        final String id, text;
+        final List<Choice> choices;
+        final boolean many, custom;
+
+        Question(String id, String text, List<Choice> choices, boolean many, boolean custom) {
+            this.id = id;
+            this.text = text;
+            this.choices = choices;
+            this.many = many;
+            this.custom = custom;
+        }
+    }
+
+    final String id, seen;
+
+    /** "question", or what would happen: "command", "message", "calendar" and so on. */
+    final String kind;
+
+    /** The heading, such as "Message Anna?". Empty if only the kind is known. */
+    final String title;
+
+    /** The command or the message itself. */
+    final String text;
+
+    /** Why, the app, or a warning, one below the other. */
+    final List<String> notes;
+
+    final List<Question> questions;
+    final boolean canAllow, canRefuse, canExplain, cut;
+
+    /** Whether the text can be changed before it is allowed. */
+    final boolean editable;
+
+    LiveAsk(
+            String id,
+            String seen,
+            String kind,
+            String title,
+            String text,
+            List<String> notes,
+            List<Question> questions,
+            boolean canAllow,
+            boolean canRefuse,
+            boolean canExplain,
+            boolean cut,
+            boolean editable) {
+        this.id = id;
+        this.seen = seen;
+        this.kind = kind;
+        this.title = title;
+        this.text = text;
+        this.notes = notes;
+        this.questions = questions;
+        this.canAllow = canAllow;
+        this.canRefuse = canRefuse;
+        this.canExplain = canExplain;
+        this.cut = cut;
+        this.editable = editable;
+    }
+
+    boolean question() {
+        return !questions.isEmpty();
+    }
+
+    boolean same(LiveAsk other) {
+        return other != null && id.equals(other.id) && seen.equals(other.seen);
+    }
+
+    /**
+     * Guards one shown request against a tap that wasn't meant for it: too soon after it appeared or
+     * changed, while something covers it, or a second time.
+     */
+    static final class Guard {
+        /** Long enough to notice that the button below the finger is a different one. */
+        static final long SETTLE_MS = 700;
+
+        private String id = "", seen = "";
+        private long since;
+        private boolean used;
+
+        /** Call on every draw. {@code moved} is true if the buttons are in another place now. */
+        void shown(LiveAsk ask, boolean moved, long now) {
+            boolean other = ask == null || !id.equals(ask.id) || !seen.equals(ask.seen);
+            if (!other && !moved) return;
+            if (other) used = false;
+            id = ask == null ? "" : ask.id;
+            seen = ask == null ? "" : ask.seen;
+            since = now;
+        }
+
+        boolean takes(LiveAsk ask, boolean obscured, long now) {
+            if (ask == null || used || obscured || now - since < SETTLE_MS) return false;
+            if (!Objects.equals(ask.id, id) || !Objects.equals(ask.seen, seen)) return false;
+            used = true;
+            return true;
+        }
+
+        /** The service didn't take the answer, so the user may try again. */
+        void again(long now) {
+            used = false;
+            since = now;
+        }
+    }
+
+    /** The answers the user has picked so far. */
+    static final class Picks {
+        private final Map<String, List<String>> picked = new LinkedHashMap<>();
+
+        boolean on(Question q, String value) {
+            return picked.getOrDefault(q.id, List.of()).contains(value);
+        }
+
+        void toggle(Question q, String value) {
+            List<String> now = picked.computeIfAbsent(q.id, k -> new ArrayList<>());
+            if (now.remove(value)) return;
+            if (!q.many) now.clear();
+            now.add(value);
+        }
+
+        /** An own answer replaces the listed ones. Blank text gives them back. */
+        void write(Question q, String text) {
+            if (text.isBlank()) {
+                picked.getOrDefault(q.id, new ArrayList<>())
+                        .removeIf(v -> q.choices.stream().noneMatch(c -> c.value.equals(v)));
+                return;
+            }
+            List<String> only = new ArrayList<>();
+            only.add(text.strip());
+            picked.put(q.id, only);
+        }
+
+        /** All answers, or null while one is missing. */
+        Map<String, List<String>> complete(LiveAsk ask) {
+            Map<String, List<String>> out = new LinkedHashMap<>();
+            for (Question q : ask.questions) {
+                List<String> values = picked.getOrDefault(q.id, List.of());
+                if (values.isEmpty()) return null;
+                out.put(q.id, values);
+            }
+            return out;
+        }
+    }
+}
