@@ -1099,7 +1099,7 @@ index 0000000000000000000000000000000000000000..abd4d029a26841f6776989f4d72c0d6c
 +        android:textSize="@dimen/jesus_lockscreen_text_size" />
 +</merge>
 diff --git a/packages/SystemUI/res/layout/keyguard_status_bar.xml b/packages/SystemUI/res/layout/keyguard_status_bar.xml
-index e9cf524b826f5be27c3964c9cea2f10539656331..daff70cf18dce839eee82e041da58cabef3dc210 100644
+index e9cf524b826f5be27c3964c9cea2f10539656331..22c61be5d7b497669895b6270e17b41b0fd59553 100644
 --- a/packages/SystemUI/res/layout/keyguard_status_bar.xml
 +++ b/packages/SystemUI/res/layout/keyguard_status_bar.xml
 @@ -80,6 +80,7 @@
@@ -1123,7 +1123,7 @@ index e9cf524b826f5be27c3964c9cea2f10539656331..daff70cf18dce839eee82e041da58cab
 +        android:layout_toStartOf="@id/system_icons_container"
 +        android:gravity="center_vertical"
 +        android:textAppearance="@style/TextAppearance.StatusBar.Default"
-+        android:textColor="@androidprv:color/materialColorOnSurface"
++        android:textColor="@color/materialColorOnSurface"
 +        android:singleLine="true" />
 +
  </com.android.systemui.statusbar.phone.KeyguardStatusBarView>
