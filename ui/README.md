@@ -41,8 +41,8 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
 - **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md).
 - **ExactCalculator:** a running log above a 4 by 5 keypad. Finished calculations stay above the
   prompt, and tapping an earlier result puts its exact value into the current calculation. **f(x)**
-  shows the scientific keys and the overflow menu clears the log. The colours are fixed, so it does
-  not follow the chosen palette or light mode. The package, view IDs and math are the originals.
+  shows the scientific keys and the overflow menu clears the log. Colours are system roles, so it
+  follows the chosen palette and light mode. The package, view IDs and math are the originals.
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
 
 ## Home screen widgets

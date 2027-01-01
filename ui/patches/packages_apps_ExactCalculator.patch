@@ -1922,28 +1922,41 @@ index 71f9f31705156a1afaa9e5d6f7bbffde319a0cc1..00000000000000000000000000000000
 -
 -</resources>
 diff --git a/res/values-night/color.xml b/res/values-night/color.xml
-deleted file mode 100644
-index 3f252d1d4947277aac45b8066217d342e2f0f997..0000000000000000000000000000000000000000
+index 3f252d1d4947277aac45b8066217d342e2f0f997..41871816b2a1196fba52566a4fddf9a8be0ca1f7 100644
 --- a/res/values-night/color.xml
-+++ /dev/null
-@@ -1,17 +0,0 @@
--<?xml version="1.0" encoding="utf-8"?>
--<!--
++++ b/res/values-night/color.xml
+@@ -1,17 +1,23 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!--
 -     SPDX-FileCopyrightText: The LineageOS Project
--     SPDX-License-Identifier: Apache-2.0
---->
--<resources>
--
++     SPDX-FileCopyrightText: 2015 The Android Open Source Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
++<!-- System roles, so the app follows the chosen palette. API 34+. -->
+ <resources>
+ 
 -    <!-- Display background -->
 -    <color name="history_background_color">@color/material_dynamic_neutral30</color>
 -    <color name="display_background_color">@color/material_dynamic_neutral20</color>
--
++    <color name="display_background_color">@android:color/system_surface_dark</color>
++    <color name="display_formula_text_color">@android:color/system_on_surface_dark</color>
++    <!-- Prompt, finished results, operators and the equals key -->
++    <color name="display_accent_text_color">@android:color/system_primary_dark</color>
++    <!-- Text on display_accent_text_color -->
++    <color name="display_on_accent_text_color">@android:color/system_on_primary_dark</color>
++    <!-- Results that are still changing, and labels -->
++    <color name="display_muted_text_color">@android:color/system_on_surface_variant_dark</color>
++    <color name="display_error_text_color">@android:color/system_error_dark</color>
+ 
 -    <!-- Display text -->
 -    <color name="display_formula_text_color">@color/material_dynamic_neutral90</color>
 -    <color name="display_result_text_color">@color/material_dynamic_neutral70</color>
 -    <color name="display_result_exponent_text_color">@color/material_dynamic_secondary60</color>
--
--</resources>
++    <!-- Keys -->
++    <color name="pad_button_color">@android:color/system_surface_container_dark</color>
++    <color name="pad_button_frame_color">@android:color/system_outline_variant_dark</color>
+ 
+ </resources>
 diff --git a/res/values-sw600dp-land/dimens.xml b/res/values-sw600dp-land/dimens.xml
 deleted file mode 100644
 index e07a2d1485d30501b284bf5ab5e79770c70d4d3f..0000000000000000000000000000000000000000
@@ -2036,31 +2049,36 @@ index 0467def3e1d257624ad7f4fa25175127089feb56..00000000000000000000000000000000
 -
 -</resources>
 diff --git a/res/values/color.xml b/res/values/color.xml
-index d49facddd82ff5598a83f9724c234ac11fb8e832..b0856ca5eec1441e54d77ad28da8f18996cc1e68 100644
+index d49facddd82ff5598a83f9724c234ac11fb8e832..11578ff07b7559e87b666e4f10b3c3d9f099db0e 100644
 --- a/res/values/color.xml
 +++ b/res/values/color.xml
-@@ -5,13 +5,16 @@
+@@ -3,15 +3,21 @@
+      SPDX-FileCopyrightText: 2015 The Android Open Source Project
+      SPDX-License-Identifier: Apache-2.0
  -->
++<!-- System roles, so the app follows the chosen palette. API 34+. -->
  <resources>
  
 -    <!-- Display background -->
 -    <color name="history_background_color">@color/material_dynamic_neutral95</color>
 -    <color name="display_background_color">@color/material_dynamic_neutral90</color>
-+    <color name="display_background_color">#191724</color>
-+    <color name="display_formula_text_color">#e0def4</color>
-+    <!-- Prompt, finished results and operators -->
-+    <color name="display_accent_text_color">#c4a7e7</color>
++    <color name="display_background_color">@android:color/system_surface_light</color>
++    <color name="display_formula_text_color">@android:color/system_on_surface_light</color>
++    <!-- Prompt, finished results, operators and the equals key -->
++    <color name="display_accent_text_color">@android:color/system_primary_light</color>
++    <!-- Text on display_accent_text_color -->
++    <color name="display_on_accent_text_color">@android:color/system_on_primary_light</color>
 +    <!-- Results that are still changing, and labels -->
-+    <color name="display_muted_text_color">#aaa5c4</color>
-+    <color name="display_error_text_color">#eb6f92</color>
++    <color name="display_muted_text_color">@android:color/system_on_surface_variant_light</color>
++    <color name="display_error_text_color">@android:color/system_error_light</color>
  
 -    <!-- Display text -->
 -    <color name="display_formula_text_color">@color/material_dynamic_neutral20</color>
 -    <color name="display_result_text_color">@color/material_dynamic_neutral40</color>
 -    <color name="display_result_exponent_text_color">@color/material_dynamic_neutral40</color>
 +    <!-- Keys -->
-+    <color name="pad_button_color">#211e2f</color>
-+    <color name="pad_button_frame_color">#6e5a8c</color>
++    <color name="pad_button_color">@android:color/system_surface_container_light</color>
++    <color name="pad_button_frame_color">@android:color/system_outline_variant_light</color>
  
  </resources>
 diff --git a/res/values/dimens.xml b/res/values/dimens.xml
@@ -2181,7 +2199,7 @@ index 39c91c5fd05f237320edc1964ca4a4b007e3ada4..9b4302c9bc28f152b5a3bde1cbe8640c
 +
  </resources>
 diff --git a/res/values/styles.xml b/res/values/styles.xml
-index 76c5be96e05980e5732c8ee70407b6aac2ba8948..34df695cb22e6a3cec446201c955bab6352702cd 100644
+index 76c5be96e05980e5732c8ee70407b6aac2ba8948..4acf400cafb456dd29b3abd6620409ddefcbee61 100644
 --- a/res/values/styles.xml
 +++ b/res/values/styles.xml
 @@ -5,91 +5,120 @@
@@ -2311,7 +2329,7 @@ index 76c5be96e05980e5732c8ee70407b6aac2ba8948..34df695cb22e6a3cec446201c955bab6
 +    </style>
 +
 +    <style name="PadButtonStyle.Equals">
-+        <item name="android:textColor">@color/display_background_color</item>
++        <item name="android:textColor">@color/display_on_accent_text_color</item>
 +        <item name="backgroundTint">@color/display_accent_text_color</item>
 +        <item name="strokeColor">@color/display_accent_text_color</item>
      </style>
@@ -2353,26 +2371,23 @@ index 76c5be96e05980e5732c8ee70407b6aac2ba8948..34df695cb22e6a3cec446201c955bab6
  
  </resources>
 diff --git a/res/values/themes.xml b/res/values/themes.xml
-index 6fbc2af27c70c0d8855d2dff3276f66bcd3ae8c5..b661f693daf7810c9f7f7cbfe44bac0cc48a667c 100644
+index 6fbc2af27c70c0d8855d2dff3276f66bcd3ae8c5..48bb1a7df16a26617af4ed12e5e441faaf4b974e 100644
 --- a/res/values/themes.xml
 +++ b/res/values/themes.xml
-@@ -5,58 +5,46 @@
- -->
+@@ -6,57 +6,46 @@
  <resources>
  
--    <style name="Theme" parent="Theme.Material3Expressive.DayNight">
+     <style name="Theme" parent="Theme.Material3Expressive.DayNight">
 -        <item name="android:statusBarColor">@color/display_background_color</item>
--        <item name="android:windowLightStatusBar">?isLightTheme</item>
--        <item name="android:navigationBarColor">?colorSurface</item>
--        <item name="android:windowLightNavigationBar">?isLightTheme</item>
-+    <!-- One fixed dark palette, whatever the system theme is. -->
-+    <style name="Theme" parent="Theme.Material3Expressive.Dark">
 +        <item name="android:fontFamily">google-sans-flex</item>
 +        <item name="android:windowBackground">@color/display_background_color</item>
 +        <item name="android:statusBarColor">@android:color/transparent</item>
+         <item name="android:windowLightStatusBar">?isLightTheme</item>
+-        <item name="android:navigationBarColor">?colorSurface</item>
 +        <item name="android:navigationBarColor">@android:color/transparent</item>
+         <item name="android:windowLightNavigationBar">?isLightTheme</item>
 +        <item name="colorPrimary">@color/display_accent_text_color</item>
-+        <item name="colorOnPrimary">@color/display_background_color</item>
++        <item name="colorOnPrimary">@color/display_on_accent_text_color</item>
 +        <item name="colorSurface">@color/display_background_color</item>
 +        <item name="colorOnSurface">@color/display_formula_text_color</item>
 +        <item name="colorOnSurfaceVariant">@color/display_muted_text_color</item>
@@ -2563,7 +2578,7 @@ index 655f2d0af662eaa11c3422279d1d1e6bdf34bafd..00000000000000000000000000000000
 -    </ConstraintSet>
 -</MotionScene>
 diff --git a/src/com/android/calculator2/Calculator.java b/src/com/android/calculator2/Calculator.java
-index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9a4d20083 100644
+index 65515705690e38bce9a6ea216fd747f898bd1846..29ac9cf252a066881d1d24b3a3700c127d968bf0 100644
 --- a/src/com/android/calculator2/Calculator.java
 +++ b/src/com/android/calculator2/Calculator.java
 @@ -21,10 +21,11 @@ import android.animation.ObjectAnimator;
@@ -2770,7 +2785,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
      }
  
      @Override
-@@ -427,44 +427,30 @@ public class Calculator extends AppCompatActivity
+@@ -427,44 +427,32 @@ public class Calculator extends AppCompatActivity
          mEvaluator.waitForWrites();
      }
  
@@ -2815,6 +2830,8 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
 -                        ContextCompat.getColor(this, R.color.display_formula_text_color));
 -                mResultText.setTextColor(
 -                        ContextCompat.getColor(this, R.color.display_result_text_color));
++                // Evaluating again on the next layout would clear the message.
++                mResultText.setShouldEvaluateResult(CalculatorResult.SHOULD_NOT_EVALUATE, null);
 +                color = R.color.display_error_text_color;
 +            } else if (isResultLayout()) {
 +                color = R.color.display_accent_text_color;
@@ -2828,7 +2845,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
              invalidateOptionsMenu();
          }
      }
-@@ -475,10 +461,6 @@ public class Calculator extends AppCompatActivity
+@@ -475,10 +463,6 @@ public class Calculator extends AppCompatActivity
                  || mCurrentState == CalculatorState.RESULT;
      }
  
@@ -2839,7 +2856,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
      /**
       * Destroy the evaluator and close the underlying database.
       */
-@@ -499,6 +481,13 @@ public class Calculator extends AppCompatActivity
+@@ -499,6 +483,13 @@ public class Calculator extends AppCompatActivity
       * Return true if there was one.
       */
      private boolean stopActionModeOrContextMenu() {
@@ -2853,7 +2870,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
          return mResultText.stopActionModeOrContextMenu()
                  || mFormulaText.stopActionModeOrContextMenu();
      }
-@@ -507,26 +496,13 @@ public class Calculator extends AppCompatActivity
+@@ -507,26 +498,13 @@ public class Calculator extends AppCompatActivity
      public boolean dispatchTouchEvent(MotionEvent e) {
          if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
              stopActionModeOrContextMenu();
@@ -2881,7 +2898,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
          moveTaskToBack(true);
      }
  
-@@ -633,16 +609,6 @@ public class Calculator extends AppCompatActivity
+@@ -633,16 +611,6 @@ public class Calculator extends AppCompatActivity
          }
      }
  
@@ -2898,7 +2915,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
      /**
       * Switch to INPUT from RESULT state in response to input of the specified button_id.
       * View.NO_ID is treated as an incomplete function id.
-@@ -774,7 +740,8 @@ public class Calculator extends AppCompatActivity
+@@ -774,7 +742,8 @@ public class Calculator extends AppCompatActivity
                  = mEvaluator.getExpr(Evaluator.MAIN_INDEX).toSpannableStringBuilder(this);
          if (mUnprocessedChars != null) {
              // Add and highlight characters we couldn't process.
@@ -2908,7 +2925,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
                      Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
          }
          mFormulaText.changeTextTo(formula);
-@@ -831,10 +798,10 @@ public class Calculator extends AppCompatActivity
+@@ -831,10 +800,10 @@ public class Calculator extends AppCompatActivity
          }
  
          // Calculate the values needed to perform the scale and translation animations,
@@ -2922,7 +2939,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
          final float translationY = (1.0f - textScale) *
                  (textView.getHeight() / 2.0f - textView.getPaddingBottom());
  
-@@ -949,44 +916,8 @@ public class Calculator extends AppCompatActivity
+@@ -949,44 +918,8 @@ public class Calculator extends AppCompatActivity
          }
      }
  
@@ -2968,7 +2985,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
          if (resultWasPreserved) {
              // Result was previously addded to history.
              mEvaluator.represerve();
-@@ -994,41 +925,20 @@ public class Calculator extends AppCompatActivity
+@@ -994,41 +927,20 @@ public class Calculator extends AppCompatActivity
              // Add current result to history.
              mEvaluator.preserve(Evaluator.MAIN_INDEX, true);
          }
@@ -3012,7 +3029,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
              } else if (Evaluator.TIMEOUT_DIALOG_TAG.equals(fragment.getTag())) {
                  // Timeout extension request.
                  mEvaluator.setLongTimeout();
-@@ -1050,6 +960,12 @@ public class Calculator extends AppCompatActivity
+@@ -1050,6 +962,12 @@ public class Calculator extends AppCompatActivity
      public boolean onPrepareOptionsMenu(Menu menu) {
          super.onPrepareOptionsMenu(menu);
  
@@ -3025,7 +3042,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
          // Show the leading option when displaying a result.
          menu.findItem(R.id.menu_leading).setVisible(mCurrentState == CalculatorState.RESULT);
  
-@@ -1067,8 +983,15 @@ public class Calculator extends AppCompatActivity
+@@ -1067,8 +985,15 @@ public class Calculator extends AppCompatActivity
      @Override
      public boolean onOptionsItemSelected(MenuItem item) {
          int itemId = item.getItemId();
@@ -3043,7 +3060,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
              return true;
          } else if (itemId == R.id.menu_leading) {
              displayFull();
-@@ -1083,59 +1006,6 @@ public class Calculator extends AppCompatActivity
+@@ -1083,59 +1008,6 @@ public class Calculator extends AppCompatActivity
          return super.onOptionsItemSelected(item);
      }
  
@@ -3103,7 +3120,7 @@ index 65515705690e38bce9a6ea216fd747f898bd1846..78db632df977625b95d735936abc5fa9
      private void displayMessage(String title, String message) {
          AlertDialogFragment.showMessageDialog(this, title, message, null, null /* tag */);
      }
-@@ -1277,8 +1147,9 @@ public class Calculator extends AppCompatActivity
+@@ -1277,8 +1149,9 @@ public class Calculator extends AppCompatActivity
          WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
          ViewCompat.setOnApplyWindowInsetsListener(requireViewById(R.id.main_calculator),
              (v, windowInsets) -> {
