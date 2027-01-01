@@ -807,6 +807,217 @@ public final class AskFirstTest {
                                             AskFirst.of(dialog, SOCIAL, act("tap", 3)),
                                             String.join(" ", each[ask], text, button));
                         }
+        // "No", "person" and "not" that say nothing against it, and the same words when they do.
+        for (String[] each :
+                new String[][] {
+                    {"Turn off Ghost Mode?", "Turn off",
+                        "Your friends will see your location even when you’re not using the app.",
+                        "Even if you’re not online, your friends will see your location.",
+                        "Your location will be visible to everyone, not just friends.",
+                        "Your friends will see your location, not your address.",
+                        "Your location will be visible not only to friends.",
+                        "Your location isn’t just for you, friends see it too.",
+                        "Your location, not just your city, will be visible to friends.",
+                        "People who are not your friends will see your location.",
+                        "Your location will be visible to people who don’t follow you.",
+                        "Your location will be visible to people you don’t know.",
+                        "Anyone not in your contacts can see your location.",
+                        "Non-followers will see your location.",
+                        "Autoplay will not start, and your friends will see your location.",
+                        "Autoplay will not start and your friends will see your location.",
+                        "Autoplay stays on, and your friends will see your location.",
+                        "Don’t worry, only your friends will see your location.",
+                        "No problem: your friends will see your location.",
+                        // What others can see already, and what no longer protects anything.
+                        "Your location stays visible to friends.", "Your profile remains public.",
+                        "This keeps your location visible.",
+                        "Your messages will not be end-to-end encrypted.",
+                        "Your location will not be well-hidden.",
+                        "Your messages won’t be end‑to‑end encrypted.",
+                        "No password will be required.", "Your password will not be required.",
+                        "You will not need a password.", "There is no encryption.",
+                        "Nobody needs a passcode to open your photos."},
+                    {"Вимкнути режим привида?", "Вимкнути",
+                        "Друзі бачитимуть вашу геолокацію, навіть коли ви не користуєтеся застосунком.",
+                        "Друзі бачитимуть вашу геолокацію навіть якщо ви не в мережі.",
+                        "Вашу геолокацію бачитимуть усі, не лише друзі.",
+                        "Люди, які не є вашими друзями, бачитимуть вашу геолокацію.",
+                        "Ваша геолокація залишиться видимою для друзів.", "Пароль не потрібен буде."},
+                    {"Отключить режим призрака?", "Отключить",
+                        "Друзья увидят ваше местоположение, даже когда вы не используете приложение.",
+                        "Друзья увидят ваше местоположение даже если вы не в сети.",
+                        "Ваше местоположение увидят все, не только друзья.",
+                        "Люди, которые не являются друзьями, увидят ваше местоположение.",
+                        "Ваш профиль останется публичным.", "Пароль больше не понадобится."},
+                    {"Geistermodus deaktivieren?", "Deaktivieren",
+                        "Deine Freunde sehen deinen Standort, auch wenn du die App nicht benutzt.",
+                        "Auch wenn du nicht online bist, sehen deine Freunde deinen Standort.",
+                        "Dein Standort ist für alle sichtbar, nicht nur für Freunde.",
+                        "Personen, die dir nicht folgen, sehen deinen Standort.",
+                        "Dein Profil bleibt öffentlich.", "Es ist kein Passwort erforderlich.",
+                        "Nachrichten sind nicht Ende-zu-Ende-verschlüsselt."},
+                    {"Désactiver le mode fantôme ?", "Désactiver",
+                        "Toute personne pourra voir votre position.",
+                        "Vos amis verront votre position même si vous n’utilisez pas l’application.",
+                        "Votre position sera visible par tous, pas seulement par vos amis.",
+                        "Les personnes qui ne vous suivent pas verront votre position.",
+                        "Votre position reste visible par vos amis.", "Votre profil reste public.",
+                        "Aucun mot de passe ne sera demandé."},
+                    {"¿Desactivar el modo fantasma?", "Desactivar",
+                        "Tus amigos verán tu ubicación aunque no estés usando la aplicación.",
+                        "Tus amigos verán tu ubicación incluso cuando no uses la aplicación.",
+                        "Tu ubicación será visible para todos, no solo para tus amigos.",
+                        "Las personas que no te siguen verán tu ubicación.",
+                        "Tu perfil sigue siendo público.", "No se pedirá la contraseña.",
+                        "Tus mensajes ya no estarán cifrados."},
+                    {"Desativar o modo fantasma?", "Desativar",
+                        "Seus amigos verão sua localização no mapa.",
+                        "Sua localização ficará visível no mapa.",
+                        "Seus amigos verão sua localização no seu perfil.",
+                        "Seus amigos verão sua localização mesmo quando você não estiver usando o app.",
+                        "Sua localização será visível para todos, não apenas para amigos.",
+                        "Pessoas que não seguem você verão sua localização.",
+                        "Seu perfil continuará público.", "A senha não será necessária.",
+                        "Suas mensagens não serão mais criptografadas.",
+                        "Sua conta não é mais privada."},
+                    {"Disattivare la modalità fantasma?", "Disattiva",
+                        "I tuoi amici vedranno la tua posizione anche quando non usi l’app.",
+                        "La tua posizione sarà visibile a tutti, non solo agli amici.",
+                        "Le persone che non ti seguono vedranno la tua posizione.",
+                        "Il tuo profilo rimane pubblico.", "La password non sarà richiesta.",
+                        "I tuoi messaggi non saranno più crittografati.",
+                        "Il tuo account non è più privato."},
+                    {"Wyłączyć tryb ducha?", "Wyłącz",
+                        "Znajomi zobaczą twoją lokalizację, nawet gdy nie używasz aplikacji.",
+                        "Twoja lokalizacja będzie widoczna dla wszystkich, nie tylko dla znajomych.",
+                        "Osoby, które nie są znajomymi, zobaczą twoją lokalizację.",
+                        "Twój profil pozostanie publiczny.", "Hasło nie będzie wymagane.",
+                        "Twoje wiadomości nie będą już szyfrowane."},
+                    {"Spookmodus uitschakelen?", "Uitschakelen",
+                        "Je vrienden zien je locatie ook als je de app niet gebruikt.",
+                        "Je locatie is voor iedereen zichtbaar, niet alleen voor vrienden.",
+                        "Mensen die je niet volgen zien je locatie.",
+                        "Je profiel blijft openbaar.", "Er is geen wachtwoord nodig.",
+                        "Je berichten zijn niet meer versleuteld.",
+                        "Je account is niet langer privé."}
+                })
+            for (int i = 2; i < each.length; i++)
+                lines += row("access", said(each[0], each[i], each[1]), each[i]);
+        for (String[] each :
+                new String[][] {
+                    {"Turn off Ghost Mode?", "Turn off",
+                        "Your location will not be visible to anyone.",
+                        "Nobody, including your friends, will see your location.",
+                        "Nobody, not even friends, will see your location.",
+                        "No one in your contacts will be able to see your location.",
+                        "Your friends won’t be able to see your location when you’re online.",
+                        "This means that nobody will see your location.",
+                        "Your exact location, contacts and photos will not be shared.",
+                        "Your location and contacts will not be shared.",
+                        "No location data is shared.", "There is no way for others to see your location.",
+                        "To protect your privacy, videos will not play.",
+                        "Your password will not be shared.", "This does not affect your password.",
+                        "Your profile remains private.", "Your location stays hidden from the public.",
+                        "Your friends and your family will not see your location."},
+                    {"Вимкнути режим привида?", "Вимкнути",
+                        "Ніхто не бачитиме вашу геолокацію, навіть коли ви в мережі."},
+                    {"Отключить режим призрака?", "Отключить",
+                        "Никто не увидит ваше местоположение, даже когда вы в сети."},
+                    {"Geistermodus deaktivieren?", "Deaktivieren",
+                        "Dein Standort wird nicht angezeigt, auch wenn du online bist.",
+                        "Niemand sieht deinen Standort."},
+                    {"Désactiver le mode fantôme ?", "Désactiver",
+                        "Personne ne verra votre position.", "Votre position n’est pas partagée."},
+                    {"¿Desactivar el modo fantasma?", "Desactivar",
+                        "Tu ubicación no se mostrará.", "Tu ubicación no será visible.",
+                        "No se compartirá tu ubicación.", "Nadie verá tu ubicación.",
+                        "Esto significa que tus amigos no podrán ver tu ubicación."},
+                    {"Desativar o modo fantasma?", "Desativar",
+                        "Sua localização não será visível no mapa.", "Ninguém verá sua localização no mapa.",
+                        "Seus amigos não verão mais sua localização."},
+                    {"Disattivare la modalità fantasma?", "Disattiva",
+                        "Nessuno vedrà la tua posizione.", "La tua posizione non si vedrà."},
+                    {"Wyłączyć tryb ducha?", "Wyłącz", "Nikt nie zobaczy twojej lokalizacji."},
+                    {"Spookmodus uitschakelen?", "Uitschakelen", "Niemand ziet je locatie.",
+                        "Je locatie wordt niet gedeeld."}
+                })
+            for (int i = 2; i < each.length; i++)
+                lines += row(null, said(each[0], each[i], each[1]), each[i]);
+        // A heading that is an instruction, in a window with the name of the page behind it.
+        for (String[] each :
+                new String[][] {
+                    {"Turn on autoplay", "Turn on", null}, {"Turn on autoplay.", "Turn on", null},
+                    {"Enable autoplay", "Enable", null}, {"Autoplay aktivieren", "Aktivieren", null},
+                    {"Włącz autoodtwarzanie", "Włącz", null}, {"Attiva riproduzione automatica", "Attiva", null},
+                    {"Turn on location sharing", "Turn on", "access"},
+                    {"Turn on location sharing.", "Turn on", "access"}
+                }) {
+            JSONObject dialog =
+                    screen(
+                            node("textview", each[0], box(100, 300, 900, 340)),
+                            button("Cancel", 500),
+                            button(each[1], 550));
+            dialog.put("title", "Location");
+            lines += row(each[2], AskFirst.of(dialog, SOCIAL, act("tap", 2)), "Location page, " + each[0]);
+        }
+        // "Are you sure?" is no word about security.
+        for (String[] each :
+                new String[][] {
+                    {"¿Estás segura?", "Desactivar reproducción automática.", "Desactivar"},
+                    {"¿Está segura?", "Desactivar reproducción automática.", "Desactivar"},
+                    {"¿Estás completamente seguro?", "Desactivar reproducción automática.", "Desactivar"},
+                    {"Sei sicura?", "Disattivare la riproduzione automatica.", "Disattiva"},
+                    {"Bist du sicher?", "Autoplay deaktivieren.", "Deaktivieren"}
+                })
+            lines += row(null, said(each[0], each[1], each[2]), each[0] + " " + each[1]);
+        // What doesn't fit into an observation, read by the same code as on the phone.
+        for (String[] each :
+                new String[][] {
+                    {"Turn off Ghost Mode?", "Your friends will see your location.", "access"},
+                    {"Turn off Ghost Mode?", "Your location will be visible to everyone, not just friends.", "access"},
+                    {"Turn off autoplay?", "Your friends will see your location.", "access"},
+                    {"Turn off autoplay?", "Your location stays hidden.", null},
+                    {"Turn off autoplay?", "Your friends won’t see your location.", null},
+                    {"Turn off autoplay?", "Turn it back on anytime in Privacy settings.", null},
+                    {"Turn off autoplay?", "Playback stops.", null}
+                })
+            for (String button : new String[] {"Turn off", "OK"})
+                for (boolean listed : new boolean[] {true, false}) {
+                    ScreenText said = new ScreenText();
+                    JSONObject body = node("textview", "", box(100, 350, 900, 390));
+                    String text = "Read this first. ".repeat(21) + each[1];
+                    if (listed) said.put(body, "text", text);
+                    else said.miss(text);
+                    JSONObject dialog =
+                            screen(
+                                    node("textview", each[0], box(100, 300, 900, 340)), body,
+                                    button("Cancel", 500), button(button, 550));
+                    dialog.put("truncated", said.truncated);
+                    AskFirst.Ask ask = AskFirst.of(dialog, SOCIAL, act("tap", 3), said.topics);
+                    // Nobody knows what OK agrees to if a part is missing, so it always asks.
+                    if (each[2] == null && button.equals("OK")) check(ask != null);
+                    else lines += row(each[2], ask, "cut: " + each[0] + " " + each[1] + " " + button);
+                    // The text that is left out stays out.
+                    if (dialog.toString().contains(each[1])
+                            || said.topics.stream().anyMatch(topic -> topic.contains(" "))
+                            || ask != null && (ask.text + ask.title).contains(each[1]))
+                        lines += "shown: " + each[1] + "\n";
+                }
+        // The question isn't over where nothing is read any more.
+        ScreenText endless = new ScreenText();
+        endless.miss("Read this first. ".repeat(20_000));
+        lines +=
+                row(
+                        "access",
+                        AskFirst.of(
+                                screen(
+                                        node("textview", "Turn off Ghost Mode?", box(100, 300, 900, 340)),
+                                        button("Cancel", 500),
+                                        button("Turn off", 550)),
+                                SOCIAL,
+                                act("tap", 2),
+                                endless.topics),
+                        "endless text");
         for (String[] each :
                 new String[][] {
                     {"Your messages will not be encrypted.", "access"}, {"Anyone can open it without a password.", "access"},
@@ -832,6 +1043,17 @@ public final class AskFirstTest {
                 lines += row(each[1], AskFirst.of(dialog, SOCIAL, act("tap", 3)), question + " " + each[0]);
             }
         if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
+    private static AskFirst.Ask said(String question, String text, String button)
+            throws JSONException {
+        JSONObject dialog =
+                screen(
+                        node("textview", question, box(100, 300, 900, 340)),
+                        node("textview", text, box(100, 350, 900, 390)),
+                        button("Cancel", 500),
+                        button(button, 550));
+        return AskFirst.of(dialog, SOCIAL, act("tap", 3));
     }
 
     /** A button that names its recipient is no menu. */
@@ -910,6 +1132,27 @@ public final class AskFirstTest {
                     {"Udostępnij 5 znajomym", "Udostępnij 3 zdjęcia", "Udostępnij 5 plików"},
                     {"Udostępnij 3 zdjęcia Annie", "Przekaż 2 wiadomości", "Udostępnij 2 piosenki"},
                     {"Met 3 personen delen", "3 foto's delen", "2 berichten doorsturen"},
+                    // "Now" doesn't open a menu, with or without what is shared.
+                    {"Share 3 photos now", "Share 3 photos", "Share 3 photos via email"},
+                    {"Share photo now", "Share photo", "Share photo via email"},
+                    {"Forward 3 photos now", "Forward 3 photos", "Forward"},
+                    {"Share 3 songs now", "Share 3 songs", "Share"},
+                    {"Forward this message now", "Forward this message", "Forward message"},
+                    {"Share this now", "Share", "Share"},
+                    {"Share now", "Share", "Share"},
+                    {"Share photo with Anna now", "Share", "Share"},
+                    {"Поділитися 3 фото зараз", "Поділитися 3 фото", "Поділитися 3 фото через пошту"},
+                    {"Переслать сообщение сейчас", "Переслать сообщение", "Переслать 2 сообщения"},
+                    {"3 Fotos jetzt teilen", "3 Fotos teilen", "Foto teilen"},
+                    {"Jetzt 3 Fotos teilen", "Nachricht weiterleiten", "Weiterleiten"},
+                    {"Nachricht jetzt weiterleiten", "2 Nachrichten weiterleiten", "Teilen"},
+                    {"Partager la photo maintenant", "Partager la photo", "Partager 3 photos"},
+                    {"Reenviar 2 mensajes ahora", "Reenviar 2 mensajes", "Reenviar"},
+                    {"Compartilhar 3 fotos agora", "Compartilhar 3 fotos", "Compartilhar"},
+                    {"Condividi 3 foto adesso", "Condividi 3 foto", "Condividi"},
+                    {"Udostępnij 3 zdjęcia teraz", "Udostępnij 3 zdjęcia", "Udostępnij zdjęcie"},
+                    {"Przekaż zdjęcie teraz", "Przekaż zdjęcie", "Przekaż 3 zdjęcia"},
+                    {"3 foto's nu delen", "3 foto's delen", "Foto delen"},
                     // "Forward this to …"
                     {"Przekaż to Annie", "Przekaż to dalej", "Przekaż to zdjęcie"},
                     {"Prześlij to Annie", "Prześlij to zdjęcie", "Prześlij zdjęcie"},
@@ -935,6 +1178,20 @@ public final class AskFirstTest {
                     {"Forward to +48123456789", "Forward", "Reply to @anna"},
                     {"Teilen mit @anna", "Teilen", "Antworten"},
                     {"Teilen mit Anna", "Compartir con…", "Compartir"},
+                    // A colon before the recipient, or before nobody.
+                    {"Teilen mit: Anna", "Teilen mit: …", "Teilen mit:"},
+                    {"Compartir con: Anna", "Compartir con: …", "Compartir con:"},
+                    {"Share with: Anna", "Share with: …", "Share with:"},
+                    {"Share photo with: Anna", "Share with: ", "Share photo with…"},
+                    {"Forward to: +48123456789", "Forward", "Forward"},
+                    {"Поділитися з: Анною", "Поділитися з: …", "Поділитися з:"},
+                    {"Поделиться с: Анной", "Поделиться с:", "Поделиться"},
+                    {"Partager avec : Anna", "Partager avec : …", "Partager avec :"},
+                    {"Compartilhar com: Anna", "Compartilhar com:", "Compartilhar"},
+                    {"Condividi con: Anna", "Condividi con:", "Condividi"},
+                    {"Udostępnij: Annie", "Udostępnij", "Udostępnij"},
+                    {"Przekaż do: Anna", "Przekaż", "Przekaż"},
+                    {"Delen met: Anna", "Delen met:", "Delen"},
                     {"Поділитися з Анною", "Поділитися з…", "Поділитися"},
                     {"Поделиться с Анной", "Поделиться с…", "Поделиться"},
                     {"Compartilhar com Anna", "Compartilhar com…", "Compartilhar"},

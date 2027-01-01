@@ -456,8 +456,17 @@ final class AskFirst {
                             + "|to (?!(" + WHICH + SENT_THING + "|dalej)$)[\\p{L}\\p{N}@+]).*"
                             + "|([\\p{L}\\p{N}'’]+ ){0,3}(an|mit|aan|naar|met) .+ " + LAST_VERB
                             + "|(teilen|delen|weiterleiten|doorsturen) (mit|met|an|naar|aan) .+"
-                            + "|" + VERB + " (teraz|зараз|сейчас|maintenant|ahora|agora|ora|adesso)"
-                            + "|jetzt teilen|nu delen",
+                            // At once, and so without a menu.
+                            + "|" + VERB + "( " + WHICH + SENT_THING + "| " + SOME + "| this| it)?"
+                            + " (now|teraz|зараз|сейчас|maintenant|ahora|agora|ora|adesso)"
+                            + "|([\\p{L}\\p{N}'’]+ ){0,3}(jetzt|nu) ([\\p{L}\\p{N}'’]+ ){0,3}"
+                            + LAST_VERB,
+                    FLAGS);
+
+    private static final Pattern COLON =
+            Pattern.compile(
+                    "(?<!\\p{L})(to|with|via|з|із|с|до|для|на|mit|an|avec|à|con|a|com|para|ad|z|do|dla"
+                            + "|met|aan|naar|udostępnij|przekaż|prześlij) ?: ?",
                     FLAGS);
 
     private static final Pattern TITLED =
@@ -727,33 +736,115 @@ final class AskFirst {
                             + "|nie zmieni\\p{L}*|blijven|ongewijzigd|niet gewijzigd)(?!\\p{L})",
                     FLAGS);
 
+    // "No" is "in the" in Portuguese, so it counts only before a Spanish verb or English words.
+    // "Personne" alone is a person, and "non-followers" are people too.
     private static final String NOT =
-            "(?<!\\p{L})(not|\\p{L}+n['’]t|never|nobody|no one|no longer"
+            "(?<![\\p{L}-])(not|\\p{L}+n['’]t|never|nobody|no[ -]one|no longer"
+                    + "|no(?=.{0,80}(?<!\\p{L})(is|are|be|will|can|your)(?!\\p{L}))"
+                    + "|no(?= ((se|te|le|les|lo|la|los|nos|me|ha|han|hay)(?!\\p{L})"
+                    + "|(ser|est[aáé]|ver|podr|pued|mostr|compart|cambi|afect)))"
                     + "|не|ні|ніхто|ніколи|никто|никогда"
-                    + "|nicht|kein\\p{L}*|niemand|nie|ne|n['’]\\p{L}+|pas|aucun\\p{L}*|personne|no|nadie"
+                    + "|nicht|kein\\p{L}*|niemand|nie|ne|n['’]\\p{L}+|pas|aucun\\p{L}*|nadie"
                     + "|nunca|ningún|não|ninguém|nenhum|non|nessuno|mai|nikt|nigdy|niet|geen|nooit)"
-                    + "(?!\\p{L})";
-
-    /** Says that something private isn't shown. */
-    private static final Pattern REASSURES =
+                    + "(?![\\p{L}-])";
+    private static final Pattern NEGATED = Pattern.compile(NOT, FLAGS);
+    /** "Nobody, including your friends, …" */
+    private static final Pattern NOBODY =
             Pattern.compile(
-                    NOT + "|(?<!\\p{L})(keeps?|зберіга\\p{L}*|сохраня\\p{L}*|behält|garde|conserve"
-                            + "|mantiene|mantém|zachow\\p{L}*|behoudt|houdt|reste(ra)?"
-                            + "|sigue|seguirá|continuará?|rimane|rimarrà|blijft)(?!\\p{L})",
+                    "^(nobody|no[ -]one|ніхто|никто|niemand|nadie|ninguém|nessuno|nikt) ?,", FLAGS);
+
+    private static final String HIDDEN =
+            "(hidden|private|protected|encrypted|secure|safe|locked"
+                    + "|blocked|(прихован|приватн|захищ|зашифр|безпечн|скрыт|защищ|безопасн"
+                    + "|versteckt|verborgen|privat|geschützt|verschlüsselt|sicher|gesperrt"
+                    + "|masqu|caché|privé|protég|chiffr|sécuris|verrouill|ocult|privad"
+                    + "|protegid|cifrad|segur|bloquead|escondid|criptograf|nascost|protett"
+                    + "|crittograf|sicur|bloccat|ukryt|prywatn|chronion|zaszyfrowan"
+                    + "|bezpieczn|zablokowan|beschermd|versleuteld|beveiligd"
+                    + "|vergrendeld)\\p{L}*)(?!\\p{L})";
+    /** Others can see it. */
+    private static final String OPEN =
+            "(?<!\\p{L})(visib|public|shared|sharing|видим|видн[аоіыу]|публічн|публичн|sichtbar"
+                    + "|öffentlich|geteilt|publi[ée]|publique|partag|públic|compart|visíve"
+                    + "|partilh|pubblic|condivis|widoczn|udostępni|zichtbaar|openbaar|gedeeld)";
+    private static final Pattern OPENS = Pattern.compile(OPEN, FLAGS);
+
+    private static final String STAYS =
+            "(?<!\\p{L})(stays?|remains?|keeps?|залиш\\p{L}*|зберіга\\p{L}*|остан\\p{L}*"
+                    + "|сохраня\\p{L}*|bleib(en|t)|behält|rest(e|era|ent|eront)|garde|conserve"
+                    + "|permanec\\p{L}*|siguen?|seguirán?|mantiene|mantém|continua(m|rá|rão)?"
+                    + "|rim\\p{L}+|pozosta\\p{L}*|zachow\\p{L}*|blij(ft|ven)|behoudt|houdt)(?!\\p{L})";
+    private static final Pattern KEEPS = Pattern.compile(STAYS, FLAGS);
+    /** "Stays hidden from the public", and not "stays visible in your private group". */
+    private static final Pattern STAYS_HIDDEN =
+            Pattern.compile(STAYS + "( (?!" + OPEN + ")[^ ]+){0,2} " + HIDDEN, FLAGS);
+
+    /** What keeps others out. Without it, something private is open. */
+    private static final Pattern PROTECTS =
+            Pattern.compile(
+                    "password|passcode|\\bpins?\\b|fingerprint|biometr|\\bface\\b|encrypt|protect"
+                            + "|secur|verif|authent|\\b(un)?lock|" + STEPS + "|парол|шифр|захи[сщ]"
+                            + "|защи[тщ]|безпе[кч]|безопас|відбит|отпечат|блокув|блокир|автентиф"
+                            + "|аутентиф|passwort|kennwort|verschlüssel|schutz|schütz|sicher|sperr"
+                            + "|fingerabdruck|mot de passe|chiffr|proté|sécur|verrou|empreinte"
+                            + "|vérif|contraseña|senha|cifr|criptogr|prote[cçgtz]|segur|bloque"
+                            + "|huella|crittogr|sicur|blocc|impront|hasł|szyfr|chron|bezpiecz"
+                            + "|blokad|odcisk|weryfik|wachtwoord|versleutel|bescherm|beveilig"
+                            + "|vergrendel|vingerafdruk",
                     FLAGS);
 
-    /** That something isn't hidden any more is the opposite, and so is a "but". */
+    private static final String UNHIDDEN = NOT + "( [\\p{L}-]+){0,3}[ -]" + HIDDEN;
+    private static final Pattern UNHIDES = Pattern.compile(UNHIDDEN, FLAGS);
+
+    /** That something isn't hidden any more shows it, and a "but" can say anything. */
     private static final Pattern EXPOSES =
             Pattern.compile(
-                    NOT + "( \\p{L}+){0,3} (hidden|private|protected|encrypted|secure|safe|locked"
-                            + "|blocked|(прихован|приватн|захищ|зашифр|безпечн|скрыт|защищ|безопасн"
-                            + "|versteckt|verborgen|privat|geschützt|verschlüsselt|sicher|gesperrt"
-                            + "|masqu|caché|privé|protég|chiffr|sécuris|verrouill|ocult|privad"
-                            + "|protegid|cifrad|segur|bloquead|escondid|criptograf|nascost|protett"
-                            + "|crittograf|sicur|bloccat|ukryt|prywatn|chronion|zaszyfrowan"
-                            + "|bezpieczn|zablokowan|beschermd|versleuteld|beveiligd"
-                            + "|vergrendeld)\\p{L}*)(?!\\p{L})"
-                            + "|(?<!\\p{L})(but|але|но|aber|mais|pero|mas|ma|ale|maar)(?!\\p{L})",
+                    UNHIDDEN
+                            + "|(?<!\\p{L})(but|але|но|aber|pero|mas|ma|ale|maar"
+                            // "Não verão mais" is "no longer" in Portuguese.
+                            + "|(?<!(não|ninguém|nunca) .{0,60})mais)(?!\\p{L})",
+                    FLAGS);
+
+    private static final String WHEN =
+            "(?<!\\p{L})(if|when|while|although|though|unless|until|якщо|коли|поки|хоча|если|когда"
+                    + "|пока|хотя|wenn|während|obwohl|falls|solange|si|quand|lorsqu\\p{L}*|lorsque"
+                    + "|aunque|cuando|mientras|embora|(?<!(no|não|non) )se|quando|enquanto|mentre"
+                    + "|sebbene|jeśli|jeżeli|gdy|kiedy|choć|chociaż|als|wanneer|terwijl|hoewel)"
+                    + "(?!\\p{L})";
+
+    /**
+     * Words whose "not" is about something else: when it is, people who aren't, and "not only".
+     */
+    private static final Pattern ASIDES =
+            Pattern.compile(
+                    "^(even |навіть |даже |auch |selbst |même |incluso |mesmo |anche |nawet |ook )?"
+                            + WHEN + " [^,;]*[,;]"
+                            + "|" + WHEN + " [^,;]*"
+                            + "|(?<!\\p{L})(not|\\p{L}+n['’]t|не|nicht|pas|no|não|non|nie|niet) (just|only|merely"
+                            + "|лише|тільки|только|лишь|nur|bloß|allein|seulement|uniquement|solo"
+                            + "|sólo|solamente|só|somente|apenas|soltanto|tylko|alleen|slechts)"
+                            + "(?!\\p{L})"
+                            + "|(?<!\\p{L})(?<!(means|sure|so|significa|signifie|dire|dizer) )"
+                            + "(who|whom|which|that|qui|que|che|die|dat)( \\p{L}+)? "
+                            + "(not|\\p{L}+n['’]t|ne|n['’]\\p{L}+|no|não|non|nicht|niet)(?!\\p{L})"
+                            + "(( \\p{L}+){1,4} pas(?!\\p{L})|( \\p{L}+){0,2})"
+                            + "|(?<=\\p{L} )you (don['’]t|haven['’]t|aren['’]t|(do|have|are) not)"
+                            + "|(?<!(is|are|was|be|been|am|you) )(?<!\\p{L})not (in|on|from|among"
+                            + "|connected|following)(?!\\p{L})",
+                    FLAGS);
+    /** "To protect your privacy, …" */
+    private static final Pattern PURPOSE =
+            Pattern.compile(
+                    "^(to|for|щоб|для|чтобы|um|für|zum|zur|pour|para|per|aby|dla|om|voor) [^,;]*,",
+                    FLAGS);
+    private static final Pattern COMMAS = Pattern.compile("\\s*[,;:–—]\\s*");
+    private static final Pattern ANDS = Pattern.compile(" (and|і|й|та|и|und|et|y|e|i|en) ", FLAGS);
+    /** "Your exact location", which says nothing yet. */
+    private static final Pattern THINGS =
+            Pattern.compile(
+                    "([^ ]+ )?[^ ]+|(your|ваш\\p{L}*|тво\\p{L}*|dein\\p{L}*|ihre?|votre|vos|tus?|sus?"
+                            + "|seus?|suas?|i tuoi|la tua|il tuo|le tue|two\\p{L}*|je|jouw|uw)"
+                            + "( [^ ]+){2}",
                     FLAGS);
 
     /** What comes before the verb in "Do you really want to turn off …?" */
@@ -765,8 +856,14 @@ final class AskFirst {
                             + "|willst|справді|точно|бажаєте|желаете"
                             + "|would|you|sure|really|want|like|to|ви|впевнені|що"
                             + "|дійсно|хочете|вы|уверены|что|действительно|хотите|möchten|möchtest"
-                            + "|wollen|du|sie|wirklich|voulez|vous|vraiment|quieres|seguro|que|deseja"
+                            + "|wollen|du|sie|wirklich|voulez|vous|vraiment|quieres|segur[oa]s?|que|deseja"
                             + "|mesmo|vuoi|davvero|czy|na|pewno|chcesz|wilt|weet|u|je|zeker|dat),?( |(?=\\?)))+",
+                    FLAGS);
+
+    private static final Pattern SURE =
+            Pattern.compile(
+                    "[^\\p{L}]*(est\\p{L}+|sei|siete|bist|sind|seid) (\\p{L}+ ){0,2}"
+                            + "(segur[oa]s?|sicur[oaie]|sicher)[^\\p{L}]*\\?",
                     FLAGS);
 
     /** Opens or reads something, whatever the text around it says. */
@@ -952,7 +1049,9 @@ final class AskFirst {
     private static final String HINT = "hint", SECRETS = "secret", CANCELLED = "cancels";
 
     /** Too long to read all of it. */
-    private static final String UNREAD = "unread", PRIVACY = "privacy";
+    private static final String UNREAD = "unread", PRIVACY = "privacy", EXPOSED = "exposed";
+    private static final int MAX_SENTENCE = 1_000, MAX_SENTENCES = 200;
+    private static final Pattern SENTENCE = Pattern.compile("[^.?!]+[.?!]*");
 
     private static final int MAX_READ = 100_000;
     private static final Map<String, Pattern> TOPICS = new LinkedHashMap<>(ABOUT);
@@ -1028,7 +1127,7 @@ final class AskFirst {
         boolean sends =
                 any(labels, SEND)
                         || !app.calendar
-                                && any(labels, SHARES)
+                                && any(addressed(labels), SHARES)
                                 && (!written.isEmpty() || filled(nodes) || captions(nodes));
         // These keep the message or leave it, wherever they are.
         if (!sends && !any(labels, DRAFT) && !any(labels, DISMISS))
@@ -1038,7 +1137,9 @@ final class AskFirst {
                 else sends |= beside(nodes, each, node, x, y) && !any(labels, PLAIN);
             }
         if (sends) return send(nodes, field, line(control, about), about, control, app);
-        if (any(names, SENDS_TO) || any(names, SHARES_WITH) || pressed && any(names, SENDS) || confirms(labels, names)
+        if (any(names, SENDS_TO) || any(addressed(names), SHARES_WITH)
+                || pressed && any(names, SENDS)
+                || confirms(labels, names)
                 && SENDING.matcher(String.join("\n", names)).find()
                 || any(names, APPLIES) && AND_SENDS.matcher(String.join("\n", names)).find()) {
             // Sending money or an order is more than that.
@@ -1147,20 +1248,78 @@ final class AskFirst {
             // that it shows something private.
             for (String after : all.subList(i + 1, all.size()))
                 if (tells && !after.equals(whole(title)) && exposes(after)) return true;
-            return FACTOR.matcher(rest).find();
+            // The same for what isn't listed, or was too long to read.
+            return FACTOR.matcher(rest).find()
+                    || tells && (missed.contains(EXPOSED) || missed.contains(UNREAD));
         }
         return tells && missed.contains(PRIVACY);
     }
 
-    /** "Your friends will see your location", and not "Your location stays hidden". */
+    /**
+     * "Your friends will see your location", and not "Your location stays hidden". Only a clause
+     * about the private thing can say that it isn't shown. If that isn't clear, it is shown.
+     */
     private static boolean exposes(String sentence) {
-        String about = subject(sentence, false);
-        return sentence.split(" ").length > 2
-                && !question(sentence, false)
-                && PRIVATE.matcher(about).find()
-                && (EXPOSES.matcher(about).find()
-                        || STAYS_OFF.matcher(about).find() && !REASSURES.matcher(about).find()
-                        || !REASSURES.matcher(about).find() && !UNCHANGED.matcher(about).find());
+        String about = subject(PURPOSE.matcher(sentence).replaceFirst("").strip(), false);
+        if (sentence.split(" ", 3).length < 3 || question(sentence, false) || !open(about))
+            return false;
+        if (EXPOSES.matcher(about).find()) return true;
+        if (NOBODY.matcher(about).find()) return false;
+        String left = ASIDES.matcher(about).replaceAll(" ").replaceAll("\\s+", " ").strip();
+        boolean says = false;
+        for (String clause : COMMAS.split(left)) {
+            List<String> parts = new ArrayList<>(List.of(ANDS.split(clause)));
+            // "Your friends and your family" share what follows.
+            for (int i = 0; i < parts.size() && parts.size() > 1; i++)
+                if (parts.get(i).split(" ").length < 4) parts = List.of(clause);
+            for (String part : parts) {
+                if (!open(part) || THINGS.matcher(part).matches()) continue;
+                says = true;
+                if (!calms(part)) return true;
+            }
+        }
+        return !says && !calms(left);
+    }
+
+    /** Whether it is about something private, or about losing what protects it. */
+    private static boolean open(String text) {
+        return opens(text) || PRIVATE.matcher(text).find();
+    }
+
+    /** The same without the words for what is private. The slowest pattern comes last. */
+    private static boolean opens(String text) {
+        return OPENS.matcher(text).find()
+                || UNHIDES.matcher(text).find()
+                || NEGATED.matcher(text).find() && PROTECTS.matcher(text).find();
+    }
+
+    /** Says that something private isn't shown, or stays as protected as it was. */
+    private static boolean calms(String clause) {
+        boolean stays = UNCHANGED.matcher(clause).find();
+        if (NEGATED.matcher(clause).find())
+            // "No password is required" is no comfort, and "Your password isn't shared" is.
+            return stays
+                    || OPENS.matcher(clause).find()
+                    || !PROTECTS.matcher(clause).find();
+        if (STAYS_OFF.matcher(clause).find()) return false;
+        return STAYS_HIDDEN.matcher(clause).find()
+                || (stays || KEEPS.matcher(clause).find()) && !OPENS.matcher(clause).find();
+    }
+
+    /**
+     * Whether any sentence of a text that isn't listed says that something private is shown. {@code
+     * names} is whether it names anything private at all, which saves looking again.
+     */
+    private static boolean exposed(String text, boolean names) {
+        int read = 0;
+        for (Matcher each = SENTENCE.matcher(whole(text)); each.find(); ) {
+            String sentence = each.group().strip();
+            if (!opens(sentence) && !(names && PRIVATE.matcher(sentence).find())) continue;
+            // Nobody writes that much about it in a dialog. Then the user decides.
+            if (sentence.length() > MAX_SENTENCE || ++read > MAX_SENTENCES) return true;
+            if (exposes(sentence)) return true;
+        }
+        return false;
     }
 
     /** "Turn off autoplay?", and not "You can turn it on again", which says nothing new. */
@@ -1168,7 +1327,13 @@ final class AskFirst {
         return TOGGLING.matcher(sentence).find()
                 && specific(sentence)
                 && (sentence.endsWith("?")
-                        || first && begins(sentence) && !CAN.matcher(sentence).find());
+                        || first && begins(sentence) && !back(sentence));
+    }
+
+    /** "You can turn it on again", "Turn it on again in Privacy.", and not "Turn on autoplay". */
+    private static boolean back(String sentence) {
+        return CAN.matcher(sentence).find()
+                && (!begins(sentence) || sentence.endsWith(".") && PRIVATE.matcher(sentence).find());
     }
 
     /** Whether it reads like the name of a button that turns something on or off. */
@@ -1183,6 +1348,7 @@ final class AskFirst {
         // A heading has no full stop.
         boolean heading = first && !turning && !sentence.endsWith(".");
         // "¿Seguro que …?" asks whether one is sure, and isn't about security.
+        if (SURE.matcher(sentence).matches()) return "";
         String left = LEAD.matcher(sentence).replaceFirst("");
         if (heading || question(sentence, first)) return left;
         if (CAN.matcher(sentence).find()) left = ELSEWHERE.matcher(left).replaceAll(" ");
@@ -1213,6 +1379,7 @@ final class AskFirst {
         for (Map.Entry<String, Pattern> each : TOPICS.entrySet())
             if (find(each.getValue(), line).find()) out.add(each.getKey());
         if (find(WARNS, UNSAVED.matcher(line).replaceAll("")).find()) out.add(SAVED_WARNS);
+        if (exposed(line, out.contains(PRIVACY))) out.add(EXPOSED);
         return out;
     }
 
@@ -1747,6 +1914,13 @@ final class AskFirst {
             }
         }
         return found;
+    }
+
+    /** "Share with: Anna" is "Share with Anna". */
+    private static List<String> addressed(List<String> labels) {
+        List<String> out = new ArrayList<>();
+        for (String label : labels) out.add(COLON.matcher(label).replaceAll("$1 ").strip());
+        return out;
     }
 
     private static boolean any(List<String> labels, Pattern words) {
