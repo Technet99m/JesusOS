@@ -296,7 +296,7 @@ final class NotificationActions {
     }
 
     private static void only(JSONObject args, Set<String> names) throws Refusal {
-        for (Iterator<String> all = args.keys(); all.hasNext(); )
+        for (Iterator<?> all = args.keys(); all.hasNext(); )
             if (!names.contains(all.next())) throw new Refusal("invalid");
     }
 
