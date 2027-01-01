@@ -662,7 +662,9 @@ final class AskFirst {
 
     /** Not just the app or the kind of screen. */
     private static boolean names(String text, App app) {
-        return !text.equalsIgnoreCase(app.label) && !SCREEN.matcher(text).matches();
+        return !text.equalsIgnoreCase(app.label)
+                && !SCREEN.matcher(text).matches()
+                && !STAY.matcher(text).matches();
     }
 
     private static String shorter(String text) {
