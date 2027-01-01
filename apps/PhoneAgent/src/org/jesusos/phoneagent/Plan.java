@@ -1,10 +1,11 @@
 package org.jesusos.phoneagent;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /** One checked action with its target, ready to run once. */
 final class Plan {

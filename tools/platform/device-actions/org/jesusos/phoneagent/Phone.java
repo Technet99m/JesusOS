@@ -4,10 +4,12 @@ import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+
+import org.json.JSONObject;
+
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.Map;
-import org.json.JSONObject;
 
 /**
  * The phone's process. Standard input stands for the signed assistant, which Android lets call the
@@ -31,9 +33,7 @@ final class Phone {
                 Bundle overview = new Bundle();
                 Asks.describe(overview);
                 Map<String, Object> shown = overview.values;
-                return shown.isEmpty()
-                        ? "{}"
-                        : new JSONObject(((Bundle) shown.get("ask")).values);
+                return shown.isEmpty() ? "{}" : new JSONObject(((Bundle) shown.get("ask")).values);
             case "claim":
                 return Asks.claim(words[1]);
             default:

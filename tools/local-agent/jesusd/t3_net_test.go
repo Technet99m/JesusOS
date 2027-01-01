@@ -241,6 +241,7 @@ func TestCodexRegistersPhoneServers(t *testing.T) {
 		got = append(got, fmt.Sprint(s.Name, s.Enabled, s.Timeout, s.Transport.Command, s.Transport.Args, s.Transport.EnvVars))
 	}
 	want := []string{
+		fmt.Sprint("device", true, 150.0, "/product/bin/jos/phone-mcp", []string{"--android", "--actions"}, []any{"CODEX_HOME"}),
 		fmt.Sprint("phone", true, 55.0, "/product/bin/jos/phone-mcp", []string{"--android", "--interactive"}, []any{"CODEX_HOME"}),
 		fmt.Sprint("system", true, 55.0, "/product/bin/jos/phone-mcp", []string{"--android", "--system"}, []any{}),
 	}
