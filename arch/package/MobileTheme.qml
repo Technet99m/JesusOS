@@ -72,6 +72,8 @@ Singleton {
             if (theme.guest) {
                 keyboard.setText(keys.text().replace(/#[0-9a-f]{6}\b/gi, theme.tone))
                 editor.setText(gtk.text().replace(/#[0-9a-f]{6}\b/gi, theme.tone))
+                if (Quickshell.env("JESUSOS_ARDIA"))
+                    Quickshell.execDetached(["/sim/ardia/browser", "tint", theme.pressed.toString()])
             }
             // Only derived six-digit RGB values enter the compositor config.
             const active = "rgb(" + theme.accent.toString().slice(1) + ")"

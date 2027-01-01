@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# The simulator's disposable guest only. Keep the browser usable even when
+# an Ardia build ships without its optional command line tools.
+set -euo pipefail
+[[ ${JESUSOS_SIMULATOR:-} == 1 && $HOME == /home/phone && ${JESUSOS_ARDIA:-} == /opt/ardia ]] || exit 1
+data=$HOME/.local/share/jesus-browser
+cache=$HOME/.cache/jesus-appearance
+look=$cache/look
+fresh=false
+
+call() {
+    "$cache/bin/ardia" --data-dir "$data" --timeout 2 --json call "$@"
+}
+
+apply_tint() {
+    [[ $2 =~ ^#[0-9a-fA-F]{6}$ ]] || return 0
+    if [[ $1 == tint && ! -S $data/ArdiaControl.sock ]]; then return 0; fi
+    umask 077
+    mkdir -p "$cache"
+    exec 9>"$cache/lock"
+    flock -w 10 9
+    if $fresh; then
+        # Unpack the bundled CLI in the disposable home without running an installer.
+        cd /opt/ardia/lib/ardia/cli
+        local archive
+        read -r _ archive < ardia-cli.sha256
+        [[ $archive == ardia-cli-*-linux-*.tar.gz && $archive != */* ]] || return 0
+        sha256sum --check --status ardia-cli.sha256
+        tar -xzf "$archive" -C "$cache" --strip-components=1 --wildcards '*/bin/*'
+    elif [[ ! -s $look ]] || jq -e --arg tint "$2" '.tint == $tint' "$look" >/dev/null; then
+        return 0
+    fi
+    for _ in {1..80}; do
+        [[ -S $data/ArdiaControl.sock ]] && break
+        sleep .1
+    done
+    [[ -S $data/ArdiaControl.sock ]] || return 0
+    jq -e '(has("theme") or (.settings | has("appearance"))) | not' "$data/config/config.json" >/dev/null
+    local mode current
+    mode=$(call settings.get -p 'keys:=["appearance"]' | jq -er .appearance)
+    current=$(call profiles.list | jq -ecS '.[] | select(.id == "default" and .default) | {color,theme}')
+    if $fresh; then
+        # A config.json appearance would override the user's choice on every launch.
+        [[ $mode == auto && $current == '{"color":"plum","theme":null}' ]] || return 0
+        call settings.set --params '{"values":{"appearance":"dark"}}' >/dev/null
+    else
+        # Stop following the shell if the user picked another appearance or edited the profile.
+        [[ $mode == dark && $current == "$(jq -cS .profile "$look")" ]] || return 0
+    fi
+    call profiles.setLook -p profile=default -p "theme=$2" |
+        jq -ec --arg tint "$2" '{tint: $tint, profile: {color,theme}}' > "$look.new"
+    mv "$look.new" "$look"
+}
+
+case $1 in
+    launch)
+        if [[ ! -e $data/config/config.json && ! -e $data/session.json && ! -d $data/Chromium ]]; then fresh=true; fi
+        apply_tint "$@" &
+        export VK_DRIVER_FILES=/deps/share/vulkan/icd.d/lvp_icd.json PATH=/sim/ardia:$PATH
+        exec /package/browser/jesus-browser
+        ;;
+    tint) apply_tint "$@" ;;
+esac

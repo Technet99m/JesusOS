@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 shellcheck -x arch/build arch/package/{desktop-install,jesus-t3} arch/probe/{init,probe,check,build,bundle,desktop,session} \
   arch/package/telegram/{check,install,jesus-telegram} \
   arch/package/browser/{install,jesus-browser} \
-  arch/simulator/{prepare,run,session,jesus-t3,gnome-text-editor,ardia/xdg-open} arch/keyboard/{check,install-layouts,osk} \
+  arch/simulator/{prepare,run,session,jesus-t3,gnome-text-editor,ardia/browser,ardia/xdg-open} arch/keyboard/{check,install-layouts,osk} \
   arch/touch/{check,install,jesusos-touch-setup} tools/local-agent/artifacts.sh
 bash -n arch/assemble
 bash -n arch/package/PKGBUILD
