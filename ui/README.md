@@ -59,6 +59,14 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   prompt, and tapping an earlier result puts its exact value into the current calculation. **f(x)**
   shows the scientific keys and the overflow menu clears the log. Colours are system roles, so it
   follows the chosen palette and light mode. The package, view IDs and math are the originals.
+- **DocumentsUI:** Files opens on **places**: Photos, Videos, Music, Downloads, Documents and
+  Recordings, with their size and ten squares for their share of the used storage. The sizes are
+  sums from MediaStore, read in the background. Like the lists they open, they include an SD card,
+  except Recordings, which is a folder on the phone's own storage. They overlap, because a PDF in
+  Download is both a download and a document, so they don't add up. A size that can't be read shows
+  `—`. Below are **Recents**, the files from Android's own Recents, which go by the last change, and
+  a search line. Folders use the same framed list, and the grid is still there. This is for the
+  Material 3 layout that the ROM turns on. The picker that other apps open stays stock.
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
 - **Keyboard (LatinIME):** a JesusOS theme in the system colours and JetBrains Mono, with an accent
   coloured Enter. See [Keyboard](#keyboard).
