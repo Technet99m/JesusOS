@@ -46,14 +46,13 @@ final class AppFacts {
     private AppFacts(PackageManager pm, PackageInfo info) {
         ApplicationInfo app = info.applicationInfo;
         name = info.packageName;
-        String shown = line(String.valueOf(app.loadLabel(pm)), 40);
-        label = shown.isEmpty() ? name : shown;
-        versionName = line(info.versionName == null ? "" : info.versionName, 40);
+        label = label(pm, info);
+        versionName = versionName(info);
         version = info.getLongVersionCode();
         installed = info.firstInstallTime;
         updated = info.lastUpdateTime;
         minSdk = app.minSdkVersion;
-        system = (app.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+        system = system(info);
         SigningInfo signing = info.signingInfo;
         if (signing != null) {
             add(signers, signing.getApkContentsSigners());
@@ -94,6 +93,19 @@ final class AppFacts {
         info.applicationInfo.publicSourceDir = file;
         AppFacts facts = new AppFacts(pm, info);
         return facts.signers.isEmpty() ? null : facts;
+    }
+
+    static String label(PackageManager pm, PackageInfo info) {
+        String shown = line(String.valueOf(info.applicationInfo.loadLabel(pm)), 40);
+        return shown.isEmpty() ? info.packageName : shown;
+    }
+
+    static String versionName(PackageInfo info) {
+        return line(info.versionName == null ? "" : info.versionName, 40);
+    }
+
+    static boolean system(PackageInfo info) {
+        return (info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
     }
 
     /** Android's own rule for an update. It checks again when it installs. */

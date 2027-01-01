@@ -1,6 +1,7 @@
 package org.jesusos.phoneagent;
 
 import android.content.Context;
+import android.net.LocalSocket;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -41,6 +42,8 @@ final class Phone {
                 List<List<String>> chats = new ArrayList<>();
                 for (int i = 2; i < words.length; i++) chats.add(List.of(words[i].split(",")));
                 return Chats.owner(words[1], chats);
+            case "limits":
+                return LocalSocket.lastRead + " " + LocalSocket.lastWrite;
             case "claim":
                 return Asks.claim(words[1]);
             default:

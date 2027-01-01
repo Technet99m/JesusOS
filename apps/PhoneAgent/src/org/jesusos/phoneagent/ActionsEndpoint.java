@@ -30,7 +30,9 @@ final class ActionsEndpoint extends Thread {
     private static final int MAX_REQUEST = 16 * 1024; // As in phone-mcp.
     // The user decides about one action at a time, and a read may wait for news. The rest is quick.
     private static final int WORKERS = 6;
+    private static final int QUICK_MS = 2000;
     private static final long FILE_MS = 60_000;
+    private static final long FILE_PAUSE_MS = 10_000; // The runtime may be busy with other work.
     private static final long ASK_MS = 120_000;
     private final Context context;
     private final ActionBroker broker;
@@ -80,7 +82,7 @@ final class ActionsEndpoint extends Thread {
     }
 
     private void answer(LocalSocket peer) throws IOException {
-        peer.setSoTimeout(2000);
+        peer.setSoTimeout(QUICK_MS);
         JSONObject request;
         try {
             request = JsonLine.read(peer.getInputStream(), MAX_REQUEST);
@@ -92,6 +94,8 @@ final class ActionsEndpoint extends Thread {
                 "put".equals(request.opt("op"))
                         ? broker.take(request, () -> file(peer))
                         : broker.answer(request, new HungUp(peer));
+        // On Android this also limits writing, and both ways above change it.
+        peer.setSoTimeout(QUICK_MS);
         out.write((reply + "\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
     }
@@ -103,7 +107,9 @@ final class ActionsEndpoint extends Thread {
         return new FilterInputStream(peer.getInputStream()) {
             @Override
             public int read(byte[] out, int from, int length) throws IOException {
-                if (SystemClock.elapsedRealtime() > end) throw new InterruptedIOException();
+                long left = end - SystemClock.elapsedRealtime();
+                if (left <= 0) throw new InterruptedIOException();
+                peer.setSoTimeout((int) Math.min(left, FILE_PAUSE_MS));
                 return super.read(out, from, length);
             }
         };

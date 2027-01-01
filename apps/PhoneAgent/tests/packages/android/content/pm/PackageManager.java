@@ -19,6 +19,11 @@ public class PackageManager {
     public static boolean allowed, installerScreen;
     public static long clock;
 
+    /** How often this app asked Android about one permission, or about one package by its flags. */
+    public static int permissionLookups;
+
+    public static final List<String> packageLookups = new ArrayList<>();
+
     @SuppressWarnings("serial")
     public static class NameNotFoundException extends Exception {}
 
@@ -40,6 +45,7 @@ public class PackageManager {
 
     public PackageInfo getPackageInfo(String name, int flags) throws NameNotFoundException {
         PackageInfo info = installed.get(name);
+        packageLookups.add(name + " " + flags);
         if (info == null) throw new NameNotFoundException();
         return info;
     }
@@ -54,6 +60,7 @@ public class PackageManager {
     }
 
     public PermissionInfo getPermissionInfo(String name, int flags) throws NameNotFoundException {
+        permissionLookups++;
         if (name.endsWith(".UNKNOWN")) throw new NameNotFoundException();
         return new PermissionInfo(
                 name.matches(".*\\.(CAMERA|READ_HEART_RATE|ADD_VOICEMAIL)"),
@@ -62,7 +69,10 @@ public class PackageManager {
 
     public List<ResolveInfo> queryIntentActivities(Intent intent, int flags) {
         List<ResolveInfo> found = new ArrayList<>();
-        for (String name : installed.keySet()) found.add(new ResolveInfo(name, "Main"));
+        for (String name : installed.keySet()) {
+            found.add(new ResolveInfo(name, "Main"));
+            found.add(new ResolveInfo(name, "Second")); // An app can have several icons.
+        }
         return found;
     }
 

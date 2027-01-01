@@ -490,6 +490,8 @@ check("sends a file only after Android agreed to take it", async () => {
     size: 5000,
   });
   expect(state().received).toBe(5000);
+  // A short pause in the file is fine, and the answer gets its own limit again.
+  expect(await card.tell("limits")).toBe("10000 2000");
   setState({ mailbox_granted: 0 });
   const missing = await agent.call("device_stage_apk", { path });
   expect(missing.failed).toContain("Turn on Mailbox in Settings.");

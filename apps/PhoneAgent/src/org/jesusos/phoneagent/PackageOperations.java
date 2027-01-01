@@ -60,7 +60,7 @@ final class PackageOperations {
         ApkStage.Staged staged = ApkStage.take(stage);
         if (staged == null) throw new Refusal("expired");
         Operation mine = new Operation(staged.app, before, staged.session);
-        boolean sent = false;
+        boolean sent = false, committed = false;
         try (PackageInstaller.Session session =
                 context.getPackageManager()
                         .getPackageInstaller()
@@ -70,6 +70,7 @@ final class PackageOperations {
             start(context, mine);
             sent = true;
             session.commit(sender(context, mine));
+            committed = true;
         } catch (IOException | RuntimeException failed) {
             if (sent) {
                 // Nothing may be left that could still install it.
@@ -78,7 +79,7 @@ final class PackageOperations {
             }
             throw new Refusal("unavailable");
         } finally {
-            if (!sent || mine.over) ApkStage.abandon(context, staged.session);
+            if (!committed) ApkStage.abandon(context, staged.session);
         }
         return describe(mine);
     }

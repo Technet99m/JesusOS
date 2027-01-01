@@ -3,6 +3,7 @@ package org.jesusos.phoneagent;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
@@ -14,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
@@ -132,19 +134,27 @@ final class PackageActions {
             Map<String, JSONObject> sorted = new TreeMap<>();
             Intent icons = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
             String wanted = query.toLowerCase(Locale.ROOT);
-            for (ResolveInfo found : pm.queryIntentActivities(icons, 0)) {
-                if (found.activityInfo == null) continue;
-                String name = found.activityInfo.packageName;
+            Set<String> names = new TreeSet<>(); // An app can have several icons.
+            for (ResolveInfo found : pm.queryIntentActivities(icons, 0))
+                if (found.activityInfo != null) names.add(found.activityInfo.packageName);
+            for (String name : names) {
                 if (AppExclusions.denied(context, name)) continue;
-                AppFacts app = AppFacts.installed(pm, name);
-                if (app == null) continue;
-                String words = app.label.toLowerCase(Locale.ROOT);
+                PackageInfo app;
+                try {
+                    // No signers or permissions: for every app at once they take too long.
+                    app = pm.getPackageInfo(name, 0);
+                } catch (PackageManager.NameNotFoundException removed) {
+                    continue;
+                }
+                String label = AppFacts.label(pm, app);
+                String words = label.toLowerCase(Locale.ROOT);
                 if (!words.contains(wanted) && !name.toLowerCase(Locale.ROOT).contains(wanted))
                     continue;
                 sorted.put(
                         words + "\n" + name,
-                        json("package", name, "label", app.label, "version", app.versionName)
-                                .put("system", app.system)
+                        json("package", name, "label", label)
+                                .put("version", AppFacts.versionName(app))
+                                .put("system", AppFacts.system(app))
                                 .put("launch", launchable.contains(name)));
             }
             JSONArray apps = new JSONArray();

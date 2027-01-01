@@ -565,7 +565,12 @@ public final class PackageActionsTest {
         notes.requestedPermissionsFlags[0] = PackageInfo.REQUESTED_PERMISSION_GRANTED;
         PackageManager.put("com.example.bank;3;3.1;Bank;b;30;");
         KeyguardManager.locked = true; // Reading needs no screen.
+        PackageManager.packageLookups.clear();
+        PackageManager.permissionLookups = 0;
         JSONObject list = result(run("packages.list"));
+        // One small question for each app, however many icons and permissions it has.
+        same("[com.example.bank 0, " + NOTES + " 0]", PackageManager.packageLookups.toString());
+        same(0, PackageManager.permissionLookups);
         same(2, list.getJSONArray("apps").length());
         same("Bank", list.getJSONArray("apps").getJSONObject(0).get("label"));
         same(false, list.getJSONArray("apps").getJSONObject(0).get("launch"));
@@ -574,7 +579,9 @@ public final class PackageActionsTest {
         same(1, result(run("packages.list", "query", "NOTE")).getJSONArray("apps").length());
         error("invalid", run("packages.list", "filter", "x"));
         AppExclusions.excluded = NOTES;
+        PackageManager.packageLookups.clear();
         same(1, result(run("packages.list")).getJSONArray("apps").length());
+        same("[com.example.bank 0]", PackageManager.packageLookups.toString());
         AppExclusions.excluded = null;
         JSONObject info = result(run("packages.info", "package", NOTES));
         same("[\"camera\",\"write settings\"]", info.getJSONArray("sensitive").toString());
