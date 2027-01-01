@@ -1,0 +1,481 @@
+diff --git a/res/drawable/contacts_field.xml b/res/drawable/contacts_field.xml
+new file mode 100644
+index 0000000..487b83a
+--- /dev/null
++++ b/res/drawable/contacts_field.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?android:attr/colorControlHighlight">
++    <item>
++        <shape android:shape="rectangle">
++            <solid android:color="@color/ct_card"/>
++            <stroke android:width="1dp" android:color="@color/ct_border"/>
++            <corners android:radius="10dp"/>
++        </shape>
++    </item>
++</ripple>
+diff --git a/res/drawable/contacts_outline.xml b/res/drawable/contacts_outline.xml
+new file mode 100644
+index 0000000..d8ee688
+--- /dev/null
++++ b/res/drawable/contacts_outline.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <stroke android:width="1dp" android:color="@color/ct_accent"/>
++    <corners android:radius="10dp"/>
++</shape>
+diff --git a/res/drawable/contacts_primary.xml b/res/drawable/contacts_primary.xml
+new file mode 100644
+index 0000000..431cf82
+--- /dev/null
++++ b/res/drawable/contacts_primary.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?android:attr/colorControlHighlight">
++    <item>
++        <shape android:shape="rectangle">
++            <solid android:color="@color/ct_accent"/>
++            <stroke android:width="1dp" android:color="@color/ct_accent"/>
++            <corners android:radius="10dp"/>
++        </shape>
++    </item>
++</ripple>
+diff --git a/res/layout/contact_list_content.xml b/res/layout/contact_list_content.xml
+index f728d36..1262235 100644
+--- a/res/layout/contact_list_content.xml
++++ b/res/layout/contact_list_content.xml
+@@ -103,4 +103,19 @@
+             android:visibility="gone" />
+     </FrameLayout>
+ 
++    <FrameLayout
++        android:id="@+id/contacts_search_host"
++        android:layout_width="match_parent"
++        android:layout_height="56dp"
++        android:layout_marginVertical="14dp"
++        android:layout_marginStart="16dp"
++        android:layout_marginEnd="90dp"
++        android:background="@drawable/contacts_field"
++        android:visibility="gone">
++        <android.widget.Button
++            android:id="@+id/contacts_search_prompt"
++            style="@style/ContactActionRow"
++            android:layout_height="match_parent"
++            android:textColor="@color/ct_accent"/>
++    </FrameLayout>
+ </LinearLayout>
+diff --git a/res/layout/quickcontact_content.xml b/res/layout/quickcontact_content.xml
+index b6cff4b..2027951 100644
+--- a/res/layout/quickcontact_content.xml
++++ b/res/layout/quickcontact_content.xml
+@@ -30,36 +30,95 @@
+         android:paddingTop="@dimen/first_card_marginTop"
+         android:id="@+id/card_container" >
+ 
++        <LinearLayout
++            android:id="@+id/contact_actions"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginHorizontal="12dp"
++            android:baselineAligned="false"
++            android:visibility="gone">
++            <android.widget.Button
++                android:id="@+id/contact_call"
++                style="@style/ContactActionTile"
++                android:background="@drawable/contacts_primary"
++                android:textColor="@color/ct_on_accent"
++                android:drawableTint="@color/ct_on_accent"
++                android:drawableTop="@drawable/quantum_ic_phone_vd_theme_24"
++                android:text="@string/call_other"/>
++            <android.widget.Button
++                android:id="@+id/contact_message"
++                style="@style/ContactActionTile"
++                android:drawableTop="@drawable/quantum_ic_message_vd_theme_24"
++                android:text="@string/contacts_message"/>
++            <android.widget.Button
++                android:id="@+id/contact_share"
++                style="@style/ContactActionTile"
++                android:drawableTop="@drawable/quantum_ic_share_vd_theme_24"
++                android:text="@string/menu_share"/>
++        </LinearLayout>
++
+         <com.android.contacts.quickcontact.ExpandingEntryCardView
+             style="@style/ExpandingEntryCardStyle"
++            android:foreground="@drawable/contacts_outline"
++            cardview:cardElevation="0dp"
+             android:id="@+id/no_contact_data_card"
+             android:visibility="gone"
+             cardview:cardCornerRadius="@dimen/expanding_entry_card_card_corner_radius" />
+ 
+         <com.android.contacts.quickcontact.ExpandingEntryCardView
+             style="@style/ExpandingEntryCardStyle"
++            android:foreground="@drawable/contacts_outline"
++            cardview:cardElevation="0dp"
+             android:id="@+id/communication_card"
+             android:visibility="gone"
+             cardview:cardCornerRadius="@dimen/expanding_entry_card_card_corner_radius" />
+ 
+         <com.android.contacts.quickcontact.ExpandingEntryCardView
+             style="@style/ExpandingEntryCardStyle"
++            android:foreground="@drawable/contacts_outline"
++            cardview:cardElevation="0dp"
+             android:id="@+id/recent_card"
+             android:visibility="gone"
+             cardview:cardCornerRadius="@dimen/expanding_entry_card_card_corner_radius" />
+ 
+         <com.android.contacts.quickcontact.ExpandingEntryCardView
+             style="@style/ExpandingEntryCardStyle"
++            android:foreground="@drawable/contacts_outline"
++            cardview:cardElevation="0dp"
+             android:id="@+id/permission_explanation_card"
+             android:visibility="gone"
+             cardview:cardCornerRadius="@dimen/expanding_entry_card_card_corner_radius"/>
+ 
+         <com.android.contacts.quickcontact.ExpandingEntryCardView
+             style="@style/ExpandingEntryCardStyle"
++            android:foreground="@drawable/contacts_outline"
++            cardview:cardElevation="0dp"
+             android:id="@+id/about_card"
+             android:visibility="gone"
+             cardview:cardCornerRadius="@dimen/expanding_entry_card_card_corner_radius" />
+ 
++        <LinearLayout
++            android:id="@+id/contact_options"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_margin="16dp"
++            android:background="@drawable/contacts_outline"
++            android:orientation="vertical"
++            android:visibility="gone">
++            <android.widget.Button
++                android:id="@+id/contact_tone"
++                style="@style/ContactActionRow"
++                android:text="@string/menu_set_ring_tone"/>
++            <android.widget.Button
++                android:id="@+id/contact_modes"
++                style="@style/ContactActionRow"
++                android:text="@string/contacts_dnd"/>
++            <android.widget.Button
++                android:id="@+id/contact_blocked"
++                style="@style/ContactActionRow"
++                android:text="@string/menu_blocked_numbers"/>
++        </LinearLayout>
++
+         <include layout="@layout/quickcontact_collapsed_suggestion_card" />
+         <include layout="@layout/quickcontact_expand_suggestion_card" />
+ 
+diff --git a/res/values-night/ct_palette.xml b/res/values-night/ct_palette.xml
+new file mode 100644
+index 0000000..5d6a709
+--- /dev/null
++++ b/res/values-night/ct_palette.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <color name="ct_card">@android:color/system_surface_container_dark</color>
++    <color name="ct_border">@android:color/system_outline_variant_dark</color>
++    <color name="ct_text">@android:color/system_on_surface_dark</color>
++    <color name="ct_muted">@android:color/system_on_surface_variant_dark</color>
++    <color name="ct_accent">@android:color/system_primary_dark</color>
++    <color name="ct_on_accent">@android:color/system_on_primary_dark</color>
++</resources>
+diff --git a/res/values/contacts_actions.xml b/res/values/contacts_actions.xml
+new file mode 100644
+index 0000000..c376533
+--- /dev/null
++++ b/res/values/contacts_actions.xml
+@@ -0,0 +1,30 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="contacts_message">Message</string>
++    <string name="contacts_dnd">Do Not Disturb settings (device-wide)</string>
++    <string name="contacts_search_prompt">&gt; %1$s</string>
++    <style name="ContactActionTile" parent="@android:style/Widget.Material.Button.Borderless">
++        <item name="android:layout_width">0dp</item>
++        <item name="android:layout_height">wrap_content</item>
++        <item name="android:layout_weight">1</item>
++        <item name="android:layout_margin">4dp</item>
++        <item name="android:minHeight">68dp</item>
++        <item name="android:textSize">14sp</item>
++        <item name="android:padding">6dp</item>
++        <item name="android:textAllCaps">false</item>
++        <item name="android:textColor">@color/ct_accent</item>
++        <item name="android:background">@drawable/contacts_field</item>
++        <item name="android:drawableTint">@color/ct_accent</item>
++        <item name="android:drawablePadding">4dp</item>
++    </style>
++    <style name="ContactActionRow" parent="@android:style/Widget.Material.Button.Borderless">
++        <item name="android:layout_width">match_parent</item>
++        <item name="android:layout_height">wrap_content</item>
++        <item name="android:minHeight">48dp</item>
++        <item name="android:gravity">start|center_vertical</item>
++        <item name="android:paddingHorizontal">16dp</item>
++        <item name="android:textAllCaps">false</item>
++    </style>
++</resources>
+diff --git a/res/values/ct_palette.xml b/res/values/ct_palette.xml
+new file mode 100644
+index 0000000..4deed5a
+--- /dev/null
++++ b/res/values/ct_palette.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <color name="ct_card">@android:color/system_surface_container_light</color>
++    <color name="ct_border">@android:color/system_outline_variant_light</color>
++    <color name="ct_text">@android:color/system_on_surface_light</color>
++    <color name="ct_muted">@android:color/system_on_surface_variant_light</color>
++    <color name="ct_accent">@android:color/system_primary_light</color>
++    <color name="ct_on_accent">@android:color/system_on_primary_light</color>
++</resources>
+diff --git a/src/com/android/contacts/activities/ActionBarAdapter.java b/src/com/android/contacts/activities/ActionBarAdapter.java
+index e6f29a4..24a35df 100644
+--- a/src/com/android/contacts/activities/ActionBarAdapter.java
++++ b/src/com/android/contacts/activities/ActionBarAdapter.java
+@@ -83,6 +83,32 @@ public class ActionBarAdapter implements OnCloseListener {
+     private EditText mSearchView;
+     private View mClearSearchView;
+     private View mSearchContainer;
++    private ViewGroup mSearchHost;
++
++    /** Only the people list docks its existing search editor beside the add button. */
++    public void dockSearch(ViewGroup host) {
++        mSearchHost = host;
++        detachSearch();
++        mSearchContainer.setBackgroundResource(R.drawable.contacts_field);
++        mSearchView.setTextColor(mActivity.getColor(R.color.ct_text));
++        mSearchView.setHintTextColor(mActivity.getColor(R.color.ct_muted));
++        mSearchView.setHint(R.string.searchHint);
++        ImageButton back = mSearchContainer.findViewById(R.id.search_back_button);
++        android.widget.ImageView clear = mSearchContainer.findViewById(R.id.search_close_button);
++        back.setColorFilter(mActivity.getColor(R.color.ct_accent));
++        clear.setColorFilter(mActivity.getColor(R.color.ct_accent));
++        android.widget.TextView prompt = host.findViewById(R.id.contacts_search_prompt);
++        prompt.setText(
++                mActivity.getString(
++                        R.string.contacts_search_prompt, mActivity.getString(R.string.searchHint)));
++        prompt.setOnClickListener(v -> setSearchMode(true));
++    }
++
++    private void detachSearch() {
++        ViewGroup parent = (ViewGroup) mSearchContainer.getParent();
++        if (parent != null) parent.removeView(mSearchContainer);
++    }
++
+     private View mSelectionContainer;
+ 
+     private int mMaxToolbarContentInsetStart;
+@@ -371,6 +397,12 @@ public class ActionBarAdapter implements OnCloseListener {
+                 = (mSearchContainer.getParent() == null) == mSearchMode;
+         final boolean isTabHeightChanging = isSearchModeChanging || isSelectionModeChanging;
+ 
++        if (mSearchHost != null) {
++            mSearchHost.setVisibility(mSelectionMode ? View.GONE : View.VISIBLE);
++            mSearchHost
++                    .findViewById(R.id.contacts_search_prompt)
++                    .setVisibility(mSearchMode ? View.GONE : View.VISIBLE);
++        }
+         // Update toolbar and status bar color.
+         mToolBarFrame.setBackgroundColor(MaterialColorMapUtils.getToolBarColor(mActivity));
+         updateStatusBarColor(isSelectionModeChanging && !isSearchModeChanging);
+@@ -380,7 +412,7 @@ public class ActionBarAdapter implements OnCloseListener {
+         // to adding the desired container.
+         if (skipAnimation || isSwitchingFromSearchToSelection) {
+             if (isTabHeightChanging || isSwitchingFromSearchToSelection) {
+-                mToolbar.removeView(mSearchContainer);
++                detachSearch();
+                 mToolBarFrame.removeView(mSelectionContainer);
+                 if (mSelectionMode) {
+                     addSelectionContainer();
+@@ -424,14 +456,18 @@ public class ActionBarAdapter implements OnCloseListener {
+                 updateDisplayOptions(isSearchModeChanging);
+             } else {
+                 mSearchContainer.setAlpha(1);
+-                mSearchContainer.animate().alpha(0).setDuration(mActionBarAnimationDuration)
+-                        .withEndAction(new Runnable() {
+-                    @Override
+-                    public void run() {
+-                        updateDisplayOptions(isSearchModeChanging);
+-                        mToolbar.removeView(mSearchContainer);
+-                    }
+-                });
++                mSearchContainer
++                        .animate()
++                        .alpha(0)
++                        .setDuration(mActionBarAnimationDuration)
++                        .withEndAction(
++                                new Runnable() {
++                                    @Override
++                                    public void run() {
++                                        updateDisplayOptions(isSearchModeChanging);
++                                        detachSearch();
++                                    }
++                                });
+             }
+         }
+     }
+@@ -537,8 +573,15 @@ public class ActionBarAdapter implements OnCloseListener {
+     }
+ 
+     private void addSearchContainer() {
+-        mToolbar.removeView(mSearchContainer);
+-        mToolbar.addView(mSearchContainer);
++        detachSearch();
++        if (mSearchHost == null) {
++            mToolbar.addView(mSearchContainer);
++        } else {
++            mSearchHost.addView(
++                    mSearchContainer,
++                    ViewGroup.LayoutParams.MATCH_PARENT,
++                    ViewGroup.LayoutParams.MATCH_PARENT);
++        }
+         mSearchContainer.setAlpha(1);
+     }
+ 
+diff --git a/src/com/android/contacts/list/DefaultContactBrowseListFragment.java b/src/com/android/contacts/list/DefaultContactBrowseListFragment.java
+index e8d1661..8bf1c80 100644
+--- a/src/com/android/contacts/list/DefaultContactBrowseListFragment.java
++++ b/src/com/android/contacts/list/DefaultContactBrowseListFragment.java
+@@ -424,7 +424,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
+     protected ContactListAdapter createListAdapter() {
+         DefaultContactListAdapter adapter = new DefaultContactListAdapter(getContext());
+         adapter.setSectionHeaderDisplayEnabled(isSectionHeaderDisplayEnabled());
+-        adapter.setDisplayPhotos(true);
++        adapter.setDisplayPhotos(false);
+         adapter.setPhotoPosition(
+                 ContactListItemView.getDefaultPhotoPosition(/* opposite= */ false));
+         return adapter;
+@@ -698,6 +698,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
+                         mActivity.getSupportActionBar(),
+                         mActivity.getToolbar(),
+                         R.string.enter_contact_name);
++        mActionBarAdapter.dockSearch(getView().findViewById(R.id.contacts_search_host));
+         mActionBarAdapter.setShowHomeIcon(true);
+         initializeActionBarAdapter(savedInstanceState);
+         if (isSearchMode()) {
+@@ -1072,7 +1073,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
+ 
+         final boolean isSearchOrSelectionMode =
+                 mActionBarAdapter.isSearchMode() || mActionBarAdapter.isSelectionMode();
+-        makeMenuItemVisible(menu, R.id.menu_search, !isSearchOrSelectionMode);
++        makeMenuItemVisible(menu, R.id.menu_search, false);
+ 
+         final boolean showSelectedContactOptions =
+                 mActionBarAdapter.isSelectionMode() && getSelectedContactIds().size() != 0;
+diff --git a/src/com/android/contacts/quickcontact/QuickContactActivity.java b/src/com/android/contacts/quickcontact/QuickContactActivity.java
+index eeaf115..c666bd0 100644
+--- a/src/com/android/contacts/quickcontact/QuickContactActivity.java
++++ b/src/com/android/contacts/quickcontact/QuickContactActivity.java
+@@ -1145,6 +1145,91 @@ public class QuickContactActivity extends ContactsActivity {
+         dismissProgressBar();
+     }
+ 
++    private void bindContactActions(List<List<Entry>> groups) {
++        View actions = findViewById(R.id.contact_actions);
++        View options = findViewById(R.id.contact_options);
++        if (actions == null || options == null) return;
++        actions.setVisibility(View.GONE);
++        options.setVisibility(View.GONE);
++        if (mContactData == null || mContactData.isDirectoryEntry() || mContactData.isUserProfile())
++            return;
++
++        List<Entry> calls = new ArrayList<>();
++        List<Entry> messages = new ArrayList<>();
++        for (List<Entry> group : groups) {
++            for (Entry row : group) {
++                if (isPhoneAction(row.getIntent(), ActionType.CALL)) calls.add(row);
++                if (isPhoneAction(row.getAlternateIntent(), ActionType.SMS)) messages.add(row);
++            }
++        }
++        bindNumberAction(R.id.contact_call, calls, false);
++        bindNumberAction(R.id.contact_message, messages, true);
++        View share = actions.findViewById(R.id.contact_share);
++        share.setVisibility(isContactShareable() ? View.VISIBLE : View.GONE);
++        share.setOnClickListener(
++                v -> {
++                    if (isContactShareable()) shareContact();
++                });
++        actions.setVisibility(View.VISIBLE);
++        if (!mArePhoneOptionsChangable || calls.isEmpty()) return;
++        options.setVisibility(View.VISIBLE);
++        options.findViewById(R.id.contact_tone).setOnClickListener(v -> doPickRingtone());
++        bindSystemOption(R.id.contact_modes, new Intent("android.settings.ZEN_MODE_SETTINGS"));
++        Intent blocked = null;
++        if (ContactsUtils.FLAG_N_FEATURE
++                && android.provider.BlockedNumberContract.canCurrentUserBlockNumbers(this)) {
++            blocked =
++                    com.android.contacts.compat.TelecomManagerUtil.createManageBlockedNumbersIntent(
++                            getSystemService(TelecomManager.class));
++        }
++        bindSystemOption(R.id.contact_blocked, blocked);
++    }
++
++    private boolean isPhoneAction(Intent intent, int action) {
++        return intent != null
++                && intent.getIntExtra(EXTRA_ACTION_TYPE, ActionType.UNKNOWN_ACTION) == action
++                && intent.resolveActivity(getPackageManager()) != null;
++    }
++
++    private void bindSystemOption(int id, Intent intent) {
++        View row = findViewById(id);
++        boolean available = intent != null && intent.resolveActivity(getPackageManager()) != null;
++        row.setVisibility(available ? View.VISIBLE : View.GONE);
++        row.setOnClickListener(available ? v -> startActivity(intent) : null);
++    }
++
++    // Use the same resolved actions as the detail rows. Never assume the first number is preferred.
++    private void bindNumberAction(int id, List<Entry> choices, boolean message) {
++        View button = findViewById(id);
++        button.setVisibility(choices.isEmpty() ? View.GONE : View.VISIBLE);
++        Contact bound = mContactData;
++        button.setOnClickListener(
++                v -> {
++                    if (bound != mContactData || choices.isEmpty()) return;
++                    if (choices.size() == 1) {
++                        openNumberAction(button, choices.get(0), message);
++                        return;
++                    }
++                    CharSequence[] names = new CharSequence[choices.size()];
++                    for (int i = 0; i < choices.size(); i++) names[i] = choices.get(i).getHeader();
++                    new android.app.AlertDialog.Builder(this)
++                            .setItems(
++                                    names,
++                                    (dialog, which) -> {
++                                        if (bound == mContactData)
++                                            openNumberAction(button, choices.get(which), message);
++                                    })
++                            .show();
++                });
++    }
++
++    private void openNumberAction(View button, Entry entry, boolean message) {
++        button.setTag(
++                new EntryTag(
++                        entry.getId(), message ? entry.getAlternateIntent() : entry.getIntent()));
++        mEntryClickHandler.onClick(button);
++    }
++
+     private void populateContactAndAboutCard(
+             Cp2DataCardModel cp2DataCardModel, boolean shouldAddPhoneticName) {
+         mCachedCp2DataCardModel = cp2DataCardModel;
+@@ -1156,6 +1241,7 @@ public class QuickContactActivity extends ContactsActivity {
+         final List<List<Entry>> contactCardEntries = cp2DataCardModel.contactCardEntries;
+         final List<List<Entry>> aboutCardEntries = cp2DataCardModel.aboutCardEntries;
+         final String customAboutCardName = cp2DataCardModel.customAboutCardName;
++        bindContactActions(contactCardEntries);
+ 
+         if (contactCardEntries.size() > 0) {
+             mContactCard.initialize(
