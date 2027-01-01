@@ -966,7 +966,8 @@ public final class AgentService extends AccessibilityService {
                     AskFirst.of(
                             now.screen,
                             Asks.app(AgentService.this, target, apps.get(target)),
-                            decision);
+                            decision,
+                            now.missed());
             String place = ask == null ? "" : now.around(ask.field);
             if (permit.take(ask, decision, place, SystemClock.elapsedRealtime())) return false;
             if (!interactive) {

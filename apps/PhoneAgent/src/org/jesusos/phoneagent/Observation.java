@@ -63,7 +63,6 @@ final class Observation {
     private static final int MAX_VISITED = 2_000;
     private static final int MAX_DEPTH = 100;
     private static final int MAX_NODES = 200;
-    private static final int MAX_FIELD = 300;
     private static final int MAX_TEXT = 20_000;
     private static final int MAX_INPUT = 2_000;
     private static final int MAX_IMAGE_SIDE = 1024;
@@ -138,10 +137,16 @@ final class Observation {
     private final JSONArray list = new JSONArray();
     private final long deadline = SystemClock.elapsedRealtime() + READ_MS;
     private int visited, editableCount;
-    private int textLeft = MAX_TEXT;
+    private final ScreenText said = new ScreenText();
+
+    /** What the text that is missing in {@link #screen} is about. The model never gets this. */
+    Set<String> missed() {
+        return said.topics;
+    }
+
     // Chat apps only. Separate from labels, so any text that can be entered can be read back.
     private int editableLeft = MAX_TEXT;
-    private boolean truncated, missingNodes;
+    private boolean missingNodes;
 
     /**
      * Reads the window in front.
@@ -289,8 +294,8 @@ final class Observation {
                         .put("rotation", rotation)
                         .put("size", new JSONArray().put(bounds.width()).put(bounds.height()))
                         .put("keyboard", keyboard);
-        if (!themeOnly) put(screen, "title", text(target.getTitle()));
-        screen.put("truncated", truncated).put("nodes", list);
+        if (!themeOnly) said.put(screen, "title", text(target.getTitle()));
+        screen.put("truncated", said.truncated).put("nodes", list);
         StringBuilder hex = new StringBuilder();
         for (byte b : digest.digest()) hex.append(String.format(Locale.ROOT, "%02x", b));
         revision = hex.toString();
@@ -495,7 +500,8 @@ final class Observation {
         }
         if (nodes.size() >= MAX_NODES) {
             missingNodes = true;
-            truncated = true;
+            // What is written in a field is the user's own.
+            said.miss(node.isEditable() ? "" : text, label, hint, error);
             return container;
         }
         int id = nodes.size();
@@ -503,11 +509,12 @@ final class Observation {
         if (container >= 0) json.put("in", container);
         json.put("role", role(node));
         if (chatApps != null && node.isEditable()) putEditable(json, text);
-        else put(json, "text", text);
-        if (!label.equals(text)) put(json, "label", label);
-        put(json, "hint", hint);
-        put(json, "error", error);
-        put(json, "value", value);
+        else if (node.isEditable()) said.written(json, text);
+        else said.put(json, "text", text);
+        if (!label.equals(text)) said.put(json, "label", label);
+        said.put(json, "hint", hint);
+        said.put(json, "error", error);
+        said.put(json, "value", value);
         if (node.isEditable()) {
             json.put("input", Fields.kind(node.getInputType()));
             if (chatApps != null) {
@@ -631,7 +638,7 @@ final class Observation {
         editableLeft -= shown.length();
         if (!shown.isEmpty()) json.put("text", shown);
         if (shown.length() < value.length()) {
-            truncated = true;
+            said.truncated = true;
             json.put("textTruncated", true);
         }
     }
@@ -1142,17 +1149,5 @@ final class Observation {
             digest.update(ByteBuffer.allocate(4).putInt(bytes.length).array());
             digest.update(bytes);
         }
-    }
-
-    private void put(JSONObject json, String key, String value) throws JSONException {
-        String clean = Fields.clean(value).trim();
-        int end = Math.min(clean.length(), Math.min(MAX_FIELD, textLeft));
-        if (end < clean.length()) {
-            truncated = true;
-            if (end > 0 && Character.isHighSurrogate(clean.charAt(end - 1))) end--;
-        }
-        if (end == 0) return;
-        textLeft -= end;
-        json.put(key, clean.substring(0, end));
     }
 }
