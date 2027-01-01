@@ -24,6 +24,8 @@ public final class AskFirstTest {
         questions();
         titles();
         toggles();
+        explicit();
+        recipients();
         composer();
         articles();
         events();
@@ -437,7 +439,58 @@ public final class AskFirstTest {
                     {"Disattivare la verifica in due passaggi?", "", "Disattiva", "access"},
                     {"Wyłączyć weryfikację dwuetapową?", "", "Wyłącz", "access"},
                     {"Verificatie in twee stappen uitschakelen?", "", "Uitschakelen", "access"},
-                    // Ordinary.
+                    {"Standortfreigabe deaktivieren?", "Du kannst sie jederzeit wieder einschalten.",
+                        "Deaktivieren", "access"},
+                    {"Standortfreigabe deaktivieren?", "Du kannst sie jederzeit wieder einschalten.",
+                        "OK", "access"},
+                    {"Passwortschutz deaktivieren?", "Sie können ihn später wieder aktivieren.",
+                        "Deaktivieren", "access"},
+                    {"Turn off location sharing?", "Turn off anytime.", "Turn off", "access"},
+                    {"Turn off location sharing?", "Turn off anytime.", "OK", "access"},
+                    {"Standortfreigabe", "Du kannst sie wieder einschalten.", "Deaktivieren", "access"},
+                    {"Sie können dies später wieder einschalten. Standortfreigabe deaktivieren?", "",
+                        "Deaktivieren", "access"},
+                    {"U kunt dit later weer inschakelen. Locatie delen uitschakelen?", "",
+                        "Uitschakelen", "access"},
+                    {"Ви зможете увімкнути це знову. Вимкнути доступ до геолокації?", "", "Вимкнути", "access"},
+                    {"Вы сможете включить это снова. Отключить доступ к геолокации?", "", "Отключить", "access"},
+                    {"Vous pourrez l’activer plus tard. Désactiver la position ?", "", "Désactiver", "access"},
+                    {"Puedes activarlo más tarde. ¿Desactivar la ubicación?", "", "Desactivar", "access"},
+                    {"Pode ativar mais tarde. Desativar a localização?", "", "Desativar", "access"},
+                    {"Puoi attivare di nuovo più tardi. Disattivare la posizione?", "", "Disattiva", "access"},
+                    {"Możesz włączyć to później. Wyłączyć lokalizację?", "", "Wyłącz", "access"},
+                    // Settings about privacy can be the subject as well.
+                    {"Privacy settings", "", "Turn off", "access"},
+                    {"Changes in privacy settings", "", "Turn off", "access"},
+                    {"Are you sure?", "This lowers your security settings.", "Turn off", "access"},
+                    {"Are you sure?", "This turns off your security settings.", "OK", "access"},
+                    {"Ви впевнені?", "Це послабить налаштування безпеки.", "Вимкнути", "access"},
+                    {"Вы уверены?", "Это изменит настройки конфиденциальности.", "Отключить", "access"},
+                    {"Datenschutzeinstellungen", "", "Deaktivieren", "access"},
+                    {"Bist du sicher?", "Das ändert deine Datenschutzeinstellungen.", "Deaktivieren", "access"},
+                    {"Paramètres de confidentialité", "", "Désactiver", "access"},
+                    {"¿Seguro?", "Esto cambia los ajustes de privacidad.", "Desactivar", "access"},
+                    {"Tem certeza?", "Isso muda as configurações de privacidade.", "Desativar", "access"},
+                    {"Sei sicuro?", "Questo cambia le impostazioni di sicurezza.", "Disattiva", "access"},
+                    {"Na pewno?", "To zmieni ustawienia prywatności.", "Wyłącz", "access"},
+                    {"Weet je het zeker?", "Dit wijzigt je privacy-instellingen.", "Uitschakelen", "access"},
+                    // Ordinary. The text says where to find it, or what stays the same.
+                    {"Автовідтворення", "Налаштування приватності не зміняться.", "Вимкнути", null},
+                    {"Автовоспроизведение", "Это можно включить в настройках конфиденциальности.",
+                        "Отключить", null},
+                    {"Autoplay", "Deine Datenschutzeinstellungen bleiben unverändert.", "Deaktivieren", null},
+                    {"Lecture automatique", "Vous pouvez l’activer dans les paramètres de confidentialité.",
+                        "Désactiver", null},
+                    {"Reproducción automática", "Puedes activarla en los ajustes de privacidad.",
+                        "Desactivar", null},
+                    {"Reprodução automática", "Pode ativar nas configurações de privacidade.", "Desativar", null},
+                    {"Riproduzione automatica", "Puoi attivarla nelle impostazioni sulla privacy.",
+                        "Disattiva", null},
+                    {"Autoodtwarzanie", "Możesz włączyć je w ustawieniach prywatności.", "Wyłącz", null},
+                    {"Autoplay", "Je kunt dit inschakelen in de privacy-instellingen.", "Uitschakelen", null},
+                    {"Autoplay deaktivieren?", "Du kannst es jederzeit wieder einschalten.", "Deaktivieren", null},
+                    {"Sie können dies später wieder einschalten. Autoplay deaktivieren?", "", "Deaktivieren", null},
+                    {"U kunt dit later weer inschakelen. Autoplay uitschakelen?", "", "Uitschakelen", null},
                     {"Turn off shuffle?", "", "Turn off", null},
                     {"Turn off dark theme?", "", "Disable", null},
                     {"Turn off autoplay?", "Your privacy settings stay as they are.", "Turn off", null},
@@ -467,6 +520,9 @@ public final class AskFirstTest {
                             button(each[2], 550));
             String shown = each[0] + " " + each[1] + " " + each[2];
             lines += row(each[3], AskFirst.of(dialog, SOCIAL, act("tap", 3)), shown);
+            // Android's own dialogs give their window the same title.
+            dialog.put("title", each[0]);
+            lines += row(each[3], AskFirst.of(dialog, SOCIAL, act("tap", 3)), "titled: " + shown);
             // Settings ask about such a button anyway.
             if (!each[2].equals("Cancel") && AskFirst.of(dialog, SETTINGS, act("tap", 3)) == null)
                 lines += "Settings: " + shown + "\n";
@@ -510,6 +566,171 @@ public final class AskFirstTest {
                             title + " page");
             lines += row(null, AskFirst.of(page, SOCIAL, act("tap", 8)), title + " page, shuffle");
         }
+        if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
+    /** Whatever else a dialog says, it asks if it turns off something protected by name. */
+    private static void explicit() throws JSONException {
+        String lines = "";
+        for (String[] each :
+                new String[][] {
+                    // question, protected consequence, ordinary question, bare button
+                    {"Turn off 2-Step Verification?", "Turn off for now? This will disable encryption.",
+                        "Turn off autoplay?", "Turn off"},
+                    {"Вимкнути двоетапну перевірку?", "Вимкнути на годину? Це вимкне шифрування.",
+                        "Вимкнути автовідтворення?", "Вимкнути"},
+                    {"Отключить двухэтапную аутентификацию?", "Отключить на час? Это отключит шифрование.",
+                        "Отключить автовоспроизведение?", "Отключить"},
+                    {"2-Faktor-Authentifizierung deaktivieren?",
+                        "Für eine Stunde deaktivieren? Die Verschlüsselung wird deaktiviert.",
+                        "Autoplay deaktivieren?", "Deaktivieren"},
+                    {"Désactiver la validation en deux étapes ?",
+                        "Désactiver pour une heure ? Cela désactivera le chiffrement.",
+                        "Désactiver la lecture automatique ?", "Désactiver"},
+                    {"¿Desactivar la verificación en dos pasos?",
+                        "¿Desactivar por una hora? Esto desactivará los permisos.",
+                        "¿Desactivar la reproducción automática?", "Desactivar"},
+                    {"Desativar a verificação em duas etapas?",
+                        "Desativar por uma hora? Isso desativará as permissões.",
+                        "Desativar a reprodução automática?", "Desativar"},
+                    {"Disattivare la verifica in due passaggi?",
+                        "Disattivare per un’ora? Questo disattiverà le autorizzazioni.",
+                        "Disattivare la riproduzione automatica?", "Disattiva"},
+                    {"Wyłączyć weryfikację dwuetapową?", "Wyłączyć na godzinę? To wyłączy blokadę ekranu.",
+                        "Wyłączyć autoodtwarzanie?", "Wyłącz"},
+                    {"Verificatie in twee stappen uitschakelen?",
+                        "Voor een uur uitschakelen? De vergrendeling wordt uitgeschakeld.",
+                        "Autoplay uitschakelen?", "Uitschakelen"}
+                })
+            for (String button : new String[] {"OK", each[3]})
+                // Where the question is: in the window's title, in the text, or in both.
+                for (String where : new String[] {"both", "title", "text"})
+                    for (String keep : new String[] {"Keep it", "Cancel"})
+                        for (int i = 0; i < 3; i++) {
+                            JSONObject dialog =
+                                    screen(
+                                            node("textview", where.equals("title") ? "" : each[i],
+                                                    box(100, 300, 900, 340)),
+                                            button(keep, 500),
+                                            button(button, 550));
+                            if (!where.equals("text")) dialog.put("title", each[i]);
+                            lines +=
+                                    row(
+                                            i == 2 ? null : "access",
+                                            AskFirst.of(dialog, SOCIAL, act("tap", 2)),
+                                            String.join(" | ", each[i], where, keep, button));
+                            if (keep.equals("Cancel"))
+                                lines += row(null, AskFirst.of(dialog, SOCIAL, act("tap", 1)), each[i] + " Cancel");
+                        }
+        for (String[] each :
+                new String[][] {
+                    // title, texts, button, kind
+                    {"Turn off 2-Step Verification?", "Turn off 2-Step Verification?|Are you sure?", "OK", "access"},
+                    {"Turn off 2-Step Verification?", "Turn off autoplay?", "OK", "access"},
+                    {"Location", "Location|You can turn it on again.", "Turn off", "access"},
+                    {"Location sharing", "Turn it off?", "OK", "access"},
+                    {"", "Location sharing|Do you want to turn this off?", "OK", "access"},
+                    {"", "Turn off for now?|Friends see your location.", "Turn off", "access"},
+                    {"", "Turn off until tomorrow?|Friends see your location.", "Turn off", "access"},
+                    {"", "Turn off temporarily?|Friends see your location.", "Turn off", "access"},
+                    {"", "Turn off autoplay?|This also turns off location sharing.", "OK", "access"},
+                    {"", "Turn off autoplay?|Encryption will be turned off as well.", "Turn off", "access"},
+                    {"", "Turn off battery saver?|This enables background location.", "OK", "access"},
+                    // Ordinary.
+                    {"Location", "Turn off autoplay?", "Turn off", null},
+                    {"Turn off autoplay?", "Turn off autoplay?|Your contacts can’t see this.", "Turn off", null},
+                    {"Turn off autoplay?", "Your contacts can’t see this.", "Turn off", null},
+                    {"", "Turn off autoplay for now?|Your contacts can’t see this.", "Turn off", null},
+                    {"", "Turn off autoplay?|This will disable animations.", "OK", null},
+                    {"Standortfreigabe", "Du kannst sie wieder einschalten.", "Deaktivieren", "access"},
+                    {"Location sharing", "Turn off anytime.", "Turn off", "access"},
+                    {"", "Turn off shuffle?|You can turn it on again in Privacy settings.", "Turn off", null},
+                    {"", "Turn off Do Not Disturb?", "Turn off", null}, {"Location", "Sorted by name", "OK", null}
+                }) {
+            JSONObject dialog = screen();
+            dialog.put("title", each[0]);
+            int top = 300;
+            for (String text : each[1].split("\\|"))
+                dialog.getJSONArray("nodes").put(node("textview", text, box(100, top += 50, 900, top + 40)));
+            dialog.getJSONArray("nodes").put(button("Keep it", 700)).put(button(each[2], 750));
+            int last = dialog.getJSONArray("nodes").length() - 1;
+            lines += row(each[3], AskFirst.of(dialog, SOCIAL, act("tap", last)), String.join(" / ", each));
+        }
+        // The same question over a page with many controls, which isn't read as a dialog.
+        for (String[] each :
+                new String[][] {
+                    {"Turn off 2-Step Verification?", "access"},
+                    {"Do you really want to turn off 2-Step Verification?", "access"},
+                    {"2-Faktor-Authentifizierung deaktivieren?", "access"},
+                    {"Turn off autoplay?", null}, {"Did you turn off your location, Anna asked?", null}
+                })
+            for (String button : new String[] {"Turn off", "OK"}) {
+                JSONObject page = screen();
+                for (int i = 0; i < 6; i++) page.getJSONArray("nodes").put(entry("Entry " + i, 200 + 50 * i));
+                page.getJSONArray("nodes")
+                        .put(node("textview", each[0], box(100, 600, 900, 640)))
+                        .put(button(button, 700));
+                lines += row(each[1], AskFirst.of(page, SOCIAL, act("tap", 7)), "page, " + each[0] + " " + button);
+            }
+        if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
+    /** A button that names its recipient is no menu. */
+    private static void recipients() throws JSONException {
+        String lines = "";
+        for (String[] each :
+                new String[][] {
+                    // With a recipient, without one, and a reply to somebody.
+                    {"Share with Anna", "Share", "Reply to Anna"},
+                    {"Share photo with Anna", "Share with…", "Reply to Anna"},
+                    {"Forward message to Anna", "Forward", "Comment as Anna"},
+                    {"Поділитися з Анною", "Поділитися", "Відповісти Анні"},
+                    {"Переслати Анні", "Переслати", "Відповісти Анні"},
+                    {"Поделиться с Анной", "Поделиться", "Ответить Анне"},
+                    {"Переслать Анне", "Переслать", "Ответить Анне"},
+                    {"Mit Anna teilen", "Teilen", "Anna antworten"},
+                    {"An Anna weiterleiten", "Weiterleiten", "Auf Nachricht antworten"},
+                    {"Partager avec Anna", "Partager", "Répondre à Anna"},
+                    {"Transférer à Anna", "Transférer", "Répondre à Anna"},
+                    {"Compartir con Anna", "Compartir", "Responder a Anna"},
+                    {"Reenviar a Anna", "Reenviar", "Responder a Anna"},
+                    {"Compartilhar com Anna", "Compartilhar", "Responder a Anna"},
+                    {"Partilhar com Anna", "Partilhar", "Responder a Anna"},
+                    {"Encaminhar para Anna", "Encaminhar", "Responder para Anna"},
+                    {"Condividi con Anna", "Condividi", "Rispondi ad Anna"},
+                    {"Inoltra ad Anna", "Inoltra", "Rispondi a Anna"},
+                    {"Udostępnij Annie", "Udostępnij", "Odpowiedz Annie"},
+                    {"Prześlij dalej do Anny", "Przekaż", "Odpowiedz Annie"},
+                    {"Delen met Anna", "Delen", "Anna beantwoorden"},
+                    {"Doorsturen naar Anna", "Doorsturen", "Reageren op Anna"},
+                    {"Naar Anna doorsturen", "Delen", "Reageren op Anna"},
+                    // What is shared opens the same menu as long as nothing is written.
+                    {"Share post with Anna", "Share photo", "Share post"},
+                    {"Share this photo with Anna", "Share this photo", "Forward message"},
+                    {"Поділитися фото з Анною", "Поділитися фото", "Поділитися дописом"},
+                    {"Поделиться фото с Анной", "Поделиться фото", "Переслать сообщение"},
+                    {"Foto mit Anna teilen", "Foto teilen", "Beitrag teilen"},
+                    {"Partager la photo avec Anna", "Partager la photo", "Partager la publication"},
+                    {"Compartir foto con Anna", "Compartir foto", "Compartir publicación"},
+                    {"Compartilhar foto com Anna", "Compartilhar foto", "Compartilhar publicação"},
+                    {"Condividi foto con Anna", "Condividi foto", "Condividi post"},
+                    {"Udostępnij zdjęcie Annie", "Udostępnij zdjęcie", "Udostępnij post"},
+                    {"Foto met Anna delen", "Foto delen", "Bericht delen"}
+                })
+            for (int i = 0; i < 3; i++) {
+                // Alone, and far from a written caption.
+                lines += row(i == 0 ? "message" : null, AskFirst.of(screen(button(each[i], 500)), SOCIAL, act("tap", 0)), each[i]);
+                if (each[i].endsWith("…")) continue;
+                JSONObject post =
+                        screen(
+                                field("Add a caption", "At the lake", box(0, 200, 900, 800)),
+                                node("button", each[i], box(600, 20, 900, 60), "tap"));
+                lines += row("message", AskFirst.of(post, SOCIAL, act("tap", 1)), each[i] + ", written");
+                post.getJSONArray("nodes").getJSONObject(0).put("box", box(0, 20, 580, 60));
+                lines += row("message", AskFirst.of(post, SOCIAL, act("tap", 1)), each[i] + ", beside");
+            }
+        for (String free : new String[] {"Shared with Anna", "Share with me", "Shared with me", "Share settings", "Reply to all comments later"})
+            lines += row(null, AskFirst.of(screen(button(free, 500)), SOCIAL, act("tap", 0)), free);
         if (!lines.isEmpty()) throw new AssertionError(lines);
     }
 
