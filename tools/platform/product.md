@@ -45,17 +45,17 @@ Only `Android.bp`, `AndroidManifest.xml`, `src/**/*.java` and `res/**/*.xml` of 
 
 Run [build-phone.sh](build-phone.sh) again from a fresh Bash process. Check that the image boots and the package `org.jesusos.assistant` is present before installing any test apps. Verify that the system can invoke the selected assistant from both the launcher and another unlocked app. The staging checks alone do not verify a successful Android build or boot.
 
-## Background volume and brightness
+## Background phone settings
 
-A local T3 chat can read and change media volume and screen brightness with any app in front and Phone Use off. The runtime connects to the abstract socket `org.jesusos.system.v1` in the `org.jesusos.phoneagent` process.
+A local T3 chat can read and change [ordinary phone settings](../../apps/PhoneAgent/README.md#system-controls-without-phone-use) such as volume, brightness, Wi-Fi and Bluetooth, with any app in front and Phone Use off. The runtime connects to the abstract socket `org.jesusos.system.v1` in the `org.jesusos.phoneagent` process.
 
 The product grants the controller only what this needs. Staging refuses anything wider.
 
-- `WRITE_SETTINGS` is its only permission. Android grants it to a preinstalled app, so there is no privileged app or allowlist.
+- [permissions.txt](../../apps/PhoneAgent/permissions.txt) is the whole list of its permissions. None needs a privileged app or an allowlist. Android grants `WRITE_SETTINGS` and the two Wi-Fi permissions to a preinstalled app. `BLUETOOTH_CONNECT` is a runtime permission, and Do Not Disturb access has its own page in Android Settings. Only the user can allow these two, so do not add a default grant for them.
 - `android:persistent="true"` starts the process at first unlock. Android 17 silently ignores volume changes from an ordinary background process. It also means `adb install -r` cannot update the built-in controller. The lab suites that install their own copy need an image staged without `JESUSOS_LOCAL`.
 - No new SELinux allow rule. A `neverallow` in [jesus_phone.te](../phone-agent/jesus_phone.te) stops the policy build if another app or service may connect.
 
-The cross-layer test runs the real `phone-mcp` against the real endpoint classes in a private user and network namespace. Android's settings and audio services, the SELinux labels and the persistent process are simulated. It needs Go, a JDK 17 or later and the same JSON library as the [controller checks](../../apps/PhoneAgent/check.sh). Without that variable it is skipped.
+The cross-layer test runs the real `phone-mcp` against the real endpoint classes in a private user and network namespace. Android's settings, audio and radio services, the SELinux labels and the persistent process are simulated. It needs Go, a JDK 17 or later and the same JSON library as the [controller checks](../../apps/PhoneAgent/check.sh). Without that variable it is skipped.
 
 ```bash
 ANDROID_JSON_JAR=/path/to/json.jar bun test tools/platform/system-controls.test.ts
@@ -74,6 +74,14 @@ adb shell cmd media_session volume --stream 3 --get
 adb shell settings get system screen_brightness
 adb shell settings get system screen_brightness_mode
 ```
+
+Then check in the chat what the host tests can only simulate:
+
+- Wi-Fi off and on with the radio’s real delay, and in airplane mode, where Android must refuse.
+- Bluetooth before and after **Nearby devices** is allowed. `consent.open` must show Android’s dialog over another app, and a second denial must leave the switch refused.
+- Silent mode before and after Do Not Disturb access is allowed.
+- Auto-rotate off in landscape, which must keep landscape, and then each `screen_rotation`.
+- Ring, notification, alarm and call volume from the background.
 
 Ask the chat to change each setting while the other app stays in front, for example from a linked T3 client. Repeat the last four commands. The values must match the chat's reply, and the mode and front app must not change. Repeat with adaptive brightness on and after a reboot.
 

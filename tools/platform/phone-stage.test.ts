@@ -63,15 +63,27 @@ test("stage only the product controller and assign its socket domain to the sign
   });
 });
 
-test("stage the settings endpoint with one permission and no other way in", () => {
+test("stage the settings endpoint with the reviewed access and no other way in", () => {
   fixture((stage) => {
     const result = Bun.spawnSync(["bash", helper, stage]);
     expect(result.exitCode, result.stderr.toString()).toBe(0);
     const read = (path: string) => readFileSync(join(stage, path), "utf8");
     const manifest = read("JesusPhoneAgent/AndroidManifest.xml");
-    expect(manifest.match(/<uses-permission[^>]*>/g)).toEqual([
-      '<uses-permission android:name="android.permission.WRITE_SETTINGS" />',
-    ]);
+    expect(manifest.match(/<uses-permission[^>]*>/g)).toEqual(
+      [
+        "WRITE_SETTINGS",
+        "ACCESS_WIFI_STATE",
+        "CHANGE_WIFI_STATE",
+        "BLUETOOTH_CONNECT",
+        "ACCESS_NOTIFICATION_POLICY",
+      ].map(
+        (name) =>
+          `<uses-permission android:name="android.permission.${name}" />`,
+      ),
+    );
+    expect(manifest).toMatch(
+      /android:name="\.ConsentActivity" android:exported="false"/,
+    );
     expect(manifest).toContain('android:persistent="true"');
     expect(read("runtime-policy/jesus_phone.te")).toContain(
       "neverallow { domain -jesus_runtime -jesus_phone -adbd -runas_app userdebug_or_eng(`-su') } jesus_phone:unix_stream_socket connectto;",
