@@ -532,7 +532,7 @@ func (w *replyWriter) decorate(out map[string]any) {
 	ask, _ := out["ask"].(*replyAsk)
 	delete(out, "answer")
 	// The card gives the user's words back even if the request has gone.
-	if w.answered.State == "stale" {
+	if w.answered.State == "stale" || w.answered.State == "failed" {
 		out["answer"] = w.answered
 	}
 	if ask == nil {
