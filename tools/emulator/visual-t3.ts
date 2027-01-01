@@ -87,7 +87,7 @@ export function visualRequest(
 export function visualPrompt(path: string, source: string) {
   const origin =
     source === browser
-      ? "Browser (org.lineageos.jelly)"
+      ? "Browser (Jelly)"
       : source === "picker"
         ? "System photo picker"
         : "Unknown";
@@ -350,7 +350,7 @@ export async function testVisualT3(
                 throw Error("Visual thread mismatch");
               const origin =
                 request.source === browser
-                  ? "Browser (org.lineageos.jelly)"
+                  ? "Browser (Jelly)"
                   : request.source === "picker"
                     ? "System photo picker"
                     : "Unknown";

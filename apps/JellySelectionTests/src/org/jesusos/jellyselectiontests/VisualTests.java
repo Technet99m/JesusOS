@@ -45,7 +45,7 @@ public final class VisualTests extends Instrumentation {
     private static final String RESULT_TITLE = "Image request";
     // The assistant uses this description only for an image it recognized as the lab's.
     private static final String LAB_IMAGE = "Color test image to send, enlarged";
-    private static final String SOURCE = "Include source: Browser (org.lineageos.jelly)";
+    private static final String SOURCE = "Include source: Browser (Jelly)";
     private static final String INSTRUCTION = "Name the colors from left to right.";
     private static final String DESTINATION = "T3 Code / render-farm / JesusOS Lab";
 
@@ -295,7 +295,9 @@ public final class VisualTests extends Instrumentation {
         require((self.getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0);
         require(Build.VERSION.SDK_INT == 37 && "userdebug".equals(Build.TYPE));
         require("lineage_sdk_phone_x86_64".equals(Build.PRODUCT));
-        require("LineageOS Android SDK built for x86_64".equals(Build.MODEL));
+        require(
+                "JesusOS Android SDK built for x86_64".equals(Build.MODEL)
+                        || "LineageOS Android SDK built for x86_64".equals(Build.MODEL));
         require("emu64x".equals(Build.DEVICE) && "x86_64".equals(Build.SUPPORTED_ABIS[0]));
         PackageInfo info =
                 self.getPackageManager().getPackageInfo(SELF, PackageManager.GET_PERMISSIONS);

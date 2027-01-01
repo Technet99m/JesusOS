@@ -120,7 +120,7 @@ for (const lineage of [false, true])
     { [long]: "5", [chord]: "2" },
     { [long]: "1" },
   ] as Record<string, string>[])
-    test(`one long press and exact restore on ${lineage ? "Lineage" : "stock"} from ${JSON.stringify(initial)}`, async () => {
+    test(`one long press and exact restore on ${lineage ? "JesusOS" : "stock"} from ${JSON.stringify(initial)}`, async () => {
       const g = guest(lineage, initial);
       await g.run();
       expect(g.keys).toEqual([power, "KEYCODE_BACK"]);

@@ -24,6 +24,10 @@ final class Art {
     public static void main(String[] args) throws Exception {
         System.setProperty("java.awt.headless", "true");
         Path vendor = Path.of(args[0]);
+        if (args.length == 2) {
+            recovery(vendor, Path.of(args[1]));
+            return;
+        }
         // Phones get their own aspect ratio: a square would be panned with the home screen pages,
         // and with a single page that pushes the sun off to one side. Tablets keep the square.
         Path res = vendor.resolve("overlay/frameworks/base/core/res/res");
@@ -38,6 +42,49 @@ final class Art {
             ImageIO.write(wallpaper(size[0], size[1]), "png", file.toFile());
         }
         bootAnimation(vendor);
+    }
+
+    // Recovery loads RGB bitmaps by name and uses their size for touch hit testing.
+    static void recovery(Path vendor, Path output) throws Exception {
+        Font font =
+                Font.createFont(
+                        Font.TRUETYPE_FONT, vendor.resolve("fonts/JetBrainsMono.ttf").toFile());
+        var widths = Map.of("mdpi", 256, "hdpi", 384, "xhdpi", 512, "xxhdpi", 768, "xxxhdpi", 1024);
+        for (var density : widths.entrySet()) {
+            int width = density.getValue();
+            Path dir =
+                    Files.createDirectories(output.resolve("res-" + density.getKey() + "/images"));
+            for (String name : new String[] {"logo_image", "logo_image_switch", "fastbootd"}) {
+                boolean fastboot = name.equals("fastbootd");
+                Color accent = fastboot ? new Color(0xFFB454) : IRIS;
+                var image = new BufferedImage(width, width * 5 / 8, BufferedImage.TYPE_INT_RGB);
+                Graphics2D g = canvas(image);
+                g.scale(width / 256.0, width / 256.0);
+                g.setStroke(new BasicStroke(2));
+                g.setColor(accent);
+                g.drawRoundRect(1, 44, 254, 72, 18, 18);
+                if (!name.equals("logo_image")) {
+                    for (int x : new int[] {37, 219}) {
+                        boolean active = (x == 219) == fastboot;
+                        g.setColor(active ? accent : TEXT);
+                        g.drawRoundRect(x - 14, 66, 28, 28, 8, 8);
+                        if (active) g.fillOval(x - 2, 101, 4, 4);
+                        centered(g, font.deriveFont(15f), x == 37 ? "R" : "F", x, 86);
+                    }
+                }
+                g.setColor(TEXT);
+                centered(g, font.deriveFont(24f), "JesusOS", 128, 88);
+                g.setColor(accent);
+                centered(g, font.deriveFont(15f), fastboot ? "FASTBOOTD" : "RECOVERY", 128, 142);
+                g.dispose();
+                ImageIO.write(image, "png", dir.resolve(name + ".png").toFile());
+            }
+        }
+    }
+
+    static void centered(Graphics2D g, Font font, String value, int x, int y) {
+        g.setFont(font);
+        g.drawString(value, x - g.getFontMetrics().stringWidth(value) / 2, y);
     }
 
     static Graphics2D canvas(BufferedImage image) {

@@ -1,4 +1,4 @@
-# LineageOS debugging switch test
+# JesusOS debugging switch test
 
 This test-only APK instruments its own process and uses Android UI automation to
 operate the system Settings app. It requests no permissions. Keep it out of the

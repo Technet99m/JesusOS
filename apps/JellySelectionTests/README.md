@@ -1,6 +1,6 @@
 # Select comments in Jelly and keep one draft
 
-This test-only APK instruments its own process on an English API 37 Lineage
+This test-only APK instruments its own process on an English API 37 JesusOS
 phone emulator. It needs the system copies of Jelly and JesusAssistant, a fresh
 unlocked user 0 without a lock credential, and no other tests on the same boot.
 It declares no permissions. Its only exported activity displays a synthetic parcel. Keep it out of the image.

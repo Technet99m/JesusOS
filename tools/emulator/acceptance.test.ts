@@ -393,7 +393,7 @@ test("reject power events outside the Assist sequence, incomplete or replayed", 
   });
 });
 
-test("require one guarded shortcut per source in the powered Lineage sequence", () => {
+test("require one guarded shortcut per source in the powered JesusOS sequence", () => {
   const step = "assistant shortcut";
   const reject = (change: (run: Run) => void) => {
     const run = powered();
