@@ -33,6 +33,16 @@ func (t quickThread) finished() bool {
 	return t.Status == "completed" && t.ActiveRunID == nil && t.PendingRuntimeRequest == nil && len(t.PendingBackgroundTasks) == 0
 }
 
+func (t quickThread) state() string {
+	switch {
+	case t.PendingRuntimeRequest != nil:
+		return "waiting"
+	case t.ActiveRunID != nil || len(t.PendingBackgroundTasks) > 0:
+		return "working"
+	}
+	return "complete"
+}
+
 // Read the unfiltered shell. No prompt, transcript, attachment or credential
 // needs to be copied to a separate history database.
 func (d *daemon) quick(ctx context.Context, promote string) []byte {
@@ -82,7 +92,7 @@ func (d *daemon) quick(ctx context.Context, promote string) []byte {
 			}
 			return []byte("{\"promoted\":true}\n")
 		}
-		entries = append(entries, map[string]any{"threadId": th.ID, "title": strings.TrimSpace(th.Title), "updatedAt": th.UpdatedAt.UnixMilli(), "finished": th.finished()})
+		entries = append(entries, map[string]any{"threadId": th.ID, "title": strings.TrimSpace(th.Title), "updatedAt": th.UpdatedAt.UnixMilli(), "finished": th.finished(), "state": th.state()})
 	}
 	if promote != "" {
 		return failure(errThread)

@@ -53,21 +53,48 @@ An error leaves the account state unknown.
 The signed client also uses this socket for [device sign-in](login.md), [a single camera question](vision.md) and [a lock screen task](phone_model.md). Each runs in a separate process. Only one provider operation runs at a time. A disconnected client cancels its operation. The login returns an optional device challenge followed by a final status. Camera input has a 480 KiB envelope and a 300 KiB JPEG limit. The phone command accepts only a task UUID. The controller checks it on every call. The model receives a bounded list of visible Settings controls, with no grant IDs or screen images.
 
 T3 chats use a separate `phone-mcp --android --interactive` process. With Phone Use
-enabled in Agents, `phone_apps` lists supported apps without starting a task.
+enabled in T3 Code, `phone_apps` lists supported apps without starting a task.
 `phone_start` gives the chat turn a new task and lets it move across supported
 apps and ordinary Settings pages without a per-app prompt. The separate
 lock-screen request still uses the restricted dark theme path.
 
-Media volume and screen brightness have their own process, `phone-mcp --android --system`.
-`system_get` reads one of them and `system_set` changes it, in raw Android units. Both
-use the abstract socket `org.jesusos.system.v1` of the signed controller, with the same
-peer checks as Phone Use. They need no task, screen access or open chat, so they work
-with Phone Use off and another app in front. Android limits a value to its range and
-reads it back. The tool reports that value, and says so if the range limited it, if
-adaptive brightness can move it again, or if the outcome is unknown.
+Typed device actions have their own process, `phone-mcp --android --actions`. `device_actions`
+lists them, `device_run` runs those that need no question and `device_request` asks the user
+to approve one exact action, which then runs once. See
+[Device actions](../../../apps/PhoneAgent/README.md#device-actions).
 
-The automatic approval setting applies only to these two servers. Shell commands
-keep their existing approval policy.
+Ordinary phone settings have their own process, `phone-mcp --android --system`: display,
+rotation, volumes, ringer, Wi-Fi and Bluetooth on or off, and the battery as read-only.
+`system_get` reads one and `system_set` changes it. Both use the abstract socket
+`org.jesusos.system.v1` of the signed controller, with the same peer checks as Phone
+Use. They need no task, screen access or open chat, so they work with Phone Use off and
+another app in front. Android limits a value to its range and reads it back. The tool
+reports that value, and says so if the range limited it, if Android still works on it,
+if the owner must allow it first, or if the outcome is unknown.
+
+T3 doesn't ask before calls to these three servers. The ordinary settings never ask at
+all. Phone Use and `device_request` ask on the phone itself before
+[steps that need your OK](../../../apps/PhoneAgent/README.md#what-waits-for-your-ok),
+and nothing that runs as UID 5901 can answer that question.
+
+### Full access chats
+
+New Quick Chats start in Full access, so T3 doesn't ask before a shell command or a file
+change either. Codex then runs without its own sandbox. Other chats keep the mode they have,
+and T3's default for new ones stays as it is.
+
+Such a shell runs as UID 5901 in `jesus_runtime`, like the service itself:
+
+- Android still enforces its permissions and SELinux. The shell can't tap, install an app,
+  change a protected setting or answer a question of the phone.
+- It can read and change everything of that UID, which includes the model sign-in, the link
+  to another machine and T3's own data. It can also call T3 and the phone tools directly,
+  and answer T3's own approvals, also those of chats that still ask.
+- So device actions that need the user must ask in the signed controller when they run.
+  A check in a tool description, in this service or in T3 is no protection.
+
+On a linked machine a Full access chat has whatever its T3 user has there. The phone's
+questions don't cover that machine.
 
 The default T3 provider gets Android DNS and CA support through a loopback relay. Its temporary password lives in the private provider home. Processes that share the runtime UID can read it. The relay accepts TLS tunnels to the sign-in and model hosts on port 443. If it cannot start, local threads remain available.
 

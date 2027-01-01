@@ -9,12 +9,17 @@ public final class LocalSocket implements Closeable {
     private final InputStream input;
     private final OutputStream output;
 
+    /** As on Android, it limits a write as well as a read. */
+    public volatile int timeout;
+
     public LocalSocket(InputStream input, OutputStream output) {
         this.input = input;
         this.output = output;
     }
 
-    public void setSoTimeout(int millis) {}
+    public void setSoTimeout(int millis) {
+        timeout = millis;
+    }
 
     public InputStream getInputStream() {
         return input;

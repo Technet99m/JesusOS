@@ -22,16 +22,22 @@ import (
 )
 
 // The phone reaches a linked machine only through its own T3, as an MCP client
-// with an approval-required grant. The grant itself covers every linked machine
+// with a grant of its own. The grant itself covers every linked machine
 // and thread, so callers must still check which ones a card may use.
 const (
+	// A chat started from the phone works without T3's approvals. Only the mode of a new thread is
+	// chosen here. T3's default and the mode of every existing thread stay as the user set them.
+	fullAccess = "full-access"
+	// What links had before, and the most an old link, a limited code or a managed machine gives.
 	peerAccess   = "approval-required"
-	peerScope    = "orchestration:read orchestration:operate"
 	peerClient   = "JesusOS replies"
 	peerCallback = "http://127.0.0.1:39999/callback" // nothing listens: the code is read, never delivered
 	peerProtocol = "2025-06-18"
 	peerLimit    = 4 << 20
 )
+
+// T3 refuses the mode of a new thread before it starts anything.
+var modeRefused = errors.New("the link allows no such mode")
 
 // The requested run had already ended, so nothing was stopped.
 var runEnded = errors.New("the run had already ended")
@@ -72,15 +78,25 @@ func peerStatus(status int) error {
 	return disconnected
 }
 
-// approveBridge asks T3 for the grant. Call it only when the user pressed Approve.
-// The receiver needs access:write besides the granted scopes. Only it is sent to the
-// two consent endpoints, and the caller must release it afterwards.
-func (a *replyAPI) approveBridge(ctx context.Context) (string, error) {
+// peerScopes are the scopes T3 gives an agent session with this access.
+func peerScopes(access string) []string {
+	scopes := []string{"orchestration:operate", "orchestration:read"}
+	if access == fullAccess {
+		scopes = append(scopes, "settings:write", "source-control:write")
+	}
+	return scopes
+}
+
+// approveBridge asks T3 for the grant, and for no more than the link itself has. Call it only when
+// the user pressed Approve. If this T3 can't give that much, it takes what links had before. It
+// returns the access it got. The receiver needs access:write besides the granted scopes. Only it is
+// sent to the two consent endpoints, and the caller must release it afterwards.
+func (a *replyAPI) approveBridge(ctx context.Context, access string) (string, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	client, err := a.local()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	post := func(path, kind string, body []byte, owner bool, result any) error {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.origin+path, bytes.NewReader(body))
@@ -116,10 +132,10 @@ func (a *replyAPI) approveBridge(ctx context.Context) (string, error) {
 		ClientID string `json:"client_id"`
 	}
 	if err := postJSON("/oauth/mcp/register", map[string]any{"client_name": peerClient, "redirect_uris": []string{peerCallback}, "token_endpoint_auth_method": "none"}, false, &registered); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if registered.ClientID == "" {
-		return "", refused
+		return "", "", refused
 	}
 	verifier, state, resource := secret(), secret(), a.origin+"/mcp"
 	challenge := sha256.Sum256([]byte(verifier))
@@ -131,20 +147,26 @@ func (a *replyAPI) approveBridge(ctx context.Context) (string, error) {
 		OneClickAccess                                       []string
 	}
 	if err := postJSON("/oauth/mcp/approval", authorization, true, &consent); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if consent.ClientName != peerClient || "http://"+consent.RedirectHost+"/callback" != peerCallback || "http://"+consent.EnvironmentHost != a.origin ||
-		consent.CSRFToken == "" || !slices.Contains(consent.OneClickAccess, peerAccess) {
-		return "", refused
+		consent.CSRFToken == "" {
+		return "", "", refused
+	}
+	if !slices.Contains(consent.OneClickAccess, access) {
+		access = peerAccess
+	}
+	if !slices.Contains(consent.OneClickAccess, access) {
+		return "", "", refused
 	}
 	var decided struct{ RedirectTo string }
 	if err := postJSON("/oauth/mcp/decision", map[string]any{"authorization": authorization,
-		"decision": map[string]string{"_tag": "browser-session", "access": peerAccess, "csrfToken": consent.CSRFToken}}, true, &decided); err != nil {
-		return "", err
+		"decision": map[string]string{"_tag": "browser-session", "access": access, "csrfToken": consent.CSRFToken}}, true, &decided); err != nil {
+		return "", "", err
 	}
 	code, ok := peerCode(decided.RedirectTo, state, a.origin)
 	if !ok {
-		return "", refused
+		return "", "", refused
 	}
 	var issued struct {
 		AccessToken string `json:"access_token"`
@@ -153,16 +175,14 @@ func (a *replyAPI) approveBridge(ctx context.Context) (string, error) {
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {peerCallback}, "client_id": {registered.ClientID}, "code_verifier": {verifier}, "resource": {resource}}
 	if err := post("/oauth/mcp/token", "application/x-www-form-urlencoded", []byte(form.Encode()), false, &issued); err != nil {
-		return "", err
+		return "", "", err
 	}
 	scopes := strings.Fields(issued.Scope)
 	slices.Sort(scopes)
-	wanted := strings.Fields(peerScope)
-	slices.Sort(wanted)
-	if !strings.EqualFold(issued.TokenType, "Bearer") || !peerToken.MatchString(issued.AccessToken) || !slices.Equal(scopes, wanted) {
-		return "", refused
+	if !strings.EqualFold(issued.TokenType, "Bearer") || !peerToken.MatchString(issued.AccessToken) || !slices.Equal(scopes, peerScopes(access)) {
+		return "", "", refused
 	}
-	return issued.AccessToken, nil
+	return issued.AccessToken, access, nil
 }
 
 // peerCode reads the code from exactly our callback, for exactly this attempt.
@@ -319,6 +339,15 @@ func readPeer(resp *http.Response, id int64) (*peerReply, error) {
 
 // call runs one of the tools named in this file on a linked machine, never on the phone itself.
 func (p *peerMCP) call(ctx context.Context, env, tool string, args map[string]any, result any) error {
+	err := p.invoke(ctx, env, tool, args, result)
+	if err == modeRefused {
+		return refused
+	}
+	return err
+}
+
+// invoke is call, but tells modeRefused apart.
+func (p *peerMCP) invoke(ctx context.Context, env, tool string, args map[string]any, result any) error {
 	if !routeID.MatchString(env) || env == p.local || env == "local" {
 		return refused
 	}
@@ -346,8 +375,10 @@ func (p *peerMCP) call(ctx context.Context, env, tool string, args map[string]an
 		// T3 checks these before acting. orchestration_error may follow a lost
 		// answer from the linked machine, so the command may have run there.
 		switch failure.Code {
+		case "runtime_mode_escalation_denied":
+			return modeRefused
 		case "capability_denied", "parent_not_active", "provider_unavailable", "model_unavailable",
-			"runtime_mode_escalation_denied", "interaction_mode_escalation_denied", "thread_not_found", "run_not_found",
+			"interaction_mode_escalation_denied", "thread_not_found", "run_not_found",
 			"thread_not_sendable", "thread_not_interruptible", "invalid_request", "thread_credential_required", "target_required":
 			return refused
 		}
@@ -419,7 +450,8 @@ func peerTitle(text string) string {
 // launch uses the validated choice or the project's default, falling back to
 // the phone default if the project has none. Reusing id returns the
 // same thread and run. After disconnected, only a retry with that id is safe.
-func (p *peerMCP) launch(ctx context.Context, env, project, text, id string, selection *cardModel) (peerRun, error) {
+// After modeRefused nothing has started, and a lower access may work.
+func (p *peerMCP) launch(ctx context.Context, env, project, text, id, access string, selection *cardModel) (peerRun, error) {
 	title := peerTitle(text)
 	if !routeID.MatchString(project) || !peerText(text) || title == "" || !peerRequestID.MatchString(id) {
 		return peerRun{}, refused
@@ -432,14 +464,14 @@ func (p *peerMCP) launch(ctx context.Context, env, project, text, id string, sel
 	if i < 0 {
 		return peerRun{}, refused
 	}
-	args := map[string]any{"projectId": project, "title": title, "message": text, "runtimeMode": peerAccess, "clientRequestId": id}
+	args := map[string]any{"projectId": project, "title": title, "message": text, "runtimeMode": access, "clientRequestId": id}
 	if selection != nil {
 		args["modelSelection"] = *selection
 	} else if model := list[i].DefaultModelSelection; len(model) == 0 || string(model) == "null" {
 		args["modelSelection"] = map[string]string{"instanceId": "codex", "model": "gpt-6.3-astra"}
 	}
 	var out struct{ ThreadID, ProjectID, RunID string }
-	if err := p.call(ctx, env, "t3_thread_launch", args, &out); err != nil {
+	if err := p.invoke(ctx, env, "t3_thread_launch", args, &out); err != nil {
 		return peerRun{}, err
 	}
 	if out.ProjectID != project || !turnID.MatchString(out.ThreadID) || !turnID.MatchString(out.RunID) {

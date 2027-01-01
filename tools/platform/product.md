@@ -41,25 +41,27 @@ stage="$manifest/tools/platform/stage-product.sh"
 
 Keep `JESUSOS_LOCAL` set for both apply and verify. With this directory the script stages the pinned runtime and web client, compiled service and bridge, init and product policy, the first Home layout and the [Phone Use controller](../../apps/PhoneAgent/README.md). The controller’s accessibility service remains off until enabled in Android Settings. See [local prerequisites](../local-agent/README.md). The Home layout applies when Launcher3 creates the default 4×5 or 5×5 grid. Existing profiles keep their layouts. The public emulator test key is unsuitable for a physical device. Without this variable the script stages an app-only development build, which cannot connect to a local environment.
 
-Only `Android.bp`, `AndroidManifest.xml`, `src/**/*.java` `res/**/*.xml` and the rich answer script `res/raw/live_page.js` enter `vendor/extra/JesusAssistant/`. Keep the module self-contained. The script checks its name, package and app type. The app module excludes fixture packages, test directories, binaries and signing files. Source links are rejected. The generated product file and module inputs are listed in the printed run directory's `files.sha256`. Keep this inventory with the build evidence because Repo's manifest excludes these local additions.
+Only `Android.bp`, `AndroidManifest.xml`, `src/**/*.java` and `res/**/*.xml` of `apps/JesusAssistant`, and the `src` and `res` files of `apps/QuickChat`, enter `vendor/extra/JesusAssistant/`. Both become one app, and two files with the same path are rejected. Keep the module self-contained. The script checks its name, package and app type. The app module excludes fixture packages, test directories, binaries and signing files. Source links are rejected. The generated product file and module inputs are listed in the printed run directory's `files.sha256`. Keep this inventory with the build evidence because Repo's manifest excludes these local additions.
 
 Run [build-phone.sh](build-phone.sh) again from a fresh Bash process. Check that the image boots and the package `org.jesusos.assistant` is present before installing any test apps. Verify that the system can invoke the selected assistant from both the launcher and another unlocked app. The staging checks alone do not verify a successful Android build or boot.
 
-## Background volume and brightness
+## Background phone settings
 
-A local T3 chat can read and change media volume and screen brightness with any app in front and Phone Use off. The runtime connects to the abstract socket `org.jesusos.system.v1` in the `org.jesusos.phoneagent` process.
+A local T3 chat can read and change [ordinary phone settings](../../apps/PhoneAgent/README.md#system-controls-without-phone-use) such as volume, brightness, Wi-Fi and Bluetooth, with any app in front and Phone Use off. The runtime connects to the abstract socket `org.jesusos.system.v1` in the `org.jesusos.phoneagent` process.
 
 The product grants the controller only what this needs. Staging refuses anything wider.
 
-- `WRITE_SETTINGS` is its only permission. Android grants it to a preinstalled app, so there is no privileged app or allowlist.
+- [permissions.txt](../../apps/PhoneAgent/permissions.txt) is the whole list of its permissions. None needs a privileged app or an allowlist. Android grants `WRITE_SETTINGS` and the two Wi-Fi permissions to a preinstalled app. `BLUETOOTH_CONNECT` is a runtime permission, and Do Not Disturb access has its own page in Android Settings. Only the user can allow these two, so do not add a default grant for them.
 - `android:persistent="true"` starts the process at first unlock. Android 17 silently ignores volume changes from an ordinary background process. It also means `adb install -r` cannot update the built-in controller. The lab suites that install their own copy need an image staged without `JESUSOS_LOCAL`.
 - No new SELinux allow rule. A `neverallow` in [jesus_phone.te](../phone-agent/jesus_phone.te) stops the policy build if another app or service may connect.
 
-The cross-layer test runs the real `phone-mcp` against the real endpoint classes in a private user and network namespace. Android's settings and audio services, the SELinux labels and the persistent process are simulated. It needs Go, a JDK 17 or later and the same JSON library as the [controller checks](../../apps/PhoneAgent/check.sh). Without that variable it is skipped.
+The cross-layer test runs the real `phone-mcp` against the real endpoint classes in a private user and network namespace. Android's settings, audio and radio services, the SELinux labels and the persistent process are simulated. It needs Go, a JDK 17 or later and the same JSON library as the [controller checks](../../apps/PhoneAgent/check.sh). Without that variable it is skipped.
 
 ```bash
 ANDROID_JSON_JAR=/path/to/json.jar bun test tools/platform/system-controls.test.ts
 ```
+
+[device-actions.test.ts](device-actions.test.ts) does the same for [device actions](../../apps/PhoneAgent/README.md#device-actions), from `phone-mcp` to the question on the card. It needs `ANDROID_ALL_JAR`, an android-all library for Android 17, instead of the JSON library.
 
 Check the rest on a booted image that has never had Phone Use enabled. Unlock it once, sign the local T3 chat in, then open another app.
 
@@ -72,6 +74,14 @@ adb shell cmd media_session volume --stream 3 --get
 adb shell settings get system screen_brightness
 adb shell settings get system screen_brightness_mode
 ```
+
+Then check in the chat what the host tests can only simulate:
+
+- Wi-Fi off and on with the radio’s real delay, and in airplane mode, where Android must refuse.
+- Bluetooth before and after **Nearby devices** is allowed. `consent.open` must show Android’s dialog over another app, and a second denial must leave the switch refused.
+- Silent mode before and after Do Not Disturb access is allowed.
+- Auto-rotate off in landscape, which must keep landscape, and then each `screen_rotation`.
+- Ring, notification, alarm and call volume from the background.
 
 Ask the chat to change each setting while the other app stays in front, for example from a linked T3 client. Repeat the last four commands. The values must match the chat's reply, and the mode and front app must not change. Repeat with adaptive brightness on and after a reboot.
 
@@ -115,6 +125,14 @@ gh release download android-v1.1.5 --repo ardia-browser/ardia --pattern Ardia-1.
 (cd "$JESUSOS_LOCAL" && sha256sum --check "$manifest/tools/platform/ardia.sha256")
 ```
 
+Also download [F-Droid 2.0.3](https://f-droid.org/en/packages/org.fdroid.fdroid/) for the OnePlus. It keeps the upstream signature and uses Android’s normal app installation flow. The product includes no privileged extension. When updating the pin, [verify F-Droid’s release signature](https://f-droid.org/docs/Verifying_Downloaded_APK/) first.
+
+```bash
+apk=org.fdroid.fdroid_2000053.apk
+curl --fail --location --proto '=https' "https://f-droid.org/repo/$apk" -o "$JESUSOS_LOCAL/$apk"
+(cd "$JESUSOS_LOCAL" && sha256sum --check "$manifest/tools/platform/fdroid.sha256")
+```
+
 Keep both variables and any [private trust inputs](trust.md) unchanged between `apply` and `verify`. This selects `lineage_instantnoodlep-userdebug` for the app, Power shortcut, runtime and Phone Use controller. It omits the emulator camera overlay. The emulator wrapper and boot tests are specific to the emulator. Apply the same theme and system controls to the matching handset platform projects. A successful stage leaves the device build, signing, SELinux checks and hardware validation outstanding.
 
 Run `verify` immediately before every handset build. Keep the signing files unchanged through the build and ensure `PRODUCT_CERTIFICATE_OVERRIDES` does not replace any app's signer. Run `apply` again after any certificate change. The policy build tracks the certificate digest in the staged `keys.conf` and can otherwise reuse a stale signer on an incremental build. Always check the resulting APKs and policy together.
@@ -141,7 +159,7 @@ source build/envsetup.sh
 breakfast instantnoodlep userdebug
 test "$TARGET_PRODUCT" = lineage_instantnoodlep && test "$TARGET_BUILD_VARIANT" = userdebug || exit 1
 "$stage" verify "$receipts" || exit 1
-m -j4 Ardia JesusAssistant JesusPhoneAgent ${JESUSOS_MOBILE_APK:+JesusMobile} ${JESUSOS_WG_APK:+JesusWireGuard} JesusShortcutOverlay JesusRuntime selinux_policy precompiled_sepolicy
+m -j4 Ardia FDroid JesusAssistant JesusPhoneAgent ${JESUSOS_MOBILE_APK:+JesusMobile} ${JESUSOS_WG_APK:+JesusWireGuard} JesusShortcutOverlay JesusRuntime selinux_policy precompiled_sepolicy
 ```
 
 The peer is a product-only JNI library. Soong must select its product variant even on devices with product interface enforcement off. Use a private scratch directory outside the platform checkout for the APK check. Set `test_dir` to its absolute path and make the SDK and JDK available.

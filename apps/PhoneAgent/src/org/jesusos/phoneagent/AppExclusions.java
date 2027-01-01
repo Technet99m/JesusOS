@@ -19,6 +19,9 @@ final class AppExclusions {
         SharedPreferences.Editor edit = preferences(context).edit();
         if (denied) edit.putBoolean(packageName, true);
         else edit.remove(packageName);
-        return edit.commit();
+        boolean saved = edit.commit();
+        // Even if it wasn't saved, it applies until this process ends.
+        if (denied) NotificationAccess.forget(packageName);
+        return saved;
     }
 }

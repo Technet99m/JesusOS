@@ -81,12 +81,13 @@ type modelConfig struct {
 	}
 }
 
+// choices lists the models that can work in a new chat on this phone.
 func (config modelConfig) choices() modelList {
 	list := modelList{}
 	for _, p := range config.Providers {
 		if !p.Enabled || !p.Installed || p.ModelsRetained || p.Availability == "unavailable" ||
 			(p.Status != "ready" && p.Status != "warning") || p.Auth.Status == "unauthenticated" ||
-			len(p.SupportedRuntimeModes) > 0 && !slices.Contains(p.SupportedRuntimeModes, peerAccess) {
+			len(p.SupportedRuntimeModes) > 0 && !slices.Contains(p.SupportedRuntimeModes, fullAccess) {
 			continue
 		}
 		hidden := config.Settings.ProviderModelPreferences[p.InstanceID].HiddenModels
@@ -112,7 +113,7 @@ func (config modelConfig) choices() modelList {
 func (config modelConfig) needsRefresh() bool {
 	for _, p := range config.Providers {
 		if p.InstanceID == "codex" && p.Driver == "codex" && p.Enabled &&
-			(len(p.SupportedRuntimeModes) == 0 || slices.Contains(p.SupportedRuntimeModes, peerAccess)) {
+			(len(p.SupportedRuntimeModes) == 0 || slices.Contains(p.SupportedRuntimeModes, fullAccess)) {
 			return len(p.Models) == 0 || p.ModelsRetained || !p.Installed ||
 				p.Auth.Status == "unauthenticated" || p.Availability == "unavailable" ||
 				(p.Status != "ready" && p.Status != "warning")
@@ -147,7 +148,7 @@ func localModels(ctx context.Context, call func(context.Context, string, any, an
 	return updated.choices()
 }
 
-func (p *peerMCP) models(ctx context.Context, env string) modelList {
+func (p *peerMCP) models(ctx context.Context, env, access string) modelList {
 	var capabilities struct {
 		Providers []struct {
 			ProviderInstanceID string
@@ -167,7 +168,7 @@ func (p *peerMCP) models(ctx context.Context, env string) modelList {
 	}
 	list := modelList{}
 	for _, provider := range capabilities.Providers {
-		if !provider.CanRunChildTask || len(provider.RuntimeModes) > 0 && !slices.Contains(provider.RuntimeModes, peerAccess) {
+		if !provider.CanRunChildTask || len(provider.RuntimeModes) > 0 && !slices.Contains(provider.RuntimeModes, access) {
 			continue
 		}
 		for _, m := range provider.Models {
@@ -211,7 +212,7 @@ func (d *daemon) models(ctx context.Context, linked bool) []byte {
 			return failure(errUnavailable)
 		}
 		defer bridge.close()
-		list = bridge.models(ctx, s.EnvironmentID)
+		list = bridge.models(ctx, s.EnvironmentID, s.mode())
 		if now, active := d.peers.snapshot(); active != route || now.Removing || now.RouteID != s.RouteID {
 			return failure(errUnavailable)
 		}

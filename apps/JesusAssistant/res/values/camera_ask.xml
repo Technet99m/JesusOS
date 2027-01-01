@@ -22,6 +22,6 @@
     <string name="camera_ask_no_answer">No answer. The photo and question may already have been sent.</string>
     <string name="camera_ask_session_ended">The earlier question and answer are no longer available. You can ask a new question.</string>
     <string name="camera_ask_busy">The agent is busy, so this wasn’t sent. Try again in a moment.</string>
-    <string name="camera_ask_sign_in">You’re signed out, so there’s no answer. Sign in to Agents, then ask again.</string>
+    <string name="camera_ask_sign_in">You’re signed out, so there’s no answer. Sign in to T3 Code, then ask again.</string>
     <string name="camera_ask_cancelled">Cancelled. Nothing was sent.</string>
 </resources>

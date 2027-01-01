@@ -21,12 +21,15 @@
     <string name="peer_approve_title">What you allow</string>
     <string name="peer_approve_access">“Allow and link” gives this phone’s reply service access to T3 agent tools. With them it can read, start, continue and stop threads on this phone and on machines linked to it.</string>
     <string name="peer_approve_project">That permission isn’t limited to one project. This app limits itself to the one you choose next.</string>
-    <string name="peer_approve_mode">Approval required is the only access mode used. Agents must ask before actions that need approval. Full access is never requested.</string>
+    <string name="peer_approve_mode">New chats you start there have full access: their agents run commands and change files on that machine without asking. Agents in full access chats on this phone can use the link the same way, and change T3 settings and source control there. If the code allows less, the link gets less and agents there ask first. Existing chats keep their access.</string>
     <string name="peer_approve_time">Access lasts up to 30 days, including after a restart. Disconnecting removes it from this app. Nothing is linked until you tap the button.</string>
+    <string name="peer_access">New chats there</string>
+    <string name="peer_access_full">Full access. Agents don’t ask before they run commands or change files on that machine.</string>
+    <string name="peer_access_limited">Approval required. This link doesn’t allow full access, so agents there ask first, in T3. To change that, tap Disconnect, then link again with a new code that has T3’s standard permissions. If it stays like this, that machine sets the limit.</string>
     <string name="peer_url">HTTPS address of the other machine</string>
     <string name="peer_url_hint" translatable="false">https://t3.example.com</string>
     <string name="peer_code">New pairing code from that machine</string>
-    <string name="peer_code_note">In T3 on that machine, open Settings, then Connections, and create a code. Type it here. It stays hidden and this app doesn’t save it.</string>
+    <string name="peer_code_note">In T3 on that machine, open Settings, then Connections, and create a code with the standard permissions. Type it here. It stays hidden and this app doesn’t save it.</string>
     <string name="peer_link">Allow and link</string>
 
     <string name="peer_machine">Machine</string>
