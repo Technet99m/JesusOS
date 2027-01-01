@@ -10,6 +10,11 @@ if [[ -f $1/picker.so ]]; then
 fi
 if [[ -x $ardia/bin/ardia ]]; then
     web+=(--ro-bind "$ardia" /opt/ardia --setenv JESUSOS_ARDIA /opt/ardia)
+    # Ardia saves inside its hidden profile. Share one visible Downloads
+    # folder with the guest's editor and native file picker.
+    web+=(--perms 0700 --dir /home/phone/Downloads
+          --perms 0700 --dir /home/phone/.local/share/jesus-browser
+          --symlink /home/phone/Downloads /home/phone/.local/share/jesus-browser/Downloads)
 fi
 if [[ -d $deps/share/fonts/liberation ]]; then
     web+=(--ro-bind "$deps/share/fonts/liberation" /home/phone/.local/share/fonts/liberation)
