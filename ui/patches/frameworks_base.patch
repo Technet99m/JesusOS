@@ -455,10 +455,10 @@ index ab4e20498ca4580557386769f6541352294e2116..e200fe57e7ad21f55c80446143218d81
      }
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..0d42a86b685176d457544b421b714c793f34182e
+index 0000000000000000000000000000000000000000..9f010a87ef96546be2e6ae27421d52571d601798
 --- /dev/null
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,257 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -466,6 +466,9 @@ index 0000000000000000000000000000000000000000..0d42a86b685176d457544b421b714c79
 +package com.android.systemui.media.line
 +
 +import android.app.PendingIntent
++import android.graphics.Color
++import android.graphics.drawable.ColorDrawable
++import android.os.Bundle
 +import android.provider.Settings
 +import androidx.test.ext.junit.runners.AndroidJUnit4
 +import androidx.test.filters.SmallTest
@@ -497,6 +500,7 @@ index 0000000000000000000000000000000000000000..0d42a86b685176d457544b421b714c79
 +import org.mockito.kotlin.any
 +import org.mockito.kotlin.argumentCaptor
 +import org.mockito.kotlin.doReturn
++import org.mockito.kotlin.eq
 +import org.mockito.kotlin.mock
 +import org.mockito.kotlin.never
 +import org.mockito.kotlin.verify
@@ -584,9 +588,7 @@ index 0000000000000000000000000000000000000000..0d42a86b685176d457544b421b714c79
 +    fun appWithoutPlaybackState_hasTheButtonsOfItsNotification() =
 +        kosmos.runTest {
 +            val buttons =
-+                listOf("Like", "Play").map {
-+                    MediaNotificationAction(false, mock<PendingIntent>(), null, it)
-+                }
++                listOf("Like", "Play").map { notificationButton(it) }
 +            load(
 +                "song",
 +                song("One", playing = true)
@@ -599,6 +601,65 @@ index 0000000000000000000000000000000000000000..0d42a86b685176d457544b421b714c79
 +
 +            assertThat(underTest.active.value?.controls?.map { it.contentDescription })
 +                .containsExactly("Play")
++        }
++
++    @Test
++    fun appThatMarksNoButtons_hasTheFirstThreeThatWork() =
++        kosmos.runTest {
++            val buttons =
++                listOf(
++                    notificationButton("No icon").copy(icon = null),
++                    notificationButton("No action").copy(actionIntent = null),
++                    notificationButton("Back"),
++                    notificationButton("Play"),
++                    notificationButton("Next"),
++                    notificationButton("Like"),
++                )
++            val withoutMarks =
++                song("One", playing = true)
++                    .copy(
++                        semanticActions = null,
++                        actions = buttons,
++                        actionsToShowInCompact = emptyList(),
++                    )
++            load("song", withoutMarks)
++            assertThat(underTest.active.value?.controls?.map { it.contentDescription })
++                .containsExactly("Back", "Play", "Next")
++                .inOrder()
++
++            // The same if the app only marks buttons that do not work
++            load("song", withoutMarks.copy(actionsToShowInCompact = listOf(0, 1, 9)))
++            assertThat(underTest.active.value?.controls?.map { it.contentDescription })
++                .containsExactly("Back", "Play", "Next")
++                .inOrder()
++        }
++
++    @Test
++    fun buttonThatNeedsAuthentication_asksForIt() =
++        kosmos.runTest {
++            val intent = mock<PendingIntent>()
++            load(
++                "song",
++                song("One", playing = true)
++                    .copy(
++                        semanticActions = null,
++                        actions =
++                            listOf(
++                                MediaNotificationAction(
++                                    isAuthenticationRequired = true,
++                                    intent,
++                                    ICON,
++                                    "Like",
++                                )
++                            ),
++                        actionsToShowInCompact = emptyList(),
++                    ),
++            )
++
++            underTest.active.value!!.controls.single().action!!.run()
++
++            verify(activityStarter).dismissKeyguardThenExecute(any(), any(), eq(true))
++            verify(intent, never()).send(any<Bundle>())
 +        }
 +
 +    @Test
@@ -622,6 +683,14 @@ index 0000000000000000000000000000000000000000..0d42a86b685176d457544b421b714c79
 +            verify(activityStarter).postStartActivityDismissingKeyguard(app)
 +        }
 +
++    private fun notificationButton(name: String) =
++        MediaNotificationAction(
++            isAuthenticationRequired = false,
++            mock<PendingIntent>(),
++            ICON,
++            name,
++        )
++
 +    private fun load(key: String, data: MediaData) =
 +        listener.onMediaDataLoaded(key, oldKey = null, data, immediately = true)
 +
@@ -638,12 +707,13 @@ index 0000000000000000000000000000000000000000..0d42a86b685176d457544b421b714c79
 +            isPlaying = playing,
 +            lastActive = lastActive,
 +            semanticActions =
-+                MediaButton(playOrPause = MediaAction(null, action, "Pause", null)),
++                MediaButton(playOrPause = MediaAction(ICON, action, "Pause", null)),
 +        )
 +
 +    private companion object {
 +        const val USER = 0
 +        const val OTHER_USER = 10
++        val ICON = ColorDrawable(Color.WHITE)
 +    }
 +}
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModelTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModelTest.kt
@@ -4408,10 +4478,10 @@ index 0000000000000000000000000000000000000000..1e135b4e894997d92c061f0c93edea15
 +)
 diff --git a/packages/SystemUI/src/com/android/systemui/media/line/MediaLineView.kt b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineView.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..09664a080c222d127394a6e6b60a4fb8008bd444
+index 0000000000000000000000000000000000000000..ef03cdff3b29a85ad857f8ca060fcff5140139bc
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineView.kt
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,100 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -4431,58 +4501,80 @@ index 0000000000000000000000000000000000000000..09664a080c222d127394a6e6b60a4fb8
 +import com.android.systemui.media.controls.shared.model.MediaAction
 +import com.android.systemui.res.R
 +
-+/** The song and its controls in one line. A tap on the song opens the app. */
++/**
++ * The song and its controls in one line. A tap on the song opens the app.
++ *
++ * The views stay when the song changes, so that a touch or TalkBack's focus is not lost.
++ */
 +class MediaLineView(context: Context) : LinearLayout(context) {
 +    private var shown: MediaLine? = null
++
++    private val song =
++        TextView(context).apply {
++            typeface = Typeface.create(FONT, Typeface.NORMAL)
++            maxLines = 1
++            ellipsize = TruncateAt.END
++            gravity = Gravity.CENTER_VERTICAL
++        }
++    private val buttons = mutableListOf<ImageView>()
 +
 +    init {
 +        gravity = Gravity.CENTER_VERTICAL
 +        visibility = GONE
++        addView(song, LayoutParams(0, WRAP_CONTENT, 1f))
 +    }
 +
++    /** Called again with the same line whenever something around it changes. */
 +    fun show(line: MediaLine?) {
++        if (line === shown) return
 +        shown = line
-+        removeAllViews()
++        render()
++    }
++
++    private fun render() {
++        val line = shown
 +        visibility = if (line == null) GONE else VISIBLE
 +        if (line == null) return
-+        val song = TextView(context)
++        val size = resources.getDimensionPixelSize(R.dimen.jesus_lockscreen_control_size)
 +        song.text = line.text
 +        song.setTextSize(
 +            TypedValue.COMPLEX_UNIT_PX,
 +            resources.getDimension(R.dimen.jesus_lockscreen_text_size),
 +        )
 +        song.setTextColor(context.getColor(com.android.internal.R.color.materialColorOnSurface))
-+        song.typeface = Typeface.create(FONT, Typeface.NORMAL)
-+        song.maxLines = 1
-+        song.ellipsize = TruncateAt.END
-+        song.gravity = Gravity.CENTER_VERTICAL
-+        line.open?.let { open -> song.setOnClickListener { open() } }
-+        val size = resources.getDimensionPixelSize(R.dimen.jesus_lockscreen_control_size)
 +        song.minimumHeight = size
-+        addView(song, LayoutParams(0, WRAP_CONTENT, 1f))
-+        line.controls.forEach { addControl(it, size) }
++        song.setOnClickListener(line.open?.let { open -> OnClickListener { open() } })
++        song.isClickable = line.open != null
++
++        while (buttons.size > line.controls.size) removeView(buttons.removeAt(buttons.lastIndex))
++        while (buttons.size < line.controls.size) {
++            val button = ImageView(context)
++            button.scaleType = ImageView.ScaleType.FIT_CENTER
++            buttons += button
++            addView(button, LayoutParams(size, size))
++        }
++        buttons.zip(line.controls).forEach { (button, control) -> bind(button, control, size) }
 +    }
 +
-+    private fun addControl(control: MediaAction, size: Int) {
++    private fun bind(button: ImageView, control: MediaAction, size: Int) {
 +        // Two lines can show the same icon, and a drawable belongs to one view
-+        val icon = control.icon?.constantState?.newDrawable(resources)?.mutate() ?: return
-+        val button = ImageView(context)
-+        button.setImageDrawable(icon)
-+        button.setColorFilter(
-+            context.getColor(com.android.internal.R.color.materialColorPrimary)
-+        )
++        button.setImageDrawable(control.icon?.constantState?.newDrawable(resources)?.mutate())
++        button.setColorFilter(context.getColor(com.android.internal.R.color.materialColorPrimary))
 +        button.contentDescription = control.contentDescription
-+        button.scaleType = ImageView.ScaleType.FIT_CENTER
 +        val padding = resources.getDimensionPixelSize(R.dimen.jesus_lockscreen_control_padding)
 +        button.setPadding(padding, padding, padding, padding)
 +        button.setOnClickListener { control.action?.run() }
-+        addView(button, LayoutParams(size, size))
++        button.layoutParams =
++            button.layoutParams.apply {
++                width = size
++                height = size
++            }
 +    }
 +
 +    /** Also called when the accent colour changes. */
 +    override fun onConfigurationChanged(newConfig: Configuration) {
 +        super.onConfigurationChanged(newConfig)
-+        show(shown)
++        render()
 +    }
 +
 +    private companion object {
@@ -4492,10 +4584,10 @@ index 0000000000000000000000000000000000000000..09664a080c222d127394a6e6b60a4fb8
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..f4adb2a4e89f9c820e5a7431b37e2805fd0dfe43
+index 0000000000000000000000000000000000000000..108e6b6311f69a8db4a2f5636b288315d06d8beb
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,234 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -4678,14 +4770,26 @@ index 0000000000000000000000000000000000000000..f4adb2a4e89f9c820e5a7431b37e2805
 +            open = clickIntent?.let { intent -> { ifMeant { open(intent) } } },
 +        )
 +
-+    /** Apps without a playback state only have the buttons of their notification. */
++    /**
++     * Apps without a playback state only have the buttons of their notification. They mark the most
++     * important ones, but not all apps do.
++     */
 +    private fun MediaData.controls(): List<MediaAction> {
 +        semanticActions?.let {
 +            return listOfNotNull(it.prevOrCustom, it.playOrPause, it.nextOrCustom)
++                .filter(::isUsable)
 +        }
 +        val all = getNotificationActions(actions, activityStarter)
-+        return actionsToShowInCompact.mapNotNull(all::getOrNull)
++        return actionsToShowInCompact
++            .mapNotNull(all::getOrNull)
++            .filter(::isUsable)
++            .ifEmpty { all.filter(::isUsable) }
++            .take(MAX_CONTROLS)
 +    }
++
++    /** Without an icon there would be nothing to see, and without an action nothing to do. */
++    private fun isUsable(control: MediaAction) =
++        control.action != null && control.icon?.constantState != null
 +
 +    private fun ifMeant(action: () -> Unit) {
 +        if (!falsingManager.isFalseTap(FalsingManager.LOW_PENALTY)) action()
@@ -4712,6 +4816,10 @@ index 0000000000000000000000000000000000000000..f4adb2a4e89f9c820e5a7431b37e2805
 +        } else {
 +            activityStarter.postStartActivityDismissingKeyguard(intent)
 +        }
++    }
++
++    private companion object {
++        const val MAX_CONTROLS = 3
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
