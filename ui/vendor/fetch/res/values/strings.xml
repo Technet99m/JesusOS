@@ -26,6 +26,7 @@
     <string name="used">used</string>
     <string name="cache">cache</string>
     <string name="swap">swap</string>
+    <string name="free">%s free</string>
     <string name="load">load %s</string>
     <string name="received">received</string>
     <string name="sent">sent</string>

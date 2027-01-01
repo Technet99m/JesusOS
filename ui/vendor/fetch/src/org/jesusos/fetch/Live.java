@@ -23,6 +23,7 @@ import android.os.PowerManager;
  */
 public final class Live extends Service {
     // The launcher's LiveWidgets binds with these.
+    static final String SHOW_SUMMARY = "org.jesusos.fetch.action.SHOW_SUMMARY";
     static final String SHOW_INFO = "org.jesusos.fetch.action.SHOW_INFO";
     static final String SHOW_MONITOR = "org.jesusos.fetch.action.SHOW_MONITOR";
 
@@ -33,8 +34,17 @@ public final class Live extends Service {
     // Everything below belongs to this thread. It idles while no widget is on screen.
     private static Handler worker;
     private static final Sampler SAMPLER = new Sampler();
-    private static String shown = "";
+    private static String shown = "", summarised = "";
     private static boolean monitoring;
+
+    private final Runnable summary =
+            new Runnable() {
+                @Override
+                public void run() {
+                    summary(getApplicationContext());
+                    worker().postDelayed(this, INFO_MS);
+                }
+            };
 
     private final Runnable info =
             new Runnable() {
@@ -63,7 +73,7 @@ public final class Live extends Service {
         return new Binder();
     }
 
-    /** Instead of onBind if one kind comes back while the other one kept the service running. */
+    /** Instead of onBind if one kind comes back while another one kept the service running. */
     @Override
     public void onRebind(Intent intent) {
         show(intent.getAction());
@@ -72,7 +82,9 @@ public final class Live extends Service {
     @Override
     public boolean onUnbind(Intent intent) {
         // Queued behind a running update, so this also removes the one it posts.
-        if (SHOW_INFO.equals(intent.getAction())) {
+        if (SHOW_SUMMARY.equals(intent.getAction())) {
+            worker().post(() -> worker().removeCallbacks(summary));
+        } else if (SHOW_INFO.equals(intent.getAction())) {
             worker().post(() -> worker().removeCallbacks(info));
         } else if (SHOW_MONITOR.equals(intent.getAction())) {
             worker().post(
@@ -87,7 +99,9 @@ public final class Live extends Service {
     }
 
     private void show(String action) {
-        if (SHOW_INFO.equals(action)) {
+        if (SHOW_SUMMARY.equals(action)) {
+            worker().post(summary);
+        } else if (SHOW_INFO.equals(action)) {
             worker().post(info);
         } else if (SHOW_MONITOR.equals(action)) {
             worker().post(
@@ -136,6 +150,16 @@ public final class Live extends Service {
             worker = new Handler(thread.getLooper());
         }
         return worker;
+    }
+
+    private static void summary(Context app) {
+        FetchWidget.Values values = new FetchWidget.Values(app);
+        String current = values.signature();
+        if (current.equals(summarised)) return;
+        AppWidgetManager manager = AppWidgetManager.getInstance(app);
+        int[] ids = manager.getAppWidgetIds(new ComponentName(app, FetchWidget.class));
+        FetchWidget.update(app, manager, values, ids);
+        summarised = current;
     }
 
     private static void info(Context app) {
