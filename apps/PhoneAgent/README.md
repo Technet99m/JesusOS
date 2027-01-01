@@ -43,17 +43,19 @@ Phone Use asks only before security, privacy, account or app changes and before 
 | Goes ahead                                                     | Waits for you, once per action                                 |
 | -------------------------------------------------------------- | -------------------------------------------------------------- |
 | Opening apps, reading, scrolling, searching                    | Sending, posting, replying to an invitation, calling           |
-| Writing and changing a draft                                   | Buying, paying, ordering, subscribing                          |
+| Writing, changing and saving a draft                           | Buying, paying, ordering, subscribing                          |
 | Display, sound, rotation, vibration, Battery Saver             | Deleting, resetting, discarding                                |
 | Wi-Fi, Bluetooth and airplane mode, and networks already saved | Joining a new network, pairing a device                        |
 | Calendar events without guests                                 | Saving or leaving an event with guests                         |
+|                                                                | Overwriting, and what the app says can't be undone             |
 |                                                                | Installing, updating, removing or force stopping apps          |
 |                                                                | Permissions, privacy and security switches, signing in and out |
 |                                                                | Other changes in Settings, and controls nobody can read        |
 
 - The controller checks the screen right before it acts, and holds the run. The question names the app, the control and the text it found. Quick Chat shows it when its card is on the screen, otherwise a bar over the app does.
 - **Allow**, **Send** or **Save** covers this one action. **Edit** replaces a message first, and **Skip** refuses. The same action a second time is a new question with a new ID.
-- After an answer, the controller reads the screen again. If the app, the text or the control changed, nothing is tapped. A locked phone, a stopped run, a question nothing could show and no answer within its time all count as no.
+- A button that confirms something, such as **Confirm purchase** or **Save**, is judged by its own words and by all that the screen says. That includes text too long for the question.
+- After an answer, the controller reads the screen again. If the app, the text or the control changed, nothing is tapped. After **Edit**, everything else in the window has to be the same too, such as its recipients and attachments. Otherwise it asks again. A locked phone, a stopped run, **Stop** in the chat that asks, a question nothing could show and no answer within its time all count as no.
 - Text that is cut off can't be allowed here. Finish that step on the phone yourself.
 - Android's own permission dialogs, lock screen and protected windows stay out of reach, also after an **Allow**.
 - Only the built-in, same-signer assistant can read or answer a question. The local agent service, T3, a shell command and the model can't, whatever mode the chat is in.
@@ -65,7 +67,8 @@ Code in this app that acts without a Phone Use run asks through `Asks.approve`. 
 The rules know only what the accessibility tree says, and the words of ten languages (English, Ukrainian, Russian, German, French, Spanish, Portuguese, Italian, Polish and Dutch).
 
 - In another language, a button that the rules can't read asks. So do buttons without a name and taps on a drawn surface, such as a game or a map. Expect more questions there.
-- A readable label outside the word lists goes ahead. So does a list entry that deletes or sends without saying so, and an app that hides its text or mislabels a control.
+- A readable label outside the word lists goes ahead if the screen has no warning either. So does a list entry of more than four words, because it can quote anything, and an app that hides its text or mislabels a control.
+- Recipients shown as chips or only as a picture aren't named in the question. Check them on the screen.
 - An app can send or save by itself, for example when a draft closes.
 
 This is a check on Phone Use, not a sandbox for the app in front. Don't rely on it with accounts you can't afford to lose.

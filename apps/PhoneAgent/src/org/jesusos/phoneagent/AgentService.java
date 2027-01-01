@@ -301,6 +301,8 @@ public final class AgentService extends AccessibilityService {
     public void onDestroy() {
         if (service == this) {
             stop();
+            Asks.barGone();
+            hideQuestion();
             service = null;
         }
         unregisterReceiver(screenOff);
@@ -424,6 +426,8 @@ public final class AgentService extends AccessibilityService {
                 return R.string.ask_buy;
             case AskFirst.DELETE:
                 return R.string.ask_delete;
+            case AskFirst.FINAL:
+                return R.string.ask_final;
             case AskFirst.APP:
                 return R.string.ask_app;
             case AskFirst.ACCESS:
@@ -963,7 +967,8 @@ public final class AgentService extends AccessibilityService {
                             now.screen,
                             Asks.app(AgentService.this, target, apps.get(target)),
                             decision);
-            if (permit.take(ask, decision, SystemClock.elapsedRealtime())) return false;
+            String place = ask == null ? "" : now.around(ask.field);
+            if (permit.take(ask, decision, place, SystemClock.elapsedRealtime())) return false;
             if (!interactive) {
                 // A task without a chat has nowhere to ask.
                 end("declined", "This step needs you. Stopped.");
@@ -1008,12 +1013,12 @@ public final class AgentService extends AccessibilityService {
                         long time = SystemClock.elapsedRealtime();
                         switch (how) {
                             case Asks.ACCEPT:
-                                permit.accept(ask, decision, time);
+                                permit.accept(ask, decision, now.around(ask.field), time);
                                 // Reads the screen again and acts only if it is still the same.
                                 act(decision, action);
                                 break;
                             case Asks.EDIT:
-                                permit.edit(ask, text, time);
+                                permit.edit(ask, text, now.around(ask.field), time);
                                 last = "edited";
                                 previousRevision = null;
                                 typed = text;
@@ -1031,7 +1036,10 @@ public final class AgentService extends AccessibilityService {
                     700);
         }
 
-        /** Puts the user's own wording in the field. The model then sends it, without a question. */
+        /**
+         * Puts the user's own wording in the field. The model then sends it, without a question if
+         * nothing else has changed.
+         */
         private void replace(Observation now, int field, String text) {
             if (!live()) return;
             reader.execute(
