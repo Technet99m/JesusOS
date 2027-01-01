@@ -1076,6 +1076,49 @@ index eb9cba8..b7276cb 100644
      View overflowMenuButton = findViewById(R.id.dialpad_overflow);
      overflowMenuButton.setVisibility(canBeEdited ? View.VISIBLE : View.GONE);
  
+diff --git a/java/com/android/dialer/dialpadview/PhoneLabel.java b/java/com/android/dialer/dialpadview/PhoneLabel.java
+new file mode 100644
+index 0000000..ae53506
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/PhoneLabel.java
+@@ -0,0 +1,37 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.dialpadview;
++
++import android.text.TextPaint;
++import android.widget.TextView;
++
++/** Keeps the words of a short label whole when large text leaves too little room for them. */
++public final class PhoneLabel {
++  private PhoneLabel() {}
++
++  /** The given text size, or the largest smaller one at which every word fits into the width. */
++  public static float fit(TextView label, float textSize, int width) {
++    float widest = widestWord(label, textSize);
++    if (widest <= width) {
++      return textSize;
++    }
++    float smaller = (float) Math.floor(textSize * width / widest);
++    // Rounded glyph widths don't shrink evenly.
++    while (smaller > 1 && widestWord(label, smaller) > width) {
++      smaller--;
++    }
++    return Math.max(1, smaller);
++  }
++
++  static float widestWord(TextView label, float textSize) {
++    TextPaint paint = new TextPaint(label.getPaint());
++    paint.setTextSize(textSize);
++    float widest = 0;
++    for (String word : label.getText().toString().split("\\s+")) {
++      widest = Math.max(widest, paint.measureText(word));
++    }
++    return widest;
++  }
++}
 diff --git a/java/com/android/dialer/dialpadview/PhoneMark.java b/java/com/android/dialer/dialpadview/PhoneMark.java
 new file mode 100644
 index 0000000..7e5877b
@@ -1162,6 +1205,71 @@ index 0000000..7e5877b
 +      }
 +    }
 +    if (pulse && isShown()) postInvalidateDelayed(450);
++  }
++}
+diff --git a/java/com/android/dialer/dialpadview/PhoneRecentsButton.java b/java/com/android/dialer/dialpadview/PhoneRecentsButton.java
+new file mode 100644
+index 0000000..96f792c
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/PhoneRecentsButton.java
+@@ -0,0 +1,59 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.dialpadview;
++
++import android.content.Context;
++import android.text.Layout;
++import android.text.StaticLayout;
++import android.text.TextPaint;
++import android.util.AttributeSet;
++import android.util.TypedValue;
++import android.widget.Button;
++
++/**
++ * The key left of the call button. With large text it first grows towards the call button, then
++ * its text gets smaller, so no word breaks and no line is cut.
++ */
++public final class PhoneRecentsButton extends Button {
++  private final int usualWidth;
++  private final float usualTextSize;
++
++  public PhoneRecentsButton(Context context, AttributeSet attrs) {
++    super(context, attrs);
++    usualWidth = getMaxWidth();
++    usualTextSize = getTextSize();
++  }
++
++  @Override
++  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++    int padding = getCompoundPaddingLeft() + getCompoundPaddingRight();
++    int widest = (int) Math.ceil(PhoneLabel.widestWord(this, usualTextSize)) + padding;
++    int width = Math.min(MeasureSpec.getSize(widthMeasureSpec), Math.max(usualWidth, widest));
++    int height =
++        MeasureSpec.getSize(heightMeasureSpec) - getCompoundPaddingTop() - getCompoundPaddingBottom();
++    float textSize = PhoneLabel.fit(this, usualTextSize, width - padding);
++    while (textSize > 1 && !fits(textSize, width - padding, height)) {
++      textSize--;
++    }
++    if (textSize != getTextSize()) {
++      setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
++    }
++    if (width != getMaxWidth()) {
++      setMaxWidth(width);
++    }
++    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++  }
++
++  private boolean fits(float textSize, int width, int height) {
++    TextPaint paint = new TextPaint(getPaint());
++    paint.setTextSize(textSize);
++    Layout text =
++        StaticLayout.Builder.obtain(getText(), 0, getText().length(), paint, Math.max(0, width))
++            .setIncludePad(getIncludeFontPadding())
++            .setUseLineSpacingFromFallbacks(true)
++            .build();
++    return text.getLineCount() <= getMaxLines() && text.getHeight() <= height;
 +  }
 +}
 diff --git a/java/com/android/dialer/dialpadview/res/drawable/phone_answer.xml b/java/com/android/dialer/dialpadview/res/drawable/phone_answer.xml
@@ -1273,7 +1381,7 @@ index 0000000..441ee70
 +  </item>
 +</ripple>
 diff --git a/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml b/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml
-index 71c2977..dbe1c9f 100644
+index 71c2977..60348f3 100644
 --- a/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml
 +++ b/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml
 @@ -19,23 +19,25 @@
@@ -1306,7 +1414,7 @@ index 71c2977..dbe1c9f 100644
      <!-- "Dialpad chooser" UI, shown only when the user brings up the
               Dialer while a call is already in progress.
               When this UI is visible, the other Dialer elements
-@@ -64,9 +66,33 @@
+@@ -64,9 +66,47 @@
        android:layout_centerHorizontal="true"
        android:contentDescription="@string/description_dial_button"
        android:src="@drawable/quantum_ic_call_vd_theme_24"
@@ -1318,21 +1426,35 @@ index 71c2977..dbe1c9f 100644
        app:colorControlNormal="?colorIconOnUnthemedDarkBackground"
        app:elevation="@dimen/floating_action_button_translation_z"/>
 +
-+  <android.widget.Button
-+      android:id="@+id/phone_recents"
++  <!-- Marks the place of the call button, also while that is gone. -->
++  <Space
++      android:id="@+id/phone_call_space"
++      android:layout_width="@dimen/floating_action_button_width"
++      android:layout_height="0dp"
++      android:layout_centerHorizontal="true"/>
++
++  <FrameLayout
 +      android:layout_width="wrap_content"
 +      android:layout_height="56dp"
 +      android:layout_marginStart="12dp"
++      android:layout_marginEnd="8dp"
 +      android:layout_alignParentStart="true"
-+      android:layout_alignBottom="@id/dialpad_floating_action_button"
-+      android:background="@drawable/phone_key"
-+      android:paddingHorizontal="12dp"
-+      android:maxWidth="92dp"
-+      android:maxLines="2"
-+      android:ellipsize="end"
-+      android:text="@string/tab_title_call_history"
-+      android:textColor="@color/phone_accent"
-+      android:textAllCaps="false"/>
++      android:layout_toStartOf="@id/phone_call_space"
++      android:layout_alignBottom="@id/dialpad_floating_action_button">
++
++    <com.android.dialer.dialpadview.PhoneRecentsButton
++        android:id="@+id/phone_recents"
++        android:layout_width="wrap_content"
++        android:layout_height="match_parent"
++        android:background="@drawable/phone_key"
++        android:paddingHorizontal="12dp"
++        android:maxWidth="92dp"
++        android:maxLines="2"
++        android:ellipsize="end"
++        android:text="@string/tab_title_call_history"
++        android:textColor="@color/phone_accent"
++        android:textAllCaps="false"/>
++  </FrameLayout>
 +
 +  <FrameLayout
 +      android:id="@+id/phone_delete_slot"
@@ -1516,19 +1638,75 @@ index fd7d1c4..d35087c 100644
  
      @Override
      public boolean onDialpadSpacerTouchWithEmptyQuery() {
+diff --git a/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java b/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
+index 7766687..573ef03 100644
+--- a/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
++++ b/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
+@@ -90,6 +90,26 @@ public final class BottomNavBar extends LinearLayout {
+     voicemail.setOnClickListener(v -> selectTab(TabIndex.VOICEMAIL));
+   }
+ 
++  /** With large text all labels get the same smaller size, so that no word breaks. */
++  @Override
++  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++    List<BottomNavItem> shown = new ArrayList<>();
++    for (BottomNavItem item : new BottomNavItem[] {speedDial, callLog, contacts, voicemail}) {
++      if (item.getVisibility() != View.GONE) {
++        shown.add(item);
++      }
++    }
++    int width = MeasureSpec.getSize(widthMeasureSpec) / shown.size();
++    float textSize = Float.MAX_VALUE;
++    for (BottomNavItem item : shown) {
++      textSize = Math.min(textSize, item.fittingTextSize(width));
++    }
++    for (BottomNavItem item : shown) {
++      item.setLabelTextSize(textSize);
++    }
++    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++  }
++
+   private void setSelected(View view) {
+     speedDial.setSelected(view == speedDial);
+     callLog.setSelected(view == callLog);
 diff --git a/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java b/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
-index 7cc457a..df4ca42 100644
+index 7cc457a..3de5cef 100644
 --- a/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
 +++ b/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
-@@ -37,7 +37,6 @@ import androidx.annotation.StringRes;
+@@ -21,6 +21,7 @@ import android.animation.ValueAnimator;
+ import android.content.Context;
+ import android.content.res.ColorStateList;
+ import android.util.AttributeSet;
++import android.util.TypedValue;
+ import android.view.View;
+ import android.widget.FrameLayout;
+ import android.widget.ImageView;
+@@ -37,7 +38,7 @@ import androidx.annotation.StringRes;
  import com.android.dialer.R;
  import com.android.dialer.common.Assert;
  import com.android.dialer.common.MathUtil;
 -import com.android.dialer.util.DialerUtils;
++import com.android.dialer.dialpadview.PhoneLabel;
  import com.android.incallui.answer.impl.utils.Interpolators;
  
  import com.google.android.material.navigation.NavigationBarItemView;
-@@ -76,12 +75,10 @@ final class BottomNavItem extends LinearLayout {
+@@ -50,6 +51,7 @@ final class BottomNavItem extends LinearLayout {
+   private ValueAnimator activeIndicatorAnimator;
+   private ImageView image;
+   private TextView text;
++  private float usualTextSize;
+   private TextView notificationBadge;
+   private @DrawableRes int drawableRes;
+   private @DrawableRes int drawableResSelected;
+@@ -69,6 +71,7 @@ final class BottomNavItem extends LinearLayout {
+     activeIndicatorView.setBackgroundResource(R.drawable.pill);
+     image = findViewById(R.id.bottom_nav_item_image);
+     text = findViewById(R.id.bottom_nav_item_text);
++    usualTextSize = text.getTextSize();
+     notificationBadge = findViewById(R.id.notification_badge);
+     initialized = true;
+   }
+@@ -76,12 +79,10 @@ final class BottomNavItem extends LinearLayout {
    @Override
    public void setSelected(boolean selected) {
      super.setSelected(selected);
@@ -1544,6 +1722,26 @@ index 7cc457a..df4ca42 100644
  
      float newIndicatorProgress = selected ? 1F : 0F;
      maybeAnimateActiveIndicatorToProgress(newIndicatorProgress);
+@@ -127,6 +128,19 @@ final class BottomNavItem extends LinearLayout {
+     image.setImageResource(drawableRes);
+   }
+ 
++  /** The text size at which the words of the label fit into an item of this width. */
++  float fittingTextSize(@Px int width) {
++    MarginLayoutParams params = (MarginLayoutParams) text.getLayoutParams();
++    return PhoneLabel.fit(
++        text, usualTextSize, width - params.getMarginStart() - params.getMarginEnd());
++  }
++
++  void setLabelTextSize(float textSize) {
++    if (textSize != text.getTextSize()) {
++      text.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
++    }
++  }
++
+   void setNotificationCount(int count) {
+     Assert.checkArgument(count >= 0, "Invalid count: " + count);
+     if (count == 0) {
 diff --git a/java/com/android/dialer/main/impl/bottomnav/res/drawable/notification_badge.xml b/java/com/android/dialer/main/impl/bottomnav/res/drawable/notification_badge.xml
 index 65bc8f9..77523c0 100644
 --- a/java/com/android/dialer/main/impl/bottomnav/res/drawable/notification_badge.xml
@@ -1574,10 +1772,10 @@ index 668a655..09dcb23 100644
  
    <include
 diff --git a/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_item.xml b/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_item.xml
-index 7f4cacf..12b5c03 100644
+index 7f4cacf..30d7a3e 100644
 --- a/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_item.xml
 +++ b/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_item.xml
-@@ -65,19 +65,20 @@
+@@ -65,19 +65,21 @@
          android:minWidth="20dp"
          android:gravity="center"
          android:textSize="12sp"
@@ -1594,6 +1792,7 @@ index 7f4cacf..12b5c03 100644
 +      android:fontFamily="variable-label-medium-emphasized"
        android:layout_width="wrap_content"
        android:layout_height="wrap_content"
++      android:layout_marginHorizontal="4dp"
        android:layout_marginBottom="16dp"
        android:gravity="center_horizontal"
        android:textSize="12sp"
