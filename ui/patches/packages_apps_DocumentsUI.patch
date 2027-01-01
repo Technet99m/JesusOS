@@ -1244,10 +1244,10 @@ index aba8af7..05627b0 100644
          assert (!mSearchManager.isSearching());
 diff --git a/src/com/android/documentsui/files/PlacesController.java b/src/com/android/documentsui/files/PlacesController.java
 new file mode 100644
-index 0000000..fe9c208
+index 0000000..0177739
 --- /dev/null
 +++ b/src/com/android/documentsui/files/PlacesController.java
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,206 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1385,20 +1385,22 @@ index 0000000..fe9c208
 +        boolean home = isHome();
 +        if (mSearchLine != null) mSearchLine.setVisibility(home ? View.VISIBLE : View.GONE);
 +        mActivity.updateSortHeader();
++        // A search from the home screen ends there, so it has only a list too.
++        if (mState.stack.isRecents()) {
++            hide(R.id.sub_menu_grid);
++            hide(R.id.sub_menu_list);
++        }
 +        if (!home) return;
 +
 +        Toolbar toolbar = mActivity.findViewById(R.id.toolbar);
 +        toolbar.setTitle(R.string.files_label);
 +        mActivity.findViewById(R.id.search_chip_group).setVisibility(View.GONE);
-+        if (mMenu == null) return;
-+        hide(R.id.sub_menu_grid);
-+        hide(R.id.sub_menu_list);
 +        // The line at the bottom does the same.
 +        if (mSearchLine != null) hide(R.id.option_menu_search);
 +    }
 +
 +    private void hide(@IdRes int id) {
-+        MenuItem item = mMenu.findItem(id);
++        MenuItem item = mMenu == null ? null : mMenu.findItem(id);
 +        if (item != null) item.setVisible(false);
 +    }
 +
