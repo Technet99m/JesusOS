@@ -26,6 +26,10 @@ check that the first question carried the picture and app label, and that
 the follow-up reached the same thread exactly once. It exercises the
 service. Android still needs a separate test for the card and text insertion.
 
+`peer` links with a standard code and with one that allows less. The provider writes
+the approval policy and sandbox of each thread to `access.jsonl`, which shows what a
+new chat really got.
+
 Each of the two builds may take another 180 s. The first run fills the Go cache.
 
 | Variable       | Value                                                                                                       |

@@ -97,9 +97,10 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 	}
 	t.bridge, t.route, t.project, t.label = bridge, route, s.ProjectID, s.Label
 	fresh := r.ThreadID == ""
-	if r.ModelSelection != nil && !bridge.models(ctx, t.env).supports(*r.ModelSelection) {
+	if r.ModelSelection != nil && !bridge.models(ctx, t.env, s.mode()).supports(*r.ModelSelection) {
 		return modelUnavailable
 	}
+	t.capped = s.mode() != fullAccess
 	file := r.Context != nil && (len(r.Context.Picture) > 0 || r.Context.File != nil)
 	client := fresh && file || thread != nil && thread.Client
 	// Read through the link even when file access has expired. A missing
@@ -135,13 +136,26 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 			return err
 		}
 	} else {
+		access := s.mode()
 		submit := func() (peerRun, error) {
 			if fresh {
-				return bridge.launch(ctx, t.env, s.ProjectID, r.prompt(), r.CommandID, r.ModelSelection)
+				return bridge.launch(ctx, t.env, s.ProjectID, r.prompt(), r.CommandID, access, r.ModelSelection)
 			}
 			return bridge.send(ctx, t.env, r.ThreadID, r.prompt(), r.CommandID)
 		}
 		run, err := submit()
+		if err == modeRefused && access != peerAccess {
+			// The link there has less access than was approved here, or the machine is managed.
+			// Nothing has started. Settings and the card say so from now on.
+			if err := t.capLink(s.RouteID); err != nil {
+				return err
+			}
+			access = peerAccess
+			run, err = submit()
+		}
+		if err == modeRefused {
+			return refused
+		}
 		// A missing answer is ambiguous. Reuse T3's idempotency key once,
 		// never downgrade it to a definitive refusal after a lost reply.
 		if err == disconnected && ctx.Err() == nil {
@@ -159,6 +173,23 @@ func (t *replyTarget) remote(ctx context.Context, r *cardRequest) error {
 		r.ThreadID, r.TurnID, r.MessageID = run.ThreadID, run.RunID, run.MessageID
 	}
 	return t.remember(r, original, s.RouteID, fresh, client)
+}
+
+// capLink remembers that this link gives no full access. Only linking again can raise it.
+func (t *replyTarget) capLink(selection string) error {
+	h := &t.daemon.peers
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.route != t.route || t.route.lifetime.Err() != nil || h.state.RouteID != selection {
+		return disconnected
+	}
+	s := h.state
+	s.Access = peerAccess
+	if t.daemon.savePeer(s) != nil {
+		return disconnected
+	}
+	t.capped = true
+	return nil
 }
 
 // Only a definitive 401 invalidates the attachment session. An old stream
@@ -229,6 +260,8 @@ func (t *replyTarget) dispatchFiles(ctx context.Context, r *cardRequest, direct 
 	if err := direct.get(ctx, "/api/orchestration/shell", &sh); err != nil {
 		return err
 	}
+	state, _ := t.daemon.peers.snapshot()
+	mode := state.mode()
 	matches := func(th thread) bool { return th.ID == r.ThreadID }
 	allowed := func() bool {
 		i := slices.IndexFunc(sh.Threads, matches)
@@ -236,7 +269,7 @@ func (t *replyTarget) dispatchFiles(ctx context.Context, r *cardRequest, direct 
 			return false
 		}
 		th := sh.Threads[i]
-		return th.ProjectID == t.project && th.DeletedAt == nil && th.ArchivedAt == nil && th.RuntimeMode == peerAccess && th.InteractionMode == "default"
+		return th.ProjectID == t.project && th.DeletedAt == nil && th.ArchivedAt == nil && (mode == fullAccess || th.RuntimeMode == peerAccess) && th.InteractionMode == "default"
 	}
 	if r.ThreadID == "" {
 		i := slices.IndexFunc(sh.Projects, func(p project) bool {
@@ -250,7 +283,6 @@ func (t *replyTarget) dispatchFiles(ctx context.Context, r *cardRequest, direct 
 		// The thread ID is derived from the command ID, and the client
 		// preserves the phone's message ID. Never adopt a foreign thread.
 		if slices.ContainsFunc(sh.Threads, matches) {
-			state, _ := t.daemon.peers.snapshot()
 			known := state.thread(r.ThreadID)
 			if known == nil || !known.Client || !allowed() {
 				return refused
@@ -260,7 +292,7 @@ func (t *replyTarget) dispatchFiles(ctx context.Context, r *cardRequest, direct 
 			return err
 		}
 		model := r.creationModel(sh.Projects[i].DefaultModelSelection)
-		if err := direct.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "remote-create"), "threadId": r.ThreadID, "projectId": t.project, "title": "From phone", "modelSelection": model, "runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"}); err != nil {
+		if err := direct.dispatch(ctx, map[string]any{"type": "thread.create", "commandId": relatedID(r.CommandID, "remote-create"), "threadId": r.ThreadID, "projectId": t.project, "title": "From phone", "modelSelection": model, "runtimeMode": mode, "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "mobile"}); err != nil {
 			// The deterministic ID is still available to a replay, but a
 			// lost acknowledgement is not proof that the thread exists.
 			r.ThreadID = ""

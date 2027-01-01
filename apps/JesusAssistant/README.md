@@ -14,13 +14,14 @@ Settings are in Android’s **Settings → T3 Code**, under **Settings** when yo
 - **Connection:** tap to test the phone’s service, the sign-in server and the model server.
 - **Saved drafts** and **Diagnostics:** the offline text panel, and a report while phone access is on.
 - **quick-chat:** turn off the corner swipe, the attached screen or the **Rewrite** entry in Android's text menu.
-- **Ask me before:** messages and calendar changes are on, settings changes are off. [Phone Use](../PhoneAgent/README.md#ask-me-before) keeps the rules and stops before it acts.
+
+What the phone asks before it acts is fixed and has no switch here. See [what waits for your OK](../PhoneAgent/README.md#what-waits-for-your-ok).
 
 Android's Settings shows the state next to **T3 Code**. It reads it from `content://org.jesusos.assistant.status`, and shows nothing when the state is unknown.
 
 ## Quick Chats
 
-Start a question from the phone shortcut or camera on **This phone**. A new conversation, including a rewrite or a quick Phone Use request, goes to **T3 Code → History** by default. Search by title or project. A title starts with the typed instruction and leaves out the attached draft and picture. **Open chat** and History lead back to the same conversation for replies and approvals.
+Start a question from the phone shortcut or camera on **This phone**. A new conversation, including a rewrite or a quick Phone Use request, goes to **T3 Code → History** by default. Search by title or project. A new chat starts in **Full access**. T3's own default for other chats and the mode of existing ones stay as they are. A title starts with the typed instruction and leaves out the attached draft and picture. **Open chat** and History lead back to the same conversation for replies and approvals.
 
 **Promote to thread** removes the Quick Chat tag in place. It keeps the project, messages and running work. **Hide finished chats after 30 days** is off by default and affects only the History list. Search includes those chats even with the filter on. Nothing is archived or deleted.
 
@@ -49,6 +50,7 @@ The camera’s **Ask** button opens the same prompt with the photo.
 ## Link an agent to a project
 
 1. On the other machine, create a new pairing code in T3. In **Settings → T3 Code → Link an agent**, enter its HTTPS address and code. Android may request local network access. Review the scope and choose **Allow and link**.
+   The code needs T3's standard permissions, which include changing settings and source control. New chats on that machine then start in **Full access**, so their agents don't ask before commands or file changes. With a code that allows less, or with a link made before this version, new chats start in **Approval required** and the screen says so under **New chats there**. To change that, disconnect and link again with a new code. Chats that exist keep their mode.
 2. Pick one project. Open the shortcut over an app and choose the machine before asking a question. A new conversation starts on **This phone** unless you select the other machine. Follow-ups stay in the chosen thread.
 3. For a screenshot or document, enable **Pictures and files** with a second, fresh code from the same machine. The client session can read and operate threads across that server. The phone limits its use to your chosen project and the conversations it opens. A chat started with a file uses this client to continue and stop that chat.
 4. In another app, use **Share → Ask agent** for text or one file. Review the preview and the destination, enter a request and tap **Send**. A file must have a temporary read grant and be a JPEG, PNG, PDF or plain text file of at most 256 KiB. Very large images and messages that exceed the encoded request limit are refused. A PDF preview shows its name and size only. The separate **Use in T3 Code** text option still prepares a quote.

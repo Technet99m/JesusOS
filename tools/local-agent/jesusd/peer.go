@@ -22,12 +22,22 @@ type peerState struct {
 	Origin, CA, Address                    string
 	EnvironmentID, Label, Grant, FileToken string
 	ProjectID, Project, RouteID            string
-	Threads                                []peerThread
-	Prompts                                []peerPrompt
+	// The access of both the link and the grant. A file without it is from before full access.
+	Access  string `json:",omitempty"`
+	Threads []peerThread
+	Prompts []peerPrompt
+}
+
+// mode is the one for new threads on the linked machine, never above what the user approved there.
+func (s peerState) mode() string {
+	if s.Access == fullAccess {
+		return fullAccess
+	}
+	return peerAccess
 }
 
 // A thread created by the attachment client can't be continued with
-// t3_thread_send on an approval-required link. Keep the original authority
+// t3_thread_send if the link has less access. Keep the original authority
 // fixed for every follow-up. Never retry a refused command on another route.
 type peerThread struct {
 	ID     string
@@ -173,7 +183,11 @@ func (d *daemon) peerCommand(line []byte) []byte {
 			choices = append(choices, map[string]string{"id": p.ID, "title": p.Title})
 		}
 	}
-	b, err := json.Marshal(map[string]any{"environmentId": s.EnvironmentID, "label": s.Label, "origin": s.Origin, "routeId": s.RouteID, "projectId": s.ProjectID, "project": s.Project, "projects": choices, "attachments": s.FileToken != "", "removing": s.Removing})
+	access := ""
+	if s.EnvironmentID != "" && !s.Removing {
+		access = s.mode()
+	}
+	b, err := json.Marshal(map[string]any{"access": access, "environmentId": s.EnvironmentID, "label": s.Label, "origin": s.Origin, "routeId": s.RouteID, "projectId": s.ProjectID, "project": s.Project, "projects": choices, "attachments": s.FileToken != "", "removing": s.Removing})
 	if err != nil {
 		return failure(errInternal)
 	}
@@ -250,6 +264,10 @@ func (d *daemon) configurePeer(ctx context.Context, r peerRequest) ([]peerProjec
 	if r.Action == "link" || r.Action == "unlink" {
 		scopes = append(scopes, "access:write", "access:read")
 	}
+	if r.Action == "link" {
+		// Whoever approves a grant needs its scopes.
+		scopes = append(scopes, "settings:write", "source-control:write")
+	}
 	api, release, err := d.replyAPI(ctx, scopes...)
 	if err != nil {
 		return nil, err
@@ -301,14 +319,22 @@ func (d *daemon) configurePeer(ctx context.Context, r peerRequest) ([]peerProjec
 			return nil, refused
 		}
 		var link struct{ EnvironmentID, Access string }
-		err = api.call(ctx, "peerLinks.link", map[string]any{"url": "http://" + route.addr, "pairingCode": r.PairingCode, "access": "approval-required"}, &link)
-		if err != nil || link.EnvironmentID != s.EnvironmentID || link.Access != "approval-required" {
+		access := fullAccess
+		ask := func() error {
+			return api.call(ctx, "peerLinks.link", map[string]any{"url": "http://" + route.addr, "pairingCode": r.PairingCode, "access": access}, &link)
+		}
+		// A code made for less is refused before it is used. Then link with what it allows, and say so.
+		if err = ask(); err == refused && ctx.Err() == nil {
+			access = peerAccess
+			err = ask()
+		}
+		if err != nil || link.EnvironmentID != s.EnvironmentID || link.Access != access {
 			if err == refused {
 				_ = setRoute(peerState{}, nil)
 			}
 			return nil, refused
 		}
-		s.Grant, err = api.approveBridge(ctx)
+		s.Grant, s.Access, err = api.approveBridge(ctx, access)
 		if err != nil {
 			return nil, err
 		}

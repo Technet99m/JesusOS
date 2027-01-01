@@ -288,6 +288,23 @@ func TestLateAnswerIsReportedWithoutARequest(t *testing.T) {
 	}
 }
 
+// T3 refuses the answer only after the request has closed. The card still has to hear it, for exactly that request.
+func TestLateRefusalIsReportedWithoutARequest(t *testing.T) {
+	p, _ := asked(t, "approval_request", obj{"prompt": "x"}, nil)
+	w := &replyWriter{request: &cardRequest{ThreadID: "T"}, target: &replyTarget{}, answered: answerStatus{"q", "sending"}}
+	mustApply(t, p, event(6, "runtime-request.updated", obj{"id": "q", "status": "resolved"}))
+	out := current(p)
+	if w.decorate(out); out["ask"] != nil || out["answer"] != nil {
+		t.Fatalf("no verdict yet: %v", out)
+	}
+	if !w.settle(dispatchedAnswer{"q", false}) {
+		t.Fatal("the card has to hear this")
+	}
+	if w.decorate(out); out["answer"] != (answerStatus{"q", "failed"}) {
+		t.Fatalf("%v", out)
+	}
+}
+
 func TestReplyHistoryComesOnceWithTheSnapshot(t *testing.T) {
 	p := newReplyProjection("T", "M3")
 	p.full, p.history = true, true
