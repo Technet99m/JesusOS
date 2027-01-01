@@ -33,7 +33,7 @@ final class NotificationStore {
     static final class Entry {
         final String id = UUID.randomUUID().toString();
         final NotificationNote note;
-        private final long seen; // Since the phone started, as the user can set its clock.
+        private final long seen; // Time since the phone started, whatever its clock says.
         private long sequence; // 0 if it was only seen on the screen, so it isn't history.
         private Object action; // The PendingIntent of its reply, while it is active.
         private boolean removed;
@@ -77,8 +77,8 @@ final class NotificationStore {
     private boolean waiting;
 
     /**
-     * Starts a new history at this time of day. What is already showing can be listed but isn't part
-     * of it.
+     * Starts a new history at this time of day. What is already showing can be listed but isn't
+     * part of it.
      */
     synchronized void begin(long now) {
         clear();

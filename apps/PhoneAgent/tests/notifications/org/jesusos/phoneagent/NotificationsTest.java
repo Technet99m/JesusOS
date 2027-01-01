@@ -632,6 +632,10 @@ public final class NotificationsTest {
             reset();
             unclear(chat("a", name, "Lunch?", shared));
         }
+        // Without any reply there is nothing unclear.
+        reset();
+        post(plain("n", NEWS, "", "x"));
+        same(false, only(ok("notifications.list", "{}")).has("unclear_recipient"));
         reset();
         StatusBarNotification account = chat("a", "Anna", "Lunch?", shared);
         account.getNotification()
