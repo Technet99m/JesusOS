@@ -126,7 +126,7 @@
                     <TextView
                         style="@style/Stat.Label"
                         android:text="@string/used"
-                        android:textColor="@color/w_tertiary" />
+                        android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/mem_used"
                         style="@style/Stat.Value" />
@@ -144,7 +144,7 @@
                     <TextView
                         style="@style/Stat.Label"
                         android:text="@string/cache"
-                        android:textColor="@color/w_secondary" />
+                        android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/mem_cache"
                         style="@style/Stat.Value" />
@@ -182,7 +182,7 @@
                     <TextView
                         style="@style/Stat.Label"
                         android:text="@string/disk"
-                        android:textColor="@color/w_text" />
+                        android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/disk_used"
                         style="@style/Stat.Value" />
@@ -251,14 +251,15 @@
                     android:id="@+id/tx_graph"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_marginTop="1dp"
                     android:layout_weight="1"
-                    android:scaleType="fitEnd" />
+                    android:scaleType="fitStart" />
                 <LinearLayout
                     style="@style/Stat">
                     <TextView
                         style="@style/Stat.Label"
                         android:text="▲"
-                        android:textColor="@color/w_tertiary" />
+                        android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/tx"
                         style="@style/Stat.Value" />

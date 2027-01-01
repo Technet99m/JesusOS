@@ -30,6 +30,7 @@ public final class MonitorWidget extends AppWidgetProvider {
     // The outer padding of the layouts, and of a box.
     private static final float SIDES = 18, ENDS = 16, BOX_SIDES = 18, BOX_END = 7, BETWEEN = 7;
     private static final float TITLE_SP = 16, STAT_SP = 16, METER = 11;
+    private static final int CPU_ROWS = 9, NET_ROWS = 5;
     private static final float CORE_SP = 17, CHAR = .6f;
     private static final float BIG_TEXT_SP = 22, STAT_TEXT_SP = 12, SIDE_TEXT_SP = 11;
     // Line height of the system font
@@ -84,8 +85,10 @@ public final class MonitorWidget extends AppWidgetProvider {
         memory(context, views, now, half);
         cache(context, views, now, half, rows);
         network(context, views, now, half);
-        netGraph(context, views, R.id.rx_graph, now, half, (lower - 2 * stat) / 2, false);
-        netGraph(context, views, R.id.tx_graph, now, half, (lower - 2 * stat) / 2, true);
+        // A dp between them
+        float net = (lower - 2 * stat - 1) / 2;
+        netGraph(context, views, R.id.rx_graph, now, half, net, false);
+        netGraph(context, views, R.id.tx_graph, now, half, net, true);
         return views;
     }
 
@@ -178,13 +181,12 @@ public final class MonitorWidget extends AppWidgetProvider {
                 R.id.cpu_graph,
                 Graph.area(
                         context.getResources().getDisplayMetrics(),
-                        now.cpuPast.latest(Graph.columns(width)),
+                        now.cpuPast::latest,
+                        width,
                         height,
+                        CPU_ROWS,
                         false,
-                        context.getColor(R.color.w_secondary),
-                        context.getColor(R.color.w_primary),
-                        context.getColor(R.color.w_tertiary),
-                        context.getColor(R.color.w_error)));
+                        context.getColor(R.color.w_primary)));
     }
 
     /** Fills the grid of cores and returns how many lines it takes. */
@@ -209,9 +211,7 @@ public final class MonitorWidget extends AppWidgetProvider {
                     String.format(
                             Locale.getDefault(), core.getKey() < 10 ? "%4d%%" : "%3d%%", percent));
             int color =
-                    percent >= 80
-                            ? R.color.w_error
-                            : percent >= 40 ? R.color.w_tertiary : R.color.w_text;
+                    percent >= 80 ? R.color.w_error : R.color.w_text;
             text.setSpan(
                     new ForegroundColorSpan(context.getColor(color)),
                     start,
@@ -234,8 +234,7 @@ public final class MonitorWidget extends AppWidgetProvider {
                 R.string.memory,
                 used,
                 now.memTotal,
-                width,
-                R.color.w_tertiary);
+                width);
     }
 
     /** The other meters, as far as there are rows for them. */
@@ -249,8 +248,7 @@ public final class MonitorWidget extends AppWidgetProvider {
                 R.string.cache,
                 now.memCache,
                 now.memTotal,
-                width,
-                R.color.w_secondary);
+                width);
         views.setViewVisibility(R.id.disk, rows >= 2 ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.cached, rows >= 3 ? View.VISIBLE : View.GONE);
         boolean swap = now.swapTotal > 0 && rows >= 4;
@@ -264,8 +262,7 @@ public final class MonitorWidget extends AppWidgetProvider {
                     R.string.swap,
                     now.swapTotal - now.swapFree,
                     now.swapTotal,
-                    width,
-                    R.color.w_primary);
+                    width);
         long total = -1, used = -1;
         try {
             StatFs data = new StatFs(Environment.getDataDirectory().getPath());
@@ -282,8 +279,7 @@ public final class MonitorWidget extends AppWidgetProvider {
                 R.string.disk,
                 used,
                 total,
-                width,
-                R.color.w_text);
+                width);
     }
 
     private static void share(
@@ -294,8 +290,7 @@ public final class MonitorWidget extends AppWidgetProvider {
             int name,
             long used,
             long total,
-            float width,
-            int color) {
+            float width) {
         boolean known = total > 0 && used >= 0;
         String text = context.getString(R.string.unknown);
         if (known) {
@@ -318,7 +313,7 @@ public final class MonitorWidget extends AppWidgetProvider {
                         metrics,
                         width,
                         known ? used / (float) total : 0,
-                        context.getColor(color),
+                        context.getColor(R.color.w_primary),
                         context.getColor(R.color.w_empty)));
     }
 
@@ -357,15 +352,24 @@ public final class MonitorWidget extends AppWidgetProvider {
             return;
         }
         views.setViewVisibility(id, View.VISIBLE);
-        float[] values = (sent ? now.txPast : now.rxPast).latest(Graph.columns(width));
-        float top = History.top(values, NET_FLOOR);
-        // A square root keeps small traffic visible beside a large download.
-        for (int i = 0; i < values.length; i++) values[i] = (float) Math.sqrt(values[i] / top);
-        int color = context.getColor(sent ? R.color.w_tertiary : R.color.w_primary);
+        History past = sent ? now.txPast : now.rxPast;
         views.setImageViewBitmap(
                 id,
                 Graph.area(
-                        context.getResources().getDisplayMetrics(), values, height, sent, color));
+                        context.getResources().getDisplayMetrics(),
+                        columns -> {
+                            float[] values = past.latest(columns);
+                            float top = History.top(values, NET_FLOOR);
+                            // A square root keeps small traffic visible beside a large download.
+                            for (int i = 0; i < columns; i++)
+                                values[i] = (float) Math.sqrt(values[i] / top);
+                            return values;
+                        },
+                        width,
+                        height,
+                        NET_ROWS,
+                        sent,
+                        context.getColor(R.color.w_primary)));
     }
 
     private static float big(Context context) {
