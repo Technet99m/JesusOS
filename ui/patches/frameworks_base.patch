@@ -3401,10 +3401,10 @@ index 0000000000000000000000000000000000000000..a796d5961812c539eedcd05e5fd24ebc
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..6605ce0d29d7328bd77480d5a8fea8d79a0a3471
+index 0000000000000000000000000000000000000000..b35e8d14c5d01428d35cf8da5682f516e77a9f4d
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
-@@ -0,0 +1,376 @@
+@@ -0,0 +1,380 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -3561,9 +3561,13 @@ index 0000000000000000000000000000000000000000..6605ce0d29d7328bd77480d5a8fea8d7
 +            Notifications(
 +                lines =
 +                    lines.map { (group, source) ->
-+                        Line(group.parent().key, group.parent().appName(), group.lineText(source))
++                        Line(
++                            group.parent().key,
++                            (source ?: group.members().first()).appName(),
++                            group.lineText(source),
++                        )
 +                    },
-+                more = all.size - lines.size + inBundles.size,
++                more = (all + inBundles).sumOf { it.members().size } - lines.size,
 +            )
 +    }
 +
@@ -3596,12 +3600,12 @@ index 0000000000000000000000000000000000000000..6605ce0d29d7328bd77480d5a8fea8d7
 +    }
 +
 +    /**
-+     * The entry whose text stands for this group: the summary, or the first child if the summary
-+     * has no text. Null if there is none that may be shown.
++     * The entry whose text stands for this line: the first one that has a text and may show it. A
++     * group shows nothing if its summary is redacted. Null if there is none.
 +     */
 +    private fun LockscreenGroup<NotificationEntry>.textSource(): NotificationEntry? {
 +        if (!parent().mayShowContent()) return null
-+        return (listOf(parent()) + children()).firstOrNull {
++        return members().firstOrNull {
 +            it.mayShowContent() && it.sbn.notification.oneLine().isNotEmpty()
 +        }
 +    }
@@ -3610,7 +3614,7 @@ index 0000000000000000000000000000000000000000..6605ce0d29d7328bd77480d5a8fea8d7
 +        when {
 +            source != null -> source.sbn.notification.oneLine()
 +            // Not the app's public version: it may hold the very code that Android hides
-+            !parent().mayShowContent() || children().any { !it.mayShowContent() } ->
++            !parent().mayShowContent() || members().any { !it.mayShowContent() } ->
 +                context.getString(com.android.internal.R.string.notification_hidden_text)
 +            else -> ""
 +        }
@@ -3619,7 +3623,7 @@ index 0000000000000000000000000000000000000000..6605ce0d29d7328bd77480d5a8fea8d7
 +    private fun LockscreenGroup<NotificationEntry>.target(
 +        source: NotificationEntry?
 +    ): NotificationEntry =
-+        (listOfNotNull(source, parent()) + children()).firstOrNull { it.canOpen() } ?: parent()
++        (listOfNotNull(source) + members()).firstOrNull { it.canOpen() } ?: members().first()
 +
 +    private fun NotificationEntry.canOpen() =
 +        sbn.notification.contentIntent != null || sbn.notification.fullScreenIntent != null
@@ -3783,10 +3787,10 @@ index 0000000000000000000000000000000000000000..6605ce0d29d7328bd77480d5a8fea8d7
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenGroup.java b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenGroup.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..6503cd60bf3ac477a584448fd9a62e85f380c93a
+index 0000000000000000000000000000000000000000..785636b67f0678f380adb8f100b84ebea3862b8a
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenGroup.java
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,60 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -3816,8 +3820,17 @@ index 0000000000000000000000000000000000000000..6503cd60bf3ac477a584448fd9a62e85
 +    }
 +
 +    /**
++     * What may stand for this on the screen. Never the summary of a group: the app may have written
++     * the names or the number of hidden notifications into it.
++     */
++    public List<T> members() {
++        return isGroup ? children : List.of(parent);
++    }
++
++    /**
 +     * Leaves out what may not be shown, the way Android does it: a group without children goes
-+     * away with its summary, and children without their summary stand on their own.
++     * away with its summary, and a single child or children without their summary stand on their
++     * own.
 +     */
 +    public static <T> List<LockscreenGroup<T>> filter(
 +            List<LockscreenGroup<T>> all, Predicate<T> allowed) {
@@ -3829,7 +3842,7 @@ index 0000000000000000000000000000000000000000..6503cd60bf3ac477a584448fd9a62e85
 +            }
 +            List<T> children = g.children.stream().filter(allowed).toList();
 +            if (children.isEmpty()) continue;
-+            if (allowed.test(g.parent)) {
++            if (children.size() > 1 && allowed.test(g.parent)) {
 +                shown.add(group(g.parent, children));
 +            } else {
 +                for (T child : children) shown.add(single(child));
