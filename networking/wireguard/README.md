@@ -3,7 +3,7 @@
 The components can be tested separately.
 
 - [Policy](policy/README.md) and [profile import](profiles/README.md) handle per-profile reservations, overlapping routes, resolver ownership and independent lifecycles. The [profile store](store/README.md) uses Android Keystore and private app storage. The JVM tests and [Android runtime tests](ProfileTests/README.md) use a fake backend.
-- [Live Manager](Live/README.md) runs independent wireguard-go devices behind one Android VPN service. The x86_64 test APK needs Android VPN consent and no root. See the [four-peer results](Live/README.md#jesusos-emulator-results).
+- [Live Manager](Live/README.md) runs independent wireguard-go devices behind one Android VPN service. The arm64-v8a and x86_64 test APKs need Android VPN consent and no root. See the [four-peer results](Live/README.md#jesusos-emulator-results).
 - [Tunnel lab](Manager/README.md) provides an Android interface for importing synthetic profiles, confirming encrypted storage and managing independent simulated connections. The [UI tests](ManagerTests/README.md) use fresh, disposable configurations.
 - [Disposable peers](peers/README.md) run two or four independent WireGuard devices on separate userspace network stacks. Their outer UDP sockets bind only to IPv4 host loopback.
 - [ProbeApp](ProbeApp/README.md) sends concurrent IPv4 and IPv6 requests from an ordinary guest app UID. A separate test helper sets up the kernel interfaces in an isolated Android userdebug emulator.

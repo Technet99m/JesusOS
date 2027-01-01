@@ -55,9 +55,10 @@ jar --create --file "$work/classes.jar" -C "$work/classes" .
 "$tools/d8" --lib "$platform" --min-api 29 --output "$work" "$work/classes.jar" "${jars[@]}"
 jar --update --file "$work/base.apk" -C "$work" classes.dex
 if [[ -d "$app/lib" ]]; then
-    jar --update --file "$work/base.apk" -C "$app" lib
+    # Allow Android to load uncompressed JNI libraries directly from a read-only APK.
+    jar --update --no-compress --file "$work/base.apk" -C "$app" lib
 fi
-"$tools/zipalign" 4 "$work/base.apk" "$work/aligned.apk"
+"$tools/zipalign" -P 16 4 "$work/base.apk" "$work/aligned.apk"
 
 # Reuse the local key so an in-place fixture update keeps its private test data.
 key="$out/fixture.p12"

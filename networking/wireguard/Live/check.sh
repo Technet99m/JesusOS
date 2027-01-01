@@ -31,16 +31,3 @@ javac -source 8 -target 8 -Xlint:all,-options -Werror -encoding UTF-8 -proc:none
     -classpath "$zxing" -bootclasspath "$platform:$tools/core-lambda-stubs.jar" -d "$classes/api" \
     ../{Manager,policy,profiles,store}/src/org/jesusos/wireguard/*.java \
     {../Manager/,}src/org/jesusos/wgmanager/*.java "$classes/gen/org/jesusos/wgmanager/R.java"
-
-"$tools/zipalign" -c 4 "$out/Live.apk"
-"$tools/aapt2" dump xmltree "$out/Live.apk" --file AndroidManifest.xml >"$classes/manifest"
-grep -Eq ':testOnly\([^)]+\)=true' "$classes/manifest"
-grep -Eq ':allowBackup\([^)]+\)=false' "$classes/manifest"
-grep -Fq 'android.permission.BIND_VPN_SERVICE' "$classes/manifest"
-[[ $(grep -c 'E: service ' "$classes/manifest") == 1 ]]
-if grep -Eq 'E: (provider|receiver|instrumentation)' "$classes/manifest"; then exit 1; fi
-for action in IMPORT_FILE IMPORT_QR; do
-    grep -Fq "org.jesusos.wgmanager.action.$action" "$classes/manifest"
-done
-grep -Fq 'android.permission.CAMERA' "$classes/manifest"
-if grep -Eq 'android.permission.(READ_MEDIA|READ_EXTERNAL|WRITE_EXTERNAL|MANAGE_EXTERNAL)' "$classes/manifest"; then exit 1; fi

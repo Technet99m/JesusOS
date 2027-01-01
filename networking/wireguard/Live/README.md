@@ -1,6 +1,6 @@
 # WireGuard lab for JesusOS
 
-Install the **Live** variant on a fresh x86_64 Android 13+ emulator. It uses the same package name as the [offline Manager](../Manager/README.md). Choose one per guest. This test APK is separate from the product image.
+The **Live** test app targets Android 13+ on x86_64 emulators and arm64-v8a devices. It uses the same package name as the [offline Manager](../Manager/README.md). Choose one per guest. The build produces a single-ABI APK for private installation or product staging. ARM64 hardware validation is pending.
 
 ## Import a tunnel
 
@@ -24,11 +24,11 @@ Start a profile, approve Android's VPN prompt and tap **Start** again. The servi
 - A device channel reporting `POLLERR`, `POLLHUP` or `POLLNVAL` becomes **Blocked** even if data is also readable. Its routes remain reserved until **Restart** restores the device or **Stop** releases them. An error on the shared TUN pauses forwarding for all devices. The service waits 100 ms between attempts and leaves reservations intact.
 - Apps see stable TUN addresses `192.0.2.254` and `fd73:ffff::2`. The service maps these to one configured client address per family, updating checksums in each direction. Those synthetic addresses are unavailable as destinations. Use numeric endpoints. The lab uses MTU 1280 and rejects smaller configured values. It handles unfragmented TCP, UDP and ICMP echo. It drops IP options, fragments, IPv6 extension headers, ICMP errors and other unsupported protocols.
 - A single DNS owner supplies Android's VPN resolvers. Split-only plans without DNS retain the system resolver. A default without DNS sets a sink at `192.0.2.253` and drops packets to it. Private DNS and app-specific resolvers need separate coverage.
-- The foreground VPN stops on revocation. Process death, force-stop and reboot can release capture. There is no always-on or lockdown support. The lab has no kernel service, ARM64 build or hardware sign-off. The service keeps parsed keys in memory while active. Never use production profiles or share build directories.
+- The foreground VPN stops on revocation. Process death, force-stop and reboot can release capture. There is no always-on or lockdown support. The lab has no kernel service or hardware sign-off. The service keeps parsed keys in memory while active. Never use production profiles or share build directories.
 
 ## Build and verify
 
-Use Linux x86_64, Bash, Go 1.23.1 or newer with a host C compiler, JDK 21, Android SDK platform 35, build-tools 35.0.0 and NDK r27d. Set `ANDROID_HOME` and `ANDROID_NDK_HOME`. From the manifest checkout, use a new owner-only directory outside Git. The Live build downloads ZXing Core 3.5.4 from Maven Central with curl and verifies the SHA-256 digest. For offline builds place the same artifact in the output directory as `zxing-core-3.5.4.jar` before running the checks. The APK includes the [ZXing license](assets/ZXing-LICENSE.txt).
+Use Linux x86_64, Bash, Info-ZIP unzip, Go 1.23.1 or newer with a host C compiler, JDK 21, Android SDK platform 35, build-tools 35.0.0 and NDK r27d. Set `ANDROID_HOME` and `ANDROID_NDK_HOME`. From the manifest checkout, use a new owner-only directory outside Git. The Live build downloads ZXing Core 3.5.4 from Maven Central with curl and verifies the SHA-256 digest. For offline builds place the same artifact in the output directory as `zxing-core-3.5.4.jar` before running the checks. The APK includes the [ZXing license](assets/ZXing-LICENSE.txt).
 
 ```bash
 umask 077
@@ -42,6 +42,39 @@ apps/Assistant/build.sh "$out" "$wg/ProbeApp"
     CGO_ENABLED=0 go build -trimpath -o "$out/peers" . &&
     CGO_ENABLED=0 go build -trimpath -o "$out/relay" ./cmd/relay)
 ```
+
+### ARM64 and product packaging
+
+The default build above produces the x86_64 emulator APK. For the OnePlus 8 Pro, use a separate private directory. Keep the APK, signing files and build intermediates outside Git.
+
+```bash
+umask 077
+arm=$(realpath "$(mktemp -d ../wg-arm64.XXXXXXXX)")
+WG_ABI=arm64-v8a networking/wireguard/Live/check.sh "$arm"
+sha256sum "$arm/Live.apk"
+unzip -p "$arm/Live.apk" lib/arm64-v8a/libwg.so | sha256sum
+```
+
+Stage only `Live.apk` as an ordinary app with a dedicated, stable product signing identity. The disposable build signer is for testing. The package needs no shared UID or privileged grants. Keep `testOnly=true`. Preserve the Settings actions documented above. Use the matching ABI for each image. A change of signing identity prevents an in-place app update.
+
+The APK loads `lib/<abi>/libwg.so` directly with `extractNativeLibs=false`. Keep the library uncompressed and aligned to 16 KiB through product signing. On the final signed APK, run the check again with the same SDK and NDK.
+
+```bash
+networking/wireguard/Live/verify-apk.sh arm64-v8a "$signed_apk"
+```
+
+The verifier checks the signature, package and entry points, permissions, ZIP storage and alignment, ELF machine and segments, shared dependencies and all five JNI exports. For an emulator image, use `x86_64` instead. Compare the extracted library digest with the original after re-signing. The APK digest changes with the signature.
+
+### Native loopback test
+
+On Linux with unprivileged user and network namespaces, run this after downloading the Go modules. The test opens UDP sockets only in an isolated network with loopback as its sole interface.
+
+```bash
+(cd networking/wireguard/Live/native &&
+    unshare -Urn bash -ec 'ip link set lo up; WG_TEST_LOOPBACK=1 go test -race -count=1 -v ./...')
+```
+
+Four independent pairs use the native packet channels, fresh keys and both inner IP families. Each client closes once. Its channel must signal a hangup, all three other links must transfer packets and advance counters, and the replacement must handshake and transfer again. This test runs on the host. Android routing, JNI loading, VPN consent, DNS behavior and physical hardware require separate checks.
 
 ## Four independent peers
 
