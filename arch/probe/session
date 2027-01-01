@@ -18,7 +18,7 @@ case ${1:-root} in
     ip link set lo up
     export HOME=/home/probe USER=probe LOGNAME=probe SHELL=/bin/bash LANG=C.UTF-8
     export XDG_RUNTIME_DIR=/run/user-probe XDG_SESSION_TYPE=wayland LIBSEAT_BACKEND=seatd
-    export JESUSOS_RAM_SESSION=1 QT_QPA_PLATFORM=wayland ELECTRON_OZONE_PLATFORM_HINT=wayland
+    export JESUSOS_RAM_SESSION=1 JESUSOS_MOBILE=1 QT_QPA_PLATFORM=wayland ELECTRON_OZONE_PLATFORM_HINT=wayland
     cd "$HOME"
     exec setpriv --reuid=probe --regid=users --init-groups --no-new-privs \
       dbus-run-session -- Hyprland -c /session.lua
@@ -27,9 +27,8 @@ case ${1:-root} in
     umask 077
     hyprctl -j monitors > "$XDG_RUNTIME_DIR/monitors.json"
     hyprctl -j devices > "$XDG_RUNTIME_DIR/devices.json"
-    quickshell -p /usr/lib/jesusos/shell.qml &
-    jesus-t3 setup
-    # Keep pairing URLs out of the diagnostic log.
-    exec t3code --ozone-platform=wayland >/dev/null 2>&1
+    # Two-finger swipes. The phone runs this from a user unit.
+    python /usr/lib/jesusos/swipe.py > "$XDG_RUNTIME_DIR/swipe.log" 2>&1 &
+    exec quickshell -p /usr/lib/jesusos/shell.qml > "$XDG_RUNTIME_DIR/shell.log" 2>&1
     ;;
 esac

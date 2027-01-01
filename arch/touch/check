@@ -44,7 +44,8 @@ if command -v Hyprland >/dev/null; then
     fail "mobile layout: $out"
   grep -q 'config ok' <<<"$out" || fail "mobile layout: $out"
   echo "ok - Hyprland parses the mobile layout"
-  sed "s|/usr/share/jesusos/hypr/touch.lua|$PWD/touch.lua|" ../probe/session.lua > "$tmp/session.lua"
+  sed -e "s|/usr/share/jesusos/hypr/touch.lua|$PWD/touch.lua|" \
+      -e "s|/keyboard/keyboard.lua|$PWD/../keyboard/keyboard.lua|" ../probe/session.lua > "$tmp/session.lua"
   out=$(XDG_RUNTIME_DIR=$tmp/run Hyprland --verify-config -c "$tmp/session.lua" 2>&1) || fail "RAM session: $out"
   grep -q 'config ok' <<<"$out" || fail "RAM session: $out"
   echo "ok - Hyprland parses the RAM session"

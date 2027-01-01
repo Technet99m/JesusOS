@@ -47,9 +47,9 @@ export JESUSOS_DESKTOP="$JESUSOS_OUT/graphics/desktop.tar.gz"
 arch/build probe
 ```
 
-The boot image pins the archive size and SHA-256. After a separately authorized RAM boot, check `probe diagnostics`, then stream the archive to `probe desktop` on standard input over authenticated USB SSH within the first 150 seconds. The temporary desktop uses a fresh user, loopback networking and a 4 GiB RAM filesystem. It starts T3 and the corner prompt directly. The restart timer continues during transfer and extraction.
+The boot image pins the archive size and SHA-256. After a separately authorized RAM boot, check `probe diagnostics`, then stream the archive to `probe desktop` on standard input over authenticated USB SSH within the first 150 seconds. The temporary desktop uses a fresh user, loopback networking and a 4 GiB RAM filesystem. It starts the mobile shell, swipe handler and on-screen keyboard. This archive omits the T3 runtime, browser and Telegram. The restart timer continues during transfer and extraction.
 
-Check `probe diagnostics` again for firmware errors, Hyprland's renderer and open DRM devices. Look for Adreno 650 or FD650. A render node alone cannot confirm acceleration. LLVMpipe and softpipe are software renderers. Verify DSI-1, the touchscreen and both Quick Chat corners before the automatic restart.
+Check `probe diagnostics` again for firmware errors, Hyprland's renderer and open DRM devices. Look for Adreno 650 or FD650. A render node alone cannot confirm acceleration. LLVMpipe and softpipe are software renderers. Verify DSI-1, swipe up to reveal the welcome screen, open the launcher with two fingers and test typing in the terminal before the automatic restart.
 
 ## Full Arch desktop
 

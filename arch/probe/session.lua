@@ -13,4 +13,5 @@ o = {
     end,
 }
 dofile("/usr/share/jesusos/hypr/touch.lua")
+dofile("/keyboard/keyboard.lua")
 hl.on("hyprland.start", function() hl.exec_cmd("/session clients") end)

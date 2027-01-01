@@ -9,17 +9,22 @@ root=$out/root
 mkdir "$root"
 cd "$source_root"
 LC_ALL=C readelf -h usr/bin/Hyprland | grep -q 'Machine:.*AArch64'
-cp -a --parents bin lib sbin etc/fonts etc/os-release opt/t3code-bin \
+cp -a --parents bin lib sbin etc/fonts etc/os-release \
   usr/bin/{bash,sh,env,cat,head,dirname,readlink,timeout,mktemp,mkdir,mv,sleep,unlink,chown,chmod,true,which} \
   usr/bin/{Hyprland,hyprctl,quickshell,dbus-daemon,dbus-run-session,dbus-uuidgen,ip,seatd,setpriv,unshare,udevadm} \
-  usr/bin/{jesus-t3,t3,t3code,codex,jq,grim,wl-paste,python,python3,python3.14} \
-  usr/lib/{os-release,jesusos,python3.14,qt6/plugins,qt6/qml,gdk-pixbuf-2.0,gio,gbm,dri} \
+  usr/bin/{jq,grim,wl-paste,python,python3,python3.14} \
+  usr/bin/{squeekboard,gdbus,gsettings,glib-compile-schemas,foot,notify-send,find,od,tail,test,rm,sync,ln,cp,install,grep,sed,ls,uname,bwrap} \
+  usr/lib/glycin-loaders/2+/glycin-svg usr/share/glycin-loaders/2+/conf.d/glycin-svg.conf \
+  usr/lib/{os-release,locale/C.utf8,python3.14,qt6/plugins,qt6/qml,gdk-pixbuf-2.0,gio,gbm,dri} \
   usr/lib/{libproxy,ossl-modules,pkcs11/p11-kit-trust.so,pulseaudio/libpulsecommon-*.so,gvfs/libgvfscommon.so} \
   usr/lib/systemd/{systemd-udevd,libsystemd-shared-*.so} usr/lib/udev/{hwdb.bin,libinput-device-group} \
   usr/lib/udev/rules.d/{50-udev-default,60-drm,60-input-id,71-seat,80-libinput-device-groups}.rules \
   usr/share/{dbus-1/session.conf,X11/xkb,xkeyboard-config-2,X11/locale,libinput,libdrm,drirc.d,glvnd,vulkan/icd.d} \
-  usr/share/{glib-2.0/schemas,mime,fontconfig,icons/Adwaita,fonts/liberation,fonts/TTF/JetBrainsMonoNerdFont-*.ttf} \
+  usr/share/{glib-2.0/schemas,mime,fontconfig,icons/{Adwaita,default,hicolor/index.theme},fonts/liberation,fonts/TTF/JetBrainsMonoNerdFont-*.ttf} \
+  usr/share/{applications/foot.desktop,icons/hicolor/scalable/apps/foot.svg,terminfo/f/foot} \
   usr/share/fonts/noto/NotoSans-{Regular,Bold}.ttf "$root"
+# The swipe daemon only needs the standard library.
+find "$root/usr/lib/python3.14/site-packages" -mindepth 1 -delete
 # Runtime-loaded backends, followed by the transitive dependencies of all ELFs.
 cp -a usr/lib/{libEGL*,libGL*.so*,libgbm.so*,libgallium*.so,libvulkan*.so*,libgtk-*.so*,libsoftokn3.so,libfreebl*.so,libnssckbi.so} "$root/usr/lib/"
 python - "$root" <<'PY'
@@ -42,8 +47,27 @@ while queue:
             shutil.copy2(lib, dest)
             queue.append(dest)
 PY
-install -Dm644 "$here/../touch/touch.lua" "$root/usr/share/jesusos/hypr/touch.lua"
-install -m755 "$here/../package/jesus-t3" "$root/usr/lib/jesusos/"
+# Stage the shell exactly as the package does, with an empty T3 runtime.
+recipe=$out/recipe
+mkdir -p "$recipe/runtime"
+cp -a "$here/../package/." "$here/../touch" "$here/../keyboard" "$recipe/"
+touch "$recipe"/{T3-LICENSE,LICENSE,NOTICE}
+(
+  # shellcheck disable=SC2034
+  startdir=$recipe pkgdir=$root
+  # shellcheck source=/dev/null
+  source "$recipe/PKGBUILD"
+  package
+)
+# These launchers need payloads this archive does not carry.
+find "$root/usr/share/applications" -name 'org.jesusos.*' -delete
+for link in codex t3 jesus-browser jesus-telegram; do unlink "$root/usr/bin/$link"; done
+# The same keyboard setup as the simulator, pointed at the packaged shell.
+cp -a "$here/../keyboard" "$root/keyboard"
+unlink "$root/keyboard/check"
+sed -i 's|/package/shell.qml|/usr/lib/jesusos/shell.qml|g; s|/run/phone/|/run/user-probe/|g' "$root"/keyboard/{osk,keyboard.lua}
+! grep -rnE '/package/|/run/phone' "$root/keyboard" || exit 1
+install -Dm644 "$here/../simulator/foot.ini" "$root/etc/xdg/foot/foot.ini"
 install -m755 "$here/session" "$root/session"
 install -m644 "$here/session.lua" "$root/session.lua"
 cat > "$root/etc/passwd" <<'USERS'
