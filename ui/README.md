@@ -70,6 +70,22 @@ The built-in keyboard gets a new default theme, **JesusOS**. The other themes st
 
 **English and Ukrainian.** After the setup wizard, the keyboard adds Ukrainian once if the system language is English and the user hasn't chosen keyboard languages. From then on the keyboard's languages no longer follow the system languages. They can be changed in its settings.
 
+**Language per chat.** A chat starts in the language last chosen there. Everything else, and a new chat, starts in the language last chosen outside chats. This needs an app that tells the keyboard which chat is open. Other apps switch by hand, as before. The keyboard never reads text or names to find out.
+
+An app identifies the chat in `onCreateInputConnection`, or once per text field:
+
+```java
+textView.getInputExtras(true)
+        .putString("org.jesusos.inputmethod.extra.CONVERSATION_ID", id);
+inputMethodManager.restartInput(textView); // only if the chat changes in a focused field
+```
+
+- `id` is stable for the chat, unique within the app and at most 128 characters. Longer ones are ignored.
+- It is opaque: a random value stored with the chat. Never a name, a phone number, or a database id that a later chat could get.
+- Leave it out if no chat is open yet, for example while choosing who to write to.
+
+The keyboard stores a salted hash of the app and `id` with the language, for the last 500 chats, and only reads it after the first unlock. With `IME_FLAG_NO_PERSONALIZED_LEARNING` it stores nothing and remembers the language until the keyboard's process ends.
+
 **Ukrainian suggestions.** LatinIME ships without a Ukrainian dictionary, so it only suggests words it has learned.
 
 ## Upgrading a phone that is already set up

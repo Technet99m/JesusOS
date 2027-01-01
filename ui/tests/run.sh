@@ -6,6 +6,8 @@ trap 'find "$work" -delete' EXIT
 
 # The launcher's side of the widgets, as it is really applied
 git -C "$work" apply --include='*/widget/LiveWidgets.java' "$ui/patches/packages_apps_Launcher3.patch"
+# The keyboard's memory of the language used in each chat
+git -C "$work" apply --include='*/latin/ChatLanguages.java' "$ui/patches/packages_inputmethods_LatinIME.patch"
 
 mkdir "$work/platform" "$work/classes"
 # Take the palette and gesture policy out of the patch, so the test covers what is really applied.
@@ -15,12 +17,14 @@ find "$work/base/packages" "$ui/tests" -name '*.java' -print0 |
   xargs -0 javac -encoding UTF-8 -d "$work/classes" \
     "$ui"/vendor/fetch/src/org/jesusos/fetch/{ProcStat,History,Units,Sampler,Live}.java \
     "$ui/design/src/org/jesusos/design/Squares.java" \
-    "$work/src/com/android/launcher3/widget/LiveWidgets.java"
+    "$work/src/com/android/launcher3/widget/LiveWidgets.java" \
+    "$work/java/src/com/android/inputmethod/latin/ChatLanguages.java"
 java -cp "$work/classes" com.android.systemui.theme.PaletteCheck
 java -cp "$work/classes" org.jesusos.design.SquaresTest
 java -cp "$work/classes" org.jesusos.fetch.ReadingsTest
 java -cp "$work/classes" org.jesusos.fetch.LiveTest
 java -cp "$work/classes" com.android.systemui.shade.QuickPulldownCheck
+java -cp "$work/classes" com.android.inputmethod.latin.ChatLanguagesTest
 
 # With a platform tree, also apply and revert against copies of the files the patches touch.
 if (($#)); then
