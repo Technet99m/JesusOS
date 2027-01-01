@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface">#191724</color>
+    <color name="row">#211E2F</color>
+    <color name="line">#6E5A8C</color>
+    <color name="ink">#E0DEF4</color>
+    <color name="muted">#AAA5C4</color>
+    <color name="accent">#C4A7E7</color>
+    <color name="danger">#EB6F92</color>
+    <color name="active">#C4A7E7</color>
+    <color name="pressed">#33C4A7E7</color>
+    <string name="font" translatable="false">variable-body-medium</string>
+</resources>
