@@ -98,7 +98,7 @@ if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
         "$src/GeneralTask.java" "$here/tests/GeneralTaskTest.java"
     java -cp "$work:$ANDROID_JSON_JAR" org.jesusos.phoneagent.GeneralTaskTest
     javac --release 11 -Xlint:all -Werror -cp "$work:$ANDROID_JSON_JAR" -d "$work" \
-        "$src/AskFirst.java" "$src/Permit.java" "$here/tests/AskFirstTest.java"
+        "$src"/{AskFirst,Permit,Surroundings}.java "$here/tests/AskFirstTest.java"
     java -cp "$work:$ANDROID_JSON_JAR" org.jesusos.phoneagent.AskFirstTest
     mkdir "$work/asks"
     mapfile -d '' asks < <(find "$here/tests/asks" -name '*.java' -print0)

@@ -117,7 +117,7 @@ final class ActionBroker {
         int user = owner.user();
         AskFirst.Ask ask = question((String) name, fixed, user, plan);
         String no = approval.ask(ask, (String) call, gone);
-        if ("busy".equals(no) || "hidden".equals(no)) throw new Refusal(no); // Nobody was asked.
+        if ("busy".equals(no) || "hidden".equals(no)) throw new Refusal(no); // Nobody could answer.
         boolean started = false;
         try {
             if (no != null) throw new Refusal(WORD.matcher(no).matches() ? no : "unavailable");

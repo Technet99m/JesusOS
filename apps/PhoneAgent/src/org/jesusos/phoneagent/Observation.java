@@ -127,6 +127,13 @@ final class Observation {
     private final List<AccessibilityNodeInfo> nodes = new ArrayList<>();
     private final List<String> prints = new ArrayList<>();
 
+    private final Surroundings around;
+
+    /** Identifies the window and all it has, except this field. See {@link Surroundings}. */
+    String around(int field) {
+        return around.without(field);
+    }
+
     private final MessageDigest digest;
     private final JSONArray list = new JSONArray();
     private final long deadline = SystemClock.elapsedRealtime() + READ_MS;
@@ -261,6 +268,7 @@ final class Observation {
             if (window.getId() != windowId) keyboard |= classify(window, full);
         }
 
+        around = new Surroundings(packageName, windowId, taskId, text(target.getTitle()));
         add(packageName, text(target.getTitle()), bounds.flattenToString());
         add(windowId + " " + rotation + " " + full.flattenToString() + " " + keyboard);
         visit(root, -1, 0, new Rect(bounds));
@@ -417,6 +425,8 @@ final class Observation {
         require(!isSensitive(node), "The screen has a password or other private field");
 
         if (node.isEditable()) editableCount++;
+        int place = around.enter(describe(node));
+        int listed = nodes.size();
         Rect box = position(node);
         boolean shows = node.isVisibleToUser() && box.intersect(clip);
         if (shows) {
@@ -429,6 +439,7 @@ final class Observation {
             String print = print(node);
             add(print, box.flattenToString());
             container = emit(node, print, container, box);
+            if (nodes.size() > listed) around.list(place, listed);
             if (node.isScrollable()) clip = new Rect(box);
         }
         int count = node.getChildCount();
@@ -438,6 +449,7 @@ final class Observation {
             require(child != null, "The screen is changing");
             visit(child, container, depth + 1, clip);
         }
+        around.leave();
         add("end"); // Two different trees can't produce the same sequence.
     }
 
@@ -1065,6 +1077,26 @@ final class Observation {
                                 node.getTextSelectionEnd(),
                                 node.isFocused(),
                                 node.isEnabled(),
+                                node.isEditable()))
+                .toString();
+    }
+
+    /** What a node says and is, without what typing elsewhere can change, such as its place. */
+    private static String describe(AccessibilityNodeInfo node) {
+        return new JSONArray(
+                        Arrays.asList(
+                                text(node.getClassName()),
+                                text(node.getViewIdResourceName()),
+                                text(node.getText()),
+                                text(node.getContentDescription()),
+                                hint(node),
+                                node.getInputType(),
+                                text(node.getError()),
+                                value(node),
+                                node.isShowingHintText(),
+                                node.isCheckable(),
+                                node.isChecked(),
+                                node.isSelected(),
                                 node.isEditable()))
                 .toString();
     }

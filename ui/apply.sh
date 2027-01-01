@@ -36,6 +36,7 @@ try() { # DIRECTION PROJECT: would the patch go on (or come off) cleanly?
   apply_patch "$2" --check "${flag[@]}" 2>/dev/null
 }
 projects+=(packages/apps/Contacts)
+projects+=(packages/apps/DocumentsUI)
 
 files() { # Product files, as "source<TAB>path under vendor/jesus"
   (cd "$here/vendor" && find . -type f -printf 'vendor/%P\t%P\n')

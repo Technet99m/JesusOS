@@ -48,6 +48,22 @@ public final class AskFirstTest {
         chat.getJSONArray("nodes").getJSONObject(2).put("text", "See you at 8");
         same(ask.with("See you at 8").seen, AskFirst.of(chat, CHAT, act("tap", 4)).seen);
 
+        // A mail names its recipient in a field, which the user sees and which belongs to it.
+        JSONObject mail =
+                screen(
+                        field("To", "anna@example.org", box(0, 100, 900, 140)),
+                        field("Subject", "Lunch", box(0, 150, 900, 190)),
+                        field("Compose email", "See you at noon, then", box(0, 200, 900, 800)),
+                        node("button", "Send", box(800, 20, 900, 60), "tap"));
+        ask = AskFirst.of(mail, CHAT, act("tap", 3));
+        same("Message anna@example.org · Lunch?", ask.title);
+        same(2, ask.field);
+        mail.getJSONArray("nodes").getJSONObject(0).put("text", "eve@example.org");
+        check(!ask.seen.equals(AskFirst.of(mail, CHAT, act("tap", 3)).seen));
+        check(!ask.cut);
+        mail.getJSONArray("nodes").getJSONObject(0).put("textTruncated", true);
+        check(AskFirst.of(mail, CHAT, act("tap", 3)).cut);
+
         // An unnamed button beside the text, the place of the button, and the keyboard's Send.
         check(AskFirst.of(chat, CHAT, act("tap", 3)) != null);
         check(AskFirst.of(chat, CHAT, place("tapAt", 930, 930)) != null);
@@ -141,6 +157,10 @@ public final class AskFirstTest {
         same("access", ask.kind);
         same("Use location: on → off", ask.text);
         same("access", AskFirst.of(page, SETTINGS, act("tap", 14)).kind);
+        JSONObject clock = screen(entry("Set time zone automatically", 200), toggle(0, "checked"));
+        check(AskFirst.of(clock, SETTINGS, act("tap", 0)) == null);
+        clock.getJSONArray("nodes").getJSONObject(0).put("text", "Use location to set time zone");
+        same("access", AskFirst.of(clock, SETTINGS, act("tap", 0)).kind);
         // Nobody knows what this one is.
         ask = AskFirst.of(page, SETTINGS, act("tap", 8));
         same("settings", ask.kind);
@@ -186,7 +206,18 @@ public final class AskFirstTest {
                     {"Log out", "account"}, {"Add account", "account"}, {"Link a device", "pair"},
                     {"Video call", "call"}, {"Calls", null}, {"Open", null}, {"Play", null},
                     {"Payments", null}, {"Library", null}, {"Post", "message"}, {"12", null},
-                    {"Calendar", null}, {"Clear", null}
+                    {"Calendar", null}, {"Clear", null},
+                    {"Confirm purchase", "buy"}, {"Complete purchase", "buy"},
+                    {"Confirm payment", "buy"}, {"Confirm and pay", "buy"}, {"Confirm order", "buy"},
+                    {"Підтвердити оплату", "buy"}, {"Подтвердить оплату", "buy"},
+                    {"Zahlung bestätigen", "buy"}, {"Confirmer l’achat", "buy"},
+                    {"Continue to payment", "buy"}, {"Yes, delete", "delete"},
+                    {"Так, видалити", "delete"}, {"Konto löschen", "delete"}, {"Don’t save", "delete"},
+                    {"🗑 Delete", "delete"}, {"Yes, sign out", "account"}, {"Change password", "account"},
+                    {"Update password", "account"}, {"Overwrite", "final"}, {"Replace", "final"},
+                    {"Yes, replace it", "final"}, {"Перезаписати", "final"}, {"Überschreiben", "final"},
+                    {"Save", null}, {"Save draft", null}, {"Done", null}, {"Yes", null},
+                    {"Confirm", null}, {"Continue", null}, {"Change theme", null}, {"OK", null}
                 }) {
             AskFirst.Ask ask = AskFirst.of(screen(button(each[0], 500)), SOCIAL, act("tap", 0));
             if (each[1] == null) check(ask == null);
@@ -211,6 +242,9 @@ public final class AskFirstTest {
                 screen(node("textview", "Sorted by name", box(100, 300, 900, 340)), button("OK", 500));
         check(AskFirst.of(harmless, SOCIAL, act("tap", 1)) == null);
 
+        warnings();
+        rows();
+
         // An app's own switches.
         JSONObject own =
                 screen(
@@ -222,6 +256,91 @@ public final class AskFirstTest {
         check(AskFirst.of(own, SOCIAL, act("tap", 2)) == null);
         AskFirst.App sums = new AskFirst.App("com.android.calculator2", "Calculator", false, false, false, false, true);
         check(AskFirst.of(screen(button("delete", 500)), sums, act("tap", 0)) == null);
+    }
+
+    /** The dialog explains what its button does, in any place and however long it is. */
+    private static void warnings() throws JSONException {
+        String filler = "Terms of the offer. ".repeat(14);
+        for (String[] each :
+                new String[][] {
+                    // text, button, kind
+                    {"This can’t be undone.", "Save", "final"},
+                    {"This can’t be undone.", "Keep new", "final"},
+                    {"A file named plan.txt already exists.", "Save", "final"},
+                    {"Do you want to replace the existing file?", "Yes", "final"},
+                    {"Replace the existing file?", "Save", "final"},
+                    {"The old version will be overwritten.", "Done", "final"},
+                    {"Цю дію неможливо скасувати.", "Зберегти", "final"},
+                    {"Это действие нельзя отменить.", "Сохранить", "final"},
+                    {"Dies kann nicht rückgängig gemacht werden.", "Speichern", "final"},
+                    {"Cette action est irréversible.", "Enregistrer", "final"},
+                    {"Esta acción no se puede deshacer.", "Guardar", "final"},
+                    {"Esta ação não pode ser desfeita.", "Salvar", "final"},
+                    {"Il file esiste già.", "Salva", "final"},
+                    {"Tej operacji nie można cofnąć.", "Zapisz", "final"},
+                    {"Dit kan niet ongedaan worden gemaakt.", "Opslaan", "final"},
+                    {"Your changes will be lost.", "Leave", "final"},
+                    {"Your changes will be lost.", "OK", "final"},
+                    {"Total $49", "Confirm", "buy"}, {"Total ¥500", "Confirm", "buy"},
+                    {"Change password", "Save", "account"}, {"Change password", "Change", "account"},
+                    {"Delete 3 photos?", "Yes, go on", "delete"},
+                    // Ordinary.
+                    {"Your changes will be lost unless you save.", "Save", null},
+                    {"This can’t be undone.", "Cancel", null},
+                    {"Replace the filter in May.", "Save", null},
+                    {"Total 3 notes", "Save", null}, {"Edit note", "Save", null},
+                    {"Save your changes?", "Save", null}, {"Delete the old one", "Save", null}
+                })
+            for (boolean far : new boolean[] {false, true}) {
+                JSONObject page = screen(node("textview", each[0], box(100, 300, 900, 340)));
+                if (far) {
+                    page = screen();
+                    for (int i = 0; i < 5; i++)
+                        page.getJSONArray("nodes")
+                                .put(node("textview", i + filler, box(0, 200, 900, 240)));
+                    page.getJSONArray("nodes").put(node("textview", each[0], box(0, 300, 900, 340)));
+                }
+                int last = page.getJSONArray("nodes").length();
+                page.getJSONArray("nodes").put(button(each[1], 500));
+                AskFirst.Ask ask = AskFirst.of(page, SOCIAL, act("tap", last));
+                if (each[2] == null) {
+                    check(ask == null);
+                    continue;
+                }
+                same(each[2], ask.kind);
+                // The user sees the reason, not just the beginning.
+                check(ask.text.contains(each[0]) && ask.text.length() < 700);
+            }
+        // What a draft itself says is no warning. What its field reports is one.
+        JSONObject draft =
+                screen(field("Note", "This can’t be undone.", box(0, 100, 900, 400)), button("Save", 500));
+        check(AskFirst.of(draft, SOCIAL, act("tap", 1)) == null);
+        draft.getJSONArray("nodes").getJSONObject(0).put("error", "This name already exists");
+        same("final", AskFirst.of(draft, SOCIAL, act("tap", 1)).kind);
+        // A part of the text is missing here.
+        JSONObject cut = screen(node("textview", "Terms", box(0, 100, 900, 400)), button("I agree", 500));
+        check(AskFirst.of(cut, SOCIAL, act("tap", 1)) == null);
+        same("unclear", AskFirst.of(cut.put("truncated", true), SOCIAL, act("tap", 1)).kind);
+    }
+
+    /** An entry of a list can begin with any words. Its name is short. */
+    private static void rows() throws JSONException {
+        for (String[] each :
+                new String[][] {
+                    {"Call me when you get home", null}, {"Order now and save 20%", null},
+                    {"Allow 3 days for delivery", null}, {"Delete the old files when you can", null},
+                    {"Delete account", "delete"}, {"Buy now", "buy"}, {"Force stop", "app"},
+                    {"Buy 100 coins for only $4.99", "buy"}
+                }) {
+            JSONObject list = screen(entry(each[0], 300), entry("", 400), part(1, each[0]));
+            for (int row : new int[] {0, 1}) {
+                AskFirst.Ask ask = AskFirst.of(list, SOCIAL, act("tap", row));
+                if (each[1] == null) check(ask == null);
+                else same(each[1], ask.kind);
+            }
+        }
+        // On a button the same words are what it does.
+        same("call", AskFirst.of(screen(button("Call me when you get home", 1)), SOCIAL, act("tap", 0)).kind);
     }
 
     private static void unclear() throws JSONException {
@@ -252,6 +371,18 @@ public final class AskFirstTest {
         AskFirst.App foreign = new AskFirst.App("social", "Social", false, false, false, false, false);
         same("unclear", AskFirst.of(screen(button("Sil", 500)), foreign, act("tap", 0)).kind);
         check(!AskFirst.reads("tr") && AskFirst.reads("uk"));
+        // A price or an icon next to it doesn't explain it. Numbers alone are fine.
+        for (String[] each :
+                new String[][] {{"¥500", "購入"}, {"OK", "購入"}, {"★", "購入"}, {"購入", "1"}}) {
+            JSONObject mixed = screen(button(each[0], 500), part(0, each[1]));
+            same("unclear", AskFirst.of(mixed, SOCIAL, act("tap", 0)).kind);
+        }
+        JSONObject offer = screen(entry("¥500", 500), part(0, "購入"));
+        same("unclear", AskFirst.of(offer, SOCIAL, act("tap", 0)).kind);
+        for (String number : new String[] {"7", "12:30", "+1", "50%"}) {
+            JSONObject mixed = screen(button(number, 500), part(0, "Level"));
+            check(AskFirst.of(mixed, SOCIAL, act("tap", 0)) == null);
+        }
         JSONObject form = screen(field("Amount", "20", box(0, 100, 900, 160)));
         same("unclear", AskFirst.of(form, SOCIAL, act("imeEnter", 0)).kind);
     }
@@ -262,34 +393,79 @@ public final class AskFirstTest {
         AskFirst.Ask ask = AskFirst.of(page, SOCIAL, tap), same = AskFirst.of(page, SOCIAL, again);
         same(ask.seen, same.seen);
         Permit permit = new Permit();
-        check(permit.take(null, tap, 0));
-        check(!permit.take(ask, tap, 0));
-        permit.accept(ask, tap, 0);
-        check(permit.take(ask, tap, 1));
+        check(permit.take(null, tap, "here", 0));
+        check(!permit.take(ask, tap, "here", 0));
+        permit.accept(ask, tap, "here", 0);
+        check(permit.take(ask, tap, "here", 1));
         // Used up, so an identical action needs an OK of its own.
-        check(!permit.take(ask, tap, 2));
-        permit.accept(ask, tap, 0);
-        check(!permit.take(same, again, 1));
-        check(!permit.take(ask, tap, 1));
-        permit.accept(ask, tap, 0);
-        check(!permit.take(ask, tap, 120_000));
+        check(!permit.take(ask, tap, "here", 2));
+        permit.accept(ask, tap, "here", 0);
+        check(!permit.take(same, again, "here", 1));
+        check(!permit.take(ask, tap, "here", 1));
+        permit.accept(ask, tap, "here", 0);
+        check(!permit.take(ask, tap, "here", 120_000));
         AskFirst.Ask other = AskFirst.of(screen(button("Delete all", 500)), SOCIAL, tap);
-        permit.accept(ask, tap, 0);
-        check(!permit.take(other, tap, 1));
+        permit.accept(ask, tap, "here", 0);
+        check(!permit.take(other, tap, "here", 1));
 
         // The user's own wording, for the next action only.
         AskFirst.Ask message = new AskFirst.Ask("message", "", "Hi", "Chat", "Send", 2, false);
-        permit.edit(message, "Hello", 0);
-        check(!permit.take(message, again, 1));
-        permit.edit(message, "Hello", 0);
-        check(permit.take(message.with("Hello"), again, 1));
-        check(!permit.take(message.with("Hello"), again, 2));
-        permit.edit(message, "Hello", 0);
-        check(permit.take(null, again, 1));
-        check(!permit.take(message.with("Hello"), again, 2));
-        permit.edit(message, "Hello", 0);
+        permit.edit(message, "Hello", "here", 0);
+        check(!permit.take(message, again, "here", 1));
+        permit.edit(message, "Hello", "here", 0);
+        check(permit.take(message.with("Hello"), again, "here", 1));
+        check(!permit.take(message.with("Hello"), again, "here", 2));
+        permit.edit(message, "Hello", "here", 0);
+        check(permit.take(null, again, "here", 1));
+        check(!permit.take(message.with("Hello"), again, "here", 2));
+        permit.edit(message, "Hello", "here", 0);
         permit.drop();
-        check(!permit.take(message.with("Hello"), again, 1));
+        check(!permit.take(message.with("Hello"), again, "here", 1));
+        places();
+    }
+
+    /** One mail as the window has it: its recipient and attachments need not be on the list. */
+    private static Surroundings mail(int window, String to, String text, String... attached) {
+        Surroundings out = new Surroundings("mail", window, 7, "Compose");
+        out.enter("frame");
+        out.enter("to " + to);
+        out.leave();
+        out.list(out.enter("body " + text), 2);
+        out.enter("line " + text);
+        out.leave();
+        out.leave();
+        for (String each : attached) {
+            out.enter(each);
+            out.leave();
+        }
+        out.leave();
+        return out;
+    }
+
+    /** The user has changed the message. Whom it goes to and what goes along must be the same. */
+    private static void places() {
+        AskFirst.Ask asked = new AskFirst.Ask("message", "", "Hi", "Mail", "Send", 2, false);
+        AskFirst.Ask now = asked.with("Hello");
+        String place = mail(1, "anna", "Hi").without(2);
+        Permit permit = new Permit();
+        permit.edit(asked, "Hello", place, 0);
+        check(permit.take(now, "send", mail(1, "anna", "Hello").without(2), 1));
+        for (Surroundings other :
+                new Surroundings[] {
+                    mail(1, "eve", "Hello"), mail(2, "anna", "Hello"),
+                    mail(1, "anna", "Hello", "image"), mail(1, "anna\", \"eve", "Hello")
+                }) {
+            permit.edit(asked, "Hello", place, 0);
+            check(!permit.take(now, "send", other.without(2), 1));
+            // And the question for the changed one is a new one.
+            check(!permit.take(now, "send", other.without(2), 1));
+        }
+        permit.edit(asked, "Hello", null, 0);
+        check(!permit.take(now, "send", null, 1));
+        // Any other field counts as all.
+        check(!mail(1, "anna", "Hi").without(-1).equals(mail(1, "anna", "Hello").without(-1)));
+        check(!mail(1, "anna", "Hi", "image").without(2)
+                .equals(mail(1, "anna", "Hi", "image", "image").without(2)));
     }
 
     private static JSONObject button(String text, int top) throws JSONException {

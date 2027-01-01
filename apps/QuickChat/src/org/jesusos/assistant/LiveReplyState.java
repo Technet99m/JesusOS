@@ -329,6 +329,15 @@ final class LiveReplyState {
     }
 
     /**
+     * The owner of this call if the user may still decide something for it. Stop already did, even
+     * while nothing has confirmed it yet.
+     */
+    static LiveReplyState asker(List<LiveReplyState> chats, String call) {
+        LiveReplyState owner = owner(chats, call);
+        return owner == null || owner.stopping ? null : owner;
+    }
+
+    /**
      * The rest of a snapshot that {@link #apply} has just taken. Steps are complete or null. Returns
      * whether the request that is open now may be answered once more, because the last answer didn't
      * get through.

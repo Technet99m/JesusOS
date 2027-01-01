@@ -15,6 +15,6 @@ public final class Chats {
             chat.phoneCalls = each;
             chats.add(chat);
         }
-        return chats.indexOf(LiveReplyState.owner(chats, call));
+        return chats.indexOf(LiveReplyState.asker(chats, call));
     }
 }
