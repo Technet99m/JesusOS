@@ -393,7 +393,7 @@ index 0000000000000000000000000000000000000000..3e249048d66d6194a52585215ecb2ff9
 +    <color name="jesus_share_first_text">@color/materialColorOnPrimary</color>
 +</resources>
 diff --git a/java/src/com/android/intentresolver/ChooserActivity.java b/java/src/com/android/intentresolver/ChooserActivity.java
-index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e91599082d5a4c6a 100644
+index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..aca5691d3c1e1eb1a0e19b75746c492e5c57e88a 100644
 --- a/java/src/com/android/intentresolver/ChooserActivity.java
 +++ b/java/src/com/android/intentresolver/ChooserActivity.java
 @@ -70,7 +70,9 @@ import android.os.Trace;
@@ -434,7 +434,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
      private static final int MAX_LOG_RANK_POSITION = 12;
  
      private SharedPreferences mPinnedSharedPrefs;
-@@ -758,6 +767,99 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -758,6 +767,100 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
          }
      }
  
@@ -525,7 +525,8 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
 +    private void selectFirstFound() {
 +        final ChooserGridAdapter rows = mChooserMultiProfilePagerAdapter.getCurrentRootAdapter();
 +        if (mQuery.isBlank() || rows == null || rows.getItemCount() == 0
-+                || rows.haveRowsJustMoved() || !rows.getListAdapter().areAppTargetsReady()) {
++                || rows.haveRowsJustMoved() || !rows.getListAdapter().areAppTargetsReady()
++                || !rows.getListAdapter().isFirstFoundCertain()) {
 +            return;
 +        }
 +        startSelected(0, false, true);
@@ -534,7 +535,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
      private ResolverDrawerLayout initializeResolverDrawerLayout() {
          final ResolverDrawerLayout rdl = requireViewById(com.android.internal.R.id.contentPanel);
          rdl.setOnDismissedListener(() -> {
-@@ -787,6 +889,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -787,6 +890,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
          }
  
          rdl.setCollapsibleHeightReservedDelegate(this::syncHandleLayoutChange);
@@ -542,7 +543,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
  
          rdl.setOnExpandedChangedListener(
                  isExpanded -> {
-@@ -988,6 +1091,8 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -988,6 +1092,8 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
          for (int i = 0, count = mChooserMultiProfilePagerAdapter.getItemCount(); i < count; i++) {
              mChooserMultiProfilePagerAdapter.getPageAdapterForIndex(i)
                      .getListAdapter().setAnimateItems(false);
@@ -551,7 +552,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
          }
  
          if (mPackageMonitorsRegistered) {
-@@ -1032,9 +1137,9 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -1032,9 +1138,9 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
              }
          }
          setTabsViewEnabled(false);
@@ -563,7 +564,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
          }
      }
  
-@@ -1671,7 +1776,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -1671,7 +1777,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
                  launchedAs.getType().ordinal(),
                  profileHelper.getWorkHandle(),
                  profileHelper.getCloneHandle(),
@@ -572,7 +573,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
                  expandDrawerDelegate);
      }
  
-@@ -1745,9 +1850,9 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -1745,9 +1851,9 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
          } else {
              mDrawerUiModeController.switchToBottomsheet();
          }
@@ -584,7 +585,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
          }
          if (mViewPager.isLayoutRtl()) {
              mChooserMultiProfilePagerAdapter.setupViewPager(mViewPager);
-@@ -1755,7 +1860,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -1755,7 +1861,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
  
          mShouldDisplayLandscape = shouldDisplayLandscape(newConfig.orientation);
          mMaxTargetsPerRow = getResources().getInteger(R.integer.config_chooser_max_targets_per_row);
@@ -593,7 +594,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
          adjustMaxPreviewWidth();
          adjustPreviewWidth(newConfig.orientation, null);
          updateStickyContentPreview();
-@@ -2232,7 +2337,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -2232,7 +2338,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
                  chooserListAdapter,
                  /*shouldShowDirectTargets =*/ shouldShowContentPreview()
                          && !ActivityManager.isLowRamDeviceStatic(),
@@ -602,7 +603,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
      }
  
      @VisibleForTesting
-@@ -2494,8 +2599,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -2494,8 +2600,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
              // the resolver list doesn't get populated, such as b/150922090, b/150918223
              // and b/150936654
              recyclerView.setAdapter(gridAdapter);
@@ -612,7 +613,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
  
              updateTabPadding();
          }
-@@ -2537,7 +2641,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -2537,7 +2642,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
          }
  
          if (recyclerView.getVisibility() == View.VISIBLE) {
@@ -621,7 +622,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
              boolean shouldShowExtraRow = shouldShowExtraRow(rowsToShow);
              for (int i = 0, childCount = recyclerView.getChildCount();
                      i < childCount && rowsToShow > 0; i++) {
-@@ -2831,7 +2935,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -2831,7 +2936,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
      }
  
      private void updateStickyContentPreview() {
@@ -630,7 +631,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
              // The sticky content preview is only shown when we show the work and personal tabs.
              // We don't show it in landscape as otherwise there is no room for scrolling.
              // If the sticky content preview will be shown at some point with orientation change,
-@@ -2917,8 +3021,12 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -2917,8 +3022,12 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
      }
  
      protected WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
@@ -646,7 +647,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..ed54a6ea91359f94c7c47b25e9159908
                  .setEmptyStateBottomOffset(mSystemWindowInsets.bottom);
  
 diff --git a/java/src/com/android/intentresolver/ChooserListAdapter.java b/java/src/com/android/intentresolver/ChooserListAdapter.java
-index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f405d007d 100644
+index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..471d343f17fd9a1f8e91d807b3989f442bc3408a 100644
 --- a/java/src/com/android/intentresolver/ChooserListAdapter.java
 +++ b/java/src/com/android/intentresolver/ChooserListAdapter.java
 @@ -61,8 +61,10 @@ import com.android.internal.config.sysui.SystemUiDeviceConfigFlags;
@@ -674,7 +675,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
      private boolean mTargetsEnabled = true;
      private boolean mDirectTargetsEnabled = true;
  
-@@ -343,6 +352,77 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -343,6 +352,86 @@ public class ChooserListAdapter extends ResolverListAdapter {
          }
      }
  
@@ -699,6 +700,15 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
 +        return !mQuery.isEmpty();
 +    }
 +
++    /**
++     * Whether Enter may take the first row of a search. Something sent to the wrong person cannot be
++     * taken back, so a person must be the only result. Otherwise it needs a tap.
++     */
++    public boolean isFirstFoundCertain() {
++        return isSearching() && (mFoundPeople.isEmpty()
++                ? !mFoundApps.isEmpty() : mFoundPeople.size() == 1 && mFoundApps.isEmpty());
++    }
++
 +    @Override
 +    public void notifyDataSetChanged() {
 +        // The constructor of a superclass may come here before the lists exist
@@ -716,8 +726,8 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
 +        }
 +        if (hasSendAction(getTargetIntent()) && !ActivityManager.isLowRamDeviceStatic()) {
 +            for (TargetInfo person : mServiceTargets) {
-+                if (person.isSelectableTargetInfo()
-+                        && (matches(person.getDisplayLabel()) || matches(appName(person)))) {
++                // Only by their own name. The name of an app finds the app, not someone to send to.
++                if (person.isSelectableTargetInfo() && matches(person.getDisplayLabel())) {
 +                    mFoundPeople.add(person);
 +                }
 +            }
@@ -752,7 +762,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
      public void setAnimateItems(boolean animateItems) {
          mAnimateItems = animateItems;
      }
-@@ -392,6 +472,26 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -392,6 +481,27 @@ public class ChooserListAdapter extends ResolverListAdapter {
          final CharSequence displayLabel = Objects.requireNonNullElse(info.getDisplayLabel(), "");
          final CharSequence extendedInfo = Objects.requireNonNullElse(info.getExtendedInfo(), "");
          holder.bindLabel(displayLabel, extendedInfo);
@@ -762,7 +772,8 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
 +            holder.text2.setText(appName(info));
 +            holder.text2.setVisibility(View.VISIBLE);
 +        }
-+        final boolean isFirst = position == 0
++        // In a search the mark says what Enter takes
++        final boolean isFirst = position == 0 && (!isSearching() || isFirstFoundCertain())
 +                && (info.isSelectableTargetInfo() || info.isDisplayResolveInfo()
 +                        || info.isMultiDisplayResolveInfo());
 +        if (isFirst) {
@@ -779,7 +790,17 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
          if (mAnimateItems && !TextUtils.isEmpty(displayLabel)) {
              mAnimationTracker.animateLabel(holder.text, info);
          }
-@@ -614,6 +714,9 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -598,6 +708,9 @@ public class ChooserListAdapter extends ResolverListAdapter {
+ 
+     @Override
+     public int getCount() {
++        if (isSearching()) {
++            return mFoundPeople.size() + mFoundApps.size();
++        }
+         return getRankedTargetCount() + getAlphaTargetCount()
+                 + getSelectableServiceTargetCount() + getCallerTargetCount();
+     }
+@@ -614,6 +727,9 @@ public class ChooserListAdapter extends ResolverListAdapter {
  
  
      public int getCallerTargetCount() {
@@ -789,7 +810,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
          return mCallerTargets.size();
      }
  
-@@ -637,6 +740,13 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -637,6 +753,13 @@ public class ChooserListAdapter extends ResolverListAdapter {
      }
  
      public int getServiceTargetCount() {
@@ -803,7 +824,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
          if (hasSendAction(getTargetIntent()) && !ActivityManager.isLowRamDeviceStatic()) {
              return Math.min(mServiceTargets.size(), mMaxRankedTargets);
          }
-@@ -645,6 +755,9 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -645,6 +768,9 @@ public class ChooserListAdapter extends ResolverListAdapter {
      }
  
      public int getAlphaTargetCount() {
@@ -813,7 +834,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
          int groupedCount = mSortedList.size();
          int ungroupedCount = mCallerTargets.size() + getDisplayResolveInfoCount();
          return (ungroupedCount > mMaxRankedTargets) ? groupedCount : 0;
-@@ -654,6 +767,9 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -654,6 +780,9 @@ public class ChooserListAdapter extends ResolverListAdapter {
       * Fetch ranked app target count
       */
      public int getRankedTargetCount() {
@@ -823,7 +844,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
          int spacesAvailable = mMaxRankedTargets - getCallerTargetCount();
          return Math.min(spacesAvailable, super.getCount());
      }
-@@ -713,6 +829,15 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -713,6 +842,15 @@ public class ChooserListAdapter extends ResolverListAdapter {
              return null;
          }
  
@@ -840,7 +861,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ad79d6babea6613e053a95f176c8078f
  
          // Direct share targets
 diff --git a/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java b/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
-index f192d4463fbf196e756aca488ddaf73f32d91d7c..2e872a6f4714ee2ece8c6754fd79673f1d210cef 100644
+index f192d4463fbf196e756aca488ddaf73f32d91d7c..9002badf3b6c7fa30e30507ab8e31f3e288f3a06 100644
 --- a/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
 +++ b/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
 @@ -21,6 +21,7 @@ import android.animation.ObjectAnimator;
@@ -859,31 +880,37 @@ index f192d4463fbf196e756aca488ddaf73f32d91d7c..2e872a6f4714ee2ece8c6754fd79673f
  import com.android.intentresolver.R;
  import com.android.intentresolver.ResolverListAdapter.ViewHolder;
  
-@@ -85,6 +87,11 @@ public final class ChooserGridAdapter
+@@ -85,6 +87,12 @@ public final class ChooserGridAdapter
  
      private int mChooserTargetWidth = 0;
  
 +    // People load after the apps and push them down. A tap just then was meant for another row.
 +    private static final long ROWS_MOVED_MILLIS = 300;
 +    private int mLastItemCount = -1;
++    private TargetInfo mLastFirst;
 +    private long mRowsMovedAt = -ROWS_MOVED_MILLIS;
 +
      public ChooserGridAdapter(
              Context context,
              ChooserActivityDelegate chooserActivityDelegate,
-@@ -108,6 +115,11 @@ public final class ChooserGridAdapter
+@@ -108,6 +116,16 @@ public final class ChooserGridAdapter
              @Override
              public void onChanged() {
                  super.onChanged();
 +                final int itemCount = getItemCount();
-+                if (itemCount != mLastItemCount && !mChooserListAdapter.isQueryChanging()) {
++                final TargetInfo first = mChooserListAdapter.getItem(0);
++                final boolean sameFirst = first == mLastFirst
++                        || (first != null && first.isSimilar(mLastFirst));
++                if ((itemCount != mLastItemCount || !sameFirst)
++                        && !mChooserListAdapter.isQueryChanging()) {
 +                    mRowsMovedAt = SystemClock.uptimeMillis();
 +                }
 +                mLastItemCount = itemCount;
++                mLastFirst = first;
                  notifyDataSetChanged();
              }
  
-@@ -158,10 +170,9 @@ public final class ChooserGridAdapter
+@@ -158,10 +176,9 @@ public final class ChooserGridAdapter
      // There can be at most one row in the listview, that is internally
      // a ViewGroup with 2 rows
      public int getServiceTargetRowCount() {
@@ -897,7 +924,7 @@ index f192d4463fbf196e756aca488ddaf73f32d91d7c..2e872a6f4714ee2ece8c6754fd79673f
      }
  
      @Override
-@@ -178,7 +189,7 @@ public final class ChooserGridAdapter
+@@ -178,7 +195,7 @@ public final class ChooserGridAdapter
              case VIEW_TYPE_NORMAL -> new ItemViewHolder(
                      mChooserListAdapter.createView(parent),
                      viewType,
@@ -906,7 +933,7 @@ index f192d4463fbf196e756aca488ddaf73f32d91d7c..2e872a6f4714ee2ece8c6754fd79673f
                      mChooserActivityDelegate::onTargetLongPressed);
              case VIEW_TYPE_DIRECT_SHARE, VIEW_TYPE_CALLER_AND_RANK -> createItemGroupViewHolder(
                      viewType, parent);
-@@ -229,6 +240,17 @@ public final class ChooserGridAdapter
+@@ -229,6 +246,17 @@ public final class ChooserGridAdapter
                  && getItemViewType(firstRowPos - 1) == VIEW_TYPE_CALLER_AND_RANK;
      }
  
@@ -924,7 +951,7 @@ index f192d4463fbf196e756aca488ddaf73f32d91d7c..2e872a6f4714ee2ece8c6754fd79673f
      private void loadViewsIntoGroup(ItemGroupViewHolder holder) {
          final int spec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
          final int exactSpec = MeasureSpec.makeMeasureSpec(mChooserTargetWidth, MeasureSpec.EXACTLY);
-@@ -240,7 +262,7 @@ public final class ChooserGridAdapter
+@@ -240,7 +268,7 @@ public final class ChooserGridAdapter
              final View v = mChooserListAdapter.createView(holder.getRowByIndex(i));
              final int column = i;
              v.setOnClickListener(
@@ -933,7 +960,7 @@ index f192d4463fbf196e756aca488ddaf73f32d91d7c..2e872a6f4714ee2ece8c6754fd79673f
  
              // Show menu for both direct share and app share targets after long click.
              v.setOnLongClickListener(v1 -> {
-@@ -339,7 +361,9 @@ public final class ChooserGridAdapter
+@@ -339,7 +367,9 @@ public final class ChooserGridAdapter
              end--;
          }
  
@@ -1122,3 +1149,69 @@ index 68abd59896345a3f392e291123fdc9d8537f2456..10a89b8af937163067d743b083efa794
      @Override
      public void onDrawForeground(@NonNull Canvas canvas) {
          if (mScrollIndicatorDrawable != null) {
+diff --git a/tests/unit/src/com/android/intentresolver/ChooserListAdapterTest.kt b/tests/unit/src/com/android/intentresolver/ChooserListAdapterTest.kt
+index f2323417ce8873d94a26ccf643744801e80c89a3..a152fa8236c887b8831687fc48cd9b95c5b30522 100644
+--- a/tests/unit/src/com/android/intentresolver/ChooserListAdapterTest.kt
++++ b/tests/unit/src/com/android/intentresolver/ChooserListAdapterTest.kt
+@@ -169,6 +169,61 @@ class ChooserListAdapterTest {
+         assertThat(view.contentDescription).isEqualTo("$appLabel. Pinned")
+     }
+ 
++    @Test
++    fun search_nameOfAnAppFindsNoPeople() {
++        val adapter = createAdapterWithPeople("Anna", "Bohdan")
++
++        adapter.setQuery(appLabel)
++
++        assertThat(adapter.serviceTargetCount).isEqualTo(0)
++        assertThat(adapter.count).isEqualTo(0)
++        assertThat(adapter.isFirstFoundCertain).isFalse()
++    }
++
++    @Test
++    fun search_enterTakesAPersonOnlyIfThereIsNoOther() {
++        val adapter = createAdapterWithPeople("Anna", "Annabel")
++        assertThat(adapter.isFirstFoundCertain).isFalse()
++
++        adapter.setQuery("anna")
++        assertThat(adapter.count).isEqualTo(2)
++        assertThat(adapter.isFirstFoundCertain).isFalse()
++
++        adapter.setQuery("annab")
++        assertThat(adapter.count).isEqualTo(1)
++        assertThat(adapter.getItem(0).displayLabel).isEqualTo("Annabel")
++        assertThat(adapter.isFirstFoundCertain).isTrue()
++    }
++
++    private fun createAdapterWithPeople(vararg names: String): ChooserListAdapter {
++        val adapter =
++            ChooserListAdapter(
++                context,
++                emptyList(),
++                emptyArray(),
++                resolverListController,
++                userHandle,
++                Intent(Intent.ACTION_SEND),
++                Intent(),
++                mock(),
++                packageManager,
++                mEventLog,
++                8,
++                null,
++                mTargetDataLoader,
++            )
++        adapter.addServiceResults(
++            createDisplayResolveInfo(),
++            names
++                .map { createChooserTarget(it, 0.5f, ComponentName("pkg", "Class"), it) }
++                .toMutableList(),
++            ChooserActivity.TARGET_TYPE_CHOOSER_TARGET,
++            emptyMap(),
++            emptyMap(),
++        )
++        return adapter
++    }
++
+     private fun createSelectableTargetInfo(isPinned: Boolean = false): TargetInfo {
+         val shortcutInfo =
+             createShortcutInfo("id-1", ComponentName("pkg", "Class"), 1).apply {
