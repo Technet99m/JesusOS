@@ -1754,7 +1754,7 @@ index 84d9f83528a47050422b6807c7f590604eb6863c..d5a22b3e5d752752a210bab2525f5ad5
      }
  }
 diff --git a/src/com/android/settings/network/NetworkProviderSettings.java b/src/com/android/settings/network/NetworkProviderSettings.java
-index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..90ac59ea3e0abad2b326d12fb3c5d56d4dfd4570 100644
+index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb11d0683e8 100644
 --- a/src/com/android/settings/network/NetworkProviderSettings.java
 +++ b/src/com/android/settings/network/NetworkProviderSettings.java
 @@ -27,6 +27,8 @@ import static com.android.settingslib.interfaces.troubleshooting.ITroubleshootin
@@ -1766,7 +1766,15 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..90ac59ea3e0abad2b326d12fb3c5d56d
  import android.app.Activity;
  import android.app.Dialog;
  import android.app.settings.SettingsEnums;
-@@ -77,6 +79,9 @@ import androidx.preference.PreferenceCategory;
+@@ -50,6 +52,7 @@ import android.os.UserHandle;
+ import android.os.UserManager;
+ import android.provider.Settings;
+ import android.telephony.SubscriptionManager;
++import android.telephony.TelephonyCallback;
+ import android.telephony.TelephonyManager;
+ import android.text.TextUtils;
+ import android.util.EventLog;
+@@ -77,6 +80,9 @@ import androidx.preference.PreferenceCategory;
  import androidx.preference.PreferenceScreen;
  import androidx.recyclerview.widget.RecyclerView;
  
@@ -1776,7 +1784,15 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..90ac59ea3e0abad2b326d12fb3c5d56d
  import com.android.settings.AirplaneModeEnabler;
  import com.android.settings.R;
  import com.android.settings.Utils;
-@@ -134,6 +139,8 @@ import com.google.android.setupcompat.util.WizardManagerHelper;
+@@ -93,6 +99,7 @@ import com.android.settings.network.ethernet.EthernetTracker;
+ import com.android.settings.network.ethernet.EthernetTrackerImpl;
+ import com.android.settings.network.MobileDataEnabledListener;
+ import com.android.settings.network.telephony.MobileDataPreferenceController;
++import com.android.settings.network.telephony.MobileNetworkUtils;
+ import com.android.settings.search.BaseSearchIndexProvider;
+ import com.android.settings.troubleshooting.TroubleshootingServiceConnection;
+ import com.android.settings.troubleshooting.TroubleshootingUtils;
+@@ -134,6 +141,8 @@ import com.google.android.setupcompat.util.WizardManagerHelper;
  import com.google.android.setupdesign.GlifPreferenceLayout;
  import com.google.android.setupdesign.template.IconMixin;
  
@@ -1785,7 +1801,7 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..90ac59ea3e0abad2b326d12fb3c5d56d
  import java.util.Collection;
  import java.util.HashMap;
  import java.util.List;
-@@ -184,6 +191,8 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -184,6 +193,8 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
      private static final String PREF_KEY_SAVED_NETWORKS = "saved_networks";
      @VisibleForTesting
      static final String PREF_KEY_DATA_USAGE = "non_carrier_data_usage";
@@ -1794,7 +1810,16 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..90ac59ea3e0abad2b326d12fb3c5d56d
      private static final String PREF_KEY_RESET_INTERNET = "resetting_your_internet";
      private static final String PREF_KEY_WIFI_STATUS_MESSAGE = "wifi_status_message_footer";
      private static final String PREF_KEY_ETHERNET_INTERFACES = "ethernet_interfaces";
-@@ -576,6 +585,13 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -404,6 +415,8 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+      */
+     private static final String PREF_KEY_MOBILE_DATA_TOGGLE = "main_toggle_mobile_data";
+     private MobileDataPreferenceController mMobileDataPreferenceController;
++    @Nullable
++    private ActiveSimCallback mActiveSimCallback;
+ 
+     /**
+      * Mobile networks list for provider model
+@@ -576,6 +589,16 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
          return R.xml.network_provider_settings;
      }
  
@@ -1802,13 +1827,16 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..90ac59ea3e0abad2b326d12fb3c5d56d
 +    protected List<AbstractPreferenceController> createPreferenceControllers(Context context) {
 +        final VpnPreferenceController vpn = new VpnPreferenceController(context);
 +        getSettingsLifecycle().addObserver(vpn);
-+        return List.of(vpn);
++        // Listed here, it replaces the one from XML. With both, a tap would reach the one that
++        // doesn't know that it has to ask before data moves to another SIM.
++        final MobileDataPreferenceController mobileData = getMobileDataPreferenceController();
++        return mobileData == null ? List.of(vpn) : List.of(vpn, mobileData);
 +    }
 +
      private void addPreferences() {
          mAirplaneModeMsgPreference = findPreference(PREF_KEY_AIRPLANE_MODE_MSG);
          updateAirplaneModeMsgPreference(mAirplaneModeEnabler.isAirplaneModeOn() /* visible */);
-@@ -609,9 +625,41 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -609,9 +632,71 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
          }
          mWifiStatusMessagePreference = findPreference(PREF_KEY_WIFI_STATUS_MESSAGE);
  
@@ -1824,41 +1852,129 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..90ac59ea3e0abad2b326d12fb3c5d56d
 +    private void updateMobileDataUsage() {
 +        final Context context = getContext();
 +        final DataUsagePreference usage = findPreference(PREF_KEY_MOBILE_DATA_USAGE);
-+        if (mIsInSetupWizard || !mIsAdmin || !SubscriptionManager.isValidSubscriptionId(mSubId)
-+                || !DataUsageUtils.hasMobileData(context)) {
-+            usage.setVisible(false);
++        if (usage == null) {
++            // The page is closed to this user, so its rows are gone.
 +            return;
 +        }
-+        final NetworkTemplate template = DataUsageLib.INSTANCE.getMobileTemplate(context, mSubId);
-+        usage.setTemplate(template, mSubId);
++        final int subId = mSubId;
++        usage.setSummary(null);
++        usage.setVisible(false);
++        // mIsAdmin isn't known yet when the rows are added.
++        if (mIsInSetupWizard || MobileNetworkUtils.isMobileNetworkUserRestricted(context)
++                || !context.getResources().getBoolean(R.bool.config_show_sim_info)
++                || !SubscriptionManager.isValidSubscriptionId(subId)
++                || !DataUsageUtils.hasMobileData(context)) {
++            return;
++        }
++        final NetworkTemplate template;
++        try {
++            template = DataUsageLib.INSTANCE.getMobileTemplate(context, subId);
++            // Turned off again below for a SIM that never used data.
++            usage.setEnabled(true);
++            usage.setTemplate(template, subId);
++        } catch (RuntimeException e) {
++            Log.w(TAG, "No mobile data usage: " + e.getClass().getSimpleName());
++            return;
++        }
 +        usage.setTitle(R.string.jesus_internet_used_this_month);
++        usage.setVisible(true);
 +        ThreadUtils.postOnBackgroundThread(() -> {
 +            final ZoneId zone = ZoneId.systemDefault();
 +            final long start = LocalDate.now(zone).withDayOfMonth(1).atStartOfDay(zone)
 +                    .toInstant().toEpochMilli();
-+            final NetworkStats.Bucket used = context.getSystemService(NetworkStatsManager.class)
-+                    .querySummaryForDevice(template, start, System.currentTimeMillis());
++            final NetworkStats.Bucket used;
++            try {
++                used = context.getSystemService(NetworkStatsManager.class)
++                        .querySummaryForDevice(template, start, System.currentTimeMillis());
++            } catch (RuntimeException e) {
++                // The statistics service may be restarting or refuse. The row still opens.
++                Log.w(TAG, "No mobile data usage: " + e.getClass().getSimpleName());
++                return;
++            }
 +            if (used == null) {
 +                return;
 +            }
 +            final CharSequence size = new DataUsageFormatter(context)
 +                    .formatDataUsage(used.getRxBytes() + used.getTxBytes());
-+            ThreadUtils.postOnMainThread(() -> usage.setSummary(size));
++            ThreadUtils.postOnMainThread(() -> {
++                // The phone may use another SIM by now.
++                if (subId == mSubId) {
++                    usage.setSummary(size);
++                }
++            });
 +        });
 +    }
 +
      private void updateAirplaneModeMsgPreference(boolean visible) {
          if (mAirplaneModeMsgPreference != null) {
              mAirplaneModeMsgPreference.setVisible(visible);
-@@ -635,6 +683,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -627,16 +712,61 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+                 || Utils.isVoiceCapable(context));
+     }
+ 
+-    private void addMobileDataPreferenceController() {
++    @Nullable
++    private MobileDataPreferenceController getMobileDataPreferenceController() {
+         if (!showAnySubscriptionInfo(getContext())) {
+-            return;
++            return null;
+         }
+         if (mMobileDataPreferenceController == null) {
              mMobileDataPreferenceController = new MobileDataPreferenceController(
                      getContext(), PREF_KEY_MOBILE_DATA_TOGGLE, getSettingsLifecycle(),
-                     mSubId, mIsInSetupWizard);
+-                    mSubId, mIsInSetupWizard);
++                    mSubId, WizardManagerHelper.isAnySetupWizard(getIntent()));
 +            mMobileDataPreferenceController.setFragmentManager(getParentFragmentManager());
++        }
++        return mMobileDataPreferenceController;
++    }
++
++    private void addMobileDataPreferenceController() {
++        final MobileDataPreferenceController controller = getMobileDataPreferenceController();
++        if (controller != null) {
++            controller.displayPreference(getPreferenceScreen());
++        }
++    }
++
++    /** Follows the SIM used for data while the page is open. */
++    private void startFollowingSim() {
++        if (mIsInSetupWizard || !showAnySubscriptionInfo(getContext())) {
++            return;
++        }
++        mActiveSimCallback = new ActiveSimCallback();
++        getContext().getSystemService(TelephonyManager.class).registerTelephonyCallback(
++                getContext().getMainExecutor(), mActiveSimCallback);
++    }
++
++    private void stopFollowingSim() {
++        if (mActiveSimCallback != null) {
++            getContext().getSystemService(TelephonyManager.class)
++                    .unregisterTelephonyCallback(mActiveSimCallback);
++            mActiveSimCallback = null;
++        }
++    }
++
++    private final class ActiveSimCallback extends TelephonyCallback
++            implements TelephonyCallback.ActiveDataSubscriptionIdListener {
++        @Override
++        public void onActiveDataSubscriptionIdChanged(int unused) {
++            final int subId = SubscriptionManager.getActiveDataSubscriptionId();
++            if (this != mActiveSimCallback || subId == mSubId) {
++                return;
++            }
++            mSubId = subId;
++            mDataStateListener.start(subId);
++            if (mMobileDataPreferenceController != null) {
++                mMobileDataPreferenceController.setSubId(subId);
++            }
++            updateMobileDataUsage();
++            onMobileDataEnabledChange();
          }
-         mMobileDataPreferenceController.displayPreference(getPreferenceScreen());
+-        mMobileDataPreferenceController.displayPreference(getPreferenceScreen());
      }
-@@ -752,6 +801,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+ 
+     private void addNetworkMobileProviderController() {
+@@ -752,6 +882,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
      @Override
      public void onAttach(Context context) {
          super.onAttach(context);
@@ -1866,7 +1982,23 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..90ac59ea3e0abad2b326d12fb3c5d56d
      }
  
      @Override
-@@ -841,6 +891,12 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -768,6 +899,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+         }
+         mAirplaneModeEnabler.start();
+         mDataStateListener.start(mSubId);
++        startFollowingSim();
+         if (com.android.settings.connectivity.Flags.ethernetSettings()) {
+             mEthernetTracker.registerInterfaceListener(this::onInterfaceListChanged);
+         }
+@@ -823,6 +955,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+         getView().removeCallbacks(mHideProgressBarRunnable);
+         mAirplaneModeEnabler.stop();
+         mDataStateListener.stop();
++        stopFollowingSim();
+         if (com.android.settings.connectivity.Flags.ethernetSettings()) {
+             mEthernetTracker.unregisterInterfaceListener(this::onInterfaceListChanged);
+         }
+@@ -841,6 +974,12 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
      public void onActivityResult(int requestCode, int resultCode, Intent data) {
          super.onActivityResult(requestCode, resultCode, data);
  
@@ -1880,10 +2012,28 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..90ac59ea3e0abad2b326d12fb3c5d56d
              // Do nothing
          } else if (requestCode == ADD_NETWORK_REQUEST) {
 diff --git a/src/com/android/settings/network/telephony/MobileDataPreferenceController.java b/src/com/android/settings/network/telephony/MobileDataPreferenceController.java
-index 8772a013e9f3e09d9d887045f1424b102ff10dd5..5c293e7dc4f49626985436855d1819632ddf6e75 100644
+index 8772a013e9f3e09d9d887045f1424b102ff10dd5..da913a68e210d3ae1a027a9a5e5d38a91ba0586f 100644
 --- a/src/com/android/settings/network/telephony/MobileDataPreferenceController.java
 +++ b/src/com/android/settings/network/telephony/MobileDataPreferenceController.java
-@@ -91,7 +91,9 @@ public class MobileDataPreferenceController extends TelephonyTogglePreferenceCon
+@@ -64,6 +64,9 @@ public class MobileDataPreferenceController extends TelephonyTogglePreferenceCon
+     @VisibleForTesting
+     boolean mNeedDialog;
+     boolean mIsInSetupWizard;
++    /** Whether this belongs to a page that says which SIM is meant. */
++    private boolean mFollowsSim;
++    private LifecycleOwner mResumedOwner;
+ 
+     private WifiPickerTrackerHelper mWifiPickerTrackerHelper;
+     protected MobileNetworkRepository mMobileNetworkRepository;
+@@ -78,6 +81,7 @@ public class MobileDataPreferenceController extends TelephonyTogglePreferenceCon
+         this(context, key);
+         mSubId = subId;
+         mIsInSetupWizard = isInSetupWizard;
++        mFollowsSim = true;
+         if (lifecycle != null) {
+             lifecycle.addObserver(this);
+         }
+@@ -91,15 +95,32 @@ public class MobileDataPreferenceController extends TelephonyTogglePreferenceCon
  
      @Override
      public int getAvailabilityStatus(int subId) {
@@ -1894,13 +2044,75 @@ index 8772a013e9f3e09d9d887045f1424b102ff10dd5..5c293e7dc4f49626985436855d181963
                  || mSubscriptionManager.getActiveSubscriptionInfo(subId) == null
                  || !mSubscriptionManager.isUsableSubscriptionId(subId)
                  || !DataUsageUtils.hasMobileData(mContext)) {
-@@ -214,6 +216,11 @@ public class MobileDataPreferenceController extends TelephonyTogglePreferenceCon
+             return CONDITIONALLY_UNAVAILABLE;
+         }
++        // The SIMs page is closed to these users as a whole.
++        if (onInternetPage && !mIsInSetupWizard
++                && MobileNetworkUtils.isMobileNetworkUserRestricted(mContext)) {
++            return DISABLED_FOR_USER;
++        }
+         return AVAILABLE;
+     }
+ 
++    @Override
++    public int getAvailabilityStatus() {
++        // Without a SIM chosen for data there is nothing to switch. Search has no SIM of its own
++        // and asks for all of them.
++        if (mFollowsSim && !SubscriptionManager.isValidSubscriptionId(mSubId)) {
++            return CONDITIONALLY_UNAVAILABLE;
++        }
++        return super.getAvailabilityStatus();
++    }
++
+     @Override
+     public void displayPreference(PreferenceScreen screen) {
+         super.displayPreference(screen);
+@@ -108,12 +129,14 @@ public class MobileDataPreferenceController extends TelephonyTogglePreferenceCon
+ 
+     @Override
+     public void onResume(@NonNull LifecycleOwner owner) {
++        mResumedOwner = owner;
+         mMobileNetworkRepository.addRegister(owner, this, mSubId);
+         mMobileNetworkRepository.updateEntity();
+     }
+ 
+     @Override
+     public void onPause(@NonNull LifecycleOwner owner) {
++        mResumedOwner = null;
+         mMobileNetworkRepository.removeRegister(this);
+     }
+ 
+@@ -214,6 +237,35 @@ public class MobileDataPreferenceController extends TelephonyTogglePreferenceCon
          return telMgr;
      }
  
 +    /** Needed to ask which SIM to use before data moves to another one. */
 +    public void setFragmentManager(FragmentManager fragmentManager) {
 +        mFragmentManager = fragmentManager;
++    }
++
++    /** Moves the switch to another SIM, and forgets everything known about the last one. */
++    public void setSubId(int subId) {
++        mSubId = subId;
++        mTelephonyManager = null;
++        mDefaultSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
++        mSubscriptionInfoEntity = null;
++        mMobileNetworkInfoEntity = null;
++        mNeedDialog = false;
++        if (mPreference != null) {
++            mPreference.setVisible(isAvailable());
++            mPreference.setChecked(false);
++            // The page connects only the switches it can show when it opens.
++            mPreference.setOnPreferenceChangeListener(this);
++        }
++        // Both lists hold every SIM.
++        onActiveSubInfoChanged(mSubscriptionInfoEntityList);
++        onAllMobileNetworkInfoChanged(mMobileNetworkInfoEntityList);
++        if (mResumedOwner != null) {
++            mMobileNetworkRepository.removeRegister(this);
++            mMobileNetworkRepository.addRegister(mResumedOwner, this, mSubId);
++            mMobileNetworkRepository.updateEntity();
++        }
 +    }
 +
      public void setWifiPickerTrackerHelper(WifiPickerTrackerHelper helper) {
@@ -2423,7 +2635,7 @@ index 0000000000000000000000000000000000000000..c06e0bb74f34e49d9d0cd15618204d8c
 +    }
 +}
 diff --git a/src/com/android/settings/wifi/WifiEntryPreference.java b/src/com/android/settings/wifi/WifiEntryPreference.java
-index b2e1469335262d3e8b0769b0786f9864eda731f9..cfcf775459573bd3847de73af698fd1933d3abac 100644
+index b2e1469335262d3e8b0769b0786f9864eda731f9..10f7b34aca7b9170a26c62e865ee833e0331cb15 100644
 --- a/src/com/android/settings/wifi/WifiEntryPreference.java
 +++ b/src/com/android/settings/wifi/WifiEntryPreference.java
 @@ -103,6 +103,18 @@ public class WifiEntryPreference extends RestrictedPreference implements
@@ -2445,7 +2657,27 @@ index b2e1469335262d3e8b0769b0786f9864eda731f9..cfcf775459573bd3847de73af698fd19
          final Drawable drawable = getIcon();
          if (drawable != null) {
              drawable.setLevel(mLevel);
-@@ -257,7 +269,12 @@ public class WifiEntryPreference extends RestrictedPreference implements
+@@ -184,6 +196,8 @@ public class WifiEntryPreference extends RestrictedPreference implements
+      * Updates the title and summary; may indirectly call notifyChanged().
+      */
+     public void refresh() {
++        final int lastLevel = mLevel;
++        final CharSequence lastDescription = mContentDescription;
+         setTitle(mWifiEntry.getTitle());
+         if (mWifiEntry instanceof HotspotNetworkEntry) {
+             updateHotspotIcon(((HotspotNetworkEntry) mWifiEntry).getDeviceType());
+@@ -195,6 +209,10 @@ public class WifiEntryPreference extends RestrictedPreference implements
+ 
+         setSummary(mWifiEntry.getSummary(false /* concise */));
+         mContentDescription = buildContentDescription();
++        // A stock row gets a new icon each time, which redraws it. Squares aren't an icon.
++        if (mLevel != lastLevel || !TextUtils.equals(mContentDescription, lastDescription)) {
++            notifyChanged();
++        }
+     }
+ 
+     /**
+@@ -257,7 +275,12 @@ public class WifiEntryPreference extends RestrictedPreference implements
              setIcon(null);
              return;
          }
