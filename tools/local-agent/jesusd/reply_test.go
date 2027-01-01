@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -216,7 +217,7 @@ func TestCardAskRealServer(t *testing.T) {
 		Steps                                 []replyStep
 		Ask                                   *replyAsk
 		Answerable                            bool
-		Answer                                *answerStatus
+		Answers                               []answerStatus
 	}
 	// A thread made before, in T3's own default mode. The card never raises it, so it still asks.
 	thread := "older-thread"
@@ -260,7 +261,7 @@ func TestCardAskRealServer(t *testing.T) {
 			if err := json.Unmarshal(raw, &m); err != nil {
 				t.Fatal(err)
 			}
-			t.Logf("state %s reason %q steps %v ask %+v answer %+v", m.State, m.Reason, m.Steps, m.Ask, m.Answer)
+			t.Logf("state %s reason %q steps %v ask %+v answers %+v", m.State, m.Reason, m.Steps, m.Ask, m.Answers)
 			if m.State == "failed" {
 				t.Fatal("reply failed")
 			}
@@ -279,13 +280,15 @@ func TestCardAskRealServer(t *testing.T) {
 				}
 				answer["decision"] = decision
 			}
-			if m.Answer == nil { // An answer to other content is refused.
+			mine := slices.DeleteFunc(slices.Clone(m.Answers), func(s answerStatus) bool { return s.ID != m.Ask.ID })
+			answer["attempt"] = m.Ask.ID[:20] + fmt.Sprint(len(mine))
+			if len(mine) == 0 { // An answer to other content is refused.
 				if err := json.NewEncoder(c).Encode(answer); err != nil {
 					t.Fatal(err)
 				}
 				continue
 			}
-			if m.Answer.State != "stale" {
+			if mine[0].State != "stale" {
 				continue
 			}
 			answered[m.Ask.ID] = true

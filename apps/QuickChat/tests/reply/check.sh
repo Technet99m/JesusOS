@@ -11,4 +11,4 @@ mkdir -p "$3"
 classes=$(mktemp -d "$3/reply-stream.XXXXXXXX")
 javac --release 11 -encoding UTF-8 -Xlint:all,-classfile,-deprecation -Werror \
     -classpath "$1:$2" -d "$classes" "$here/ReplyStreamTest.java"
-java -cp "$classes:$1:$2" org.jesusos.assistant.ReplyStreamTest
+java -cp "$classes:$1:$2" org.jesusos.assistant.ReplyStreamTest "$here/answers.jsonl"

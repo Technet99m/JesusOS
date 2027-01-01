@@ -230,17 +230,18 @@ type replyWriter struct {
 	last         map[string]any
 	clientPrompt string // Android UUID, before the peer maps it to a T3 prompt
 
-	answers    chan cardAnswer
-	dispatched chan dispatchedAnswer
-	answered   answerStatus
-	accepted   bool // whether T3 has taken the answer
-	fresh      bool // whether the current subscription has caught up
-	sending    sync.WaitGroup
-	turns      []replyTurn // not sent yet
-	question   string      // the watched one, sent with them
+	answers  chan cardAnswer
+	answered answerLog
+	fresh    bool // whether the current subscription has caught up
+	sending  sync.WaitGroup
+	turns    []replyTurn // not sent yet
+	question string      // the watched one, sent with them
 }
 
 func (w *replyWriter) emit(m map[string]any) error {
+	if terminalReply(m) {
+		w.finish()
+	}
 	w.seq++
 	out := maps.Clone(m)
 	// messageId identifies the answer. Only a projection matched to the
@@ -328,7 +329,7 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	}()
 	t := &replyTarget{env: r.EnvironmentID, daemon: d}
 	w := &replyWriter{conn: conn, target: t, request: &r, clientPrompt: r.MessageID,
-		answers: answers, dispatched: make(chan dispatchedAnswer, queuedAnswers)}
+		answers: answers, answered: answerLog{changed: make(chan struct{}, 1)}}
 	originalThread := r.ThreadID
 	reject := func(err error) {
 		event := map[string]any{"state": "failed", "reason": "other"}
