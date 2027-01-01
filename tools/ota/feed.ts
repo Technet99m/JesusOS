@@ -58,7 +58,14 @@ async function load(filename: string, certificate: string): Promise<Release> {
     certificate,
     file,
   ]);
-  if (verified.exitCode !== 0) throw Error("OTA signature verification failed");
+  if (verified.exitCode !== 0) {
+    // Host tool output can include private file paths.
+    if (!Bun.which("delta_generator"))
+      throw Error("OTA verification requires delta_generator in PATH");
+    if (verified.stderr.toString().includes("No space left on device"))
+      throw Error("Insufficient temporary space for OTA verification");
+    throw Error("OTA signature verification failed");
+  }
   const metadata = Bun.spawnSync([
     "unzip",
     "-p",
@@ -190,6 +197,7 @@ if (import.meta.main) {
   Bun.serve({
     hostname: host,
     port: 8443,
+    idleTimeout: 120,
     tls: {
       key: Bun.file(join(dir, "server.key")),
       cert: Bun.file(join(dir, "server.pem")),

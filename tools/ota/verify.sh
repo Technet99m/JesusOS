@@ -13,6 +13,12 @@ target=$3
 work=$(mktemp -d "${TMPDIR:-/tmp}/ota-check.XXXXXXXX")
 trap 'rm -- "$work"/{payload.bin,partitions,verified,replay.log} 2>/dev/null || true; rmdir "$work"' EXIT
 check_ota_package_signature "$cert" "$package"
+metadata=$(unzip -p "$package" META-INF/com/android/metadata)
+if grep -q '^pre-build-incremental=' <<<"$metadata"; then
+  [[ $# == 4 ]] || { echo "Delta requires source target-files" >&2; exit 1; }
+else
+  [[ $# == 3 ]] || { echo "Full package does not use source target-files" >&2; exit 1; }
+fi
 unzip -p "$package" payload.bin > "$work/payload.bin"
 args=(--payload "$work/payload.bin" --target_image "$target")
 if (( $# == 4 )); then

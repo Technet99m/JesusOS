@@ -12,7 +12,7 @@ Keep configuration, TLS keys, and build outputs outside Git. Use a static privat
 
 ## Publish
 
-Run `bun tools/ota/feed.ts "$feed"` with the platform host tool `check_ota_package_signature`, OpenSSL and unzip in PATH. Use a separate mode 700 feed directory containing:
+Run `bun tools/ota/feed.ts "$feed"` with the platform host tools `check_ota_package_signature` and `delta_generator`, OpenSSL and unzip in PATH. At startup the verifier reads each ZIP into memory and extracts its payload. Allow RAM for the largest ZIP and point `TMPDIR` to a private directory with room for the largest uncompressed payload. Use a separate mode 700 feed directory containing:
 
 - `host`, `server.pem` (server certificate chain), `server.key` (TLS key) and `releasekey.x509.pem` (the public OTA signer trusted by the existing build). The server has no use for a private ROM signing key.
 - Optional `experimental` and `stable` directories pointing to immutable verified releases. Each contains `full.zip` and optionally `delta.zip`. Absent channels return an empty list. Stop the service before switching releases, then restart it to reverify the files.
@@ -27,4 +27,6 @@ bash tools/ota/verify.sh "$signing/releasekey.x509.pem" "$new/delta.zip" "$new/t
 
 Set `TMPDIR` to a private directory with space for unpacked partition images. Verification uses Android’s host tools to replay each payload into temporary files and compare every A/B partition before publication. Keep a full update available. The feed selects the delta only for the matching source build number. Other older builds receive the full package. Both the current and target build numbers must follow the project's UTC timestamp convention. The feed rejects wipe and downgrade metadata. Updater downloads through its own TLS configuration with resume support because the system streaming installer does not share the app's private CA.
 
-Check the endpoint at `https://HOST:8443/experimental/instantnoodlep/unofficial/BUILD_NUMBER` using the private CA, then refresh System updates on the phone over Wi-Fi or WireGuard. The normal Android update check interval applies.
+Check the endpoint at `https://HOST:8443/experimental/instantnoodlep/unofficial/BUILD_NUMBER` using the private CA, then refresh System updates on the phone over Wi-Fi or WireGuard. Android must report a validated internet connection even if the local server is reachable. Updater checks weekly by default. Refresh manually to test a new release immediately.
+
+Removing a channel does not retract a release already cached by Updater. Publish a newer fixed build to replace it. If a delta fails because the source partitions changed, import the verified full ZIP locally or publish the release without `delta.zip`, restart the feed and refresh Updater. There is no automatic retry with the full package.

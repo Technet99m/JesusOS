@@ -1,6 +1,7 @@
 """Configure a clean LineageOS Updater tree for one private JesusOS feed."""
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "platform"))
@@ -67,3 +68,5 @@ if __name__ == "__main__":
                   trust.private_dir(sys.argv[1], "PRIVATE_CONFIG"), sys.argv[2])
     except trust.Refused as error:
         sys.exit(str(error))
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"Invalid or unreadable Updater input ({type(error).__name__})")

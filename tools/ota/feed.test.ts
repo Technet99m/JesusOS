@@ -1,4 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { handler, hostAddress, parseMetadata } from "./feed";
 
 const base = [
@@ -10,10 +13,14 @@ const base = [
   "post-build-incremental=1798668726",
   "post-timestamp=1798668726",
 ].join("\n");
+const dir = mkdtempSync(join(tmpdir(), "ota-feed-"));
+afterAll(() => rmSync(dir, { recursive: true }));
+const fixture = join(dir, "body");
+writeFileSync(fixture, "0123456789");
 const full = {
   ...parseMetadata(base),
   size: 10,
-  path: import.meta.path,
+  path: fixture,
   sha256: "a".repeat(64),
 };
 const delta = {
@@ -49,9 +56,9 @@ describe("OnePlus OTA feed", () => {
     const part = get("bytes=2-");
     expect(part.status).toBe(206);
     expect(part.headers.get("Content-Range")).toBe("bytes 2-9/10");
-    expect(await part.text()).toBe("port { d");
+    expect(await part.text()).toBe("23456789");
     const bounded = get("bytes=2-5");
-    expect(await bounded.text()).toBe("port");
+    expect(await bounded.text()).toBe("2345");
     const head = fetch(new Request(url, { method: "HEAD" }));
     expect(head.headers.get("Content-Length")).toBe("10");
     expect(await head.text()).toBe("");
