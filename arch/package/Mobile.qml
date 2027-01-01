@@ -273,7 +273,7 @@ Scope {
             color: mobile.surface
             Rectangle {
                 // The hidden drawer's ListView can defer updates until it opens.
-                visible: notifications.active && (notifications.item?.trackedNotifications.values.length ?? 0) > 0
+                visible: notifications.trackedNotifications.values.length > 0
                 // Center between the 24px side inset and the camera.
                 x: bar.panelScale ? Math.round((24 + 112) / 2 * bar.panelScale - width / 2) : 36
                 y: 24
@@ -417,30 +417,49 @@ Scope {
     DeviceControls {
         id: device
     }
-    // Omarchy may still own the notification name in an opt-in phone
-    // session. Don't replace that service. A reload sees our own PID.
+    // Quickshell leaves an existing owner in place and retries on release.
+    // Attach immediately so alerts arriving during reload are tracked too.
+    NotificationServer {
+        id: notifications
+        bodySupported: true
+        actionsSupported: true
+        onNotification: notification => notification.tracked = true
+    }
+    // The server doesn't expose registration status. Follow name changes
+    // for the empty drawer without listening to notification actions.
+    Process {
+        running: true
+        environment: ({
+                LC_ALL: "C.UTF-8"
+            })
+        command: ["gdbus", "monitor", "--session", "--dest", "org.freedesktop.Notifications", "--object-path", "/"]
+        stdout: SplitParser {
+            onRead: line => {
+                if (!line.startsWith("The name org.freedesktop.Notifications "))
+                    return
+                if (ownerCheck.running)
+                    ownerCheck.pending = true
+                else
+                    ownerCheck.running = true
+            }
+        }
+    }
     Process {
         id: ownerCheck
-        property bool available: false
-        running: !device.simulated
+        property bool ours: false
+        property bool pending: false
         command: ["gdbus", "call", "--session", "--dest", "org.freedesktop.DBus", "--object-path", "/org/freedesktop/DBus", "--method", "org.freedesktop.DBus.GetConnectionUnixProcessID", "org.freedesktop.Notifications"]
         stdout: StdioCollector {
             id: owner
         }
-        stderr: StdioCollector {
-            id: failure
-        }
         onExited: {
-            available = failure.text.includes("NameHasNoOwner") || Number(owner.text.match(/uint32 (\d+)/)?.[1]) === Quickshell.processId
-        }
-    }
-    LazyLoader {
-        id: notifications
-        active: device.simulated || ownerCheck.available
-        NotificationServer {
-            bodySupported: true
-            actionsSupported: true
-            onNotification: notification => notification.tracked = true
+            // A handoff can overlap the PID query.
+            if (pending) {
+                pending = false
+                running = true
+                return
+            }
+            ours = Number(owner.text.match(/uint32 (\d+)/)?.[1]) === Quickshell.processId
         }
     }
     Component {
@@ -702,7 +721,7 @@ Scope {
                 Label {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: notifications.active ? "No notifications" : "Another service handles notifications"
+                    text: ownerCheck.ours ? "No notifications" : "Another service handles notifications"
                     color: MobileTheme.accent
                     visible: mobile.sheet === "notifications" && !notices.count
                 }
@@ -712,7 +731,7 @@ Scope {
                     width: parent.width
                     availableHeight: drawer.wide ? contents.availableHeight : drawer.height - 170
                     mono: mobile.mono
-                    model: notifications.active ? notifications.item?.trackedNotifications : null
+                    model: notifications.trackedNotifications
                     onInvoked: mobile.sheet = ""
                 }
             }
