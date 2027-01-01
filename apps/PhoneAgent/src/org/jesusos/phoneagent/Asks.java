@@ -109,8 +109,9 @@ final class Asks {
 
     /**
      * Asks the user. {@code receive} gets one of the answers above, once, and the new text with
-     * {@link #EDIT}. Anything but those three means no. {@code call} names the tool call that needs it, and is empty if nobody knows.
-     * Then no chat shows the question. Returns false if another question is open.
+     * {@link #EDIT}. Anything but those three means no. {@code call} names the tool call that needs
+     * it, and is empty if nobody knows. Then no chat shows the question. Returns false if another
+     * question is open.
      */
     static boolean open(
             Context context,
