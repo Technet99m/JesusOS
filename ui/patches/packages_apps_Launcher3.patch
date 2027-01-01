@@ -104,6 +104,20 @@ index d19ab83d4f696340e8fd5f8d6bd58165c0e3168c..78996309e6ff66f8e67b1c14d699b9fe
          return new ScrimColors(backgroundColor, /* foregroundColor */ Color.TRANSPARENT);
      }
  }
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
+index e927d903d4a3797bea1aa3d2ea3bd1e5c8b598c7..c931b624297fa2d5b9cd5a4678756ca8a7bb4a83 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
+@@ -173,7 +173,8 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
+      */
+     static boolean isTouchOverHotseat(Launcher launcher, MotionEvent ev) {
+         DeviceProfile dp = launcher.getDeviceProfile();
+-        int hotseatHeight = dp.getHotseatProfile().getBarSizePx() + dp.getInsets().bottom;
++        int hotseatHeight = dp.getHotseatProfile().getBarSizePx() + dp.getChatLineHeightPx()
++                + dp.getInsets().bottom;
+         return (ev.getY() >= (launcher.getDragLayer().getHeight() - hotseatHeight));
+     }
+ 
 diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
 index afa87a5619fe4b7c7781a21b7f4aaccf677a6188..4c7dd29d17ebd53d5fee64412be55bc7ebfb7ec0 100644
 --- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
@@ -118,6 +132,20 @@ index afa87a5619fe4b7c7781a21b7f4aaccf677a6188..4c7dd29d17ebd53d5fee64412be55bc7
                          widthPx,
                          heightPx
                  );
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 4ca0a119f5eaade708989b74d4c0ed6b55594959..7ebc49072499a51d18e89b63309aca4037d6f3d5 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -5029,7 +5029,8 @@ public abstract class RecentsView<
+             // Note: PiP2 handles entering differently, so skip if enable_pip2=true.
+             mSystemUiProxy.setPipAnimationTypeToAlpha();
+             mSystemUiProxy.setShelfHeight(true,
+-                    mContainer.getDeviceProfile().getHotseatProfile().getBarSizePx());
++                    mContainer.getDeviceProfile().getHotseatProfile().getBarSizePx()
++                            + mContainer.getDeviceProfile().getChatLineHeightPx());
+             // Transaction to hide the task to avoid flicker for entering PiP from split-screen.
+             // See also {@link AbsSwipeUpHandler#maybeFinishSwipeToHome}.
+             PictureInPictureSurfaceTransaction tx =
 diff --git a/res/color/dock_background.xml b/res/color/dock_background.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..5e1fa79b7a8111ee40711b0c7ef117a24405b343
@@ -1118,6 +1146,57 @@ index b5d4b5de847f9ec13a5914d4aac7873c5d715ba2..cbeb3bcabbcd1d32134e546327260ec2
          final View panel = mBottomSheetBackground;
          final float translationY = ((View) panel.getParent()).getTranslationY();
  
+diff --git a/src/com/android/launcher3/allapps/AllAppsGridAdapter.java b/src/com/android/launcher3/allapps/AllAppsGridAdapter.java
+index 64bc046ef0fba1d2c7ac73971a9cf47f38046f89..a53900f72cdbc3cb61a8682a9e9ebc31eb48bf98 100644
+--- a/src/com/android/launcher3/allapps/AllAppsGridAdapter.java
++++ b/src/com/android/launcher3/allapps/AllAppsGridAdapter.java
+@@ -91,6 +91,18 @@ public class AllAppsGridAdapter extends BaseAllAppsAdapter {
+         return lm.getSpanSizeLookup().getSpanIndex(adapterIndex, lm.getSpanCount());
+     }
+ 
++    static int getRowsNotForAccessibility(List<AdapterItem> items, int adapterPosition) {
++        adapterPosition = Math.min(adapterPosition, items.size() - 1);
++        int extraRows = 0;
++        for (int i = 0; i <= adapterPosition; i++) {
++            AdapterItem item = items.get(i);
++            if (!isIconViewType(item.viewType) && !item.isCountedForAccessibility()) {
++                extraRows++;
++            }
++        }
++        return extraRows;
++    }
++
+     /**
+      * A subclass of GridLayoutManager that overrides accessibility values during app search.
+      */
+@@ -140,7 +152,8 @@ public class AllAppsGridAdapter extends BaseAllAppsAdapter {
+             }
+             LayoutParams glp = (LayoutParams) lp;
+             info.setCollectionItemInfo(AccessibilityNodeInfoCompat.CollectionItemInfoCompat.obtain(
+-                    cic.getRowIndex() - getRowsNotForAccessibility(glp.getViewAdapterPosition()),
++                    Math.max(0, cic.getRowIndex()
++                            - getRowsNotForAccessibility(glp.getViewAdapterPosition())),
+                     cic.getRowSpan(),
+                     cic.getColumnIndex(),
+                     cic.getColumnSpan(),
+@@ -153,15 +166,8 @@ public class AllAppsGridAdapter extends BaseAllAppsAdapter {
+          * which should not be counted towards the collection info.
+          */
+         private int getRowsNotForAccessibility(int adapterPosition) {
+-            List<AdapterItem> items = mApps.getAdapterItems();
+-            adapterPosition = Math.max(adapterPosition, items.size() - 1);
+-            int extraRows = 0;
+-            for (int i = 0; i <= adapterPosition && i < items.size(); i++) {
+-                if (!isViewType(items.get(i).viewType, VIEW_TYPE_MASK_ICON)) {
+-                    extraRows++;
+-                }
+-            }
+-            return extraRows;
++            return AllAppsGridAdapter.getRowsNotForAccessibility(
++                    mApps.getAdapterItems(), adapterPosition);
+         }
+ 
+         @Override
 diff --git a/src/com/android/launcher3/allapps/AllAppsRecyclerView.java b/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
 index 162d6cf68537d66f1eb6ea6cb2de0b86f1201617..0c1518dce795b5f2f23eeff01fb850565dfa4c05 100644
 --- a/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
@@ -1531,7 +1610,7 @@ index c99f97e66fd94c52b3c9f445d15b16ef11d85430..938e25138c6ec342b6759ea82842fcad
              return mLauncher.getAppsView().getMainAdapterProvider().launchHighlightedItem();
          }
 diff --git a/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java b/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
-index 404943d13f84e04b96e6e6962aeca3817c5dbf11..5b5a929d27373c8effe34b5ddc1fe82a24a3d8b4 100644
+index 404943d13f84e04b96e6e6962aeca3817c5dbf11..7b8d84052490c51a557ea5fb2861e859d1c95c5f 100644
 --- a/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
 +++ b/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
 @@ -60,6 +60,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
@@ -1553,7 +1632,7 @@ index 404943d13f84e04b96e6e6962aeca3817c5dbf11..5b5a929d27373c8effe34b5ddc1fe82a
          // Update the width to match the grid padding
          DeviceProfile dp = mLauncher.getDeviceProfile();
          int myRequestedWidth = getSize(widthMeasureSpec);
-@@ -180,8 +185,19 @@ public class AppsSearchContainerLayout extends ExtendedEditText
+@@ -180,8 +185,22 @@ public class AppsSearchContainerLayout extends ExtendedEditText
          }
      }
  
@@ -1569,15 +1648,40 @@ index 404943d13f84e04b96e6e6962aeca3817c5dbf11..5b5a929d27373c8effe34b5ddc1fe82a
 +
      @Override
      public void onSearchResult(String query, ArrayList<AdapterItem> items) {
-+        mAskingForContacts |= MoreResults.askForContacts(getContext());
++        if (hasWindowFocus()) {
++            // Otherwise something else is open by now
++            mAskingForContacts |= MoreResults.askForContacts(getContext());
++        }
          if (query.equalsIgnoreCase(getContext().getString(R.string.private_space_label))) {
              privateSpaceQuery();
              return;
 diff --git a/src/com/android/launcher3/allapps/search/DefaultAppSearchAlgorithm.java b/src/com/android/launcher3/allapps/search/DefaultAppSearchAlgorithm.java
-index c45f1e084b0a542937c5053ac8192ab9e1118ebd..c02dda382324c370fce6adc29fbf19de88dc8ab7 100644
+index c45f1e084b0a542937c5053ac8192ab9e1118ebd..d8993bd62e2864f81ef25e65cbb1be88efa6c1f0 100644
 --- a/src/com/android/launcher3/allapps/search/DefaultAppSearchAlgorithm.java
 +++ b/src/com/android/launcher3/allapps/search/DefaultAppSearchAlgorithm.java
-@@ -68,6 +68,9 @@ public class DefaultAppSearchAlgorithm implements SearchAlgorithm<AdapterItem> {
+@@ -45,6 +45,9 @@ public class DefaultAppSearchAlgorithm implements SearchAlgorithm<AdapterItem> {
+     private final Handler mResultHandler;
+     private final boolean mAddNoResultsMessage;
+ 
++    // The search that may still show its results. Only used where the callbacks run.
++    private int mLatestSearch;
++
+     public DefaultAppSearchAlgorithm(Context context, LooperExecutor uiExecutor) {
+         this(context, uiExecutor, false);
+     }
+@@ -59,19 +62,27 @@ public class DefaultAppSearchAlgorithm implements SearchAlgorithm<AdapterItem> {
+     @Override
+     public void cancel(boolean interruptActiveRequests) {
+         if (interruptActiveRequests) {
++            // One that still looks in the background can't be stopped, so its results are ignored.
++            mLatestSearch++;
+             mResultHandler.removeCallbacksAndMessages(null);
+         }
+     }
+ 
+     @Override
+     public void doSearch(String query, SearchCallback<AdapterItem> callback) {
++        int search = ++mLatestSearch;
          mAppState.getModel().enqueueModelUpdateTask((taskController, dataModel, apps) ->  {
              ArrayList<AdapterItem> result = getTitleMatchResult(mAppState.getContext(), apps.data,
                      query);
@@ -1587,6 +1691,13 @@ index c45f1e084b0a542937c5053ac8192ab9e1118ebd..c02dda382324c370fce6adc29fbf19de
              if (mAddNoResultsMessage && result.isEmpty()) {
                  result.add(getEmptyMessageAdapterItem(query));
              }
+-            mResultHandler.post(() -> callback.onSearchResult(query, result));
++            mResultHandler.post(() -> {
++                if (search == mLatestSearch) callback.onSearchResult(query, result);
++            });
+         });
+     }
+ 
 diff --git a/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java b/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java
 index 4a8c96b3bd37a493e753d73e83a2721e723603f6..93627cf637d315c6f1c49b8d1069c9034ea2d4be 100644
 --- a/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java
@@ -2573,3 +2684,67 @@ index 6756107d3b644fd302845ebe3d1cc56da9c50090..2edbf6bfecc898b6ffb14915a73fa36b
      }
  
      /**
+diff --git a/tests/multivalentTests/src/com/android/launcher3/allapps/AllAppsGridAdapterTest.java b/tests/multivalentTests/src/com/android/launcher3/allapps/AllAppsGridAdapterTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..2debcea3d595bac84767773b25dd94b15e73cbec
+--- /dev/null
++++ b/tests/multivalentTests/src/com/android/launcher3/allapps/AllAppsGridAdapterTest.java
+@@ -0,0 +1,58 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.allapps;
++
++import static com.android.launcher3.allapps.AllAppsGridAdapter.getRowsNotForAccessibility;
++import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_ALL_APPS_DIVIDER;
++import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_EMPTY_SEARCH;
++import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_ICON;
++
++import static org.junit.Assert.assertEquals;
++
++import androidx.test.ext.junit.runners.AndroidJUnit4;
++import androidx.test.filters.SmallTest;
++
++import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++
++import java.util.List;
++
++@SmallTest
++@RunWith(AndroidJUnit4.class)
++public class AllAppsGridAdapterTest {
++
++    private static final AdapterItem APP = new AdapterItem(VIEW_TYPE_ICON);
++    private static final AdapterItem DIVIDER = new AdapterItem(VIEW_TYPE_ALL_APPS_DIVIDER);
++    private static final AdapterItem CONTACT =
++            new AdapterItem(1 << BaseAllAppsAdapter.NEXT_ID) {
++                @Override
++                protected boolean isCountedForAccessibility() {
++                    return true;
++                }
++            };
++
++    @Test
++    public void foundRowsCount() {
++        assertEquals(0, getRowsNotForAccessibility(List.of(CONTACT, CONTACT), 1));
++        assertEquals(0, getRowsNotForAccessibility(List.of(APP, CONTACT), 1));
++    }
++
++    @Test
++    public void otherRowsCountOnlyUpToThePosition() {
++        List<AdapterItem> items = List.of(APP, DIVIDER, APP);
++        assertEquals(0, getRowsNotForAccessibility(items, 0));
++        assertEquals(1, getRowsNotForAccessibility(items, 2));
++        assertEquals(1, getRowsNotForAccessibility(items, 9));
++    }
++
++    @Test
++    public void noResults() {
++        assertEquals(1, getRowsNotForAccessibility(
++                List.of(new AdapterItem(VIEW_TYPE_EMPTY_SEARCH)), 0));
++        assertEquals(0, getRowsNotForAccessibility(List.of(), -1));
++    }
++}
