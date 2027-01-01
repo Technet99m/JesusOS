@@ -32,14 +32,17 @@
                 <TextView
                     style="@style/Box.Title"
                     android:text="@string/cpu" />
+                <TextView
+                    android:id="@+id/time"
+                    style="@style/Box.Side" />
                 <ImageView
                     style="@style/Box.Edge"
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:background="@drawable/box_line" />
                 <TextView
-                    android:id="@+id/time"
-                    style="@style/Box.Side" />
+                    android:id="@+id/cpu"
+                    style="@style/Box.Value" />
                 <ImageView
                     style="@style/Box.Edge"
                     android:layout_width="10dp"
@@ -54,17 +57,6 @@
                 android:paddingHorizontal="9dp"
                 android:paddingTop="0dp"
                 android:paddingBottom="7dp">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:id="@+id/cpu"
-                        style="@style/Big" />
-                    <TextView
-                        android:id="@+id/load"
-                        style="@style/Load" />
-                </LinearLayout>
                 <ImageView
                     android:id="@+id/cpu_graph"
                     android:layout_width="match_parent"
@@ -235,7 +227,8 @@
                     style="@style/Stat">
                     <TextView
                         style="@style/Stat.Label"
-                        android:text="▼"
+                        android:importantForAccessibility="no"
+                        android:text="@string/net_down"
                         android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/rx"
@@ -258,10 +251,23 @@
                     style="@style/Stat">
                     <TextView
                         style="@style/Stat.Label"
-                        android:text="▲"
+                        android:importantForAccessibility="no"
+                        android:text="@string/net_up"
                         android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/tx"
+                        style="@style/Stat.Value" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/load_row"
+                    style="@style/Stat">
+                    <TextView
+                        style="@style/Stat.Label"
+                        android:importantForAccessibility="no"
+                        android:text="@string/load"
+                        android:textColor="@color/w_primary" />
+                    <TextView
+                        android:id="@+id/load"
                         style="@style/Stat.Value" />
                 </LinearLayout>
             </LinearLayout>
