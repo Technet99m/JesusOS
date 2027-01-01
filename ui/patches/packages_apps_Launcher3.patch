@@ -1,3 +1,16 @@
+diff --git a/AndroidManifest-common.xml b/AndroidManifest-common.xml
+index 384a217f5ad28fa38d50179425bc9b2daba37f66..5977e5e684b0a6b9bb8b82c5fe6129615303635c 100644
+--- a/AndroidManifest-common.xml
++++ b/AndroidManifest-common.xml
+@@ -32,6 +32,8 @@
+     -->
+ 
+     <uses-permission android:name="android.permission.CALL_PHONE" />
++    <!-- Search finds contacts too, if the user allows it. -->
++    <uses-permission android:name="android.permission.READ_CONTACTS" />
+     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+     <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
+     <uses-permission android:name="android.permission.BIND_APPWIDGET" />
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java b/quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java
 index d19ab83d4f696340e8fd5f8d6bd58165c0e3168c..78996309e6ff66f8e67b1c14d699b9fec90dd2cf 100644
 --- a/quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java
@@ -137,6 +150,48 @@ index 0000000000000000000000000000000000000000..ab36cb7ff27da9a82140b8a32349dd25
 +        android:strokeColor="@color/materialColorPrimary"
 +        android:strokeLineCap="square"
 +        android:strokeWidth="2.5" />
++</vector>
+diff --git a/res/drawable/ic_search_contact.xml b/res/drawable/ic_search_contact.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..e0bf6694fa4767bdef7222d1cfba5c78970c3746
+--- /dev/null
++++ b/res/drawable/ic_search_contact.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:tint="@color/materialColorPrimary"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#fff"
++        android:pathData="M12,4a4,4 0,1 1,0 8a4,4 0,1 1,0 -8zM4,20v-2c0,-2.7 5.3,-4 8,-4s8,1.3 8,4v2z" />
++</vector>
+diff --git a/res/drawable/ic_search_setting.xml b/res/drawable/ic_search_setting.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..fb56fd81aa5e5e3f41c16498bc79f0b0acb12f51
+--- /dev/null
++++ b/res/drawable/ic_search_setting.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:tint="@color/materialColorPrimary"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#fff"
++        android:pathData="M3,6h10v2H3zM17,6h4v2h-4zM13,4h4v6h-4zM3,16h4v2H3zM11,16h10v2H11zM7,14h4v6H7z" />
 +</vector>
 diff --git a/res/drawable/search_cursor.xml b/res/drawable/search_cursor.xml
 new file mode 100644
@@ -284,6 +339,53 @@ index ae11514047292c8794f11a56e32d3171ea3a1816..db98efba9a056eaf3bf3cdd547a81aff
 +    android:fontFamily="variable-title-medium"
 +    android:textCursorDrawable="@drawable/search_cursor"
      android:textSize="20sp" />
+diff --git a/res/layout/search_more_row.xml b/res/layout/search_more_row.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..889cb2dde1f505ccf1c5076326737c14bb1c57c5
+--- /dev/null
++++ b/res/layout/search_more_row.xml
+@@ -0,0 +1,41 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Something search found that is not an app: icon, name and what it is. -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:focusable="true"
++    android:gravity="center_vertical"
++    android:orientation="horizontal"
++    android:paddingHorizontal="@dimen/search_row_padding">
++    <ImageView
++        android:id="@+id/icon"
++        android:layout_width="28dp"
++        android:layout_height="28dp"
++        android:importantForAccessibility="no" />
++    <TextView
++        android:id="@+id/title"
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="@dimen/all_apps_row_icon_gap"
++        android:layout_weight="1"
++        android:ellipsize="end"
++        android:fontFamily="variable-title-small"
++        android:maxLines="1"
++        android:textColor="@color/materialColorOnSurface"
++        android:textSize="15sp" />
++    <TextView
++        android:id="@+id/note"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="@dimen/all_apps_row_icon_gap"
++        android:ellipsize="end"
++        android:fontFamily="variable-title-small"
++        android:maxLines="1"
++        android:maxWidth="120dp"
++        android:textColor="@color/materialColorOnSurfaceVariant"
++        android:textSize="@dimen/search_note_text_size" />
++</LinearLayout>
 diff --git a/res/values-night/jesus.xml b/res/values-night/jesus.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..9cda6f94a1600df0acf58f504ad48c08b01ce521
@@ -300,10 +402,10 @@ index 0000000000000000000000000000000000000000..9cda6f94a1600df0acf58f504ad48c08
 +</resources>
 diff --git a/res/values/jesus.xml b/res/values/jesus.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..ba86d0a9b479cdf1af0020a1e45131acd58fad68
+index 0000000000000000000000000000000000000000..3bb79e238d1dd2245821b711e1c6b2616474b402
 --- /dev/null
 +++ b/res/values/jesus.xml
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,48 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -335,6 +437,9 @@ index 0000000000000000000000000000000000000000..ba86d0a9b479cdf1af0020a1e45131ac
 +    <dimen name="search_row_radius">7dp</dimen>
 +    <dimen name="search_row_padding">12dp</dimen>
 +    <dimen name="search_note_text_size">13sp</dimen>
++    <!-- What a found row is, beside its name -->
++    <string name="search_contact">contact</string>
++    <string name="search_setting">setting</string>
 +    <plurals name="search_new">
 +        <item quantity="one">%d new</item>
 +        <item quantity="other">%d new</item>
@@ -1156,7 +1261,7 @@ index 0000000000000000000000000000000000000000..2027ab5cfb4522e082d9beffdfcaacc0
 +    }
 +}
 diff --git a/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java b/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
-index 404943d13f84e04b96e6e6962aeca3817c5dbf11..a2928143f2e3784b6e387f3a912e89cfe7de9ebd 100644
+index 404943d13f84e04b96e6e6962aeca3817c5dbf11..afbe68fd2e82c1a32288c8e20303aa86d56f8d58 100644
 --- a/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
 +++ b/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
 @@ -100,6 +100,10 @@ public class AppsSearchContainerLayout extends ExtendedEditText
@@ -1170,35 +1275,369 @@ index 404943d13f84e04b96e6e6962aeca3817c5dbf11..a2928143f2e3784b6e387f3a912e89cf
          // Update the width to match the grid padding
          DeviceProfile dp = mLauncher.getDeviceProfile();
          int myRequestedWidth = getSize(widthMeasureSpec);
+@@ -182,6 +186,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
+ 
+     @Override
+     public void onSearchResult(String query, ArrayList<AdapterItem> items) {
++        MoreResults.askForContacts(getContext());
+         if (query.equalsIgnoreCase(getContext().getString(R.string.private_space_label))) {
+             privateSpaceQuery();
+             return;
+diff --git a/src/com/android/launcher3/allapps/search/DefaultAppSearchAlgorithm.java b/src/com/android/launcher3/allapps/search/DefaultAppSearchAlgorithm.java
+index c45f1e084b0a542937c5053ac8192ab9e1118ebd..c02dda382324c370fce6adc29fbf19de88dc8ab7 100644
+--- a/src/com/android/launcher3/allapps/search/DefaultAppSearchAlgorithm.java
++++ b/src/com/android/launcher3/allapps/search/DefaultAppSearchAlgorithm.java
+@@ -68,6 +68,9 @@ public class DefaultAppSearchAlgorithm implements SearchAlgorithm<AdapterItem> {
+         mAppState.getModel().enqueueModelUpdateTask((taskController, dataModel, apps) ->  {
+             ArrayList<AdapterItem> result = getTitleMatchResult(mAppState.getContext(), apps.data,
+                     query);
++            if (mAddNoResultsMessage) {
++                result.addAll(MoreResults.find(mAppState.getContext(), apps.data, query));
++            }
+             if (mAddNoResultsMessage && result.isEmpty()) {
+                 result.add(getEmptyMessageAdapterItem(query));
+             }
 diff --git a/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java b/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java
-index 4a8c96b3bd37a493e753d73e83a2721e723603f6..d7688138b17870e985daf973ae701e22faf6c83e 100644
+index 4a8c96b3bd37a493e753d73e83a2721e723603f6..93627cf637d315c6f1c49b8d1069c9034ea2d4be 100644
 --- a/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java
 +++ b/src/com/android/launcher3/allapps/search/DefaultSearchAdapterProvider.java
-@@ -19,8 +19,11 @@ import android.view.LayoutInflater;
+@@ -19,8 +19,12 @@ import android.view.LayoutInflater;
  import android.view.View;
  import android.view.ViewGroup;
  
 +import androidx.recyclerview.widget.RecyclerView.ViewHolder;
 +
  import com.android.launcher3.BubbleTextView;
++import com.android.launcher3.R;
  import com.android.launcher3.allapps.AllAppsGridAdapter;
 +import com.android.launcher3.allapps.SearchRow;
  import com.android.launcher3.model.data.ItemInfo;
  import com.android.launcher3.views.ActivityContext;
  
-@@ -60,6 +63,12 @@ public class DefaultSearchAdapterProvider extends SearchAdapterProvider<Activity
+@@ -36,6 +40,11 @@ public class DefaultSearchAdapterProvider extends SearchAdapterProvider<Activity
+ 
+     @Override
+     public void onBindView(AllAppsGridAdapter.ViewHolder holder, int position) {
++        if (holder.getItemViewType() == MoreResults.VIEW_TYPE) {
++            MoreResults.bind(mLauncher, holder.itemView, mLauncher.getAppsView()
++                    .getSearchResultList().getAdapterItems().get(position), position == 0);
++            return;
++        }
+         if (position == 0) {
+             mHighlightedView = holder.itemView;
+         }
+@@ -43,13 +52,21 @@ public class DefaultSearchAdapterProvider extends SearchAdapterProvider<Activity
+ 
+     @Override
+     public boolean isViewSupported(int viewType) {
+-        return false;
++        return viewType == MoreResults.VIEW_TYPE;
+     }
+ 
+     @Override
+     public AllAppsGridAdapter.ViewHolder onCreateViewHolder(LayoutInflater layoutInflater,
+             ViewGroup parent, int viewType) {
+-        return null;
++        View row = layoutInflater.inflate(R.layout.search_more_row, parent, false);
++        row.getLayoutParams().height =
++                row.getResources().getDimensionPixelSize(R.dimen.search_row_height);
++        return new AllAppsGridAdapter.ViewHolder(row);
++    }
++
++    @Override
++    public int getItemsPerRow(int viewType, int appsPerRow) {
++        return viewType == MoreResults.VIEW_TYPE ? 1 : super.getItemsPerRow(viewType, appsPerRow);
+     }
+ 
+     @Override
+@@ -60,6 +77,13 @@ public class DefaultSearchAdapterProvider extends SearchAdapterProvider<Activity
              return mLauncher.startActivitySafely(
                      mHighlightedView, itemInfo.getIntent(), itemInfo) != null;
          }
 +        // In a list with names, the first one is picked.
 +        ViewHolder first = mLauncher.getAppsView().getActiveRecyclerView()
 +                .findViewHolderForAdapterPosition(0);
-+        if (first != null && first.itemView instanceof SearchRow) {
++        if (first != null && (first.itemView instanceof SearchRow
++                || first.getItemViewType() == MoreResults.VIEW_TYPE)) {
 +            return first.itemView.performClick();
 +        }
          return false;
      }
  
+diff --git a/src/com/android/launcher3/allapps/search/MoreResults.java b/src/com/android/launcher3/allapps/search/MoreResults.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c310aa699942927aeb03470116e699b6cfd6071
+--- /dev/null
++++ b/src/com/android/launcher3/allapps/search/MoreResults.java
+@@ -0,0 +1,268 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.allapps.search;
++
++import static android.content.pm.PackageManager.PERMISSION_GRANTED;
++
++import android.Manifest;
++import android.app.Activity;
++import android.content.Context;
++import android.content.Intent;
++import android.content.SharedPreferences;
++import android.content.pm.LauncherApps;
++import android.content.pm.PackageManager;
++import android.content.pm.ResolveInfo;
++import android.content.pm.ShortcutInfo;
++import android.content.res.ColorStateList;
++import android.database.Cursor;
++import android.graphics.ColorMatrix;
++import android.graphics.ColorMatrixColorFilter;
++import android.graphics.drawable.Drawable;
++import android.net.Uri;
++import android.os.Process;
++import android.provider.ContactsContract.Contacts;
++import android.provider.Settings;
++import android.util.Log;
++import android.view.View;
++import android.widget.ImageView;
++import android.widget.TextView;
++
++import com.android.launcher3.R;
++import com.android.launcher3.Utilities;
++import com.android.launcher3.allapps.BaseAllAppsAdapter;
++import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
++import com.android.launcher3.model.data.AppInfo;
++import com.android.launcher3.search.StringMatcherUtility;
++import com.android.launcher3.search.StringMatcherUtility.StringMatcher;
++import com.android.launcher3.shortcuts.ShortcutRequest;
++import com.android.launcher3.views.ActivityContext;
++
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++
++/** What search finds besides apps: actions of apps, settings and contacts. */
++final class MoreResults {
++    static final int VIEW_TYPE = 1 << BaseAllAppsAdapter.NEXT_ID;
++
++    private static final String TAG = "MoreResults";
++    private static final int MOST_OF_A_KIND = 3;
++    private static final String FILE = "search";
++    private static final String ASKED = "asked_for_contacts";
++
++    /** Pages of the Settings app. Android names them in the user's language. */
++    private static final String[] SETTINGS = {
++        Settings.ACTION_WIFI_SETTINGS,
++        Settings.ACTION_BLUETOOTH_SETTINGS,
++        Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
++        Settings.ACTION_DATA_USAGE_SETTINGS,
++        Settings.ACTION_AIRPLANE_MODE_SETTINGS,
++        Settings.ACTION_VPN_SETTINGS,
++        "android.settings.TETHER_SETTINGS",
++        Settings.ACTION_NFC_SETTINGS,
++        Settings.ACTION_CAST_SETTINGS,
++        Settings.ACTION_DISPLAY_SETTINGS,
++        Settings.ACTION_NIGHT_DISPLAY_SETTINGS,
++        Settings.ACTION_SOUND_SETTINGS,
++        Settings.ACTION_ZEN_MODE_SETTINGS,
++        Settings.ACTION_NOTIFICATION_SETTINGS,
++        Settings.ACTION_APPLICATION_SETTINGS,
++        Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
++        Intent.ACTION_POWER_USAGE_SUMMARY,
++        Settings.ACTION_BATTERY_SAVER_SETTINGS,
++        Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
++        Settings.ACTION_SECURITY_SETTINGS,
++        Settings.ACTION_PRIVACY_SETTINGS,
++        Settings.ACTION_LOCATION_SOURCE_SETTINGS,
++        Settings.ACTION_ACCESSIBILITY_SETTINGS,
++        Settings.ACTION_LOCALE_SETTINGS,
++        Settings.ACTION_INPUT_METHOD_SETTINGS,
++        Settings.ACTION_DATE_SETTINGS,
++        Settings.ACTION_DEVICE_INFO_SETTINGS,
++        Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
++    };
++
++    private interface Opener {
++        void open(ActivityContext launcher, View view);
++    }
++
++    /** One row. */
++    private static final class Item extends AdapterItem {
++        private final String mTitle;
++        private final String mNote;
++        private final Drawable mIcon;
++        private final Opener mOpener;
++
++        Item(String title, String note, Drawable icon, Opener opener) {
++            super(VIEW_TYPE);
++            mTitle = title;
++            mNote = note;
++            mIcon = icon;
++            mOpener = opener;
++        }
++
++        @Override
++        protected boolean isCountedForAccessibility() {
++            return true;
++        }
++
++        @Override
++        public boolean isSameAs(AdapterItem other) {
++            return other instanceof Item item && item.mTitle.equals(mTitle)
++                    && item.mNote.equals(mNote);
++        }
++
++        @Override
++        public boolean isContentSame(AdapterItem other) {
++            // The row may have become the first one.
++            return false;
++        }
++    }
++
++    private MoreResults() {}
++
++    /** Asks once to look through the contacts. Without it, search finds the rest. */
++    static void askForContacts(Context context) {
++        if (mayReadContacts(context) || !(context instanceof Activity activity)) return;
++        SharedPreferences prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
++        if (prefs.getBoolean(ASKED, false)) return;
++        prefs.edit().putBoolean(ASKED, true).apply();
++        activity.requestPermissions(new String[] {Manifest.permission.READ_CONTACTS}, 0);
++    }
++
++    private static boolean mayReadContacts(Context context) {
++        return context.checkSelfPermission(Manifest.permission.READ_CONTACTS)
++                == PERMISSION_GRANTED;
++    }
++
++    /** Call in the background. */
++    static List<AdapterItem> find(Context context, List<AppInfo> apps, String query) {
++        List<AdapterItem> found = new ArrayList<>();
++        String lower = query.toLowerCase();
++        // Settings offers some of its pages as actions too
++        Set<String> seen = new HashSet<>();
++        actions(context, apps, lower, found, seen);
++        settings(context, lower, found, seen);
++        contacts(context, query, found);
++        return found;
++    }
++
++    private static boolean matches(String query, CharSequence name) {
++        return name != null && StringMatcherUtility.matches(
++                query, name.toString(), StringMatcher.getInstance());
++    }
++
++    private static void actions(Context context, List<AppInfo> apps, String query,
++            List<AdapterItem> found, Set<String> seen) {
++        Map<String, CharSequence> names = new HashMap<>();
++        for (AppInfo app : apps) {
++            if (Process.myUserHandle().equals(app.user) && app.componentName != null) {
++                names.put(app.componentName.getPackageName(), app.title);
++            }
++        }
++        LauncherApps launcherApps = context.getSystemService(LauncherApps.class);
++        int count = 0;
++        for (ShortcutInfo action : new ShortcutRequest(context, Process.myUserHandle())
++                .query(ShortcutRequest.PUBLISHED)) {
++            CharSequence app = names.get(action.getPackage());
++            // Not in the list, so hidden or turned off
++            if (app == null || !action.isEnabled()) continue;
++            if (!matches(query, action.getShortLabel())
++                    && !matches(query, action.getLongLabel())) {
++                continue;
++            }
++            Drawable icon = launcherApps.getShortcutIconDrawable(
++                    action, context.getResources().getDisplayMetrics().densityDpi);
++            if (icon != null) icon.mutate().setColorFilter(inAccent(context));
++            found.add(new Item(action.getShortLabel().toString(), app.toString(), icon,
++                    (launcher, view) -> {
++                        try {
++                            launcherApps.startShortcut(
++                                    action, Utilities.getViewBounds(view), null);
++                        } catch (RuntimeException gone) {
++                            Log.w(TAG, "Can't open an action", gone);
++                        }
++                    }));
++            seen.add(action.getPackage() + action.getShortLabel());
++            if (++count == MOST_OF_A_KIND) return;
++        }
++    }
++
++    /** Draws an icon in shades of the accent colour. */
++    private static ColorMatrixColorFilter inAccent(Context context) {
++        int accent = context.getColor(R.color.materialColorPrimary);
++        ColorMatrix colors = new ColorMatrix();
++        colors.setSaturation(0);
++        ColorMatrix tint = new ColorMatrix();
++        tint.setScale(((accent >> 16) & 255) / 255f, ((accent >> 8) & 255) / 255f,
++                (accent & 255) / 255f, 1);
++        colors.postConcat(tint);
++        return new ColorMatrixColorFilter(colors);
++    }
++
++    private static void settings(
++            Context context, String query, List<AdapterItem> found, Set<String> seen) {
++        PackageManager packages = context.getPackageManager();
++        int count = 0;
++        for (String action : SETTINGS) {
++            Intent intent = new Intent(action);
++            ResolveInfo page = packages.resolveActivity(
++                    intent, PackageManager.MATCH_SYSTEM_ONLY);
++            if (page == null || page.activityInfo == null || !page.activityInfo.exported) continue;
++            String name = page.loadLabel(packages).toString();
++            if (!matches(query, name) || !seen.add(page.activityInfo.packageName + name)) continue;
++            found.add(new Item(name, context.getString(R.string.search_setting),
++                    context.getDrawable(R.drawable.ic_search_setting),
++                    (launcher, view) -> launcher.startActivitySafely(view, intent, null)));
++            if (++count == MOST_OF_A_KIND) return;
++        }
++    }
++
++    private static void contacts(Context context, String query, List<AdapterItem> found) {
++        if (!mayReadContacts(context)) return;
++        Uri uri = Uri.withAppendedPath(Contacts.CONTENT_FILTER_URI, Uri.encode(query))
++                .buildUpon().appendQueryParameter("limit", String.valueOf(MOST_OF_A_KIND)).build();
++        String[] columns = {Contacts._ID, Contacts.LOOKUP_KEY, Contacts.DISPLAY_NAME_PRIMARY};
++        try (Cursor cursor = context.getContentResolver().query(uri, columns, null, null, null)) {
++            while (cursor != null && cursor.moveToNext()) {
++                String name = cursor.getString(2);
++                if (name == null) continue;
++                Intent intent = new Intent(Intent.ACTION_VIEW,
++                        Contacts.getLookupUri(cursor.getLong(0), cursor.getString(1)));
++                found.add(new Item(name, context.getString(R.string.search_contact),
++                        context.getDrawable(R.drawable.ic_search_contact),
++                        (launcher, view) -> launcher.startActivitySafely(view, intent, null)));
++            }
++        } catch (RuntimeException broken) {
++            // Another app answers this. Search goes on without it.
++            Log.w(TAG, "Can't search the contacts", broken);
++        }
++    }
++
++    /** Shows an item in its row. The first one is the one that Enter opens. */
++    static void bind(ActivityContext launcher, View row, AdapterItem adapterItem, boolean picked) {
++        Item item = (Item) adapterItem;
++        Context context = row.getContext();
++        TextView title = row.findViewById(R.id.title);
++        TextView note = row.findViewById(R.id.note);
++        ImageView icon = row.findViewById(R.id.icon);
++        title.setText(item.mTitle);
++        note.setText(item.mNote);
++        icon.setImageDrawable(item.mIcon);
++        int dark = context.getColor(R.color.materialColorOnPrimary);
++        title.setTextColor(
++                picked ? dark : context.getColor(R.color.materialColorOnSurface));
++        note.setTextColor(
++                picked ? dark : context.getColor(R.color.materialColorOnSurfaceVariant));
++        // Icons of actions have a colour filter, which wins over the tint
++        icon.setImageTintList(ColorStateList.valueOf(
++                picked ? dark : context.getColor(R.color.materialColorPrimary)));
++        row.setBackgroundResource(picked ? R.drawable.search_row_picked : 0);
++        row.setOnClickListener(view -> item.mOpener.open(launcher, view));
++    }
++}
 diff --git a/src/com/android/launcher3/graphics/ThemeManager.kt b/src/com/android/launcher3/graphics/ThemeManager.kt
 index 5ed1a6315c5cc7b3f355e459f036c3c90bbf6918..9ee5099d350e072810b014cd18ad98387777bf3b 100644
 --- a/src/com/android/launcher3/graphics/ThemeManager.kt
