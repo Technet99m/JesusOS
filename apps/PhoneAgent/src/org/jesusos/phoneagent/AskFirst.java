@@ -416,8 +416,15 @@ final class AskFirst {
 
     /** Whom something is for, after what it is: "with Anna", "Анні". Not "with me". */
     private static final String FOR_WHOM =
-            " ((to|with|до|на|для|з|зі|із|с|со|à|aux?|avec|al?|ad|alla|para|con|com|do|op)"
-                    + " (?!(me|us)(?!\\p{L}))[\\p{L}\\p{N}+@].*|(?-i:[А-ЯІЇЄҐ]).*)";
+            "( ((?<!(udostępnij|prześlij|przekaż|wyślij) )to|with|до|на|для|з|зі|із"
+                    + "|с|со|à|aux?|avec|al|ad|alla|para|con|com|do|op"
+                    // "Share a photo" is English and names nobody.
+                    + "|(?<!(send|post|publish|submit|share|forward|reply|comment) )a"
+                    + "(?! " + SENT_THING + "$))"
+                    + " (?!(me|us)(?!\\p{L}))[\\p{L}\\p{N}+@].*| (?-i:[А-ЯІЇЄҐ]).*"
+                    + "| (\\d+ \\p{L}|(всім|усім|друзям|підписникам|групі|контактам|всем"
+                    + "|подписчикам|группе|wszystkim|znajomym|obserwującym|grupie|kontaktom)"
+                    + "(?!\\p{L})).*)";
     private static final String LAST_VERB =
             "(senden|schicken|teilen|weiterleiten|verzenden|versturen|sturen|delen|doorsturen)";
 
@@ -425,8 +432,10 @@ final class AskFirst {
     private static final Pattern SHARES_WITH =
             Pattern.compile(
                     VERB + "( " + WHICH + SENT_THING + ")?" + FOR_WHOM
-                            + "|(udostępnij|prześlij|przekaż|wyślij)( " + SENT_THING + ")?"
-                            + " (?-i:\\p{Lu}).*"
+                            // Without a preposition, all but what is shared can be a recipient.
+                            + "|udostępnij (?!" + WHICH + SENT_THING + "$)[\\p{L}\\p{N}].*"
+                            + "|(prześlij|przekaż|wyślij) (" + WHICH + SENT_THING
+                            + " [\\p{L}\\p{N}]|(?-i:\\p{Lu})).*"
                             + "|(\\p{L}+ ){0,2}(an|mit|aan|naar|met) .+ " + LAST_VERB
                             + "|(teilen|delen|weiterleiten|doorsturen) (mit|met|an|naar|aan) .+"
                             + "|" + VERB + " (teraz|зараз|сейчас|maintenant|ahora|agora|ora|adesso)"
@@ -447,8 +456,9 @@ final class AskFirst {
                             + VERB
                             + "( "
                             + SENT_THING
-                            + ")?( (to|with|via|до|на|для|з|с|à|aux?|avec|al?|ad|alla|para|con|com"
-                            + "|do)( (?!(me|us)(?!\\p{L})).+)?| (?-i:[А-ЯІЇЄҐ]).*| “”.*)"
+                            + ")?( (to|with|via|до|на|для|з|с|à|aux?|avec|al|ad|alla|para|con|com"
+                            + "|do|(?<!(send|post|publish|submit|share|forward) )a)"
+                            + "( (?!(me|us)(?!\\p{L})).+)?| (?-i:[А-ЯІЇЄҐ]).*| “”.*)"
                             + "|(“” )?(an|mit|aan|naar|met) .+ (senden|schicken|teilen|weiterleiten"
                             + "|verzenden|versturen|sturen|delen|doorsturen)"
                             + "|((\\p{L}+ ){0,2}"
@@ -506,7 +516,8 @@ final class AskFirst {
                     "((send|post|publish|submit|share|forward) (to|now|via|as|anyway)|надіслати"
                             + "|відправити|опублікувати|отправить|опубликовать|envoyer|publier"
                             + "|enviar|publicar|invia|pubblica|wyślij|opublikuj|verzenden"
-                            + "|versturen|plaatsen)(?![\\p{L}\\p{N}]).*",
+                            + "|versturen|plaatsen|поділитися з|поделиться с|partager avec"
+                            + "|compartir con|compartilhar com|condividi con|teilen mit|delen met)(?![\\p{L}\\p{N}]).*",
                     FLAGS);
     /** These only open something, unless a message is written. Then they can send it. */
     private static final Pattern SHARES =
@@ -518,7 +529,7 @@ final class AskFirst {
                             + "|commenter|partager|transférer|faire suivre|responder|contestar"
                             + "|comentar|compartir|reenviar|compartilhar|partilhar|encaminhar"
                             + "|rispondi|commenta|condividi|inoltra|odpowiedz|(s)?komentuj|dodaj komentarz"
-                            + "|udostępnij|przekaż|prześlij dalej|beantwoorden|antwoorden|reageren"
+                            + "|udostępnij|przekaż|prześlij( dalej)?|beantwoorden|antwoorden|reageren"
                             + "|delen|doorsturen)( " + WHICH + SENT_THING + ")?(" + FOR_WHOM
                             + "| (as|via) .+)?"
                             + "|(odpowiedz|udostępnij|przekaż)( " + SENT_THING + ")? (?-i:\\p{Lu}).*"
@@ -611,7 +622,7 @@ final class AskFirst {
                     "(?<![\\p{L}\\p{N}])(turn(ing)?|switch(ing)?|on|off|it|this|that|them|the|a|an"
                             + "|your|are|you|do|sure|really|want|to|would|like|anyway|now|feature"
                             + "|setting|option|це|цю|функцію|ви|впевнені|що|хочете|это|эту|функцию"
-                            + "|вы|уверены|что|хотите|das|es|diese|dieses|die|funktion|wirklich"
+                            + "|вы|уверены|что|хотите|das|dies|es|diese|dieses|die|funktion|wirklich"
                             + "|möchten|wollen|sie|cette|ce|la|le|fonction|voulez|vous|vraiment|esta"
                             + "|esto|función|quieres|seguro|isso|isto|função|deseja|o|questa|questo"
                             + "|funzione|vuoi|tę|to|funkcję|czy|chcesz|na|pewno|dit|deze|functie"
@@ -639,7 +650,7 @@ final class AskFirst {
 
     private static final String PRIVATELY =
             "(privacy|приватн\\p{L}*|конф[иі]денц\\p{L}*|datenschutz|confidentialité|privacid\\p{L}*"
-                    + "|prywatnoś\\p{L}*|security|безпек\\p{L}*|безопасност\\p{L}*|sicherheit|sécurité"
+                    + "|prywatnoś\\p{L}*|security|безпе[кц]\\p{L}*|безопасност\\p{L}*|sicherheit|sécurité"
                     + "|seguridad|segurança|sicurezza|bezpieczeństw\\p{L}*|beveiliging)";
     private static final String PAGE =
             "(settings?|policy|page|menu|налаштуван\\p{L}*|настройк\\p{L}*|einstellung\\p{L}*"
@@ -650,12 +661,35 @@ final class AskFirst {
             "(" + PAGE + "( \\p{L}{1,5}){0,2} " + PRIVATELY + "|" + PRIVATELY + "( \\p{L}{1,3} "
                     + PRIVATELY + ")?[- ]?" + PAGE + ")";
 
-    /** Where something can be changed. That a page is about privacy says nothing about this. */
+    private static final String IN =
+            "(?<!\\p{L})(in|under|from|у|в|unter|über|dans|depuis|en|desde|em|nas?|nos?|nel\\p{L}*"
+                    + "|dal\\p{L}*|w|pod|onder|via)"
+                    + " ((the|your|den|der|dem|deinen|ihren|les|vos|la|los|las|tus|sus|o|as|suas|le"
+                    + "|tue|de|het|je|uw|ваших|своїх|своих|twoich|swoich) )?";
+
+    /** Where something can be found: a page about privacy, its name at the end, or a path. */
     private static final Pattern ELSEWHERE =
             Pattern.compile(
-                    "(?<!\\p{L})(in|under|from|through|у|в|через|unter|über|dans|depuis|en|desde|em"
-                            + "|nas?|nos?|nel\\p{L}*|dal\\p{L}*|w|pod|onder|via) (\\p{L}{1,5} ){0,2}("
-                            + PRIVACY_PAGE + "|" + PRIVATELY + "(?!\\p{L}))",
+                    IN + "(" + PRIVACY_PAGE + "|" + PRIVATELY + "( (&|\\p{L}{1,3}) " + PRIVATELY
+                            + ")?(?=[.,;!?)]|$)|\\p{L}+( \\p{L}+)?( ?[>›→»] ?\\p{L}+( (& )?\\p{L}+)?)+)",
+                    FLAGS);
+
+    /** Says what the user can do, so a place in it is no consequence. */
+    private static final Pattern CAN =
+            Pattern.compile(
+                    "(?<!\\p{L})(you (can|could|may)|you.ll be able|can (always |also )?be"
+                            + "|можна|можете|зможете|можно|сможете|kannst|sie können|können sie|könnt"
+                            + "|lässt sich|pouvez|pourrez|peux|puedes|podrás|se puede|você pode"
+                            + "|poderá|puoi|potrai|si può|możesz|możecie|można|kunt|kun je)(?!\\p{L})"
+                            + "|^(change|manage|find|see|go to|open|review|pode) ",
+                    FLAGS);
+
+    /** What stays off is no reassurance. */
+    private static final Pattern STAYS_OFF =
+            Pattern.compile(
+                    "(?<!\\p{L})(off|disabled|no longer)(?!\\p{L})|вимкнен|відключен|отключен"
+                            + "|выключен|deaktiviert|ausgeschaltet|désactivé|desactivad|desativad"
+                            + "|disattivat|wyłączon|uitgeschakeld",
                     FLAGS);
     private static final Pattern PRIVACY_PAGES = Pattern.compile(PRIVACY_PAGE, FLAGS);
     private static final Pattern UNCHANGED =
@@ -674,7 +708,7 @@ final class AskFirst {
                     "^[^\\p{L}\\p{N}]*((do|are|would|you|sure|really|want|like|to|ви|впевнені|що"
                             + "|дійсно|хочете|вы|уверены|что|действительно|хотите|möchten|möchtest"
                             + "|wollen|du|sie|wirklich|voulez|vous|vraiment|quieres|seguro|que|deseja"
-                            + "|mesmo|vuoi|davvero|czy|na|pewno|chcesz|wilt|weet|u|je|zeker|dat),? )+",
+                            + "|mesmo|vuoi|davvero|czy|na|pewno|chcesz|wilt|weet|u|je|zeker|dat),?( |(?=\\?)))+",
                     FLAGS);
 
     /** Opens or reads something, whatever the text around it says. */
@@ -773,7 +807,7 @@ final class AskFirst {
                             + "|encrypt|\\bvpn|\\bdns|certificate|credential|\\badmin|accessib"
                             + "|camera|microphone|contacts|tracking|diagnos|incognito|developer"
                             + "|debug|hotspot|tether|unknown|find my|emergency|read receipts"
-                            + "|приватн|безпек|геолокац|розташув|місцезнаходж|парол|відбит|дозв"
+                            + "|приватн|безпе[кц]|конфіденц|геолокац|розташув|місцезнаходж|парол|відбит|дозв"
                             + "|видим|публічн|синхроніз|резервн|блокув|шифрув|сертифікат|мікрофон"
                             + "|конфиденц|безопасн|местополож|отпечат|разреш|публичн|резервн"
                             + "|блокиров|шифров|сертификат|микрофон|datenschutz|sicherheit|standort"
@@ -1060,7 +1094,8 @@ final class AskFirst {
     private static boolean question(String sentence, boolean first) {
         return TOGGLING.matcher(sentence).find()
                 && specific(sentence)
-                && (sentence.endsWith("?") || first && begins(sentence));
+                && (sentence.endsWith("?")
+                        || first && begins(sentence) && !CAN.matcher(sentence).find());
     }
 
     /** Whether it reads like the name of a button that turns something on or off. */
@@ -1072,14 +1107,22 @@ final class AskFirst {
     /** A sentence without the places it only points to, and without what stays the same. */
     private static String subject(String sentence, boolean first) {
         boolean turning = TOGGLING.matcher(sentence).find();
-        if (question(sentence, first) || first && !turning) return sentence;
-        String left = ELSEWHERE.matcher(sentence).replaceAll(" ");
-        return UNCHANGED.matcher(left).find() ? PRIVACY_PAGES.matcher(left).replaceAll(" ") : left;
+        // A heading has no full stop.
+        boolean heading = first && !turning && !sentence.endsWith(".");
+        // "¿Seguro que …?" asks whether one is sure, and isn't about security.
+        String left = LEAD.matcher(sentence).replaceFirst("");
+        if (heading || question(sentence, first)) return left;
+        if (CAN.matcher(sentence).find()) left = ELSEWHERE.matcher(left).replaceAll(" ");
+        return UNCHANGED.matcher(left).find() && !STAYS_OFF.matcher(left).find()
+                ? PRIVACY_PAGES.matcher(left).replaceAll(" ")
+                : left;
     }
 
     /** Whether the words say what is turned on or off. */
     private static boolean specific(String text) {
-        String left = HOW_LONG.matcher(TOGGLING.matcher(text).replaceAll(" ")).replaceAll(" ");
+        // "Do you want to" first, whose words can also begin a time in another language.
+        String left = TOGGLING.matcher(LEAD.matcher(text).replaceFirst("")).replaceAll(" ");
+        left = HOW_LONG.matcher(left).replaceAll(" ");
         left = FILLER.matcher(left).replaceAll(" ");
         return left.codePoints().anyMatch(Character::isLetterOrDigit);
     }
