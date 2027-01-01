@@ -219,6 +219,11 @@ func TestLinesAreReadInPiecesAndCut(t *testing.T) {
 
 // TestMain lets TestRealCodex run this binary as the MCP server with a simulated phone.
 func TestMain(m *testing.M) {
+	if address := os.Getenv("SYSTEM_TEST_SOCKET"); address != "" { // For TestRealCodexSystem.
+		s := &server{out: os.Stdout, system: newSystem(address, uint32(os.Getuid()))}
+		s.serve(os.Stdin)
+		return
+	}
 	if path := os.Getenv("PHONE_TEST_OPS"); path != "" {
 		p := newPhone()
 		var picture bytes.Buffer // Codex decodes images, so this one must be valid.

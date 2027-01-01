@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -204,6 +205,47 @@ func TestT3NeverSeesTheProxy(t *testing.T) {
 				t.Errorf("%s: arguments for Codex: %t", name, has)
 			}
 		}
+	}
+}
+
+// TestCodexRegistersPhoneServers asks the pinned Codex what it makes of the arguments for
+// T3. Approval without a prompt must stay limited to the two built-in phone servers.
+func TestCodexRegistersPhoneServers(t *testing.T) {
+	codex := loopbackOnly(t, "JESUSD_CODEX")
+	home := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, ".codex"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, args, _ := strings.Cut(codexArgs(), "=")
+	cmd := exec.Command("/bin/sh", "-c", "exec "+codex+" "+args+" mcp list --json")
+	cmd.Dir, cmd.Env = home, []string{"HOME=" + home, "PATH=/usr/bin:/bin", "TMPDIR=" + home}
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var servers []struct {
+		Name      string
+		Enabled   bool
+		Timeout   float64 `json:"tool_timeout_sec"`
+		Transport struct {
+			Command string
+			Args    []string
+			EnvVars []any `json:"env_vars"`
+		}
+	}
+	if err := json.Unmarshal(out, &servers); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	var got []string
+	for _, s := range servers {
+		got = append(got, fmt.Sprint(s.Name, s.Enabled, s.Timeout, s.Transport.Command, s.Transport.Args, s.Transport.EnvVars))
+	}
+	want := []string{
+		fmt.Sprint("phone", true, 55.0, "/product/bin/jos/phone-mcp", []string{"--android", "--interactive"}, []any{"CODEX_HOME"}),
+		fmt.Sprint("system", true, 15.0, "/product/bin/jos/phone-mcp", []string{"--android", "--system"}, []any{}),
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("servers: %q", got)
 	}
 }
 

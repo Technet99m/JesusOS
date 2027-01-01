@@ -1,4 +1,5 @@
-// Command phoneagent is the stdio MCP server for Phone Use inside the Android guest.
+// Command phoneagent is the stdio MCP server for Phone Use inside the Android guest and,
+// with --system, for its background settings.
 // It checks message shapes only. Android decides what an action may do.
 package main
 
@@ -240,6 +241,13 @@ func tools(interactive bool) []object {
 	return list
 }
 
+func (s *server) tools() []object {
+	if s.system != nil {
+		return systemTools()
+	}
+	return tools(s.interactive)
+}
+
 // encode keeps <, > and & readable for the model.
 func encode(value any) ([]byte, error) {
 	var out bytes.Buffer
@@ -388,6 +396,8 @@ type server struct {
 	home        string // Codex's home, which shows when a turn ends.
 	workers     sync.WaitGroup
 	closing     sync.Once
+
+	system *system // Set in system mode, which uses none of the fields for runs.
 
 	mu      sync.Mutex // Guards out, current and closed. Whoever is current owns grant, open, turn and unwatch.
 	closed  bool
@@ -544,6 +554,10 @@ func (s *server) handle(line []byte) {
 		(json.Unmarshal(message["params"], &params) != nil || params == nil)
 	if !asked {
 		if method == "notifications/cancelled" {
+			if s.system != nil {
+				s.cancelSystem(string(params["requestId"]))
+				return
+			}
 			s.mu.Lock()
 			if s.current != nil && s.current.id == string(params["requestId"]) {
 				s.current.cancelled = true
@@ -576,21 +590,29 @@ func (s *server) handle(line []byte) {
 		if s.interactive {
 			begin = chatInstructions()
 		}
+		name, instructions := "phone-use", begin+untrusted+" "+rulesFor(s.interactive)+" "+endings(s.interactive)
+		if s.system != nil {
+			name, instructions = "phone-system", systemInstructions
+		}
 		s.send(id, object{
 			"protocolVersion": wanted,
 			"capabilities":    object{"tools": object{}},
-			"serverInfo":      object{"name": "phone-use", "version": "1.0.0"},
-			"instructions":    begin + untrusted + " " + rulesFor(s.interactive) + " " + endings(s.interactive),
+			"serverInfo":      object{"name": name, "version": "1.0.0"},
+			"instructions":    instructions,
 		}, nil)
 	case "ping":
 		s.send(id, object{}, nil)
 	case "tools/list":
-		s.send(id, object{"tools": tools(s.interactive)}, nil)
+		s.send(id, object{"tools": s.tools()}, nil)
 	case "tools/call":
 		var name string
 		json.Unmarshal(params["name"], &name)
-		if !slices.ContainsFunc(tools(s.interactive), func(tool object) bool { return tool["name"] == name }) {
+		if !slices.ContainsFunc(s.tools(), func(tool object) bool { return tool["name"] == name }) {
 			s.send(id, nil, &rpcError{-32602, "Unknown tool"})
+			return
+		}
+		if s.system != nil {
+			s.callSystem(id, name, params["arguments"])
 			return
 		}
 		s.call(id, name, params["arguments"], params["_meta"])
@@ -647,6 +669,15 @@ func readGrant(r io.Reader) string {
 }
 
 func main() {
+	if args, ok := systemMode(os.Args[1:]); ok {
+		uid, err := controllerUID(args)
+		if err != nil {
+			os.Exit(2)
+		}
+		s := &server{out: os.Stdout, system: newSystem(systemEndpoint, uid)}
+		s.serve(os.Stdin)
+		return
+	}
 	args, taskID, interactive := launchMode(os.Args[1:])
 	if slices.Equal(args, []string{"--android", "--task-stdin"}) {
 		taskID = readGrant(os.Stdin)

@@ -38,8 +38,11 @@ func codexArgs() string {
 	// Android checks Phone Use access for app discovery and grants a task
 	// to the current chat turn. Prompting in T3 for each tap would require
 	// leaving the app under control. This setting applies only to the
-	// built-in phone server, never to shell commands.
+	// built-in phone and system servers, never to shell commands.
 	args += ` -c 'mcp_servers.phone={command="/product/bin/jos/phone-mcp",args=["--android","--interactive"],env_vars=["CODEX_HOME"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
+	// Media volume and brightness only, in the background and without Phone Use.
+	// Android checks this runtime, limits values to the range and reads them back.
+	args += ` -c 'mcp_servers.system={command="/product/bin/jos/phone-mcp",args=["--android","--system"],default_tools_approval_mode="approve",tool_timeout_sec=15}'`
 	for _, name := range proxyNames {
 		args += " -c 'shell_environment_policy.set." + name + "=\"\"'"
 	}

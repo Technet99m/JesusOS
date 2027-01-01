@@ -57,7 +57,16 @@ enabled in Agents, `phone_apps` lists supported apps without starting a task.
 `phone_start` gives the chat turn a new task and lets it move across supported
 apps and ordinary Settings pages without a per-app prompt. The separate
 lock-screen request still uses the restricted dark theme path.
-The automatic approval setting applies only to this phone server. Shell commands
+
+Media volume and screen brightness have their own process, `phone-mcp --android --system`.
+`system_get` reads one of them and `system_set` changes it, in raw Android units. Both
+use the abstract socket `org.jesusos.system.v1` of the signed controller, with the same
+peer checks as Phone Use. They need no task, screen access or open chat, so they work
+with Phone Use off and another app in front. Android limits a value to its range and
+reads it back. The tool reports that value, and says so if the range limited it, if
+adaptive brightness can move it again, or if the outcome is unknown.
+
+The automatic approval setting applies only to these two servers. Shell commands
 keep their existing approval policy.
 
 The default T3 provider gets Android DNS and CA support through a loopback relay. Its temporary password lives in the private provider home. Processes that share the runtime UID can read it. The relay accepts TLS tunnels to the sign-in and model hosts on port 443. If it cannot start, local threads remain available.
