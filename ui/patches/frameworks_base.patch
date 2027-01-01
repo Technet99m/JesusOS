@@ -3620,10 +3620,10 @@ index 0feca9f66846b1f8d91309acf6d11ce0889b66f8..a5187783f9123947a10e789256936e69
          )
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..d67975a89a4ba4fe84673996731533f382fb6444
+index 0000000000000000000000000000000000000000..d14210be17e23e7a9842b927b075b99e0ee6b1e4
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,201 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -3761,9 +3761,10 @@ index 0000000000000000000000000000000000000000..d67975a89a4ba4fe84673996731533f3
 +            val lock = R.id.device_entry_icon_view
 +            if (context.resources.configuration.fontScale > LARGE_TEXT) {
 +                // Android's messages need a second line, which would run over the lock. They go
-+                // above it, and the cross gives way.
++                // above it, and the cross gives way. The zero replaces Android's own margin, which
++                // is the distance to the edge of the screen.
 +                val messages = R.id.keyguard_indication_area
-+                connect(messages, BOTTOM, lock, TOP)
++                connect(messages, BOTTOM, lock, TOP, 0)
 +                connect(cross, BOTTOM, messages, TOP)
 +            } else {
 +                connect(cross, BOTTOM, lock, TOP)
