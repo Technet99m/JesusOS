@@ -193,6 +193,21 @@ index 0000000000000000000000000000000000000000..fb56fd81aa5e5e3f41c16498bc79f0b0
 +        android:fillColor="#fff"
 +        android:pathData="M3,6h10v2H3zM17,6h4v2h-4zM13,4h4v6h-4zM3,16h4v2H3zM11,16h10v2H11zM7,14h4v6H7z" />
 +</vector>
+diff --git a/res/drawable/search_action_picked.xml b/res/drawable/search_action_picked.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..8da469fd886b860fd7a0753a2f5e393ee5052dc6
+--- /dev/null
++++ b/res/drawable/search_action_picked.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <corners android:radius="4dp" />
++    <solid android:color="@color/materialColorSurface" />
++</shape>
 diff --git a/res/drawable/search_cursor.xml b/res/drawable/search_cursor.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..a857816ceb462fe862c80dc624268d66c46706b3
@@ -1386,10 +1401,10 @@ index 4a8c96b3bd37a493e753d73e83a2721e723603f6..93627cf637d315c6f1c49b8d1069c903
  
 diff --git a/src/com/android/launcher3/allapps/search/MoreResults.java b/src/com/android/launcher3/allapps/search/MoreResults.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..9c3f9855faa3fd51ed441e62fb2cf74ccd6784ff
+index 0000000000000000000000000000000000000000..b37124b080c3673e3ab632bbf8eb25cb398be7e5
 --- /dev/null
 +++ b/src/com/android/launcher3/allapps/search/MoreResults.java
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,288 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1416,6 +1431,7 @@ index 0000000000000000000000000000000000000000..9c3f9855faa3fd51ed441e62fb2cf74c
 +import android.os.Process;
 +import android.provider.ContactsContract.Contacts;
 +import android.provider.Settings;
++import android.text.TextUtils;
 +import android.util.Log;
 +import android.view.View;
 +import android.widget.ImageView;
@@ -1489,13 +1505,15 @@ index 0000000000000000000000000000000000000000..9c3f9855faa3fd51ed441e62fb2cf74c
 +        private final String mNote;
 +        private final Drawable mIcon;
 +        private final Opener mOpener;
++        private final boolean mIsAction;
 +
-+        Item(String title, String note, Drawable icon, Opener opener) {
++        Item(String title, String note, Drawable icon, boolean isAction, Opener opener) {
 +            super(VIEW_TYPE);
 +            mTitle = title;
 +            mNote = note;
 +            mIcon = icon;
 +            mOpener = opener;
++            mIsAction = isAction;
 +        }
 +
 +        @Override
@@ -1573,10 +1591,12 @@ index 0000000000000000000000000000000000000000..9c3f9855faa3fd51ed441e62fb2cf74c
 +                    && !matches(query, action.getLongLabel())) {
 +                continue;
 +            }
++            String name = name(action);
++            if (name == null) continue;
 +            Drawable icon = launcherApps.getShortcutIconDrawable(
 +                    action, context.getResources().getDisplayMetrics().densityDpi);
 +            if (icon != null) icon.mutate().setColorFilter(inAccent(context));
-+            found.add(new Item(action.getShortLabel().toString(), app.toString(), icon,
++            found.add(new Item(name, app.toString(), icon, true,
 +                    (launcher, view) -> {
 +                        try {
 +                            launcherApps.startShortcut(
@@ -1585,9 +1605,16 @@ index 0000000000000000000000000000000000000000..9c3f9855faa3fd51ed441e62fb2cf74c
 +                            Log.w(TAG, "Can't open an action", gone);
 +                        }
 +                    }));
-+            seen.add(action.getPackage() + action.getShortLabel());
++            seen.add(action.getPackage() + name);
 +            if (++count == MOST_OF_A_KIND) return;
 +        }
++    }
++
++    /** The short label, or the long one for an app that only has that. */
++    private static String name(ShortcutInfo action) {
++        CharSequence name = TextUtils.isEmpty(action.getShortLabel())
++                ? action.getLongLabel() : action.getShortLabel();
++        return TextUtils.isEmpty(name) ? null : name.toString();
 +    }
 +
 +    /** Draws an icon in shades of the accent colour. */
@@ -1614,7 +1641,7 @@ index 0000000000000000000000000000000000000000..9c3f9855faa3fd51ed441e62fb2cf74c
 +            String name = page.loadLabel(packages).toString();
 +            if (!matches(query, name) || !seen.add(page.activityInfo.packageName + name)) continue;
 +            found.add(new Item(name, context.getString(R.string.search_setting),
-+                    context.getDrawable(R.drawable.ic_search_setting),
++                    context.getDrawable(R.drawable.ic_search_setting), false,
 +                    (launcher, view) -> launcher.startActivitySafely(view, intent, null)));
 +            if (++count == MOST_OF_A_KIND) return;
 +        }
@@ -1632,7 +1659,7 @@ index 0000000000000000000000000000000000000000..9c3f9855faa3fd51ed441e62fb2cf74c
 +                Intent intent = new Intent(Intent.ACTION_VIEW,
 +                        Contacts.getLookupUri(cursor.getLong(0), cursor.getString(1)));
 +                found.add(new Item(name, context.getString(R.string.search_contact),
-+                        context.getDrawable(R.drawable.ic_search_contact),
++                        context.getDrawable(R.drawable.ic_search_contact), false,
 +                        (launcher, view) -> launcher.startActivitySafely(view, intent, null)));
 +            }
 +        } catch (RuntimeException broken) {
@@ -1656,7 +1683,10 @@ index 0000000000000000000000000000000000000000..9c3f9855faa3fd51ed441e62fb2cf74c
 +                picked ? dark : context.getColor(R.color.materialColorOnSurface));
 +        note.setTextColor(
 +                picked ? dark : context.getColor(R.color.materialColorOnSurfaceVariant));
-+        // Icons of actions have a colour filter, which wins over the tint
++        // Icons of actions have a colour filter, which wins over the tint. On the filled row they
++        // get the colour of the list behind them, because both are in the accent colour.
++        icon.setBackgroundResource(
++                picked && item.mIsAction ? R.drawable.search_action_picked : 0);
 +        icon.setImageTintList(ColorStateList.valueOf(
 +                picked ? dark : context.getColor(R.color.materialColorPrimary)));
 +        row.setBackgroundResource(picked ? R.drawable.search_row_picked : 0);
