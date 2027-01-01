@@ -955,7 +955,7 @@ index 0000000000000000000000000000000000000000..8cd03977d23b84284725f7abb4be46d0
 +    </PreferenceCategory>
 +</PreferenceScreen>
 diff --git a/res/xml/network_provider_settings.xml b/res/xml/network_provider_settings.xml
-index 2ce1361d562134589530e628ea1e57f2b780b64b..5877c5bfed4aeae5a3adadebbb84f1379075ab9c 100644
+index 2ce1361d562134589530e628ea1e57f2b780b64b..f7dc11836d00db6e7fd919d4c0c6163f33a7c27c 100644
 --- a/res/xml/network_provider_settings.xml
 +++ b/res/xml/network_provider_settings.xml
 @@ -57,39 +57,88 @@
@@ -988,7 +988,7 @@ index 2ce1361d562134589530e628ea1e57f2b780b64b..5877c5bfed4aeae5a3adadebbb84f137
 +        <!-- The connected network is added above this one. -->
 +        <PreferenceCategory
 +            android:key="access_points"
-+            android:layout="@layout/jesus_nested_category"
++            settings:layout="@layout/jesus_nested_category"
 +            android:order="100">
 +
 +            <com.android.settings.wifi.AddWifiNetworkPreference
@@ -1018,7 +1018,7 @@ index 2ce1361d562134589530e628ea1e57f2b780b64b..5877c5bfed4aeae5a3adadebbb84f137
 +
 +        <PreferenceCategory
 +            android:key="provider_model_mobile_network"
-+            android:layout="@layout/jesus_nested_category"
++            settings:layout="@layout/jesus_nested_category"
 +            settings:isPreferenceVisible="@bool/config_show_sim_info"
 +            settings:controller="com.android.settings.network.NetworkMobileProviderController"/>
 +

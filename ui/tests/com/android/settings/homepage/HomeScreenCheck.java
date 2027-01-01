@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Element;
 
@@ -107,6 +108,21 @@ public final class HomeScreenCheck {
                     "Internet rows");
         }
         same(groups.size(), found, "Internet groups");
+
+        // The theme's layout wins over android:layout.
+        var nested = new HashSet<String>();
+        var categories = screen.getElementsByTagName("PreferenceCategory");
+        for (int i = 0; i < categories.getLength(); i++) {
+            var category = (Element) categories.item(i);
+            if (category.hasAttribute("android:layout")) {
+                throw new AssertionError("The theme's layout wins over android:layout");
+            }
+            if (category.getAttribute("settings:layout").equals("@layout/jesus_nested_category")) {
+                nested.add(category.getAttribute("android:key"));
+            }
+        }
+        same(Set.of("access_points", "provider_model_mobile_network"), nested,
+                "nested categories");
     }
 
     private static void accents() {
