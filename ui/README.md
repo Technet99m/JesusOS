@@ -51,7 +51,8 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   lines, with the time in the bar. A wallpaper chosen for the lock screen doesn't show. Android still
   decides which notifications appear and what they may show. While charging the cross is the battery
   level. Music adds one line with controls and moving squares. Emergency is Android's own button. The
-  always-on display keeps Android's clock, and the two corner shortcuts are gone.
+  always-on display keeps Android's clock. There are no corner shortcuts unless you pick some in
+  Settings. They stand above Emergency and the unlock hint.
 - **Shade:** live tiles two cells wide, icon tiles, gaps, and two upright sliders of ten squares for
   brightness and media volume, the same in both stages of the shade. **Edit** moves everything by
   dragging, takes tiles out and changes the length of the sliders; TalkBack has an action for each.
