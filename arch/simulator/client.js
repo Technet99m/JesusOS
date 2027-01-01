@@ -41,10 +41,11 @@ window.addEventListener("blur", () => {
   cancel(false)
 })
 
-// Defer a single pointer until a tap or real movement. A second finger
-// before that point claims the gesture and sends no click to the app.
+// A second finger can claim the gesture until the first starts dragging
+// or holding. Once committed, a second finger cancels without swiping.
 const sequence = new TouchSequence()
-let first, pointer, last
+let first, pointer, last, hold, started
+let menuUntil = 0
 function mouse(type, touch) {
   canvas.dispatchEvent(
     new MouseEvent(type, {
@@ -64,6 +65,8 @@ function finger(action, point) {
     socket.send(contact(action, point, canvas.getBoundingClientRect()))
 }
 function cancel(remaining) {
+  clearTimeout(hold)
+  menuUntil = 0
   if (pointer === "touch") finger("c", last)
   else if (pointer) mouse("mouseup", last)
   sequence.cancel(remaining)
@@ -82,17 +85,29 @@ for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
       }
       swipe(sequence.update(touches, scale()))
       if (touches.length > 1) {
+        clearTimeout(hold)
+        menuUntil = 0
         first = undefined
       } else if (type === "touchstart") {
         first = last = touches[0]
+        started = e.timeStamp
+        // Give a second finger time to join, then let the app time its own
+        // long press. A stationary finger may never send a touchmove.
+        if (SIM_TOUCH)
+          hold = setTimeout(() => {
+            pointer = "touch"
+            finger("d", first)
+          }, 150)
       } else if (first) {
         const t = touches[0] ?? e.changedTouches[0]
         const end = type === "touchend"
+        const moved =
+          Math.hypot(t.clientX - first.clientX, t.clientY - first.clientY) > 10 * scale()
+        if (moved) started = undefined
         if (!pointer) {
-          const moved =
-            Math.hypot(t.clientX - first.clientX, t.clientY - first.clientY) > 10 * scale()
           if (!end && !moved) return
-          pointer = SIM_TOUCH && moved ? "touch" : "mouse"
+          clearTimeout(hold)
+          pointer = SIM_TOUCH && (moved || e.timeStamp < menuUntil) ? "touch" : "mouse"
           if (pointer === "touch") finger("d", first)
           else mouse("mousedown", first)
         }
@@ -101,7 +116,15 @@ for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
           if (end) finger("u", t)
         } else mouse(end ? "mouseup" : "mousemove", t)
         last = t
-        if (type === "touchend") first = pointer = undefined
+        if (end) {
+          // Chromium dismisses its text selection menu on mouse input. Keep
+          // the next tap on the touchscreen after a native long press.
+          menuUntil =
+            pointer === "touch" && started !== undefined && e.timeStamp - started >= 500
+              ? e.timeStamp + 5000
+              : 0
+          first = pointer = undefined
+        }
       }
     },
     { capture: true, passive: false },

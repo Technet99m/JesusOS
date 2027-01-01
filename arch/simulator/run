@@ -11,8 +11,8 @@ fi
 runtime=$(mktemp -d /tmp/jos.XXXXXXXX)
 echo "Private runtime: $runtime"
 children=()
-# ShellCheck 0.10 misses the EXIT handler after wait -n.
-# shellcheck disable=SC2317
+# ShellCheck 0.10 through 0.12 miss the EXIT handler after wait -n.
+# shellcheck disable=SC2317,SC2329
 cleanup() {
     for pid in "${children[@]}"; do kill "$pid" 2>/dev/null || true; done
     wait || true
