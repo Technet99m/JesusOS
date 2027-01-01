@@ -451,7 +451,7 @@ ShellRoot {
             opacity: panel.waiting ? 0 : 1
             // A landscape keyboard may leave only two touch rows. Keep the
             // same text field mounted and focused as the columns reflow.
-            readonly property bool compact: root.mobileMode && panel.height < 300 && panel.width >= 580
+            readonly property bool compact: root.mobileMode && panel.height < 300 && panel.width >= 480
             readonly property bool tight: root.mobileMode && !compact && panel.height < 410
             readonly property int inset: compact ? (panel.height < 108 ? 3 : 6) : tight ? 10 : 16
             readonly property int rowHeight: compact ? Math.min(48, Math.max(0, Math.floor((panel.height - 2 * inset - layout.rowSpacing) / 2))) : 48
