@@ -75,22 +75,29 @@ func query(ctx context.Context, address string, uid uint32, request json.RawMess
 		fields["taskId"], _ = json.Marshal(taskID)
 		request, _ = encode(fields)
 	}
+	raw, _, err := exchange(ctx, address, uid, request, 20*time.Second, 8<<20)
+	return raw, err
+}
+
+// exchange checks the peer before it sends anything. sent reports whether the peer may
+// have received the request, so that a lost answer is not taken for a refusal.
+func exchange(ctx context.Context, address string, uid uint32, request json.RawMessage, timeout time.Duration, limit int) (reply json.RawMessage, sent bool, err error) {
 	if len(request) > maxRequest || !json.Valid(request) || bytes.ContainsAny(request, "\r\n") {
-		return nil, errors.New("invalid request")
+		return nil, false, errors.New("invalid request")
 	}
 	dialer := net.Dialer{Timeout: 2 * time.Second}
 	c, err := dialer.DialContext(ctx, "unix", address)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer c.Close()
-	if err = c.SetDeadline(time.Now().Add(20 * time.Second)); err != nil {
-		return nil, err
+	if err = c.SetDeadline(time.Now().Add(timeout)); err != nil {
+		return nil, false, err
 	}
 	defer context.AfterFunc(ctx, func() { c.SetDeadline(time.Unix(1, 0)) })()
 	raw, err := c.(*net.UnixConn).SyscallConn()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	trusted := false
 	err = raw.Control(func(fd uintptr) {
@@ -105,15 +112,14 @@ func query(ctx context.Context, address string, uid uint32, request json.RawMess
 		}
 	})
 	if err != nil || !trusted {
-		return nil, errors.New("unexpected Android peer")
+		return nil, false, errors.New("unexpected Android peer")
 	}
 	if _, err = c.Write(append(bytes.Clone(request), '\n')); err != nil {
-		return nil, err
+		return nil, true, err
 	}
-	const limit = 8 << 20
-	data, err := io.ReadAll(io.LimitReader(c, limit+1))
+	data, err := io.ReadAll(io.LimitReader(c, int64(limit)+1))
 	if err != nil || len(data) > limit || !json.Valid(data) {
-		return nil, errors.New("invalid Android reply")
+		return nil, true, errors.New("invalid Android reply")
 	}
-	return json.RawMessage(bytes.TrimSpace(data)), nil
+	return json.RawMessage(bytes.TrimSpace(data)), true, nil
 }
