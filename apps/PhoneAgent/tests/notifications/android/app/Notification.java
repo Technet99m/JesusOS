@@ -14,6 +14,7 @@ public class Notification {
     public static final String EXTRA_TEXT = "text";
     public static final String EXTRA_TEXT_LINES = "lines";
     public static final String EXTRA_MESSAGES = "messages";
+    public static final String EXTRA_IS_GROUP_CONVERSATION = "group";
     public static final int FLAG_ONGOING_EVENT = 0x2;
     public static final int FLAG_FOREGROUND_SERVICE = 0x40;
     public static final int FLAG_GROUP_SUMMARY = 0x200;
@@ -50,10 +51,15 @@ public class Notification {
 
     public static class MessagingStyle {
         public static final class Message implements Parcelable {
-            private final String text, from;
+            private final String text;
+            private final Person from;
             private final long time;
 
             public Message(String text, long time, String from) {
+                this(text, time, from == null ? null : new Person(from, null));
+            }
+
+            public Message(String text, long time, Person from) {
                 this.text = text;
                 this.time = time;
                 this.from = from;
@@ -68,7 +74,7 @@ public class Notification {
             }
 
             public Person getSenderPerson() {
-                return from == null ? null : new Person(from);
+                return from;
             }
 
             public Uri getDataUri() {

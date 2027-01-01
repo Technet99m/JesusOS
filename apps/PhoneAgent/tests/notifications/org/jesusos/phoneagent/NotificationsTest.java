@@ -5,6 +5,7 @@ import android.app.Notification;
 import android.app.Notification.Action;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.Person;
 import android.app.RemoteInput;
 import android.content.Context;
 import android.content.Intent;
@@ -50,6 +51,7 @@ public final class NotificationsTest {
         refused();
         stale();
         unusable();
+        groups();
         failures();
         System.out.println("Notification checks passed");
     }
@@ -122,7 +124,7 @@ public final class NotificationsTest {
                         Notification.EXTRA_MESSAGES,
                         new Parcelable[] {
                             new Notification.MessagingStyle.Message("Hi", 1000, "Anna"),
-                            new Notification.MessagingStyle.Message("Hello", 2000, null),
+                            new Notification.MessagingStyle.Message("Hello", 2000, (Person) null),
                             new Notification.MessagingStyle.Message(null, 3000, "Bob")
                         });
         group.actions = new Action[] {replyAction(intent(CHAT))};
@@ -660,6 +662,103 @@ public final class NotificationsTest {
         }
     }
 
+    /** In a group the title of the notification can be whoever wrote last. */
+    private static void groups() throws Exception {
+        Person anna = new Person("Anna", null), eve = new Person("Eve", null);
+        Person other = new Person("Anna", "2"), same = new Person("Ann", "2");
+        Person unnamed = new Person(null, null), hidden = new Person("\u200b", null);
+
+        // Without a name for the group nobody knows who gets the reply.
+        Object[][] unclear = {
+            {true, anna}, {true, anna, eve}, {false, anna, eve}, {false, anna, other},
+            {false, anna, unnamed}, {true, (Person) null},
+        };
+        for (Object[] one : unclear) {
+            reset();
+            PendingIntent intent = intent(CHAT);
+            String id = post(people(null, intent, one));
+            error("unclear", "notifications.reply", reply(id, "x"));
+            same(null, asked);
+            same(0, intent.sent.size());
+            JSONObject read = only(ok("notifications.list", "{}"));
+            same(true, read.get("group_chat"));
+            same(false, read.has("title"));
+        }
+
+        // One person, also with the user's own messages or a changed name.
+        for (Object[] one : new Object[][] {{false, anna, null, anna}, {false, other, same}}) {
+            reset();
+            ok("notifications.reply", reply(post(people(null, intent(CHAT), one)), "x"));
+            same(true, asked.text.startsWith("To: Anna\n"));
+        }
+        for (Object[] one : new Object[][] {{true, anna}, {false, anna, eve}}) {
+            reset();
+            ok("notifications.reply", reply(post(people("Family", intent(CHAT), one)), "x"));
+            same(true, asked.text.startsWith("To group: Family\n"));
+        }
+
+        // It becomes a group while the user reads the question.
+        for (String title : new String[] {null, "Anna"}) {
+            reset();
+            PendingIntent intent = intent(CHAT);
+            String id = post(people(title, intent, false, anna));
+            meanwhile = () -> show(people(title, intent, true, anna));
+            error("stale", "notifications.reply", reply(id, "x"));
+            same(true, asked != null);
+            same(0, intent.sent.size());
+        }
+
+        // Only a message without any sender is the user's own.
+        for (Person sender : new Person[] {unnamed, hidden, null}) {
+            reset();
+            post(people(null, intent(CHAT), false, sender));
+            JSONObject message =
+                    only(ok("notifications.list", "{}")).getJSONArray("messages").getJSONObject(0);
+            same(sender == null, message.has("outgoing"));
+            same(sender != null, message.has("unknown_sender"));
+            same(false, message.has("from"));
+        }
+
+        // The title that isn't shown still counts for a sign-in code.
+        reset();
+        StatusBarNotification code = people(null, intent(CHAT), true, anna);
+        code.getNotification()
+                .extras
+                .with(Notification.EXTRA_TITLE, "Verification code")
+                .with(
+                        Notification.EXTRA_MESSAGES,
+                        new Parcelable[] {
+                            new Notification.MessagingStyle.Message("493021", 1, anna)
+                        });
+        post(code);
+        JSONObject read = only(ok("notifications.list", "{}"));
+        same(true, read.get("redacted"));
+        same(false, read.toString().contains("493021"));
+    }
+
+    /** First whether the app calls it a group, then who wrote. */
+    private static StatusBarNotification people(
+            String title, PendingIntent intent, Object... groupAndSenders) {
+        StatusBarNotification posted = chat("a", "Anna", "Hi", intent);
+        Parcelable[] messages = new Parcelable[groupAndSenders.length - 1];
+        for (int i = 0; i < messages.length; i++)
+            messages[i] =
+                    new Notification.MessagingStyle.Message(
+                            "Hi", i + 1, (Person) groupAndSenders[i + 1]);
+        posted.getNotification()
+                .extras
+                .with(Notification.EXTRA_IS_GROUP_CONVERSATION, groupAndSenders[0])
+                .with(Notification.EXTRA_CONVERSATION_TITLE, title)
+                .with(Notification.EXTRA_MESSAGES, messages);
+        return posted;
+    }
+
+    private static JSONObject only(JSONObject result) throws Exception {
+        JSONArray all = result.getJSONArray("notifications");
+        same(1, all.length());
+        return all.getJSONObject(0);
+    }
+
     private static void failures() throws Exception {
         reset();
         PendingIntent intent = intent(CHAT);
@@ -787,11 +886,8 @@ public final class NotificationsTest {
         return all.length() == 0 ? null : all.getJSONObject(0).optString("reply_id", null);
     }
 
-    /** The ID of the only entry. */
     private static String onlyId(JSONObject result) throws Exception {
-        JSONArray all = result.getJSONArray("notifications");
-        same(1, all.length());
-        return all.getJSONObject(0).getString("reply_id");
+        return only(result).getString("reply_id");
     }
 
     private static String reply(String id, String text) throws Exception {

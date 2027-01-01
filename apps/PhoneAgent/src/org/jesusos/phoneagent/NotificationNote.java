@@ -29,15 +29,21 @@ final class NotificationNote {
         final String from, text;
         final long time;
 
-        /** Without a sender the app says that the phone's owner wrote it. */
-        Message(String from, String text, long time) {
+        /** The app says that the phone's owner wrote it. A sender without a name is not that. */
+        final boolean outgoing;
+
+        Message(String from, String text, long time, boolean outgoing) {
             this.from = from;
             this.text = text;
             this.time = time;
+            this.outgoing = outgoing;
         }
 
         private boolean same(Message other) {
-            return time == other.time && from.equals(other.from) && text.equals(other.text);
+            return time == other.time
+                    && outgoing == other.outgoing
+                    && from.equals(other.from)
+                    && text.equals(other.text);
         }
     }
 
@@ -48,6 +54,10 @@ final class NotificationNote {
         int uid;
         long time;
         boolean summary, ongoing, secret;
+
+        /** Several people get a reply. Unless it is named, the title can be one of them. */
+        boolean groupChat, named;
+
         List<Message> messages = new ArrayList<>();
 
         /** Its reply, or null. The button's label and position, and the key of its text. */
@@ -57,7 +67,7 @@ final class NotificationNote {
     final String key, app, label, group, category, title, detail, text, digest;
     final int uid;
     final long time;
-    final boolean summary, ongoing, redacted;
+    final boolean summary, ongoing, redacted, groupChat;
     final List<Message> messages;
 
     NotificationNote(Draft draft) {
@@ -72,13 +82,19 @@ final class NotificationNote {
         ongoing = draft.ongoing;
         digest = digest(draft);
         redacted = draft.secret || code(draft);
-        title = redacted ? "" : line(draft.title, MAX_TITLE);
+        groupChat = draft.groupChat;
+        title = redacted || groupChat && !draft.named ? "" : line(draft.title, MAX_TITLE);
         detail = redacted ? "" : line(draft.detail, MAX_TITLE);
         List<Message> kept = new ArrayList<>();
         if (!redacted) {
             int from = Math.max(0, draft.messages.size() - MAX_MESSAGES);
             for (Message m : draft.messages.subList(from, draft.messages.size()))
-                kept.add(new Message(line(m.from, MAX_TITLE), cut(m.text, MAX_MESSAGE), m.time));
+                kept.add(
+                        new Message(
+                                line(m.from, MAX_TITLE),
+                                cut(m.text, MAX_MESSAGE),
+                                m.time,
+                                m.outgoing));
         }
         messages = Collections.unmodifiableList(kept);
         // The text of a conversation only repeats its last message.
@@ -87,7 +103,9 @@ final class NotificationNote {
 
     /** Whether this version of a conversation still has every message of an earlier one. */
     boolean includes(NotificationNote earlier) {
-        if (earlier.messages.isEmpty() || !title.equals(earlier.title)) return false;
+        if (earlier.messages.isEmpty()
+                || groupChat != earlier.groupChat
+                || !title.equals(earlier.title)) return false;
         for (Message old : earlier.messages)
             if (messages.stream().noneMatch(old::same)) return false;
         return true;
@@ -105,12 +123,14 @@ final class NotificationNote {
             JSONArray list = new JSONArray();
             for (Message m : messages) {
                 JSONObject message = new JSONObject();
-                if (m.from.isEmpty()) message.put("outgoing", true);
+                if (m.outgoing) message.put("outgoing", true);
+                else if (m.from.isEmpty()) message.put("unknown_sender", true);
                 else message.put("from", m.from);
                 list.put(message.put("text", m.text).put("time", iso(m.time)));
             }
             json.put("messages", list);
         }
+        if (groupChat) json.put("group_chat", true);
         if (redacted) json.put("redacted", true);
         if (ongoing) json.put("ongoing", true);
         if (removed) json.put("removed", true);
@@ -157,7 +177,9 @@ final class NotificationNote {
             add(hash, draft.key, draft.app, draft.label, Integer.toString(draft.uid));
             add(hash, draft.title, draft.detail, draft.text, Boolean.toString(draft.secret));
             add(hash, draft.reply == null ? "" : "reply " + draft.reply);
-            for (Message m : draft.messages) add(hash, m.from, m.text, Long.toString(m.time));
+            add(hash, draft.groupChat + " " + draft.named);
+            for (Message m : draft.messages)
+                add(hash, m.from, m.text, m.time + " " + m.outgoing);
             return Base64.getEncoder().encodeToString(hash.digest());
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);

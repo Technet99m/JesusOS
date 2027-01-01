@@ -23,6 +23,10 @@ public final class Bundle {
         values.put(key, value);
     }
 
+    public boolean getBoolean(String key) {
+        return Boolean.TRUE.equals(get(key));
+    }
+
     public CharSequence getCharSequence(String key) {
         return (CharSequence) get(key);
     }

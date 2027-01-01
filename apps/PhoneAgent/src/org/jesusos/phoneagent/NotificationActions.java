@@ -201,7 +201,7 @@ final class NotificationActions {
         if (access.store().replied(entry)) throw new Refusal("replied");
         NotificationReader.Reply reply = access.reply(entry);
         NotificationNote note = entry.note;
-        // A name that is missing or cut off could be anyone.
+        // A name that is missing or cut off could be anyone. A group without a name has none here.
         if (note.title.isEmpty() || note.title.length() >= NotificationNote.MAX_TITLE)
             throw new Refusal("unclear");
         return Plan.ask(
@@ -223,7 +223,8 @@ final class NotificationActions {
     /** The lines from the app come first and can't contain a line break. The reply ends it. */
     private static String question(
             NotificationNote note, NotificationReader.Reply reply, String message) {
-        StringBuilder out = new StringBuilder("To: ").append(note.title).append('\n');
+        StringBuilder out = new StringBuilder(note.groupChat ? "To group: " : "To: ");
+        out.append(note.title).append('\n');
         if (!note.detail.isEmpty()) out.append("In: ").append(note.detail).append('\n');
         String last = note.text, from = "";
         if (!note.messages.isEmpty()) {
