@@ -81,6 +81,13 @@ public final class ShadeLayoutTest {
         many.add("bt");
         check(full.withTiles(many).equals(full), "no room, no change");
 
+        check(ShadeLayout.columnAt(130, 100, 600, false) == 0, "first column on the left");
+        check(ShadeLayout.columnAt(130, 100, 600, true) == 5, "last column on the left");
+        check(ShadeLayout.columnAt(660, 100, 600, true) == 0, "first column on the right");
+        check(ShadeLayout.columnAt(90, 100, 600, false) == 0, "left of the grid");
+        check(ShadeLayout.columnAt(900, 100, 600, false) == 5, "right of the grid");
+        check(ShadeLayout.columnAt(0, 0, 0, false) == 0, "no size yet");
+
         Random random = new Random(1);
         ShadeLayout layout = start;
         for (int i = 0; i < 20_000; i++) {
