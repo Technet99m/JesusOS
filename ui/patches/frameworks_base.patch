@@ -159,6 +159,151 @@ index f6bf90e8071541062b227c6a47829768f345659f..eac951b7b4c518f55cb1718dd1be66c5
              IconButton(
                  { userSwitcher },
                  useModifierBasedExpandable,
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/keyguard/BouncerKeyguardMessageAreaTest.kt b/packages/SystemUI/multivalentTests/src/com/android/keyguard/BouncerKeyguardMessageAreaTest.kt
+index 049d77a7a4543e5c8384e9870bf71a83b6fe16ca..45ab3582ec66f83cde88bca1b4909ef505261e2a 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/keyguard/BouncerKeyguardMessageAreaTest.kt
++++ b/packages/SystemUI/multivalentTests/src/com/android/keyguard/BouncerKeyguardMessageAreaTest.kt
+@@ -17,6 +17,9 @@
+ package com.android.keyguard
+ 
+ import android.content.Context
++import android.content.res.ColorStateList
++import android.content.res.Configuration
++import android.graphics.Color
+ import android.testing.TestableLooper.RunWithLooper
+ import android.util.AttributeSet
+ import androidx.test.ext.junit.runners.AndroidJUnit4
+@@ -38,8 +41,10 @@ class BouncerKeyguardMessageAreaTest : SysuiTestCase() {
+         BouncerKeyguardMessageArea(context, attrs) {
+         override val SHOW_DURATION_MILLIS = 0L
+         override val HIDE_DURATION_MILLIS = 0L
++
++        fun changeTheme() = onThemeChanged()
+     }
+-    lateinit var underTest: BouncerKeyguardMessageArea
++    lateinit var underTest: FakeBouncerKeyguardMessageArea
+ 
+     @Before
+     fun setup() {
+@@ -75,4 +80,43 @@ class BouncerKeyguardMessageAreaTest : SysuiTestCase() {
+         underTest.setMessage(null, animate = true)
+         assertThat(underTest.text).isEqualTo("")
+     }
++
++    @Test
++    fun testThemeChangeAfterError_usesNewDefaultColor() {
++        val before = Configuration(context.resources.configuration)
++        try {
++            setNightMode(Configuration.UI_MODE_NIGHT_YES)
++            val dark = defaultColor()
++            underTest.setNextMessageColor(ColorStateList.valueOf(Color.RED))
++            underTest.setMessage("Wrong PIN", animate = false)
++            assertThat(underTest.currentTextColor).isEqualTo(Color.RED)
++
++            setNightMode(Configuration.UI_MODE_NIGHT_NO)
++            val light = defaultColor()
++            assertThat(light).isNotEqualTo(dark)
++            assertThat(underTest.currentTextColor).isEqualTo(light)
++        } finally {
++            updateConfiguration(before)
++        }
++    }
++
++    private fun setNightMode(night: Int) {
++        val config = Configuration(context.resources.configuration)
++        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
++        updateConfiguration(config)
++        underTest.changeTheme()
++    }
++
++    /** What a new view shows without an error. */
++    private fun defaultColor(): Int =
++        FakeBouncerKeyguardMessageArea(context, null)
++            .apply {
++                changeTheme()
++                setMessage("Enter PIN", animate = false)
++            }
++            .currentTextColor
++
++    private fun updateConfiguration(config: Configuration) {
++        context.resources.updateConfiguration(config, context.resources.displayMetrics)
++    }
+ }
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/keyguard/NumPadAnimatorTest.kt b/packages/SystemUI/multivalentTests/src/com/android/keyguard/NumPadAnimatorTest.kt
+index 42178a8ba85b5b0c6d3e96bddd33a4766494645a..5ec8519e6f63c815057928627f729d3a6335945a 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/keyguard/NumPadAnimatorTest.kt
++++ b/packages/SystemUI/multivalentTests/src/com/android/keyguard/NumPadAnimatorTest.kt
+@@ -21,11 +21,18 @@ import android.testing.TestableLooper
+ import androidx.test.ext.junit.runners.AndroidJUnit4
+ import androidx.test.filters.SmallTest
+ import com.android.systemui.SysuiTestCase
++import com.android.systemui.animation.AnimatorTestRule
++import com.android.systemui.res.R
+ import org.junit.Before
++import org.junit.Rule
+ import org.junit.Test
+ import org.junit.runner.RunWith
++import org.mockito.AdditionalMatchers.not
++import org.mockito.ArgumentMatchers.eq
+ import org.mockito.Mock
+ import org.mockito.Mockito.anyFloat
++import org.mockito.Mockito.anyInt
++import org.mockito.Mockito.atLeastOnce
+ import org.mockito.Mockito.never
+ import org.mockito.Mockito.reset
+ import org.mockito.Mockito.verify
+@@ -35,10 +42,13 @@ import org.mockito.MockitoAnnotations
+ @RunWith(AndroidJUnit4::class)
+ @TestableLooper.RunWithLooper
+ class NumPadAnimatorTest : SysuiTestCase() {
++    @get:Rule val animatorTestRule = AnimatorTestRule(this)
+     @Mock lateinit var background: GradientDrawable
+     @Mock lateinit var buttonImage: Drawable
+     @Mock lateinit var animatable: NumPadAnimatable
+     private lateinit var underTest: NumPadAnimator
++    private val radius
++        get() = context.resources.getDimension(R.dimen.bouncer_tile_radius)
+ 
+     @Before
+     fun setup() {
+@@ -49,9 +59,36 @@ class NumPadAnimatorTest : SysuiTestCase() {
+     @Test
+     fun testOnLayout() {
+         underTest.onLayout(100, 100)
+-        verify(background).cornerRadius = 50f
++        verify(background).cornerRadius = radius
+         reset(background)
+         underTest.onLayout(100, 100)
+         verify(background, never()).cornerRadius = anyFloat()
+     }
++
++    @Test
++    fun reloadColorsAfterLayout_keepsCornerRadius() {
++        underTest.onLayout(100, 100)
++        underTest.reloadColors(context)
++        reset(background)
++
++        underTest.expand()
++        animatorTestRule.advanceTimeBy(1000)
++        underTest.contract()
++        animatorTestRule.advanceTimeBy(1000)
++
++        verify(background, atLeastOnce()).cornerRadius = radius
++        verify(background, never()).cornerRadius = not(eq(radius))
++    }
++
++    @Test
++    fun reloadColorsWhilePressed_stopsTheOldAnimation() {
++        underTest.onLayout(100, 100)
++        underTest.expand()
++        underTest.reloadColors(context)
++        reset(background)
++
++        animatorTestRule.advanceTimeBy(1000)
++
++        verify(background, never()).setColor(anyInt())
++    }
+ }
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/domain/interactor/BouncerMessageInteractorTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/domain/interactor/BouncerMessageInteractorTest.kt
 index a7d76755bb77da667bb35f03eb8fa110cb01f85c..788764990e653c903e7e3c92c3f3dfd573d10037 100644
 --- a/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/domain/interactor/BouncerMessageInteractorTest.kt
@@ -1815,6 +1960,20 @@ index 0000000000000000000000000000000000000000..037e3ce3eacceb9055e71b94c4d25fbe
 +        updateSize();
 +    }
 +}
+diff --git a/packages/SystemUI/src/com/android/keyguard/BouncerKeyguardMessageArea.kt b/packages/SystemUI/src/com/android/keyguard/BouncerKeyguardMessageArea.kt
+index 842efa3d68d028c4b83bab261762f600c9845e87..0f6cfc755045ec55dfed378a4eff33e16ae04786 100644
+--- a/packages/SystemUI/src/com/android/keyguard/BouncerKeyguardMessageArea.kt
++++ b/packages/SystemUI/src/com/android/keyguard/BouncerKeyguardMessageArea.kt
+@@ -59,7 +59,8 @@ open class BouncerKeyguardMessageArea(context: Context?, attrs: AttributeSet?) :
+         mNextMessageColorState?.defaultColor?.let { color ->
+             if (color != DEFAULT_COLOR) {
+                 colorState = mNextMessageColorState
+-                mNextMessageColorState = mDefaultColorState ?: ColorStateList.valueOf(DEFAULT_COLOR)
++                // Not the default colour itself, which changes with the theme
++                mNextMessageColorState = ColorStateList.valueOf(DEFAULT_COLOR)
+             }
+         }
+         setTextColor(colorState)
 diff --git a/packages/SystemUI/src/com/android/keyguard/EmergencyButton.java b/packages/SystemUI/src/com/android/keyguard/EmergencyButton.java
 index 777a50f0936a40640c3a943ef9946e5eb4d12754..ea5c6659e85c9a92ae235af59a8bc9d16f229f0b 100644
 --- a/packages/SystemUI/src/com/android/keyguard/EmergencyButton.java
@@ -1967,10 +2126,10 @@ index 860a496ef18b69062e81cea5c59a4006aa9cf1f6..064d4330f7ad32600dd9ab053446a918
          public void onDensityOrFontScaleChanged() {
              mView.onDensityOrFontScaleChanged();
 diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java b/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java
-index 413e525977f331dac5279d09fe8a4d7d426be009..f04ead8c21b852eb94274318ed230760e9644358 100644
+index 413e525977f331dac5279d09fe8a4d7d426be009..278bb2b954e76ba8fff181925f8da3fb7fa645ee 100644
 --- a/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java
 +++ b/packages/SystemUI/src/com/android/keyguard/KeyguardPasswordView.java
-@@ -38,6 +38,7 @@ import android.animation.ValueAnimator;
+@@ -38,13 +38,16 @@ import android.animation.ValueAnimator;
  import android.app.ActivityManager;
  import android.content.Context;
  import android.content.res.ColorStateList;
@@ -1978,7 +2137,8 @@ index 413e525977f331dac5279d09fe8a4d7d426be009..f04ead8c21b852eb94274318ed230760
  import android.graphics.Insets;
  import android.graphics.Rect;
  import android.os.Trace;
-@@ -45,6 +46,7 @@ import android.util.AttributeSet;
+ import android.util.AttributeSet;
++import android.view.ContextThemeWrapper;
  import android.view.WindowInsets;
  import android.view.WindowInsetsAnimationControlListener;
  import android.view.WindowInsetsAnimationController;
@@ -1986,14 +2146,18 @@ index 413e525977f331dac5279d09fe8a4d7d426be009..f04ead8c21b852eb94274318ed230760
  import android.widget.TextView;
  
  import androidx.annotation.NonNull;
-@@ -202,6 +204,20 @@ public class KeyguardPasswordView extends KeyguardAbsKeyInputView {
+@@ -202,6 +205,24 @@ public class KeyguardPasswordView extends KeyguardAbsKeyInputView {
          mPasswordEntry.setCursorVisible(enabled);
      }
  
 +    @Override
 +    public void reloadColors() {
 +        super.reloadColors();
-+        TypedArray style = mPasswordEntry.getContext().obtainStyledAttributes(null,
++        // The field's own context keeps the theme it was inflated with, so build it again
++        TypedArray theme = getContext().obtainStyledAttributes(new int[] {R.attr.passwordStyle});
++        Context field = new ContextThemeWrapper(getContext(), theme.getResourceId(0, 0));
++        theme.recycle();
++        TypedArray style = field.obtainStyledAttributes(null,
 +                new int[] {android.R.attr.textColor}, android.R.attr.editTextStyle, 0);
 +        ColorStateList text = style.getColorStateList(0);
 +        style.recycle();
@@ -2161,7 +2325,7 @@ index 35569d72a88f3458655ce24c091ae8ce102bb6e8..8868f3f840067e01eef97cf7e91e8d66
  
      /** Handles density or font scale changes. */
 diff --git a/packages/SystemUI/src/com/android/keyguard/NumPadAnimator.java b/packages/SystemUI/src/com/android/keyguard/NumPadAnimator.java
-index 0d246b5247768429c67dbbda6d027870c988e963..55a152975dcaf9bd7e723d912404c2fa3f6d9011 100644
+index 0d246b5247768429c67dbbda6d027870c988e963..3a56a6597cb0bcb1ceaf7c777f74a57ac73c027f 100644
 --- a/packages/SystemUI/src/com/android/keyguard/NumPadAnimator.java
 +++ b/packages/SystemUI/src/com/android/keyguard/NumPadAnimator.java
 @@ -37,11 +37,13 @@ import android.view.View;
@@ -2178,7 +2342,7 @@ index 0d246b5247768429c67dbbda6d027870c988e963..55a152975dcaf9bd7e723d912404c2fa
  
  import java.util.ArrayList;
  import java.util.List;
-@@ -60,6 +62,9 @@ class NumPadAnimator {
+@@ -60,13 +62,14 @@ class NumPadAnimator {
      private Drawable mImageButton;
      private TextView mDigitTextView;
      private NumPadAnimatable mAnimatable;
@@ -2188,7 +2352,14 @@ index 0d246b5247768429c67dbbda6d027870c988e963..55a152975dcaf9bd7e723d912404c2fa
      private int mNormalBackgroundColor;
      private int mPressedBackgroundColor;
      private int mTextColorPrimary;
-@@ -86,6 +91,8 @@ class NumPadAnimator {
+     private int mTextColorPressed;
+     private int mStyle;
+-    private float mStartRadius;
+-    private float mEndRadius;
+     private int mHeight;
+     private int mWidth;
+     private final HardwareLayerResetListener mHardwareLayerResetListener =
+@@ -86,6 +89,8 @@ class NumPadAnimator {
              NumPadAnimatable animatable
      ) {
          mStyle = style;
@@ -2197,19 +2368,39 @@ index 0d246b5247768429c67dbbda6d027870c988e963..55a152975dcaf9bd7e723d912404c2fa
          mBackground = (GradientDrawable) drawable;
          mDigitTextView = digitTextView;
          mImageButton = buttonImage;
-@@ -144,8 +151,9 @@ class NumPadAnimator {
+@@ -107,7 +112,7 @@ class NumPadAnimator {
+     }
+ 
+     public void setProgress(float progress, boolean isEnabled) {
+-        mBackground.setCornerRadius(mEndRadius + (mStartRadius - mEndRadius) * progress);
++        mBackground.setCornerRadius(mRadius);
+         int height = (int) (mHeight * 0.7f + mHeight * 0.3 * progress);
+         int difference = mHeight - height;
+ 
+@@ -144,13 +149,9 @@ class NumPadAnimator {
          boolean shouldUpdateHeight = height != mHeight;
          mWidth = width;
          mHeight = height;
 -        mStartRadius = height / 2f;
 -        mEndRadius = height / 4f;
-+        // The corners stay put. Only the colours show that a key is pressed.
-+        mStartRadius = mRadius;
-+        mEndRadius = mRadius;
-         mExpandAnimator.setFloatValues(mStartRadius, mEndRadius);
-         mContractAnimator.setFloatValues(mEndRadius, mStartRadius);
+-        mExpandAnimator.setFloatValues(mStartRadius, mEndRadius);
+-        mContractAnimator.setFloatValues(mEndRadius, mStartRadius);
          // Set initial corner radius.
-@@ -176,11 +184,19 @@ class NumPadAnimator {
+         if (shouldUpdateHeight) {
+-            mBackground.setCornerRadius(mStartRadius);
++            mBackground.setCornerRadius(mRadius);
+         }
+     }
+ 
+@@ -158,6 +159,7 @@ class NumPadAnimator {
+      * Reload colors from resources.
+      **/
+     void reloadColors(Context context) {
++        stopAnimators();
+         boolean isNumPadKey = mImageButton == null;
+ 
+         if (!Flags.bouncerUiRevamp2()) {
+@@ -176,14 +178,32 @@ class NumPadAnimator {
          mPressedBackgroundColor = context.getColor(Color.bgPressed);
          mTextColorPressed = context.getColor(Color.digitPressed);
  
@@ -2227,10 +2418,25 @@ index 0d246b5247768429c67dbbda6d027870c988e963..55a152975dcaf9bd7e723d912404c2fa
 +                ColorUtils.blendARGB(mBorderColor, mPressedBackgroundColor, pressed));
 +    }
 +
++    /** New animators are about to replace these, which would go on drawing the old colours. */
++    private void stopAnimators() {
++        if (mExpandAnimatorSet == null) return;
++        mExpandAnimatorSet.cancel();
++        mContractAnimatorSet.cancel();
++        // These fade the key, so they have to arrive
++        if (mEnableAnimator.isStarted()) mEnableAnimator.end();
++        if (mDisableAnimator.isStarted()) mDisableAnimator.end();
++    }
++
      private void createAnimators() {
-         // Actual values will be updated later, usually during an onLayout() call
-         mExpandAnimator = ValueAnimator.ofFloat(0f, 1f);
-@@ -195,7 +211,8 @@ class NumPadAnimator {
+-        // Actual values will be updated later, usually during an onLayout() call
+-        mExpandAnimator = ValueAnimator.ofFloat(0f, 1f);
++        // The corners stay put. Only the colours show that a key is pressed.
++        mExpandAnimator = ValueAnimator.ofFloat(mRadius, mRadius);
+         mExpandAnimator.setDuration(Animation.expansionDuration);
+         mExpandAnimator.setInterpolator(Animation.expansionInterpolator);
+         mExpandAnimator.addUpdateListener(
+@@ -195,7 +215,8 @@ class NumPadAnimator {
          expandBackgroundColorAnimator.setDuration(Animation.expansionColorDuration);
          expandBackgroundColorAnimator.setInterpolator(Animation.expansionInterpolator);
          expandBackgroundColorAnimator.addUpdateListener(
@@ -2240,7 +2446,16 @@ index 0d246b5247768429c67dbbda6d027870c988e963..55a152975dcaf9bd7e723d912404c2fa
  
          ValueAnimator expandTextColorAnimator =
                  ValueAnimator.ofObject(new ArgbEvaluator(),
-@@ -244,7 +261,8 @@ class NumPadAnimator {
+@@ -232,7 +253,7 @@ class NumPadAnimator {
+         mExpandAnimatorSet.playTogether(expandAnimators);
+ 
+         List<Animator> contractAnimators = new ArrayList<>();
+-        mContractAnimator = ValueAnimator.ofFloat(1f, 0f);
++        mContractAnimator = ValueAnimator.ofFloat(mRadius, mRadius);
+         mContractAnimator.setStartDelay(Animation.contractionStartDelay);
+         mContractAnimator.setDuration(Animation.contractionDuration);
+         mContractAnimator.setInterpolator(Animation.contractionRadiusInterpolator);
+@@ -244,7 +265,8 @@ class NumPadAnimator {
          contractBackgroundColorAnimator.setStartDelay(Animation.contractionStartDelay);
          contractBackgroundColorAnimator.setDuration(Animation.contractionDuration);
          contractBackgroundColorAnimator.addUpdateListener(
@@ -2313,18 +2528,27 @@ index 394773df28c5feb12d25bce4480c469ae0def37e..affddc08344b9faa20273e4774277bb4
              mPinShapeInput.setDrawColor(mDrawColor);
          }
 diff --git a/packages/SystemUI/src/com/android/keyguard/PinShapeHintingView.java b/packages/SystemUI/src/com/android/keyguard/PinShapeHintingView.java
-index 3480e5b56c80d8de58fb434f64b2cbb9eeaf5964..21013ceaa63cba515137b392c82d5238f97f515e 100644
+index 3480e5b56c80d8de58fb434f64b2cbb9eeaf5964..92549ce06f6589ea6e6d8da76fc9119fdd93d56f 100644
 --- a/packages/SystemUI/src/com/android/keyguard/PinShapeHintingView.java
 +++ b/packages/SystemUI/src/com/android/keyguard/PinShapeHintingView.java
-@@ -68,6 +68,7 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
+@@ -44,6 +44,7 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
+     @Deprecated
+     private int mColor = getContext().getColor(PIN_SHAPES);
+     private int mPosition = 0;
++    private boolean mShowsWrong = false;
+     private static final int DEFAULT_PIN_LENGTH = 6;
+     private PinShapeAdapter mPinShapeAdapter;
+ 
+@@ -68,6 +69,8 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
  
      @Override
      public void append() {
++        mShowsWrong = false;
 +        setHintColor(getPinHintDotColor());
          if (mPosition == DEFAULT_PIN_LENGTH) {
              return;
          }
-@@ -89,10 +90,16 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
+@@ -89,10 +92,18 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
      @Override
      public void setDrawColor(int color) {
          this.mColor = color;
@@ -2332,16 +2556,18 @@ index 3480e5b56c80d8de58fb434f64b2cbb9eeaf5964..21013ceaa63cba515137b392c82d5238
 +            Drawable square = ((ImageView) getChildAt(i)).getDrawable();
 +            if (square != null) square.mutate().setTint(getPinShapeColor());
 +        }
-+        setHintColor(getPinHintDotColor());
++        setHintColor(mShowsWrong
++                ? getContext().getColor(Color.wrong) : getPinHintDotColor());
      }
  
      @Override
      public void reset() {
++        mShowsWrong = false;
 +        setHintColor(getPinHintDotColor());
          int size = mPosition;
          for (int i = 0; i < size; i++) {
              delete();
-@@ -100,6 +107,21 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
+@@ -100,6 +111,22 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
          mPosition = 0;
      }
  
@@ -2349,6 +2575,7 @@ index 3480e5b56c80d8de58fb434f64b2cbb9eeaf5964..21013ceaa63cba515137b392c82d5238
 +    @Override
 +    public void resetWithError() {
 +        reset();
++        mShowsWrong = true;
 +        setHintColor(getContext().getColor(Color.wrong));
 +    }
 +
@@ -2364,7 +2591,7 @@ index 3480e5b56c80d8de58fb434f64b2cbb9eeaf5964..21013ceaa63cba515137b392c82d5238
      public View getView() {
          return this;
 diff --git a/packages/SystemUI/src/com/android/keyguard/PinShapeNonHintingView.java b/packages/SystemUI/src/com/android/keyguard/PinShapeNonHintingView.java
-index a7cebc3d29e84350ca7842d747524f33fdd1dfdc..827864be2741149ee1b09416d0e2cde4a12dff56 100644
+index a7cebc3d29e84350ca7842d747524f33fdd1dfdc..23576f37b5707c68124780f1af896ebfa3c27d6a 100644
 --- a/packages/SystemUI/src/com/android/keyguard/PinShapeNonHintingView.java
 +++ b/packages/SystemUI/src/com/android/keyguard/PinShapeNonHintingView.java
 @@ -55,6 +55,7 @@ public class PinShapeNonHintingView extends LinearLayout implements PinShapeInpu
@@ -2387,10 +2614,10 @@ index a7cebc3d29e84350ca7842d747524f33fdd1dfdc..827864be2741149ee1b09416d0e2cde4
      @Override
      public void setDrawColor(int color) {
          this.mColor = color;
-+        if (mShowsWrong) return;
++        int tint = mShowsWrong ? mContext.getColor(Color.wrong) : getPinShapeColor();
 +        for (int i = 0; i < getChildCount(); i++) {
 +            Drawable square = ((ImageView) getChildAt(i)).getDrawable();
-+            if (square != null) square.mutate().setTint(getPinShapeColor());
++            if (square != null) square.mutate().setTint(tint);
 +        }
      }
  
