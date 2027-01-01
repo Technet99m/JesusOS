@@ -389,7 +389,7 @@ func TestARunningTaskBlocksAnotherStart(t *testing.T) {
 		c, _ := chat(t, p)
 		c.start("phone_start", startArgs)
 		c.result()
-		for _, state := range []string{"queued", "claimed-" + firstID, "working"} {
+		for _, state := range []string{"queued", "claimed-" + firstID, "working", "asking"} {
 			p.replies["status"] = []string{state}
 			c.start("phone_start", startArgs)
 			if _, failed := c.result(); !failed || !strings.Contains(c.raw, "No new task was started") {
@@ -790,4 +790,40 @@ func TestPrivateGrant(t *testing.T) {
 			t.Error("accepted invalid grant")
 		}
 	}
+}
+
+func TestACallWaitsWhileThePhoneAsksTheUser(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const act = `{"id":"` + firstID + `","action":"back"}`
+		refused := strings.Replace(launching, `"last":null`, `"last":"refused"`, 1)
+		refused = strings.Replace(refused, firstID, nextID, 1)
+		p := newPhone()
+		p.replies["act"] = []string{"asking"}
+		c, _ := chat(t, p)
+		c.start("phone_start", startArgs)
+		c.result()
+		p.replies["observe"] = []string{"asking", "asking", "working", refused}
+		began := time.Now()
+		c.start("phone_act", act)
+		if content, failed := c.result(); failed || !strings.Contains(content[0]["text"], nextID) {
+			t.Error(c.raw)
+		}
+		if waited := time.Since(began); waited != 4*askEvery {
+			t.Errorf("waited %s", waited)
+		}
+
+		// The run goes on if the user needs longer than one call.
+		p = newPhone()
+		p.replies["act"] = []string{"asking"}
+		c, _ = chat(t, p)
+		c.start("phone_start", startArgs)
+		c.result()
+		p.replies["observe"] = []string{"asking"}
+		began = time.Now()
+		c.start("phone_act", act)
+		c.state("asking")
+		if waited := time.Since(began); waited >= maxWait-cancelWait || strings.Contains(p.sent(), "cancel") {
+			t.Errorf("waited %s: %s", waited, p.sent())
+		}
+	})
 }

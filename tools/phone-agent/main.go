@@ -28,6 +28,7 @@ const (
 	maxReply = 200_000 // Bytes of JSON without the image.
 	maxImage = 10 << 20
 	maxWait  = 50 * time.Second
+	askEvery = 500 * time.Millisecond // While the phone asks the user.
 
 	maxOffset = 1_000_000 // UTF-16 units into a text field.
 )
@@ -175,7 +176,7 @@ func rulesFor(interactive bool) string {
 
 func endings(interactive bool) string {
 	if interactive {
-		return ended + " " + terminalHelp
+		return ended + " " + askingHelp + " " + terminalHelp
 	}
 	return ended
 }
@@ -447,8 +448,32 @@ func (s *server) attempt(ctx context.Context, request json.RawMessage) (result o
 	if err != nil {
 		return nil
 	}
+	if s.interactive && stateOf(raw) == "asking" {
+		raw = s.waitForUser(ctx, raw)
+	}
 	result, _ = resultFrom(raw, s.interactive)
 	return result
+}
+
+// waitForUser keeps a call open while the phone asks the user, so that the model does not
+// have to. It answers in time for the call and never cancels the run.
+func (s *server) waitForUser(ctx context.Context, raw json.RawMessage) json.RawMessage {
+	for limit := time.Now().Add(s.wait * 3 / 5); time.Now().Before(limit); {
+		select {
+		case <-time.After(askEvery):
+		case <-ctx.Done():
+			return raw
+		}
+		next, err := s.query(ctx, json.RawMessage(`{"op":"observe"}`))
+		if err != nil {
+			return raw
+		}
+		raw = next
+		if state := stateOf(raw); state != "asking" && state != "working" {
+			return raw
+		}
+	}
+	return raw
 }
 
 // call answers a tool call later, so that a cancellation can still be read.

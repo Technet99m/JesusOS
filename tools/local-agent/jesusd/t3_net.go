@@ -42,7 +42,8 @@ func codexArgs() string {
 	args += ` -c 'mcp_servers.phone={command="/product/bin/jos/phone-mcp",args=["--android","--interactive"],env_vars=["CODEX_HOME"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
 	// Media volume and brightness only, in the background and without Phone Use.
 	// Android checks this runtime, limits values to the range and reads them back.
-	args += ` -c 'mcp_servers.system={command="/product/bin/jos/phone-mcp",args=["--android","--system"],default_tools_approval_mode="approve",tool_timeout_sec=15}'`
+	// It may ask the user first, so a call can take a while.
+	args += ` -c 'mcp_servers.system={command="/product/bin/jos/phone-mcp",args=["--android","--system"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
 	for _, name := range proxyNames {
 		args += " -c 'shell_environment_policy.set." + name + "=\"\"'"
 	}

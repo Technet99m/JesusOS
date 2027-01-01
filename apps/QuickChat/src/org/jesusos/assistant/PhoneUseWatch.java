@@ -55,6 +55,11 @@ final class PhoneUseWatch {
         return ask;
     }
 
+    /** The user can see the question here, so Phone Use doesn't show its own. */
+    void showing(LiveAsk ask) {
+        reader.execute(() -> call("askShown", ask.id, null));
+    }
+
     /** {@code how} is accept, decline, or edit with the new text. Phone Use checks it again. */
     void answer(LiveAsk shown, String how, String text) {
         ask = null;
@@ -142,7 +147,8 @@ final class PhoneUseWatch {
         active = now;
         if (changed && !now) resultId = reply == null ? "" : reply.getString("resultId", "");
         LiveAsk before = ask;
-        ask = now ? ask(reply) : null;
+        // A phone setting needs no Phone Use task, so this can come without one.
+        ask = ask(reply);
         if (changed) listener.onPhoneUse(now, reply == null ? "" : reply.getString("ended", ""));
         if (ask == null ? before != null : !ask.same(before)) listener.onPhoneAsk();
         if (again) {

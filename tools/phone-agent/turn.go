@@ -21,8 +21,8 @@ const (
 	turnWait  = time.Second // For Codex to have written the start of the turn.
 	turnEvery = 200 * time.Millisecond
 	turnRetry = time.Second
-	turnGrace = 5 * time.Minute // Android ends every run by itself after this.
-	maxPrefix = 64 << 10        // The rest of a line, such as an image or answer, is skipped.
+	turnGrace = 10 * time.Minute // Android ends every run by itself well before, unless the user is asked again and again.
+	maxPrefix = 64 << 10         // The rest of a line, such as an image or answer, is skipped.
 )
 
 var errTurn = errors.New("turn cannot be followed")

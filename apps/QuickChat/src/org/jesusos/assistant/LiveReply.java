@@ -1021,6 +1021,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             steps.raise();
         }
         changed();
+        // Without a chat of this card, or if Android hides it, Phone Use asks on its own bar.
+        if (now != null && chat.state != null && chat.live() && card.shown()) phone.showing(now);
     }
 
     // What the user does with the card
@@ -1506,7 +1508,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (!clear()) list.hide();
         list.refresh(chats);
         boolean wanted = wanted();
-        if (!wanted && !list.shown() && clear() && !phone.active() && !chats.isEmpty())
+        if (!wanted && !list.shown() && clear() && !chats.isEmpty())
             line.show(chats, replaced);
         else line.hide();
         if (!wanted) {
