@@ -39,6 +39,9 @@ if command -v cc >/dev/null && flags=$(pkg-config --cflags --libs gtk+-3.0); the
     if cc -shared -fPIC style.c -o "$runtime/gtk3.so" "${gtk[@]}"; then
         mv "$runtime/gtk3.so" "$runtime/keys.so"
     fi
+    if cc -shared -fPIC picker.c -o "$runtime/browser.so" "${gtk[@]}"; then
+        mv "$runtime/browser.so" "$runtime/picker.so"
+    fi
 fi
 ./session "$runtime" &
 session=$!

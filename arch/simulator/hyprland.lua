@@ -6,24 +6,34 @@ hl.config({
     xwayland = { enabled = false },
 })
 
-local chooser = io.open("/run/phone/chooser.so")
-if chooser then
-    chooser:close()
-    -- A floating GTK chooser covers other apps when the user scrolls away.
-    -- Give it a column and remember the originating editor before it gets focus.
-    hl.window_rule({ match = { class = "^gnome-text-editor$" }, tile = true })
-    local editors = {}
+local function helper(name)
+    local file = io.open("/run/phone/" .. name .. ".so")
+    if file then file:close() end
+    return file ~= nil
+end
+
+-- Keep native GTK dialogs in their own column and remember which window
+-- opened each one. The scrolling layout may otherwise focus a neighbor.
+local editor, browser = helper("chooser"), helper("picker")
+if editor then hl.window_rule({ match = { class = "^gnome-text-editor$" }, tile = true }) end
+if browser then
+    hl.window_rule({ match = { class = "^(chromium|ardia)$", title = "^Open Files?$" }, tile = true })
+end
+if editor or browser then
+    local parents = {}
     hl.on("window.open_early", function(window)
-        if window.class ~= "gnome-text-editor" then return end
         local parent = hl.get_active_window()
-        if parent and parent.class == "org.gnome.TextEditor" and parent.pid == window.pid then
-            editors[window.address] = parent.address
+        if not parent or parent.pid ~= window.pid then return end
+        if (editor and window.class == "gnome-text-editor" and parent.class == "org.gnome.TextEditor")
+            or (browser and (window.class == "chromium" or window.class == "ardia")
+                and window.title:match("^Open Files?$")) then
+            parents[window.address] = parent.address
         end
     end)
     hl.on("window.close", function(window)
-        local parent = editors[window.address]
+        local parent = parents[window.address]
         if not parent then return end
-        editors[window.address] = nil
+        parents[window.address] = nil
         if not window.active then return end
         -- Wait for scrolling to finish its normal focus transfer on removal.
         hl.timer(function()

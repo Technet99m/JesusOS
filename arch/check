@@ -14,7 +14,7 @@ if command -v cc >/dev/null && flags=$(pkg-config --cflags gtk4); then
 fi
 if command -v cc >/dev/null && flags=$(pkg-config --cflags gtk+-3.0); then
   read -r -a gtk <<< "$flags"
-  cc -Wall -Wextra -Werror -fsyntax-only "${gtk[@]}" arch/simulator/style.c
+  cc -Wall -Wextra -Werror -fsyntax-only "${gtk[@]}" arch/simulator/{picker,style}.c
 fi
 node --check arch/package/desktop.cjs
 desktop-file-validate arch/package/*.desktop

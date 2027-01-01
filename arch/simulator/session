@@ -5,6 +5,9 @@ deps=${XDG_CACHE_HOME:-$HOME/.cache}/jesusos-simulator/current
 render=${SIM_RENDER_NODE:-/dev/dri/renderD128}
 ardia=${SIM_ARDIA:-/opt/ardia}
 web=()
+if [[ -f $1/picker.so ]]; then
+    web+=(--setenv GTK3_MODULES /run/phone/picker.so)
+fi
 if [[ -x $ardia/bin/ardia ]]; then
     web+=(--ro-bind "$ardia" /opt/ardia --setenv JESUSOS_ARDIA /opt/ardia)
 fi
