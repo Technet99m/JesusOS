@@ -198,6 +198,15 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         wire();
         place();
         if (owner.sheet != null) {
+            // On a short screen the keyboard takes the place of what the dialog has to say. So it
+            // opens with a tap on the field, as over an app.
+            if (shallow())
+                owner.sheet
+                        .getWindow()
+                        .setSoftInputMode(
+                                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                                        | WindowManager.LayoutParams
+                                                .SOFT_INPUT_STATE_ALWAYS_HIDDEN);
             owner.sheet.setContentView(host);
             AssistActivity.placePanel(owner.sheet);
             return true;
