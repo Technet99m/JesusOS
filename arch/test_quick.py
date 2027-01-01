@@ -16,12 +16,12 @@ with patch.object(awake, "origin", return_value="http://127.0.0.1:12345"):
 
 
 class Capture(unittest.TestCase):
-    def capture(self, owner, after=None, simulator=True):
+    def capture(self, owner, after=None, *, mode="JESUSOS_SIMULATOR", output="test"):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             commands = {
                 "hyprctl": """case "$*" in
-                    "-j monitors") echo '[{"name":"test","id":0,"focused":true,"activeWorkspace":{"id":1}}]' ;;
+                    "-j monitors") printf '[{"name":"%s","id":0,"focused":true,"activeWorkspace":{"id":1}}]' "$OUTPUT" ;;
                     "-j clients") echo '[{"class":"editor","address":"0xaa","mapped":true,"monitor":0,"workspace":{"id":1},"focusHistoryID":0}]' ;;
                     jesus-primary) cat "$XDG_RUNTIME_DIR/owner" ;;
                     *) exit 1 ;;
@@ -43,7 +43,8 @@ class Capture(unittest.TestCase):
                     "PATH": f"{root}:/usr/bin",
                     "HOME": directory,
                     "XDG_RUNTIME_DIR": directory,
-                    "JESUSOS_SIMULATOR": "1" if simulator else "",
+                    "OUTPUT": output,
+                    **({mode: "1"} if mode else {}),
                     "AFTER": after or owner or "",
                 },
             )
@@ -61,8 +62,25 @@ class Capture(unittest.TestCase):
     def test_discard_replaced_offer_even_in_same_window(self):
         self.assertEqual(self.capture("0xaa:1", "0xaa:2"), ("", True))
 
-    def test_packaged_capture_remains_independent_of_the_simulator(self):
-        self.assertEqual(self.capture(None, simulator=False), ("selected text\n", True))
+    def test_mobile_requires_a_verified_offer(self):
+        for owner in (None, "unknown request", "0xbb:1"):
+            with self.subTest(owner=owner):
+                self.assertEqual(
+                    self.capture(owner, mode="JESUSOS_MOBILE"), ("", False)
+                )
+        self.assertEqual(
+            self.capture("0xaa:1", mode="JESUSOS_MOBILE"), ("selected text\n", True)
+        )
+        self.assertEqual(
+            self.capture("0xaa:1", "0xaa:2", mode="JESUSOS_MOBILE"), ("", True)
+        )
+
+    def test_phone_panel_and_ram_session_also_require_ownership(self):
+        self.assertEqual(self.capture(None, mode=None, output="DSI-1"), ("", False))
+        self.assertEqual(self.capture(None, mode="JESUSOS_RAM_SESSION"), ("", False))
+
+    def test_desktop_keeps_primary_capture_without_an_owner_query(self):
+        self.assertEqual(self.capture(None, mode=None), ("selected text\n", True))
 
 
 class Bridge(unittest.IsolatedAsyncioTestCase):

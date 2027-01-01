@@ -20,15 +20,16 @@ primary_text() {
   timeout 1 wl-paste --primary --no-newline --type text 2>/dev/null | head -c 8192 || true
 }
 
-simulator_selection() {
-  local owner selection
-  # PRIMARY may belong to a background window. Check the simulator's
-  # offer before and after the transfer, including its generation.
+verified_selection() {
+  local owner current selection
+  # PRIMARY is seat-wide. Stock Wayland offers have no window identity.
+  # Only read text if the compositor can identify this window and offer.
   owner=$(hyprctl jesus-primary 2>/dev/null) || return 0
   [[ -n $1 && $owner == "$1:"* && ${owner#*:} =~ ^[0-9]+$ ]] || return 0
   # Keep text off command lines and preserve trailing newlines.
   IFS= read -r -d '' selection < <(primary_text) || true
-  if [[ $owner == "$(hyprctl jesus-primary 2>/dev/null)" ]]; then
+  current=$(hyprctl jesus-primary 2>/dev/null) || return 0
+  if [[ $owner == "$current" ]]; then
     printf %s "$selection"
   fi
 }
@@ -53,8 +54,11 @@ capture() {
   fi
   {
     if [[ -n $app && $(jq -r .focused <<<"$monitor") == true ]]; then
-      if [[ ${JESUSOS_SIMULATOR:-} == 1 ]]; then
-        simulator_selection "$(jq -r '.address // empty' <<<"$window")"
+      # The stock phone shell and temporary diagnostic session can run
+      # without the opt-in mobile shell environment.
+      if [[ ${JESUSOS_MOBILE:-} == 1 || ${JESUSOS_SIMULATOR:-} == 1 ||
+            ${JESUSOS_RAM_SESSION:-} == 1 || $output == DSI-1 ]]; then
+        verified_selection "$(jq -r '.address // empty' <<<"$window")"
       else
         primary_text
       fi
