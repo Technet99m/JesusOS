@@ -234,22 +234,19 @@ MAKE
   "$manifest/tools/phone-agent/stage.sh" "$stage"
 fi
 
-# Each stage selects exactly one userdebug product. Avoid installing the
-# emulator camera overlay or a host-ABI runtime on a handset.
-if [[ $goarch == arm64 ]]; then
-  python3 -IB "$manifest/tools/platform/handset.py" "$stage"
-  # Keep the upstream signature so that ordinary Ardia updates work.
-  browser=$stage/Ardia
-  mkdir "$browser"
-  apk=Ardia-1.1.5.apk
+# Both handset apps use the optional AndroidX window libraries. Keep the
+# upstream signatures so Android can accept updates from their publishers.
+stage_handset_apk() {
+  local name=$1 apk=$2 dest=$stage/$1
   [[ -f $JESUSOS_LOCAL/$apk && ! -L $JESUSOS_LOCAL/$apk ]] ||
     fail "Expected the official $apk in JESUSOS_LOCAL"
-  install -m 600 "$JESUSOS_LOCAL/$apk" "$browser/$apk"
-  (cd "$browser" && sha256sum --check --strict "$manifest/tools/platform/ardia.sha256")
-  cat >"$browser/Android.bp" <<'BP'
+  mkdir "$dest"
+  install -m 600 "$JESUSOS_LOCAL/$apk" "$dest/$apk"
+  (cd "$dest" && sha256sum --check --strict "$manifest/tools/platform/${name,,}.sha256")
+  cat >"$dest/Android.bp" <<BP
 android_app_import {
-    name: "Ardia",
-    apk: "Ardia-1.1.5.apk",
+    name: "$name",
+    apk: "$apk",
     product_specific: true,
     preprocessed: true,
     optional_uses_libs: [
@@ -258,9 +255,18 @@ android_app_import {
     ],
 }
 BP
+}
+
+# Each stage selects exactly one userdebug product. Avoid installing the
+# emulator camera overlay or a host-ABI runtime on a handset.
+if [[ $goarch == arm64 ]]; then
+  python3 -IB "$manifest/tools/platform/handset.py" "$stage"
+  stage_handset_apk Ardia Ardia-1.1.5.apk
+  stage_handset_apk FDroid org.fdroid.fdroid_2000053.apk
   cat >>"$stage/product.mk" <<'MAKE'
 ifeq ($(TARGET_PRODUCT)-$(TARGET_BUILD_VARIANT),lineage_instantnoodlep-userdebug)
 PRODUCT_PACKAGES += Ardia
+PRODUCT_PACKAGES += FDroid
 endif
 MAKE
   values=$stage/overlay-home/frameworks/base/core/res/res/values
