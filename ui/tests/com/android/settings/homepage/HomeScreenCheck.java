@@ -37,6 +37,9 @@ public final class HomeScreenCheck {
                                 "src/com/android/settings/homepage/HomeValueControllers.kt"));
         for (int i = 0; i < groups.getLength(); i++) {
             var group = (Element) groups.item(i);
+            if (group.hasAttribute("android:layout")) {
+                throw new AssertionError("The theme's layout wins over android:layout");
+            }
             var rows = new ArrayList<String>();
             int last = Integer.MIN_VALUE;
             for (var row : rows(group)) {
