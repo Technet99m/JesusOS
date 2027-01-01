@@ -6,7 +6,12 @@ ListView {
     required property string mono
     required property real availableHeight
     signal invoked
-    height: Math.min(availableHeight, contentHeight)
+    // Let ListView finish remeasuring variable-height rows after a removal
+    // before resizing its viewport, which can change contentHeight again.
+    Binding on height {
+        delayed: true
+        value: Math.min(list.availableHeight, list.contentHeight)
+    }
     spacing: 10
     clip: true
     boundsBehavior: Flickable.StopAtBounds
@@ -23,12 +28,19 @@ ListView {
         DragHandler {
             id: swipe
             yAxis.enabled: false
-            onActiveChanged: if (!active) {
-                if (Math.abs(notice.x) >= notice.width * 0.35)
-                    notice.modelData?.dismiss()
-                else
-                    snap.start()
+            // A canceled touch also loses its grab. Only a real release
+            // can dismiss a notification, even past the swipe threshold.
+            onGrabChanged: (transition, point) => {
+                if (transition === PointerDevice.GrabExclusive)
+                    snap.stop()
+                else if (transition === PointerDevice.UngrabExclusive) {
+                    if (point.state === EventPoint.Released && Math.abs(notice.x) >= notice.width * 0.35)
+                        notice.modelData?.dismiss()
+                    else
+                        snap.restart()
+                }
             }
+            onCanceled: snap.restart()
         }
         NumberAnimation on x {
             id: snap
