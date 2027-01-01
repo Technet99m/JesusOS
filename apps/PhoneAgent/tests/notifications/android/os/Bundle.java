@@ -35,6 +35,10 @@ public final class Bundle {
         return (CharSequence[]) get(key);
     }
 
+    public <T> T getParcelable(String key, Class<T> type) {
+        return type.cast(get(key));
+    }
+
     public <T> T[] getParcelableArray(String key, Class<T> type) {
         @SuppressWarnings("unchecked")
         T[] found = (T[]) get(key);

@@ -1,6 +1,8 @@
 package android.app;
 
-public final class Person {
+import android.os.Parcelable;
+
+public final class Person implements Parcelable {
     private final String name, key;
     public String uri;
 

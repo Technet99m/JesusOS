@@ -55,8 +55,11 @@ final class NotificationNote {
         long time;
         boolean summary, ongoing, secret;
 
-        /** Several people get a reply. Unless it is named, the title can be one of them. */
-        boolean groupChat, named;
+        /** Several people get a reply. */
+        boolean groupChat;
+
+        /** The title is who gets a reply, and not a name that Android chose for lack of one. */
+        boolean titled;
 
         List<Message> messages = new ArrayList<>();
 
@@ -95,7 +98,7 @@ final class NotificationNote {
         digest = digest(draft);
         redacted = draft.secret || code(draft);
         groupChat = draft.groupChat;
-        title = redacted || groupChat && !draft.named ? "" : line(draft.title, MAX_TITLE);
+        title = redacted || !draft.titled ? "" : line(draft.title, MAX_TITLE);
         detail = redacted ? "" : line(draft.detail, MAX_TITLE);
         clear = !title.isEmpty() && whole(draft.title) && whole(draft.detail);
         List<Message> kept = new ArrayList<>();
@@ -199,7 +202,7 @@ final class NotificationNote {
             add(hash, draft.key, draft.app, draft.label, Integer.toString(draft.uid));
             add(hash, draft.title, draft.detail, draft.text, Boolean.toString(draft.secret));
             add(hash, draft.reply == null ? "" : "reply " + draft.reply);
-            add(hash, draft.groupChat + " " + draft.named, "" + draft.identity.size());
+            add(hash, draft.groupChat + " " + draft.titled, "" + draft.identity.size());
             for (String id : draft.identity) add(hash, id);
             for (Message m : draft.messages)
                 add(hash, m.from, m.text, m.time + " " + m.outgoing);

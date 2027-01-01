@@ -14,6 +14,7 @@ public class Notification {
     public static final String EXTRA_TEXT = "text";
     public static final String EXTRA_TEXT_LINES = "lines";
     public static final String EXTRA_MESSAGES = "messages";
+    public static final String EXTRA_MESSAGING_PERSON = "user";
     public static final String EXTRA_IS_GROUP_CONVERSATION = "group";
     public static final int FLAG_ONGOING_EVENT = 0x2;
     public static final int FLAG_FOREGROUND_SERVICE = 0x40;

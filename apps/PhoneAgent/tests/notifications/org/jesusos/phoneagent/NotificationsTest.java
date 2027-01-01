@@ -236,6 +236,18 @@ public final class NotificationsTest {
                         .getJSONArray("notifications")
                         .getJSONObject(0)
                         .get("redacted"));
+        // Also when the code comes as its own message.
+        StatusBarNotification split = chat("c", "Anna", "x", intent(CHAT));
+        split.getNotification()
+                .extras
+                .with(
+                        Notification.EXTRA_MESSAGES,
+                        new Parcelable[] {
+                            new Notification.MessagingStyle.Message("The PIN is", 1, "Anna"),
+                            new Notification.MessagingStyle.Message("4821", 2, "Anna")
+                        });
+        post(split);
+        same(false, ok("notifications.list", "{}").toString().contains("4821"));
         // Neither half alone is a code.
         post(chat("c", "Service", "Order 493021 shipped", intent(CHAT)));
         post(chat("s", "Anna", "What is the door access code?", intent(CHAT)));
@@ -780,6 +792,37 @@ public final class NotificationsTest {
             }
         }
 
+        // Without a named writer Android puts the owner's own name in the title. That isn't who
+        // gets the reply, and neither is anybody else whom no message names.
+        Person owner = new Person("Owner", "me"), keyless = new Person("Owner", null);
+        Object[][] nobody = {
+            {owner, unnamed}, {owner, (Person) null}, {owner, owner}, {owner, unnamed, null},
+            {owner, new Person("Me", "me")}, {keyless, owner}, {keyless, keyless},
+            {owner, anna, unnamed}, {owner, anna, owner},
+        };
+        for (Object[] one : nobody) {
+            reset();
+            unclear(titled((Person) one[0], null, intent(CHAT), one));
+            same(false, ok("notifications.list", "{}").toString().contains("\"title\""));
+            // With the chat's own name it is known.
+            reset();
+            ok(
+                    "notifications.reply",
+                    reply(post(titled((Person) one[0], "Lunch", intent(CHAT), one)), "x"));
+            same(true, asked.text.contains(": Lunch\n"));
+        }
+        // A title that no message explains.
+        reset();
+        StatusBarNotification odd = people(null, intent(CHAT), false, eve);
+        unclear(odd);
+        for (Object[] one : new Object[][] {{owner, anna}, {owner, anna, null}, {keyless, anna}}) {
+            reset();
+            ok(
+                    "notifications.reply",
+                    reply(post(titled((Person) one[0], null, intent(CHAT), one)), "x"));
+            same(true, asked.text.startsWith("To: Anna\n"));
+        }
+
         // Only a message without any sender is the user's own.
         for (Person sender : new Person[] {unnamed, hidden, null}) {
             reset();
@@ -815,6 +858,23 @@ public final class NotificationsTest {
         anna.uri = identity[1];
         StatusBarNotification posted = people(title, intent, false, anna);
         posted.getNotification().shortcut = identity[2];
+        return posted;
+    }
+
+    /** The owner, and then who wrote. Its title is made up as Android 17 does it. */
+    private static StatusBarNotification titled(
+            Person owner, String chat, PendingIntent intent, Object... ownerAndSenders) {
+        Object[] senders = ownerAndSenders.clone();
+        senders[0] = false;
+        StatusBarNotification posted = people(chat, intent, senders);
+        String title = owner.getName().toString();
+        for (int i = 1; i < senders.length; i++)
+            if (senders[i] != null && ((Person) senders[i]).getName() != null)
+                title = ((Person) senders[i]).getName().toString();
+        posted.getNotification()
+                .extras
+                .with(Notification.EXTRA_TITLE, title)
+                .with(Notification.EXTRA_MESSAGING_PERSON, owner);
         return posted;
     }
 

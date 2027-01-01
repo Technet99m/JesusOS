@@ -56,17 +56,19 @@ final class NotificationReader {
                 conversation.isEmpty()
                         ? text(extras.getCharSequence(Notification.EXTRA_TITLE))
                         : conversation;
-        draft.named = !conversation.isEmpty();
         draft.detail = text(extras.getCharSequence(Notification.EXTRA_SUB_TEXT));
         draft.text = text(extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
         if (draft.text.isEmpty()) draft.text = lines(extras);
         if (draft.text.isEmpty())
             draft.text = text(extras.getCharSequence(Notification.EXTRA_TEXT));
         identify(draft, "shortcut", notification.getShortcutId());
-        // Some apps show several people without calling it a group.
-        draft.groupChat =
-                messages(extras, draft) > 1
-                        || extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION);
+        boolean writer = messages(extras, draft);
+        if (extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)) draft.groupChat = true;
+        // Without a name for the chat, the title is the last writer. That is who gets the reply
+        // only if nobody else is in it.
+        draft.titled =
+                !conversation.isEmpty()
+                        || !draft.groupChat && (draft.messages.isEmpty() || writer);
         Reply reply = reply(posted);
         draft.reply = reply == null ? null : reply.facts();
         return new NotificationNote(draft);
@@ -141,12 +143,17 @@ final class NotificationReader {
         return out.toString().trim();
     }
 
-    /** Returns how many different people wrote them, without the phone's owner. */
-    private static int messages(Bundle extras, NotificationNote.Draft into) {
+    /**
+     * Returns whether the title is somebody who wrote to the owner. Android uses the owner's name if
+     * the writers have none.
+     */
+    private static boolean messages(Bundle extras, NotificationNote.Draft into) {
         Parcelable[] saved =
                 extras.getParcelableArray(Notification.EXTRA_MESSAGES, Parcelable.class);
+        if (saved == null) return false;
+        Person owner = extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON, Person.class);
         Set<String> people = new HashSet<>();
-        if (saved == null) return 0;
+        boolean title = false;
         for (Notification.MessagingStyle.Message message :
                 Notification.MessagingStyle.Message.getMessagesFromBundleArray(saved)) {
             Person sender = message.getSenderPerson();
@@ -159,12 +166,22 @@ final class NotificationReader {
                 people.add(sender.getKey() == null ? "name " + name : "key " + sender.getKey());
                 identify(into, "key", sender.getKey());
                 identify(into, "uri", sender.getUri());
+                title |= name.equals(into.title) && !same(sender, owner);
             }
             into.messages.add(
                     new NotificationNote.Message(
                             name, text, message.getTimestamp(), sender == null));
         }
-        return people.size();
+        // Some apps show several people without calling it a group.
+        into.groupChat = people.size() > 1;
+        return title;
+    }
+
+    private static boolean same(Person sender, Person owner) {
+        if (owner == null) return false;
+        if (sender.getKey() != null && owner.getKey() != null)
+            return sender.getKey().equals(owner.getKey());
+        return text(sender.getName()).equals(text(owner.getName()));
     }
 
     private static void identify(NotificationNote.Draft into, String kind, String id) {
