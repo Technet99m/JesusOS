@@ -18,6 +18,7 @@ import android.text.format.DateFormat;
 import android.text.style.ForegroundColorSpan;
 import android.util.DisplayMetrics;
 import android.util.SizeF;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.util.Date;
@@ -33,6 +34,13 @@ public final class MonitorWidget extends AppWidgetProvider {
     private static final int CPU_ROWS = 9, NET_ROWS = 5;
     private static final float CORE_SP = 17, CHAR = .6f;
     private static final float VALUE_TEXT_SP = 13, STAT_TEXT_SP = 12, SIDE_TEXT_SP = 11;
+    // What a row of the smallest layout must hold: "mem 100%", and with words "down 877K".
+    private static final float SMALL_LETTERS = 8.01f, SMALL_HEAD = 7.2f;
+    private static final int SMALL_WORDS = 9;
+    private static final int[] SMALL_TEXTS = {
+        R.id.mem_label, R.id.mem_used, R.id.rx_label, R.id.rx, R.id.tx_label, R.id.tx
+    };
+    private static final int[] SMALL_ROWS = {R.id.head, R.id.mem_row, R.id.box_rx, R.id.box_tx};
     // The least height for a network graph beside the load
     private static final float NET_LEAST = 12;
     // An idle phone still moves a few bytes. Don't blow them up to full height.
@@ -107,11 +115,22 @@ public final class MonitorWidget extends AppWidgetProvider {
     private static RemoteViews small(Context context, Sampler now, SizeF size) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.monitor_small);
         float width = size.getWidth() - SIDES - BOX_SIDES;
-        float stat = InfoWidget.sp(context, STAT_SP);
+        // Text grows with the setting until "mem 100%" fills the widget. A number
+        // that is cut off could pass for another one.
+        float text = Math.min(InfoWidget.sp(context, STAT_TEXT_SP), width / (SMALL_LETTERS * CHAR));
+        float stat = text * STAT_SP / STAT_TEXT_SP;
+        for (int id : SMALL_TEXTS)
+            views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, text);
+        // The title row also has corners and padding, twice the sides of the box.
+        float head = Math.min(text, (width - BOX_SIDES) / (SMALL_HEAD * CHAR));
+        views.setTextViewTextSize(R.id.cpu_label, TypedValue.COMPLEX_UNIT_DIP, head);
+        views.setTextViewTextSize(R.id.cpu, TypedValue.COMPLEX_UNIT_DIP, head);
+        for (int id : SMALL_ROWS)
+            views.setViewLayoutHeight(id, stat, TypedValue.COMPLEX_UNIT_DIP);
         float height =
                 size.getHeight()
                         - ENDS
-                        - InfoWidget.sp(context, TITLE_SP)
+                        - stat
                         - BOX_END
                         - stat
                         - METER;
@@ -122,7 +141,13 @@ public final class MonitorWidget extends AppWidgetProvider {
         head(context, views, now, width);
         cpuGraph(context, views, now, width, height);
         memory(context, views, now, width);
-        network(context, views, now, width);
+        int letters = (int) (width / (text * CHAR));
+        boolean words = letters >= SMALL_WORDS;
+        views.setTextViewText(
+                R.id.rx_label, context.getString(words ? R.string.net_down : R.string.net_down_short));
+        views.setTextViewText(
+                R.id.tx_label, context.getString(words ? R.string.net_up : R.string.net_up_short));
+        network(context, views, now, letters - (words ? 5 : 2));
         return views;
     }
 
@@ -309,7 +334,10 @@ public final class MonitorWidget extends AppWidgetProvider {
 
     private static void network(Context context, RemoteViews views, Sampler now, float width) {
         // Beside "down" and a space
-        int room = letters(context, width, STAT_TEXT_SP) - 5;
+        network(context, views, now, letters(context, width, STAT_TEXT_SP) - 5);
+    }
+
+    private static void network(Context context, RemoteViews views, Sampler now, int room) {
         rate(context, views, R.id.rx, R.string.received, now, now.rx, room);
         rate(context, views, R.id.tx, R.string.sent, now, now.tx, room);
     }

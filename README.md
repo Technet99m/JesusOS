@@ -2,7 +2,7 @@
 
 JesusOS is an independent Android project based on [LineageOS 24.0](https://github.com/LineageOS/android/tree/lineage-24.0) (Android 17). Development starts in the **x86_64 Android Emulator**. The OnePlus 8 Pro (`instantnoodlep`) is the first physical target.
 
-The goal is a touch-first Android phone for everyday use and a Linux workspace for its owner and their agents. T3 Code should be on the first Home screen and in the app list, connected to **This phone** at first unlock. On an unlocked phone, hold Power or press Meta+Space to ask a question over the current app. The prompt starts without a screenshot until you enable screen access. Choose a linked project explicitly when the work belongs on a computer.
+The goal is a touch-first Android phone for everyday use and a Linux workspace for its owner and their agents. T3 Code should be easy to reach from the Home screen and in the app list, connected to **This phone** at first unlock. On an unlocked phone, hold Power or press Meta+Space to ask a question over the current app. The prompt starts without a screenshot until you enable screen access. Choose a linked project explicitly when the work belongs on a computer.
 
 The [MVP plan](PLAN.md) has two acceptance paths.
 
