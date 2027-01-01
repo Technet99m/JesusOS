@@ -48,6 +48,8 @@ public final class RewriteActivity extends Activity {
         // Copying still works if there is no field to put the new text in.
         LiveReplySource copy = new LiveReplySource(name, label, null, text, true);
         Handler main = new Handler(Looper.getMainLooper());
+        // Phone Use refuses a field while the card or the line covers part of the app.
+        LiveReply.get(app).stepAside(null);
         boolean[] opened = {false};
         java.util.function.Consumer<LiveReplySource> show =
                 source -> {
