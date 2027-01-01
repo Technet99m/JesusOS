@@ -405,13 +405,13 @@ type server struct {
 	system *system // Set in system mode, which uses none of the fields for runs.
 	device *device // The same in actions mode.
 
-	mu      sync.Mutex // Guards out, current, ending and closed.
-	closed  bool
+	mu     sync.Mutex // Guards out, current, ending and closed.
+	closed bool
 	// The phone does one thing at a time, so there is no queue. Whoever is current owns grant, open, turn and unwatch.
 	current *call
 	// Set while endRun gives the phone back and owns those fields. The current call waits until it is closed.
 	ending chan struct{}
-	calls   sync.WaitGroup
+	calls  sync.WaitGroup
 }
 
 type rpcError struct {
