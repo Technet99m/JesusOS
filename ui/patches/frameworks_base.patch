@@ -747,10 +747,10 @@ index 0000000000000000000000000000000000000000..70fffd4761f40dca85bc7bbbabad094f
 +}
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..b718e6031fd22a556b7c5477d5ec00cfc0d2aa0d
+index 0000000000000000000000000000000000000000..e08ae67a3ed548d1bae0ae3f3d126be81592d02f
 --- /dev/null
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewTest.kt
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,176 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -761,6 +761,7 @@ index 0000000000000000000000000000000000000000..b718e6031fd22a556b7c5477d5ec00cf
 +import android.graphics.Color
 +import android.graphics.ColorFilter
 +import android.graphics.PixelFormat
++import android.graphics.Rect
 +import android.graphics.drawable.Animatable
 +import android.graphics.drawable.ColorDrawable
 +import android.graphics.drawable.Drawable
@@ -824,16 +825,50 @@ index 0000000000000000000000000000000000000000..b718e6031fd22a556b7c5477d5ec00cf
 +    }
 +
 +    @Test
-+    fun missingButton_leavesTheOthersTheirMeaning() {
++    fun missingNext_movesNothing() = checkMissing(index = 2)
++
++    @Test
++    fun missingPrevious_movesNothing() = checkMissing(index = 0)
++
++    private fun checkMissing(index: Int) {
 +        val underTest = MediaLineView(mContext)
 +        underTest.show(playing())
-+        val (first, second, third) = underTest.buttons()
++        val before = underTest.places()
++        val button = underTest.buttons()[index]
++        assertThat(before.map { it.width() }.distinct()).hasSize(1)
++        assertThat(before[0].left).isGreaterThan(0)
++        assertThat(before[1].left).isEqualTo(before[0].right)
++        assertThat(before[2].left).isEqualTo(before[1].right)
++        assertThat(before[2].right).isEqualTo(WIDTH)
 +
-+        underTest.show(playing().run { copy(controls = listOf(null) + controls.drop(1)) })
++        underTest.show(
++            playing().run {
++                copy(controls = controls.mapIndexed { i, control -> control.takeIf { i != index } })
++            }
++        )
 +
-+        assertThat(first.visibility).isEqualTo(View.GONE)
-+        assertThat(second.contentDescription).isEqualTo("Pause")
-+        assertThat(third.contentDescription).isEqualTo("Next")
++        assertThat(underTest.places()).isEqualTo(before)
++        assertThat(button.visibility).isEqualTo(View.INVISIBLE)
++        assertThat(button.contentDescription).isNull()
++        assertThat(button.drawable).isNull()
++        button.performClick()
++        verify(previous, never()).run()
++        verify(next, never()).run()
++
++        underTest.show(playing())
++        assertThat(underTest.places()).isEqualTo(before)
++        assertThat(button.visibility).isEqualTo(View.VISIBLE)
++        assertThat(button.isEnabled).isTrue()
++    }
++
++    /** Where the buttons are in a line of a fixed width. */
++    private fun MediaLineView.places(): List<Rect> {
++        measure(
++            View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
++            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
++        )
++        layout(0, 0, measuredWidth, measuredHeight)
++        return buttons().map { Rect(it.left, it.top, it.right, it.bottom) }
 +    }
 +
 +    private fun MediaLineView.buttons() =
@@ -887,6 +922,7 @@ index 0000000000000000000000000000000000000000..b718e6031fd22a556b7c5477d5ec00cf
 +    }
 +
 +    private companion object {
++        const val WIDTH = 2000
 +        val ICON = ColorDrawable(Color.WHITE)
 +        val SPINNER = Spinner()
 +    }
@@ -4658,10 +4694,10 @@ index 0000000000000000000000000000000000000000..739c8db91f34de4c4de1bd95445a3618
 +)
 diff --git a/packages/SystemUI/src/com/android/systemui/media/line/MediaLineView.kt b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineView.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..2de023f2eb97773202ea4e2261ca2f14e8453b84
+index 0000000000000000000000000000000000000000..398cac29b30546a0dbae512dfe5fd7d2f5d4da5b
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineView.kt
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,122 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -4734,29 +4770,30 @@ index 0000000000000000000000000000000000000000..2de023f2eb97773202ea4e2261ca2f14
 +            addView(button, LayoutParams(size, size))
 +        }
 +        buttons.zip(line.controls).forEach { (button, control) ->
-+            button.visibility = if (control == null) GONE else VISIBLE
-+            if (control != null) bind(button, control, size, redraw)
++            bind(button, control, size, redraw)
 +        }
 +    }
 +
-+    private fun bind(button: Button, control: MediaAction, size: Int, redraw: Boolean) {
++    private fun bind(button: Button, control: MediaAction?, size: Int, redraw: Boolean) {
++        // A missing button keeps its place, or the others would move under the finger
++        button.visibility = if (control == null) INVISIBLE else VISIBLE
 +        // The same id means that the animation goes on
-+        if (redraw || control.rebindId == null || control.rebindId != button.rebindId) {
-+            button.rebindId = control.rebindId
++        if (redraw || control?.rebindId == null || control.rebindId != button.rebindId) {
++            button.rebindId = control?.rebindId
 +            // Two lines can show the same icon, and a drawable belongs to one view
-+            val icon = control.icon?.constantState?.newDrawable(resources)?.mutate()
++            val icon = control?.icon?.constantState?.newDrawable(resources)?.mutate()
 +            button.setImageDrawable(icon)
 +            // Android's spinner is invisible until it turns, and a copy stands still
-+            if (control.action == null) (icon as? Animatable)?.start()
++            if (control?.action == null) (icon as? Animatable)?.start()
 +        }
 +        button.setColorFilter(context.getColor(com.android.internal.R.color.materialColorPrimary))
-+        button.contentDescription = control.contentDescription
++        button.contentDescription = control?.contentDescription
 +        val padding = resources.getDimensionPixelSize(R.dimen.jesus_lockscreen_control_padding)
 +        button.setPadding(padding, padding, padding, padding)
-+        button.setOnClickListener(control.action?.let { action -> OnClickListener { action.run() } })
++        button.setOnClickListener(control?.action?.let { action -> OnClickListener { action.run() } })
 +        // Still takes the touch, so that it does not reach what is behind the line
 +        button.isClickable = true
-+        button.isEnabled = control.action != null
++        button.isEnabled = control?.action != null
 +        button.layoutParams =
 +            button.layoutParams.apply {
 +                width = size
