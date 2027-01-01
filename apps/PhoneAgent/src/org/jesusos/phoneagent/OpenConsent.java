@@ -1,7 +1,8 @@
 package org.jesusos.phoneagent;
 
-import java.util.Map;
 import org.json.JSONObject;
+
+import java.util.Map;
 
 /** Shows the page where the user can turn on missing access. It turns nothing on itself. */
 final class OpenConsent implements DeviceAction {

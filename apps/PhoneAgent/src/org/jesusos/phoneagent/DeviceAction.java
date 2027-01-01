@@ -1,7 +1,8 @@
 package org.jesusos.phoneagent;
 
-import java.util.List;
 import org.json.JSONObject;
+
+import java.util.List;
 
 /**
  * One typed operation a local agent can ask for. Add it in {@link DeviceActions}. It waits for the
