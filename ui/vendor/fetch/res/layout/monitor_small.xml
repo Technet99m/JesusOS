@@ -67,7 +67,7 @@
                     <TextView
                         style="@style/Stat.Label"
                         android:text="@string/mem"
-                        android:textColor="@color/w_tertiary" />
+                        android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/mem_used"
                         style="@style/Stat.Value" />
@@ -92,7 +92,7 @@
                     <TextView
                         style="@style/Stat.Label"
                         android:text="▲"
-                        android:textColor="@color/w_tertiary" />
+                        android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/tx"
                         style="@style/Stat.Value" />
