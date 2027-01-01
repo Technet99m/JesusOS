@@ -455,10 +455,10 @@ index ab4e20498ca4580557386769f6541352294e2116..e200fe57e7ad21f55c80446143218d81
      }
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..70fffd4761f40dca85bc7bbbabad094f7886156a
+index 0000000000000000000000000000000000000000..f0ba11b21825fd30cb6a552e2ad24bc69ccfb245
 --- /dev/null
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,335 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -470,6 +470,8 @@ index 0000000000000000000000000000000000000000..70fffd4761f40dca85bc7bbbabad094f
 +import android.graphics.drawable.ColorDrawable
 +import android.os.Bundle
 +import android.provider.Settings
++import android.view.View
++import android.widget.ImageView
 +import androidx.test.ext.junit.runners.AndroidJUnit4
 +import androidx.test.filters.SmallTest
 +import com.android.keyguard.keyguardUpdateMonitor
@@ -601,6 +603,53 @@ index 0000000000000000000000000000000000000000..70fffd4761f40dca85bc7bbbabad094f
 +
 +            assertThat(underTest.active.value?.controls?.map { it?.contentDescription })
 +                .containsExactly("Play")
++        }
++
++    @Test
++    fun markedButtonThatStopsWorking_keepsItsPlace() =
++        kosmos.runTest {
++            val previous = notificationButton("Previous")
++            val play = notificationButton("Play")
++            val next = notificationButton("Next")
++            val like = notificationButton("Like")
++            fun with(vararg buttons: MediaNotificationAction) =
++                song("One", playing = true)
++                    .copy(
++                        semanticActions = null,
++                        actions = buttons.toList(),
++                        actionsToShowInCompact = listOf(0, 1, 2),
++                    )
++            val view = MediaLineView(mContext)
++            fun buttons(): List<ImageView> {
++                view.show(underTest.active.value)
++                view.measure(
++                    View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY),
++                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
++                )
++                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
++                return (0 until view.childCount).map(view::getChildAt).filterIsInstance<ImageView>()
++            }
++
++            load("song", with(previous, play, next, like))
++            val before = buttons()
++            val places = before.map { it.left to it.right }
++            assertThat(controls()).containsExactly("Previous", "Play", "Next").inOrder()
++
++            load("song", with(previous, play, next.copy(actionIntent = null), like))
++            assertThat(controls()).containsExactly("Previous", "Play", null).inOrder()
++            assertThat(buttons()).isEqualTo(before)
++            assertThat(before.map { it.left to it.right }).isEqualTo(places)
++            assertThat(before[2].visibility).isEqualTo(View.INVISIBLE)
++            assertThat(before[2].hasOnClickListeners()).isFalse()
++            assertThat(before[2].isEnabled).isFalse()
++
++            load("song", with(previous, play, next, like))
++            assertThat(controls()).containsExactly("Previous", "Play", "Next").inOrder()
++            assertThat(buttons()).isEqualTo(before)
++            assertThat(before.map { it.left to it.right }).isEqualTo(places)
++            assertThat(before[2].visibility).isEqualTo(View.VISIBLE)
++            assertThat(before[2].hasOnClickListeners()).isTrue()
++            assertThat(before[2].isEnabled).isTrue()
 +        }
 +
 +    @Test
@@ -4822,10 +4871,10 @@ index 0000000000000000000000000000000000000000..398cac29b30546a0dbae512dfe5fd7d2
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..3b8bc9c8100ed8874a4a7e31bc0582fb196ecab3
+index 0000000000000000000000000000000000000000..6bee14f1d1c344472baa4a81de35b13cf64dd5ba
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
-@@ -0,0 +1,239 @@
+@@ -0,0 +1,240 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5010,7 +5059,7 @@ index 0000000000000000000000000000000000000000..3b8bc9c8100ed8874a4a7e31bc0582fb
 +
 +    /**
 +     * Apps without a playback state only have the buttons of their notification. They mark the most
-+     * important ones, but not all apps do.
++     * important ones, but not all apps do. A marked button that does not work now keeps its place.
 +     */
 +    private fun MediaData.controls(): List<MediaAction?> {
 +        semanticActions?.let {
@@ -5022,11 +5071,12 @@ index 0000000000000000000000000000000000000000..3b8bc9c8100ed8874a4a7e31bc0582fb
 +            )
 +        }
 +        val all = getNotificationActions(actions, activityStarter)
-+        return actionsToShowInCompact
-+            .mapNotNull(all::getOrNull)
-+            .filter(::isUsable)
-+            .ifEmpty { all.filter(::isUsable) }
-+            .take(MAX_CONTROLS)
++        val marked =
++            actionsToShowInCompact.take(MAX_CONTROLS).map { index ->
++                all.getOrNull(index)?.takeIf(::isUsable)
++            }
++        return if (marked.any { it != null }) marked
++        else all.filter(::isUsable).take(MAX_CONTROLS)
 +    }
 +
 +    private fun isUsable(control: MediaAction) = control.action != null && isVisible(control)
