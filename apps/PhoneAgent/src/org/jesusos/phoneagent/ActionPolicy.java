@@ -9,7 +9,7 @@ import java.util.Set;
  */
 final class ActionPolicy {
     /** Reads what the user has allowed, opens something in front, or is easy to undo. */
-    private static final Set<String> FREE = 
+    private static final Set<String> FREE =
             Set.of(
                     "consent.open",
                     "packages.list",
