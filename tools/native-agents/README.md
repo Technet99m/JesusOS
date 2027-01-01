@@ -18,7 +18,7 @@ tools/native-agents/build.sh "$private/t3.git" "$private/mobile-arm" arm64-v8a
 
 Review and record the output digest. Pass the matching APK and pin to [product staging](../platform/product.md#include-the-native-mobile-client) on both apply and verify. The Expo release template uses a development signature. Soong replaces it with the configured product signature. Only the emulator uses the public test key. Never install this intermediate file directly on a handset. This build skips the Expo template's release lint tasks. Keep Android checks and the device acceptance pass separate.
 
-For a disposable x86_64 emulator with the matching runtime, re-sign the three APKs with its development image key. Verify each certificate with `apksigner verify --print-certs`. Update PhoneAgent, JesusAssistant and JesusMobile with `adb -s "$serial" install -r`, leaving user data intact. Launch **Agents** through the existing assistant icon. Only an unlocked owner on the supported userdebug emulator can use a separately installed mobile client. The handset requires a system app and a private signing identity.
+For a disposable x86_64 emulator with the matching runtime, re-sign the three APKs with its development image key. Verify each certificate with `apksigner verify --print-certs`. Update PhoneAgent, JesusAssistant and JesusMobile with `adb -s "$serial" install -r`, leaving user data intact. Launch **T3 Code** through the existing assistant icon. Only an unlocked owner on the supported userdebug emulator can use a separately installed mobile client. The handset requires a system app and a private signing identity.
 
 ## Integration and rollback
 

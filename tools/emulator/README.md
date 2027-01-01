@@ -106,7 +106,7 @@ secure window flag. Require capture rejection, the text prompt over the
 parcel and an idle outbox. The driver attaches without restarting the parcel.
 
 On a separate fresh guest, add `--agent-mode` to exercise single-tap Send
-instead of review. After reboot, turn off phone access in Agents settings.
+instead of review. After reboot, turn off phone access in T3 Code settings.
 Assist from Home must now open only the text prompt, with capture skipped,
 an idle outbox and the same System UI process. Neither variant exercises a
 signed-in account on the phone.

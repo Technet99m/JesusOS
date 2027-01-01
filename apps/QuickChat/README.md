@@ -1,0 +1,23 @@
+# Quick Chat
+
+Quick Chat is the floating card of T3 Code: a small terminal over the app in front. It is built into the assistant package, from its own source and resources. It talks only to [jesusd](../../tools/local-agent/jesusd/replies.md), which follows the T3 thread.
+
+- **Ask:** hold Power, press Meta+Space or swipe up from a bottom corner, then type. The swipe always starts a new chat. The card says whether the screen goes along, and **✕** beside it leaves it out. If another machine is linked, a line in the card says where the chat runs.
+- **Watch:** the small card shows the request, the steps and the progress squares. Swipe up or tap it for the whole log with tables, code, pictures and files. Swipe down or press Back to make it smaller again.
+- **Minimize:** **–** or a swipe down leaves a line at the bottom of the screen. The run goes on. Two or three chats share the line, and from four on it is one summary that names what needs you. Tap it for the running chats, or swipe up for all chats with search. [SystemUI makes the app leave room for it](../../ui/ask/README.md#quick-chat).
+- **Answer:** when the agent needs an approval or has a question, the card shows what it wants to do and the buttons for it. Tapping one answers that request and no other. If the request changed in the meantime, nothing is sent and the card shows the new one. Requests that are cut off or don't fit are answered in T3 Code.
+- **Reply** continues the same thread. **Stop** ends the run and keeps what was written. **Open in T3 Code** shows the same conversation there.
+- **Rewrite:** select text in any app and choose **Rewrite** from the text menu, or open Quick Chat over a message you are writing. Pick **shorter**, **politer** or **fix typos**, or type what should change. The answer is only the new text. **Replace** puts it in the field, and **Undo** on the line takes it back. A swipe up shows what changed. Nothing is sent to the recipient.
+- **Send again** repeats the same command, which T3 runs only once. After a restart, **Check status** looks up the saved message or turn.
+
+The card is an ordinary overlay window (`TYPE_APPLICATION_OVERLAY`). The keyboard, status bar and notification shade stay above it. It leaves the screen while the phone is locked and while T3 Code is open. While [Phone Use](../PhoneAgent/README.md) works, only the line stays. The notification says that a reply is ready, never what it says.
+
+Only the environment, thread, turn and message IDs are saved, for up to six hours or until the chat is closed. Questions, replies and pictures stay in memory. The microphone appears only if the phone has a speech recognizer.
+
+## Code
+
+`LiveReply` owns the card, the line and the list of chats. Each `LiveChat` has one `ReplyStream`. `LiveReplyState`, `LiveReplySteps`, `LiveAsk` and `LiveBlocks` decide what is shown and have no Android code. `LiveCard` and `LiveLog` draw it. `LiveReplyShield` takes the second half of a double tap, so that it doesn't press a key of the app behind. `ReplyService` keeps the process alive during a run.
+
+The window title `Agents reply` must stay as it is. The [keyboard guard](../../ui/ask/README.md#keyboard-focus) in the system server looks for it.
+
+The [assistant's tests](../JesusAssistant/README.md#verify) include the ones here.

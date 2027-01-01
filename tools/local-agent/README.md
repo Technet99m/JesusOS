@@ -5,9 +5,9 @@ userdebug phone. Keep all payloads, test signatures and evidence outside Git.
 
 ## Integrated client
 
-The **Agents** icon opens the [signed native client](../native-agents/README.md) when installed.
+The **T3 Code** icon opens the [signed native client](../native-agents/README.md) when installed.
 Without it, the icon opens the bundled T3 Code 0.1.18 web client in Android WebView.
-The **Web client** row in Android’s Agents settings also opens that version.
+The **Web client** row in Android’s T3 Code settings also opens that version.
 The phone adapts [direct links to Quick Chats](jesusd/web.md#quick-chat-links) in the staged client.
 The assist gesture uses a [native reply stream](jesusd/replies.md) over the current app. This is an unofficial integration for a private
 emulator. It uses the same release as the on-phone server. Android init starts
@@ -22,7 +22,7 @@ prompt. The [local gateway](jesusd/web.md) authenticates the WebView with a
 private session. The client handles the composer, streaming, history and
 environment settings. For linked servers, use HTTPS with a certificate
 trusted by Android. The WebView blocks cleartext LAN addresses and does
-not accept custom certificate exceptions for linked hosts. Reopening Agents
+not accept custom certificate exceptions for linked hosts. Reopening T3 Code
 preserves the current page while the client is alive and the gateway address
 and certificate are unchanged. A running turn may outlive the view, so check
 its history before resending.
@@ -33,7 +33,7 @@ checks file metadata only. A saved sign-in can still expire or be revoked.
 If the provider reports **workspace routing discovery failed** just after
 boot, wait for Android to get online, then tap **Refresh Codex provider status**
 in the provider banner. That checks the provider again. If the local service cannot
-start, use **Try again**. Long-press **Agents** and open **Settings** to
+start, use **Try again**. Long-press **T3 Code** and open **Settings** to
 check the connection or manage sign-in. Keep app data intact.
 
 The service offers the JesusOS theme in light and dark when the server
@@ -85,10 +85,10 @@ Keep the emulator awake until the attempt completes.
 The userdebug image and its shared runtime UID are for
 development. Anyone who controls the emulator host can access guest data.
 
-1. Unlock Android at least once. Open **Agents**, then **Sign in** → **Start sign-in**.
+1. Unlock Android at least once. Open **T3 Code**, then **Sign in** → **Start sign-in**.
    On another trusted device, open the exact official address shown and enter the code
    there. Never put it in a message, a command or a test report. Wait for
-   confirmation on the phone. Home and reopening Agents keep the attempt
+   confirmation on the phone. Home and reopening T3 Code keep the attempt
    alive while the app process runs. Returning hides the code from mirrors
    again. Back, Close, Cancel, a locked device or process death stop the
    attempt. Use **Try again** to request a new code after a failure. A new
@@ -102,7 +102,7 @@ development. Anyone who controls the emulator host can access guest data.
    the image to the gallery. On a normal phone the destination is your model
    provider. Only an explicitly connected image lab can use the host relay.
    Check the destination before sending. A change requires a new decision.
-3. For the Settings test, set a PIN and turn dark theme off. Long-press **Agents**
+3. For the Settings test, set a PIN and turn dark theme off. Long-press **T3 Code**
    and open **Settings** → **Phone access**, read the warning, enable it, then enable
    **Phone Use** in Android Accessibility settings. Use the English UI. Lock
    and wake the device. Hold **Ask the agent** at bottom left, type “Turn on
@@ -179,17 +179,17 @@ systemd-run --user --collect --wait --pipe --working-directory="$PWD" \
   --checksums "$run/images.sha256" --out "$evidence" --this-phone --jelly-selection "$driver"
 ```
 
-The test opens **Agents** from Home, chooses **Not now** on the sign-in offer
+The test opens **T3 Code** from Home, chooses **Not now** on the sign-in offer
 and checks the client before and after returning Home and reopening it.
 On images with the mobile package, require the native empty thread list,
-**New thread** and **History**. Then open **Web client** in Agents settings
+**New thread** and **History**. Then open **Web client** in T3 Code settings
 and verify the signed-out **This phone** composer. Web-only images must open
 that composer directly. A missing Home icon still fails the run.
 
 Long Power and Meta+Space from Settings and long Power from Home after reboot
 must open a focused, empty [text prompt](../emulator/README.md#check-the-reply-prompt).
 After dismissal, focus must return to the original app. The runner explicitly
-launches Agents to check recovery after force-stopping the client packages
+launches T3 Code to check recovery after force-stopping the client packages
 and after reboot. It never signs in or submits a prompt.
 The test skips the Android setup wizard on fresh data. It does not set a role
 or supply a URL or account. To also exercise a service restart, append
