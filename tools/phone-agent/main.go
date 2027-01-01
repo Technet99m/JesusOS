@@ -405,9 +405,12 @@ type server struct {
 	system *system // Set in system mode, which uses none of the fields for runs.
 	device *device // The same in actions mode.
 
-	mu      sync.Mutex // Guards out, current and closed. Whoever is current owns grant, open, turn and unwatch.
+	mu      sync.Mutex // Guards out, current, ending and closed.
 	closed  bool
-	current *call // The phone does one thing at a time, so there is no queue.
+	// The phone does one thing at a time, so there is no queue. Whoever is current owns grant, open, turn and unwatch.
+	current *call
+	// Set while endRun gives the phone back and owns those fields. The current call waits until it is closed.
+	ending chan struct{}
 	calls   sync.WaitGroup
 }
 
@@ -514,7 +517,16 @@ func (s *server) call(id json.RawMessage, tool string, args, meta json.RawMessag
 	go func() {
 		defer s.workers.Done()
 		defer cancel()
-		result := s.perform(ctx, mine.turn, tool, request)
+		s.mu.Lock()
+		ending := s.ending
+		s.mu.Unlock()
+		if ending != nil {
+			<-ending // An earlier turn has just ended. This takes at most cancelWait.
+		}
+		var result object
+		if ctx.Err() == nil {
+			result = s.perform(ctx, mine.turn, tool, request)
+		}
 		// After a timeout this stays busy until the exchange really ends.
 		s.mu.Lock()
 		if ctx.Err() != nil && tool != "phone_apps" {
