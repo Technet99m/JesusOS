@@ -647,12 +647,47 @@ index 0000000000000000000000000000000000000000..e82a15547f6c535c91dd36717b37b543
 +        return hue < 295 ? PURPLE : PINK;
 +    }
 +}
+diff --git a/src/com/android/settings/homepage/HighlightableMenu.java b/src/com/android/settings/homepage/HighlightableMenu.java
+index 6a10e66dd6a631d13e51c3a514f08a04a73c1e40..17f63c4c08c9811e7c483fa68fb21fba5093ac48 100644
+--- a/src/com/android/settings/homepage/HighlightableMenu.java
++++ b/src/com/android/settings/homepage/HighlightableMenu.java
+@@ -26,6 +26,7 @@ import android.text.TextUtils;
+ import android.util.ArrayMap;
+ import android.util.Log;
+ 
++import com.android.settings.R;
+ import com.android.settings.core.PreferenceXmlParserUtils;
+ import com.android.settings.core.PreferenceXmlParserUtils.MetadataFlag;
+ 
+@@ -59,6 +60,13 @@ public class HighlightableMenu {
+ 
+         // Manual mapping for platform compatibility, e.g.
+         //  MENU_KEY_COMPAT_MAP.put("top_level_apps_and_notifs", R.string.menu_key_apps);
++
++        // These open from another page on JesusOS. Links to them highlight that page's row.
++        for (String key : new String[] {"top_level_about_device", "top_level_accessibility",
++                "top_level_accounts", "top_level_accounts_and_backup", "top_level_emergency"}) {
++            MENU_KEY_COMPAT_MAP.put(key, R.string.menu_key_system);
++        }
++        MENU_KEY_COMPAT_MAP.put("top_level_priority_modes", R.string.menu_key_notifications);
+     }
+ 
+     /** Parses the highlightable menu keys from xml */
+@@ -99,7 +107,7 @@ public class HighlightableMenu {
+         MENU_KEY_COMPAT_MAP.forEach((compatMenuKey, keyId) -> {
+             final String prefKey = lookupPreferenceKey(context.getString(keyId));
+             if (prefKey != null) {
+-                MENU_TO_PREFERENCE_KEY_MAP.put(compatMenuKey, prefKey);
++                MENU_TO_PREFERENCE_KEY_MAP.putIfAbsent(compatMenuKey, prefKey);
+             }
+         });
+     }
 diff --git a/src/com/android/settings/homepage/HomeValueControllers.kt b/src/com/android/settings/homepage/HomeValueControllers.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..ad0887f9babe99008637fc9b1fb05cd16ab0bbe0
+index 0000000000000000000000000000000000000000..af59e3394898a4e7411dbce9f7b4666ba6d85155
 --- /dev/null
 +++ b/src/com/android/settings/homepage/HomeValueControllers.kt
-@@ -0,0 +1,290 @@
+@@ -0,0 +1,329 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -662,15 +697,16 @@ index 0000000000000000000000000000000000000000..ad0887f9babe99008637fc9b1fb05cd1
 +
 +import android.app.NotificationManager
 +import android.content.Context
-+import android.content.Intent
 +import android.content.IntentFilter
 +import android.content.res.Configuration
 +import android.location.LocationManager
 +import android.media.AudioManager
-+import android.os.BatteryManager
 +import android.os.UserHandle
 +import android.os.storage.StorageManager
++import android.text.SpannableString
++import android.text.Spanned
 +import android.text.format.Formatter
++import android.text.style.ForegroundColorSpan
 +import androidx.lifecycle.LifecycleOwner
 +import androidx.preference.Preference
 +import androidx.preference.PreferenceScreen
@@ -682,11 +718,16 @@ index 0000000000000000000000000000000000000000..ad0887f9babe99008637fc9b1fb05cd1
 +import com.android.settings.core.BasePreferenceController
 +import com.android.settings.display.TopLevelDisplayPreferenceController
 +import com.android.settings.display.TopLevelWallpaperPreferenceController
++import com.android.settings.fuelgauge.BatteryBroadcastReceiver
++import com.android.settings.fuelgauge.BatteryInfo
++import com.android.settings.fuelgauge.BatteryUtils
 +import com.android.settings.network.InternetPreferenceRepository
 +import com.android.settings.network.TopLevelNetworkEntryPreferenceController
 +import com.android.settings.safetycenter.TopLevelSafetyCenterEntryPreferenceController
 +import com.android.settings.security.ScreenLockPreferenceDetailsUtils
 +import com.android.settings.security.TopLevelSecurityEntryPreferenceController
++import com.android.settingslib.R as SettingsLibR
++import com.android.settingslib.Utils as SettingsLibUtils
 +import com.android.settingslib.bluetooth.BluetoothCallback
 +import com.android.settingslib.bluetooth.CachedBluetoothDevice
 +import com.android.settingslib.deviceinfo.PrivateStorageInfo
@@ -877,23 +918,56 @@ index 0000000000000000000000000000000000000000..ad0887f9babe99008637fc9b1fb05cd1
 +    }
 +}
 +
-+/** The charge. The Battery page has the rest. */
++/** The charge, with the same charging warnings as stock Settings. The Battery page has the rest. */
 +class BatteryValueController(context: Context, key: String) : HomeValueController(context, key) {
 +    override fun getAvailabilityStatus() =
 +        if (mContext.resources.getBoolean(R.bool.config_show_top_level_battery)) AVAILABLE
 +        else UNSUPPORTED_ON_DEVICE
 +
 +    override fun values(): Flow<CharSequence> =
-+        // The last state is delivered right after registering.
-+        mContext.broadcastReceiverFlow(IntentFilter(Intent.ACTION_BATTERY_CHANGED)).map { battery ->
-+            if (battery.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) {
-+                com.android.settingslib.Utils.formatPercentage(
-+                    com.android.settingslib.Utils.getBatteryLevel(battery)
-+                )
-+            } else {
-+                mContext.getString(R.string.battery_missing_message)
++        callbackFlow {
++                val receiver = BatteryBroadcastReceiver(mContext)
++                receiver.setBatteryChangedListener { type ->
++                    if (type == BatteryBroadcastReceiver.BatteryUpdateType.BATTERY_NOT_PRESENT) {
++                        trySend(warning(mContext.getString(R.string.battery_missing_message)))
++                    } else {
++                        BatteryInfo.getBatteryInfo(
++                            mContext,
++                            { info -> trySend(value(info)) },
++                            /* shortString= */ true,
++                        )
++                    }
++                }
++                // Also reports the current state.
++                receiver.register()
++                awaitClose { receiver.unRegister() }
 +            }
++            .conflate()
++
++    private fun value(info: BatteryInfo): CharSequence {
++        val text =
++            when {
++                SettingsLibUtils.containsIncompatibleChargers(mContext, TAG) ||
++                    info.isWirelessCharging &&
++                        SettingsLibUtils.isWirelessIncompatibleCharging(mContext) ->
++                    SettingsLibR.string.power_incompatible_charging_settings_home_page
++                BatteryUtils.isBatteryDefenderOn(info) ->
++                    SettingsLibR.string.power_charging_on_hold_settings_home_page
++                else -> return info.batteryPercentString
++            }
++        return warning(mContext.getString(text, info.batteryPercentString))
++    }
++
++    private fun warning(text: String): CharSequence {
++        val color = mContext.getColor(org.jesusos.design.R.color.jos_error)
++        return SpannableString(text).apply {
++            setSpan(ForegroundColorSpan(color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 +        }
++    }
++
++    private companion object {
++        const val TAG = "BatteryValue"
++    }
 +}
 +
 +/** Free space in the built-in storage. */
