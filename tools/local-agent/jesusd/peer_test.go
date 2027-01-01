@@ -453,6 +453,7 @@ func TestPeerCardRealServer(t *testing.T) {
 			t.Fatal("remote remained available")
 		}
 		local := testCard()
+		local.Text = "Introduce the project" // testCard's own text starts the 99-second draft.
 		if send(local, false)["state"] != "complete" {
 			t.Fatal("local prompt unavailable")
 		}
@@ -485,6 +486,7 @@ func TestPeerCardRealServer(t *testing.T) {
 		t.Fatal("linked with more than the code allows")
 	}
 	limited := testCard()
+	limited.Text = "Introduce the project"
 	limited.EnvironmentID, limited.RouteID = env, a.peers.state.RouteID
 	limited.CommandID = "6c0f9f8e-59c4-4a55-9a5c-2f8ad34f3a11"
 	limited.MessageID = "0b8f5b06-62f3-41f1-8f4c-c83c0b0a0c11"
