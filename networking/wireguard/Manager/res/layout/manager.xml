@@ -93,12 +93,6 @@
                 style="@style/Body.Section"
                 android:text="@string/import_title" />
 
-            <FrameLayout
-                android:id="@+id/import_actions"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:visibility="gone" />
-
             <LinearLayout
                 android:id="@+id/editor"
                 style="@style/Card"
@@ -114,7 +108,7 @@
                     android:background="@drawable/field"
                     android:enabled="false"
                     android:filterTouchesWhenObscured="true"
-                    android:fontFamily="monospace"
+                    android:fontFamily="@string/font"
                     android:gravity="top|start"
                     android:hint="@string/hint"
                     android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"

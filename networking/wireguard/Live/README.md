@@ -4,24 +4,27 @@ The **Live** test app targets Android 13+ on x86_64 emulators and arm64-v8a devi
 
 ## Import a tunnel
 
-Use a disposable [supported configuration](../profiles/README.md#import) with numeric endpoints. Open **WireGuard**. Saved tunnels appear first. Under **Add a tunnel**, choose one of the following.
+Use a disposable [supported configuration](../profiles/README.md#import) with numeric endpoints. Open **WireGuard**. The main screen shows traffic for all tunnels, then one frame per saved tunnel. Under **Add a tunnel**, choose one of the following.
 
-- **Import from file** uses Android's document picker. Select a UTF-8 `.conf` file up to 64 KiB. Generic MIME types are accepted. The parser checks the contents.
-- **Scan QR code** offers **Use camera** or **Choose image**. Only the camera requests permission. Choose an image up to 8 MiB with a single complete QR code containing the configuration. Both paths decode locally. An emulator without a camera can use the image picker.
-- **Paste configuration** opens a masked field. Paste the configuration and choose **Validate**.
+- **File** uses Android's document picker. Select a UTF-8 `.conf` file up to 64 KiB. Generic MIME types are accepted. The parser checks the contents.
+- **Scan QR** offers **Use camera** or **Choose image**. Only the camera requests permission. Choose an image up to 8 MiB with a single complete QR code containing the configuration. Both paths decode locally. An emulator without a camera can use the image picker.
+- **Paste** opens a masked field. Paste the configuration and choose **Continue**.
 
-Check the profile number and peer and route counts, then choose **Save encrypted** or **Discard**. Saving leaves the new profile stopped. Leaving clears a pending review. The app creates no temporary plaintext file and does not request a persistent picker grant. Original files and images remain with their provider. The picker may show thumbnails, so treat QR images as keys.
+Give the tunnel a name, check its peer and route counts, then choose **Save** or **Discard**. A tunnel without a name is called by its number, such as `tunnel 2`. Names are limited to 32 characters and cannot repeat. They stay in the app's credential-protected storage, next to the encrypted configuration but not inside it. Saving leaves the new tunnel off. Leaving clears a pending review. The app creates no temporary plaintext file and does not request a persistent picker grant. Original files and images remain with their provider. The picker may show thumbnails, so treat QR images as keys.
 
-Settings can open `org.jesusos.wgmanager/.LiveActivity` with `android.intent.action.MAIN`, `org.jesusos.wgmanager.action.IMPORT_FILE` or `org.jesusos.wgmanager.action.IMPORT_QR`. Start it from the calling activity in the same task so Back and the toolbar arrow return to the caller. Only the action selects a screen. No configuration, URI or approval is read from the launch intent.
+Settings can open `org.jesusos.wgmanager/.LiveActivity` with `android.intent.action.MAIN`, `org.jesusos.wgmanager.action.IMPORT_FILE` or `org.jesusos.wgmanager.action.IMPORT_QR`. Start it from the calling activity in the same task so Back and the toolbar arrow return to the caller. Opened from the launcher, the main screen has no arrow. Only the action selects a screen. No configuration, URI or approval is read from the launch intent.
 
 ## Manage tunnels
 
-Start a profile, approve Android's VPN prompt and tap **Start** again. The service continues when the activity closes. VPN consent affects the whole Android profile, so use a guest without another VPN or any personal accounts.
+Tap a tunnel's `[ ]` switch, approve Android's VPN prompt and tap it again. The service continues when the activity closes. VPN consent affects the whole Android profile, so use a guest without another VPN or any personal accounts.
 
+- The switch starts or stops a tunnel. Tap the rest of its frame for its own graph, its details and **Restart**, **Rename** and **Delete**. Switch a tunnel off before deleting it.
+- The graph shows the last 21 seconds, one column of squares per second, scaled to the busiest second shown. The scale never goes below 10 KB/s. A dim square is a second without traffic. A blank column is a second nobody measured. The app samples counters only while it is on screen and keeps the graph in memory, so leaving it makes a gap.
+- A pink frame needs attention. **blocked** keeps the tunnel's routes reserved until you restart it or switch it off. Values that cannot be read are shown as **unavailable** and never as zero.
 - Each entry owns its keys, UDP sockets and wireguard-go device. A profile can have several peers. Status shows the most recent handshake across those peers and sampled WireGuard byte counts including protocol overhead. A handshake time describes past activity. It cannot establish current reachability.
-- **Restart** replaces only that device, carrying sampled totals forward and retaining its routes. A failed start after capture keeps traffic reserved for a retry. **Stop** explicitly releases the routes and resets the counters. Traffic may then use the default tunnel or underlying network. Delete a stopped entry to remove its stored key.
+- **Restart** replaces only that device, carrying sampled totals forward and retaining its routes. A failed start after capture keeps traffic reserved for a retry. Switching a tunnel off explicitly releases the routes and resets the counters. Traffic may then use the default tunnel or underlying network. Delete a tunnel that is off to remove its stored key.
 - One Android TUN captures the [policy](../policy/README.md) routes. Each device exchanges packets with the service through a private nonblocking Unix `SOCK_SEQPACKET` pair. It preserves packet boundaries and reports a hangup when the native device closes, even on an idle tunnel. A full send queue drops the packet and leaves the tunnel running. The service protects both outer sockets before applying peer settings. It checks the current attempt and longest prefix for outbound destinations and decrypted sources. A silent peer remains the owner of its routes. Other tunnels never become retry targets.
-- A device channel reporting `POLLERR`, `POLLHUP` or `POLLNVAL` becomes **Blocked** even if data is also readable. Its routes remain reserved until **Restart** restores the device or **Stop** releases them. An error on the shared TUN pauses forwarding for all devices. The service waits 100 ms between attempts and leaves reservations intact.
+- A device channel reporting `POLLERR`, `POLLHUP` or `POLLNVAL` becomes **Blocked** even if data is also readable. Its routes remain reserved until **Restart** restores the device or the switch releases them. An error on the shared TUN pauses forwarding for all devices. The service waits 100 ms between attempts and leaves reservations intact.
 - Apps see stable TUN addresses `192.0.2.254` and `fd73:ffff::2`. The service maps these to one configured client address per family, updating checksums in each direction. Those synthetic addresses are unavailable as destinations. Use numeric endpoints. The lab uses MTU 1280 and rejects smaller configured values. It handles unfragmented TCP, UDP and ICMP echo. It drops IP options, fragments, IPv6 extension headers, ICMP errors and other unsupported protocols.
 - A single DNS owner supplies Android's VPN resolvers. Split-only plans without DNS retain the system resolver. A default without DNS sets a sink at `192.0.2.253` and drops packets to it. Private DNS and app-specific resolvers need separate coverage.
 - On a normal restart or power-off, Android tells the running service to save the active slot IDs and boot counter in private credential-protected storage. WireGuard tries to restore those slots once after the next unlock, even if another restart occurred while locked or the manager opens first. After upgrading from 1.0, start the tunnels you want once.
@@ -95,7 +98,7 @@ adb -s "$ANDROID_SERIAL" shell am instrument -w -r org.jesusos.wgseed/org.jesuso
 adb -s "$ANDROID_SERIAL" uninstall org.jesusos.wgseed
 ```
 
-Require `import=PASS`. Open **WireGuard**. Start A and B (slots 1 and 2). B owns both defaults and DNS at `10.73.2.1`. A, C and D own more specific IPv4 /24 and IPv6 /64 routes. Run the first command. Start C and D and try slot 5. Require a conflict with slot 5 still stopped. Run the second command.
+Require `import=PASS`. Open **WireGuard**. Switch on A and B (`tunnel 1` and `tunnel 2`). B owns both defaults and DNS at `10.73.2.1`. A, C and D own more specific IPv4 /24 and IPv6 /64 routes. Run the first command. Switch on C and D and try `tunnel 5`. Require a conflict with `tunnel 5` still off. Run the second command.
 
 ```bash
 adb -s "$ANDROID_SERIAL" shell am instrument -w -r org.jesusos.wgprobe/.Probe
@@ -112,7 +115,7 @@ adb -s "$ANDROID_SERIAL" shell am instrument -w -r -e cold_dns true org.jesusos.
 
 ### Drop and recovery
 
-Repeat with `id=a`, `b`, `c` and `d`. Use the peer's private directory for control and snapshots. Wait until the selected state is `dropped` before taking the first snapshot. Start the following probe and tap **Restart** on just the dropped profile while it runs.
+Repeat with `id=a`, `b`, `c` and `d`. Use the peer's private directory for control and snapshots. Wait until the selected state is `dropped` before taking the first snapshot. Start the following probe and tap **Restart** on just the dropped tunnel's page while it runs.
 
 ```bash
 id=a
