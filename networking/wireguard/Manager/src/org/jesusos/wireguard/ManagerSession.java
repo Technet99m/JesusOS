@@ -3,6 +3,7 @@ package org.jesusos.wireguard;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /** One manager session. Access serially, off the UI thread. Only approved imports survive. */
@@ -181,6 +182,19 @@ public final class ManagerSession {
 
     public List<Row> rows() {
         return new ArrayList<>(rows.values());
+    }
+
+    /** Called only for a freshly loaded live session, before the UI can reuse any slot. */
+    public void restore(Set<String> active) {
+        if (simulated) return;
+        for (Row row : rows()) {
+            if (row.state != State.STOPPED || !active.contains(id(row.number))) continue;
+            try {
+                act(row, Action.START);
+            } catch (StoreException | ProfileException ignored) {
+                // An unavailable route or profile must not prevent restoring independent tunnels.
+            }
+        }
     }
 
     public Review pending() {
