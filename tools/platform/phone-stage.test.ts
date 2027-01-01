@@ -63,7 +63,7 @@ test("stage only the product controller and assign its socket domain to the sign
   });
 });
 
-test("stage the settings endpoint with the reviewed access and no other way in", () => {
+test("stage only the reviewed permissions and no other way in", () => {
   fixture((stage) => {
     const result = Bun.spawnSync(["bash", helper, stage]);
     expect(result.exitCode, result.stderr.toString()).toBe(0);
@@ -76,6 +76,8 @@ test("stage the settings endpoint with the reviewed access and no other way in",
         "CHANGE_WIFI_STATE",
         "BLUETOOTH_CONNECT",
         "ACCESS_NOTIFICATION_POLICY",
+        "REQUEST_INSTALL_PACKAGES",
+        "REQUEST_DELETE_PACKAGES",
       ].map(
         (name) =>
           `<uses-permission android:name="android.permission.${name}" />`,

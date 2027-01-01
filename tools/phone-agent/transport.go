@@ -79,27 +79,27 @@ func query(ctx context.Context, address string, uid uint32, request json.RawMess
 	return raw, err
 }
 
-// exchange checks the peer before it sends anything. sent reports whether the peer may
-// have received the request, so that a lost answer is not taken for a refusal.
-func exchange(ctx context.Context, address string, uid uint32, request json.RawMessage, timeout time.Duration, limit int) (reply json.RawMessage, sent bool, err error) {
-	if len(request) > maxRequest || !json.Valid(request) || bytes.ContainsAny(request, "\r\n") {
-		return nil, false, errors.New("invalid request")
-	}
+// dial connects to the controller and checks that it really is the controller. Call end when
+// done with it.
+func dial(ctx context.Context, address string, uid uint32, timeout time.Duration) (c *net.UnixConn, end func(), err error) {
 	dialer := net.Dialer{Timeout: 2 * time.Second}
-	c, err := dialer.DialContext(ctx, "unix", address)
+	conn, err := dialer.DialContext(ctx, "unix", address)
 	if err != nil {
-		return nil, false, err
-	}
-	defer c.Close()
-	if err = c.SetDeadline(time.Now().Add(timeout)); err != nil {
-		return nil, false, err
-	}
-	defer context.AfterFunc(ctx, func() { c.SetDeadline(time.Unix(1, 0)) })()
-	raw, err := c.(*net.UnixConn).SyscallConn()
-	if err != nil {
-		return nil, false, err
+		return nil, nil, err
 	}
 	trusted := false
+	defer func() {
+		if !trusted {
+			conn.Close()
+		}
+	}()
+	if err = conn.SetDeadline(time.Now().Add(timeout)); err != nil {
+		return nil, nil, err
+	}
+	raw, err := conn.(*net.UnixConn).SyscallConn()
+	if err != nil {
+		return nil, nil, err
+	}
 	err = raw.Control(func(fd uintptr) {
 		peer, err := syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
 		if err != nil || peer == nil {
@@ -112,8 +112,24 @@ func exchange(ctx context.Context, address string, uid uint32, request json.RawM
 		}
 	})
 	if err != nil || !trusted {
-		return nil, false, errors.New("unexpected Android peer")
+		trusted = false
+		return nil, nil, errors.New("unexpected Android peer")
 	}
+	stop := context.AfterFunc(ctx, func() { conn.SetDeadline(time.Unix(1, 0)) })
+	return conn.(*net.UnixConn), func() { stop(); conn.Close() }, nil
+}
+
+// exchange checks the peer before it sends anything. sent reports whether the peer may
+// have received the request, so that a lost answer is not taken for a refusal.
+func exchange(ctx context.Context, address string, uid uint32, request json.RawMessage, timeout time.Duration, limit int) (reply json.RawMessage, sent bool, err error) {
+	if len(request) > maxRequest || !json.Valid(request) || bytes.ContainsAny(request, "\r\n") {
+		return nil, false, errors.New("invalid request")
+	}
+	c, end, err := dial(ctx, address, uid, timeout)
+	if err != nil {
+		return nil, false, err
+	}
+	defer end()
 	if _, err = c.Write(append(bytes.Clone(request), '\n')); err != nil {
 		return nil, true, err
 	}

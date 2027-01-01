@@ -13,6 +13,9 @@ import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 
 public final class LocalSocket implements Closeable {
+    /** The limits of the last read of a file and of the last write, in milliseconds. */
+    public static volatile int lastRead, lastWrite;
+
     private final SocketChannel channel;
     private int timeout;
 
@@ -20,6 +23,7 @@ public final class LocalSocket implements Closeable {
         this.channel = channel;
     }
 
+    /** As on Android, this limits reading and writing. */
     public void setSoTimeout(int millis) {
         timeout = millis;
     }
@@ -27,6 +31,12 @@ public final class LocalSocket implements Closeable {
     /** As on Android, a read that gets nothing in time throws, and the end of the peer is -1. */
     public InputStream getInputStream() {
         return new InputStream() {
+            @Override
+            public int read(byte[] out, int from, int length) throws IOException {
+                lastRead = timeout;
+                return super.read(out, from, length);
+            }
+
             @Override
             public int read() throws IOException {
                 ByteBuffer one = ByteBuffer.allocate(1);
@@ -47,6 +57,7 @@ public final class LocalSocket implements Closeable {
         return new FilterOutputStream(Channels.newOutputStream(channel)) {
             @Override
             public void write(byte[] bytes, int from, int length) throws IOException {
+                lastWrite = timeout;
                 if (timeout < 1000) throw new SocketTimeoutException();
                 out.write(bytes, from, length);
             }

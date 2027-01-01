@@ -70,7 +70,7 @@ func actionTools() []object {
 		"description": "Ask the user to approve one exact action from device_actions and, if they agree, run it once. Only use it for something the user wants. The phone shows them the action, its target and its effect, and this call waits up to two minutes for the answer. Do not ask in chat as well. End your own phone_start task first, because the phone does not ask during one. Returns the action's own JSON result. " + approvalRule + " " + actionData,
 		"inputSchema": input("Exactly the arguments the action describes. The user approves these and no others."),
 		"annotations": object{"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true},
-	}}
+	}, stageAPKTool()}
 }
 
 // actionRequest returns the transport request, or a complaint without any caller data.
@@ -82,6 +82,12 @@ func actionRequest(tool string, raw json.RawMessage, origin string) (request jso
 			return nil, "device_actions takes no arguments."
 		}
 		return json.RawMessage(`{"op":"list"}`), ""
+	}
+	if tool == stageTool {
+		if !valid || !validAPKPath(args) {
+			return nil, stageTool + " takes exactly one field, path: the absolute path of a file."
+		}
+		return args["path"], ""
 	}
 	var name string
 	detail := bytes.TrimSpace(args["args"])
@@ -145,6 +151,7 @@ func actionResult(raw json.RawMessage, asked bool) object {
 
 // device runs the calls of a chat side by side. Android asks the user about one at a time.
 type device struct {
+	stage func(ctx context.Context, path string) (json.RawMessage, error) // Sends the APK at path.
 	// exchange also reports whether Android may have received the request.
 	exchange func(ctx context.Context, request json.RawMessage, timeout time.Duration) (raw json.RawMessage, sent bool, err error)
 	home     string         // Codex's home, which shows when a turn ends.
@@ -155,10 +162,16 @@ func newDevice(address string, uid uint32) *device {
 	return &device{home: codexHome(), active: map[*call]bool{},
 		exchange: func(ctx context.Context, request json.RawMessage, timeout time.Duration) (json.RawMessage, bool, error) {
 			return exchange(ctx, address, uid, request, timeout, maxDetail)
+		},
+		stage: func(ctx context.Context, path string) (json.RawMessage, error) {
+			return stageAPK(ctx, address, uid, path)
 		}}
 }
 
 func (d *device) perform(ctx context.Context, t turn, tool string, request json.RawMessage) object {
+	if tool == stageTool {
+		return d.performStage(ctx, request)
+	}
 	asked, timeout := tool == "device_request", runWait
 	if asked {
 		// A question must not outlive its chat turn. Closing the connection withdraws it.

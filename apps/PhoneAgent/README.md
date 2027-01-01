@@ -160,7 +160,7 @@ Android refuses to update an installed persistent app, so `adb install -r` fails
 
 ## Device actions
 
-Chats start with Full Access, so T3 does not ask before a tool call. For actions on the phone, [ActionBroker](src/org/jesusos/phoneagent/ActionBroker.java) is the gate. It runs in this app, behind the abstract socket `org.jesusos.actions.v1` with the same peer checks as the system controls. `phone-mcp --android --actions` gives a chat three tools:
+Chats start with Full Access, so T3 does not ask before a tool call. For actions on the phone, [ActionBroker](src/org/jesusos/phoneagent/ActionBroker.java) is the gate. It runs in this app, behind the abstract socket `org.jesusos.actions.v1` with the same peer checks as the system controls. `phone-mcp --android --actions` gives a chat these three tools, and `device_stage_apk` for [installed apps](#installed-apps):
 
 | Tool             | What it does                                                                                                         |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -195,6 +195,32 @@ Two actions come with the broker: `consent.open`, and `phone_use.set_app_access`
 - Approval needs a Codex chat turn that `phone-mcp` can follow. Other providers on the phone get a refusal from `device_request`.
 - The `call` in a request only picks the chat that shows the question. A shell in the runtime can forge it, but not what the question says.
 - An app’s confirmation is not proof of the result. For example, a message handed to an app may still fail to send.
+
+## Installed apps
+
+A local chat can list, open, install, update and remove apps through the device actions in [PackageActions](src/org/jesusos/phoneagent/PackageActions.java), without a Phone Use task.
+
+| Action               | Asks the user | What it does                                                                                                                |
+| -------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `packages.list`      | No            | Lists apps with an icon.                                                                                                    |
+| `packages.info`      | No            | Reads the version, signer and sensitive permissions of one app.                                                             |
+| `packages.launch`    | No            | Opens an app that Phone Use may open.                                                                                       |
+| `packages.settings`  | No            | Opens Android’s page of an app. Only the user can change permissions, force stop or disable an app or clear its data there. |
+| `packages.stage`     | No            | Takes an APK with the tool `device_stage_apk`. Installs nothing.                                                            |
+| `packages.install`   | Yes           | Installs or updates the app of a stage.                                                                                     |
+| `packages.uninstall` | Yes           | Removes an app and its data.                                                                                                |
+| `packages.status`    | No            | Reads what became of an install or removal.                                                                                 |
+
+- **The file:** `phone-mcp` opens one local APK of up to 512 MiB and streams it over the authenticated socket. Android’s side writes it into its own install session and checks the SHA-256. The agent cannot change it after that. A stage works once and ends after 30 minutes or a restart. Split APKs and bundles are not supported.
+- **The approval:** The question shows the package, both versions, the file name, the SHA-256, the signer and Android’s own sensitive permissions, all read by Android. Permissions that other apps define are not listed. Only the file name comes from the agent. Any change of the target while the user decides ends the request. The bytes in the session are read back and compared before the commit.
+- **Android’s own rules stay:** Phone Use has `REQUEST_INSTALL_PACKAGES` and `REQUEST_DELETE_PACKAGES`, like any app store without system rights. The user has to allow it once to install unknown apps, and Android confirms every install and removal on its own screen. No permission is granted on the way, and Android treats the app as sideloaded.
+- **Refused before asking:** a different signer, an older version, the removal of a system app, apps excluded from Phone Use, and any change to Phone Use, the assistant or the native chat.
+- **The outcome:** `installed`, `updated` and `removed` are only reported after the package manager shows exactly that version and signer, or no app. Right before Android’s screen opens, the installed app is compared with the approved one again. If it differs, nothing opens and the state is `changed`. If nobody answers Android’s screen for five minutes, the session is dropped and the state is `expired`. Android can’t withdraw its removal screen, so a late tap there still counts and the state then changes to `removed`.
+- **Removal is by name:** Android’s removal screen only gets the package name and removes the version that is installed when the user confirms. An update that lands while it is open is removed too. Phone Use cannot prevent that without system rights, so the question says it and `removed` names no version. Android may also offer to keep the data.
+
+Apps without an icon are hidden from Phone Use, because it does not ask for `QUERY_ALL_PACKAGES`. If such an app is already installed, the question says only that Phone Use cannot see it. Android’s screen then shows that it is an update.
+
+Android can drop a screen that is opened from the background without an error. Phone Use therefore opens its own empty window first and continues only once that is in front. Otherwise the state is `unavailable` and nothing is installed. Only one install or removal can wait for the user at a time. Opening an app or its settings still works meanwhile.
 
 ## Product staging
 
