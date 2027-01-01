@@ -25,11 +25,11 @@ This Git repository contains the Android Repo manifest. Cloning it is enough to 
 - `prod` is the source for OnePlus OTAs. Promote tested changes from `main` with a [release PR](tools/ota/README.md#promote-a-release). Merging alone does not publish or install an update.
 - `jesus-24.0` remains available for older checkouts. Switch to the appropriate branch below when preparing a new build.
 - `lineage-24.0` preserves the initial upstream branch. Track subsequent changes from [LineageOS/android](https://github.com/LineageOS/android) and review them before integration.
-- [Upstream notes](UPSTREAM.mkdn) describe LineageOS itself. Use the JesusOS URL below for this project.
+- [Upstream notes](UPSTREAM.mkdn) describe the original platform. Use the JesusOS URL below for this project.
 
 ### Initialize a platform workspace
 
-Start with the default manifest on an x86_64 Linux host with KVM. Follow the [LineageOS host setup instructions](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for build packages. Use an empty directory on an SSD separate from this Git checkout. Plan for 64 GB RAM and about 500 GiB free for one target including cache and headroom.
+Start with the default manifest on an x86_64 Linux host with KVM. Follow the [upstream host setup instructions](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for build packages. Use an empty directory on an SSD separate from this Git checkout. Plan for 64 GB RAM and about 500 GiB free for one target including cache and headroom.
 
 ```sh
 repo init -u https://github.com/Technet99m/JesusOS.git -b main --git-lfs --no-clone-bundle --depth=1
@@ -83,6 +83,10 @@ The following optional suites stay outside the product image. Use a fresh emulat
 Run `bun test tools` for host tests with simulated command-line tools. Keep credentials, proprietary files, signing keys, logs, screenshots and build outputs outside this public repository.
 
 ### OnePlus 8 Pro
+
+**JesusOS updates and help.** Signed builds are distributed privately. Use **Settings → System → System updates** for builds offered to your phone. If an upgrade is blocked or a download is missing, ask the person who supplied your build for the matching package and upgrade instructions. Packages from other distributions can have different signing keys.
+
+Report problems privately to the same contact. Include the JesusOS version from **About phone** and steps to reproduce the problem. For a correction to Dialer's helpline directory, include the country, organization and a public source for the correction. Leave out personal phone numbers, call history and device identifiers.
 
 After the [emulator acceptance tests](PLAN.md#oneplus-8-pro-sign-off), select the device manifest below and repeat the sync. It includes the same platform plus the device tree, shared hardware and kernel. Follow the [device build guide](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for vendor extraction and hardware builds.
 

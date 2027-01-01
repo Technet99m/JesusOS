@@ -16,7 +16,7 @@ apps/Assistant/build.sh "$out" apps/PanelTests
 ```
 
 For a separate stock SDK run, install platform 37 for the assistant resources or point `JESUSOS_ANDROID_JAR` at the platform tree’s `prebuilts/sdk/37.0/public/android.jar`. Build the panel with
-`apps/Assistant/build.sh "$out" apps/JesusAssistant`. The Lineage run requires
+`apps/Assistant/build.sh "$out" apps/JesusAssistant`. The JesusOS run requires
 the panel in the system image. Add `--panel "$out"` to the corresponding smoke
 command. The runner checks the install location and system Assist invocation,
 then runs these phases in order on the same guest.
@@ -63,7 +63,7 @@ then runs these phases in order on the same guest.
    The [editor test](../SelectionMenuTests/) checks the system selection
    menu separately.
 
-**Interrupt** (`-e phase interrupt`) runs alone on another fresh Lineage
+**Interrupt** (`-e phase interrupt`) runs alone on another fresh JesusOS
 emulator, with no earlier phase and nothing saved in the panel. It leaves a
 clock request awaiting approval, then interrupts it with the notification
 shade, Home, a turn to landscape and the lock screen. Each time the test first requires that the

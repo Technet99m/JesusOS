@@ -117,7 +117,7 @@ function config() {
       selected.length !== 0)
   )
     throw Error(
-      "Use --wg-users with --wireguard DIR and --debug-settings DIR alone on a single checksummed, provisioned Lineage boot",
+      "Use --wg-users with --wireguard DIR and --debug-settings DIR alone on a single checksummed, provisioned JesusOS boot",
     );
   function isolatedSuite(flag: (typeof isolated)[number], apk: string) {
     if (v[flag] === undefined) return;
@@ -135,7 +135,7 @@ function config() {
           flag +
           " DIR with " +
           apk +
-          " alone on a single checksummed, provisioned Lineage boot",
+          " alone on a single checksummed, provisioned JesusOS boot",
       );
     return dir;
   }
@@ -192,7 +192,7 @@ function config() {
       !existsSync(join(localAgent, "enter")))
   )
     throw Error(
-      "Use --local-agent DIR on one dedicated checksummed Lineage boot",
+      "Use --local-agent DIR on one dedicated checksummed JesusOS boot",
     );
   const agent = v["phone-agent"];
   if (agent !== undefined) {
@@ -263,7 +263,7 @@ function config() {
           ))))
   )
     throw Error(
-      "Use one of --lock-task DIR, --phone-runtime or --camera-ask with a dedicated provisioned checksummed Lineage boot and --jelly-selection DIR",
+      "Use one of --lock-task DIR, --phone-runtime or --camera-ask with a dedicated provisioned checksummed JesusOS boot and --jelly-selection DIR",
     );
   if (fast && (!ask || !jellySelection))
     throw Error("Use --agent-mode with --ask-screen and --jelly-selection DIR");
@@ -296,7 +296,7 @@ function config() {
       !/^:[0-9]+(?:[.][0-9]+)?$/.test(process.env.DISPLAY ?? ""))
   )
     throw Error(
-      "Manual T3 needs an isolated local X display and one clean checksummed, provisioned Lineage boot without test suites",
+      "Manual T3 needs an isolated local X display and one clean checksummed, provisioned JesusOS boot without test suites",
     );
   if (
     liveT3 !== undefined &&
@@ -308,7 +308,7 @@ function config() {
       "Use --live-t3 PROJECT_ID with an isolated Jelly test or --manual-t3",
     );
   if (v.checksums && image.kind !== "lineage")
-    throw Error("--checksums requires a Lineage image");
+    throw Error("--checksums requires a JesusOS image");
   const fixtures = v.fixtures && realpathSync(v.fixtures);
   if (v.power && !v.panel) throw Error("--power requires --panel DIR");
   if (v.panel && v["assist-role"])
@@ -339,7 +339,7 @@ function config() {
       if (!existsSync(join(manager, name)))
         throw Error("Incomplete manager fixture directory");
   if (v.wireguard && image.kind === "lineage" && !v["debug-settings"])
-    throw Error("Lineage --wireguard requires explicit --debug-settings DIR");
+    throw Error("JesusOS --wireguard requires explicit --debug-settings DIR");
   if (v.wireguard)
     for (const name of ["peers", "probe", "ProbeApp.apk", "ProfileTests.apk"])
       if (!existsSync(join(v.wireguard, name)))
@@ -356,7 +356,7 @@ function config() {
       !existsSync(join(selectionMenu, "SelectionMenuTests.apk")))
   )
     throw Error(
-      "Use --selection-menu DIR on checksummed, provisioned Lineage without --wireguard",
+      "Use --selection-menu DIR on checksummed, provisioned JesusOS without --wireguard",
     );
   const debugSettings =
     v["debug-settings"] && realpathSync(v["debug-settings"]);
@@ -378,13 +378,13 @@ function config() {
       !existsSync(join(debugSettings, "DebugSettingsTests.apk")))
   )
     throw Error(
-      "Use --debug-settings DIR only with a single, checksummed, provisioned Lineage --wireguard test and no other suites or snapshots",
+      "Use --debug-settings DIR only with a single, checksummed, provisioned JesusOS --wireguard test and no other suites or snapshots",
     );
   const adb = Bun.which("adb"),
     emulator = Bun.which("emulator");
   if (!emulator || !adb) throw Error("Put emulator and adb on PATH");
   if (v.provision && image.kind !== "lineage")
-    throw Error("--provision is only for disposable Lineage images");
+    throw Error("--provision is only for disposable JesusOS images");
   const root = resolve(import.meta.dir, "../..");
   let parent = resolve(v.out);
   while (!existsSync(parent)) parent = resolve(parent, "..");
@@ -685,7 +685,7 @@ async function run(c: Config, cold: number, ids: Set<string>) {
     }
   }
   async function launch(name: string, intent: string) {
-    // Lineage may still report Setup Wizard as HOME immediately after
+    // JesusOS may still report Setup Wizard as HOME immediately after
     // sys.boot_completed. Never launch it or re-provision on a reboot.
     const resolveActivity = async () => {
       const resolved = await shell(
@@ -1041,9 +1041,8 @@ async function run(c: Config, cold: number, ids: Set<string>) {
         );
       } else if (c.lockTask) {
         const { testLock } = await import("./lock-driver");
-        const { setupDarkThemeLab, runDarkThemeModel } = await import(
-          "./phone-agent"
-        );
+        const { setupDarkThemeLab, runDarkThemeModel } =
+          await import("./phone-agent");
         const restore = await setupDarkThemeLab(
           c.lockTask,
           id,

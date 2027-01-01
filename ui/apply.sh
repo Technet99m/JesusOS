@@ -7,8 +7,17 @@ if (($# != 2)) || [[ $1 != check && $1 != apply && $1 != revert ]]; then
 fi
 here=$(cd "$(dirname "$0")" && pwd) platform=$(realpath -e -- "$2")
 projects=(frameworks/base packages/overlays/Lineage packages/apps/ThemePicker
-  packages/apps/Launcher3 packages/apps/Settings packages/apps/LineageParts lineage-sdk vendor/lineage)
+  packages/apps/Launcher3 packages/apps/Settings packages/apps/LineageParts
+  packages/apps/SetupWizard packages/apps/Updater lineage-sdk vendor/lineage)
 target=$platform/vendor/jesus
+work=$(mktemp -d)
+trap 'find "$work" -delete' EXIT
+python3 -IB "$here/tools/branding.py" "$platform" "$work/branding"
+java "$here/tools/Art.java" "$here/vendor" "$work/recovery"
+recovery=$platform/bootable/recovery
+images=(res-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/images/{logo_image,logo_image_switch,fastbootd}.png)
+mkdir "$work/original"
+git -C "$recovery" archive HEAD -- "${images[@]}" | tar -xf - -C "$work/original"
 
 try() { # DIRECTION PROJECT: would the patch go on (or come off) cleanly?
   local flag=()
@@ -33,6 +42,27 @@ for project in "${projects[@]}"; do
     *:conflict | apply:applied | revert:absent) failed=1 ;;
   esac
 done
+
+# The recovery art is outside vendor/jesus. Only replace exact upstream files,
+# and only restore over our own output. Check every density before any edit.
+expected=original
+if [[ -e $target || -L $target ]]; then
+  expected=recovery
+  if [[ -L $target || -L $target/branding ]] || ! diff -qr --no-dereference "$work/branding" "$target/branding"; then
+    echo "Staged branding differs from the generated resources." >&2
+    failed=1
+  fi
+elif [[ $1 == revert ]] || try revert vendor/lineage; then
+  echo "Missing $target" >&2
+  failed=1
+fi
+for file in "${images[@]}"; do
+  if [[ $(realpath -e "$recovery/$file") != "$recovery/$file" ]] ||
+    ! cmp -s "$work/$expected/$file" "$recovery/$file"; then
+    echo "Unexpected recovery artwork at $file" >&2
+    failed=1
+  fi
+done
 [[ $1 == check ]] && exit "$failed"
 ((failed == 0)) || {
   echo "Nothing was changed." >&2
@@ -50,6 +80,8 @@ if [[ $1 == apply ]]; then
   while IFS=$'\t' read -r from to; do
     install -D -m 644 "$here/$from" "$target/$to"
   done < <(files)
+  cp -R "$work/branding" "$target/"
+  art=recovery
 else
   for project in "${projects[@]}"; do
     git -C "$platform/$project" apply --reverse "$here/patches/${project//\//_}.patch"
@@ -57,6 +89,13 @@ else
   while IFS=$'\t' read -r _ to; do
     [[ ! -e $target/$to ]] || rm -- "$target/$to"
   done < <(files)
+  while IFS= read -r -d '' file; do
+    rm -- "$target/branding/${file#"$work/branding/"}"
+  done < <(find "$work/branding" -type f -print0)
   [[ ! -d $target ]] || find "$target" -depth -type d -empty -delete
+  art=original
 fi
+for file in "${images[@]}"; do
+  install -m 644 "$work/$art/$file" "$recovery/$file"
+done
 echo "Done."

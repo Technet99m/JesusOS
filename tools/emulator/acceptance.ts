@@ -202,7 +202,7 @@ export function checkEvidence(dir: string, options: Options = {}): Result {
 
 function check(dir: string, options: Options, failures: string[]): Result {
   if (options.stock && (options.integrated || options.checksums))
-    throw Error("--integrated and --checksums require a Lineage run");
+    throw Error("--integrated and --checksums require a JesusOS run");
   if (options.integrated && !options.checksums)
     throw Error("--integrated requires --checksums");
   const panelFile = options.panelChecksums;
@@ -278,13 +278,13 @@ function check(dir: string, options: Options, failures: string[]): Result {
         image.tag === "lineage" &&
         matches(image.fingerprint, /:userdebug\//) &&
         String(image.fingerprint).includes(`/${product}/`),
-      "summary: unexpected Lineage image identity",
+      "summary: unexpected JesusOS image identity",
     );
     const hashes = object(summary.images) ? summary.images : {};
     need(
       Object.keys(hashes).length === images.length &&
         images.every((name) => matches(hashes[name], /^[0-9a-f]{64}$/)),
-      "summary: missing or invalid Lineage image hashes",
+      "summary: missing or invalid JesusOS image hashes",
     );
     if (receipt)
       for (const name of images)

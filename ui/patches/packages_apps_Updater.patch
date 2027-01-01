@@ -1,0 +1,48 @@
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -17,5 +17,6 @@
+     <!-- Directory where the downloads will be exported to.
+          The path is relative to the root of the external storage.-->
++    <!-- Modified for JesusOS -->
+-    <string name="export_path" translatable="false">LineageOS updates/</string>
++    <string name="export_path" translatable="false">JesusOS updates/</string>
+ 
+     <!--
+@@ -113,6 +114,6 @@
+ 
+     <!-- Banner -->
+-    <string name="brand_name" translatable="false">LineageOS</string>
+-    <string name="header_build_version" translatable="false">LineageOS <xliff:g id="version" example="23.2">%1$s</xliff:g></string>
++    <string name="brand_name" translatable="false">JesusOS</string>
++    <string name="header_build_version" translatable="false">JesusOS <xliff:g id="version" example="23.2">%1$s</xliff:g></string>
+     <string name="build_date">Build date</string>
+     <string name="security_update">Security update</string>
+@@ -127,6 +128,6 @@
+     <string name="updates_zero_state_description">New builds for this device will appear here when available.</string>
+ 
+-    <string name="list_build_version">LineageOS <xliff:g id="version" example="14.1">%1$s</xliff:g></string>
+-    <string name="list_build_version_date">LineageOS <xliff:g id="version" example="14.1">%1$s</xliff:g> - <xliff:g id="date" example="July 11, 2017">%2$s</xliff:g></string>
++    <string name="list_build_version">JesusOS <xliff:g id="version" example="14.1">%1$s</xliff:g></string>
++    <string name="list_build_version_date">JesusOS <xliff:g id="version" example="14.1">%1$s</xliff:g> - <xliff:g id="date" example="July 11, 2017">%2$s</xliff:g></string>
+     <string name="list_update_size">Update size: <xliff:g id="size" example="1.34 GB">%1$s</xliff:g></string>
+     <string name="list_security_update">Security update: <xliff:g id="date" example="Jan 2026">%1$s</xliff:g></string>
+diff --git a/app/src/main/java/org/lineageos/updater/updates/UpdateItem.kt b/app/src/main/java/org/lineageos/updater/updates/UpdateItem.kt
+--- a/app/src/main/java/org/lineageos/updater/updates/UpdateItem.kt
++++ b/app/src/main/java/org/lineageos/updater/updates/UpdateItem.kt
+@@ -257,3 +257,4 @@
+                 buildDate = "Apr 27",
++                // Modified for JesusOS
+-                buildVersion = "LineageOS 23.2",
++                buildVersion = stringResource(R.string.list_build_version, "23.2"),
+                 status = "",
+@@ -291,3 +292,3 @@
+                 buildDate = "Apr 27",
+-                buildVersion = "LineageOS 23.2",
++                buildVersion = stringResource(R.string.list_build_version, "23.2"),
+                 status = "",
+@@ -320,3 +321,3 @@
+                 buildDate = "Apr 27",
+-                buildVersion = "LineageOS 23.2",
++                buildVersion = stringResource(R.string.list_build_version, "23.2"),
+                 status = "Downloading",

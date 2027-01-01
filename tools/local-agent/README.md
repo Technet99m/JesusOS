@@ -1,6 +1,6 @@
 # Running an agent on the emulator
 
-There are two separate paths. Both target the checked x86_64 LineageOS 24.0
+There are two separate paths. Both target the checked x86_64 JesusOS 24.0
 userdebug phone. Keep all payloads, test signatures and evidence outside Git.
 
 ## Integrated client
