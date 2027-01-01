@@ -36,6 +36,11 @@ abstract class StoredSetting implements SystemControls.Control {
         }
     }
 
+    /** {@code absent} stands for a setting that nothing has stored yet. */
+    final int stored(String name, int absent) {
+        return Settings.System.getString(resolver, name) == null ? absent : stored(name);
+    }
+
     final void store(String name, int value) {
         Settings.System.putInt(resolver, name, value);
     }

@@ -30,6 +30,7 @@ const initial = {
   volume_max: 25,
   volume_fixed: 0,
   volume_2: 5,
+  volume_4: 5,
   ringer: 2,
   policy_access: 0,
   vibrator: 1,
@@ -166,12 +167,19 @@ function open(calls: Call[], pin = "10000") {
   calls.forEach(([name, args], i) =>
     send(i + 1, "tools/call", { name, arguments: args }),
   );
-  guest.stdin.end();
+  guest.stdin.flush();
   return guest;
 }
+/** Closes its input only after the last answer, as a chat does. */
 async function chat(calls: Call[], pin?: string) {
   const guest = open(calls, pin);
-  const replies = (await new Response(guest.stdout).text())
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const chunk of guest.stdout) {
+    text += decoder.decode(chunk, { stream: true });
+    if (text.split("\n").length > calls.length + 1) guest.stdin.end();
+  }
+  const replies = text
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));
@@ -341,7 +349,7 @@ check("locks the screen's rotation where it is", async () => {
   expect(state().screen_off_timeout).toBe(300000);
 });
 
-check("a request of a chat that has ended changes nothing", async () => {
+check("a request whose connection was lost changes nothing", async () => {
   // Android serves one request at a time. The slow one keeps the other waiting.
   setState({ radio_polls: 10000 });
   const slow = open([["system_set", { setting: "wifi", value: 0 }]]);
@@ -350,9 +358,33 @@ check("a request of a chat that has ended changes nothing", async () => {
   await Bun.sleep(1000);
   ended.kill("SIGKILL");
   await ended.exited;
+  slow.stdin.end();
   await slow.exited;
   const [light] = await chat([["system_get", { setting: "brightness" }]]);
   expect(log.match(/request/g)).toHaveLength(3);
   expect(light).toMatchObject({ value: 100 });
   expect(state().screen_brightness).toBe(100);
+});
+
+check("closing a chat drops the calls that still wait in it", async () => {
+  setState({ radio_polls: 10000 });
+  const ended = open([
+    ["system_set", { setting: "wifi", value: 0 }],
+    ["system_set", { setting: "brightness", value: 60 }],
+    ["system_set", { setting: "media_volume", value: 12 }],
+  ]);
+  for (let n = 0; n < 200 && !log.includes("request"); n++) await Bun.sleep(25);
+  ended.stdin.end();
+  expect(await ended.exited).toBe(0);
+  const [light] = await chat([["system_get", { setting: "brightness" }]]);
+  // Android saw the Wi-Fi call and this last read, and nothing in between.
+  expect(log.match(/request/g)).toHaveLength(2);
+  expect(light).toMatchObject({ value: 100 });
+  expect(state().volume).toBe(5);
+});
+
+check("reports an alarm volume that Do Not Disturb muted", async () => {
+  setState({ volume_4: 0 });
+  const [alarm] = await chat([["system_get", { setting: "alarm_volume" }]]);
+  expect(alarm).toMatchObject({ value: 0, min: 1, max: 25, mode: "muted" });
 });

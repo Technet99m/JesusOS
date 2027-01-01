@@ -7,7 +7,11 @@ import org.json.JSONObject;
 
 /** The request rules of org.jesusos.system.v1, without any Android state of its own. */
 final class SystemControls {
-    /** What Android reports at one moment, in the setting's own units. */
+    /**
+     * What Android reports at one moment, in the setting's own units. {@code min} and {@code max}
+     * limit what can be written and never depend on the value. Android can hold another value, and
+     * the mode then says why: "muted" for a volume of 0, "custom" for anything else.
+     */
     static final class Reading {
         final int value;
         final int min;
@@ -23,7 +27,9 @@ final class SystemControls {
             this.max = max;
             this.mode = mode;
             this.changing = changing;
-            if (value < min || value > max) throw new IllegalStateException();
+            boolean outside = value < min || value > max;
+            if (outside && !(mode.equals("custom") || (mode.equals("muted") && value == 0)))
+                throw new IllegalStateException();
         }
 
         Reading(int value, int min, int max, String mode) {

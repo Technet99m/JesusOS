@@ -171,6 +171,14 @@ public final class SystemEndpointTest {
         ok(set("ring_volume", 0), "ring_volume", 0, 0, 7, "muted");
         ok(get("ringer_mode"), "ringer_mode", 1, 0, 2, "vibrate");
 
+        // Do Not Disturb can mute alarms, and then ignores a new volume.
+        AudioManager.alarmsOff = true;
+        ok(get("alarm_volume"), "alarm_volume", 0, 1, 7, "muted");
+        error("unverified", set("alarm_volume", 4));
+        AudioManager.alarmsOff = false;
+        ok(get("alarm_volume"), "alarm_volume", 1, 1, 7, "normal");
+        ok(set("alarm_volume", 0), "alarm_volume", 1, 1, 7, "normal");
+
         // Silent mode needs Do Not Disturb access, in both directions.
         error("needs_consent", set("ringer_mode", 0));
         same(1, AudioManager.ringer);
@@ -205,7 +213,12 @@ public final class SystemEndpointTest {
         ok(set("screen_timeout", 999999), "screen_timeout", 1800, 15, 1800, "normal");
         // A value from elsewhere is reported as it is, and is no reason to fail.
         Settings.System.values.put(Settings.System.SCREEN_OFF_TIMEOUT, Integer.MAX_VALUE);
-        ok(get("screen_timeout"), "screen_timeout", 2147483, 15, 2147483, "normal");
+        ok(get("screen_timeout"), "screen_timeout", 2147483, 15, 1800, "custom");
+        // It does not widen what can be set.
+        ok(set("screen_timeout", 999999), "screen_timeout", 1800, 15, 1800, "normal");
+        Settings.System.values.put(Settings.System.SCREEN_OFF_TIMEOUT, 5_000);
+        ok(get("screen_timeout"), "screen_timeout", 5, 15, 1800, "custom");
+        ok(set("screen_timeout", 5), "screen_timeout", 15, 15, 1800, "normal");
         ok(set("screen_timeout", 60), "screen_timeout", 60, 15, 1800, "normal");
         UserManager.restriction = UserManager.DISALLOW_CONFIG_SCREEN_TIMEOUT;
         error("denied", set("screen_timeout", 120));
@@ -235,6 +248,17 @@ public final class SystemEndpointTest {
             error("denied", set(name, 0));
         State.put("accelerometer", 0);
         error("unsupported", get("auto_rotate"));
+
+        // A new phone has no stored rotation, and Android then uses the natural one.
+        reset();
+        Settings.System.values.remove(Settings.System.USER_ROTATION);
+        ok(get("screen_rotation"), "screen_rotation", 0, 0, 3, "automatic");
+        Settings.System.values.put(Settings.System.ACCELEROMETER_ROTATION, 0);
+        ok(get("screen_rotation"), "screen_rotation", 0, 0, 3, "locked");
+        ok(set("screen_rotation", 1), "screen_rotation", 1, 0, 3, "locked");
+        // Any other value that Android would not use is still an error.
+        Settings.System.values.put(Settings.System.USER_ROTATION, 4);
+        error("unavailable", get("screen_rotation"));
     }
 
     private static void wifi() throws Exception {
@@ -350,6 +374,7 @@ public final class SystemEndpointTest {
         AudioManager.volume = 12;
         AudioManager.limit = 30;
         AudioManager.muted = AudioManager.fixed = AudioManager.background = false;
+        AudioManager.alarmsOff = false;
         AudioManager.ringer = 2;
         Arrays.fill(AudioManager.levels, 5);
         Settings.System.values.put(Settings.System.SCREEN_OFF_TIMEOUT, 60_000);
@@ -434,15 +459,23 @@ public final class SystemEndpointTest {
     /** Everything the endpoint wrote before it closed the connection. */
     private static String send(String request) throws Exception {
         CompletableFuture<String> reply = new CompletableFuture<>();
+        LocalSocket[] socket = new LocalSocket[1];
         ByteArrayOutputStream out =
                 new ByteArrayOutputStream() {
+                    @Override
+                    public void write(byte[] bytes) throws IOException {
+                        // The probe for a closed connection must not leave its 1 ms for the reply.
+                        if (socket[0].timeout < 2000) throw new IOException("Try again");
+                        super.write(bytes);
+                    }
+
                     @Override
                     public void close() {
                         reply.complete(new String(toByteArray(), StandardCharsets.UTF_8));
                     }
                 };
         byte[] bytes = (request + "\n").getBytes(StandardCharsets.UTF_8);
-        LocalServerSocket.connect(
+        socket[0] =
                 new LocalSocket(
                         new InputStream() {
                             private int at;
@@ -454,7 +487,8 @@ public final class SystemEndpointTest {
                                 return -1;
                             }
                         },
-                        out));
+                        out);
+        LocalServerSocket.connect(socket[0]);
         return reply.get(5, TimeUnit.SECONDS);
     }
 

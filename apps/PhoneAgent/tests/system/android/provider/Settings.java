@@ -41,6 +41,11 @@ public final class Settings {
             return value;
         }
 
+        public static String getString(ContentResolver resolver, String name) {
+            Integer value = values.get(name);
+            return value == null ? null : value.toString();
+        }
+
         public static boolean putInt(ContentResolver resolver, String name, int value) {
             if (!granted || revokedLate) throw new SecurityException();
             values.put(name, value);

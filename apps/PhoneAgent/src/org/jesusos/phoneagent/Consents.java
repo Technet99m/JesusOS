@@ -48,7 +48,8 @@ final class Consents {
                 new Consent(
                         "do_not_disturb",
                         "Turn on Phone Use in Android's list of apps with Do Not Disturb access."
-                                + " Agents can then switch silent mode on or off.",
+                                + " Agents can then switch silent mode, and with it Do Not Disturb,"
+                                + " on or off.",
                         () ->
                                 context.getSystemService(NotificationManager.class)
                                         .isNotificationPolicyAccessGranted(),

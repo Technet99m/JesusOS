@@ -21,13 +21,12 @@ final class Volume implements SystemControls.Control {
 
     @Override
     public SystemControls.Reading read() {
-        String mode =
-                audio.isVolumeFixed() ? "fixed" : audio.isStreamMute(stream) ? "muted" : "normal";
+        // 0 while muted, even if the lowest volume that can be set is 1.
+        int value = audio.getStreamVolume(stream);
+        boolean muted = value == 0 && audio.isStreamMute(stream);
+        String mode = muted ? "muted" : audio.isVolumeFixed() ? "fixed" : "normal";
         return new SystemControls.Reading(
-                audio.getStreamVolume(stream), // 0 while muted.
-                audio.getStreamMinVolume(stream),
-                audio.getStreamMaxVolume(stream),
-                mode);
+                value, audio.getStreamMinVolume(stream), audio.getStreamMaxVolume(stream), mode);
     }
 
     @Override

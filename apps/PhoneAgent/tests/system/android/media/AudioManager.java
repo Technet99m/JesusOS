@@ -20,6 +20,9 @@ public class AudioManager {
 
     public static int ringer;
 
+    /** Do Not Disturb without alarms. The alarm volume reads 0, below its own minimum. */
+    public static boolean alarmsOff;
+
     private static boolean ringing(int stream) {
         return stream == STREAM_RING || stream == STREAM_NOTIFICATION;
     }
@@ -39,6 +42,7 @@ public class AudioManager {
 
     public boolean isStreamMute(int stream) {
         if (stream == STREAM_MUSIC) return muted;
+        if (stream == STREAM_ALARM) return alarmsOff;
         return ringing(stream) && (ringer != RINGER_MODE_NORMAL || levels[stream] == 0);
     }
 
@@ -59,7 +63,7 @@ public class AudioManager {
     public void setStreamVolume(int stream, int index, int flags) {
         if (flags != 0) throw new AssertionError("flags " + flags);
         // Android 17 drops the call without an error.
-        if (background) return;
+        if (background || (stream == STREAM_ALARM && alarmsOff)) return;
         if (stream == STREAM_MUSIC) {
             volume = Math.min(index, limit);
             muted = index == 0;

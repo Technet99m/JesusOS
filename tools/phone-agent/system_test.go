@@ -155,10 +155,22 @@ func TestSwitchResults(t *testing.T) {
 			`{"setting":"battery_level","value":64,"min":0,"max":100,"mode":"charging"}`, false},
 		{"system_get", `{"setting":"screen_rotation"}`, `{"ok":true,"setting":"screen_rotation","value":1,"min":0,"max":3,"mode":"automatic"}`,
 			`"note":"Auto-rotate is on, so Android does not use this value now."`, false},
+		// Android can hold a value that could not be set here.
+		{"system_get", `{"setting":"alarm_volume"}`, `{"ok":true,"setting":"alarm_volume","value":0,"min":1,"max":7,"mode":"muted"}`,
+			`{"setting":"alarm_volume","value":0,"min":1,"max":7,"mode":"muted","note":"It is muted."}`, false},
+		{"system_get", `{"setting":"screen_timeout"}`, `{"ok":true,"setting":"screen_timeout","value":7200,"min":15,"max":1800,"mode":"custom"}`,
+			`"value":7200,"min":15,"max":1800,"mode":"custom","note":"The present value is outside the range that can be set here."}`, false},
+		{"system_get", `{"setting":"alarm_volume"}`, `{"ok":true,"setting":"alarm_volume","value":9,"min":1,"max":7,"mode":"muted"}`, "no valid answer", true},
+		{"system_get", `{"setting":"alarm_volume"}`, `{"ok":true,"setting":"alarm_volume","value":0,"min":1,"max":7,"mode":"normal"}`, "no valid answer", true},
 		{"system_set", `{"setting":"wifi","value":0}`, `{"ok":false,"error":"airplane"}`, "Quick Settings. Nothing was changed.", true},
 		{"system_set", `{"setting":"wifi","value":0}`, `{"ok":false,"error":"refused"}`, "Android refused to switch it. Nothing was changed.", true},
 		{"system_set", `{"setting":"wifi","value":0}`, `{"ok":false,"error":"unverified"}`, "did not take effect", true},
 		{"system_set", `{"setting":"screen_rotation","value":1}`, `{"ok":false,"error":"automatic"}`, "Set auto_rotate to 0 first if the user wants that. Nothing was changed.", true},
+		// Changing the ringer for another reason must not end Do Not Disturb unnoticed.
+		{"system_set", `{"setting":"notification_volume","value":3}`, `{"ok":false,"error":"ringer"}`, "Ask the user before you set ringer_mode to 2 for this. Setting ringer_mode to 1 or 2 turns Do Not Disturb off", true},
+		{"system_get", `{"setting":"ringer_mode"}`, `{"ok":true,"setting":"ringer_mode","value":0,"min":0,"max":2,"mode":"silent"}`,
+			`"mode":"silent","note":"Do Not Disturb also shows as silent. Setting ringer_mode to 1 or 2 turns Do Not Disturb off`, false},
+		{"system_set", `{"setting":"ringer_mode","value":2}`, `{"ok":false,"error":"needs_consent"}`, "turns Do Not Disturb off", true},
 		// Each missing access names itself, and only the user can give it.
 		{"system_set", `{"setting":"bluetooth","value":1}`, `{"ok":false,"error":"needs_consent"}`, `args {"consent":"bluetooth"}. Only the user can allow it there. Nothing was changed.`, true},
 		{"system_set", `{"setting":"ringer_mode","value":0}`, `{"ok":false,"error":"needs_consent"}`, `args {"consent":"do_not_disturb"}. Only the user`, true},
@@ -184,6 +196,11 @@ func TestSettingsList(t *testing.T) {
 		t.Errorf("can read %s", got)
 	}
 	for _, s := range controls {
+		// The agent must know before its first call that these can end Do Not Disturb.
+		rings := s.name == "ring_volume" || s.name == "notification_volume" || s.name == "ringer_mode"
+		if rings != strings.Contains(s.about, "Do Not Disturb") {
+			t.Errorf("%s: %s", s.name, s.about)
+		}
 		if !word.MatchString(s.name) || s.consent != "" && settingConsents[s.consent] == "" {
 			t.Errorf("incomplete: %+v", s)
 		}
@@ -240,6 +257,59 @@ func TestSettingsRunInOrder(t *testing.T) {
 		if got := c.read(); got.ID != float64(i) || !strings.Contains(c.raw, `\"value\":`+strconv.Itoa(i)+`,`) {
 			t.Fatalf("answer %d: %s", i, c.raw)
 		}
+	}
+}
+
+// Once the chat is gone, nothing that still waits may reach Android.
+func TestSettingsEndWithTheChat(t *testing.T) {
+	input, in := io.Pipe()
+	first, sent := make(chan bool, 1), 0
+	y := newSystem("", 0)
+	// Only one call runs at a time, and each starts after the one before it.
+	y.exchange = func(ctx context.Context, _ json.RawMessage) (json.RawMessage, bool, error) {
+		if sent++; sent == 1 {
+			first <- true
+		}
+		select {
+		case <-ctx.Done():
+			return nil, true, ctx.Err()
+		case <-time.After(time.Second):
+			return json.RawMessage(`{}`), true, nil
+		}
+	}
+	var out strings.Builder
+	s, done := &server{out: &out, system: y}, make(chan bool)
+	go func() {
+		s.serve(input)
+		close(done)
+	}()
+	for i := range 3 {
+		io.WriteString(in, `{"jsonrpc":"2.0","id":`+strconv.Itoa(i)+`,"method":"tools/call","params":{"name":"system_set","arguments":{"setting":"brightness","value":9}}}`+"\n")
+	}
+	<-first
+	in.Close()
+	<-done
+	if sent != 1 || out.Len() > 0 {
+		t.Errorf("sent %d, answered %q", sent, out.String())
+	}
+}
+
+// A cancellation that names no call must not cancel all of them.
+func TestSettingsIgnoreNamelessCancellation(t *testing.T) {
+	release := make(chan bool)
+	c := settings(t, func(ctx context.Context, _ json.RawMessage) (json.RawMessage, bool, error) {
+		<-release
+		return json.RawMessage(`{"ok":true,"setting":"brightness","value":9,"min":1,"max":255,"mode":"manual"}`), true, ctx.Err()
+	})
+	c.start("system_set", `{"setting":"brightness","value":9}`)
+	c.write(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{}}`)
+	c.write(`{"jsonrpc":"2.0","id":99,"method":"ping"}`)
+	if got := c.read(); got.ID != float64(99) {
+		t.Fatalf("ping: %s", c.raw)
+	}
+	close(release)
+	if content, failed := c.result(); failed {
+		t.Errorf("%v", content)
 	}
 }
 

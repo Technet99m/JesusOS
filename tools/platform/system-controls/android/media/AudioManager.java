@@ -18,7 +18,7 @@ public final class AudioManager {
     }
 
     public int getStreamMinVolume(int stream) {
-        return State.get("volume_min");
+        return stream == STREAM_ALARM ? 1 : State.get("volume_min");
     }
 
     public int getStreamMaxVolume(int stream) {

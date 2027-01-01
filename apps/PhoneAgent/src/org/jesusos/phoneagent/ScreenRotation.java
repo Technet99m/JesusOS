@@ -13,8 +13,9 @@ final class ScreenRotation extends StoredSetting {
 
     @Override
     public SystemControls.Reading read() {
-        return new SystemControls.Reading(
-                stored(Settings.System.USER_ROTATION), 0, 3, automatic() ? "automatic" : "locked");
+        // A new phone has none stored, and Android then uses the natural rotation.
+        int rotation = stored(Settings.System.USER_ROTATION, 0);
+        return new SystemControls.Reading(rotation, 0, 3, automatic() ? "automatic" : "locked");
     }
 
     @Override

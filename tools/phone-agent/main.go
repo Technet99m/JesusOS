@@ -590,7 +590,9 @@ func (s *server) handle(line []byte) {
 	if !asked {
 		if method == "notifications/cancelled" {
 			if s.system != nil {
-				s.cancelSystem(string(params["requestId"]))
+				if id := string(params["requestId"]); id != "" {
+					s.cancelSystem(id)
+				}
 				return
 			}
 			if s.device != nil {
@@ -670,7 +672,8 @@ func (s *server) handle(line []byte) {
 }
 
 // serve reads newline-delimited JSON-RPC until input ends. It then answers every
-// call or, in interactive mode, cancels it together with the run. Actions mode cancels too.
+// call or, in interactive mode, cancels it together with the run. System and actions mode
+// cancel too.
 func (s *server) serve(in io.Reader) {
 	reader := bufio.NewReaderSize(in, maxLine)
 	for {
@@ -692,8 +695,12 @@ func (s *server) serve(in io.Reader) {
 	if s.interactive {
 		s.close()
 	}
+	// Nobody is left to hear the answer.
+	if s.system != nil {
+		s.cancelSystem("")
+	}
 	if s.device != nil {
-		s.cancelDevice("") // Nobody is left to hear the answer.
+		s.cancelDevice("")
 	}
 	s.calls.Wait()
 }

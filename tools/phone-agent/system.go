@@ -38,6 +38,9 @@ const (
 	disturb = "do_not_disturb"
 )
 
+// Android turns Do Not Disturb off when an app picks an audible ringer mode, and on for silent.
+const endsDisturb = "Setting ringer_mode to 1 or 2 turns Do Not Disturb off, and 0 turns it on, so tell the user if they did not ask for that."
+
 var controls = []setting{
 	{name: "brightness", about: "the screen brightness"},
 	{name: "adaptive_brightness", about: "0 off or 1 on. Android then adjusts the brightness by itself", choices: 2},
@@ -45,11 +48,11 @@ var controls = []setting{
 	{name: "auto_rotate", about: "0 off or 1 on. Off keeps the present rotation", choices: 2},
 	{name: "screen_rotation", about: "the locked rotation in quarter turns: 0 is the natural one, 1 and 3 are landscape on a phone. Needs auto_rotate off, and an app can still insist on its own", choices: 4},
 	{name: "media_volume", about: "the volume of music, video and games"},
-	{name: "ring_volume", about: "the volume of incoming calls. 0 means vibrate"},
-	{name: "notification_volume", about: "the volume of notifications"},
+	{name: "ring_volume", about: "the volume of incoming calls. 0 means vibrate. Raising it from silent can turn Do Not Disturb off, so tell the user"},
+	{name: "notification_volume", about: "the volume of notifications. Fixed at 0 on vibrate, silent or Do Not Disturb"},
 	{name: "alarm_volume", about: "the volume of alarms"},
 	{name: "call_volume", about: "the volume of the other person in a call"},
-	{name: "ringer_mode", about: "0 silent, 1 vibrate or 2 normal", choices: 3, consent: disturb},
+	{name: "ringer_mode", about: "0 silent, 1 vibrate or 2 normal. Do Not Disturb also shows as 0. " + strings.TrimSuffix(endsDisturb, "."), choices: 3, consent: disturb},
 	{name: "wifi", about: "the Wi-Fi switch, 0 off or 1 on. Turning it off can disconnect this chat", choices: 2},
 	{name: "bluetooth", about: "the Bluetooth switch, 0 off or 1 on. Turning it off disconnects headphones, watches and keyboards", choices: 2, consent: nearby},
 	{name: "battery_level", about: "the battery charge in percent. Read only", readOnly: true},
@@ -85,7 +88,7 @@ var settingErrors = map[string]string{
 	"refused":     "Android refused to switch it.",
 	"airplane":    "Airplane mode is on, and only the user can change Wi-Fi then. Ask them to do it in Quick Settings.",
 	"automatic":   "Auto-rotate is on, so Android would ignore a locked rotation. Set auto_rotate to 0 first if the user wants that.",
-	"ringer":      "The phone is on vibrate or silent, which keeps notifications quiet. Set ringer_mode to 2 first if the user wants that.",
+	"ringer":      "The phone is on vibrate or silent, which keeps notifications quiet. Ask the user before you set ringer_mode to 2 for this. " + endsDisturb,
 	"fixed":       "The current audio output or device has no adjustable level.",
 	"read_only":   "Android does not let the settings service change this.",
 	"unsupported": "This phone does not have it.",
@@ -96,12 +99,12 @@ var settingErrors = map[string]string{
 // Missing access that only the user can give, on Android's own page.
 var settingConsents = map[string]string{
 	nearby:  "Phone Use does not have Android's Nearby devices permission, which turning Bluetooth on or off needs.",
-	disturb: "Phone Use does not have Android's Do Not Disturb access, which entering or leaving silent mode needs. Vibrate does not need it.",
+	disturb: "Phone Use does not have Android's Do Not Disturb access, which entering or leaving silent mode needs. Do Not Disturb also shows as silent. " + endsDisturb,
 }
 
 const (
 	systemInstructions = "Use system_get and system_set for the phone's sound, screen, Wi-Fi and Bluetooth switches and battery. They work in the background, whatever app is open and with Phone Use off, so never start a phone task or use a shell for a setting in their list. Change one only when the user asks for it. The user is not asked again, so do not ask for a confirmation either. They cannot pair a device, join or edit a network, or open Android's settings. " + settingUnits + " " + settingHonesty
-	settingUnits       = "Values are integers between min and max. Volumes and brightness are raw Android units, whose range differs between phones and audio outputs. For a percentage or a relative change, call system_get first and calculate from its value and range. Brightness units are not positions of Android's brightness slider, which is not linear, so do not claim a slider percentage."
+	settingUnits       = "Set integers between min and max. Volumes and brightness are raw Android units, whose range differs between phones and audio outputs. For a percentage or a relative change, call system_get first and calculate from its value and range. Brightness units are not positions of Android's brightness slider, which is not linear, so do not claim a slider percentage."
 	settingHonesty     = "Report the value that Android returned, never the one you asked for, and mention any note. If a call fails, say so."
 )
 
@@ -118,7 +121,7 @@ func systemTools() []object {
 	return []object{{
 		"name":        "system_get",
 		"title":       "Read a phone setting",
-		"description": "Read one setting or the battery from Android, without changing anything. Returns JSON {setting, value, min, max, mode, note}. mode says more about the value, such as adaptive, muted, charging or turning_on. " + settingUnits,
+		"description": "Read one setting or the battery from Android, without changing anything. Returns JSON {setting, value, min, max, mode, note}. min and max limit what can be set, and the present value can lie outside them. mode says more about the value, such as adaptive, muted, charging or turning_on. " + settingUnits,
 		"inputSchema": schema(object{"setting": about(false)}, "setting"),
 		"annotations": object{"readOnlyHint": true, "openWorldHint": false},
 	}, {
@@ -212,7 +215,12 @@ func (r settingRequest) resultFrom(raw json.RawMessage) object {
 		return fail(message + " Nothing was changed.")
 	}
 	if reply.Setting != r.Setting || reply.Value == nil || reply.Min == nil || reply.Max == nil ||
-		*reply.Min > *reply.Value || *reply.Value > *reply.Max || !word.MatchString(reply.Mode) {
+		*reply.Min > *reply.Max || !word.MatchString(reply.Mode) {
+		return r.unconfirmed()
+	}
+	// The range is what can be set. Android can hold another value, and the mode says why.
+	outside := *reply.Value < *reply.Min || *reply.Value > *reply.Max
+	if outside && reply.Mode != "custom" && (reply.Mode != "muted" || *reply.Value != 0) {
 		return r.unconfirmed()
 	}
 	result := struct {
@@ -238,6 +246,10 @@ func (r settingRequest) resultFrom(raw json.RawMessage) object {
 	switch result.Mode {
 	case "adaptive":
 		notes = append(notes, "Adaptive brightness is on, so Android can change the value again by itself.")
+	case "custom":
+		notes = append(notes, "The present value is outside the range that can be set here.")
+	case "silent":
+		notes = append(notes, "Do Not Disturb also shows as silent. "+endsDisturb)
 	case "muted":
 		notes = append(notes, "It is muted.")
 	case "turning_on", "turning_off":
@@ -299,7 +311,10 @@ func (s *server) callSystem(id json.RawMessage, tool string, args json.RawMessag
 		if before != nil {
 			<-before
 		}
-		result := s.system.perform(ctx, request)
+		result := fail("The call ended before its turn. Nothing was changed.")
+		if ctx.Err() == nil {
+			result = s.system.perform(ctx, request)
+		}
 		s.mu.Lock()
 		delete(s.system.active, mine)
 		cancelled := mine.cancelled
@@ -310,13 +325,13 @@ func (s *server) callSystem(id json.RawMessage, tool string, args json.RawMessag
 	})
 }
 
-// cancelSystem stops a call that is still waiting. One that Android already has may
-// still take effect.
+// cancelSystem stops one call, or all of them without an id. A waiting call is never sent.
+// One that Android already has may still take effect.
 func (s *server) cancelSystem(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for active := range s.system.active {
-		if active.id == id {
+		if id == "" || active.id == id {
 			active.cancelled = true
 			active.cancel()
 		}

@@ -84,10 +84,10 @@ final class SystemEndpoint extends Thread {
             } catch (IOException | JSONException malformed) {
                 request = new JSONObject(); // Answered as invalid.
             }
+            String reply = controls.answer(request, () -> gone(peer));
+            peer.setSoTimeout(2000); // Android limits writes too, and gone() leaves 1 ms.
             OutputStream out = peer.getOutputStream();
-            out.write(
-                    (controls.answer(request, () -> gone(peer)) + "\n")
-                            .getBytes(StandardCharsets.UTF_8));
+            out.write((reply + "\n").getBytes(StandardCharsets.UTF_8));
             out.flush();
         } catch (IOException | RuntimeException gone) {
             // The runtime reports a missing reply as an unknown outcome.

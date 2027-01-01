@@ -38,11 +38,10 @@ func codexArgs() string {
 	// Android checks Phone Use access for app discovery and grants a task
 	// to the current chat turn. Prompting in T3 for each tap would require
 	// leaving the app under control. This setting applies only to the
-	// built-in phone and system servers, never to shell commands.
+	// built-in phone, system and device servers, never to shell commands.
 	args += ` -c 'mcp_servers.phone={command="/product/bin/jos/phone-mcp",args=["--android","--interactive"],env_vars=["CODEX_HOME"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
-	// Media volume and brightness only, in the background and without Phone Use.
+	// A closed list of ordinary phone settings, in the background and without Phone Use.
 	// Android checks this runtime, limits values to the range and reads them back.
-	// It may ask the user first, so a call can take a while.
 	args += ` -c 'mcp_servers.system={command="/product/bin/jos/phone-mcp",args=["--android","--system"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
 	// Typed device actions. Android decides which ones wait for the user, asks on the phone
 	// for up to two minutes and runs the action itself. Approving the tool call here does

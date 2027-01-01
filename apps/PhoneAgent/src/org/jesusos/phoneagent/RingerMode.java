@@ -8,7 +8,8 @@ import android.os.Vibrator;
 
 /**
  * Android's ringer mode: 0 silent, 1 vibrate, 2 normal. Android ties silent to Do Not Disturb, so
- * entering or leaving it needs the access that only the owner can give.
+ * entering or leaving it needs the access that only the owner can give. Do Not Disturb also reads
+ * as silent here, and another mode ends it.
  */
 final class RingerMode implements SystemControls.Control {
     private static final String[] MODES = {"silent", "vibrate", "normal"};

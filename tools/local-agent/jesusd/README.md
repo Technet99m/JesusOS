@@ -63,15 +63,16 @@ lists them, `device_run` runs those that need no question and `device_request` a
 to approve one exact action, which then runs once. See
 [Device actions](../../../apps/PhoneAgent/README.md#device-actions).
 
-Media volume and screen brightness have their own process, `phone-mcp --android --system`.
-`system_get` reads one of them and `system_set` changes it, in raw Android units. Both
-use the abstract socket `org.jesusos.system.v1` of the signed controller, with the same
-peer checks as Phone Use. They need no task, screen access or open chat, so they work
-with Phone Use off and another app in front. Android limits a value to its range and
-reads it back. The tool reports that value, and says so if the range limited it, if
-adaptive brightness can move it again, or if the outcome is unknown.
+Ordinary phone settings have their own process, `phone-mcp --android --system`: display,
+rotation, volumes, ringer, Wi-Fi and Bluetooth on or off, and the battery as read-only.
+`system_get` reads one and `system_set` changes it. Both use the abstract socket
+`org.jesusos.system.v1` of the signed controller, with the same peer checks as Phone
+Use. They need no task, screen access or open chat, so they work with Phone Use off and
+another app in front. Android limits a value to its range and reads it back. The tool
+reports that value, and says so if the range limited it, if Android still works on it,
+if the owner must allow it first, or if the outcome is unknown.
 
-The automatic approval setting applies only to these two servers. Shell commands
+The automatic approval setting applies only to these three servers. Shell commands
 keep their existing approval policy.
 
 The default T3 provider gets Android DNS and CA support through a loopback relay. Its temporary password lives in the private provider home. Processes that share the runtime UID can read it. The relay accepts TLS tunnels to the sign-in and model hosts on port 443. If it cannot start, local threads remain available.

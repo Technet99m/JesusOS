@@ -35,6 +35,10 @@ public final class Settings {
             return State.get(name);
         }
 
+        public static String getString(ContentResolver resolver, String name) {
+            return Integer.toString(State.get(name));
+        }
+
         public static boolean putInt(ContentResolver resolver, String name, int value) {
             if (!State.is("write_settings")) throw new SecurityException();
             State.put(name, value);

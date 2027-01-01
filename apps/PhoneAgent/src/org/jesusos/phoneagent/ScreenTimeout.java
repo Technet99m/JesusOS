@@ -18,9 +18,9 @@ final class ScreenTimeout extends StoredSetting {
     @Override
     public SystemControls.Reading read() {
         int seconds = stored(Settings.System.SCREEN_OFF_TIMEOUT) / 1000;
-        // Another tool may have stored a value outside the usual range. Report it as it is.
-        return new SystemControls.Reading(
-                seconds, Math.min(MIN, seconds), Math.max(MAX, seconds), "normal");
+        // Another tool may have stored a value outside the range. Report it, but never extend it.
+        boolean custom = seconds < MIN || seconds > MAX;
+        return new SystemControls.Reading(seconds, MIN, MAX, custom ? "custom" : "normal");
     }
 
     @Override

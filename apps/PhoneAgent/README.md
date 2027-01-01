@@ -76,7 +76,7 @@ These changes ask nobody, so the list in [SystemEndpoint](src/org/jesusos/phonea
 | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------- |
 | `brightness`                                                                        | 1 to 255 on Android’s linear scale, not the percentage of the slider | `manual`, `adaptive`                     |
 | `adaptive_brightness`                                                               | 0 or 1                                                               | `off`, `on`                              |
-| `screen_timeout`                                                                    | 15 to 1800 seconds                                                   | `normal`                                 |
+| `screen_timeout`                                                                    | 15 to 1800 seconds                                                   | `normal`, `custom`                       |
 | `auto_rotate`                                                                       | 0 or 1. Turning it off locks the present rotation                    | `off`, `on`                              |
 | `screen_rotation`                                                                   | 0 to 3 quarter turns. Only with auto-rotate off                      | `locked`, `automatic`                    |
 | `media_volume`, `ring_volume`, `notification_volume`, `alarm_volume`, `call_volume` | Android’s steps. Zero mutes, where Android allows it                 | `normal`, `muted`, `fixed`               |
@@ -85,10 +85,12 @@ These changes ask nobody, so the list in [SystemEndpoint](src/org/jesusos/phonea
 | `battery_level`                                                                     | 0 to 100, read only                                                  | `charging`, `discharging`                |
 | `battery_saver`                                                                     | 0 or 1, read only                                                    | `off`, `on`                              |
 
+- `min` and `max` limit what can be set and never depend on the present value. Android can hold another value: a stream that it muted reads 0 with the mode `muted`, even if the lowest volume is 1, and a timeout set elsewhere reads as it is with the mode `custom`.
+- Android shows Do Not Disturb as the ringer mode `silent`. Setting `vibrate` or `normal` turns Do Not Disturb off, and setting `silent` turns it on. Raising `ring_volume` from silent can turn it off too. The tools tell the agent to mention that.
 - `value` is always read from Android after the change. It can differ from the request: the endpoint limits it to `min` and `max`, and Android can apply its own limit. Compare the two.
 - A change of brightness never turns adaptive brightness off, so Android can move the value again. A panel can have a higher physical minimum than the stored value shows.
 - `wifi` and `bluetooth` are switches only. Android reconnects to what the owner saved. There is no way to scan, pair, join a network or read a name or address. Android switches them in the background. The endpoint waits up to three seconds, then reports `turning_on` or `turning_off`. A radio that is turning on still has the value 0, and one that is turning off still has 1.
-- A request whose connection was closed while it waited for others changes nothing.
+- A request whose connection was closed while it waited for others changes nothing. `phone-mcp` drops its waiting calls when the chat closes its input.
 - Dark theme, airplane mode and the Battery Saver switch need permissions that Android gives only to privileged apps, so they are not offered.
 
 | Error           | Meaning                                                                          |
