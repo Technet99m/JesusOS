@@ -35,6 +35,10 @@ cpSync(join(input, "res"), join(stage, "res"), {
   recursive: true,
   filter: (path) => !path.endsWith("voice_interaction.xml"),
 });
+// The assistant's screens use some of Quick Chat's strings.
+cpSync(join(root, "apps/QuickChat/res"), join(stage, "res"), {
+  recursive: true,
+});
 function change(s: string, pattern: string | RegExp, to: string) {
   const parts = s.split(pattern);
   if (parts.length !== 2) throw Error("Expected one match: " + pattern);

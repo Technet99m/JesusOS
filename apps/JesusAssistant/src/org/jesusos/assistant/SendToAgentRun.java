@@ -121,18 +121,15 @@ final class SendToAgentRun {
     private void handOver() {
         // Until it has a name nothing else can follow it, and a stop must not get lost.
         if (state.live() && (stopping || state.threadId.isEmpty())) return;
-        if (state.live()) {
-            LiveReply live = LiveReply.get(app);
-            // Another conversation keeps its card. This one is in Agents either way.
-            if (!live.live())
-                live.follow(
-                        state.environmentId,
-                        state.threadId,
-                        state.turnId,
-                        state.messageId,
-                        !remote,
-                        state.route);
-        }
+        if (state.live())
+            LiveReply.get(app)
+                    .follow(
+                            state.environmentId,
+                            state.threadId,
+                            state.turnId,
+                            state.messageId,
+                            !remote,
+                            state.route);
         close();
     }
 

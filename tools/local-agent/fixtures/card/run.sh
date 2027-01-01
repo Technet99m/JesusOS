@@ -9,17 +9,18 @@ die() {
 
 build_limit=180
 case ${1-} in
-card) tests=(TestCardRealServer) limit=140 slow=0 ;;
+card) tests=(TestCardRealServer TestCardAskRealServer) limit=200 slow=0 ;;
+ask) tests=(TestCardAskRealServer) limit=140 slow=0 ;;
 peer) tests=(TestPeerCardRealServer) limit=140 slow=0 ;;
-all) tests=(TestCardRealServer TestPeerCardRealServer TestQuickRealServer) limit=280 slow=0 ;;
+all) tests=(TestCardRealServer TestCardAskRealServer TestPeerCardRealServer TestQuickRealServer) limit=340 slow=0 ;;
 draft) tests=(TestPeerCardRealServer) limit=260 slow=0 ;;
 slow-peer) tests=(TestPeerCardRealServer) limit=440 slow=0 ;;
 slow) tests=(TestCardRealServer) limit=440 slow=1 ;; # One reply takes over 5 minutes.
-*) die "usage: run.sh card|peer|all|slow|slow-peer|draft" ;;
+*) die "usage: run.sh card|ask|peer|all|slow|slow-peer|draft" ;;
 esac
 
 if [[ ${2-} != --inside ]]; then
-  [[ $# == 1 ]] || die "usage: run.sh card|peer|all|slow|slow-peer|draft"
+  [[ $# == 1 ]] || die "usage: run.sh card|ask|peer|all|slow|slow-peer|draft"
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
   # Messages name the variable, never its value.
   for name in JESUSD_T3 BUN GO; do

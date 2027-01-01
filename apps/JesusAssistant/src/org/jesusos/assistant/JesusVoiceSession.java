@@ -65,6 +65,10 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         super.onShow(args, flags);
         drop();
         ScreenCapture.clear();
+        if (QuickChatSettings.ignored(getContext(), args)) {
+            hide();
+            return;
+        }
         ScreenCapture.stage = "gesture";
         long now = SystemClock.elapsedRealtime();
         boolean settled = now - lastRequest >= TIMEOUT_MS;

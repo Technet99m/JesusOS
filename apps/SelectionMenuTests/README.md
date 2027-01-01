@@ -1,7 +1,7 @@
 # Text selection menu test
 
 This test-only APK instruments its own process. It checks that an ordinary app,
-without a package query, offers **Use in Agents** in Android's
+without a package query, offers **Use in T3 Code** in Android's
 text selection menu. It declares no queries, permissions or exported components.
 Do not add any, because they could hide a missing `forceQueryable` on the
 assistant. Keep the APK out of the system image.
@@ -39,7 +39,7 @@ and `passed=discovery,menu,preview,discard,unchanged`.
    and that global system package visibility is off. The caller must fail to see
    the calculator but discover the original assistant on the product partition.
    It requires exactly one assistant target,
-   `.ShareActivity`, exported from a system app and labeled **Use in Agents**.
+   `.ShareActivity`, exported from a system app and labeled **Use in T3 Code**.
 2. **menu** selects two known words in the test's own `EditText` with a view ID and finds the
    assistant's item in the menu that Android opens, including its overflow list.
 3. **preview** chooses that item and requires the assistant's preview to quote

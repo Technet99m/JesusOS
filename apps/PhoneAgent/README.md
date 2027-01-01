@@ -3,9 +3,9 @@
 Phone Use lets a model operate supported apps through Android accessibility. The [Feedback Lab demo](../PhoneUse/README.md) remains a separate regression fixture.
 The controller accepts the JesusOS x86_64 development emulator. On the OnePlus 8 Pro it requires a built-in, non-test controller and the `OnePlus` brand. The product and device must match either `lineage_instantnoodlep` and `instantnoodlep` respectively, or the upstream override `OnePlus8Pro` for both. Both require a userdebug build, an unlocked primary user and explicit Phone access. This does not enable release builds or relax the emulator-only lab connection.
 
-Open **Agents** on the unlocked English userdebug phone. Sign in once with a test account. Ask questions and request actions in the same local T3 conversation. The model decides when it needs the phone. Use synthetic data only.
+Open **T3 Code** on the unlocked English userdebug phone. Sign in once with a test account. Ask questions and request actions in the same local T3 conversation. The model decides when it needs the phone. Use synthetic data only.
 
-For tasks in apps, long-press **Agents**, open **Settings** → **Phone access** and review the warning. Turn it on and enable **Phone Use** in Android Accessibility settings. These permissions are independent of sign-in.
+For tasks in apps, long-press **T3 Code**, open **Settings** → **Phone access** and review the warning. Turn it on and enable **Phone Use** in Android Accessibility settings. These permissions are independent of sign-in.
 
 - Ask “Which apps can you use?” to list available apps without opening one or reading a screen. All supported apps are available by default. Exclude individual apps under **Phone access** → **Manage app access**.
 - Ask “Open Clock” or [try adding a test contact](../ContactVerificationTests/README.md). Leave the local T3 conversation in front. The model can switch between allowed apps, including Files, Browser and ordinary Settings pages, without another prompt. Other local threads can also request access while the chat is visible. The requesting conversation can retain app text and window images.
@@ -35,6 +35,15 @@ The launcher runs `/product/bin/jos/phone-mcp --android --task-stdin` for that t
 - If another allowed app is in front after a launch and is not such a picker, the result depends on its Android task. A different task from before the launch ends the run with `handoff`. Finish or go back from the screen in front, then ask again. The same task or an unknown one ends it with `window`, because the app may have been slow or failed to open.
 
 The separate manual controller and lock-screen path retain their narrower actions, limits and Android result checks. Only the dedicated theme path expects a night-mode configuration change.
+
+## Ask me before
+
+Three rules decide which actions wait for the user, in any app: **messages** and **calendar** changes are on, **settings** changes are off. T3 Code shows them under **Ask me before**. Only the built-in, same-signer assistant may read them with `askRules` or change them with `setAskRule`.
+
+- The controller checks the screen right before it taps, and holds the run. The model can't answer or skip this. System controls follow the settings rule too.
+- The question names the app and shows the message it found. Quick Chat shows it when the card is on the screen, otherwise a bar over the app does. **Send** or **Save** goes on, **Edit** replaces the message first, and **Skip** refuses.
+- After an answer, the controller reads the screen again. If the app, the message or the control changed, nothing is tapped. A locked phone never counts as an answer.
+- It only knows what is on the screen. An unclear control next to a written message counts as its Send button, so some harmless taps ask as well. An app that hides its text or sends without a tap can get past it. Don't rely on the rules with real accounts.
 
 ## Guest transport
 
@@ -147,6 +156,6 @@ The signed assistant can request one edit after a tap on the card. Phone Use wai
 - `cancelDraft`, touch, a key press, display changes, locking or revoking access prevent pending edits. A completed edit is not undone.
 - The existing app exclusions, locked and protected window checks apply. The provider accepts calls only from the signed, built-in assistant. Only `inspectDraft` can return an excerpt. The provider never returns the window image. The general chat task still requires the assistant in front.
 
-For regular Phone Use tasks, the assistant can observe `content://org.jesusos.phoneagent.tasks/active` and call `overview` after a change. Once the result is visible in the card, `shown` with that exact result ID dismisses the finished bar. It cannot dismiss an active task.
+For regular Phone Use tasks, the assistant can observe `content://org.jesusos.phoneagent.tasks/active` and call `overview` after a change. Once the result is visible in the card, `shown` with that exact result ID dismisses the finished bar. It cannot dismiss an active task. `call` names the tool call that started the current or last task, as a SHA-256 digest of its Codex turn ID and call ID. It is empty for other tasks. The assistant ends only the chat that made this call, and no chat if it finds none. A waiting question carries the same `call`, or none if it is about a phone setting without a task.
 
 See [the isolated insertion test](../PhoneAgentTests/DraftInsertTests/README.md) for a controller-only check.

@@ -141,6 +141,105 @@ const turn = (id: string, status: string, began: number) => ({
   durationMs: status === "inProgress" ? null : Date.now() - began,
 });
 
+// Requests to the client and their replies.
+const asked = new Map<string, (result: any) => void>();
+const ask = (method: string, params: object, stop: AbortSignal) =>
+  new Promise<any>((done) => {
+    const id = uuid();
+    asked.set(id, done);
+    stop.addEventListener("abort", () => done(null), { once: true });
+    say({ id, method, params });
+  }).finally(() => asked.clear());
+
+// A plan, a command that needs approval, and a question. Sent by TestCardAskRealServer.
+async function work(
+  ids: { threadId: string; turnId: string },
+  cwd: string,
+  stop: AbortSignal,
+) {
+  const plan = (first: string, second: string) =>
+    note("turn/plan/updated", {
+      ...ids,
+      explanation: null,
+      plan: [
+        { step: "Read the list", status: first },
+        { step: "Ask about the color", status: second },
+      ],
+    });
+  plan("inProgress", "pending");
+  const id = uuid(),
+    command = "cat shopping.txt";
+  const item = (status: string, output: string | null) => ({
+    type: "commandExecution",
+    id,
+    command,
+    cwd,
+    processId: null,
+    source: "agent",
+    status,
+    commandActions: [],
+    aggregatedOutput: output,
+    exitCode: output === null ? null : 0,
+    durationMs: output === null ? null : 5,
+  });
+  note("item/started", {
+    ...ids,
+    item: item("inProgress", null),
+    startedAtMs: Date.now(),
+  });
+  const approval = await ask(
+    "item/commandExecution/requestApproval",
+    {
+      ...ids,
+      itemId: id,
+      command,
+      cwd,
+      reason: "Needs the list",
+      startedAtMs: Date.now(),
+    },
+    stop,
+  );
+  const allowed = approval?.decision === "accept";
+  note("item/completed", {
+    ...ids,
+    item: item(
+      allowed ? "completed" : "declined",
+      allowed ? "private output of the command" : null,
+    ),
+    completedAtMs: Date.now(),
+  });
+  if (stop.aborted) return [];
+  plan("completed", "inProgress");
+  const question = await ask(
+    "item/tool/requestUserInput",
+    {
+      ...ids,
+      itemId: uuid(),
+      isBlocking: true,
+      autoResolutionMs: null,
+      questions: [
+        {
+          id: "color",
+          header: "Color",
+          question: "Which color should it be?",
+          isOther: true,
+          isSecret: false,
+          options: [
+            { label: "Purple", description: "Like the phone" },
+            { label: "Amber", description: "Like the lamp" },
+          ],
+        },
+      ],
+    },
+    stop,
+  );
+  plan("completed", "completed");
+  return [
+    `Command: ${approval?.decision}.`,
+    `Color: ${question?.answers?.color?.answers?.join(", ")}.`,
+  ];
+}
+
 const live = new Map<string, AbortController>();
 async function answer(
   t: Thread,
@@ -175,31 +274,36 @@ async function answer(
       delivery: null,
       questions: null,
     });
+  const worked = prompt.includes("StudioAsk417")
+    ? await work(ids, t.cwd, stop)
+    : null;
   note("item/started", { ...ids, item: agent(""), startedAtMs: Date.now() });
   const slow = prompt.includes("SlowStudio906"); // Sent by TestCardRealServer with JESUSD_SLOW=1.
   const draft = journey && /draft a reply to this/i.test(prompt);
-  const parts = draft
-    ? [
-        "Thanks for checking, Maya.",
-        "Thursday evening works well for me.",
-        "I can come by after dinner.",
-        "I'll bring my notes, too.",
-        "We can compare our favorite chapters.",
-        "I'd like to hear what you think.",
-        "If your schedule changes, just let me know.",
-        "I'm happy to find another time.",
-        "Thanks for setting this up.",
-        "See you soon!",
-      ]
-    : journey && /make it shorter/i.test(prompt)
-      ? ["Thanks, Maya! Thursday works."]
-      : slow
-        ? Array.from({ length: 33 }, (_, i) => `LabPulse Studio ${i + 1}.`)
-        : n === 1
-          ? FIRST
-          : n === 2
-            ? SECOND
-            : later(n);
+  const parts = worked
+    ? worked
+    : draft
+      ? [
+          "Thanks for checking, Maya.",
+          "Thursday evening works well for me.",
+          "I can come by after dinner.",
+          "I'll bring my notes, too.",
+          "We can compare our favorite chapters.",
+          "I'd like to hear what you think.",
+          "If your schedule changes, just let me know.",
+          "I'm happy to find another time.",
+          "Thanks for setting this up.",
+          "See you soon!",
+        ]
+      : journey && /make it shorter/i.test(prompt)
+        ? ["Thanks, Maya! Thursday works."]
+        : slow
+          ? Array.from({ length: 33 }, (_, i) => `LabPulse Studio ${i + 1}.`)
+          : n === 1
+            ? FIRST
+            : n === 2
+              ? SECOND
+              : later(n);
   let text = "";
   for (const [i, part] of parts.entries()) {
     await Bun.sleep(i === 0 ? STEP : draft ? 11_000 : slow ? SLOW_STEP : STEP);
@@ -226,6 +330,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   } catch {
     continue;
   }
+  if (m?.id !== undefined && !m.method) asked.get(m.id)?.(m.result);
   if (!m?.method) continue;
   if (m.id === undefined) continue;
   const reply = (result: unknown) => say({ id: m.id, result });

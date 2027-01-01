@@ -10,8 +10,8 @@
     <string name="send_to_agent_close">Close</string>
 
     <!-- Refused shares. Nothing was sent in any of these cases. -->
-    <string name="send_to_agent_unavailable">Agents isn’t available for this user.</string>
-    <string name="send_to_agent_unsupported">Agents can take text, JPEG and PNG pictures, PDFs and plain text files.</string>
+    <string name="send_to_agent_unavailable">T3 Code isn’t available for this user.</string>
+    <string name="send_to_agent_unsupported">T3 Code can take text, JPEG and PNG pictures, PDFs and plain text files.</string>
     <string name="send_to_agent_one">Share one text or one file at a time, not both.</string>
     <string name="send_to_agent_empty">There’s nothing in what you shared.</string>
     <string name="send_to_agent_text_long">This text is too long. Share a shorter part.</string>
@@ -66,20 +66,20 @@
     <string name="send_to_agent_done">Done</string>
     <string name="send_to_agent_stopped">Stopped</string>
     <string name="send_to_agent_failed">Not finished</string>
-    <string name="send_to_agent_leave">The agent keeps working if you leave. You’ll find the conversation in Agents.</string>
+    <string name="send_to_agent_leave">The agent keeps working if you leave. You’ll find the conversation in T3 Code.</string>
     <string name="send_to_agent_waiting_note">The agent needs your answer or approval. Open the chat to continue.</string>
     <string name="send_to_agent_no_text">There’s no written answer. Open the chat to see what was done.</string>
     <string name="send_to_agent_truncated">This answer is cut short here. Open the chat for all of it.</string>
     <string name="send_to_agent_stopped_note">You stopped this. Anything already changed stays as it is.</string>
-    <string name="send_to_agent_stop_unclear">There’s no confirmation that this stopped. Check Agents.</string>
-    <string name="send_to_agent_signed_out">The agent’s account is signed out, so this wasn’t answered. Sign in from Agents.</string>
+    <string name="send_to_agent_stop_unclear">There’s no confirmation that this stopped. Check T3 Code.</string>
+    <string name="send_to_agent_signed_out">The agent’s account is signed out, so this wasn’t answered. Sign in from T3 Code.</string>
     <string name="send_to_agent_limit">The agent’s account has reached its limit. Try again later.</string>
     <string name="send_to_agent_unclear">There’s no confirmation that this arrived. Sending it again won’t ask it twice.</string>
     <string name="send_to_agent_broken">The answer ended early. Open the chat to see what was done.</string>
     <string name="send_to_agent_unsent">This wasn’t sent. You can change it and try again.</string>
     <string name="send_to_agent_unsent_stopped">Stopped before anything was sent.</string>
     <!-- A message after the screen was closed -->
-    <string name="send_to_agent_left_unsent">What you shared with Agents wasn’t sent.</string>
+    <string name="send_to_agent_left_unsent">What you shared with T3 Code wasn’t sent.</string>
     <string name="send_to_agent_stop">Stop</string>
     <string name="send_to_agent_again">Send again</string>
     <string name="send_to_agent_open_chat">Open chat</string>

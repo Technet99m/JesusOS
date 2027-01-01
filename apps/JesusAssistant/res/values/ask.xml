@@ -77,7 +77,7 @@
     <string name="ask_not_sent">Couldn’t send this. Try again.</string>
     <string name="ask_no_answer">No answer. The picture and question may already have been sent.</string>
     <string name="ask_stopped_waiting">Stopped. The picture and question may already have been sent.</string>
-    <string name="ask_open_agents">Open Agents</string>
+    <string name="ask_open_agents">Open T3 Code</string>
     <dimen name="ask_image">320dp</dimen>
     <dimen name="ask_image_small">180dp</dimen>
     <string name="ask_cancelled">Cancelled. Nothing was sent.</string>

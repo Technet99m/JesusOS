@@ -24,11 +24,18 @@ final class SystemControls {
         void set(int value);
     }
 
+    /** Asks the user first if they want that. Returns null to go ahead, or an error code. */
+    interface Gate {
+        String refusal(String setting, int from, int to, int max);
+    }
+
     private final BooleanSupplier active;
+    private final Gate gate;
     private final Map<String, Control> controls;
 
     /** Answers only while {@code active}, because the screen and its settings follow the user. */
-    SystemControls(BooleanSupplier active, Map<String, Control> controls) {
+    SystemControls(BooleanSupplier active, Gate gate, Map<String, Control> controls) {
+        this.gate = gate;
         this.active = active;
         this.controls = controls;
     }
@@ -61,6 +68,13 @@ final class SystemControls {
             before = control.value();
             long wanted = ((Number) value).longValue();
             target = (int) Math.max(control.min(), Math.min(control.max(), wanted));
+            if (target != before) {
+                refusal = gate.refusal((String) name, before, target, control.max());
+                if (refusal != null) return error(refusal);
+                // The user may have taken a while.
+                if (!active.getAsBoolean()) return error("locked");
+                before = control.value();
+            }
         } catch (RuntimeException unreadable) {
             return error("unavailable");
         }

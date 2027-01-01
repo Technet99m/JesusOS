@@ -53,6 +53,13 @@ final class Decisions {
         Decisions.class.notifyAll();
     }
 
+    /** The task waits for the user. The guest is told so and keeps asking for the next state. */
+    static synchronized void waiting(boolean user) {
+        if (pending != null || !(user ? "working" : "asking").equals(state)) return;
+        state = user ? "asking" : "working";
+        Decisions.class.notifyAll();
+    }
+
     private static void finish(Decision decision, JSONObject action) {
         synchronized (Decisions.class) {
             if (pending != decision) return;
