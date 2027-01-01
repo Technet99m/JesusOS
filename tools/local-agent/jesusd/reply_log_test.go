@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -44,7 +45,7 @@ func TestReplySteps(t *testing.T) {
 		t.Fatalf("tool data was reported: %s", raw)
 	}
 	if out["phoneCalls"] != nil {
-		t.Fatal("only phone_start starts a task")
+		t.Fatal("the phone asks nothing for these")
 	}
 	plan := itemRow("plan", "R", "todo_list", "running", 10, obj{"steps": []any{
 		obj{"id": "1", "text": "Open Calendar", "status": "completed"}, obj{"id": "2", "text": "Message Anna", "status": "pending"}}})
@@ -107,6 +108,22 @@ func TestSameTaskInAnotherChatIsAnotherCall(t *testing.T) {
 	}
 	if retry := calls("01a2a46a-145e-7833-8817-bc04ebc369f0", "call_2"); slices.Contains(calls("01a2a46a-145e-7833-8817-bc04ebc369f0", "call_1"), retry[0]) {
 		t.Fatal("a second call looks like the first")
+	}
+}
+
+// The phone asks for a device action right away, so the chat has to know the call while it runs.
+func TestReplyNamesItsDeviceRequests(t *testing.T) {
+	const turn = "01a2a46a-145e-7833-8817-bc04ebc369f0"
+	p := started(t)
+	var rows []any
+	for i, tool := range []string{"device_actions", "device_run", "device_request"} {
+		row := phoneStart(tool, "R", turn, "call_"+tool, 4+i)
+		row["toolName"] = "device." + tool
+		rows = append(rows, event(4+i, "turn-item.updated", row))
+	}
+	want := fmt.Sprintf("%x", sha256.Sum256([]byte(turn+"/call_device_request")))
+	if out := mustApply(t, p, rows...); !reflect.DeepEqual(out["phoneCalls"], []string{want}) {
+		t.Fatalf("%v", out["phoneCalls"])
 	}
 }
 
