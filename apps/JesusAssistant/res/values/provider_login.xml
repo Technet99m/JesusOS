@@ -35,7 +35,7 @@
     <!-- Ended without a confirmed sign-in -->
     <string name="provider_login_cancelled">Sign-in cancelled. If you already approved it, this phone may be signed in. Trying again requests a new code.</string>
     <string name="provider_login_locked">Sign-in stopped because the phone was locked or its display turned off. Try again for a new code.</string>
-    <string name="provider_login_interrupted">Sign-in stopped because Android closed Agents in the background. If you already approved it, this phone may be signed in. Try again for a new code.</string>
+    <string name="provider_login_interrupted">Sign-in stopped because Android closed T3 Code in the background. If you already approved it, this phone may be signed in. Try again for a new code.</string>
     <string name="provider_login_timeout">Sign-in took too long, so it was stopped. Try again for a new code.</string>
     <string name="provider_login_refused">Sign-in wasn’t completed. The code may have expired or been declined. Try again for a new code.</string>
     <string name="provider_login_missing">Couldn’t connect to the agent service on this phone, so sign-in didn’t start. It may still be starting. Wait a moment, then try again.</string>

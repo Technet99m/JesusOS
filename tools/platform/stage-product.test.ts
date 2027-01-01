@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const source = "src/org/jesusos/assistant/Main.java";
+const quickSource = "src/org/jesusos/assistant/Quick.java";
 const hook = "vendor/lineage/config/common.mk";
 const bp =
   'android_app { name: "JesusAssistant", srcs: ["src/**/*.java"], product_specific: true, }';
@@ -84,6 +85,7 @@ beforeEach(() => {
   file(join(app, "AndroidManifest.xml"), xml);
   file(join(app, source), "class Main {}");
   file(join(app, "res/values/strings.xml"), "<resources/>");
+  file(join(app, "../QuickChat", quickSource), "class Quick {}");
 });
 
 afterEach(() => rmSync(root, { recursive: true }));
@@ -213,6 +215,14 @@ test("refuses symlinked output locks", () => {
   expect(existsSync(staged)).toBe(false);
 });
 
+test("refuses an input that both modules have", () => {
+  file(join(app, "../QuickChat", source), "class Main {}");
+  const result = run("apply");
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr.toString()).toContain("Two modules have the same input");
+  expect(existsSync(staged)).toBe(false);
+});
+
 test("stages only the module sources, records hashes and gates the product and variant", () => {
   for (const path of [
     "tests/Test.java",
@@ -222,12 +232,11 @@ test("stages only the module sources, records hashes and gates the product and v
     "res/raw/unrelated.js",
   ])
     file(join(app, path));
-  const script = "res/raw/live_page.js";
-  file(join(app, script), "void 0;");
+  file(join(app, "../QuickChat/tests/QuickTest.java"));
   const runDir = success("apply");
-  expect(readFileSync(join(staged, "JesusAssistant", script), "utf8")).toBe(
-    "void 0;",
-  );
+  expect(
+    readFileSync(join(staged, "JesusAssistant", quickSource), "utf8"),
+  ).toBe("class Quick {}");
   const inventory = join(runDir, "files.sha256");
   expect(readFileSync(inventory, "utf8").trim().split("\n")).toHaveLength(6);
   expect(

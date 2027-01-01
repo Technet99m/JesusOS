@@ -52,6 +52,56 @@ a remote environment. Linked launches through the shipped peer interface
 have no equivalent hidden-on-creation option, and changing the linked
 machine's sidebar preferences would affect unrelated clients.
 
+## Steps, approvals and questions
+
+Each snapshot may carry `steps`, at most 40 lines of `id`, `kind`, `text` and
+`state` (`pending`, `running`, `done` or `failed`). If the agent keeps a plan,
+the steps are that plan. Otherwise they are the commands, files, searches and
+tools it used. Tool output, tool arguments and reasoning never leave the daemon.
+
+`phoneCalls` identifies the newest 8 `phone_start` calls of the run, each as the
+SHA-256 digest of its Codex turn ID and call ID. Phone Use reports the call that
+started its current or last task, so its Stop button and its questions reach only
+that run, even if another chat asks for the same task. A call that T3 cannot
+identify is left out, and then Stop ends only the phone task.
+
+While T3 waits for the user, `ask` describes one request. Approvals come before
+questions. `seen` is a digest of everything in `ask`. To respond, write one line
+on the same socket:
+
+```json
+{"operation":"answer","id":"…","seen":"…","decision":"accept"}
+{"operation":"answer","id":"…","seen":"…","decision":"decline","feedback":"…"}
+{"operation":"answer","id":"…","seen":"…","answers":{"color":["Amber"]}}
+```
+
+- An answer whose `id` or `seen` does not match the request that is open now is
+  refused and reported as `{"answer":{"state":"stale"}}`, also when no request is
+  open any more. It is never applied to another request.
+- `accept`, `decline` and `cancel` are possible when `decisions` lists them.
+  Agreeing for a whole session or for good is possible only in T3. So is
+  agreeing to text that is too long for the card, which `truncated` marks.
+- Control and invisible characters are written out, such as `<U+202E>`.
+- While an answer is `sending`, further taps on the same request do nothing.
+  `failed` means T3 did not confirm it, or still reports the request as open
+  after a reconnect, once it has sent everything that happened meanwhile.
+  Repeating the same answer repeats the same command, which T3 runs at most
+  once. Closing the card does not take back an answer.
+- `answerable` is false for a linked machine, whose requests are answered in
+  its own T3.
+
+## Earlier questions and pictures
+
+An attach request with `"history":true` adds `turns` to its first snapshot: the
+questions before the watched one, oldest first, each with its answer and steps.
+`question` is the watched one. They are sent once. The limits are 20 questions and 200 KiB, and the oldest go
+first. An attach without a message or turn opens the newest question.
+
+`quickPicture` with a `threadId` and a `path` returns one PNG, JPEG, WebP or GIF
+of up to 2900 KiB that an answer links to. T3 decides whether that thread may
+read the file. `quickHistory` reports each chat as `waiting`, `working` or
+`complete`.
+
 ## What the permissions cover
 
 T3 0.1.18 supports an approval-required link. The phone's service uses a

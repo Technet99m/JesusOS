@@ -28,6 +28,11 @@ if [[ "$app" == "$root/apps/JesusAssistant" ]]; then
         exit 1
     fi
 fi
+# The built-in assistant is two modules in one app.
+modules=("$app")
+if [[ "$app" == "$root/apps/JesusAssistant" ]]; then
+    modules+=("$root/apps/QuickChat")
+fi
 mkdir -p "$out"
 work=$(mktemp -d "$out/$(basename "$app").XXXXXXXX")
 echo "Intermediate files: $work" >&2
@@ -35,22 +40,26 @@ export TMPDIR="$work"
 mkdir "$work/gen" "$work/classes"
 
 resources=()
-if [[ -d "$app/res" ]]; then
-    "$tools/aapt2" compile --dir "$app/res" -o "$work/resources.zip"
-    resources=("$work/resources.zip")
-fi
+sources=("$work/gen")
+for module in "${modules[@]}"; do
+    sources+=("$module/src")
+    [[ -d "$module/res" ]] || continue
+    zip="$work/resources-$(basename "$module").zip"
+    "$tools/aapt2" compile --dir "$module/res" -o "$zip"
+    resources+=("$zip")
+done
 assets=()
 if [[ -d "$app/assets" ]]; then
     assets=(-A "$app/assets")
 fi
 "$tools/aapt2" link -I "$platform" --manifest "$app/AndroidManifest.xml" \
     --java "$work/gen" "${assets[@]}" -o "$work/base.apk" "${resources[@]}"
-mapfile -d '' sources < <(find "$app/src" "$work/gen" -name '*.java' -print0)
+mapfile -d '' files < <(find "${sources[@]}" -name '*.java' -print0)
 jars=()
 if [[ -d "$app/libs" ]]; then
     jars=("$app"/libs/*.jar)
 fi
-javac --release 11 -encoding UTF-8 -classpath "$platform:$app/libs/*" -d "$work/classes" "${sources[@]}"
+javac --release 11 -encoding UTF-8 -classpath "$platform:$app/libs/*" -d "$work/classes" "${files[@]}"
 jar --create --file "$work/classes.jar" -C "$work/classes" .
 "$tools/d8" --lib "$platform" --min-api 29 --output "$work" "$work/classes.jar" "${jars[@]}"
 jar --update --file "$work/base.apk" -C "$work" classes.dex

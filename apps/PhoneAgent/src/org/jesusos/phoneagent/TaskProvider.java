@@ -48,11 +48,19 @@ public final class TaskProvider extends ContentProvider {
                 throw new SecurityException("Only the assistant can use phone tasks");
             Bundle reply = new Bundle();
             if ("overview".equals(method) && id == null && extras == null) {
-                // For the assistant's Agents screen. Never the request itself.
+                // For the assistant's card and settings. Never the request itself.
                 Bundle snapshot = new Bundle();
                 String state = onMain(() -> AgentService.overview(snapshot));
                 if (state != null) reply.putAll(snapshot);
                 reply.putString("state", known(state));
+                return reply;
+            }
+            if ("askRules".equals(method) && id == null && extras == null) {
+                Asks.rules(context, reply);
+                return reply;
+            }
+            if ("setAskRule".equals(method) && id != null) {
+                reply.putString("state", Asks.setRule(context, id, extras) ? "saved" : "invalid");
                 return reply;
             }
             if ("inspectDraft".equals(method) && id != null && ID.matcher(id).matches()) {
@@ -71,6 +79,10 @@ public final class TaskProvider extends ContentProvider {
         switch (method) {
             case "shown":
                 return extras == null ? known(onMain(() -> AgentService.shown(id))) : "invalid";
+            case "askShown":
+                return extras == null ? known(onMain(() -> Asks.claim(id))) : "invalid";
+            case "answerAsk":
+                return known(onMain(() -> Asks.answer(id, extras)));
             case "rememberDraft":
             case "prepareDraft":
             case "applyDraft":

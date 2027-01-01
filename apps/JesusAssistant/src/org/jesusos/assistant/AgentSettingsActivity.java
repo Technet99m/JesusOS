@@ -11,16 +11,20 @@ import android.os.CancellationSignal;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
+import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import org.json.JSONObject;
 
 /**
- * Settings for the Agents app, opened from Android's Settings, the app icon and App info. It starts
+ * Settings for the T3 Code app, opened from Android's Settings, the app icon and App info. It starts
  * no request and shows only what Android and the phone's service just reported.
  */
 public final class AgentSettingsActivity extends Activity {
@@ -35,6 +39,8 @@ public final class AgentSettingsActivity extends Activity {
     private Boolean service, signedIn;
     private JSONObject checked;
     private boolean checkFailed;
+    // Null while Phone Use doesn't answer.
+    private Bundle rules;
     private CancellationSignal probe;
 
     @Override
@@ -69,6 +75,25 @@ public final class AgentSettingsActivity extends Activity {
         row(R.id.agents_diagnostics, R.drawable.agents_ic_diagnostics, R.string.agent_report);
         on(R.id.agents_diagnostics, this::diagnostics);
         on(R.id.agents_back, this::finish);
+
+        check(
+                R.id.quick_corner,
+                R.string.quick_corner,
+                on -> QuickChatSettings.corner(this, on));
+        check(
+                R.id.quick_screen,
+                R.string.quick_screen,
+                on -> {
+                    // Android's own question comes with Phone access.
+                    if (!QuickChatSettings.screen(this, on)) AgentMode.launch(this);
+                });
+        check(
+                R.id.quick_rewrite,
+                R.string.quick_rewrite,
+                on -> QuickChatSettings.rewrite(this, on));
+        rule(R.id.ask_message, R.string.ask_message, QuickChatSettings.MESSAGE);
+        rule(R.id.ask_calendar, R.string.ask_calendar, QuickChatSettings.CALENDAR);
+        rule(R.id.ask_settings, R.string.ask_settings, QuickChatSettings.SETTINGS);
     }
 
     @Override
@@ -138,11 +163,15 @@ public final class AgentSettingsActivity extends Activity {
                             AgentsStatus.systemApp(getApplicationContext())
                                     && AgentsStatus.serviceRuns();
                     Boolean account = runs ? AgentsStatus.signedIn() : null;
+                    Bundle asks = QuickChatSettings.rules(getApplicationContext());
                     runOnUiThread(
                             () -> {
                                 refreshing = false;
+                                if (!java.util.Objects.equals(signedIn, account))
+                                    StatusProvider.changed(this);
                                 service = runs;
                                 signedIn = account;
+                                rules = asks;
                                 if (!resumed) return;
                                 render();
                                 root.postDelayed(tick, REFRESH_MS);
@@ -158,6 +187,13 @@ public final class AgentSettingsActivity extends Activity {
         else if (signedIn)
             state(R.id.agents_account, R.string.agents_signed_in, R.color.jos_accent);
         else state(R.id.agents_account, R.string.agents_signed_out, R.color.jos_text_muted);
+
+        checked(R.id.quick_corner, QuickChatSettings.corner(this));
+        checked(R.id.quick_screen, QuickChatSettings.screen(this));
+        checked(R.id.quick_rewrite, QuickChatSettings.rewrite(this));
+        checked(R.id.ask_message, rule(QuickChatSettings.MESSAGE));
+        checked(R.id.ask_calendar, rule(QuickChatSettings.CALENDAR));
+        checked(R.id.ask_settings, rule(QuickChatSettings.SETTINGS));
 
         boolean supported = AgentMode.supported(this);
         boolean on = AgentMode.saved(this);
@@ -242,6 +278,69 @@ public final class AgentSettingsActivity extends Activity {
                         view -> {
                             if (resumed && hasWindowFocus()) action.run();
                         });
+    }
+
+    private Boolean rule(String name) {
+        return rules == null ? null : rules.getBoolean(name);
+    }
+
+    private void rule(int id, int title, String name) {
+        check(
+                id,
+                title,
+                on ->
+                        worker.execute(
+                                () -> {
+                                    boolean saved =
+                                            QuickChatSettings.rule(
+                                                    getApplicationContext(), name, on);
+                                    Bundle now = QuickChatSettings.rules(getApplicationContext());
+                                    runOnUiThread(
+                                            () -> {
+                                                rules = now;
+                                                if (!resumed) return;
+                                                render();
+                                                if (!saved)
+                                                    Toast.makeText(
+                                                                    this,
+                                                                    R.string.ask_not_saved,
+                                                                    Toast.LENGTH_LONG)
+                                                            .show();
+                                            });
+                                }));
+    }
+
+    /** A line that turns something on or off. It shows what was saved, not what was tapped. */
+    private void check(int id, int title, Consumer<Boolean> change) {
+        View row = findViewById(id);
+        ((TextView) row.findViewById(R.id.check_title)).setText(title);
+        row.setAccessibilityDelegate(
+                new View.AccessibilityDelegate() {
+                    @Override
+                    public void onInitializeAccessibilityNodeInfo(
+                            View host, AccessibilityNodeInfo info) {
+                        super.onInitializeAccessibilityNodeInfo(host, info);
+                        info.setClassName(Switch.class.getName());
+                        info.setCheckable(true);
+                        info.setChecked(host.isActivated());
+                    }
+                });
+        on(
+                id,
+                () -> {
+                    change.accept(!row.isActivated());
+                    render();
+                });
+    }
+
+    private void checked(int id, Boolean on) {
+        View row = findViewById(id);
+        boolean yes = on != null && on;
+        row.setActivated(yes);
+        row.setEnabled(on != null);
+        TextView box = row.findViewById(R.id.check_box);
+        text(box, on == null ? "" : on ? "[■]" : "[ ]");
+        box.setTextColor(getColor(yes ? R.color.jos_accent : R.color.jos_text_muted));
     }
 
     private void row(int id, int icon, int title) {

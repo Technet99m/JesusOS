@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Asks before an action when no quick-chat card can. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/JosActiveBar" android:orientation="vertical" android:padding="12dp">
+    <TextView android:id="@+id/ask_title" style="@style/JosText"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite" android:textStyle="bold" />
+    <TextView android:id="@+id/ask_text" style="@style/JosText.Label"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:maxLines="8" android:scrollbars="vertical" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:orientation="horizontal">
+        <Button android:id="@+id/ask_allow" style="@style/JosButton" android:layout_width="0dp"
+            android:layout_weight="1" android:filterTouchesWhenObscured="true" />
+        <Button android:id="@+id/ask_skip" style="@style/JosButton" android:layout_width="0dp"
+            android:layout_weight="1" android:filterTouchesWhenObscured="true"
+            android:text="@string/ask_skip" />
+    </LinearLayout>
+</LinearLayout>

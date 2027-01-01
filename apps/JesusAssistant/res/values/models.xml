@@ -12,7 +12,7 @@
     <string name="models_unavailable">%1$s · Unavailable</string>
     <string name="models_loading">Checking available models…</string>
     <string name="models_retry">No models available. Check sign-in and connection, then tap to retry.</string>
-    <string name="models_refused">Model unavailable. Choose another in Settings → Agents → Models.</string>
+    <string name="models_refused">Model unavailable. Choose another in Settings → T3 Code → Models.</string>
     <string name="models_new_thread">Model changed. Send again to start a new chat.</string>
     <string name="models_model">Model · %1$s</string>
     <string name="models_effort">Reasoning effort</string>

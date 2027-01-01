@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="live_title">quick-chat</string>
+    <string name="live_pane">quick-chat</string>
+    <string name="live_pane_ask">Ask anything</string>
+    <string name="live_sending">Sending</string>
+    <string name="live_stopping">Stopping</string>
+    <string name="live_held">You can send this when the current answer is finished.</string>
+    <string name="live_working">Working</string>
+    <string name="live_reconnecting">Reconnecting</string>
+    <string name="live_your_turn">Your turn</string>
+    <string name="live_ready">Reply</string>
+    <string name="live_ready_long">A reply is ready</string>
+    <string name="live_waiting_long">Your agent needs you</string>
+    <string name="live_failed_long">Your agent couldn’t finish</string>
+    <string name="live_approval">T3 Code needs your approval. Check it there.</string>
+    <string name="live_waiting">The agent has a question. Answer it in T3 Code.</string>
+    <string name="live_approval_away">%s needs your approval. Check it in T3 Code, or on that machine.</string>
+    <string name="live_waiting_away">%s has a question. Answer it in T3 Code, or on that machine.</string>
+    <string name="live_stopped">You stopped this. Anything already changed stays as it is.</string>
+    <string name="live_stop_unclear">Stopping wasn’t confirmed. The agent may still be working.</string>
+    <string name="live_check_status">Check status</string>
+    <string name="live_no_text">Done. There’s no written reply.</string>
+    <string name="live_signed_out">Sign in to check your conversation.</string>
+    <string name="live_limit">Updates timed out. Check the chat to see if the agent finished.</string>
+    <string name="live_not_confirmed">Your question may have arrived. Use Send again to retry the same request.</string>
+    <string name="live_check_before_asking">Your question may have arrived. Check the chat before asking again.</string>
+    <string name="live_refused">Your question wasn’t accepted. You can change it, or ask it in a new chat.</string>
+    <string name="live_offline">You’re offline. Use Send again to retry the same request once you’re connected.</string>
+    <string name="live_broken">The reply was interrupted here. Check the chat to see how it ended.</string>
+    <string name="live_more">Show all</string>
+    <string name="live_reply">Reply</string>
+    <string name="live_ask_hint">ask anything</string>
+    <string name="live_open_chat">Open in T3 Code</string>
+    <string name="live_sign_in">Sign in</string>
+    <string name="live_insert">Use as draft</string>
+    <string name="live_inserted">Added to %s. It hasn’t been sent.</string>
+    <string name="live_insert_again">Replace draft</string>
+    <string name="live_insert_stale">The draft changed or its access expired. Nothing was added.</string>
+    <string name="live_copy">Copy</string>
+    <string name="live_copied">Copied. You can paste it where you want it.</string>
+    <string name="live_insert_refused">This couldn’t be added to %s. Nothing was changed.</string>
+    <string name="live_insert_unclear">Check the draft in %s. The change couldn’t be verified. Nothing was sent.</string>
+    <string name="live_insert_stopped">Stopped. Check the draft in %s.</string>
+    <string name="live_new_chat">New chat</string>
+    <string name="live_send_again">Send again</string>
+    <string name="live_send">Send</string>
+    <string name="live_stop">Stop</string>
+    <string name="live_dismiss">Close chat</string>
+    <string name="live_minimize">Minimize</string>
+    <string name="live_restore">Show the chat</string>
+    <string name="live_discard">Your reply isn’t sent. Tap ✕ again to discard it and close.</string>
+    <string name="live_expand">Show the whole conversation</string>
+    <string name="live_collapse">Show less</string>
+    <string name="live_speak">Speak</string>
+    <string name="live_listening">Listening</string>
+    <string name="live_not_heard">Nothing was recognized. Try again or type.</string>
+    <string name="live_picture">Picture of %s</string>
+    <string name="live_picture_remove">Don’t send the picture</string>
+    <string name="live_picture_stays">This picture stays on the phone. %s can’t receive pictures yet.</string>
+    <string name="live_on_phone">This phone</string>
+    <string name="live_other_machine">Linked machine</string>
+    <string name="live_machine_changed">The linked project has changed. Check where this goes, then send it.</string>
+    <string name="live_change_machine">Change where this runs</string>
+    <string name="live_camera">Camera</string>
+    <item name="live_expand" type="id" />
+    <item name="live_collapse" type="id" />
+    <item name="live_fold" type="id" />
+    <string name="live_channel">Replies</string>
+    <string name="live_rewrite_selection">Rewrite selection</string>
+    <string name="live_rewrite_message">Rewrite message</string>
+    <string name="live_undo">Undo</string>
+    <string name="live_undo_refused">Couldn’t restore your draft in %s. Nothing was changed.</string>
+    <string name="live_undone">Restored your draft in %s. Nothing was sent.</string>
+    <string name="live_text_only">Text only · Screen not shared</string>
+    <string name="live_mark">&gt;</string>
+    <string name="live_replaced">Replaced</string>
+    <string name="live_chats">%d chats</string>
+    <string name="live_ok_short">OK?</string>
+    <string name="live_needs_ok">needs your OK</string>
+    <string name="live_line_stopping">stopping</string>
+    <string name="live_line_stopped">stopped</string>
+    <string name="live_line_failed">failed</string>
+    <string name="live_line_done">done</string>
+    <string name="live_all_chats">All chats</string>
+    <string name="live_search">search chats</string>
+    <string name="live_now">now</string>
+    <string name="live_today">today</string>
+    <string name="live_yesterday">yesterday</string>
+    <string name="live_earlier">earlier</string>
+    <string name="live_history_failed">Couldn’t load earlier chats. Close this list and open it again.</string>
+    <string name="live_progress">%1$d of %2$d steps done</string>
+    <string name="live_step_done">Done: %s</string>
+    <string name="live_step_failed">Failed: %s</string>
+    <string name="live_step_open">Not done yet: %s</string>
+    <string name="live_copy_code">Copy code</string>
+    <string name="live_ask_cut">This is cut off. Open it in T3 Code to read all of it.</string>
+    <string name="live_ask_own">Something else</string>
+    <string name="live_ask_command">Run this command?</string>
+    <string name="live_ask_file">Change these files?</string>
+    <string name="live_ask_message">Send this message?</string>
+    <string name="live_ask_calendar">Change your calendar?</string>
+    <string name="live_ask_settings">Change this setting?</string>
+    <string name="live_ask_other">Allow this?</string>
+    <string name="live_diff_new">New: %s</string>
+    <string name="live_diff_old">Old: %s</string>
+    <string name="live_text_remove">Don’t send the selected text</string>
+    <string name="live_text_attached">Selected text attached</string>
+    <string name="live_screen_attached">Screen attached</string>
+    <string name="live_hint_message">change the message</string>
+    <string name="live_hint_why">what should change?</string>
+    <string name="live_hint_answer">your answer</string>
+    <string name="live_hint_waiting">waiting for your OK</string>
+    <string name="live_hint_working">working</string>
+    <string name="live_hint_reply">reply</string>
+    <string name="live_answer">Answer</string>
+    <string name="live_edit">Edit</string>
+    <string name="live_skip">Skip</string>
+    <string name="live_run">Run</string>
+    <string name="live_save">Save</string>
+    <string name="live_allow">Allow</string>
+    <string name="live_draft">Draft</string>
+    <string name="live_close">Close</string>
+    <string name="live_replace">Replace</string>
+    <string name="live_answer_stale">This request changed. Check it again.</string>
+    <string name="live_answer_failed">Your answer didn’t arrive. Try again.</string>
+    <string name="live_cut">The rest of this answer is in T3 Code.</string>
+    <string name="live_shorter">shorter</string>
+    <string name="live_politer">politer</string>
+    <string name="live_typos">fix typos</string>
+    <!-- All chats, then the waiting ones. The second number picks the form. -->
+    <plurals name="live_chats_waiting">
+        <item quantity="one">%1$d chats, %2$d needs your OK</item>
+        <item quantity="other">%1$d chats, %2$d need your OK</item>
+    </plurals>
+    <item name="live_ask" type="id" />
+</resources>

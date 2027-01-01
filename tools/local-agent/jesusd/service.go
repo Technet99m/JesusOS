@@ -16,7 +16,7 @@ import (
 const (
 	maxRequest  = 16 << 10 // with its newline
 	maxResponse = 4 << 20  // with its newline
-	maxClients  = 8
+	maxClients  = 16       // every chat that runs keeps one
 
 	requestTime = 5 * time.Second
 	replyTime   = 10 * time.Second
@@ -166,6 +166,7 @@ func readRequest(r io.Reader) (string, []byte, bool) {
 		Peer      json.RawMessage `json:"peer"`
 		Reply     json.RawMessage `json:"reply"`
 		Frame     []byte          `json:"frame"`
+		Path      string          `json:"path"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(buf))
 	dec.DisallowUnknownFields()
@@ -176,9 +177,13 @@ func readRequest(r io.Reader) (string, []byte, bool) {
 		return "", nil, false
 	}
 	if req.Operation == "peerChannel" {
-		return req.Operation, buf, len(buf) <= 512 && req.Address != "" && req.Peer == nil && req.Reply == nil && req.ThreadID == "" && req.Title == "" && req.Question == "" && req.Frame == nil
+		return req.Operation, buf, len(buf) <= 512 && req.Address != "" && req.Path == "" && req.Peer == nil && req.Reply == nil && req.ThreadID == "" && req.Title == "" && req.Question == "" && req.Frame == nil
 	}
-	if req.Address != "" {
+	if req.Operation == "quickPicture" {
+		return req.Operation, buf, len(buf) <= maxRequest && routeID.MatchString(req.ThreadID) && req.Path != "" && req.Title == "" &&
+			req.Address == "" && req.Peer == nil && req.Reply == nil && req.Question == "" && req.Frame == nil
+	}
+	if req.Address != "" || req.Path != "" {
 		return "", nil, false
 	}
 	if req.Operation == "peer" {

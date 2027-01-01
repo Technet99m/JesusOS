@@ -232,6 +232,9 @@ func TestMain(m *testing.M) {
 		s := &server{wait: maxWait, out: os.Stdout, interactive: true, home: codexHome(),
 			exchange: func(ctx context.Context, request json.RawMessage, grant string) (json.RawMessage, error) {
 				reply, err := p.exchange(ctx, request, grant)
+				if call := p.lastCall(); call != "" {
+					os.WriteFile(path+".call", []byte(call), 0o600)
+				}
 				os.WriteFile(path, []byte(p.sent()), 0o600)
 				return reply, err
 			}}
@@ -347,14 +350,21 @@ for (const part of last.content) part.type === "image" ? image(part) : text(part
 				Result struct {
 					Thread, Turn struct{ ID string }
 				}
+				Params struct {
+					TurnID string
+					Item   struct{ ID, Type, Tool string }
+				}
 			}
-			decoder := json.NewDecoder(out)
+			decoder, started := json.NewDecoder(out), ""
 			await := func(match func(message) bool) message {
 				t.Helper()
 				for {
 					var m message
 					if err := decoder.Decode(&m); err != nil {
 						t.Fatal(err)
+					}
+					if m.Method == "item/started" && m.Params.Item.Type == "mcpToolCall" && m.Params.Item.Tool == "phone_start" {
+						started = callOf(turn{thread: "t", id: m.Params.TurnID}, json.RawMessage(`{"callId":"`+m.Params.Item.ID+`"}`))
 					}
 					if m.Error != nil && m.Method == "" {
 						t.Fatalf("%s", m.Error)
@@ -382,6 +392,14 @@ for (const part of last.content) part.type === "image" ? image(part) : text(part
 			time.Sleep(3 * turnEvery)
 			if got, _ := os.ReadFile(ops); string(got) != wantOps {
 				t.Fatalf("before the end: %s", got)
+			}
+			// T3 reads the item that the app-server reports here. It has to name the same call as Android gets.
+			reported, _ := os.ReadFile(ops + ".call")
+			for started == "" {
+				await(func(m message) bool { return m.Method == "item/started" })
+			}
+			if string(reported) != started {
+				t.Errorf("Android was told call %q, T3 %q", reported, started)
 			}
 			ended := time.Now()
 			if end == "interrupt" {

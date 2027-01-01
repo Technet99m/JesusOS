@@ -21,9 +21,26 @@ final class T3Runtime {
 
     static synchronized JSONObject call(Context app, String op, String thread, String title)
             throws Exception {
+        return call(
+                app,
+                op,
+                new JSONObject().put("operation", op).put("threadId", thread).put("title", title));
+    }
+
+    /** One picture that an answer shows, in Base64. It must not hold up the other calls. */
+    static String picture(Context app, String thread, String path) throws Exception {
+        return call(
+                        app,
+                        "quickPicture",
+                        new JSONObject()
+                                .put("operation", "quickPicture")
+                                .put("threadId", thread)
+                                .put("path", path))
+                .getString("picture");
+    }
+
+    private static JSONObject call(Context app, String op, JSONObject request) throws Exception {
         if (!RuntimeProduct.owner(app)) throw new SecurityException();
-        JSONObject request =
-                new JSONObject().put("operation", op).put("threadId", thread).put("title", title);
         byte[] line = (request.toString() + "\n").getBytes(StandardCharsets.UTF_8);
         if (line.length > 16384) throw new IllegalArgumentException();
         long end = SystemClock.elapsedRealtime() + 105000;
