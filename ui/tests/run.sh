@@ -83,6 +83,7 @@ if (($#)); then
   before=$(sum)
   "$ui/apply.sh" apply "$work/platform" >/dev/null
   python3 -IB "$ui/tests/branding.py" "$work/platform"
+  python3 -IB "$ui/tests/dialer_icons.py" "$work/platform/packages/apps/Dialer" "$work/dialer-icons"
   java -cp "$work/classes" com.android.settings.vpn2.WireGuardScreenCheck "$work/platform"
   if "$ui/apply.sh" apply "$work/platform" >/dev/null 2>&1; then
     echo "applied twice" >&2
