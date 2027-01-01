@@ -122,6 +122,192 @@ index df055218a3b3bbf0c703a62235df4ae0b98c095d..cdb3672846b5cb8d1d1d9bae724a41b4
      /**
       * @param partOfPattern Whether this circle is part of the pattern.
       */
+diff --git a/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java b/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java
+index f6671b55cc422a11e0ec1defc84a6ee70dbe56fc..587be23fb050e185c29d08e6afd144ab751e92fc 100644
+--- a/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java
++++ b/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java
+@@ -29,6 +29,7 @@ import android.graphics.Point;
+ import android.graphics.Rect;
+ import android.graphics.Region;
+ import android.graphics.drawable.AnimatedVectorDrawable;
++import android.graphics.Typeface;
+ import android.graphics.drawable.ColorDrawable;
+ import android.graphics.drawable.Drawable;
+ import android.text.TextUtils;
+@@ -982,6 +983,7 @@ public final class LocalFloatingToolbarPopup implements FloatingToolbarPopup {
+             }
+         }
+         remainingMenuItems.addAll(overflowMenuItems);
++        final int rowSize = TextMenuRow.arrange(remainingMenuItems);
+ 
+         mMainPanel.removeAllViews();
+         mMainPanel.setPaddingRelative(0, 0, 0, 0);
+@@ -994,7 +996,9 @@ public final class LocalFloatingToolbarPopup implements FloatingToolbarPopup {
+             // if this is the first item, regardless of requiresOverflow(), it should be
+             // displayed on the main panel. Otherwise all items including this one will be
+             // overflow items, and should be displayed in overflow panel.
+-            if (!isFirstItem && menuItem.requiresOverflow()) {
++            if (rowSize > 0) {
++                if (mMainPanel.getChildCount() == rowSize) break;
++            } else if (!isFirstItem && menuItem.requiresOverflow()) {
+                 break;
+             }
+ 
+@@ -1005,6 +1009,13 @@ public final class LocalFloatingToolbarPopup implements FloatingToolbarPopup {
+                 ((LinearLayout) menuItemButton).setGravity(Gravity.CENTER);
+             }
+ 
++            if (TextMenuRow.isRewrite(menuItem)) {
++                menuItemButton.setActivated(true);
++                final TextView text =
++                        menuItemButton.findViewById(R.id.floating_toolbar_menu_item_text);
++                text.setTypeface(Typeface.create(text.getTypeface(), 700, false));
++            }
++
+             // Adding additional start padding for the first button to even out button spacing.
+             if (isFirstItem) {
+                 menuItemButton.setPaddingRelative(
+diff --git a/core/java/com/android/internal/widget/floatingtoolbar/TextMenuRow.java b/core/java/com/android/internal/widget/floatingtoolbar/TextMenuRow.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7df54e2453c6ef7b82dd49cfb687f5bb50580248
+--- /dev/null
++++ b/core/java/com/android/internal/widget/floatingtoolbar/TextMenuRow.java
+@@ -0,0 +1,58 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.internal.widget.floatingtoolbar;
++
++import android.content.ComponentName;
++import android.content.Intent;
++import android.view.MenuItem;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * The row of the text menu: Cut, Copy, Paste and Rewrite. Everything else that Android or an app
++ * offers waits behind the overflow button, in Android's order.
++ */
++final class TextMenuRow {
++    private static final ComponentName REWRITE = new ComponentName(
++            "org.jesusos.assistant", "org.jesusos.assistant.RewriteActivity");
++
++    private TextMenuRow() {}
++
++    /**
++     * Moves the items of the row to the front and returns how many there are. Without any of
++     * Android's own three this isn't a text menu, and 0 leaves it to Android.
++     */
++    static int arrange(List<MenuItem> items) {
++        final List<MenuItem> row = new ArrayList<>();
++        for (int id : new int[] {android.R.id.cut, android.R.id.copy, android.R.id.paste}) {
++            for (MenuItem item : items) {
++                if (item.getItemId() == id) {
++                    row.add(item);
++                    break;
++                }
++            }
++        }
++        if (row.isEmpty()) return 0;
++        for (MenuItem item : items) {
++            if (isRewrite(item)) {
++                row.add(item);
++                break;
++            }
++        }
++        items.removeAll(row);
++        items.addAll(0, row);
++        return row.size();
++    }
++
++    /** Whether this is Rewrite for text that can be replaced. */
++    static boolean isRewrite(MenuItem item) {
++        final Intent intent = item.getIntent();
++        return intent != null
++                && Intent.ACTION_PROCESS_TEXT.equals(intent.getAction())
++                && REWRITE.equals(intent.getComponent())
++                && !intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false);
++    }
++}
+diff --git a/core/res/res/color/floating_popup_menu_button_text.xml b/core/res/res/color/floating_popup_menu_button_text.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..49b2a0c0fbdf07a7e9cdbb60664c6ecc50588fc4
+--- /dev/null
++++ b/core/res/res/color/floating_popup_menu_button_text.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:color="@color/materialColorOnPrimary" android:state_activated="true" />
++    <item android:color="@color/materialColorOnSurface" />
++</selector>
+diff --git a/core/res/res/drawable/floating_popup_background.xml b/core/res/res/drawable/floating_popup_background.xml
+index 6ac8faa3771d1d9197e821c0d7b81a2ba72d96a0..ccdb18da7a693335e840655bcf0b98f86faba97f 100644
+--- a/core/res/res/drawable/floating_popup_background.xml
++++ b/core/res/res/drawable/floating_popup_background.xml
+@@ -18,7 +18,8 @@
+ <shape xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:androidprv="http://schemas.android.com/apk/prv/res/android"
+     android:shape="rectangle">
+-    <solid android:color="@color/materialColorSurfaceContainerHighest"/>
+-    <corners android:radius="?android:attr/dialogCornerRadius" />
++    <solid android:color="@color/materialColorSurfaceContainer"/>
++    <stroke android:width="1dp" android:color="@color/materialColorOutlineVariant"/>
++    <corners android:radius="10dp" />
+ </shape>
+ 
+diff --git a/core/res/res/drawable/floating_popup_menu_button_background.xml b/core/res/res/drawable/floating_popup_menu_button_background.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..92f35611f0e7e22ec1074d18e0d112089c7dd829
+--- /dev/null
++++ b/core/res/res/drawable/floating_popup_menu_button_background.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The one filled choice of the text menu is activated. -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="?attr/colorControlHighlight">
++    <item>
++        <selector>
++            <item android:state_activated="true">
++                <color android:color="@color/materialColorPrimary" />
++            </item>
++        </selector>
++    </item>
++    <item android:id="@id/mask">
++        <color android:color="@color/white" />
++    </item>
++</ripple>
+diff --git a/core/res/res/layout/floating_popup_menu_button.xml b/core/res/res/layout/floating_popup_menu_button.xml
+index e4fc3481fd0c45646fe21295953ed4cc7dc35420..04d843bb9c4b58ed313323b2897e02b86c792b33 100644
+--- a/core/res/res/layout/floating_popup_menu_button.xml
++++ b/core/res/res/layout/floating_popup_menu_button.xml
+@@ -26,7 +26,7 @@
+     android:paddingEnd="@dimen/floating_toolbar_menu_button_side_padding"
+     android:paddingTop="0dp"
+     android:paddingBottom="0dp"
+-    android:background="?attr/floatingToolbarItemBackgroundDrawable">
++    android:background="@drawable/floating_popup_menu_button_background">
+     <ImageView
+         android:id="@+id/floating_toolbar_menu_item_image"
+         android:layout_width="@dimen/floating_toolbar_menu_image_width"
+@@ -54,7 +54,7 @@
+         android:ellipsize="end"
+         android:fontFamily="@*android:string/config_bodyFontFamily"
+         android:textSize="@dimen/floating_toolbar_text_size"
+-        android:textColor="@color/materialColorOnSurface"
++        android:textColor="@color/floating_popup_menu_button_text"
+         android:background="@null"
+         android:focusable="false"
+         android:focusableInTouchMode="false"
 diff --git a/packages/SystemUI/Android.bp b/packages/SystemUI/Android.bp
 index 9382f88c38efb5b8360e5622363814c33ac1d363..adec1e0bcebf4b0b81b414a95491ff23da7919dc 100644
 --- a/packages/SystemUI/Android.bp
