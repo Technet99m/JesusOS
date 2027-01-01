@@ -39,7 +39,32 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
 
 - **SystemUI:** six exact palettes (Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest),
   chosen in Wallpaper & style. Any other colour, or raised contrast, keeps stock Material You.
-  Bordered modules behind the clock and system icons, and borders on tiles and notifications.
+  Borders on tiles and pop-up notifications.
+- **Status bar:** framed modules with their own background: the time in lilac, one notification
+  count, the connection icons and the battery as five squares. The battery turns pink from 20%
+  and shows a bolt while charging. The lock screen and the shade keep a plain bar.
+- Lock screen PIN, pattern and password: framed tiles under a small cross, one square per digit, and
+  a pattern that joins into one shape. A wrong try is pink and says so in words. During a lockout the
+  cross takes the keypad's place, empties and fills from the bottom. Android still checks the
+  credential, sets the wait and offers the emergency call; the cross only shows it.
+- Lock screen: a plain background with the cross, "jesus os" and up to three notifications as plain
+  lines, with the time in the bar. A wallpaper chosen for the lock screen doesn't show. Android still
+  decides which notifications appear and what they may show. While charging the cross is the battery
+  level. Music adds one line with controls and moving squares. Emergency is Android's own button. The
+  always-on display keeps Android's clock. There are no corner shortcuts unless you pick some in
+  Settings. They stand above Emergency and the unlock hint.
+- **Shade:** live tiles two cells wide, icon tiles, gaps, and two upright sliders of ten squares for
+  brightness and media volume, the same in both stages of the shade. **Edit** moves everything by
+  dragging, takes tiles out and changes the length of the sliders; TalkBack has an action for each.
+  Android still keeps the list of tiles, and only their places are saved here, for each user.
+- **Notifications in the shade:** one frame with its title set into the border and a line between two
+  notifications. Clear all is plain text below it, next to Android's history and settings buttons.
+- **Power menu:** a framed list at the bottom of the screen. Power off and restart need a second tap.
+  Lockdown, lock and emergency work as in Android.
+- **Volume pop-up:** the upright squares of the shade in a small frame beside the buttons. Tapping the
+  icon opens Android's volume settings, which also have the ringer.
+- **New notifications:** a small window in the top right corner with the app's name in its border. Calls,
+  alarms and notifications with their own view keep Android's pop-up and its buttons.
 - **Settings main screen:** four framed groups with the current value at the end of each row. Modes
   moved to the Notifications page. About phone, Accessibility, Accounts and Safety & emergency moved
   to the System page.
@@ -54,10 +79,23 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
   [home](home/README.md).
 - **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md).
+- **DeskClock:** alarms as framed rows under a picture of a clock, whose hands always show three o'clock.
+  Tapping an alarm opens a page to change it, and an alarm can get louder slowly on its own. **World
+  clock** is in the menu. A ringing alarm and a finished timer have two large buttons that work with one
+  tap. A single timer stands under an hourglass, several stand in frames. The stopwatch shows its time
+  in square digits above the laps. Clock is always dark and follows the chosen palette.
 - **ExactCalculator:** a running log above a 4 by 5 keypad. Finished calculations stay above the
   prompt, and tapping an earlier result puts its exact value into the current calculation. **f(x)**
   shows the scientific keys and the overflow menu clears the log. Colours are system roles, so it
   follows the chosen palette and light mode. The package, view IDs and math are the originals.
+- **DocumentsUI:** Files opens on **places**: Photos, Videos, Music, Downloads, Documents and
+  Recordings, with their size and ten squares for their share of the used storage. The sizes are
+  sums from MediaStore, read in the background. Like the lists they open, they include an SD card,
+  except Recordings, which is a folder on the phone's own storage. They overlap, because a PDF in
+  Download is both a download and a document, so they don't add up. A size that can't be read shows
+  `—`. Below are **Recents**, the files from Android's own Recents, which go by the last change, and
+  a search line. Folders use the same framed list, and the grid is still there. This is for the
+  Material 3 layout that the ROM turns on. The picker that other apps open stays stock.
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
 - **Keyboard (LatinIME):** a JesusOS theme in the system colours and JetBrains Mono, with an accent
   coloured Enter. See [Keyboard](#keyboard).

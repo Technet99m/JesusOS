@@ -4,13 +4,16 @@ import android.app.Application;
 import android.os.UserManager;
 
 /**
- * The manifest keeps this process running from the owner's first unlock, so system controls work
- * without Phone Use, its accessibility service or an open window.
+ * The manifest keeps this process running from the owner's first unlock, so system controls and
+ * device actions work without Phone Use, its accessibility service or an open window.
  */
 public final class PhoneAgentApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
-        if (getSystemService(UserManager.class).isSystemUser()) new SystemEndpoint(this).start();
+        if (getSystemService(UserManager.class).isSystemUser()) {
+            new SystemEndpoint(this).start();
+            new ActionsEndpoint(this).start();
+        }
     }
 }

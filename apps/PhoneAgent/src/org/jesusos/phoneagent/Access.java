@@ -97,6 +97,11 @@ final class Access {
                 || !users.isUserUnlocked()
                 || !context.getSystemService(PowerManager.class).isInteractive()
                 || context.getSystemService(KeyguardManager.class).isKeyguardLocked()) return false;
+        return allowed(context);
+    }
+
+    /** The user's Phone access switch in the built-in assistant. */
+    static boolean allowed(Context context) {
         try {
             PackageManager pm = context.getPackageManager();
             return pm.checkSignatures(context.getPackageName(), ASSISTANT)

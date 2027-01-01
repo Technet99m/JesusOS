@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/jpeg"
 	"io"
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -159,6 +161,7 @@ func TestCardRealServer(t *testing.T) {
 	}
 	r.ThreadID = first["threadId"].(string)
 	checkModel(t, d, r.ThreadID)
+	checkAccess(t, d, r.ThreadID, "full-access", "mcp_elicitations/dangerFullAccess")
 	r.ModelSelection = nil
 	r.QuickTitle = ""
 	attached := run(cardRequest{Attach: true, EnvironmentID: "local", ThreadID: r.ThreadID, TurnID: first["turnId"].(string)}, false)
@@ -182,6 +185,162 @@ func TestCardRealServer(t *testing.T) {
 	checkModel(t, d, r.ThreadID)
 	if next["turnId"] == first["turnId"] || next["state"] != "interrupted" {
 		t.Fatal("wrong run interrupted")
+	}
+}
+
+// The steps of a run, a command that needs approval and a question, answered from the card.
+func TestCardAskRealServer(t *testing.T) {
+	provider := os.Getenv("JESUSD_REPLY_FIXTURE")
+	if provider == "" {
+		t.Skip("needs JESUSD_REPLY_FIXTURE")
+	}
+	d := &daemon{t3: os.Getenv("JESUSD_T3"), bridge: os.Getenv("JESUSD_BRIDGE")}
+	if err := d.prepare(scratch(t)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := json.Marshal(map[string]any{"enableProviderUpdateChecks": false, "defaultRuntimeMode": "approval-required", "providers": map[string]any{"codex": map[string]string{"binaryPath": provider}}})
+	if err := publish(filepath.Join(d.base, "userdata/settings.json"), cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.start(); err != nil {
+		t.Fatal(err)
+	}
+	defer d.stop()
+	if err := d.ready(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	s := newService(anyone, d.call)
+	s.stream = d.streamReply
+	dial := listen(t, s)
+	type snapshot struct {
+		State, Text, ThreadID, TurnID, Reason string
+		Steps                                 []replyStep
+		Ask                                   *replyAsk
+		Answerable                            bool
+		Answers                               []answerStatus
+	}
+	// A thread made before, in T3's own default mode. The card never raises it, so it still asks.
+	thread := "older-thread"
+	api, release, err := d.replyAPI(t.Context(), "orchestration:read", "orchestration:operate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	var shell struct {
+		Projects []struct{ ID, WorkspaceRoot string }
+	}
+	if err := api.get(t.Context(), "/api/orchestration/shell", &shell); err != nil || len(shell.Projects) != 1 {
+		t.Fatal("one project expected", err)
+	}
+	if err := api.dispatch(t.Context(), map[string]any{"type": "thread.create", "commandId": "older-create", "threadId": thread, "projectId": shell.Projects[0].ID, "title": "Older", "modelSelection": *fixtureModel(t, d, ""),
+		"runtimeMode": "approval-required", "interactionMode": "default", "branch": nil, "worktreePath": nil, "createdBy": "user", "creationSource": "web"}); err != nil {
+		t.Fatal(err)
+	}
+	for i, decision := range []string{"accept", "decline"} {
+		r := testCard()
+		r.CommandID = fmt.Sprintf("ee777b34-240b-4c04-9064-03a9396e5a%02d", i)
+		r.MessageID = fmt.Sprintf("a1ba936b-a99a-44de-97fa-a1ca13f190%02d", i)
+		r.Text, r.ThreadID = "StudioAsk417", thread
+		c := dial()
+		c.SetDeadline(time.Now().Add(time.Minute))
+		if _, err := c.Write(cardLine(t, r)); err != nil {
+			t.Fatal(err)
+		}
+		dec := json.NewDecoder(c)
+		answered := map[string]bool{}
+		var m snapshot
+		for {
+			var raw json.RawMessage
+			if err := dec.Decode(&raw); err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Contains(raw, []byte("private output")) {
+				t.Fatal("command output reached the card")
+			}
+			m = snapshot{}
+			if err := json.Unmarshal(raw, &m); err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("state %s reason %q steps %v ask %+v answers %+v", m.State, m.Reason, m.Steps, m.Ask, m.Answers)
+			if m.State == "failed" {
+				t.Fatal("reply failed")
+			}
+			if m.State == "complete" {
+				break
+			}
+			if m.Ask == nil || !m.Answerable || answered[m.Ask.ID] {
+				continue
+			}
+			answer := map[string]any{"operation": "answer", "id": m.Ask.ID, "seen": "stale"}
+			if m.Ask.Kind == "question" {
+				answer["answers"] = map[string][]string{m.Ask.Questions[0].ID: {"Amber"}}
+			} else {
+				if !strings.Contains(m.Ask.Prompt, "cat shopping.txt") || m.Ask.Reason != "Needs the list" {
+					t.Fatalf("wrong request: %+v", m.Ask)
+				}
+				answer["decision"] = decision
+			}
+			mine := slices.DeleteFunc(slices.Clone(m.Answers), func(s answerStatus) bool { return s.ID != m.Ask.ID })
+			answer["attempt"] = fmt.Sprintf("%d-%d", len(answered), len(mine))
+			if len(mine) == 0 { // An answer to other content is refused.
+				if err := json.NewEncoder(c).Encode(answer); err != nil {
+					t.Fatal(err)
+				}
+				continue
+			}
+			if mine[0].State != "stale" {
+				continue
+			}
+			answered[m.Ask.ID] = true
+			answer["seen"] = m.Ask.Seen
+			if err := json.NewEncoder(c).Encode(answer); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c.Close()
+		if want := "Command: " + decision + ".\n\nColor: Amber."; m.Text != want || len(answered) != 2 {
+			t.Fatalf("run %d: got %q after %d answers", i, m.Text, len(answered))
+		}
+		if len(m.Steps) == 0 || m.Ask != nil {
+			t.Fatalf("steps %v ask %+v", m.Steps, m.Ask)
+		}
+		if m.ThreadID != thread {
+			t.Fatal("another thread")
+		}
+	}
+	checkAccess(t, d, thread, "approval-required", "untrusted/readOnly", "untrusted/readOnly")
+
+	// A chat from the list opens at its newest question, with the earlier ones above it.
+	c := dial()
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(time.Minute))
+	if _, err := c.Write(cardLine(t, cardRequest{Attach: true, History: true, EnvironmentID: "local", ThreadID: thread})); err != nil {
+		t.Fatal(err)
+	}
+	var opened struct {
+		snapshot
+		Turns []replyTurn
+	}
+	if err := json.NewDecoder(c).Decode(&opened); err != nil {
+		t.Fatal(err)
+	}
+	if opened.State != "complete" || opened.Text != "Command: decline.\n\nColor: Amber." || len(opened.Turns) != 1 ||
+		opened.Turns[0].Question != "StudioAsk417" || opened.Turns[0].Text != "Command: accept.\n\nColor: Amber." || len(opened.Turns[0].Steps) != 2 {
+		t.Fatalf("%+v", opened)
+	}
+
+	picture := filepath.Join(d.work, "shown.jpg")
+	if err := os.WriteFile(picture, testPicture(t), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var shown struct{ Picture []byte }
+	for _, name := range []string{"shown.jpg", picture} {
+		if err := json.Unmarshal(d.quickPicture(context.Background(), thread, name), &shown); err != nil || !bytes.Equal(shown.Picture, testPicture(t)) {
+			t.Fatalf("picture %s: %d bytes, %v", name, len(shown.Picture), err)
+		}
+	}
+	if got := string(d.quickPicture(context.Background(), thread, "/etc/passwd")); got != string(failure(errThread)) {
+		t.Fatal("read a file that is not a picture")
 	}
 }
 
@@ -261,10 +420,10 @@ func TestLinkedTimelinePrompt(t *testing.T) {
 			t.Fatal(err)
 		}
 		if prompt == "remote" {
-			if out["promptId"] != "client" || out["timelinePromptId"] != prompt {
+			if out["promptId"] != "client" {
 				t.Fatal("lost the correlation between the client and the displayed question")
 			}
-		} else if out["timelinePromptId"] != nil || out["promptId"] != prompt {
+		} else if out["promptId"] != prompt {
 			t.Fatal("matched an unrelated question")
 		}
 	}

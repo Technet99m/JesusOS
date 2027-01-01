@@ -1,26 +1,31 @@
 # JesusOS Assistant
 
-Open **Agents** and ask. It is the real T3 conversation, full screen, and the agent decides by itself when a request needs the phone. There are no modes to pick and no separate form for phone tasks.
+Open **T3 Code** and ask. It is the real T3 conversation, full screen, and the agent decides by itself when a request needs the phone. There are no modes to pick and no separate form for phone tasks.
 
-The launcher opens the signed native client when available. To use the built-in web client, touch and hold **Agents**, then choose **Settings → Advanced → Web client**. This also works if the native app fails to start. The web client handles **Linked machines** and **Insert quote**. The floating card keeps its own rich answer view.
+The launcher opens the signed native client when available. To use the built-in web client, touch and hold **T3 Code**, then choose **Settings → Advanced → Web client**. This also works if the native app fails to start. The web client handles **Linked machines** and **Insert quote**. The floating card shows answers by itself.
 
 A cover replaces the conversation only while it starts, if it can’t start (**Try again**), or when nobody is signed in (**Sign in**, **Not now**). If the service restarts, the app reconnects and returns to the same conversation. It accepts a new certificate only from the signed service on the phone.
 
-Settings are in Android’s **Settings → Agents**, under **Settings** when you touch and hold the Agents icon, and behind **Additional settings in the app** in App info:
+Settings are in Android’s **Settings → T3 Code**, under **Settings** when you touch and hold the T3 Code icon, and behind **Additional settings in the app** in App info:
 
 - **Account:** whether the phone is signed in. Opens sign-in.
 - **Linked machines** opens T3’s environment list and pairing form.
 - **Phone access:** a guided setup for the assistant role, screen access and [Phone Use](../PhoneAgent/README.md).
 - **Connection:** tap to test the phone’s service, the sign-in server and the model server.
 - **Saved drafts** and **Diagnostics:** the offline text panel, and a report while phone access is on.
+- **quick-chat:** turn off the corner swipe, the attached screen or the **Rewrite** entry in Android's text menu.
+
+What the phone asks before it acts is fixed and has no switch here. See [what waits for your OK](../PhoneAgent/README.md#what-waits-for-your-ok).
+
+Android's Settings shows the state next to **T3 Code**. It reads it from `content://org.jesusos.assistant.status`, and shows nothing when the state is unknown.
 
 ## Quick Chats
 
-Start a question from the phone shortcut or camera on **This phone**. A new conversation, including a rewrite or a quick Phone Use request, goes to **Agents → History** by default. Search by title or project. A title starts with the typed instruction and leaves out the attached draft and picture. **Open chat** and History lead back to the same conversation for replies and approvals.
+Start a question from the phone shortcut or camera on **This phone**. A new conversation, including a rewrite or a quick Phone Use request, goes to **T3 Code → History** by default. Search by title or project. A new chat starts in **Full access**. T3's own default for other chats and the mode of existing ones stay as they are. A title starts with the typed instruction and leaves out the attached draft and picture. **Open chat** and History lead back to the same conversation for replies and approvals.
 
 **Promote to thread** removes the Quick Chat tag in place. It keeps the project, messages and running work. **Hide finished chats after 30 days** is off by default and affects only the History list. Search includes those chats even with the filter on. Nothing is archived or deleted.
 
-Chats started in Agents, file shares, and work explicitly sent to a linked project remain ordinary threads. A follow-up keeps its original thread. Existing history is never classified by device or message content. The phone honors an explicitly disabled T3 tag filter. On older images without Quick Chat support, new questions appear as ordinary threads.
+Chats started in T3 Code, file shares, and work explicitly sent to a linked project remain ordinary threads. A follow-up keeps its original thread. Existing history is never classified by device or message content. The phone honors an explicitly disabled T3 tag filter. On older images without Quick Chat support, new questions appear as ordinary threads.
 
 ## Native client handoff
 
@@ -30,7 +35,7 @@ The same signature permission protects the client’s callbacks to `MobileActivi
 
 ## Choose a model
 
-Open **Settings → Agents → Models**. Choose a model for **Assistant overlay** or **Camera** on this phone or on the selected linked project. The list comes from that destination. For models that offer reasoning levels, choose an effort or keep the provider default. **Save** applies both choices together. **Back** discards edits. **Project default** keeps the existing T3 behavior. An unavailable choice stays visible until you change it, and you can return to the default even when the list is offline. A new pairing gets its own preferences. **Notification summaries** only saves a future choice and never reads notifications.
+Open **Settings → T3 Code → Models**. Choose a model for **Assistant overlay** or **Camera** on this phone or on the selected linked project. The list comes from that destination. For models that offer reasoning levels, choose an effort or keep the provider default. **Save** applies both choices together. **Back** discards edits. **Project default** keeps the existing T3 behavior. An unavailable choice stays visible until you change it, and you can return to the default even when the list is offline. A new pairing gets its own preferences. **Notification summaries** only saves a future choice and never reads notifications.
 
 The live card uses the choice when starting a thread. Invoking the other shortcut with a different model or effort starts a separate conversation even during the ten-minute retention interval. **Reply** in a conversation keeps its model and reasoning effort, including after a restart or preference change. **Send again** repeats the original request. The full client, image lab and lock-screen requests keep their own behavior.
 
@@ -38,63 +43,32 @@ Update the phone service and assistant together. Older services do not advertise
 
 ## Ask over any app
 
-Hold Power, or press Meta+Space, in any app. A prompt opens over it. If screen access is on, the prompt shows the picture that goes along, and **✕** beside it leaves the picture out. Send, and the reply is written into a small card while the app stays usable behind it.
+Hold Power, press Meta+Space or swipe up from a bottom corner. [Quick Chat](../QuickChat/README.md) opens over the app. If Android hides overlays there, such as over Settings, the same card opens in a dialog with the screenshot of that app, which you can remove before sending. It never carries a selection or editor access. Leaving the dialog discards unsent text. Without permission to draw over apps, a text prompt uses the dialog too.
 
-- **Read the whole answer:** tap the text, the arrows at the top or **Full answer**, or swipe the card up. This also works while you write a reply. What you wrote stays in the field.
-- **Tables, code and files:** the whole conversation is T3's own page of that thread, from the client on this phone. It shows wide tables, code, diagrams, checklists, pictures and attached files as Agents does, also while the answer arrives. Tables scroll sideways. A web link opens in the browser. A finished answer opens at its start. Pulling down at the very top makes the card small again. If the run needs an approval, stopped or failed, a line below the page says so. Until the page has loaded, and if it can't, the card shows the same answer as plain text. The small card always uses plain text.
-- **Make it smaller:** Back, a swipe down or a tap beside the card goes from the whole conversation to the small card. The next swipe or Back, or **–** at any time, minimizes it to a tab at the edge of the screen. Tap the tab to bring everything back, including an unsent reply. The tab moves with your finger. Swipe it into the edge to leave only the mark in the status bar.
-- **Close it:** only **✕** ends the conversation on the card. It is not there during a run, and asks first if a reply isn't sent. The thread stays in Agents.
-- A small card you haven't touched since it opened leaves Back and the keyboard to the app. So does one you turn away from by touching the app.
-- **Reply** continues the same T3 thread. **Open chat** shows it in Agents. **Stop** ends the run and keeps what was written. If Stop is unconfirmed, **Check status** follows that exact run again without sending another message. If file access expired, pair it again under Settings → Agents before trying Stop again.
-- If the agent needs an approval or has a question, the card says so and leads to the chat. It never answers for the user, and takes no new message until then. Agents must also be paired with a linked machine to answer there. Otherwise answer on that machine.
-- **Use as draft** puts the reply in the empty field that had focus when you asked. It never sends the draft. **Replace draft** works only in that same conversation and field, while it still contains exactly what the card wrote. Use **Reply** or open the shortcut again over the field. A new shortcut checks the field again. The camera carries no draft access.
-- **Rewrite message** attaches the focused draft instead of the screenshot. Select part of the text first to get **Rewrite selection**. Check the excerpt and destination, then ask for the change. For example, “Make this friendlier”. Tap **Remove** to leave the text out. Sending the request shares that text with the chosen thread.
-- Read the answer and tap **Replace message** or **Replace selection**. Nothing is sent to the recipient. **Undo** restores the previous text if the editor is still unchanged. **Reply** can revise the same range again without attaching the original a second time.
-- This requires Phone Use and a single focused plain text message of up to 2,000 UTF-16 units with an identifiable recipient. A changed selection, draft, conversation or expired handle prevents replacement. If the card cannot safely extract a single finished text block, use **Copy reply** and review the text yourself. After a restart, open the shortcut again to request a fresh rewrite.
-- If another machine is linked, a line above the field says where a new conversation runs. It starts on **This phone**. A conversation never moves. If the linked project changes while the user writes, nothing is sent until they check the new one.
-- **Send again** repeats the same command, which T3 runs only once. It is offered only while the original command is available and delivery is unknown. After a restart, **Check status** can look up the saved message or turn. Check the chat before retyping a question because that creates a new request. A refused question returns to the field with its picture, and **New chat** asks it in a new thread.
-
-The card is an ordinary overlay window (`TYPE_APPLICATION_OVERLAY`), only as large as what it shows. The keyboard, status bar and notification shade stay above it. It leaves the screen while the phone is locked, while Agents is open, and while [Phone Use](../PhoneAgent/README.md) works, so the agent never sees or taps it. Only the mark in the status bar stays. The notification says that a reply is ready, never what it says.
-
-### T3's page in the card
-
-`LiveReplyPage` loads the unmodified client at `/<environment>/<thread>`. A linked machine's thread uses `/linked/<phone>/<environment>/<thread>`, which the phone's server fills over its own link. There is no second Markdown renderer and no change to the client.
-
-`res/raw/live_page.js` runs in that page. It hides the client's title bar, message field and actions that need them, because the card has its own. It also limits the page to reading: only an allowlist of read and subscribe requests reaches the socket, and Android refuses every HTTP request other than GET and HEAD. A stray tap can therefore not approve, send or edit anything. Approvals and questions are shown without their buttons and are answered in Agents. The page isn't visible or touchable until the script has confirmed all of this.
-
-The script checks this again every second. It also checks that the page is connected and holds the question the card follows, because after a restart of T3 the page keeps its old text without a word. If a check keeps failing, the plain text comes back and the page is started again.
-
-The script relies on `data-` attributes and icon names in T3 0.1.18. If a new client no longer has them, the card stays with plain text. After updating the client, open a long answer in the full view to check this. Formulas follow **Render math** in T3's appearance settings, which is off by default. Downloads are not offered in the card.
-
-The camera’s **Ask** button opens the same prompt over the camera, with the photo. When Android hides overlays, the gesture opens the same card in a separate dialog. It shows the screenshot of that app, which you can remove before sending, and never carries a selection or editor access. **Text only · Screen not shared** means the new question has no screenshot either. Leaving this dialog discards unsent text and returns to the app. Only **Open chat** takes you to the full client.
-
-`LiveReply` owns the card and one `ReplyStream`. `LiveReplySteps` holds the rules for size, Back and swipes. `LiveReplyShield` takes the second half of a double tap, so that it doesn't press a key of the app behind. `LiveReplyState` decides what is shown and has no Android code. `ReplyService` keeps the process alive during a run. Only the environment, thread, turn and message IDs are saved, to return to the conversation after an update or restart, for up to six hours or until the card is dismissed. Questions, replies and pictures stay in memory.
-
-The microphone appears only if the phone has a speech recognizer. The current image has none, so questions are typed.
-
-Without permission to draw over apps, a text prompt uses the dialog. A verified screenshot still uses the separate picture question without that permission or while a test host is connected.
+The camera’s **Ask** button opens the same prompt with the photo.
 
 ## Link an agent to a project
 
-1. On the other machine, create a new pairing code in T3. In **Settings → Agents → Link an agent**, enter its HTTPS address and code. Android may request local network access. Review the scope and choose **Allow and link**.
+1. On the other machine, create a new pairing code in T3. In **Settings → T3 Code → Link an agent**, enter its HTTPS address and code. Android may request local network access. Review the scope and choose **Allow and link**.
+   The code needs T3's standard permissions, which include changing settings and source control. New chats on that machine then start in **Full access**, so their agents don't ask before commands or file changes. With a code that allows less, or with a link made before this version, new chats start in **Approval required** and the screen says so under **New chats there**. To change that, disconnect and link again with a new code. Chats that exist keep their mode.
 2. Pick one project. Open the shortcut over an app and choose the machine before asking a question. A new conversation starts on **This phone** unless you select the other machine. Follow-ups stay in the chosen thread.
 3. For a screenshot or document, enable **Pictures and files** with a second, fresh code from the same machine. The client session can read and operate threads across that server. The phone limits its use to your chosen project and the conversations it opens. A chat started with a file uses this client to continue and stop that chat.
-4. In another app, use **Share → Ask agent** for text or one file. Review the preview and the destination, enter a request and tap **Send**. A file must have a temporary read grant and be a JPEG, PNG, PDF or plain text file of at most 256 KiB. Very large images and messages that exceed the encoded request limit are refused. A PDF preview shows its name and size only. The separate **Use in Agents** text option still prepares a quote.
+4. In another app, use **Share → Ask agent** for text or one file. Review the preview and the destination, enter a request and tap **Send**. A file must have a temporary read grant and be a JPEG, PNG, PDF or plain text file of at most 256 KiB. Very large images and messages that exceed the encoded request limit are refused. A PDF preview shows its name and size only. The separate **Use in T3 Code** text option still prepares a quote.
 5. To disconnect, use **Link an agent → Disconnect**. This stops new requests from this phone. It cannot recall a message or undo work on the other machine. Check **Settings → Connections** there and remove any remaining access, including **Phone attachments**.
 
 A T3 agent link and a WebView sign-in are separate. To browse a remote thread in the full client, also pair that client below. The [transport notes](../../tools/local-agent/jesusd/replies.md) explain the limits, recovery and isolated tests.
 
 ## Connect another machine
 
-1. Open **Settings → Agents → Linked machines**. Android 17 may ask for local network access. Allow it for nearby machines. Public HTTPS hosts work without it.
+1. Open **Settings → T3 Code → Linked machines**. Android 17 may ask for local network access. Allow it for nearby machines. Public HTTPS hosts work without it.
 2. In **Environments**, choose **Add environment**. Enter a T3 host reachable from the phone and a fresh pairing code issued there, or paste its pairing URL. Use HTTPS with a certificate trusted by Android. A reverse proxy must support WebSocket upgrades and preserve the host and HTTPS scheme. A desktop loopback address points back to the phone.
 3. Wait for **Connected**. Close Settings and open the sidebar. Select a thread by its machine and project, or choose a project for a new thread. Review the permission mode and destination before sending. **This phone** still runs locally.
-4. To include selected text, choose **Use in Agents** from Android’s selection or Share menu. Check the preview, then tap **Use in T3 chat**. Open the intended thread, tap the message box and choose **Insert quote**. Check and edit the draft, then send. Leaving Agents before insertion discards the offer. The client may save the draft after insertion.
+4. To include selected text, choose **Use in T3 Code** from Android’s selection or Share menu. Check the preview, then tap **Use in T3 chat**. Open the intended thread, tap the message box and choose **Insert quote**. Check and edit the draft, then send. Leaving T3 Code before insertion discards the offer. The client may save the draft after insertion.
 5. To attach a file, use the composer’s attachment menu and choose **Files**. Check the machine first. Selecting a file can upload it immediately, before the message is sent. Android grants read access to the chosen documents. The app requests no storage permission or persistent grant.
 
 Pair each machine directly with this client. The **Link** control under **Linked environments** lets agents drive another server. That separate relationship does not sign the phone in. Never move desktop cookies or tokens to the phone. To remove access, revoke the phone’s session on the remote host.
 
-T3 streams replies directly in the conversation. On restart, Agents reopens the last conversation by its local route. It never resends the last message. If sending was interrupted, check the thread before retrying.
+T3 streams replies directly in the conversation. On restart, T3 Code reopens the last conversation by its local route. It never resends the last message. If sending was interrupted, check the thread before retrying.
 
 ## Questions about a picture
 
@@ -132,7 +106,7 @@ The review enlarges the exact 150 × 60 pixel crop without color interpolation. 
 
 ## Share text
 
-Select a comment in a browser, tap **Share** and choose **Use in Agents**. In apps that show Android's text selection actions, you can also select text and choose **Use in Agents** from the selection menu. The preview shows the exact quote. If a link follows the text, clear **Include source link** to leave it out. **Create draft** opens a new thread with that quote above a blank instruction field. Write your own follow-up and choose **Save offline**. The quote and any notices about shortened text or changed links stay with the thread through edits, stops, retries and reboots. Delete the thread to remove it. **Discard**, leaving, locking or rotating the phone drops it. An open preview closes when its window loses focus, including when the notification shade opens. Existing threads and drafts stay as they are.
+Select a comment in a browser, tap **Share** and choose **Use in T3 Code**. In apps that show Android's text selection actions, you can also select text and choose **Use in T3 Code** from the selection menu. The preview shows the exact quote. If a link follows the text, clear **Include source link** to leave it out. **Create draft** opens a new thread with that quote above a blank instruction field. Write your own follow-up and choose **Save offline**. The quote and any notices about shortened text or changed links stay with the thread through edits, stops, retries and reboots. Delete the thread to remove it. **Discard**, leaving, locking or rotating the phone drops it. An open preview closes when its window loses focus, including when the notification shade opens. Existing threads and drafts stay as they are.
 
 - `ShareActivity` accepts only `ACTION_SEND` and `ACTION_PROCESS_TEXT` with type `text/plain` on an unlocked phone. It reads only `EXTRA_TEXT` for a share and only `EXTRA_PROCESS_TEXT` for a selection, and never falls back to the other. Subjects, streams, `ClipData` and URIs are ignored and never opened. If a sender attaches a URI grant, Android ties it to the preview's lifetime.
 - The system package declares `android:forceQueryable` so Android editors can discover it even when their apps do not declare a package query. This makes the installed package visible to all apps. It grants no access to drafts. The menu depends on the editor. Use **Share** if the editor does not offer selection actions.
@@ -161,8 +135,12 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LocalThreads.java \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
-    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,ThreadHandoff,MobileStart,GatewayPin,SendToAgentInput,LiveReplyText,LiveReplySource,LiveReplyState,LiveReplySteps,ScenarioModels,QuickChat,HandsetProduct}.java tests/*.java
+    src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,ThreadHandoff,MobileStart,GatewayPin,SendToAgentInput,ScenarioModels,HandsetProduct}.java \
+    ../QuickChat/src/org/jesusos/assistant/{LiveAsk,LiveBlocks,LiveDiff,LiveReplyText,LiveReplySource,LiveReplyState,LiveReplySteps,LiveTouch,LiveUndo,QuickChat}.java \
+    tests/*.java ../QuickChat/tests/*.java
 java -cp "$classes" org.jesusos.assistant.QuickChatTest
+java -cp "$classes" org.jesusos.assistant.LiveAskTest
+java -cp "$classes" org.jesusos.assistant.LiveBlocksTest
 java -cp "$classes" org.jesusos.assistant.HandsetProductTest
 java -cp "$classes" org.jesusos.assistant.ChatRouteTest
 java -cp "$classes" org.jesusos.assistant.ThreadHandoffTest
@@ -182,7 +160,7 @@ java -cp "$classes" org.jesusos.assistant.LabPixelsTest
 
 For the Android document picker tests, run `tests/files/check.sh "$ANDROID_JAR" "$ANDROID_ALL_JAR" "$PRIVATE_OUTPUT"` with the Android 37 SDK jar, Robolectric’s Android 13 android-all jar and a private directory outside Git.
 
-To test the socket payload after building the assistant, run `tests/reply/check.sh "$APP_CLASSES_JAR" "$ANDROID_ALL_JAR" "$PRIVATE_OUTPUT"`. Use the `classes.jar` in the intermediate directory printed by [the SDK build](../Assistant/build.sh).
+To test the socket payload after building the assistant, run `../QuickChat/tests/reply/check.sh "$APP_CLASSES_JAR" "$ANDROID_ALL_JAR" "$PRIVATE_OUTPUT"`. Use the `classes.jar` in the intermediate directory printed by [the SDK build](../Assistant/build.sh).
 
 ### Linked chat smoke test
 
@@ -190,5 +168,5 @@ Use an isolated T3 server, a throwaway project with a streaming test provider an
 
 1. Retain a local conversation, pair the server, then check both names in the sidebar.
 2. Open an existing remote thread. Add a selection and a question. Confirm the server has no new message until Send, then check both pieces of text arrived together. Look for at least two different partial replies growing in place before completion.
-3. Send one follow-up. Close the app process partway through the reply. Reopen Agents and verify the same conversation returns without pairing. Check the server has exactly two prompts and two finished replies.
+3. Send one follow-up. Close the app process partway through the reply. Reopen T3 Code and verify the same conversation returns without pairing. Check the server has exactly two prompts and two finished replies.
 4. Start a new supervised thread in the same remote project. Send a distinct selection there. Confirm it has one exchange and the retained local conversation is unchanged.

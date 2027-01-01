@@ -8,24 +8,30 @@ trap 'find "$work" -delete' EXIT
 git -C "$work" apply --include='*/widget/LiveWidgets.java' "$ui/patches/packages_apps_Launcher3.patch"
 # The keyboard's memory of the language used in each chat
 git -C "$work" apply --include='*/latin/ChatLanguages.java' "$ui/patches/packages_inputmethods_LatinIME.patch"
+# Likewise the sizes in Files
+git -C "$work" apply --include='*/places/Usage.java' "$ui/patches/packages_apps_DocumentsUI.patch"
 
 mkdir "$work/platform" "$work/classes"
 # Take the palette and gesture policy out of the patch, so the test covers what is really applied.
 git init -q "$work/base"
-git -C "$work/base" apply --include='*/theme/NamedPalette.java' --include='*/shade/QuickPulldown.java' "$ui/patches/frameworks_base.patch"
+git -C "$work/base" apply --include='*/theme/NamedPalette.java' --include='*/shade/QuickPulldown.java' --include='*/shade/ShadeLayout.java' --include='*/viewmodel/LockscreenGroup.java' "$ui/patches/frameworks_base.patch"
 git -C "$work/base" apply --include='*/homepage/Accent.java' "$ui/patches/packages_apps_Settings.patch"
-find "$work/base" "$ui/tests" -name '*.java' -print0 |
+find "$work/base/packages" "$work/base/src" "$ui/tests" -name '*.java' -print0 |
   xargs -0 javac -encoding UTF-8 -d "$work/classes" \
     "$ui"/vendor/fetch/src/org/jesusos/fetch/{ProcStat,History,Units,Sampler,Live}.java \
     "$ui/design/src/org/jesusos/design/Squares.java" \
     "$work/src/com/android/launcher3/widget/LiveWidgets.java" \
-    "$work/java/src/com/android/inputmethod/latin/ChatLanguages.java"
+    "$work/java/src/com/android/inputmethod/latin/ChatLanguages.java" \
+    "$work/src/com/android/documentsui/places/Usage.java"
 java -cp "$work/classes" com.android.systemui.theme.PaletteCheck
 java -cp "$work/classes" org.jesusos.design.SquaresTest
+java -cp "$work/classes" com.android.documentsui.places.UsageTest
 java -cp "$work/classes" org.jesusos.fetch.ReadingsTest
 java -cp "$work/classes" org.jesusos.fetch.LiveTest
 java -cp "$work/classes" com.android.systemui.shade.QuickPulldownCheck
 java -cp "$work/classes" com.android.inputmethod.latin.ChatLanguagesTest
+java -cp "$work/classes" com.android.systemui.qs.panels.shade.ShadeLayoutTest
+java -cp "$work/classes" com.android.systemui.keyguard.ui.viewmodel.LockscreenGroupTest
 
 # With a platform tree, also apply and revert against copies of the files the patches touch.
 if (($#)); then
@@ -37,10 +43,12 @@ if (($#)); then
       packages_overlays_Lineage) project=packages/overlays/Lineage ;;
       packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
       packages_apps_Contacts) project=packages/apps/Contacts ;;
+      packages_apps_DocumentsUI) project=packages/apps/DocumentsUI ;;
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
       packages_apps_Messaging) project=packages/apps/Messaging ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
       packages_apps_LineageParts) project=packages/apps/LineageParts ;;
+      packages_apps_DeskClock) project=packages/apps/DeskClock ;;
       packages_apps_ExactCalculator) project=packages/apps/ExactCalculator ;;
       packages_apps_Updater) project=packages/apps/Updater ;;
       packages_apps_SetupWizard) project=packages/apps/SetupWizard ;;
@@ -78,6 +86,7 @@ if (($#)); then
   before=$(sum)
   "$ui/apply.sh" apply "$work/platform" >/dev/null
   python3 -IB "$ui/tests/branding.py" "$work/platform"
+  python3 -IB "$ui/tests/dialer_icons.py" "$work/platform/packages/apps/Dialer" "$work/dialer-icons"
   java -cp "$work/classes" com.android.settings.vpn2.WireGuardScreenCheck "$work/platform"
   java -cp "$work/classes" com.android.settings.homepage.HomeScreenCheck "$work/platform"
   if "$ui/apply.sh" apply "$work/platform" >/dev/null 2>&1; then

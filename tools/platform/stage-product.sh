@@ -15,6 +15,7 @@ action=$1
 platform=$(pwd -P)
 manifest=$(realpath -e -- "$(dirname "$0")/../..")
 app=$manifest/apps/JesusAssistant
+quick=$manifest/apps/QuickChat
 target=$platform/vendor/extra
 evidence=$(realpath -ms -- "$2")
 [[ -d $evidence && $(realpath -e -- "$evidence") == "$evidence" &&
@@ -106,6 +107,8 @@ grep -Fxq "\$(call inherit-product-if-exists, vendor/extra/product.mk)" "$hook" 
   fail "Expected the vendor/extra hook"
 [[ -d $app/src && $(realpath -e -- "$app") == "$app" ]] ||
   fail "Missing or symlinked JesusAssistant source"
+[[ -d $quick/src && $(realpath -e -- "$quick") == "$quick" ]] ||
+  fail "Missing or symlinked QuickChat source"
 
 stage=$run/tree
 module=$stage/JesusAssistant
@@ -120,29 +123,32 @@ endif
 MAKE
 
 copy_input() {
-  local path=$1
-  [[ -f $app/$path && ! -L $app/$path && $(stat -c %h -- "$app/$path") == 1 ]] ||
+  local from=$1 path=$2
+  [[ -f $from/$path && ! -L $from/$path && $(stat -c %h -- "$from/$path") == 1 ]] ||
     fail "Expected a regular, unlinked module input"
+  [[ ! -e $module/$path ]] || fail "Two modules have the same input: $path"
   mkdir -p -- "$(dirname "$module/$path")"
-  install -m 600 -- "$app/$path" "$module/$path"
+  install -m 600 -- "$from/$path" "$module/$path"
 }
-copy_input Android.bp
-copy_input AndroidManifest.xml
-for dir in src res; do
-  [[ ! -L $app/$dir ]] || fail "Symlinked source directory"
-  [[ -e $app/$dir ]] || continue
-  [[ -d $app/$dir ]] || fail "Expected a source directory"
-  find "$app/$dir" -mindepth 1 -print0 | while IFS= read -r -d '' input; do
-    [[ ! -L $input ]] || fail "Symlink in module source"
-    [[ ! -d $input ]] || continue
-    path=${input#"$app/"}
-    case "$path" in
-    res/raw/live_page.js) copy_input "$path" ;;
-    src/*.java | res/*.xml)
-      [[ $path =~ ^[A-Za-z0-9_/-]+\.(java|xml)$ ]] || fail "Unexpected input name"
-      copy_input "$path"
-      ;;
-    esac
+copy_input "$app" Android.bp
+copy_input "$app" AndroidManifest.xml
+# Soong can't read sources outside a module's directory, so both become one.
+for from in "$app" "$quick"; do
+  for dir in src res; do
+    [[ ! -L $from/$dir ]] || fail "Symlinked source directory"
+    [[ -e $from/$dir ]] || continue
+    [[ -d $from/$dir ]] || fail "Expected a source directory"
+    find "$from/$dir" -mindepth 1 -print0 | while IFS= read -r -d '' input; do
+      [[ ! -L $input ]] || fail "Symlink in module source"
+      [[ ! -d $input ]] || continue
+      path=${input#"$from/"}
+      case "$path" in
+      src/*.java | res/*.xml)
+        [[ $path =~ ^[A-Za-z0-9_/-]+\.(java|xml)$ ]] || fail "Unexpected input name"
+        copy_input "$from" "$path"
+        ;;
+      esac
+    done
   done
 done
 
@@ -228,22 +234,19 @@ MAKE
   "$manifest/tools/phone-agent/stage.sh" "$stage"
 fi
 
-# Each stage selects exactly one userdebug product. Avoid installing the
-# emulator camera overlay or a host-ABI runtime on a handset.
-if [[ $goarch == arm64 ]]; then
-  python3 -IB "$manifest/tools/platform/handset.py" "$stage"
-  # Keep the upstream signature so that ordinary Ardia updates work.
-  browser=$stage/Ardia
-  mkdir "$browser"
-  apk=Ardia-1.1.5.apk
+# Both handset apps use the optional AndroidX window libraries. Keep the
+# upstream signatures so Android can accept updates from their publishers.
+stage_handset_apk() {
+  local name=$1 apk=$2 dest=$stage/$1
   [[ -f $JESUSOS_LOCAL/$apk && ! -L $JESUSOS_LOCAL/$apk ]] ||
     fail "Expected the official $apk in JESUSOS_LOCAL"
-  install -m 600 "$JESUSOS_LOCAL/$apk" "$browser/$apk"
-  (cd "$browser" && sha256sum --check --strict "$manifest/tools/platform/ardia.sha256")
-  cat >"$browser/Android.bp" <<'BP'
+  mkdir "$dest"
+  install -m 600 "$JESUSOS_LOCAL/$apk" "$dest/$apk"
+  (cd "$dest" && sha256sum --check --strict "$manifest/tools/platform/${name,,}.sha256")
+  cat >"$dest/Android.bp" <<BP
 android_app_import {
-    name: "Ardia",
-    apk: "Ardia-1.1.5.apk",
+    name: "$name",
+    apk: "$apk",
     product_specific: true,
     preprocessed: true,
     optional_uses_libs: [
@@ -252,9 +255,18 @@ android_app_import {
     ],
 }
 BP
+}
+
+# Each stage selects exactly one userdebug product. Avoid installing the
+# emulator camera overlay or a host-ABI runtime on a handset.
+if [[ $goarch == arm64 ]]; then
+  python3 -IB "$manifest/tools/platform/handset.py" "$stage"
+  stage_handset_apk Ardia Ardia-1.1.5.apk
+  stage_handset_apk FDroid org.fdroid.fdroid_2000053.apk
   cat >>"$stage/product.mk" <<'MAKE'
 ifeq ($(TARGET_PRODUCT)-$(TARGET_BUILD_VARIANT),lineage_instantnoodlep-userdebug)
 PRODUCT_PACKAGES += Ardia
+PRODUCT_PACKAGES += FDroid
 endif
 MAKE
   values=$stage/overlay-home/frameworks/base/core/res/res/values

@@ -1,5 +1,5 @@
 diff --git a/java/Android.bp b/java/Android.bp
-index 181bbc10ec1dd6226d725f1eba275aad4906fe1d..83ea3ceb23f086a6a1a57280593289537b22ecdd 100644
+index 181bbc10ec1dd6226d725f1eba275aad4906fe1d..f002012c80f99bab25bdeec1de0846f77f743a30 100644
 --- a/java/Android.bp
 +++ b/java/Android.bp
 @@ -62,7 +62,8 @@ android_app {
@@ -8,7 +8,7 @@ index 181bbc10ec1dd6226d725f1eba275aad4906fe1d..83ea3ceb23f086a6a1a5728059328953
      target_sdk_version: "34",
 -    sdk_version: "35",
 +    // The system SDK has createCredentialProtectedStorageContext.
-+    sdk_version: "system_35",
++    sdk_version: "system_37",
  
      product_specific: true,
  

@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const source = "src/org/jesusos/assistant/Main.java";
+const quickSource = "src/org/jesusos/assistant/Quick.java";
 const hook = "vendor/lineage/config/common.mk";
 const bp =
   'android_app { name: "JesusAssistant", srcs: ["src/**/*.java"], product_specific: true, }';
@@ -84,6 +85,7 @@ beforeEach(() => {
   file(join(app, "AndroidManifest.xml"), xml);
   file(join(app, source), "class Main {}");
   file(join(app, "res/values/strings.xml"), "<resources/>");
+  file(join(app, "../QuickChat", quickSource), "class Quick {}");
 });
 
 afterEach(() => rmSync(root, { recursive: true }));
@@ -213,6 +215,14 @@ test("refuses symlinked output locks", () => {
   expect(existsSync(staged)).toBe(false);
 });
 
+test("refuses an input that both modules have", () => {
+  file(join(app, "../QuickChat", source), "class Main {}");
+  const result = run("apply");
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr.toString()).toContain("Two modules have the same input");
+  expect(existsSync(staged)).toBe(false);
+});
+
 test("stages only the module sources, records hashes and gates the product and variant", () => {
   for (const path of [
     "tests/Test.java",
@@ -222,12 +232,11 @@ test("stages only the module sources, records hashes and gates the product and v
     "res/raw/unrelated.js",
   ])
     file(join(app, path));
-  const script = "res/raw/live_page.js";
-  file(join(app, script), "void 0;");
+  file(join(app, "../QuickChat/tests/QuickTest.java"));
   const runDir = success("apply");
-  expect(readFileSync(join(staged, "JesusAssistant", script), "utf8")).toBe(
-    "void 0;",
-  );
+  expect(
+    readFileSync(join(staged, "JesusAssistant", quickSource), "utf8"),
+  ).toBe("class Quick {}");
   const inventory = join(runDir, "files.sha256");
   expect(readFileSync(inventory, "utf8").trim().split("\n")).toHaveLength(6);
   expect(
@@ -411,6 +420,7 @@ function localFixture(goarch: "amd64" | "arm64") {
     "tools/phone-agent/build-mcp.sh",
     "apps/PhoneAgent/Android.bp",
     "apps/PhoneAgent/AndroidManifest.xml",
+    "apps/PhoneAgent/permissions.txt",
     "apps/PhoneAgent/native/peer.c",
     "apps/PhoneAgent/src/org/jesusos/phoneagent/AgentService.java",
   ])
@@ -454,6 +464,7 @@ test("emulator userdebug includes the pinned mobile APK with the assistant signe
   const result = run("apply", evidence, env);
   expect(result.exitCode, result.stderr.toString()).toBe(0);
   expect(existsSync(join(staged, "Ardia"))).toBe(false);
+  expect(existsSync(join(staged, "FDroid"))).toBe(false);
   expect(existsSync(join(staged, "overlay-home/frameworks"))).toBe(false);
   const bp = readFileSync(join(staged, "JesusMobile/Android.bp"), "utf8");
   expect(bp).toContain("android_app_import {");
@@ -581,6 +592,17 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
   expect(arm().exitCode).not.toBe(0);
   expect(existsSync(staged)).toBe(false);
   file(input, "signed fixture");
+  const store = "org.fdroid.fdroid_2000053.apk";
+  const storeInput = join(root, "runtime", store);
+  const storeDigest = createHash("sha256")
+    .update("store fixture")
+    .digest("hex");
+  file(join(dirname(script), "fdroid.sha256"), `${storeDigest}  ${store}\n`);
+  expect(arm().stderr.toString()).toContain(store);
+  file(storeInput, "different release");
+  expect(arm().exitCode).not.toBe(0);
+  expect(existsSync(staged)).toBe(false);
+  file(storeInput, "store fixture");
   const result = arm();
   expect(result.exitCode, result.stderr.toString()).toBe(0);
   const mk = readFileSync(join(staged, "product.mk"), "utf8");
@@ -591,6 +613,17 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
   expect(mk).toContain("PRODUCT_PACKAGES += JesusRuntime");
   expect(mk).toContain("PRODUCT_PACKAGES += JesusPhoneAgent");
   expect(mk).toContain("PRODUCT_PACKAGES += Ardia");
+  expect(mk).toContain("PRODUCT_PACKAGES += FDroid");
+  const storeModule = readFileSync(join(staged, "FDroid/Android.bp"), "utf8");
+  expect(storeModule).toContain('name: "FDroid"');
+  expect(storeModule).toContain(`apk: "${store}"`);
+  expect(storeModule).toContain("product_specific: true");
+  expect(storeModule).toContain("preprocessed: true");
+  expect(storeModule).not.toContain("certificate:");
+  expect(storeModule).not.toContain("privileged: true");
+  expect(readFileSync(join(staged, "FDroid", store), "utf8")).toBe(
+    "store fixture",
+  );
   const browserModule = readFileSync(join(staged, "Ardia/Android.bp"), "utf8");
   expect(browserModule).toContain(`apk: "${browser}"`);
   expect(browserModule).toContain("preprocessed: true");

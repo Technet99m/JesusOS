@@ -312,6 +312,12 @@ func (d *daemon) operations(w *web) func(context.Context, string, []byte) []byte
 				return failure(errRequest)
 			}
 			return d.quick(ctx, r.ThreadID)
+		case "quickPicture":
+			var r struct{ ThreadID, Path string }
+			if json.Unmarshal(line, &r) != nil {
+				return failure(errRequest)
+			}
+			return d.quickPicture(ctx, r.ThreadID, r.Path)
 		}
 		if operation != "web" {
 			return d.call(ctx, operation, line)

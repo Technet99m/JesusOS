@@ -7,8 +7,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -21,8 +23,8 @@ const (
 	turnWait  = time.Second // For Codex to have written the start of the turn.
 	turnEvery = 200 * time.Millisecond
 	turnRetry = time.Second
-	turnGrace = 5 * time.Minute // Android ends every run by itself after this.
-	maxPrefix = 64 << 10        // The rest of a line, such as an image or answer, is skipped.
+	turnGrace = 10 * time.Minute // Android ends every run by itself well before, unless the user is asked again and again.
+	maxPrefix = 64 << 10         // The rest of a line, such as an image or answer, is skipped.
 )
 
 var errTurn = errors.New("turn cannot be followed")
@@ -41,6 +43,18 @@ func turnOf(meta json.RawMessage) turn {
 		return turn{}
 	}
 	return turn{fields.Thread, fields.Codex.Turn}
+}
+
+// callOf identifies one tool call by Codex's IDs, without showing them. Nothing else has the same one, not even
+// another call for the same task. jesusd finds the call in T3's record of the turn: see phoneCallID in its reply_log.go.
+func callOf(t turn, meta json.RawMessage) string {
+	var fields struct {
+		Call string `json:"callId"`
+	}
+	if t == (turn{}) || json.Unmarshal(meta, &fields) != nil || fields.Call == "" {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(t.id+"/"+fields.Call)))
 }
 
 // codexHome is where this process's Codex keeps its state.
@@ -252,13 +266,17 @@ func (s *server) endRun(ctx context.Context, t turn) bool {
 		s.mu.Unlock()
 		return false
 	}
-	s.current = &call{cancel: func() {}}
+	// A call that comes now waits for this, because nothing else of the user is running.
+	ending := make(chan struct{})
+	s.ending = ending
 	s.workers.Add(1)
 	s.mu.Unlock()
 	defer s.workers.Done()
 	s.cancelRun()
+	ended := !s.open
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.current = nil
-	return !s.open
+	s.ending = nil
+	s.mu.Unlock()
+	close(ending)
+	return ended
 }

@@ -106,7 +106,7 @@ func TestRequests(t *testing.T) {
 	}
 	for _, in := range []string{`{"operation":"list","threadId":"","title":""}` + "\n",
 		`{"operation":"quickHistory"}` + "\n", `{"operation":"quickSupport"}` + "\n",
-		`{"operation":"quickPromote","threadId":"a"}` + "\n",
+		`{"operation":"quickPromote","threadId":"a"}` + "\n", `{"operation":"quickPicture","threadId":"a","path":"b.png"}` + "\n",
 		`{"operation":"open","threadId":"a"}` + "\n", pad(maxRequest)} {
 		c := dial()
 		half := len(in) / 2 // requests may arrive in pieces
@@ -122,7 +122,8 @@ func TestRequests(t *testing.T) {
 		`{"operation":"list"} {}` + "\n", `{"operation":"list"}` + "\n" + `{"operation":"new"}` + "\n",
 		`{"operation":["list"]}` + "\n", "{\"operation\":\"new\",\"title\":\"\xff\"}\n",
 		`{"operation":"quickHistory","threadId":"a"}` + "\n", `{"operation":"quickPromote"}` + "\n",
-		`{"operation":"quickPromote","threadId":"../other"}` + "\n",
+		`{"operation":"quickPromote","threadId":"../other"}` + "\n", `{"operation":"quickPromote","threadId":"a","path":"b"}` + "\n",
+		`{"operation":"quickPicture","threadId":"a"}` + "\n", `{"operation":"quickPicture","path":"b.png"}` + "\n",
 		pad(maxRequest + 1), strings.Repeat("x", 1<<20), strings.Repeat("[", maxRequest-1) + "\n"} {
 		c := dial()
 		go io.WriteString(c, in)
