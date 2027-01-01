@@ -1754,10 +1754,10 @@ index 84d9f83528a47050422b6807c7f590604eb6863c..d5a22b3e5d752752a210bab2525f5ad5
      }
  }
 diff --git a/src/com/android/settings/network/NetworkProviderSettings.java b/src/com/android/settings/network/NetworkProviderSettings.java
-index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb11d0683e8 100644
+index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..60db4ad77c8fc7ba83ad7b3d17568f65c453e307 100644
 --- a/src/com/android/settings/network/NetworkProviderSettings.java
 +++ b/src/com/android/settings/network/NetworkProviderSettings.java
-@@ -27,6 +27,8 @@ import static com.android.settingslib.interfaces.troubleshooting.ITroubleshootin
+@@ -27,14 +27,18 @@ import static com.android.settingslib.interfaces.troubleshooting.ITroubleshootin
  import static com.android.settingslib.interfaces.troubleshooting.ITroubleshootingInfoProviderService.KEY_PACKAGE_NAME;
  import static com.android.wifitrackerlib.WifiEntry.CONNECTED_STATE_CONNECTED;
  
@@ -1766,15 +1766,27 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
  import android.app.Activity;
  import android.app.Dialog;
  import android.app.settings.SettingsEnums;
-@@ -50,6 +52,7 @@ import android.os.UserHandle;
+ import android.content.ActivityNotFoundException;
++import android.content.BroadcastReceiver;
+ import android.content.ContentResolver;
+ import android.content.Context;
+ import android.content.DialogInterface;
+ import android.content.Intent;
++import android.content.IntentFilter;
+ import android.graphics.drawable.Drawable;
+ import android.location.LocationManager;
+ import android.net.EthernetManager;
+@@ -49,7 +53,9 @@ import android.os.ResultReceiver;
+ import android.os.UserHandle;
  import android.os.UserManager;
  import android.provider.Settings;
++import android.telephony.SubscriptionInfo;
  import android.telephony.SubscriptionManager;
 +import android.telephony.TelephonyCallback;
  import android.telephony.TelephonyManager;
  import android.text.TextUtils;
  import android.util.EventLog;
-@@ -77,6 +80,9 @@ import androidx.preference.PreferenceCategory;
+@@ -77,6 +83,9 @@ import androidx.preference.PreferenceCategory;
  import androidx.preference.PreferenceScreen;
  import androidx.recyclerview.widget.RecyclerView;
  
@@ -1784,7 +1796,7 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
  import com.android.settings.AirplaneModeEnabler;
  import com.android.settings.R;
  import com.android.settings.Utils;
-@@ -93,6 +99,7 @@ import com.android.settings.network.ethernet.EthernetTracker;
+@@ -93,6 +102,7 @@ import com.android.settings.network.ethernet.EthernetTracker;
  import com.android.settings.network.ethernet.EthernetTrackerImpl;
  import com.android.settings.network.MobileDataEnabledListener;
  import com.android.settings.network.telephony.MobileDataPreferenceController;
@@ -1792,7 +1804,7 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
  import com.android.settings.search.BaseSearchIndexProvider;
  import com.android.settings.troubleshooting.TroubleshootingServiceConnection;
  import com.android.settings.troubleshooting.TroubleshootingUtils;
-@@ -134,6 +141,8 @@ import com.google.android.setupcompat.util.WizardManagerHelper;
+@@ -134,6 +144,8 @@ import com.google.android.setupcompat.util.WizardManagerHelper;
  import com.google.android.setupdesign.GlifPreferenceLayout;
  import com.google.android.setupdesign.template.IconMixin;
  
@@ -1801,7 +1813,7 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
  import java.util.Collection;
  import java.util.HashMap;
  import java.util.List;
-@@ -184,6 +193,8 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -184,6 +196,8 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
      private static final String PREF_KEY_SAVED_NETWORKS = "saved_networks";
      @VisibleForTesting
      static final String PREF_KEY_DATA_USAGE = "non_carrier_data_usage";
@@ -1810,21 +1822,22 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
      private static final String PREF_KEY_RESET_INTERNET = "resetting_your_internet";
      private static final String PREF_KEY_WIFI_STATUS_MESSAGE = "wifi_status_message_footer";
      private static final String PREF_KEY_ETHERNET_INTERFACES = "ethernet_interfaces";
-@@ -404,6 +415,8 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -404,6 +418,8 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
       */
      private static final String PREF_KEY_MOBILE_DATA_TOGGLE = "main_toggle_mobile_data";
      private MobileDataPreferenceController mMobileDataPreferenceController;
 +    @Nullable
-+    private ActiveSimCallback mActiveSimCallback;
++    private SimFollower mSimFollower;
  
      /**
       * Mobile networks list for provider model
-@@ -576,6 +589,16 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -576,6 +592,17 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
          return R.xml.network_provider_settings;
      }
  
 +    @Override
 +    protected List<AbstractPreferenceController> createPreferenceControllers(Context context) {
++        mSubId = getShownSubId(context);
 +        final VpnPreferenceController vpn = new VpnPreferenceController(context);
 +        getSettingsLifecycle().addObserver(vpn);
 +        // Listed here, it replaces the one from XML. With both, a tap would reach the one that
@@ -1836,7 +1849,7 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
      private void addPreferences() {
          mAirplaneModeMsgPreference = findPreference(PREF_KEY_AIRPLANE_MODE_MSG);
          updateAirplaneModeMsgPreference(mAirplaneModeEnabler.isAirplaneModeOn() /* visible */);
-@@ -609,9 +632,71 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -609,9 +636,73 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
          }
          mWifiStatusMessagePreference = findPreference(PREF_KEY_WIFI_STATUS_MESSAGE);
  
@@ -1872,6 +1885,8 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
 +            // Turned off again below for a SIM that never used data.
 +            usage.setEnabled(true);
 +            usage.setTemplate(template, subId);
++            // For some plans that leaves the use of a whole billing cycle here.
++            usage.setSummary(null);
 +        } catch (RuntimeException e) {
 +            Log.w(TAG, "No mobile data usage: " + e.getClass().getSimpleName());
 +            return;
@@ -1908,7 +1923,7 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
      private void updateAirplaneModeMsgPreference(boolean visible) {
          if (mAirplaneModeMsgPreference != null) {
              mAirplaneModeMsgPreference.setVisible(visible);
-@@ -627,16 +712,61 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -627,16 +718,120 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
                  || Utils.isVoiceCapable(context));
      }
  
@@ -1936,30 +1951,89 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
 +        }
 +    }
 +
-+    /** Follows the SIM used for data while the page is open. */
++    /**
++     * The SIM that the row below the switch shows, see SubscriptionsPreferenceController. For a
++     * moment data may use a hidden SIM of the same group, which the switch must not change.
++     */
++    private static int getShownSubId(Context context) {
++        final SubscriptionManager manager = context.getSystemService(SubscriptionManager.class);
++        if (manager == null) {
++            return SubscriptionManager.INVALID_SUBSCRIPTION_ID;
++        }
++        SubscriptionInfo info = manager.getActiveSubscriptionInfo(
++                SubscriptionManager.getActiveDataSubscriptionId());
++        if (!manager.isSubscriptionVisible(info)) {
++            info = manager.getDefaultDataSubscriptionInfo();
++        }
++        return info == null ? SubscriptionManager.INVALID_SUBSCRIPTION_ID
++                : info.getSubscriptionId();
++    }
++
++    /** Follows the shown SIM while the page is open. */
 +    private void startFollowingSim() {
-+        if (mIsInSetupWizard || !showAnySubscriptionInfo(getContext())) {
++        if (!showAnySubscriptionInfo(getContext())) {
 +            return;
 +        }
-+        mActiveSimCallback = new ActiveSimCallback();
-+        getContext().getSystemService(TelephonyManager.class).registerTelephonyCallback(
-+                getContext().getMainExecutor(), mActiveSimCallback);
++        mSimFollower = new SimFollower();
++        mSimFollower.start(getContext());
++        mSimFollower.update();
 +    }
 +
 +    private void stopFollowingSim() {
-+        if (mActiveSimCallback != null) {
-+            getContext().getSystemService(TelephonyManager.class)
-+                    .unregisterTelephonyCallback(mActiveSimCallback);
-+            mActiveSimCallback = null;
++        if (mSimFollower != null) {
++            mSimFollower.stop(getContext());
++            mSimFollower = null;
 +        }
 +    }
 +
-+    private final class ActiveSimCallback extends TelephonyCallback
-+            implements TelephonyCallback.ActiveDataSubscriptionIdListener {
++    /** Listens to the same changes as the row of the SIM. */
++    private final class SimFollower extends TelephonyCallback implements
++            TelephonyCallback.ActiveDataSubscriptionIdListener,
++            SubscriptionsChangeListener.SubscriptionsChangeListenerClient {
++        private SubscriptionsChangeListener mSimListener;
++        private final BroadcastReceiver mDefaultSimReceiver = new BroadcastReceiver() {
++            @Override
++            public void onReceive(Context context, Intent intent) {
++                update();
++            }
++        };
++
++        private void start(Context context) {
++            context.getSystemService(TelephonyManager.class).registerTelephonyCallback(
++                    context.getMainExecutor(), this);
++            mSimListener = new SubscriptionsChangeListener(context, this);
++            mSimListener.start();
++            context.registerReceiver(mDefaultSimReceiver, new IntentFilter(
++                    TelephonyManager.ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED));
++        }
++
++        private void stop(Context context) {
++            context.getSystemService(TelephonyManager.class).unregisterTelephonyCallback(this);
++            mSimListener.stop();
++            context.unregisterReceiver(mDefaultSimReceiver);
++        }
++
 +        @Override
 +        public void onActiveDataSubscriptionIdChanged(int unused) {
-+            final int subId = SubscriptionManager.getActiveDataSubscriptionId();
-+            if (this != mActiveSimCallback || subId == mSubId) {
++            update();
++        }
++
++        @Override
++        public void onSubscriptionsChanged() {
++            update();
++        }
++
++        @Override
++        public void onAirplaneModeChanged(boolean unused) {
++        }
++
++        private void update() {
++            // An event may still arrive after the page stopped.
++            if (this != mSimFollower) {
++                return;
++            }
++            final int subId = getShownSubId(getContext());
++            if (subId == mSubId) {
 +                return;
 +            }
 +            mSubId = subId;
@@ -1974,7 +2048,7 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
      }
  
      private void addNetworkMobileProviderController() {
-@@ -752,6 +882,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -752,6 +947,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
      @Override
      public void onAttach(Context context) {
          super.onAttach(context);
@@ -1982,7 +2056,7 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
      }
  
      @Override
-@@ -768,6 +899,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -768,6 +964,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
          }
          mAirplaneModeEnabler.start();
          mDataStateListener.start(mSubId);
@@ -1990,7 +2064,7 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
          if (com.android.settings.connectivity.Flags.ethernetSettings()) {
              mEthernetTracker.registerInterfaceListener(this::onInterfaceListChanged);
          }
-@@ -823,6 +955,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -823,6 +1020,7 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
          getView().removeCallbacks(mHideProgressBarRunnable);
          mAirplaneModeEnabler.stop();
          mDataStateListener.stop();
@@ -1998,7 +2072,7 @@ index 40eb5b685cf0c60599bcc62cf995e5e293deddf5..795003b3b4c92c76ad3408d7f8ddbbb1
          if (com.android.settings.connectivity.Flags.ethernetSettings()) {
              mEthernetTracker.unregisterInterfaceListener(this::onInterfaceListChanged);
          }
-@@ -841,6 +974,12 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+@@ -841,6 +1039,12 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
      public void onActivityResult(int requestCode, int resultCode, Intent data) {
          super.onActivityResult(requestCode, resultCode, data);
  
