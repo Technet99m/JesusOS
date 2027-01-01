@@ -22,6 +22,8 @@ public final class ProExposureTest {
         withoutPriority();
         withPriority();
         text();
+        readings();
+        compensation();
         binding();
         flash();
         modes();
@@ -93,6 +95,30 @@ public final class ProExposureTest {
         equal(ProExposure.Companion.formatEv(-0.01f), "0.0");
         equal(ProExposure.Companion.formatEv(-0.6667f), "-0.7");
         equal(ProExposure.Companion.formatEv(1.3333f), "+1.3");
+    }
+
+    /** Zero is no exposure, and nothing can be compared to it. */
+    private static void readings() {
+        equal(ExposureReading.Companion.of(0, 0L), new ExposureReading(null, null));
+        equal(ExposureReading.Companion.of(-1, -1L), new ExposureReading(null, null));
+        equal(ExposureReading.Companion.of(null, null), new ExposureReading(null, null));
+        equal(ExposureReading.Companion.of(210, SECOND / 240), NOW);
+    }
+
+    /** 0 EV must be 0 EV, also if the camera goes further up than down. */
+    private static void compensation() {
+        for (IntRange range :
+                List.of(new IntRange(-12, 12), new IntRange(-2, 4), new IntRange(-9, 0))) {
+            int steps = range.getLast() - range.getFirst();
+            for (int index = range.getFirst(); index <= range.getLast(); index++) {
+                float level = ProExposure.Companion.evLevel(range, index);
+                check(level >= 0 && level <= 1);
+                // As Int.mapToRange in Aperture
+                equal(Math.round(steps * level + range.getFirst()), index);
+            }
+        }
+        equal(ProExposure.Companion.evLevel(new IntRange(-12, 12), 0), 0.5f);
+        equal(ProExposure.Companion.evLevel(new IntRange(0, 0), 0), 0.5f);
     }
 
     /** Nothing that was set for one camera or mode may reach another one. */
