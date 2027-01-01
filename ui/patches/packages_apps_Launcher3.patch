@@ -1690,10 +1690,10 @@ index 4a8c96b3bd37a493e753d73e83a2721e723603f6..93627cf637d315c6f1c49b8d1069c903
  
 diff --git a/src/com/android/launcher3/allapps/search/MoreResults.java b/src/com/android/launcher3/allapps/search/MoreResults.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..11dfb1d79f0cf8bdf1e633e0234492361d174c4c
+index 0000000000000000000000000000000000000000..d95b585d30ed13e7fa0e8b736a21d37508bb2f06
 --- /dev/null
 +++ b/src/com/android/launcher3/allapps/search/MoreResults.java
-@@ -0,0 +1,300 @@
+@@ -0,0 +1,302 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1974,7 +1974,8 @@ index 0000000000000000000000000000000000000000..11dfb1d79f0cf8bdf1e633e023449236
 +        ImageView icon = row.findViewById(R.id.icon);
 +        title.setText(item.mTitle);
 +        note.setText(item.mNote);
-+        if (item.mIsAction && item.mIcon instanceof AdaptiveIconDrawable) {
++        boolean fillsShape = item.mIcon instanceof AdaptiveIconDrawable;
++        if (item.mIsAction && fillsShape) {
 +            item.mIcon.setColorFilter(inAccent(context, picked));
 +        }
 +        icon.setImageDrawable(item.mIcon);
@@ -1987,10 +1988,11 @@ index 0000000000000000000000000000000000000000..11dfb1d79f0cf8bdf1e633e023449236
 +        // get the colour of the list behind them, because both are in the accent colour. Those
 +        // that fill their shape swap light and dark instead, as most are dark on white.
 +        icon.setBackgroundResource(
-+                picked && item.mIsAction ? R.drawable.search_action_picked : 0);
++                picked && item.mIsAction && !fillsShape ? R.drawable.search_action_picked : 0);
 +        icon.setImageTintList(ColorStateList.valueOf(
 +                picked ? dark : context.getColor(R.color.materialColorPrimary)));
 +        row.setBackgroundResource(picked ? R.drawable.search_row_picked : 0);
++        row.setOnFocusChangeListener(launcher.getAppsView().getSearchFocusChangeListener());
 +        row.setOnClickListener(view -> item.mOpener.open(launcher, view));
 +    }
 +}
