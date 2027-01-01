@@ -45,7 +45,7 @@ public final class T3Tests extends Instrumentation {
     private static final long PHASE_MS = 390_000;
 
     // Keep these the same as JesusAssistant's strings.
-    private static final String APP_NAME = "Agents";
+    private static final String APP_NAME = "T3 Code";
     private static final String THIS_PHONE = "This phone";
     private static final String SIGN_IN = "Sign in";
 
