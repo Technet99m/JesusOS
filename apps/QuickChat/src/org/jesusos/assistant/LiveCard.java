@@ -656,6 +656,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         visible(R.id.live_compose, compose || full);
         View row = panel.findViewById(R.id.live_compose);
         row.setBackgroundResource(full ? R.drawable.live_field : 0);
+        row.setPaddingRelative(full ? dp(14) : 0, 0, full ? dp(4) : 0, 0);
         if (!compose && !full) return;
         EditText field = field();
         if (!field.getText().toString().equals(chat.written)) {
@@ -939,13 +940,16 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                                 + " "
                                 + state.question().hashCode()
                                 + " "
+                                // The short card shows a finished answer from its start.
+                                + (full || state.live())
+                                + " "
                                 + problem(state);
         boolean fresh = !key.equals(drawn), atEnd = !scroll.canScrollVertically(1);
         if (fresh) {
             // Only another view of the chat starts over. Its end must not move the text away from
             // someone who reads it.
             boolean same = drawn.startsWith(full + " ") && !empty;
-            int place = same && !atEnd ? scroll.getScrollY() : -1;
+            int place = full && same && !atEnd ? scroll.getScrollY() : -1;
             drawn = key;
             growing = null;
             growingSteps = null;
@@ -974,7 +978,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         }
         if (full && (fresh || atEnd) && (state.live() || fresh)) follow(scroll, state, body, fresh);
         else if (!full && state.live() && ask == null) follow(scroll, state, body, false);
-        else if (!full && fresh) scroll.scrollTo(0, 0);
+        else if (!full && fresh) scroll.post(() -> scroll.scrollTo(0, 0));
         if (!full && !compose && ask == null && !state.live()) panel.post(this::more);
     }
 

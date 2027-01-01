@@ -134,7 +134,6 @@
             style="@style/LiveText.Request"
             android:layout_width="22dp"
             android:importantForAccessibility="no"
-            android:layout_marginTop="12dp"
             android:text="@string/live_mark" />
 
         <EditText
