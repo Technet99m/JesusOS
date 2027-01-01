@@ -27,6 +27,7 @@ if (($#)); then
   for patch in "$ui"/patches/*.patch; do
     case $(basename "$patch" .patch) in
       frameworks_base) project=frameworks/base ;;
+      packages_apps_Dialer) project=packages/apps/Dialer ;;
       packages_overlays_Lineage) project=packages/overlays/Lineage ;;
       packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;

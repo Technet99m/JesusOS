@@ -20,6 +20,8 @@ files() { # Product files, as "source<TAB>path under vendor/jesus"
   (cd "$here/design" && find AndroidManifest.xml res src -type f -printf 'design/%p\tdesign/%p\n')
 }
 
+projects+=(packages/apps/Dialer)
+
 # Look at every project before touching any, so a conflict never leaves half a theme.
 failed=0
 for project in "${projects[@]}"; do
