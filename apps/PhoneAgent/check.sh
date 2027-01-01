@@ -99,7 +99,7 @@ if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
         "$src/GeneralTask.java" "$here/tests/GeneralTaskTest.java"
     java -cp "$work:$ANDROID_JSON_JAR" org.jesusos.phoneagent.GeneralTaskTest
     javac --release 11 -Xlint:all -Werror -cp "$work:$ANDROID_JSON_JAR" -d "$work" \
-        "$src/AskFirst.java" "$src/Permit.java" "$here/tests/AskFirstTest.java"
+        "$src"/{AskFirst,Permit,Surroundings,ScreenText,Fields}.java "$here/tests/AskFirstTest.java"
     java -cp "$work:$ANDROID_JSON_JAR" org.jesusos.phoneagent.AskFirstTest
     mkdir "$work/asks"
     mapfile -d '' asks < <(find "$here/tests/asks" -name '*.java' -print0)
@@ -109,7 +109,7 @@ if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     mkdir "$work/actions"
     mapfile -d '' actions < <(find "$here/tests/actions" -name '*.java' -print0)
     javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/actions" "${actions[@]}" \
-        "$src"/{ActionBroker,ActionPolicy,AskFirst,Consent,DeviceAction,OpenConsent,Plan,Refusal}.java
+        "$src"/{ActionBroker,ActionPolicy,AskFirst,Consent,DeviceAction,OpenConsent,Plan,Refusal,Upload}.java
     java -cp "$work/actions:$ANDROID_JSON_JAR" org.jesusos.phoneagent.ActionBrokerTest
     mkdir "$work/endpoint"
     mapfile -d '' endpoint < <(find "$here/tests/endpoint" -name '*.java' -print0)
@@ -117,15 +117,22 @@ if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
         "${endpoint[@]}" "$src/GuestEndpoint.java" "$src/JsonLine.java" "$src/Decisions.java"
     java -cp "$work/endpoint:$ANDROID_JSON_JAR" org.jesusos.phoneagent.GuestEndpointTest
     mkdir "$work/system"
-    mapfile -d '' system < <(find "$here/tests/system" "$here/tests/endpoint/android/net" -name '*.java' -print0)
+    mapfile -d '' system < <(find "$here/tests/system" "$here/tests/device" "$here/tests/endpoint/android/net" -name '*.java' -print0)
     javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/system" "${system[@]}" \
-        "$src"/{SystemEndpoint,SystemControls,Brightness,MediaVolume,JsonLine}.java
+        "$src"/{SystemEndpoint,SystemControls,StoredSetting,Brightness,AdaptiveBrightness,ScreenTimeout}.java \
+        "$src"/{AutoRotate,ScreenRotation,Volume,RingerMode,Radio,Wifi,Bluetooth,Battery,JsonLine}.java
     java -cp "$work/system:$ANDROID_JSON_JAR" org.jesusos.phoneagent.SystemEndpointTest
+    mkdir "$work/packages"
+    mapfile -d '' packages < <(find "$here/tests/packages" -name '*.java' -print0)
+    javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/packages" "${packages[@]}" \
+        "$src"/{ActionBroker,ActionPolicy,AskFirst,Consent,DeviceAction,Fields,Plan,Refusal,Upload}.java \
+        "$src"/{ApkStage,AppFacts,ForegroundStart,PackageActions,PackageOperations,PackageResult}.java
+    java -cp "$work/packages:$ANDROID_JSON_JAR" org.jesusos.phoneagent.PackageActionsTest
     mkdir "$work/notifications"
     mapfile -d '' notifications < <(find "$here/tests/notifications" -name '*.java' -print0)
     javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/notifications" \
         "${notifications[@]}" "$src/AppExclusions.java" "$src"/Notification{Access,Actions,Note,Reader,Store}.java \
-        "$src"/{ActionBroker,ActionPolicy,AskFirst,Consent,DeviceAction,Fields,Plan,Refusal}.java
+        "$src"/{ActionBroker,ActionPolicy,AskFirst,Consent,DeviceAction,Fields,Plan,Refusal,Upload}.java
     java -cp "$work/notifications:$ANDROID_JSON_JAR" org.jesusos.phoneagent.NotificationsTest
 fi
 echo 'Phone Use package and socket checks passed'

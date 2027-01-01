@@ -8,6 +8,8 @@ trap 'find "$work" -delete' EXIT
 git -C "$work" apply --include='*/widget/LiveWidgets.java' "$ui/patches/packages_apps_Launcher3.patch"
 # The keyboard's memory of the language used in each chat
 git -C "$work" apply --include='*/latin/ChatLanguages.java' "$ui/patches/packages_inputmethods_LatinIME.patch"
+# Likewise the sizes in Files
+git -C "$work" apply --include='*/places/Usage.java' "$ui/patches/packages_apps_DocumentsUI.patch"
 
 mkdir "$work/platform" "$work/classes"
 # Take the palette and gesture policy out of the patch, so the test covers what is really applied.
@@ -18,9 +20,11 @@ find "$work/base/packages" "$ui/tests" -name '*.java' -print0 |
     "$ui"/vendor/fetch/src/org/jesusos/fetch/{ProcStat,History,Units,Sampler,Live}.java \
     "$ui/design/src/org/jesusos/design/Squares.java" \
     "$work/src/com/android/launcher3/widget/LiveWidgets.java" \
-    "$work/java/src/com/android/inputmethod/latin/ChatLanguages.java"
+    "$work/java/src/com/android/inputmethod/latin/ChatLanguages.java" \
+    "$work/src/com/android/documentsui/places/Usage.java"
 java -cp "$work/classes" com.android.systemui.theme.PaletteCheck
 java -cp "$work/classes" org.jesusos.design.SquaresTest
+java -cp "$work/classes" com.android.documentsui.places.UsageTest
 java -cp "$work/classes" org.jesusos.fetch.ReadingsTest
 java -cp "$work/classes" org.jesusos.fetch.LiveTest
 java -cp "$work/classes" com.android.systemui.shade.QuickPulldownCheck
@@ -36,6 +40,7 @@ if (($#)); then
       packages_overlays_Lineage) project=packages/overlays/Lineage ;;
       packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
       packages_apps_Contacts) project=packages/apps/Contacts ;;
+      packages_apps_DocumentsUI) project=packages/apps/DocumentsUI ;;
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
       packages_apps_Messaging) project=packages/apps/Messaging ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
@@ -78,6 +83,7 @@ if (($#)); then
   before=$(sum)
   "$ui/apply.sh" apply "$work/platform" >/dev/null
   python3 -IB "$ui/tests/branding.py" "$work/platform"
+  python3 -IB "$ui/tests/dialer_icons.py" "$work/platform/packages/apps/Dialer" "$work/dialer-icons"
   java -cp "$work/classes" com.android.settings.vpn2.WireGuardScreenCheck "$work/platform"
   if "$ui/apply.sh" apply "$work/platform" >/dev/null 2>&1; then
     echo "applied twice" >&2

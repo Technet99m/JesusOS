@@ -464,6 +464,7 @@ test("emulator userdebug includes the pinned mobile APK with the assistant signe
   const result = run("apply", evidence, env);
   expect(result.exitCode, result.stderr.toString()).toBe(0);
   expect(existsSync(join(staged, "Ardia"))).toBe(false);
+  expect(existsSync(join(staged, "FDroid"))).toBe(false);
   expect(existsSync(join(staged, "overlay-home/frameworks"))).toBe(false);
   const bp = readFileSync(join(staged, "JesusMobile/Android.bp"), "utf8");
   expect(bp).toContain("android_app_import {");
@@ -591,6 +592,17 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
   expect(arm().exitCode).not.toBe(0);
   expect(existsSync(staged)).toBe(false);
   file(input, "signed fixture");
+  const store = "org.fdroid.fdroid_2000053.apk";
+  const storeInput = join(root, "runtime", store);
+  const storeDigest = createHash("sha256")
+    .update("store fixture")
+    .digest("hex");
+  file(join(dirname(script), "fdroid.sha256"), `${storeDigest}  ${store}\n`);
+  expect(arm().stderr.toString()).toContain(store);
+  file(storeInput, "different release");
+  expect(arm().exitCode).not.toBe(0);
+  expect(existsSync(staged)).toBe(false);
+  file(storeInput, "store fixture");
   const result = arm();
   expect(result.exitCode, result.stderr.toString()).toBe(0);
   const mk = readFileSync(join(staged, "product.mk"), "utf8");
@@ -601,6 +613,17 @@ test("handset apps and SELinux use a dedicated signer and reject public keys", (
   expect(mk).toContain("PRODUCT_PACKAGES += JesusRuntime");
   expect(mk).toContain("PRODUCT_PACKAGES += JesusPhoneAgent");
   expect(mk).toContain("PRODUCT_PACKAGES += Ardia");
+  expect(mk).toContain("PRODUCT_PACKAGES += FDroid");
+  const storeModule = readFileSync(join(staged, "FDroid/Android.bp"), "utf8");
+  expect(storeModule).toContain('name: "FDroid"');
+  expect(storeModule).toContain(`apk: "${store}"`);
+  expect(storeModule).toContain("product_specific: true");
+  expect(storeModule).toContain("preprocessed: true");
+  expect(storeModule).not.toContain("certificate:");
+  expect(storeModule).not.toContain("privileged: true");
+  expect(readFileSync(join(staged, "FDroid", store), "utf8")).toBe(
+    "store fixture",
+  );
   const browserModule = readFileSync(join(staged, "Ardia/Android.bp"), "utf8");
   expect(browserModule).toContain(`apk: "${browser}"`);
   expect(browserModule).toContain("preprocessed: true");

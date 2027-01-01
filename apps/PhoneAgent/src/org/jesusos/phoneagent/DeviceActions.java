@@ -13,6 +13,7 @@ final class DeviceActions {
         Map<String, DeviceAction> actions = new TreeMap<>();
         actions.put("consent.open", new OpenConsent(consents));
         actions.put("phone_use.set_app_access", new AppAccess(context));
+        PackageActions.addTo(context, actions, consents);
         NotificationActions.addTo(context, consents.get("notification_access"), actions);
         return actions;
     }

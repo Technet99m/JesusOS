@@ -747,6 +747,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (!c.live() || c.state.stopping()) return;
         c.state.stop();
         if (c.stream != null) c.stream.cancel();
+        refuseStopped();
         // The agent's machine may never confirm it.
         main.postDelayed(
                 () -> {
@@ -770,16 +771,32 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     /** What the phone asks before an action for this chat, or null. */
     private LiveAsk phoneAsk() {
         LiveAsk now = phone.ask();
-        return now != null && using(phone.askCall()) == chat ? now : null;
+        return now != null && chat(LiveReplyState.asker(states(), phone.askCall())) == chat
+                ? now
+                : null;
     }
 
     /** The chat that started a phone task with this call, or null. */
     private LiveChat using(String call) {
+        return chat(LiveReplyState.owner(states(), call));
+    }
+
+    private List<LiveReplyState> states() {
         List<LiveReplyState> states = new ArrayList<>();
         for (LiveChat each : chats) states.add(each.state);
-        LiveReplyState owner = LiveReplyState.owner(states, call);
-        for (LiveChat each : chats) if (each.state == owner) return each;
+        return states;
+    }
+
+    private LiveChat chat(LiveReplyState state) {
+        for (LiveChat each : chats) if (state != null && each.state == state) return each;
         return null;
+    }
+
+    /** Stop is a no to what the phone asks for this chat, on the card and on Phone Use's own bar. */
+    private void refuseStopped() {
+        LiveAsk now = phone.ask();
+        LiveChat owner = now == null ? null : using(phone.askCall());
+        if (owner != null && owner.state.stopping()) phone.answer(now, "decline", "", () -> {});
     }
 
     /** Whether an answer is on its way, so that the buttons have nothing to do. */
@@ -801,7 +818,6 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             changed();
             return;
         }
-        if (answers != null) chat.tellPicks();
         String decision =
                 how.equals("accept") ? how : how.equals("decline") ? now.refusal : "";
         chat.stream.answer(chat.reply(decision, answers, ""));
@@ -846,7 +862,6 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
                 chat.written = "";
                 phone.answer(now, "edit", text, () -> untold(told, text));
             } else {
-                chat.tell(text);
                 chat.stream.answer(chat.reply("decline", null, text));
                 chat.state.answer = "sending";
             }
@@ -1072,6 +1087,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     /** Once for each question. Until its chat is known, Phone Use asks on its own bar. */
     private void raise() {
+        refuseStopped();
         LiveAsk now = phone.ask();
         if (now == null || raised != null || locked()) return;
         LiveChat owner = using(phone.askCall());
@@ -1622,8 +1638,10 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (locked() || !steps.requestSheet(card.focused())) return;
         listen(false);
         ScreenCapture.clear();
+        boolean hadText = chat.subject != null && chat.subject.hasText();
         // Never carry an editor handle, selection or rewrite into the fallback.
         chat.clearContext();
+        if (hadText) chat.note = R.string.live_text_left_out;
         // Keep the picture of this prompt, which the dialog shows with its Remove button, and
         // which shortcut was invoked, for its model preference.
         if (chat.subject != null) chat.subject = Subject.forSend(chat.subject, true);

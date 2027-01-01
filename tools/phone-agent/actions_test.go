@@ -95,7 +95,7 @@ func TestActionsModeOffersOneWayToAsk(t *testing.T) {
 			t.Errorf("%s: destructiveHint %v", tool["name"], got)
 		}
 	}
-	if strings.Join(names, " ") != "device_actions device_run device_request" {
+	if strings.Join(names, " ") != "device_actions device_run device_request device_stage_apk" {
 		t.Errorf("tools: %v", names)
 	}
 	c.start("system_set", `{"setting":"brightness","value":1}`)

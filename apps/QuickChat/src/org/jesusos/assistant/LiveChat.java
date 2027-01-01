@@ -6,6 +6,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.jesusos.assistant.LiveReplySource.Edit;
 import org.jesusos.assistant.LiveReplySource.Subject;
 import org.json.JSONArray;
@@ -53,8 +54,8 @@ final class LiveChat {
         /** Written as one of the answers to pick. The request still shows it while it is open. */
         final boolean picked;
 
-        /** Whether the service had it, and whether the request has closed since. */
-        boolean reached, closed;
+        /** Whether the agent has it. A request that is open after that has lost it again. */
+        boolean taken;
 
         Told(LiveAsk to, String text, boolean picked) {
             this.to = to;
@@ -63,8 +64,11 @@ final class LiveChat {
         }
     }
 
-    // By request. A verdict can come after its request has closed and another one is open.
+    // By attempt. An outcome can come after its request has closed and another one was answered.
     private final Map<String, Told> told = new LinkedHashMap<>();
+
+    /** The newest answer from here, and the request it was for. */
+    private String attempt = "", answered = "";
 
     /** Whether the last snapshot gave words back whose request is no longer open. */
     boolean returned;
@@ -173,7 +177,7 @@ final class LiveChat {
             }
             state.recall(earlier, asked(string(s, "question")));
         }
-        JSONObject answer = s.optJSONObject("answer");
+        JSONArray answers = s.optJSONArray("answers");
         LiveAsk before = state.ask;
         JSONArray calls = s.optJSONArray("phoneCalls");
         if (calls != null) {
@@ -181,33 +185,25 @@ final class LiveChat {
             for (int i = 0; i < calls.length(); i++) names.add(calls.optString(i));
             state.phoneCalls = names;
         }
-        String answered = answer == null ? "" : string(answer, "id");
-        String how = answer == null ? "" : string(answer, "state");
+        Map<String, String> outcomes = new LinkedHashMap<>();
+        for (int i = 0; answers != null && i < answers.length(); i++) {
+            JSONObject each = answers.optJSONObject(i);
+            if (each != null) outcomes.put(string(each, "attempt"), string(each, "state"));
+        }
+        // Only the newest answer counts here. An older one to the same request may be listed too.
+        String how = outcomes.get(attempt);
+        // The request stays blocked until T3 closes it.
+        if ("taken".equals(how)) how = "sending";
         if (state.detail(
                 s.has("steps") ? steps(s.optJSONArray("steps")) : null,
                 ask(s.optJSONObject("ask")),
                 s.optBoolean("answerable"),
-                answered,
-                how)) again = true;
-        settle(answered, how);
+                how == null ? "" : answered,
+                how == null ? "" : how)) again = true;
+        settle(outcomes);
         // What the user writes about the old request stays. Sending it then says what happened.
         if (state.ask == null || !state.ask.same(before)) picks = new LiveAsk.Picks();
         return true;
-    }
-
-    /** The user's own words go along with an answer. They come back if nobody takes it. */
-    void tell(String text) {
-        told.put(state.ask.id, new Told(state.ask, text, false));
-        written = "";
-    }
-
-    /** The same for the answers the user wrote instead of picking one. */
-    void tellPicks() {
-        List<String> own = new ArrayList<>();
-        for (LiveAsk.Question q : state.ask.questions)
-            if (!picks.other(q).isEmpty()) own.add(picks.other(q));
-        if (!own.isEmpty())
-            told.put(state.ask.id, new Told(state.ask, String.join("\n\n", own), true));
     }
 
     /** Puts a text back into the field, before anything written since. */
@@ -218,27 +214,26 @@ final class LiveChat {
     /**
      * A closed request isn't proof that the agent got the answer. Somebody else may have answered it
      * first, and then the service says so only later. So the words stay here until their own
-     * verdict, or the end of the run.
+     * outcome. Without one they come back at the end of the run.
      */
-    private void settle(String answered, String how) {
+    private void settle(Map<String, String> outcomes) {
         returned = false;
-        for (Iterator<Told> all = told.values().iterator(); all.hasNext(); ) {
-            Told each = all.next();
+        for (Iterator<Map.Entry<String, Told>> all = told.entrySet().iterator(); all.hasNext(); ) {
+            Map.Entry<String, Told> next = all.next();
+            Told each = next.getValue();
+            String how = outcomes.getOrDefault(next.getKey(), "");
             boolean open = state.ask != null && state.ask.id.equals(each.to.id);
-            boolean verdict = answered.equals(each.to.id);
-            if (verdict && how.equals("sending")) each.reached = true;
-            boolean refused = verdict && (how.equals("failed") || how.equals("stale"));
-            boolean failed = state.phase == LiveReplyState.Phase.FAILED && !each.closed;
-            if (refused || open && again || state.ended() && (failed || !each.reached)) {
-                if (!each.picked || !each.to.same(state.ask)) {
-                    giveBack(each.text);
-                    returned = !open;
-                }
-            } else if (!state.ended()) {
-                if (!open && !state.reconnecting) each.closed = true;
-                continue;
-            }
+            if (how.equals("taken")) each.taken = true;
+            boolean refused =
+                    how.equals("failed")
+                            || how.equals("stale")
+                            || open && again && next.getKey().equals(attempt);
+            if (!refused && !state.ended() && (open || state.reconnecting || !each.taken)) continue;
             all.remove();
+            if (!refused && each.taken) continue;
+            if (each.picked && each.to.same(state.ask)) continue;
+            giveBack(each.text);
+            returned |= !open;
         }
     }
 
@@ -301,17 +296,36 @@ final class LiveChat {
                 decisions.contains("\"decline\"") ? "decline" : "cancel");
     }
 
-    /** The line that answers the request as it was shown. Exactly one of the two is given. */
+    /**
+     * The line that answers the request as it was shown. Exactly one of the two is given. The user's
+     * own words go along, and come back if the agent doesn't get them.
+     */
     JSONObject reply(String decision, Map<String, List<String>> answers, String feedback) {
+        attempt = UUID.randomUUID().toString();
+        answered = state.ask.id;
         try {
-            JSONObject out = new JSONObject().put("id", state.ask.id).put("seen", state.ask.seen);
+            JSONObject out =
+                    new JSONObject()
+                            .put("attempt", attempt)
+                            .put("id", state.ask.id)
+                            .put("seen", state.ask.seen);
             if (!decision.isEmpty()) out.put("decision", decision);
-            if (!feedback.isEmpty()) out.put("feedback", feedback);
+            if (!feedback.isEmpty()) {
+                out.put("feedback", feedback);
+                told.put(attempt, new Told(state.ask, feedback, false));
+                written = "";
+            }
             if (answers != null) {
                 JSONObject all = new JSONObject();
                 for (Map.Entry<String, List<String>> e : answers.entrySet())
                     all.put(e.getKey(), new JSONArray(e.getValue()));
                 out.put("answers", all);
+                // Those the user wrote instead of picking one.
+                List<String> own = new ArrayList<>();
+                for (LiveAsk.Question q : state.ask.questions)
+                    if (!picks.other(q).isEmpty()) own.add(picks.other(q));
+                if (!own.isEmpty())
+                    told.put(attempt, new Told(state.ask, String.join("\n\n", own), true));
             }
             return out;
         } catch (JSONException impossible) {

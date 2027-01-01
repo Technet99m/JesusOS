@@ -291,14 +291,15 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 		case a := <-answers:
 			// Stop came after it, and ends the request as well.
 			if *stopping || closed(halted) {
-				continue
+				w.answered.add(a, "stale")
+			} else {
+				w.answer(ctx, p, a)
 			}
-			w.answer(ctx, p, a)
 			if pending == nil {
 				pending = current(p)
 			}
-		case d := <-w.dispatched:
-			if w.settle(d) && pending == nil && p.last != nil {
+		case <-w.answered.changed:
+			if pending == nil && p.last != nil {
 				pending = current(p)
 			}
 		case err := <-interrupt:

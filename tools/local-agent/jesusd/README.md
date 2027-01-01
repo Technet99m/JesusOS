@@ -63,15 +63,16 @@ lists them, `device_run` runs those that need no question and `device_request` a
 to approve one exact action, which then runs once. See
 [Device actions](../../../apps/PhoneAgent/README.md#device-actions).
 
-Media volume and screen brightness have their own process, `phone-mcp --android --system`.
-`system_get` reads one of them and `system_set` changes it, in raw Android units. Both
-use the abstract socket `org.jesusos.system.v1` of the signed controller, with the same
-peer checks as Phone Use. They need no task, screen access or open chat, so they work
-with Phone Use off and another app in front. Android limits a value to its range and
-reads it back. The tool reports that value, and says so if the range limited it, if
-adaptive brightness can move it again, or if the outcome is unknown.
+Ordinary phone settings have their own process, `phone-mcp --android --system`: display,
+rotation, volumes, ringer, Wi-Fi and Bluetooth on or off, and the battery as read-only.
+`system_get` reads one and `system_set` changes it. Both use the abstract socket
+`org.jesusos.system.v1` of the signed controller, with the same peer checks as Phone
+Use. They need no task, screen access or open chat, so they work with Phone Use off and
+another app in front. Android limits a value to its range and reads it back. The tool
+reports that value, and says so if the range limited it, if Android still works on it,
+if the owner must allow it first, or if the outcome is unknown.
 
-T3 doesn't ask before calls to these three servers. Volume and brightness never ask at
+T3 doesn't ask before calls to these three servers. The ordinary settings never ask at
 all. Phone Use and `device_request` ask on the phone itself before
 [steps that need your OK](../../../apps/PhoneAgent/README.md#what-waits-for-your-ok),
 and nothing that runs as UID 5901 can answer that question.

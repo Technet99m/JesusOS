@@ -426,7 +426,6 @@ final class ReplyStream {
                 end.remove("kind");
                 end.remove("accepted");
                 end.remove("ask");
-                end.remove("answer");
                 end.remove("turns");
                 synchronized (this) {
                     // Once any of it was written, only the service knows if T3 has the message.

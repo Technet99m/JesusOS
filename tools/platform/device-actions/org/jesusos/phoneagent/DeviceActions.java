@@ -3,8 +3,13 @@ package org.jesusos.phoneagent;
 import android.content.Context;
 import android.os.State;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -43,6 +48,51 @@ final class DeviceActions {
                     }
                 };
         return new TreeMap<>(
-                Map.of("consent.open", new OpenConsent(consents), "mail.delete", delete));
+                Map.of(
+                        "consent.open",
+                        new OpenConsent(consents),
+                        "mail.delete",
+                        delete,
+                        "packages.stage",
+                        new Files(consents.get("mailbox"))));
+    }
+
+    /** Takes a file and keeps only its size, if it is the one the runtime read. */
+    private static final class Files implements DeviceAction, Upload {
+        private final Consent consent;
+
+        Files(Consent consent) {
+            this.consent = consent;
+        }
+
+        @Override
+        public String about() {
+            return "Takes a file.";
+        }
+
+        @Override
+        public List<Consent> needs() {
+            return List.of(consent);
+        }
+
+        @Override
+        public Plan plan(JSONObject args) throws Refusal {
+            throw new Refusal("no_file");
+        }
+
+        @Override
+        public JSONObject receive(JSONObject args, long size, String sha256, Source file)
+                throws IOException, Refusal {
+            try {
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                byte[] bytes = file.open().readNBytes((int) size);
+                if (!HexFormat.of().formatHex(digest.digest(bytes)).equals(sha256))
+                    throw new Refusal("damaged");
+                State.put("received", bytes.length);
+                return new JSONObject().put("file", args.get("file")).put("size", bytes.length);
+            } catch (NoSuchAlgorithmException | JSONException impossible) {
+                throw new IllegalStateException(impossible);
+            }
+        }
     }
 }

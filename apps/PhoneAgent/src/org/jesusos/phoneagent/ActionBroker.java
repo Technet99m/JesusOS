@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -46,6 +47,7 @@ final class ActionBroker {
     private static final int MAX_TITLE = 160, MAX_APP = 200, MAX_TEXT = 4000;
     private static final long FRESH_MS = 10_000;
     private static final Pattern CALL = Pattern.compile("([0-9a-f]{64})?");
+    private static final Pattern CONTENT = Pattern.compile("[0-9a-f]{64}");
     private static final Pattern WORD = Pattern.compile("[a-z_]{1,20}");
 
     private final Map<String, DeviceAction> actions;
@@ -86,6 +88,48 @@ final class ActionBroker {
         }
     }
 
+    /**
+     * Takes one file for an {@link Upload}. The bytes come with a request of the agent, so this is
+     * only for actions that change nothing the user would be asked about.
+     */
+    String take(JSONObject request, Upload.Source file) throws IOException {
+        try {
+            JSONObject reply;
+            try {
+                reply = new JSONObject().put("ok", true).put("result", upload(request, file));
+            } catch (Refusal refused) {
+                reply = new JSONObject().put("ok", false).put("error", refused.code);
+                if (refused.code.equals("needs_consent")) reply.put("consents", missing(request));
+            }
+            return reply.toString();
+        } catch (JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private JSONObject upload(JSONObject request, Upload.Source file)
+            throws Refusal, JSONException, IOException {
+        Object name = request.opt("action"), args = request.opt("args");
+        Object size = request.opt("size"), sha256 = request.opt("sha256");
+        if (!"put".equals(request.opt("op"))
+                || request.length() != 5
+                || !(name instanceof String)
+                || !(args instanceof JSONObject)
+                || !(size instanceof Integer || size instanceof Long)
+                || !(sha256 instanceof String && CONTENT.matcher((String) sha256).matches()))
+            throw new Refusal("invalid");
+        DeviceAction action = actions.get(name);
+        if (!(action instanceof Upload) || !ActionPolicy.free((String) name))
+            throw new Refusal("unknown");
+        ready(action);
+        try {
+            return ((Upload) action)
+                    .receive((JSONObject) args, ((Number) size).longValue(), (String) sha256, file);
+        } catch (RuntimeException failed) {
+            throw new Refusal("unavailable");
+        }
+    }
+
     private JSONObject handle(JSONObject request, BooleanSupplier gone)
             throws Refusal, JSONException {
         Object op = request.opt("op");
@@ -117,7 +161,7 @@ final class ActionBroker {
         int user = owner.user();
         AskFirst.Ask ask = question((String) name, fixed, user, plan);
         String no = approval.ask(ask, (String) call, gone);
-        if ("busy".equals(no) || "hidden".equals(no)) throw new Refusal(no); // Nobody was asked.
+        if ("busy".equals(no) || "hidden".equals(no)) throw new Refusal(no); // Nobody could answer.
         boolean started = false;
         try {
             if (no != null) throw new Refusal(WORD.matcher(no).matches() ? no : "unavailable");
@@ -141,16 +185,20 @@ final class ActionBroker {
     }
 
     private Plan plan(DeviceAction action, String args) throws Refusal, JSONException {
-        if (!owner.active()) throw new Refusal("locked");
+        ready(action);
         try {
-            for (Consent consent : action.needs())
-                if (!consent.granted.getAsBoolean()) throw new Refusal("needs_consent");
             Plan plan = action.plan(new JSONObject(args));
             if (plan != null) return plan;
         } catch (RuntimeException failed) {
             // Planning changes nothing. Never log why, because it can contain arguments.
         }
         throw new Refusal("unavailable");
+    }
+
+    private void ready(DeviceAction action) throws Refusal {
+        if (!owner.active()) throw new Refusal("locked");
+        for (Consent consent : action.needs())
+            if (!granted(consent)) throw new Refusal("needs_consent");
     }
 
     private static void drop(DeviceAction action, String args) throws JSONException {

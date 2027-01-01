@@ -12,7 +12,10 @@ import android.os.UserManager;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -27,6 +30,8 @@ final class ActionsEndpoint extends Thread {
     private static final int MAX_REQUEST = 16 * 1024; // As in phone-mcp.
     // The user decides about one action at a time, and a read may wait for news. The rest is quick.
     private static final int WORKERS = 6;
+    private static final long FILE_MS = 60_000;
+    private static final long FILE_PAUSE_MS = 10_000; // The runtime may be busy with other work.
     private static final long ASK_MS = 120_000;
     private static final int SOCKET_MS = 2000;
     private final Context context;
@@ -85,11 +90,29 @@ final class ActionsEndpoint extends Thread {
             request = new JSONObject(); // Answered as invalid.
         }
         OutputStream out = peer.getOutputStream();
-        String reply = broker.answer(request, new HungUp(peer));
-        // HungUp leaves a millisecond, which Android applies to writes too.
+        String reply =
+                "put".equals(request.opt("op"))
+                        ? broker.take(request, () -> file(peer))
+                        : broker.answer(request, new HungUp(peer));
+        // HungUp leaves a millisecond and a file ten seconds, which Android applies to writes too.
         peer.setSoTimeout(SOCKET_MS);
         out.write((reply + "\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
+    }
+
+    /** Asks for the file only now, so a refusal never leaves the runtime in the middle of it. */
+    private static InputStream file(LocalSocket peer) throws IOException {
+        long end = SystemClock.elapsedRealtime() + FILE_MS;
+        peer.getOutputStream().write("{\"ready\":true}\n".getBytes(StandardCharsets.UTF_8));
+        return new FilterInputStream(peer.getInputStream()) {
+            @Override
+            public int read(byte[] out, int from, int length) throws IOException {
+                long left = end - SystemClock.elapsedRealtime();
+                if (left <= 0) throw new InterruptedIOException();
+                peer.setSoTimeout((int) Math.min(left, FILE_PAUSE_MS));
+                return super.read(out, from, length);
+            }
+        };
     }
 
     /** True for good once the runtime has closed its side, or sent more than its request. */

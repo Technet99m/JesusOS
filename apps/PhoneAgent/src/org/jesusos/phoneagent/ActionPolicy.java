@@ -10,7 +10,16 @@ import java.util.Set;
 final class ActionPolicy {
     /** Reads what the user has allowed, opens something in front, or is easy to undo. */
     private static final Set<String> FREE =
-            Set.of("consent.open", "notifications.history", "notifications.list");
+            Set.of(
+                    "consent.open",
+                    "notifications.history",
+                    "notifications.list",
+                    "packages.info",
+                    "packages.launch",
+                    "packages.list",
+                    "packages.settings",
+                    "packages.stage",
+                    "packages.status");
 
     /** The questions the user can get for an action. */
     static final Set<String> KINDS =

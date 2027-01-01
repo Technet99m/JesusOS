@@ -1,7 +1,9 @@
 package org.jesusos.phoneagent;
 
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.provider.Settings;
 
 import java.util.Map;
@@ -33,6 +35,47 @@ final class Consents {
                                 + " read and touch the screen during a task.",
                         AgentService::connected,
                         () -> show(context, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+        add(
+                all,
+                new Consent(
+                        "bluetooth",
+                        "Allow Nearby devices for Phone Use. Agents can then turn Bluetooth on or"
+                                + " off. If Android shows no dialog, it is in Settings under Apps,"
+                                + " Phone Use, Permissions.",
+                        () -> Bluetooth.allowed(context),
+                        () -> show(context, ConsentActivity.nearby(context))));
+        add(
+                all,
+                new Consent(
+                        "do_not_disturb",
+                        "Turn on Phone Use in Android's list of apps with Do Not Disturb access."
+                                + " Agents can then switch silent mode, and with it Do Not Disturb,"
+                                + " on or off.",
+                        () ->
+                                context.getSystemService(NotificationManager.class)
+                                        .isNotificationPolicyAccessGranted(),
+                        () ->
+                                show(
+                                        context,
+                                        new Intent(
+                                                Settings
+                                                        .ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))));
+        add(
+                all,
+                new Consent(
+                        "install_apps",
+                        "Allow Phone Use to install unknown apps in Android's settings. The user"
+                                + " still approves every single app.",
+                        context.getPackageManager()::canRequestPackageInstalls,
+                        () ->
+                                show(
+                                        context,
+                                        new Intent(
+                                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                Uri.fromParts(
+                                                        "package",
+                                                        context.getPackageName(),
+                                                        null)))));
         add(
                 all,
                 new Consent(

@@ -413,6 +413,8 @@ final class LiveLog {
                 return R.string.live_ask_buy;
             case "delete":
                 return R.string.live_ask_delete;
+            case "final":
+                return R.string.live_ask_final;
             case "app":
                 return R.string.live_ask_app;
             case "access":
