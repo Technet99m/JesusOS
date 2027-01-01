@@ -22,6 +22,8 @@ public final class ProExposureTest {
         withoutPriority();
         withPriority();
         text();
+        otherCamera();
+        touches();
         readings();
         compensation();
         binding();
@@ -95,6 +97,46 @@ public final class ProExposureTest {
         equal(ProExposure.Companion.formatEv(-0.01f), "0.0");
         equal(ProExposure.Companion.formatEv(-0.6667f), "-0.7");
         equal(ProExposure.Companion.formatEv(1.3333f), "+1.3");
+    }
+
+    /** A slider may still show the values of the camera before this one. */
+    private static void otherCamera() {
+        ManualExposure small =
+                ManualExposure.Companion.of(
+                        new IntRange(100, 400), new LongRange(SECOND / 1000, SECOND / 30), false,
+                        false);
+        for (ProExposure now :
+                List.of(new ProExposure(null, null), new ProExposure(200, SECOND / 60))) {
+            equal(now.withIso(1000, small, NOW), now);
+            equal(now.withShutter(SECOND, small, NOW), now);
+        }
+        check(new ProExposure(null, null).withIso(400, small, NOW).isFullyManual());
+    }
+
+    private static void touches() {
+        TouchTracker touch = new TouchTracker(8);
+        touch.down(100, 100);
+        touch.move(104, 103, 1);
+        check(touch.isTap());
+
+        // Away and back, which would be a tap by where it ends
+        touch.move(100, 140, 1);
+        touch.move(100, 100, 1);
+        check(!touch.isTap());
+
+        // The next touch starts over from its own place
+        touch.down(160, 160);
+        touch.move(161, 160, 1);
+        check(touch.isTap());
+
+        // A zoom, or a second finger
+        touch.zoom();
+        touch.move(160, 160, 1);
+        check(!touch.isTap());
+        touch.down(160, 160);
+        touch.move(160, 160, 2);
+        touch.move(160, 160, 1);
+        check(!touch.isTap());
     }
 
     /** Zero is no exposure, and nothing can be compared to it. */

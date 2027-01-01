@@ -1,5 +1,5 @@
 diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
-index 8c20b93..fd48e31 100644
+index 8c20b93..2028ec2 100644
 --- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 +++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 @@ -27,13 +27,17 @@ import android.util.Log
@@ -33,29 +33,31 @@ index 8c20b93..fd48e31 100644
  import androidx.core.view.children
  import androidx.core.view.isInvisible
  import androidx.core.view.isVisible
-@@ -100,7 +105,6 @@ import org.lineageos.aperture.ext.slide
+@@ -100,8 +105,8 @@ import org.lineageos.aperture.ext.slide
  import org.lineageos.aperture.ext.slideDown
  import org.lineageos.aperture.ext.smoothRotate
  import org.lineageos.aperture.ext.transform
 -import org.lineageos.aperture.ext.updateBarsVisibility
  import org.lineageos.aperture.models.AssistantIntent
++import org.lineageos.aperture.models.Camera
  import org.lineageos.aperture.models.CameraConfiguration
  import org.lineageos.aperture.models.CameraFacing
-@@ -142,7 +146,13 @@ import java.io.ByteArrayInputStream
+ import org.lineageos.aperture.models.CameraMode
+@@ -142,7 +147,13 @@ import java.io.ByteArrayInputStream
  import java.io.FileNotFoundException
  import java.io.InputStream
  import kotlin.math.abs
-+import kotlin.math.hypot
 +import kotlin.math.roundToInt
  import kotlin.reflect.safeCast
 +import kotlinx.coroutines.flow.combine
 +import org.lineageos.aperture.models.ProExposure
++import org.lineageos.aperture.models.TouchTracker
 +import org.lineageos.aperture.ui.views.SettingsBar
 +import org.lineageos.aperture.ui.views.SettingsBar.Setting
  import androidx.camera.core.CameraState as CameraXCameraState
  
  @androidx.annotation.OptIn(ExperimentalCamera2Interop::class, ExperimentalZeroShutterLag::class)
-@@ -152,14 +162,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -152,14 +163,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
      // Views
      private val askButton by lazy { findViewById<Button>(R.id.askButton) }
@@ -71,7 +73,7 @@ index 8c20b93..fd48e31 100644
      private val galleryButtonCardView by lazy { findViewById<CardView>(R.id.galleryButtonCardView) }
      private val galleryButtonIconImageView by lazy { findViewById<ImageView>(R.id.galleryButtonIconImageView) }
      private val galleryButtonPreviewImageView by lazy { findViewById<ImageView>(R.id.galleryButtonPreviewImageView) }
-@@ -172,13 +181,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -172,13 +182,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
      private val mainLayout by lazy { findViewById<ConstraintLayout>(R.id.mainLayout) }
      private val micButton by lazy { findViewById<Button>(R.id.micButton) }
      private val previewBlurView by lazy { findViewById<PreviewBlurView>(R.id.previewBlurView) }
@@ -87,12 +89,15 @@ index 8c20b93..fd48e31 100644
      private val videoFrameRateButton by lazy { findViewById<Button>(R.id.videoFrameRateButton) }
      private val videoQualityButton by lazy { findViewById<Button>(R.id.videoQualityButton) }
      private val videoRecordingStateButton by lazy { findViewById<ImageButton>(R.id.videoRecordingStateButton) }
-@@ -206,13 +214,50 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -206,6 +215,23 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
      private val isGoogleLensAvailable by lazy { GoogleLensUtils.isGoogleLensAvailable(this) }
  
      private var viewFinderTouchEvent: MotionEvent? = null
 +
 +    private var systemBars = Insets.NONE
++
++    /** The camera that the settings under the picture belong to. */
++    private var settingsCamera: Camera? = null
 +
 +    /** Height of the picture divided by its width. */
 +    private var pictureRatio = 4f / 3
@@ -101,32 +106,23 @@ index 8c20b93..fd48e31 100644
 +        override fun handleOnBackPressed() = settingsBar.close()
 +    }
 +
++    private val touchTracker by lazy {
++        TouchTracker(ViewConfiguration.get(this).scaledTouchSlop)
++    }
++
      private val gestureDetector by lazy {
          GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-+            private var doubleTapX = 0f
-+            private var doubleTapY = 0f
-+            private var isZooming = false
-+
              override fun onSingleTapUp(e: MotionEvent): Boolean {
-                 viewFinderTouchEvent = e
+@@ -213,6 +239,20 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                  return false
              }
  
-+            override fun onDoubleTap(e: MotionEvent): Boolean {
-+                doubleTapX = e.x
-+                doubleTapY = e.y
-+                isZooming = false
-+                return false
-+            }
-+
 +            // Waits for the finger to lift, because a drag after the second tap zooms. That also
 +            // counts if the finger comes back to where it was.
 +            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
-+                val slop = ViewConfiguration.get(this@CameraActivity).scaledTouchSlop
-+                if (e.pointerCount > 1 || hypot(e.x - doubleTapX, e.y - doubleTapY) > slop) {
-+                    isZooming = true
-+                }
-+                if (e.actionMasked != MotionEvent.ACTION_UP || isZooming || !canFlipCamera) {
++                if (e.actionMasked != MotionEvent.ACTION_UP || !touchTracker.isTap
++                    || !canFlipCamera
++                ) {
 +                    return false
 +                }
 +                // The view doesn't see this event, or it would focus too
@@ -138,7 +134,15 @@ index 8c20b93..fd48e31 100644
              override fun onFling(
                  e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float
              ): Boolean {
-@@ -296,9 +341,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -238,6 +278,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             when (it) {
+                 is ZoomGestureDetector.ZoomEvent.Begin -> {
+                     zoomGestureDetectorIsInProgress = true
++                    touchTracker.zoom()
+                 }
+ 
+                 is ZoomGestureDetector.ZoomEvent.Move -> {
+@@ -296,9 +337,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
      private val forceTorchSnackbar by lazy {
          Snackbar.make(
@@ -150,7 +154,7 @@ index 8c20b93..fd48e31 100644
              .setAction(android.R.string.ok) {
                  viewModel.setForceModeHelpShown(true)
              }
-@@ -375,15 +420,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -375,15 +416,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          // Enable edge-to-edge
          enableEdgeToEdge()
  
@@ -171,7 +175,7 @@ index 8c20b93..fd48e31 100644
  
          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
              && keyguardManager.isKeyguardLocked
-@@ -418,10 +459,14 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -418,10 +455,14 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
          // Setup window insets
          ViewCompat.setOnApplyWindowInsetsListener(mainLayout) { _, windowInsets ->
@@ -188,7 +192,7 @@ index 8c20b93..fd48e31 100644
                  leftMargin = insets.left
                  rightMargin = insets.right
              }
-@@ -435,6 +480,16 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -435,6 +476,16 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
              windowInsets
          }
  
@@ -205,7 +209,7 @@ index 8c20b93..fd48e31 100644
          // Set secondary top bar button callbacks
          aspectRatioButton.setOnClickListener { viewModel.cyclePhotoAspectRatio() }
          videoQualityButton.setOnClickListener { viewModel.cycleVideoQuality() }
-@@ -442,12 +497,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -442,12 +493,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          videoDynamicRangeButton.setOnClickListener { viewModel.cycleVideoDynamicRange() }
          effectButton.setOnClickListener { viewModel.cycleExtensionMode() }
          gridButton.setOnClickListener { viewModel.cycleGridMode() }
@@ -219,7 +223,7 @@ index 8c20b93..fd48e31 100644
              secondaryTopBarLayout.slide()
          }
          googleLensButton.setOnClickListener {
-@@ -455,8 +508,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -455,23 +504,29 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                  GoogleLensUtils.launchGoogleLens(this)
              }
          }
@@ -228,7 +232,13 @@ index 8c20b93..fd48e31 100644
  
          // Observe manual focus
          viewFinder.setOnTouchListener { _, event ->
-@@ -466,12 +517,16 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
++            when (event.actionMasked) {
++                MotionEvent.ACTION_DOWN -> touchTracker.down(event.x, event.y)
++                else -> touchTracker.move(event.x, event.y, event.pointerCount)
++            }
+             if (zoomGestureDetector.onTouchEvent(event) && zoomGestureDetectorIsInProgress) {
+                 return@setOnTouchListener true
+             }
              return@setOnTouchListener gestureDetector.onTouchEvent(event)
          }
          viewFinder.setOnClickListener {
@@ -544,7 +554,7 @@ index 8c20b93..fd48e31 100644
  
              val camera2CameraControl = viewModel.cameraController.camera2CameraControl ?: run {
                  Log.wtf(LOG_TAG, "Camera2CameraControl not available even with camera ready?")
-@@ -1687,13 +1726,236 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1687,13 +1726,242 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                  .setHotPixelMode(camera2Options.hotPixelMode)
                  .build()
              )
@@ -567,9 +577,7 @@ index 8c20b93..fd48e31 100644
 +            R.id.flipCameraAction, getString(R.string.flip_camera_button_description)
 +        )
 +    }
- 
--        // Reset exposure level
--        viewModel.setExposureCompensationLevel(0.5f)
++
 +    private fun updatePictureRatio(cameraConfiguration: CameraConfiguration) {
 +        val isWide = when (cameraConfiguration) {
 +            is CameraConfiguration.Photo ->
@@ -634,6 +642,12 @@ index 8c20b93..fd48e31 100644
 +    private fun updateSettings(cameraConfiguration: CameraConfiguration) {
 +        val isIdle = viewModel.cameraState.value == CameraState.IDLE
 +
++        // Another camera has other values, so a finger on the slider must not go on choosing
++        if (settingsCamera != cameraConfiguration.camera) {
++            settingsCamera = cameraConfiguration.camera
++            settingsBar.close()
++        }
++
 +        settingsBar.update(cameraConfiguration.cameraMode == CameraMode.PRO, buildMap {
 +            if (cameraConfiguration is CameraConfiguration.Video) {
 +                put(Setting.VIDEO_QUALITY, SettingsBar.State(getString(
@@ -674,13 +688,15 @@ index 8c20b93..fd48e31 100644
 +                        TimerMode.entries.map { it.label },
 +                        timerMode.ordinal,
 +                        isAuto = null,
-+                        onPosition = { viewModel.setTimerMode(TimerMode.entries[it]) },
++                        onPosition = { TimerMode.entries.getOrNull(it)?.let(viewModel::setTimerMode) },
 +                    ),
 +                ))
 +            }
 +        })
 +    }
-+
+ 
+-        // Reset exposure level
+-        viewModel.setExposureCompensationLevel(0.5f)
 +    private val TimerMode.label
 +        get() = when (this) {
 +            TimerMode.OFF -> getString(R.string.setting_off)
@@ -707,7 +723,7 @@ index 8c20b93..fd48e31 100644
 +                        manual.isos.map { it.toString() },
 +                        iso?.let { manual.isos.indexOf(ProExposure.nearest(manual.isos, it)) } ?: 0,
 +                        isAuto = exposure.iso == null,
-+                        onPosition = { viewModel.setIso(manual.isos[it]) },
++                        onPosition = { manual.isos.getOrNull(it)?.let(viewModel::setIso) },
 +                        onAuto = { viewModel.setIso(null) },
 +                    ),
 +                ))
@@ -724,7 +740,7 @@ index 8c20b93..fd48e31 100644
 +                            manual.shutters.indexOf(ProExposure.nearest(manual.shutters, it))
 +                        } ?: 0,
 +                        isAuto = exposure.shutter == null,
-+                        onPosition = { viewModel.setShutter(manual.shutters[it]) },
++                        onPosition = { manual.shutters.getOrNull(it)?.let(viewModel::setShutter) },
 +                        onAuto = { viewModel.setShutter(null) },
 +                    ),
 +                ))
@@ -776,14 +792,14 @@ index 8c20b93..fd48e31 100644
 +                positions.map(label),
 +                positions.indexOf(flashMode).coerceAtLeast(0),
 +                isAuto = if (FlashMode.AUTO in flashModes) flashMode == FlashMode.AUTO else null,
-+                onPosition = { viewModel.setPhotoFlashMode(positions[it]) },
++                onPosition = { positions.getOrNull(it)?.let(viewModel::setPhotoFlashMode) },
 +                onAuto = { viewModel.setPhotoFlashMode(FlashMode.AUTO) },
 +            ),
 +        )
      }
  
      private fun updateGalleryButton(uri: Uri?, fromCapture: Boolean) {
-@@ -1924,9 +2186,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1924,9 +2192,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          val previousCameraState = viewModel.cameraState.value
          viewModel.cameraState.value = CameraState.COUNTDOWN
  
@@ -795,7 +811,7 @@ index 8c20b93..fd48e31 100644
          countDownView.startCountDown(timerModeSeconds) {
              viewModel.cameraState.value = previousCameraState
              runnable()
-@@ -2103,6 +2364,14 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -2103,6 +2370,14 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
      companion object {
          private val LOG_TAG = CameraActivity::class.simpleName!!
  
@@ -1025,10 +1041,10 @@ index 1197537..b68cc6f 100644
  }
 diff --git a/app/src/main/java/org/lineageos/aperture/models/ProExposure.kt b/app/src/main/java/org/lineageos/aperture/models/ProExposure.kt
 new file mode 100644
-index 0000000..33c3d6b
+index 0000000..4d8289c
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/models/ProExposure.kt
-@@ -0,0 +1,153 @@
+@@ -0,0 +1,156 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1132,6 +1148,8 @@ index 0000000..33c3d6b
 +     * what it was, and both go back to automatic together.
 +     */
 +    fun withIso(value: Int?, camera: ManualExposure, now: ExposureReading) = when {
++        // Chosen on a slider that still showed another camera
++        value != null && value !in camera.isos -> this
 +        value == null -> if (camera.shutterAlone) copy(iso = null) else ProExposure()
 +        shutter != null || camera.isoAlone -> copy(iso = value)
 +        else -> ProExposure(value, nearest(camera.shutters, now.shutter ?: DEFAULT_SHUTTER))
@@ -1139,6 +1157,7 @@ index 0000000..33c3d6b
 +
 +    /** See [withIso]. */
 +    fun withShutter(value: Long?, camera: ManualExposure, now: ExposureReading) = when {
++        value != null && value !in camera.shutters -> this
 +        value == null -> if (camera.isoAlone) copy(shutter = null) else ProExposure()
 +        iso != null || camera.shutterAlone -> copy(shutter = value)
 +        else -> ProExposure(nearest(camera.isos, now.iso ?: DEFAULT_ISO), value)
@@ -1180,6 +1199,49 @@ index 0000000..33c3d6b
 +            val sign = if (tenths == 0L) "" else if (ev < 0) "-" else "+"
 +            return "$sign${tenths / 10}.${tenths % 10}"
 +        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/aperture/models/TouchTracker.kt b/app/src/main/java/org/lineageos/aperture/models/TouchTracker.kt
+new file mode 100644
+index 0000000..78c786d
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/models/TouchTracker.kt
+@@ -0,0 +1,37 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.aperture.models
++
++import kotlin.math.hypot
++
++/**
++ * Tells a tap from a drag that ends where it started.
++ *
++ * @param slop how far a finger may move during a tap
++ */
++class TouchTracker(private val slop: Int) {
++    private var startX = 0f
++    private var startY = 0f
++
++    /** Whether the finger has stayed in its place since [down]. */
++    var isTap = false
++        private set
++
++    fun down(x: Float, y: Float) {
++        startX = x
++        startY = y
++        isTap = true
++    }
++
++    fun move(x: Float, y: Float, pointerCount: Int) {
++        if (pointerCount > 1 || hypot(x - startX, y - startY) > slop) isTap = false
++    }
++
++    /** The zoom detector took the touch, and keeps its movements to itself. */
++    fun zoom() {
++        isTap = false
 +    }
 +}
 diff --git a/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt b/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
@@ -1358,10 +1420,10 @@ index c15c0b3..415936b 100644
      }
 diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/SettingsBar.kt b/app/src/main/java/org/lineageos/aperture/ui/views/SettingsBar.kt
 new file mode 100644
-index 0000000..4919904
+index 0000000..8a36bc9
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/ui/views/SettingsBar.kt
-@@ -0,0 +1,322 @@
+@@ -0,0 +1,323 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1650,7 +1712,8 @@ index 0000000..4919904
 +
 +        sliderLabel.show(context.getString(requireNotNull(setting.label)))
 +        sliderLabel.describe(context.getString(R.string.setting_back_description))
-+        if (!isDragging) {
++        // The finger can only go on among the values that it started with
++        if (!isDragging || sliderSeekBar.max != slider.values.lastIndex) {
 +            sliderSeekBar.max = slider.values.lastIndex
 +            sliderSeekBar.progress = slider.position
 +        }
