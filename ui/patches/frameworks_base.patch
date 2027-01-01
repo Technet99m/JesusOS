@@ -482,6 +482,52 @@ index b9754b86b5e1f13e5738d25f54f54a1c7a101d94..c049dce7ad9373c20d8ca95402fb8ae6
      </style>
      <style name="Keyguard.TextView.EmergencyButton" parent="Theme.SystemUI">
          <item name="android:textColor">@color/materialColorOnTertiaryFixed</item>
+diff --git a/packages/SystemUI/res/color/jesus_menu_icon.xml b/packages/SystemUI/res/color/jesus_menu_icon.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..d21ab0fca709ef6b6ab0d2b42504c35098b70ed7
+--- /dev/null
++++ b/packages/SystemUI/res/color/jesus_menu_icon.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_activated="true" android:color="@color/materialColorOnError" />
++    <item android:color="@color/materialColorPrimary" />
++</selector>
+diff --git a/packages/SystemUI/res/color/jesus_menu_text.xml b/packages/SystemUI/res/color/jesus_menu_text.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..eeddd80385af5904ea91da2cfbba41cffce271d6
+--- /dev/null
++++ b/packages/SystemUI/res/color/jesus_menu_text.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_activated="true" android:color="@color/materialColorOnError" />
++    <item android:color="@color/materialColorOnSurface" />
++</selector>
+diff --git a/packages/SystemUI/res/drawable/global_actions_lite_background.xml b/packages/SystemUI/res/drawable/global_actions_lite_background.xml
+index 07253cbb540dbad7c7e537f99a6924553661ff3e..eed77517e0663922610378082e83625429a3a5b3 100644
+--- a/packages/SystemUI/res/drawable/global_actions_lite_background.xml
++++ b/packages/SystemUI/res/drawable/global_actions_lite_background.xml
+@@ -16,8 +16,8 @@
+ * limitations under the License.
+ */
+ -->
+-<shape xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:androidprv="http://schemas.android.com/apk/prv/res/android">
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
+   <solid android:color="@color/materialColorSurfaceContainerLow"/>
+-  <corners android:radius="@dimen/global_actions_corner_radius" />
++  <stroke android:width="@dimen/jesus_border_width" android:color="@color/materialColorPrimary"/>
++  <corners android:radius="@dimen/jesus_tile_radius" />
+ </shape>
 diff --git a/packages/SystemUI/res/drawable/ic_status_bar_bolt.xml b/packages/SystemUI/res/drawable/ic_status_bar_bolt.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..d00f6598c7a0d0e9855f05df425edcebadb06302
@@ -522,6 +568,37 @@ index 0000000000000000000000000000000000000000..11f4a6c15415e910d137d41f2bfc8c06
 +        android:fillColor="#FFF"
 +        android:pathData="M4,2h16a2,2 0 0 1 2,2v12a2,2 0 0 1 -2,2H6l-4,4V4a2,2 0 0 1 2,-2z" />
 +</vector>
+diff --git a/packages/SystemUI/res/drawable/jesus_menu_row.xml b/packages/SystemUI/res/drawable/jesus_menu_row.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..0b5cd7f424885435827338788ffb9e8b89427d5e
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/jesus_menu_row.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- A row of a menu. It is activated while it waits for the second tap. -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="?android:attr/colorControlHighlight">
++    <item>
++        <selector>
++            <item android:state_activated="true">
++                <shape>
++                    <solid android:color="@color/materialColorError" />
++                    <corners android:radius="@dimen/jesus_menu_row_radius" />
++                </shape>
++            </item>
++        </selector>
++    </item>
++    <item android:id="@android:id/mask">
++        <shape>
++            <solid android:color="@android:color/white" />
++            <corners android:radius="@dimen/jesus_menu_row_radius" />
++        </shape>
++    </item>
++</ripple>
 diff --git a/packages/SystemUI/res/drawable/notif_footer_btn_background.xml b/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
 index 7ffcc53e6df1cfe6d0fda7fc1e9dd0d56e3f48b7..346127f8e861a67f61e57f7dfe86a0d60a81830e 100644
 --- a/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
@@ -564,6 +641,189 @@ index eb8d70c232672a03644cfc7bd7cd46cab6c2818e..e28d7cdb7978357951ce8ca47053aeac
          </shape>
      </item>
      <item>
+diff --git a/packages/SystemUI/res/layout/global_actions_grid_item_lite.xml b/packages/SystemUI/res/layout/global_actions_grid_item_lite.xml
+index 85fab9bb4d0dca3e9cc1f4a345216b2ef6190605..4f66c11e747dcb4497522d0fc5152da3ff3b3835 100644
+--- a/packages/SystemUI/res/layout/global_actions_grid_item_lite.xml
++++ b/packages/SystemUI/res/layout/global_actions_grid_item_lite.xml
+@@ -15,32 +15,33 @@
+ -->
+ <com.android.systemui.globalactions.GlobalActionsItem
+     xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:androidprv="http://schemas.android.com/apk/prv/res/android"
+     android:layout_width="match_parent"
+-    android:layout_weight="1"
+     android:layout_height="wrap_content"
+-    android:gravity="center"
+-    android:layout_gravity="center"
+-    android:orientation="vertical"
++    android:minHeight="@dimen/jesus_menu_row_height"
++    android:gravity="center_vertical"
++    android:orientation="horizontal"
++    android:paddingHorizontal="@dimen/jesus_menu_row_padding"
++    android:background="@drawable/jesus_menu_row"
+     android:stateListAnimator="@anim/control_state_list_animator">
+-        <ImageView
+-            android:id="@*android:id/icon"
+-            android:layout_width="@dimen/global_actions_button_size"
+-            android:layout_height="@dimen/global_actions_button_size"
+-            android:layout_marginBottom="@dimen/global_actions_grid_container_bottom_margin"
+-            android:padding="@dimen/global_actions_button_padding"
+-            android:scaleType="centerInside"
+-            android:tint="@color/materialColorOnSurface"
+-            android:background="@drawable/global_actions_lite_button"/>
+-        <TextView
+-            android:id="@*android:id/message"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:ellipsize="marquee"
+-            android:marqueeRepeatLimit="marquee_forever"
+-            android:singleLine="true"
+-            android:textSize="14sp"
+-            android:gravity="center"
+-            android:textColor="@color/materialColorOnSurface"
+-            android:textAppearance="?android:attr/textAppearanceSmall" />
++    <ImageView
++        android:id="@*android:id/icon"
++        android:layout_width="@dimen/jesus_menu_icon_size"
++        android:layout_height="@dimen/jesus_menu_icon_size"
++        android:layout_marginEnd="@dimen/jesus_menu_icon_gap"
++        android:importantForAccessibility="no"
++        android:scaleType="centerInside"
++        android:tint="@color/jesus_menu_icon" />
++    <TextView
++        android:id="@*android:id/message"
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_weight="1"
++        android:accessibilityLiveRegion="polite"
++        android:ellipsize="marquee"
++        android:marqueeRepeatLimit="marquee_forever"
++        android:singleLine="true"
++        android:textAlignment="viewStart"
++        android:textAppearance="?android:attr/textAppearanceSmall"
++        android:textColor="@color/jesus_menu_text"
++        android:textSize="@dimen/jesus_menu_text_size" />
+ </com.android.systemui.globalactions.GlobalActionsItem>
+diff --git a/packages/SystemUI/res/layout/global_actions_grid_lite.xml b/packages/SystemUI/res/layout/global_actions_grid_lite.xml
+index af7c889b85c5db8be1b29f0b7690ff16f4a4ff3b..5323a4bc651b7d9404812e600c372710a1a72d0e 100644
+--- a/packages/SystemUI/res/layout/global_actions_grid_lite.xml
++++ b/packages/SystemUI/res/layout/global_actions_grid_lite.xml
+@@ -19,44 +19,33 @@
+     android:id="@+id/global_actions_container"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:clipChildren="false"
+-    android:gravity="center"
+-    android:layout_gravity="center">
++    android:clipChildren="false">
+   <com.android.systemui.globalactions.GlobalActionsLayoutLite
+       android:id="@id/global_actions_view"
+-      android:layout_width="wrap_content"
++      android:layout_width="0dp"
+       android:layout_height="wrap_content"
++      android:layout_marginHorizontal="@dimen/jesus_menu_margin_side"
++      android:layout_marginBottom="@dimen/jesus_menu_margin_bottom"
+       android:focusable="false"
+       android:orientation="vertical"
+-      android:clipChildren="false"
+-      android:clipToPadding="false"
++      app:layout_constrainedHeight="true"
++      app:layout_constraintWidth_max="@dimen/jesus_menu_max_width"
++      app:layout_constraintVertical_bias="1"
+       app:layout_constraintBottom_toBottomOf="parent"
+       app:layout_constraintTop_toTopOf="parent"
+       app:layout_constraintStart_toStartOf="parent"
+-      app:layout_constraintEnd_toEndOf="parent"
+-      android:layout_weight="1">
+-    <com.android.systemui.common.ui.view.LaunchableConstraintLayout
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:id="@android:id/list"
+-        android:gravity="center"
+-        android:translationZ="@dimen/global_actions_translate"
+-        android:orientation="horizontal"
+-        android:background="@drawable/global_actions_lite_background"
+-        android:padding="@dimen/global_actions_lite_padding"
+-        android:layoutDirection="ltr">
+-      <androidx.constraintlayout.helper.widget.Flow
+-          android:id="@+id/list_flow"
++      app:layout_constraintEnd_toEndOf="parent">
++    <!-- Scrolls when more actions are switched on than fit, for example in landscape -->
++    <ScrollView
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content">
++      <com.android.systemui.animation.view.LaunchableLinearLayout
++          android:id="@android:id/list"
+           android:layout_width="match_parent"
+           android:layout_height="wrap_content"
+-          app:layout_constraintStart_toStartOf="parent"
+-          app:layout_constraintEnd_toEndOf="parent"
+-          app:layout_constraintTop_toTopOf="parent"
+-          app:flow_wrapMode="chain"
+-          app:flow_maxElementsWrap="2"
+-          app:flow_horizontalGap="@dimen/global_actions_lite_padding"
+-          app:flow_verticalGap="@dimen/global_actions_lite_padding"
+-          app:flow_horizontalStyle="packed"/>
+-    </com.android.systemui.common.ui.view.LaunchableConstraintLayout>
++          android:orientation="vertical"
++          android:background="@drawable/global_actions_lite_background"
++          android:padding="@dimen/jesus_menu_padding" />
++    </ScrollView>
+   </com.android.systemui.globalactions.GlobalActionsLayoutLite>
+ </androidx.constraintlayout.widget.ConstraintLayout>
+diff --git a/packages/SystemUI/res/layout/global_actions_power_dialog_flow.xml b/packages/SystemUI/res/layout/global_actions_power_dialog_flow.xml
+index c85f352933651b619dc8984a51d8e8b187cff7d7..c2cb491affae8289965fa04fe8d1cad6699a38bd 100644
+--- a/packages/SystemUI/res/layout/global_actions_power_dialog_flow.xml
++++ b/packages/SystemUI/res/layout/global_actions_power_dialog_flow.xml
+@@ -13,26 +13,14 @@
+      See the License for the specific language governing permissions and
+      limitations under the License.
+ -->
+-<androidx.constraintlayout.widget.ConstraintLayout
++<ScrollView
+     xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    android:id="@+id/power_actions_container"
+     android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:gravity="center"
+-    android:background="@drawable/global_actions_lite_background"
+-    android:padding="@dimen/global_actions_lite_padding">
+-
+-    <androidx.constraintlayout.helper.widget.Flow
+-        android:id="@+id/power_flow"
++    android:layout_height="wrap_content">
++    <LinearLayout
++        android:id="@+id/power_actions_container"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintTop_toTopOf="parent"
+-        app:flow_wrapMode="chain"
+-        app:flow_maxElementsWrap="2"
+-        app:flow_horizontalGap="@dimen/global_actions_lite_padding"
+-        app:flow_verticalGap="@dimen/global_actions_lite_padding"
+-        app:flow_horizontalStyle="packed"/>
+-</androidx.constraintlayout.widget.ConstraintLayout>
++        android:orientation="vertical"
++        android:padding="@dimen/jesus_menu_padding" />
++</ScrollView>
+diff --git a/packages/SystemUI/res/layout/global_actions_toast.xml b/packages/SystemUI/res/layout/global_actions_toast.xml
+index 9864bab5847bdeba887f7d5c54c0442f069bd8ee..fda70ce49b16b311fd57ee706f188efdfc1e5f31 100644
+--- a/packages/SystemUI/res/layout/global_actions_toast.xml
++++ b/packages/SystemUI/res/layout/global_actions_toast.xml
+@@ -21,8 +21,8 @@
+     android:layout_height="wrap_content"
+     android:layout_gravity="center|bottom"
+     android:gravity="center"
+-    android:layout_marginBottom="@dimen/global_actions_info_margin"
+-    app:layout_constraintBottom_toBottomOf="parent"
++    android:layout_marginTop="@dimen/jesus_menu_message_margin"
++    app:layout_constraintTop_toTopOf="parent"
+     app:layout_constraintStart_toStartOf="parent"
+     app:layout_constraintEnd_toEndOf="parent"
+     app:layout_constraintWidth_max="382dp"
 diff --git a/packages/SystemUI/res/layout/jesus_lockscreen_foot.xml b/packages/SystemUI/res/layout/jesus_lockscreen_foot.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..abd4d029a26841f6776989f4d72c0d6c261b3b78
@@ -694,6 +954,22 @@ index 0000000000000000000000000000000000000000..be613b1b95cebc28a8f49b2d2c9c5589
 +    <dimen name="qs_tile_margin_vertical">@dimen/qs_tile_margin_horizontal</dimen>
 +    <dimen name="common_tile_default_tile_height">60dp</dimen>
 +</resources>
+diff --git a/packages/SystemUI/res/values-land/config.xml b/packages/SystemUI/res/values-land/config.xml
+index 7aad59c3de4b8baf3211ba864d525b3186a87a69..2b5817390a7f2383ee3c36db2d2f58a14a47c205 100644
+--- a/packages/SystemUI/res/values-land/config.xml
++++ b/packages/SystemUI/res/values-land/config.xml
+@@ -39,9 +39,9 @@
+     <integer name="power_menu_max_columns">4</integer>
+ 
+     <!-- Max number of columns for power menu lite -->
+-    <integer name="power_menu_lite_max_columns">4</integer>
++    <integer name="power_menu_lite_max_columns">1</integer>
+     <!-- Max number of rows for power menu lite -->
+-    <integer name="power_menu_lite_max_rows">2</integer>
++    <integer name="power_menu_lite_max_rows">8</integer>
+ 
+     <!-- Whether we use large screen shade header which takes only one row compared to QS header -->
+     <bool name="config_use_large_screen_shade_header">true</bool>
 diff --git a/packages/SystemUI/res/values-land/dimens.xml b/packages/SystemUI/res/values-land/dimens.xml
 index 7fedb7b1f50125c47e112c33071f5f2b66db244b..43775fdccff1f073d3a7a3f5db0c8d7101ab6d95 100644
 --- a/packages/SystemUI/res/values-land/dimens.xml
@@ -721,8 +997,61 @@ index 7fedb7b1f50125c47e112c33071f5f2b66db244b..43775fdccff1f073d3a7a3f5db0c8d71
  
      <!-- Keyboard shortcuts helper -->
      <dimen name="ksh_container_horizontal_margin">48dp</dimen>
+diff --git a/packages/SystemUI/res/values-night/colors.xml b/packages/SystemUI/res/values-night/colors.xml
+index acfe5edf74ccd7db9a160f5c40ce24f809e34f72..7ad8d5fcdfcc19c85e2a942c8d2e26cd54b94079 100644
+--- a/packages/SystemUI/res/values-night/colors.xml
++++ b/packages/SystemUI/res/values-night/colors.xml
+@@ -59,7 +59,7 @@
+ 
+     <!-- The color of the background in the grid of the Global Actions menu -->
+     <color name="global_actions_grid_background">@color/GM2_grey_800</color>
+-    <color name="global_actions_grid_background_blur_fallback">@android:color/system_accent1_800</color>
++    <color name="global_actions_grid_background_blur_fallback">@color/materialColorSurfaceContainerLow</color>
+ 
+     <!-- The color of the text in the Global Actions menu -->
+     <color name="global_actions_text">@color/GM2_grey_200</color>
+diff --git a/packages/SystemUI/res/values-sw600dp-land/config.xml b/packages/SystemUI/res/values-sw600dp-land/config.xml
+index fb63ddffbe60963ec866b275a7d76c776e4310d1..b99936e741d6bcbe5ba38375dfc647475b671fac 100644
+--- a/packages/SystemUI/res/values-sw600dp-land/config.xml
++++ b/packages/SystemUI/res/values-sw600dp-land/config.xml
+@@ -30,6 +30,6 @@
+     <!-- The number of rows in the paginated grid QuickQuickSettings -->
+     <integer name="quick_qs_paginated_grid_num_rows">2</integer>
+ 
+-    <integer name="power_menu_lite_max_columns">3</integer>
+-    <integer name="power_menu_lite_max_rows">2</integer>
++    <integer name="power_menu_lite_max_columns">1</integer>
++    <integer name="power_menu_lite_max_rows">8</integer>
+ </resources>
+diff --git a/packages/SystemUI/res/values-sw600dp-port/config.xml b/packages/SystemUI/res/values-sw600dp-port/config.xml
+index e2736f887a01c77c94827c57bcf3fdd8f34b5e96..bb1adb741e80180e4e7c34c8ddf401a79735094f 100644
+--- a/packages/SystemUI/res/values-sw600dp-port/config.xml
++++ b/packages/SystemUI/res/values-sw600dp-port/config.xml
+@@ -24,7 +24,7 @@
+     <!-- The number of columns in the infinite grid QuickSettings -->
+     <integer name="quick_settings_infinite_grid_num_columns">6</integer>
+ 
+-    <integer name="power_menu_lite_max_columns">2</integer>
+-    <integer name="power_menu_lite_max_rows">3</integer>
++    <integer name="power_menu_lite_max_columns">1</integer>
++    <integer name="power_menu_lite_max_rows">8</integer>
+ 
+ </resources>
+diff --git a/packages/SystemUI/res/values/colors.xml b/packages/SystemUI/res/values/colors.xml
+index 49e2bebedcdc84080ac8e9288bbc05e8f63d41c6..747a80a33f33233ff358473fe45d5069eadbbc37 100644
+--- a/packages/SystemUI/res/values/colors.xml
++++ b/packages/SystemUI/res/values/colors.xml
+@@ -49,7 +49,7 @@
+     <!-- The color of the background in the grid of the Global Actions menu -->
+     <color name="global_actions_grid_background">#F1F3F4</color>
+     <color name="global_actions_grid_background_blur">@color/customColorSurfaceEffect0</color>
+-    <color name="global_actions_grid_background_blur_fallback">@android:color/system_accent1_200</color>
++    <color name="global_actions_grid_background_blur_fallback">@color/materialColorSurfaceContainerLow</color>
+ 
+     <!-- Colors for Power Menu Lite -->
+     <color name="global_actions_lite_button_background_focused">#808080</color>
 diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
-index 140bb805af522ea0a29cbc1ff4e754227d67f5fc..d27daa0d5e03ce9f3b5df5087da6cea21a8047b5 100644
+index 140bb805af522ea0a29cbc1ff4e754227d67f5fc..373897ad4db023881bf3722885fdba2569b40269 100644
 --- a/packages/SystemUI/res/values/config.xml
 +++ b/packages/SystemUI/res/values/config.xml
 @@ -80,22 +80,18 @@
@@ -750,6 +1079,27 @@ index 140bb805af522ea0a29cbc1ff4e754227d67f5fc..d27daa0d5e03ce9f3b5df5087da6cea2
      </string-array>
      <!-- The class path of the Safety Quick Settings Tile -->
      <string name="safety_quick_settings_tile_class" translatable="false">
+@@ -641,9 +637,9 @@
+     <integer name="controls_max_columns">2</integer>
+ 
+     <!-- Max number of columns for power menu lite -->
+-    <integer name="power_menu_lite_max_columns">2</integer>
++    <integer name="power_menu_lite_max_columns">1</integer>
+     <!-- Max number of rows for power menu lite -->
+-    <integer name="power_menu_lite_max_rows">4</integer>
++    <integer name="power_menu_lite_max_rows">8</integer>
+ 
+     <!-- If the dp width of the available space is <= this value, potentially adjust the number
+          of columns-->
+@@ -1243,7 +1239,7 @@
+     Indicates whether the standalone power menu background should be translucent,
+     revealing the blur underneath, or fully opaque.
+     -->
+-    <bool name="config_translucentStandalonePowerMenu">true</bool>
++    <bool name="config_translucentStandalonePowerMenu">false</bool>
+ 
+     <!--
+     Certain devices may not ever want to show lockscreen content, and should be directed
 diff --git a/packages/SystemUI/res/values/dimens.xml b/packages/SystemUI/res/values/dimens.xml
 index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..2d1d748b29b1c91ba5b3318b6a7001972f763140 100644
 --- a/packages/SystemUI/res/values/dimens.xml
@@ -774,10 +1124,10 @@ index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..2d1d748b29b1c91ba5b3318b6a700197
  
 diff --git a/packages/SystemUI/res/values/jesus_dimens.xml b/packages/SystemUI/res/values/jesus_dimens.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..d1d2a7d962a10f71c81dde12eea0291b71c3d0ed
+index 0000000000000000000000000000000000000000..6d8453e71a1c2f4c0086add38ff15dccddc905c3
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_dimens.xml
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,50 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -814,13 +1164,26 @@ index 0000000000000000000000000000000000000000..d1d2a7d962a10f71c81dde12eea0291b
 +    <dimen name="jesus_lockscreen_bars_height">72dp</dimen>
 +    <dimen name="jesus_lockscreen_foot_height">48dp</dimen>
 +    <dimen name="jesus_lockscreen_foot_margin">12dp</dimen>
++
++    <!-- Power menu, a list at the bottom -->
++    <dimen name="jesus_menu_margin_side">16dp</dimen>
++    <dimen name="jesus_menu_margin_bottom">10dp</dimen>
++    <dimen name="jesus_menu_max_width">420dp</dimen>
++    <dimen name="jesus_menu_padding">8dp</dimen>
++    <dimen name="jesus_menu_row_height">60dp</dimen>
++    <dimen name="jesus_menu_row_padding">14dp</dimen>
++    <dimen name="jesus_menu_row_radius">6dp</dimen>
++    <dimen name="jesus_menu_icon_size">30dp</dimen>
++    <dimen name="jesus_menu_icon_gap">16dp</dimen>
++    <dimen name="jesus_menu_text_size">17sp</dimen>
++    <dimen name="jesus_menu_message_margin">64dp</dimen>
 +</resources>
 diff --git a/packages/SystemUI/res/values/jesus_strings.xml b/packages/SystemUI/res/values/jesus_strings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..daf25c9d627975395ab4ea74b0a0903854d792a0
+index 0000000000000000000000000000000000000000..5c32c5f2bb1315cf7a0252105b62397d373fa5e1
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_strings.xml
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,46 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -862,6 +1225,10 @@ index 0000000000000000000000000000000000000000..daf25c9d627975395ab4ea74b0a09038
 +    <string name="jesus_shade_remove">Remove</string>
 +    <string name="jesus_shade_add">Add</string>
 +    <string name="jesus_shade_position">Row %1$d, column %2$d</string>
++
++    <!-- Power menu, shown in the row after the first tap -->
++    <string name="jesus_power_off_again">tap again to power off</string>
++    <string name="jesus_restart_again">tap again to restart</string>
 +</resources>
 diff --git a/packages/SystemUI/res/values/shade_dimens.xml b/packages/SystemUI/res/values/shade_dimens.xml
 index 01ba1d035c2a9f236ba8692161faa893da81dd8f..41a71ef4c9ae446d68e5b2dacaf544cffc36a7b4 100644
@@ -878,6 +1245,18 @@ index 01ba1d035c2a9f236ba8692161faa893da81dd8f..41a71ef4c9ae446d68e5b2dacaf544cf
  
      <!-- QS shade overlay brightness bar -->
      <dimen name="overlay_qs_layout_brightness_icon_size">28dp</dimen>
+diff --git a/packages/SystemUI/res/values/styles.xml b/packages/SystemUI/res/values/styles.xml
+index cd3198c8edf39c289d7b22e93b61786f49b64fc8..cf84edefeed6aaf35d36fa0ec7e441af97c17d31 100644
+--- a/packages/SystemUI/res/values/styles.xml
++++ b/packages/SystemUI/res/values/styles.xml
+@@ -640,6 +640,7 @@
+     </style>
+ 
+     <style name="Theme.SystemUI.Dialog.GlobalActionsLite" parent="Theme.SystemUI.Dialog">
++        <item name="android:backgroundDimAmount">0.85</item>
+         <!-- Settings windowFullscreen: true is necessary to be able to intercept touch events -->
+         <!-- that would otherwise be intercepted by the Shade. -->
+         <item name="android:windowFullscreen">true</item>
 diff --git a/packages/SystemUI/src/com/android/keyguard/BouncerCross.java b/packages/SystemUI/src/com/android/keyguard/BouncerCross.java
 new file mode 100644
 index 0000000000000000000000000000000000000000..8ba10089c94156b55e8a3f18972ae3cdab157381
@@ -1647,6 +2026,347 @@ index 0c36d0af7027734c2864c0122c5db12965e068ce..db242dc7495b190d6423a31e19e943e0
 -        message?.colorState?.let { controller.setNextMessageColor(it) }
          view.ellipsize =
              if (allowTruncation) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MARQUEE
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
+index 47fba255346749aa8d29239a52faf824ac779a61..e1e41da7b1d95e76912bdf1182e44dc3dd492f78 100644
+--- a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
++++ b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
+@@ -50,7 +50,6 @@ import android.content.IntentFilter;
+ import android.content.pm.PackageManager;
+ import android.content.pm.ResolveInfo;
+ import android.content.pm.UserInfo;
+-import android.content.res.ColorStateList;
+ import android.content.res.Configuration;
+ import android.content.res.Resources;
+ import android.database.ContentObserver;
+@@ -187,6 +186,7 @@ import org.lineageos.internal.util.PowerMenuUtils;
+ 
+ import java.util.ArrayList;
+ import java.util.Arrays;
++import java.util.Comparator;
+ import java.util.List;
+ import java.util.Objects;
+ import java.util.concurrent.CountDownLatch;
+@@ -315,6 +315,9 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+     final ArrayList<Action> mItems = new ArrayList<>();
+     @VisibleForTesting
+     final ArrayList<Action> mOverflowItems = new ArrayList<>();
++    // The row that was tapped once and waits for the second tap
++    @Nullable private Action mArmedAction;
++    @Nullable private View mArmedView;
+     @VisibleForTesting
+     final ArrayList<Action> mPowerItems = new ArrayList<>();
+     @VisibleForTesting
+@@ -598,11 +601,20 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+         }
+     }
+ 
++    /** Power off, restart, lock and emergency first, then the rest in the order it was saved. */
++    private static String[] inMenuOrder(String[] actions) {
++        List<String> first = List.of("power", "restart", "lockdown", "lock", "emergency");
++        String[] sorted = actions.clone();
++        Arrays.sort(sorted, Comparator.comparingInt(
++                action -> first.contains(action) ? first.indexOf(action) : first.size()));
++        return sorted;
++    }
++
+     private String[] loadPowerMenuActions() {
+         try {
+             String[] actions = mLineageGlobalActions.getUserActionsArray();
+             if (actions != null) {
+-                return actions;
++                return inMenuOrder(actions);
+             }
+         } catch (RuntimeException e) {
+             Log.w(TAG, "Unable to load Lineage power menu actions", e);
+@@ -761,6 +773,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+         onAirplaneModeChanged();
+         onGlobalActionsTimeoutChanged();
+ 
++        mArmedAction = null;
++        mArmedView = null;
+         mItems.clear();
+         mOverflowItems.clear();
+         mPowerItems.clear();
+@@ -1124,23 +1138,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+             super(iconResId, messageResId);
+         }
+ 
+-        @Override
+-        public View create(
+-                Context context, View convertView, ViewGroup parent, LayoutInflater inflater) {
+-            View v = super.create(context, convertView, parent, inflater);
+-            int textColor = getEmergencyTextColor(context);
+-            int iconColor = getEmergencyIconColor(context);
+-            int backgroundColor = getEmergencyBackgroundColor(context);
+-            TextView messageView = v.findViewById(R.id.message);
+-            messageView.setTextColor(textColor);
+-            messageView.setSelected(true); // necessary for marquee to work
+-            ImageView icon = v.findViewById(R.id.icon);
+-            icon.getDrawable().setTint(iconColor);
+-            icon.setBackgroundTintList(ColorStateList.valueOf(backgroundColor));
+-            v.setBackgroundTintList(ColorStateList.valueOf(backgroundColor));
+-            return v;
+-        }
+-
+         @Override
+         public boolean showDuringKeyguard() {
+             return true;
+@@ -1152,22 +1149,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+         }
+     }
+ 
+-    private int getEmergencyTextColor(Context context) {
+-        return context.getResources().getColor(R.color.materialColorOnSurface);
+-    }
+-
+-    private int getEmergencyIconColor(Context context) {
+-        return context.getResources()
+-                .getColor(com.android.systemui.res.R.color.global_actions_lite_emergency_icon);
+-
+-    }
+-
+-    private int getEmergencyBackgroundColor(Context context) {
+-        return context.getResources().getColor(
+-                com.android.systemui.res.R.color.global_actions_lite_emergency_background
+-        );
+-    }
+-
+     private class EmergencyAffordanceAction extends EmergencyAction {
+         EmergencyAffordanceAction() {
+             super(R.drawable.emergency_icon,
+@@ -1620,7 +1601,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+     class LockDownAction extends SinglePressAction {
+         LockDownAction() {
+             super(com.android.systemui.res.R.drawable.ic_global_actions_lockdown,
+-                    R.string.global_action_lockdown);
++                    R.string.global_action_unrestricted_lock);
+         }
+ 
+         @Override
+@@ -1928,7 +1909,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+                 }
+             });
+ 
+-            view.setOnClickListener(v -> onClickItem(position));
++            if (action == mArmedAction) {
++                setArmed(action, view, true);
++            }
++            view.setOnClickListener(v -> {
++                if (!askForSecondTap(action, v)) {
++                    onClickItem(position);
++                }
++            });
+             if (action instanceof LongPressAction) {
+                 view.setOnLongClickListener(v -> onLongClickItem(position));
+             }
+@@ -2381,6 +2369,41 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+         }
+     }
+ 
++    /**
++     * Power off and restart only run on the second tap. Returns true when this was the first one.
++     * Restart with a submenu asks there instead.
++     */
++    private boolean askForSecondTap(Action action, View view) {
++        boolean wasArmed = mArmedAction == action;
++        if (mArmedAction != null && !wasArmed) {
++            setArmed(mArmedAction, mArmedView, false);
++            mArmedAction = null;
++            mArmedView = null;
++        }
++        if (wasArmed || !(action instanceof ShutDownAction
++                || action instanceof RestartAction && !shouldShowRestartSubmenu())) {
++            return false;
++        }
++        mArmedAction = action;
++        setArmed(action, view, true);
++        return true;
++    }
++
++    private void setArmed(Action action, View view, boolean armed) {
++        if (armed) {
++            mArmedView = view;
++        }
++        view.setActivated(armed);
++        TextView message = view.findViewById(R.id.message);
++        if (!armed) {
++            message.setText(action.getMessageResId());
++        } else if (action instanceof ShutDownAction) {
++            message.setText(com.android.systemui.res.R.string.jesus_power_off_again);
++        } else {
++            message.setText(com.android.systemui.res.R.string.jesus_restart_again);
++        }
++    }
++
+     private int getGridItemLayoutResource() {
+         return com.android.systemui.res.R.layout.global_actions_grid_item_lite;
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsLayoutLite.java b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsLayoutLite.java
+index f2aac3bd98a7126a98c7bb084e2c7710734c8fa0..bd76d4a147b66f22086e719c3ca8dc32d797813b 100644
+--- a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsLayoutLite.java
++++ b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsLayoutLite.java
+@@ -21,8 +21,6 @@ import android.util.AttributeSet;
+ import android.view.View;
+ import android.view.ViewGroup;
+ 
+-import androidx.constraintlayout.helper.widget.Flow;
+-
+ import com.android.internal.annotations.VisibleForTesting;
+ import com.android.systemui.HardwareBgDrawable;
+ 
+@@ -31,7 +29,7 @@ import java.util.Set;
+ import com.android.systemui.res.R;
+ 
+ /**
+- * ConstraintLayout implementation of the button layout created by the global actions dialog.
++ * List implementation of the button layout created by the global actions dialog.
+  */
+ public class GlobalActionsLayoutLite extends GlobalActionsLayout {
+     private View mLastView;
+@@ -54,22 +52,6 @@ public class GlobalActionsLayoutLite extends GlobalActionsLayout {
+         return null;
+     }
+ 
+-    @Override
+-    public void onUpdateList() {
+-        super.onUpdateList();
+-        int nElementsWrap = getResources().getInteger(
+-                com.android.systemui.res.R.integer.power_menu_lite_max_columns);
+-        int nChildren = getListView().getChildCount() - 1; // don't count flow element
+-
+-        // Avoid having just one action on the last row if there are more than 2 columns because
+-        // it looks unbalanced. Instead, bring the column size down to balance better.
+-        if (nChildren == nElementsWrap + 1 && nElementsWrap > 2) {
+-            nElementsWrap -= 1;
+-        }
+-        Flow flow = findViewById(R.id.list_flow);
+-        flow.setMaxElementsWrap(nElementsWrap);
+-    }
+-
+     @Override
+     protected void addToListView(View v, boolean reverse) {
+         super.addToListView(v, reverse);
+@@ -79,9 +61,6 @@ public class GlobalActionsLayoutLite extends GlobalActionsLayout {
+         }
+         mCurrentIds.add(v.getId());
+ 
+-        Flow flow = findViewById(R.id.list_flow);
+-        flow.addView(v);
+-
+         if (mLastView != null) {
+             mLastView.setNextFocusForwardId(v.getId());
+         }
+@@ -90,11 +69,7 @@ public class GlobalActionsLayoutLite extends GlobalActionsLayout {
+ 
+     @Override
+     protected void removeAllListViews() {
+-        View flow = findViewById(R.id.list_flow);
+         super.removeAllListViews();
+-
+-        // Add flow element back after clearing the list view
+-        super.addToListView(flow, false);
+         mLastView = null;
+         mCurrentIds.clear();
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsPowerDialog.java b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsPowerDialog.java
+index 260e869a32cb57cbc219d01045aad05e75814d03..69e2b74aa8d6488cde7c674fc4d960c5c9e1fae4 100644
+--- a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsPowerDialog.java
++++ b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsPowerDialog.java
+@@ -19,16 +19,13 @@ import android.annotation.NonNull;
+ import android.app.Dialog;
+ import android.content.Context;
+ import android.content.res.Resources;
++import android.view.Gravity;
+ import android.view.LayoutInflater;
+-import android.view.View;
+ import android.view.ViewGroup;
+ import android.view.Window;
+ import android.view.WindowManager;
+ import android.widget.ListAdapter;
+ 
+-import androidx.constraintlayout.helper.widget.Flow;
+-import androidx.constraintlayout.widget.ConstraintLayout;
+-
+ /**
+  * Creates a customized Dialog for displaying the Shut Down and Restart actions.
+  */
+@@ -38,53 +35,19 @@ public class GlobalActionsPowerDialog {
+      * Create a dialog for displaying Shut Down and Restart actions.
+      */
+     public static Dialog create(@NonNull Context context, ListAdapter adapter) {
+-        ViewGroup listView = (ViewGroup) LayoutInflater.from(context).inflate(
++        ViewGroup content = (ViewGroup) LayoutInflater.from(context).inflate(
+                 com.android.systemui.res.R.layout.global_actions_power_dialog_flow, null);
+-
+-        Flow flow = listView.findViewById(com.android.systemui.res.R.id.power_flow);
++        ViewGroup listView = content.findViewById(
++                com.android.systemui.res.R.id.power_actions_container);
+ 
+         for (int i = 0; i < adapter.getCount(); i++) {
+-            View action = adapter.getView(i, null, listView);
+-            action.setId(View.generateViewId());
+-            listView.addView(action);
+-            flow.addView(action);
++            listView.addView(adapter.getView(i, null, listView));
+         }
+ 
+         Resources res = context.getResources();
+-
+-        int nElementsWrap = res.getInteger(
+-                com.android.systemui.res.R.integer.power_menu_lite_max_columns);
+-        int nChildren = listView.getChildCount() - 1; // don't count flow element
+-
+-        // Avoid having just one action on the last row if there are more than 2 columns because
+-        // it looks unbalanced. Instead, bring the column size down to balance better.
+-        if (nChildren == nElementsWrap + 1 && nElementsWrap > 2) {
+-            nElementsWrap -= 1;
+-        }
+-        flow.setMaxElementsWrap(nElementsWrap);
+-
+-        // Make the dialog wide enough to fit a full row, as the dialog theme only gives it a
+-        // fraction of the screen width
+-        int columns = Math.min(nElementsWrap, nChildren);
+-        if (columns > 0) {
+-            int itemWidth = 0;
+-            for (int i = 0; i < listView.getChildCount(); i++) {
+-                View child = listView.getChildAt(i);
+-                if (child == flow) {
+-                    continue;
+-                }
+-                child.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+-                itemWidth = Math.max(itemWidth, child.getMeasuredWidth());
+-            }
+-            int gap = res.getDimensionPixelSize(
+-                    com.android.systemui.res.R.dimen.global_actions_lite_padding);
+-            ((ConstraintLayout) listView).setMinWidth(columns * itemWidth + (columns - 1) * gap
+-                    + listView.getPaddingLeft() + listView.getPaddingRight());
+-        }
+-
+         Dialog dialog = new Dialog(context);
+         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+-        dialog.setContentView(listView);
++        dialog.setContentView(content);
+ 
+         Window window = dialog.getWindow();
+         window.setType(WindowManager.LayoutParams.TYPE_VOLUME_OVERLAY);
+@@ -93,6 +56,17 @@ public class GlobalActionsPowerDialog {
+                 com.android.systemui.res.R.drawable.global_actions_lite_background,
+                 context.getTheme()));
+         window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
++        // At the bottom and as wide as the menu it belongs to
++        WindowManager.LayoutParams attrs = window.getAttributes();
++        attrs.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
++        attrs.y = res.getDimensionPixelSize(
++                com.android.systemui.res.R.dimen.jesus_menu_margin_bottom);
++        int side = res.getDimensionPixelSize(
++                com.android.systemui.res.R.dimen.jesus_menu_margin_side);
++        attrs.width = Math.min(res.getDisplayMetrics().widthPixels - 2 * side,
++                res.getDimensionPixelSize(
++                        com.android.systemui.res.R.dimen.jesus_menu_max_width));
++        window.setAttributes(attrs);
+ 
+         return dialog;
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/LockscreenCross.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/LockscreenCross.kt
 new file mode 100644
@@ -5708,3 +6428,86 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..00bf9810b7d39d698c1c7b935caa203b
                  for (String category : ThemeOverlayApplier.THEME_CATEGORIES) {
                      if (object.has(category)) {
                          OverlayIdentifier identifier =
+diff --git a/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java b/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java
+index 1966369ae25ee040fbf6c22bf5ed8883b504e26e..d281ba6f1a2b09b34c9472006089bf4099a8f2a9 100644
+--- a/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java
++++ b/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java
+@@ -24,6 +24,7 @@ import static com.google.common.truth.Truth.assertThat;
+ 
+ import static org.junit.Assert.fail;
+ import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyBoolean;
+ import static org.mockito.ArgumentMatchers.anyInt;
+ import static org.mockito.ArgumentMatchers.eq;
+ import static org.mockito.Mockito.doReturn;
+@@ -1558,6 +1559,35 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
+         verify(mLockPatternUtils, never()).requireStrongAuth(anyInt(), anyInt());
+     }
+ 
++    @Test
++    public void testMyAdapter_powerOffRunsOnSecondTap() {
++        setMaxShownPowerItems(2);
++        mRepository.setPossibleGlobalActions(List.of(
++                GlobalActionType.POWER,
++                GlobalActionType.RESTART
++        ));
++        GlobalActionsDialogLite globalActionsDialogLite = createGlobalActionsDialogLite();
++        globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
++        GlobalActionsDialogLite.MyAdapter adapter = globalActionsDialogLite.new MyAdapter();
++        ViewGroup parent = new LinearLayout(mContext);
++        View powerOff = adapter.getView(/* position= */ 0, /* convertView= */ null, parent);
++        View restart = adapter.getView(/* position= */ 1, /* convertView= */ null, parent);
++
++        powerOff.performClick();
++        assertThat(powerOff.isActivated()).isTrue();
++
++        // Another row takes over, so the first one has to be tapped twice again
++        restart.performClick();
++        assertThat(powerOff.isActivated()).isFalse();
++        assertThat(restart.isActivated()).isTrue();
++        powerOff.performClick();
++        verify(mWindowManagerFuncs, never()).shutdown();
++        verify(mWindowManagerFuncs, never()).reboot(anyBoolean(), any());
++
++        powerOff.performClick();
++        verify(mWindowManagerFuncs).shutdown();
++    }
++
+     @Test
+     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INSET_FOCUS_RINGS)
+     public void testMyAdapter_getView_insetFocusRing_setsFocusListener() {
+diff --git a/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsLayoutLiteTest.kt b/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsLayoutLiteTest.kt
+index 896746db0d69051496ab1428d9cec3e2a4ec654d..28fb3668130ed906c005cb2dea61677a28e59516 100644
+--- a/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsLayoutLiteTest.kt
++++ b/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsLayoutLiteTest.kt
+@@ -18,11 +18,9 @@ package com.android.systemui.globalactions
+ 
+ import android.view.View
+ import android.view.ViewGroup
+-import androidx.constraintlayout.helper.widget.Flow
+ import androidx.test.ext.junit.runners.AndroidJUnit4
+ import androidx.test.filters.SmallTest
+ import com.android.systemui.SysuiTestCase
+-import com.android.systemui.res.R
+ import com.google.common.truth.Truth.assertThat
+ import org.junit.Before
+ import org.junit.Test
+@@ -35,17 +33,12 @@ import org.mockito.Mockito.spy
+ class GlobalActionsLayoutLiteTest : SysuiTestCase() {
+ 
+     private lateinit var layout: GlobalActionsLayoutLite
+-    private lateinit var flow: Flow
+ 
+     @Before
+     @Throws(Exception::class)
+     fun setUp() {
+         layout = spy(GlobalActionsLayoutLite(mContext, null))
+-        flow = Flow(mContext)
+-        flow.id = R.id.list_flow
+-        // We need to return the flow when findViewById is called
+-        doReturn(flow).`when`(layout).findViewById<View>(R.id.list_flow)
+-        // We also need to mock getListView() as it's used in addToListView -> super.addToListView
++        // We need to mock getListView() as it's used in addToListView -> super.addToListView
+         val listView =
+             object : ViewGroup(mContext) {
+                 override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {}

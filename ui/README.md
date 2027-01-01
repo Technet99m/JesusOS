@@ -58,6 +58,8 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   Android still keeps the list of tiles, and only their places are saved here, for each user.
 - **Notifications in the shade:** one frame with its title set into the border and a line between two
   notifications. Clear all is plain text below it, next to Android's history and settings buttons.
+- **Power menu:** a framed list at the bottom of the screen. Power off and restart need a second tap.
+  Lockdown, lock and emergency work as in Android.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
