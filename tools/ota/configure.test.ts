@@ -39,9 +39,17 @@ test("configures only Updater, supports repeat builds and refuses a silent chann
     const strings = join(root, "res/values/strings.xml");
     const manifest = join(root, "AndroidManifest.xml");
     const repository = join(data, "UpdatesRepository.kt");
+    const defaults = join(
+      root,
+      "../../default-permissions_org.lineageos.updater.xml",
+    );
+    writeFileSync(
+      defaults,
+      '<permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/>',
+    );
     writeFileSync(
       manifest,
-      '<application android:usesCleartextTraffic="false"/>',
+      '<uses-permission android:name="android.permission.INTERNET" /><application android:usesCleartextTraffic="false"/>',
     );
     writeFileSync(
       strings,
@@ -64,6 +72,12 @@ test("configures only Updater, supports repeat builds and refuses a silent chann
       ).exitCode;
     expect(configure("experimental")).toBe(0);
     expect(configure("experimental")).toBe(0);
+    expect(
+      readFileSync(manifest, "utf8").match(/ACCESS_LOCAL_NETWORK/g),
+    ).toHaveLength(1);
+    expect(readFileSync(defaults, "utf8")).toContain(
+      '<permission name="android.permission.ACCESS_LOCAL_NETWORK" fixed="false"/>',
+    );
     expect(readFileSync(strings, "utf8")).toBe(
       "https://10.0.0.1:8443/experimental/{device}/{type}/{incr}",
     );
