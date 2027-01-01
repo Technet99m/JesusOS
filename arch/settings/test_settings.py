@@ -218,6 +218,60 @@ class Settings(unittest.TestCase):
                 self.assertIn(command, self.calls())
         self.assertFalse((self.root / "fake/unexpected").exists())
 
+    def test_wifi_connection_follows_radio_and_live_link(self):
+        self.install("nmcli")
+        fake = self.root / "fake"
+        (fake / "localized").touch()
+        link = fake / "link"
+        link.write_text("wifi:connected:Off\n")
+        self.start()
+        self.become(
+            wifi=1, network="Off", drawerWifi="On · “Off”", settingsWifi="On · “Off”"
+        )
+        link.write_text("wifi:disconnected:\n")
+        self.become(wifi=1, network="", drawerWifi="Disconnected")
+        link.write_text("ethernet:connected:LAN\nwifi:connected:Офіс\\:Gäste\\\\入口\n")
+        self.call("refresh")
+        self.become(network="Офіс:Gäste\\入口", settingsWifi="On · “Офіс:Gäste\\入口”")
+        self.change("wifi", 0)
+        self.become(wifi=0, network="", settingsWifi="Off")
+        (fake / "fail-link").touch()
+        self.change("wifi", 1)
+        self.become(wifi=1, network="", drawerWifi="On")
+        (fake / "fail-link").unlink()
+        link.write_text("wifi:connected:One\u2028Two\u2029Three\n")
+        self.call("refresh")
+        self.become(
+            network="One\u2028Two\u2029Three", drawerWifi="On · “One Two Three”"
+        )
+        (fake / "wifi").write_text("\n")
+        self.call("refresh")
+        self.become(wifi=-1, network="", drawerWifi="Unavailable")
+
+    def test_battery_uses_one_complete_present_system_supply(self):
+        power = self.root / "power"
+        for name, extra in (
+            ("a-mouse", {"scope": "Device", "status": "Full"}),
+            ("a-empty", {"present": "0", "status": "Unknown"}),
+            ("a-incomplete", {}),
+            ("a-invalid", {"capacity": "123", "status": "Charging"}),
+        ):
+            supply = power / name
+            supply.mkdir()
+            for key, value in {"type": "Battery", "capacity": "95", **extra}.items():
+                (supply / key).write_text(value + "\n")
+        battery = power / "battery"
+        (battery / "capacity").write_text("0\n")
+        self.start()
+        self.become(battery=0, charging=True)
+        (battery / "capacity").write_text("100\n")
+        (battery / "status").write_text("Full\n")
+        self.call("refresh")
+        self.become(battery=100, charging=False)
+        (battery / "present").write_text("0\n")
+        self.call("refresh")
+        self.become(battery=-1, charging=False)
+
     def test_a_drag_keeps_only_the_last_waiting_value(self):
         self.install(*TOOLS)
         self.start()
@@ -286,8 +340,8 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.call("toggleWifi true"), "")
         self.become(
             wifi=1,
-            drawerWifi="Test:Net",
-            settingsWifi="Test:Net",
+            drawerWifi="On · “Test:Net”",
+            settingsWifi="On · “Test:Net”",
             error="Wi-Fi could not be changed",
         )
         refuse.unlink()

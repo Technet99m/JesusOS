@@ -9,7 +9,22 @@ Rectangle {
     property string title: device.names[key] ?? ""
     property bool row: false
     readonly property bool checked: device[key] === true || device[key] === 1
-    readonly property string status: !enabled ? "Unavailable" : device.switching(key) ? "Changing…" : !checked ? "Off" : key === "wifi" && device.network ? device.network : "On"
+    readonly property string status: {
+        if (!enabled)
+            return "Unavailable"
+        if (device.switching(key))
+            return "Changing…"
+        if (!checked)
+            return "Off"
+        if (key === "wifi") {
+            // Names can be state words like "Off" or contain line separators.
+            if (device.network)
+                return "On · “" + device.network.replace(/[\r\n\u2028\u2029]/g, " ") + "”"
+            if (device.disconnected)
+                return "Disconnected"
+        }
+        return "On"
+    }
     function trigger() {
         if (enabled)
             device.change(key, typeof device[key] === "boolean" ? !checked : checked ? 0 : 1)
@@ -44,6 +59,8 @@ Rectangle {
             elide: Text.ElideRight
             font.family: toggle.mono
             font.pixelSize: toggle.row ? 16 : 15
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 12
             color: toggle.ink
         }
         Text {

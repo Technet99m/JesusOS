@@ -19,6 +19,7 @@ Scope {
     property int battery: simulated ? 82 : -1
     property bool charging: false
     property string network: ""
+    property bool disconnected: false
     property bool hour24: true
     property string error: ""
     // Mute and volume share a read. A drag can still enqueue a mute while
@@ -135,19 +136,32 @@ Scope {
     }
     SettingsRead {
         id: radio
+        // nmcli translates state words even in terse mode. Keep names UTF-8.
+        environment: ({
+                LC_ALL: "C.UTF-8"
+            })
         tool: ["nmcli", "-t", "-f", "WIFI-HW,WIFI", "radio"]
         apply: text => {
-            const [hardware, on] = text.trim().split(":")
-            state.wifi = hardware !== "enabled" ? -1 : on === "enabled" ? 1 : 0
+            const value = text.trim()
+            state.wifi = value === "enabled:enabled" ? 1 : value === "enabled:disabled" ? 0 : -1
+            if (state.wifi !== 1) {
+                state.network = ""
+                state.disconnected = false
+            }
         }
     }
     SettingsRead {
         id: link
-        writing: radio.writing
+        // Also invalidate an in-flight connection read if the radio goes away.
+        writing: radio.writing || state.wifi !== 1
+        environment: radio.environment
         tool: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"]
         apply: text => {
-            const line = text.split("\n").find(line => line.startsWith("wifi:connected:"))
-            state.network = line ? line.slice(15).replace(/\\(.)/g, "$1") : ""
+            const lines = text.split("\n")
+            const prefix = "wifi:connected:"
+            const line = lines.find(line => line.startsWith(prefix))
+            state.network = line ? line.slice(prefix.length).replace(/\\(.)/g, "$1") : ""
+            state.disconnected = !line && lines.some(line => line.startsWith("wifi:disconnected:"))
         }
     }
     SettingsRead {
@@ -172,7 +186,20 @@ Scope {
     }
     SettingsRead {
         id: power
-        tool: ["sh", "-c", 'for d in /sys/class/power_supply/*; do [ "$(cat "$d/type" 2>/dev/null)" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] && cat "$d/capacity" "$d/status" 2>/dev/null && exit; done; exit 1']
+        // Publish a complete pair from one supply, never a partial read from
+        // an empty slot followed by the next battery's capacity or status.
+        tool: ["sh", "-c", `for d in /sys/class/power_supply/*; do
+            [ "$(cat "$d/type")" = Battery ] || continue
+            [ "$(cat "$d/scope")" != Device ] || continue
+            [ "$(cat "$d/present")" != 0 ] || continue
+            level=$(cat "$d/capacity") || continue
+            case $level in [0-9]|[1-9][0-9]|100) ;; *) continue ;; esac
+            condition=$(cat "$d/status") || continue
+            [ -n "$condition" ] || continue
+            printf '%s\\n' "$level" "$condition"
+            exit 0
+        done 2>/dev/null
+        exit 1`]
         apply: text => {
             const [level, status] = text.split("\n")
             const n = parseInt(level)

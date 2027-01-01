@@ -25,8 +25,14 @@ case "$name $*" in
   "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0") put muted "" ;;
   "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1") put mic " [MUTED]" ;;
   "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0") put mic "" ;;
-  "nmcli -t -f WIFI-HW,WIFI radio") echo "enabled:$(get wifi)" ;;
-  "nmcli -t -f TYPE,STATE,CONNECTION device") printf 'loopback:connected (externally):lo\nwifi:connected:Test\\:Net\n' ;;
+  "nmcli -t -f WIFI-HW,WIFI radio")
+    if [ -e "$FAKE/localized" ] && [ "$LC_ALL" != C.UTF-8 ]; then echo aktiviert:aktiviert
+    else echo "enabled:$(get wifi)"; fi ;;
+  "nmcli -t -f TYPE,STATE,CONNECTION device")
+    [ ! -e "$FAKE/fail-link" ] || exit 1
+    if [ -e "$FAKE/localized" ] && [ "$LC_ALL" != C.UTF-8 ]; then echo wifi:verbunden:Gäste
+    elif [ -e "$FAKE/link" ]; then get link
+    else printf 'loopback:connected (externally):lo\nwifi:connected:Test\\:Net\n'; fi ;;
   "nmcli radio wifi on") put wifi enabled ;;
   "nmcli radio wifi off") [ ! -e "$FAKE/refuse-wifi" ] && put wifi disabled ;;
   "rfkill -rn -o TYPE,SOFT,HARD") printf 'wlan unblocked unblocked\nbluetooth %s\n' "$(get bluetooth)" ;;
