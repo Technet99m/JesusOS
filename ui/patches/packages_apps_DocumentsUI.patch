@@ -1244,10 +1244,10 @@ index aba8af7..05627b0 100644
          assert (!mSearchManager.isSearching());
 diff --git a/src/com/android/documentsui/files/PlacesController.java b/src/com/android/documentsui/files/PlacesController.java
 new file mode 100644
-index 0000000..0177739
+index 0000000..f8a3d76
 --- /dev/null
 +++ b/src/com/android/documentsui/files/PlacesController.java
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,207 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1322,7 +1322,8 @@ index 0000000..0177739
 +        container.setElevation(0);
 +        activity.getLayoutInflater().inflate(R.layout.places_search, container);
 +        mSearchLine = container.findViewById(R.id.places_search);
-+        mSearchLine.setOnClickListener(v -> mSearch.onSearchBarClicked());
++        // Like the search key, this ends a selection. Its bar would cover the search field.
++        mSearchLine.setOnClickListener(v -> mActivity.onSearchKeyboardShortcut());
 +    }
 +
 +    private void setTitleStyle(@IdRes int id) {
