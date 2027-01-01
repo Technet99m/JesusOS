@@ -234,6 +234,7 @@ type replyWriter struct {
 	answered    answerStatus
 	sending     sync.WaitGroup
 	turns       []replyTurn // not sent yet
+	question    string      // the watched one, sent with them
 }
 
 func (w *replyWriter) emit(m map[string]any) error {
@@ -242,9 +243,6 @@ func (w *replyWriter) emit(m map[string]any) error {
 	// messageId identifies the answer. Only a projection matched to the
 	// original user message can attest to a move between runs.
 	if prompt, ok := out["promptId"].(string); ok && prompt == w.request.MessageID && w.clientPrompt != "" {
-		// The linked timeline uses its own message ID, even when two
-		// consecutive questions have identical text.
-		out["timelinePromptId"] = prompt
 		out["promptId"] = w.clientPrompt
 	}
 	out["seq"], out["threadId"], out["environmentId"] = w.seq, w.request.ThreadID, w.target.env
@@ -266,7 +264,7 @@ func (w *replyWriter) emit(m map[string]any) error {
 	w.last = out
 	if w.turns != nil {
 		out = maps.Clone(out)
-		out["turns"], w.turns = w.turns, nil
+		out["turns"], out["question"], w.turns = w.turns, w.question, nil
 	}
 	w.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	return json.NewEncoder(w.conn).Encode(out)

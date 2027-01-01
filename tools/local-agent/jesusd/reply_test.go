@@ -400,10 +400,10 @@ func TestLinkedTimelinePrompt(t *testing.T) {
 			t.Fatal(err)
 		}
 		if prompt == "remote" {
-			if out["promptId"] != "client" || out["timelinePromptId"] != prompt {
+			if out["promptId"] != "client" {
 				t.Fatal("lost the correlation between the client and the displayed question")
 			}
-		} else if out["timelinePromptId"] != nil || out["promptId"] != prompt {
+		} else if out["promptId"] != prompt {
 			t.Fatal("matched an unrelated question")
 		}
 	}

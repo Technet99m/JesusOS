@@ -100,6 +100,7 @@ type stepRecord struct {
 	runID    string
 	position int64
 	plan     bool
+	phone    bool // uses Phone Use, so its Stop button belongs to this run
 	steps    []replyStep
 }
 
@@ -140,6 +141,7 @@ func (p *replyProjection) putSteps(i *replyItem) {
 		add(i.ID, "web", i.Status, append(slices.Clone(d.Patterns), d.Title)...)
 	case "dynamic_tool":
 		add(i.ID, "tool", i.Status, d.Title, d.ToolName)
+		r.phone = strings.Contains(d.ToolName, "phone_")
 	case "subagent":
 		add(i.ID, "agent", i.Status, d.Title)
 	case "todo_list":
@@ -155,6 +157,16 @@ func (p *replyProjection) putSteps(i *replyItem) {
 		return
 	}
 	p.steps[i.ID] = r
+}
+
+// phone reports whether the watched run has used Phone Use.
+func (p *replyProjection) phone() bool {
+	for _, r := range p.steps {
+		if r.phone && r.runID == p.promptRun && r.position > p.anchor {
+			return true
+		}
+	}
+	return false
 }
 
 // progress lists the agent's own plan if it has one, and otherwise the tools it used. When there are too

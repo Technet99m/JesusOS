@@ -357,7 +357,7 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 						pending = next
 					}
 					if p.turns != nil {
-						w.turns, p.turns = p.turns, nil
+						w.turns, w.question, p.turns = p.turns, p.question, nil
 					}
 					if p.last != nil {
 						answers = w.answers

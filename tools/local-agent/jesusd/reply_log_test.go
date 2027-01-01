@@ -198,7 +198,7 @@ func TestReplyHistoryComesOnceWithTheSnapshot(t *testing.T) {
 			promptRow("M2", "R2", 4), answerRow("A2", "R2", "two", 5, false), promptRow("M3", "R3", 6), answerRow("A3", "R3", "thr", 7, true)})
 	out := mustApply(t, p, snapshot)
 	if out["text"] != "thr" || len(p.turns) != 2 || p.turns[0].Question != "first" || p.turns[0].Text != "one" || len(p.turns[0].Steps) != 1 ||
-		p.turns[1].Question != "second" || p.turns[1].Text != "two" || p.history {
+		p.turns[1].Question != "second" || p.turns[1].Text != "two" || p.question != "third" || p.history {
 		t.Fatalf("%v %+v", out, p.turns)
 	}
 }

@@ -49,8 +49,9 @@ type replyProjection struct {
 	streaming  map[string]bool         // other turn items that can receive text deltas
 
 	// history asks for the earlier questions once. They are in turns after the first full snapshot.
-	history bool
-	turns   []replyTurn
+	history  bool
+	turns    []replyTurn
+	question string // the watched one
 
 	last map[string]any
 }
@@ -598,6 +599,9 @@ func (p *replyProjection) changed() map[string]any {
 			}
 		}
 		out["state"] = state
+		if p.phone() {
+			out["phone"] = true
+		}
 		if steps := p.progress(); len(steps) > 0 {
 			out["steps"] = steps
 		}

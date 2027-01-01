@@ -57,7 +57,7 @@ machine's sidebar preferences would affect unrelated clients.
 Each snapshot may carry `steps`, at most 40 lines of `id`, `kind`, `text` and
 `state` (`pending`, `running`, `done` or `failed`). If the agent keeps a plan,
 the steps are that plan. Otherwise they are the commands, files, searches and
-tools it used. Tool output, tool arguments and reasoning never leave the daemon.
+tools it used. `phone` is true once the run has used Phone Use. Tool output, tool arguments and reasoning never leave the daemon.
 
 While T3 waits for the user, `ask` describes one request. Approvals come before
 questions. `seen` is a digest of everything in `ask`. To respond, write one line
@@ -87,7 +87,7 @@ on the same socket:
 
 An attach request with `"history":true` adds `turns` to its first snapshot: the
 questions before the watched one, oldest first, each with its answer and steps.
-They are sent once. The limits are 20 questions and 200 KiB, and the oldest go
+`question` is the watched one. They are sent once. The limits are 20 questions and 200 KiB, and the oldest go
 first. An attach without a message or turn opens the newest question.
 
 `quickPicture` with a `threadId` and a `path` returns one PNG, JPEG, WebP or GIF

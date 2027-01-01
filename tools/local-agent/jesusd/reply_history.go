@@ -58,7 +58,7 @@ func (p *replyProjection) earlier(s *replyChunk) []replyTurn {
 	out := []replyTurn{}
 	size := 0
 	for _, m := range slices.Backward(s.Projection.Messages) {
-		if m.ThreadID != p.threadID || m.Role != "user" || !asked[m.ID] || m.RunID == "" || m.ID == p.promptID {
+		if m.ThreadID != p.threadID || m.Role != "user" || !asked[m.ID] || m.RunID == "" {
 			continue
 		}
 		// A question that was asked after this one isn't history.
@@ -72,6 +72,10 @@ func (p *replyProjection) earlier(s *replyChunk) []replyTurn {
 		var t replyTurn
 		t.Question, _ = text.markdown(false)
 		t.Question, _, _ = strings.Cut(t.Question, appNote)
+		if m.ID == p.promptID {
+			p.question = t.Question
+			continue
+		}
 		// Two questions of one run share its answer, which belongs to the later one.
 		if m.RunID != last {
 			p.promptRun, p.anchor = m.RunID, ordinals[m.ID]
