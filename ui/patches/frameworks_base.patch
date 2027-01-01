@@ -120,6 +120,31 @@ index 9382f88c38efb5b8360e5622363814c33ac1d363..adec1e0bcebf4b0b81b414a95491ff23
          "//frameworks/libs/systemui:compilelib",
          "com.android.systemui.bundle.phone_api",
          "SystemUI-res",
+diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/qs/footer/ui/compose/FooterActions.kt b/packages/SystemUI/compose/features/src/com/android/systemui/qs/footer/ui/compose/FooterActions.kt
+index f6bf90e8071541062b227c6a47829768f345659f..eac951b7b4c518f55cb1718dd1be66c5e14ad6ac 100644
+--- a/packages/SystemUI/compose/features/src/com/android/systemui/qs/footer/ui/compose/FooterActions.kt
++++ b/packages/SystemUI/compose/features/src/com/android/systemui/qs/footer/ui/compose/FooterActions.kt
+@@ -143,7 +143,11 @@ fun ContentScope.FooterActionsWithAnimatedVisibility(
+ 
+ /** The Quick Settings footer actions row. */
+ @Composable
+-fun FooterActions(viewModel: FooterActionsViewModel, modifier: Modifier = Modifier) {
++fun FooterActions(
++    viewModel: FooterActionsViewModel,
++    modifier: Modifier = Modifier,
++    extraAction: @Composable () -> Unit = {},
++) {
+     val context = LocalContext.current
+ 
+     // Collect alphas as soon as we are composed, even when not visible.
+@@ -249,6 +253,7 @@ fun FooterActions(viewModel: FooterActionsViewModel, modifier: Modifier = Modifi
+                 useModifierBasedExpandable,
+             )
+ 
++            extraAction()
+             IconButton(
+                 { userSwitcher },
+                 useModifierBasedExpandable,
 diff --git a/packages/SystemUI/res-keyguard/drawable/bouncer_text_button_background.xml b/packages/SystemUI/res-keyguard/drawable/bouncer_text_button_background.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..44e61ca7fdcb95c75805c6ab208f8c84f54c6da6
@@ -662,10 +687,10 @@ index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..5c55b82cd426d99f190a8c5a89bd09bd
  
 diff --git a/packages/SystemUI/res/values/jesus_dimens.xml b/packages/SystemUI/res/values/jesus_dimens.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..c49e60e171f9f8fee6ac3a4e2e4d1bd0c887fc77
+index 0000000000000000000000000000000000000000..c15f32fe63518befeef2370d6791411596ca26cd
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_dimens.xml
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,34 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -678,6 +703,10 @@ index 0000000000000000000000000000000000000000..c49e60e171f9f8fee6ac3a4e2e4d1bd0
 +    <dimen name="status_bar_module_gap">4dp</dimen>
 +    <!-- Hairline around modules, tiles and notifications -->
 +    <dimen name="jesus_border_width">1dp</dimen>
++    <!-- Shade -->
++    <dimen name="jesus_tile_radius">10dp</dimen>
++    <dimen name="jesus_shade_gap">6dp</dimen>
++
 +    <!-- Lock screen -->
 +    <dimen name="jesus_lockscreen_cross_height">296dp</dimen>
 +    <dimen name="jesus_lockscreen_cross_min_height">96dp</dimen>
@@ -698,10 +727,10 @@ index 0000000000000000000000000000000000000000..c49e60e171f9f8fee6ac3a4e2e4d1bd0
 +</resources>
 diff --git a/packages/SystemUI/res/values/jesus_strings.xml b/packages/SystemUI/res/values/jesus_strings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..519c93e11fbbd8c278e93e67033e19eebc78a56b
+index 0000000000000000000000000000000000000000..daf25c9d627975395ab4ea74b0a0903854d792a0
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_strings.xml
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,42 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -724,9 +753,28 @@ index 0000000000000000000000000000000000000000..519c93e11fbbd8c278e93e67033e19ee
 +    <string name="jesus_lockscreen_swipe_pin">Swipe up for PIN</string>
 +    <string name="jesus_lockscreen_swipe_pattern">Swipe up for pattern</string>
 +    <string name="jesus_lockscreen_swipe_password">Swipe up for password</string>
++    <!-- Shade -->
++    <string name="jesus_shade_edit">Edit</string>
++    <string name="jesus_shade_edit_title">Edit tiles</string>
++    <string name="jesus_shade_edit_hint">Drag tiles to move them. Drop them here to remove. Gaps stay empty.</string>
++    <string name="jesus_shade_not_shown">Not shown</string>
++    <string name="jesus_shade_reset">Reset</string>
++    <string name="jesus_shade_done">Done</string>
++    <string name="jesus_shade_brightness">Brightness</string>
++    <string name="jesus_shade_volume">Volume</string>
++    <!-- TalkBack actions in the editor -->
++    <string name="jesus_shade_move_left">Move left</string>
++    <string name="jesus_shade_move_right">Move right</string>
++    <string name="jesus_shade_move_up">Move up</string>
++    <string name="jesus_shade_move_down">Move down</string>
++    <string name="jesus_shade_longer">Make longer</string>
++    <string name="jesus_shade_shorter">Make shorter</string>
++    <string name="jesus_shade_remove">Remove</string>
++    <string name="jesus_shade_add">Add</string>
++    <string name="jesus_shade_position">Row %1$d, column %2$d</string>
 +</resources>
 diff --git a/packages/SystemUI/res/values/shade_dimens.xml b/packages/SystemUI/res/values/shade_dimens.xml
-index 01ba1d035c2a9f236ba8692161faa893da81dd8f..281e08f99dbbefa949f1f820a7f4c1f9ab96c576 100644
+index 01ba1d035c2a9f236ba8692161faa893da81dd8f..41a71ef4c9ae446d68e5b2dacaf544cffc36a7b4 100644
 --- a/packages/SystemUI/res/values/shade_dimens.xml
 +++ b/packages/SystemUI/res/values/shade_dimens.xml
 @@ -36,8 +36,8 @@
@@ -735,7 +783,7 @@ index 01ba1d035c2a9f236ba8692161faa893da81dd8f..281e08f99dbbefa949f1f820a7f4c1f9
      <dimen name="common_tile_default_start_padding">8dp</dimen>
 -    <dimen name="common_tile_default_tile_height">72dp</dimen>
 -    <dimen name="common_tile_default_toggle_target_size">56dp</dimen>
-+    <dimen name="common_tile_default_tile_height">60dp</dimen>
++    <dimen name="common_tile_default_tile_height">64dp</dimen>
 +    <dimen name="common_tile_default_toggle_target_size">48dp</dimen>
  
      <!-- QS shade overlay brightness bar -->
@@ -2241,129 +2289,439 @@ index 0000000000000000000000000000000000000000..4b7ba10272b8eb8d850189a7c1f6f71d
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
-index 7e5adc5b30bf6d1292705bc25047c53f9810eb40..4ff25bcae76d09a414ffb42c10dc3674f9b9964f 100644
+index 7e5adc5b30bf6d1292705bc25047c53f9810eb40..765c470c79f84c3498571544800f070cc9b33669 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 +++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
-@@ -24,6 +24,7 @@ import android.graphics.Canvas
- import android.graphics.Path
- import android.graphics.PointF
- import android.graphics.Rect
-+import android.media.AudioManager
- import android.os.Bundle
- import android.os.Trace
- import android.os.UserHandle
-@@ -62,6 +63,7 @@ import androidx.compose.runtime.mutableFloatStateOf
- import androidx.compose.runtime.mutableIntStateOf
- import androidx.compose.runtime.mutableStateOf
- import androidx.compose.runtime.remember
-+import androidx.compose.runtime.rememberCoroutineScope
- import androidx.compose.runtime.setValue
+@@ -33,7 +33,6 @@ import android.view.View
+ import android.view.ViewConfiguration
+ import android.view.ViewGroup
+ import android.widget.FrameLayout
+-import androidx.annotation.VisibleForTesting
+ import androidx.compose.animation.core.tween
+ import androidx.compose.foundation.ScrollState
+ import androidx.compose.foundation.isSystemInDarkTheme
+@@ -53,7 +52,6 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.runtime.Composable
+-import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.derivedStateOf
+@@ -66,7 +64,6 @@ import androidx.compose.runtime.setValue
  import androidx.compose.runtime.snapshotFlow
  import androidx.compose.ui.Alignment
-@@ -112,6 +114,7 @@ import com.android.compose.modifiers.height
- import com.android.compose.modifiers.padding
- import com.android.compose.modifiers.thenIf
- import com.android.compose.theme.PlatformTheme
-+import com.android.settingslib.volume.shared.model.AudioStream
+ import androidx.compose.ui.Modifier
+-import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.layout.approachLayout
+ import androidx.compose.ui.layout.layout
+@@ -76,7 +73,6 @@ import androidx.compose.ui.layout.onSizeChanged
+ import androidx.compose.ui.layout.positionInRoot
+ import androidx.compose.ui.layout.positionOnScreen
+ import androidx.compose.ui.platform.ComposeView
+-import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.res.dimensionResource
+ import androidx.compose.ui.res.stringResource
+@@ -103,7 +99,6 @@ import com.android.compose.animation.scene.ElementMatcher
+ import com.android.compose.animation.scene.MutableSceneTransitionLayoutState
+ import com.android.compose.animation.scene.SceneKey
+ import com.android.compose.animation.scene.SceneTransitionLayout
+-import com.android.compose.animation.scene.SceneTransitionLayoutState
+ import com.android.compose.animation.scene.content.state.TransitionState
+ import com.android.compose.animation.scene.rememberMutableSceneTransitionLayoutState
+ import com.android.compose.animation.scene.transitions
+@@ -115,8 +110,6 @@ import com.android.compose.theme.PlatformTheme
  import com.android.systemui.Dumpable
  import com.android.systemui.Flags
  import com.android.systemui.Flags.notificationShadeBlur
-@@ -150,6 +153,7 @@ import com.android.systemui.qs.panels.ui.compose.EditMode
+-import com.android.systemui.brightness.ui.compose.BrightnessSliderContainer
+-import com.android.systemui.brightness.ui.compose.ContainerColors
+ import com.android.systemui.compose.modifiers.sysUiResTagContainer
+ import com.android.systemui.compose.modifiers.sysuiResTag
+ import com.android.systemui.dagger.qualifiers.Background
+@@ -145,13 +138,16 @@ import com.android.systemui.qs.composefragment.ui.quickQuickSettingsToQuickSetti
+ import com.android.systemui.qs.composefragment.ui.toEditMode
+ import com.android.systemui.qs.composefragment.viewmodel.QSFragmentComposeViewModel
+ import com.android.systemui.qs.footer.ui.compose.FooterActions
++import com.android.systemui.qs.panels.shade.ShadeEditButton
++import com.android.systemui.qs.panels.shade.ShadeEditor
++import com.android.systemui.qs.panels.shade.ShadeGrid
++import com.android.systemui.qs.panels.shade.ShadeGridViewModel
+ import com.android.systemui.qs.panels.shared.model.QSFragmentComposeClippingTableLog
+ import com.android.systemui.qs.panels.ui.compose.EditMode
  import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
  import com.android.systemui.qs.panels.ui.compose.TileGrid
  import com.android.systemui.qs.shared.ui.QuickSettings.Elements
-+import com.android.systemui.qs.tiles.dialog.AudioStreamVolumeSlider
  import com.android.systemui.qs.ui.composable.QuickSettingsShade
- import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
+-import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
  import com.android.systemui.qs.ui.composable.QuickSettingsTheme
-@@ -162,6 +166,7 @@ import com.android.systemui.util.asIndenting
- import com.android.systemui.util.kotlin.pairwise
- import com.android.systemui.util.printSection
- import com.android.systemui.util.println
-+import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
- import java.io.PrintWriter
- import java.util.function.Consumer
- import javax.inject.Inject
-@@ -181,6 +186,7 @@ import lineageos.providers.LineageSettings
+ import com.android.systemui.res.R
+ import com.android.systemui.shade.ShadeDisplayAware
+@@ -181,6 +177,7 @@ import lineageos.providers.LineageSettings
  class QSFragmentCompose
  @Inject
  constructor(
-+    private val volumeFactory: AudioStreamSliderViewModel.Factory,
++    private val shadeGridViewModel: ShadeGridViewModel,
      private val qsFragmentComposeViewModelFactory: QSFragmentComposeViewModel.Factory,
      @QSFragmentComposeClippingTableLog private val qsClippingTableLogBuffer: TableLogBuffer,
      private val dumpManager: DumpManager,
-@@ -902,6 +908,9 @@ constructor(
+@@ -732,10 +729,11 @@ constructor(
+                         .let { state -> { state.value } }
+                 val Tiles =
+                     @Composable {
+-                        QuickQuickSettings(
+-                            viewModel = viewModel.quickQuickSettingsViewModel,
+-                            listening = isListening,
+-                        )
++                        Box {
++                            GridAnchor()
++
++                            ShadeTiles(isListening)
++                        }
+                     }
+                 val Media =
+                     @Composable {
+@@ -763,11 +761,6 @@ constructor(
+                         }
+                     }
+ 
+-                val BrightnessSlider: @Composable () -> Unit = {
+-                    Element(Elements.BrightnessSlider, modifier = modifier) {
+-                        BrightnessSlider(viewModel, layoutState)
+-                    }
+-                }
+                 if (viewModel.isQsEnabled) {
+                     Box(
+                         modifier =
+@@ -778,8 +771,7 @@ constructor(
+                                 )
+                                 .padding(horizontal = qsHorizontalMargin())
+                     ) {
+-                        QuickQuickSettingsLayout(
+-                            brightness = BrightnessSlider,
++                        ShadeContentLayout(
+                             tiles = Tiles,
+                             media = Media,
+                             mediaInRow = viewModel.qqsMediaInRow,
+@@ -840,15 +832,9 @@ constructor(
+                                 .padding(bottom = 8.dp)
+                                 .sysuiResTag(ResIdTags.qsScroll)
+                     ) {
+-                        val containerViewModel = viewModel.containerViewModel
+                         Spacer(
+                             modifier = Modifier.height { qqsPadding + qsExtraPadding.roundToPx() }
+                         )
+-                        val BrightnessSlider: @Composable () -> Unit = {
+-                            Element(Elements.BrightnessSlider, modifier = modifier) {
+-                                BrightnessSlider(viewModel, layoutState)
+-                            }
+-                        }
+                         // When always compose is false, this will always be true, and
+                         // we'll be listening whenever this is composed. When always
+                         // compose is true, we look a the second condition and we'll
+@@ -869,11 +855,7 @@ constructor(
+                                 Box {
+                                     GridAnchor()
+ 
+-                                    TileGrid(
+-                                        viewModel = containerViewModel.tileGridViewModel,
+-                                        modifier = Modifier.fillMaxWidth(),
+-                                        listening = isListening,
+-                                    )
++                                    ShadeTiles(isListening)
+                                 }
+                             }
+                         val Media =
+@@ -901,13 +883,7 @@ constructor(
+                                         end = qsHorizontalMargin(),
                                      )
                          ) {
-                             QuickSettingsLayout(
-+                                volume = {
-+                                    MediaVolumeSlider(isListening(), layoutState)
-+                                },
-                                 brightness =
-                                     if (viewModel.isBrightnessSliderVisible) {
-                                         BrightnessSlider
-@@ -928,6 +937,32 @@ constructor(
+-                            QuickSettingsLayout(
+-                                brightness =
+-                                    if (viewModel.isBrightnessSliderVisible) {
+-                                        BrightnessSlider
+-                                    } else {
+-                                        {}
+-                                    },
++                            ShadeContentLayout(
+                                 tiles = TileGrid,
+                                 media = Media,
+                                 mediaInRow = viewModel.qsMediaInRow,
+@@ -920,7 +896,9 @@ constructor(
+                         Elements.FooterActions,
+                         Modifier.sysuiResTag(ResIdTags.qsFooterActions),
+                     ) {
+-                        FooterActions(viewModel = viewModel.footerActionsViewModel)
++                        FooterActions(viewModel = viewModel.footerActionsViewModel) {
++                            ShadeEditButton(shadeGridViewModel)
++                        }
+                     }
+                 }
+             }
+@@ -928,48 +906,25 @@ constructor(
          }
      }
  
-+    @Composable
-+    private fun MediaVolumeSlider(listening: Boolean, layoutState: SceneTransitionLayoutState) {
-+        // The shade may stay composed when closed. Dispose the stream collector with the tiles.
-+        Box(
-+            Modifier.fillMaxWidth()
-+                .requiredHeightIn(min = 60.dp)
-+                .sysuiResTag("qs_media_volume")
-+                .systemGestureExclusionInShade(
-+                    enabled = { layoutState.transitionState is TransitionState.Idle }
-+                )
-+        ) {
-+            if (listening) {
-+                val scope = rememberCoroutineScope()
-+                val volume = remember(scope) {
-+                    volumeFactory.create(
-+                        AudioStreamSliderViewModel.FactoryAudioStreamWrapper(
-+                            AudioStream(AudioManager.STREAM_MUSIC)
-+                        ),
-+                        scope,
-+                    )
-+                }
-+                AlwaysDarkMode { AudioStreamVolumeSlider(volume) }
-+            }
-+        }
-+    }
-+
++    /** The tiles and sliders on the places the user gave them, the same when opened fully. */
      @Composable
-     private fun BrightnessSlider(
-         viewModel: QSFragmentComposeViewModel,
-@@ -1481,6 +1516,7 @@ fun QuickSettingsLayout(
+-    private fun BrightnessSlider(
+-        viewModel: QSFragmentComposeViewModel,
+-        layoutState: SceneTransitionLayoutState,
+-    ) {
+-        Box(
+-            Modifier.systemGestureExclusionInShade(
+-                enabled = {
+-                    /*
+-                     * While we are transitioning into QS (either from QQS
+-                     * or from gone), the global position of the brightness
+-                     * slider will change in every frame. This causes
+-                     * the modifier to send a new gesture exclusion
+-                     * rectangle on every frame. Instead, only apply the
+-                     * modifier when this is settled.
+-                     */
+-                    layoutState.transitionState is TransitionState.Idle &&
+-                        viewModel.isNotTransitioning
+-                }
+-            )
+-        ) {
+-            AlwaysDarkMode {
+-                BrightnessSliderContainer(
+-                    viewModel =
+-                        viewModel.containerViewModel.brightnessSliderViewModel,
+-                    containerColors =
+-                        ContainerColors(
+-                            Color.Transparent,
+-                            ContainerColors.defaultContainerColor,
+-                        ),
+-                    modifier = Modifier.fillMaxWidth(),
+-                )
+-            }
+-        }
++    private fun ContentScope.ShadeTiles(listening: () -> Boolean) {
++        ShadeGrid(
++            viewModel = shadeGridViewModel,
++            brightness =
++                viewModel.containerViewModel.brightnessSliderViewModel.takeIf {
++                    viewModel.isBrightnessSliderVisible && rememberShowBrightnessSlider()
++                },
++            listening = listening,
++        )
+     }
+ 
+     @Composable
+     private fun EditModeElement(modifier: Modifier = Modifier) {
+         // No need for top padding, the Scaffold inside takes care of the correct insets
+         val horizontalPadding = QuickSettingsShade.Dimensions.HorizontalPadding
+-        EditMode(
+-            viewModel = viewModel.containerViewModel.editModeViewModel,
++        ShadeEditor(
++            viewModel = shadeGridViewModel,
+             modifier =
+                 modifier
+                     .fillMaxWidth()
+@@ -1438,75 +1393,22 @@ private fun ContentScope.MediaObject(
+ }
+ 
+ @Composable
+-@VisibleForTesting
+-fun QuickQuickSettingsLayout(
+-    brightness: @Composable () -> Unit,
+-    tiles: @Composable () -> Unit,
+-    media: @Composable () -> Unit,
+-    mediaInRow: Boolean,
+-) {
+-    val brightnessSettings = rememberQsBrightnessSettings()
+-    val sliderAtTop = brightnessSettings.sliderAtTop
+-    val showSlider = brightnessSettings.showSlider
+-
+-    Column(verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical))) {
+-        if (showSlider == 2 && sliderAtTop) {
+-            brightness()
+-        }
+-
+-        if (mediaInRow) {
+-            Row(
+-                horizontalArrangement = spacedBy(QuickSettingsShade.Dimensions.HorizontalPadding),
+-                verticalAlignment = Alignment.CenterVertically,
+-            ) {
+-                Box(modifier = Modifier.weight(1f)) { tiles() }
+-                Box(modifier = Modifier.weight(1f)) { media() }
+-            }
+-        } else {
+-            tiles()
+-            media()
+-        }
+-
+-        if (showSlider == 2 && !sliderAtTop) {
+-            brightness()
+-        }
+-    }
+-}
+-
+-/** [brightness] is nullable as it might not be there (e.g. on connected displays). */
+-@Composable
+-@VisibleForTesting
+-fun QuickSettingsLayout(
+-    brightness: @Composable () -> Unit,
++private fun ShadeContentLayout(
      tiles: @Composable () -> Unit,
      media: @Composable () -> Unit,
      mediaInRow: Boolean,
-+    volume: (@Composable () -> Unit)? = null,
  ) {
-     val brightnessSettings = rememberQsBrightnessSettings()
-     val sliderAtTop = brightnessSettings.sliderAtTop
-@@ -1490,8 +1526,18 @@ fun QuickSettingsLayout(
-         verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical)),
-         horizontalAlignment = Alignment.CenterHorizontally
-     ) {
+-    val brightnessSettings = rememberQsBrightnessSettings()
+-    val sliderAtTop = brightnessSettings.sliderAtTop
+-    val showSlider = brightnessSettings.showSlider
+-
+-    Column(
+-        verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical)),
+-        horizontalAlignment = Alignment.CenterHorizontally
+-    ) {
 -        if (showSlider != 0 && sliderAtTop) {
 -            brightness()
-+        if (showSlider != 0 && sliderAtTop && volume != null) {
-+            Row(
-+                modifier = Modifier.fillMaxWidth(),
-+                horizontalArrangement = spacedBy(8.dp),
-+                verticalAlignment = Alignment.CenterVertically,
-+            ) {
-+                Box(Modifier.weight(1f)) { brightness() }
-+                Box(Modifier.weight(1f)) { volume() }
-+            }
-+        } else {
-+            if (showSlider != 0 && sliderAtTop) brightness()
-+            volume?.invoke()
++    if (mediaInRow) {
++        Row(
++            horizontalArrangement = spacedBy(QuickSettingsShade.Dimensions.HorizontalPadding),
++            verticalAlignment = Alignment.CenterVertically,
++        ) {
++            Box(modifier = Modifier.weight(1f)) { tiles() }
++            Box(modifier = Modifier.weight(1f)) { media() }
          }
+-
+-        if (mediaInRow) {
+-            Row(
+-                horizontalArrangement = spacedBy(QuickSettingsShade.Dimensions.HorizontalPadding),
+-                verticalAlignment = Alignment.CenterVertically,
+-            ) {
+-                Box(modifier = Modifier.weight(1f)) { tiles() }
+-                Box(modifier = Modifier.weight(1f)) { media() }
+-            }
+-        } else {
++    } else {
++        Column(verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical))) {
+             tiles()
+-            if (showSlider != 0 && !sliderAtTop) {
+-                brightness()
+-            }
+             media()
+         }
+     }
+@@ -1532,91 +1434,33 @@ private fun interactionsConfig() =
+         surfaceCornerRadius = 16.dp,
+     )
  
-         if (mediaInRow) {
+-/**
+- * Forces the configuration and themes to be dark theme. This is needed in order to have
+- * [colorResource] retrieve the dark mode colors.
+- *
+- * This should be removed when [notificationShadeBlur] is removed
+- */
++/** Whether the slider is switched on in Settings. Its place is chosen in the shade itself. */
+ @Composable
+-private fun AlwaysDarkMode(content: @Composable () -> Unit) {
+-    if (notificationShadeBlur()) {
+-        content()
+-    } else {
+-        val currentConfig = LocalConfiguration.current
+-        val darkConfig =
+-            Configuration(currentConfig).apply {
+-                uiMode =
+-                    (uiMode and (Configuration.UI_MODE_NIGHT_MASK.inv())) or
+-                        Configuration.UI_MODE_NIGHT_YES
+-            }
+-        val newContext = LocalContext.current.createConfigurationContext(darkConfig)
+-        CompositionLocalProvider(
+-            LocalConfiguration provides darkConfig,
+-            LocalContext provides newContext,
+-        ) {
+-            content()
+-        }
+-    }
+-}
+-
+-@Composable
+-private fun rememberQsBrightnessSettings(): QsBrightnessSettings {
++private fun rememberShowBrightnessSlider(): Boolean {
+     val context = LocalContext.current
+-    val cr = remember { context.contentResolver }
+-
+-    fun readCurrent(): QsBrightnessSettings {
+-        val position = runCatching {
+-            LineageSettings.Secure.getIntForUser(
+-                cr, LineageSettings.Secure.QS_BRIGHTNESS_SLIDER_POSITION,
+-                0, UserHandle.USER_CURRENT
+-            )
+-        }.getOrElse { 0 }
+-
+-        val showSliderValue = runCatching {
+-            LineageSettings.Secure.getIntForUser(
+-                cr, LineageSettings.Secure.QS_SHOW_BRIGHTNESS_SLIDER,
+-                1, UserHandle.USER_CURRENT
+-            )
+-        }.getOrElse { 1 }
+-
+-        return QsBrightnessSettings(
+-            sliderAtTop = position == 0,
+-            showSlider = showSliderValue,
+-        )
+-    }
+-
+-    var state by remember {
+-        mutableStateOf(readCurrent())
+-    }
+-
+-    DisposableEffect(Unit) {
+-        val observer = object : ContentObserver(null) {
+-            override fun onChange(selfChange: Boolean) {
+-                context.mainExecutor.execute {
+-                    state = readCurrent()
++    val setting = LineageSettings.Secure.QS_SHOW_BRIGHTNESS_SLIDER
++    fun read() =
++        LineageSettings.Secure.getIntForUser(
++            context.contentResolver,
++            setting,
++            1,
++            UserHandle.USER_CURRENT,
++        ) != 0
++    var show by remember { mutableStateOf(read()) }
++    DisposableEffect(context) {
++        val observer =
++            object : ContentObserver(context.mainThreadHandler) {
++                override fun onChange(selfChange: Boolean) {
++                    show = read()
+                 }
+             }
+-        }
+-
+-        cr.registerContentObserver(
+-            LineageSettings.Secure.getUriFor(LineageSettings.Secure.QS_BRIGHTNESS_SLIDER_POSITION),
+-            false, observer, UserHandle.USER_ALL
+-        )
+-        cr.registerContentObserver(
+-            LineageSettings.Secure.getUriFor(LineageSettings.Secure.QS_SHOW_BRIGHTNESS_SLIDER),
+-            false, observer, UserHandle.USER_ALL
++        context.contentResolver.registerContentObserver(
++            LineageSettings.Secure.getUriFor(setting),
++            false,
++            observer,
++            UserHandle.USER_ALL,
+         )
+-
+-        onDispose {
+-            cr.unregisterContentObserver(observer)
+-        }
++        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+     }
+-
+-    return state
++    return show
+ }
+-
+-private data class QsBrightnessSettings(
+-    val sliderAtTop: Boolean,
+-    val showSlider: Int,
+-)
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt
 index 9f4d35f60578dafaf0661f43e58c315d3ca84537..42f1cd42feb4c76ef07b04bfa767a54d104bded8 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/DefaultLargeTilesRepository.kt
@@ -2377,8 +2735,1392 @@ index 9f4d35f60578dafaf0661f43e58c315d3ca84537..42f1cd42feb4c76ef07b04bfa767a54d
              )
          }
  }
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeEditor.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeEditor.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c1d160d63c868a36ab9048ac776898e92fa1e1d3
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeEditor.kt
+@@ -0,0 +1,547 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.qs.panels.shade
++
++import androidx.activity.compose.BackHandler
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.gestures.detectDragGestures
++import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
++import androidx.compose.foundation.gestures.detectVerticalDragGestures
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Arrangement.SpaceBetween
++import androidx.compose.foundation.layout.Arrangement.spacedBy
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxWithConstraints
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.heightIn
++import androidx.compose.foundation.layout.navigationBarsPadding
++import androidx.compose.foundation.layout.offset
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.lazy.grid.GridCells
++import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
++import androidx.compose.foundation.lazy.grid.items
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.ButtonDefaults
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberUpdatedState
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.alpha
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.drawBehind
++import androidx.compose.ui.geometry.CornerRadius
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Rect
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.PathEffect
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.input.pointer.PointerInputScope
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.layout.boundsInRoot
++import androidx.compose.ui.layout.onGloballyPositioned
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.platform.LocalResources
++import androidx.compose.ui.res.dimensionResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.CustomAccessibilityAction
++import androidx.compose.ui.semantics.clearAndSetSemantics
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.customActions
++import androidx.compose.ui.semantics.heading
++import androidx.compose.ui.semantics.onClick
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.semantics.stateDescription
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.IntOffset
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.round
++import androidx.compose.ui.zIndex
++import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
++import com.android.systemui.compose.modifiers.sysuiResTag
++import com.android.systemui.qs.panels.shade.ShadeLayout.Item
++import com.android.systemui.qs.panels.ui.compose.infinitegrid.LargeStaticTile
++import com.android.systemui.qs.panels.ui.compose.infinitegrid.SmallStaticTile
++import com.android.systemui.qs.panels.ui.compose.infinitegrid.SmallTileContent
++import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
++import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
++import com.android.systemui.qs.panels.ui.viewmodel.toIconProvider
++import com.android.systemui.qs.panels.ui.viewmodel.toUiState
++import com.android.systemui.res.R
++
++/** What is being dragged, in the coordinates of the editor. */
++private data class Dragged(val item: Item, val from: Offset, val by: Offset = Offset.Zero)
++
++/**
++ * Editing the shade: drag a tile or slider to another cell, drag a tile to the lower frame to take
++ * it out, and pull a slider's lower edge to change its length. Every drop is saved at once. All of
++ * it also works through TalkBack actions.
++ */
++@Composable
++fun ShadeEditor(viewModel: ShadeGridViewModel, modifier: Modifier = Modifier) {
++    val edit = viewModel.editModeViewModel
++    val tiles by edit.tiles.collectAsStateWithLifecycle(emptyList())
++    val saved by viewModel.layout.collectAsStateWithLifecycle()
++    // What the user just did, until it comes back from the settings
++    var pending by remember(saved) { mutableStateOf<ShadeLayout?>(null) }
++    val layout = pending ?: saved
++    val bySpec = remember(tiles) { tiles.associateBy { it.tileSpec.spec } }
++    val liveTiles by viewModel.tiles.collectAsStateWithLifecycle(emptyList())
++    val live = remember(liveTiles) { liveTiles.associateBy { it.spec.spec } }
++    val current by rememberUpdatedState(layout)
++    fun change(new: ShadeLayout) {
++        if (new == current) return
++        pending = new
++        viewModel.save(new)
++    }
++
++    BackHandler { edit.stopEditing() }
++    DisposableEffect(Unit) { onDispose { edit.stopEditing() } }
++
++    var origin by remember { mutableStateOf(Offset.Zero) }
++    var grid by remember { mutableStateOf(Rect.Zero) }
++    var notShown by remember { mutableStateOf(Rect.Zero) }
++    var dragged by remember { mutableStateOf<Dragged?>(null) }
++    val rowHeight = dimensionResource(R.dimen.common_tile_default_tile_height)
++    val gap = dimensionResource(R.dimen.jesus_shade_gap)
++    val density = LocalDensity.current
++    val rowPitch = with(density) { (rowHeight + gap).toPx() }
++
++    fun drop() {
++        val drag = dragged ?: return
++        dragged = null
++        val topLeft = drag.from + drag.by
++        // The middle of the first cell decides, so a tile lands where most of it is
++        val middle = topLeft + origin + Offset(rowPitch / 2, rowPitch / 2)
++        val id = drag.item.id
++        when {
++            notShown.contains(middle) -> {
++                if (!drag.item.isSlider && bySpec[id]?.isRemovable == true) {
++                    change(current.remove(id))
++                }
++            }
++            grid.inflate(rowPitch / 2).contains(middle) -> {
++                val column = ((middle.x - grid.left) / (grid.width / ShadeLayout.COLUMNS)).toInt()
++                val row = ((middle.y - grid.top) / rowPitch).toInt()
++                change(
++                    if (current.get(id) != null) current.move(id, column, row)
++                    else current.add(id, column, row)
++                )
++            }
++        }
++    }
++
++    Box(
++        modifier.fillMaxSize().navigationBarsPadding().onGloballyPositioned {
++            origin = it.boundsInRoot().topLeft
++        }
++    ) {
++        Column(Modifier.fillMaxSize(), verticalArrangement = spacedBy(16.dp)) {
++            Text(
++                stringResource(R.string.jesus_shade_edit_title),
++                color = MaterialTheme.colorScheme.onSurface,
++                style = MaterialTheme.typography.titleLarge,
++                modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() },
++            )
++            // One empty row at the end to drop things on
++            val rows = layout.rows() + 1
++            Box(
++                Modifier.weight(1f, fill = false)
++                    .verticalScroll(rememberScrollState())
++                    .onGloballyPositioned { grid = it.boundsInRoot() }
++                    .sysuiResTag("jesus_shade_editor")
++            ) {
++                EmptyCells(layout, rows)
++                val shown = layout.items().filter { it.isSlider || it.id in bySpec }
++                ShadeCells(shown, rows) { item ->
++                    EditItem(
++                        item = item,
++                        tile = bySpec[item.id],
++                        live = live[item.id],
++                        lifted = dragged?.item?.id == item.id,
++                        onChange = ::change,
++                        layout = { current },
++                        onDrag = { drag -> dragged = drag?.let { it.copy(from = it.from - origin) } },
++                        onDragBy = { by -> dragged = dragged?.let { it.copy(by = it.by + by) } },
++                        onDrop = ::drop,
++                    )
++                }
++            }
++            NotShown(
++                tiles = tiles.filter { current.get(it.tileSpec.spec) == null },
++                liftedId = dragged?.item?.id,
++                modifier =
++                    Modifier.heightIn(min = 120.dp, max = 260.dp).onGloballyPositioned {
++                        notShown = it.boundsInRoot()
++                    },
++                onAdd = { change(current.withTiles(current.tiles() + it)) },
++                onDrag = { drag -> dragged = drag?.let { it.copy(from = it.from - origin) } },
++                onDragBy = { by -> dragged = dragged?.let { it.copy(by = it.by + by) } },
++                onDrop = ::drop,
++            )
++            Row(Modifier.fillMaxWidth(), horizontalArrangement = SpaceBetween) {
++                TextButton(onClick = viewModel::reset) {
++                    Text(
++                        stringResource(R.string.jesus_shade_reset),
++                        color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    )
++                }
++                TextButton(
++                    onClick = edit::stopEditing,
++                    shape = tileShape(),
++                    colors =
++                        ButtonDefaults.textButtonColors(
++                            containerColor = MaterialTheme.colorScheme.primary,
++                            contentColor = MaterialTheme.colorScheme.onPrimary,
++                        ),
++                ) {
++                    Text(stringResource(R.string.jesus_shade_done), fontWeight = FontWeight.Bold)
++                }
++            }
++        }
++        // The dragged one follows the finger above everything else
++        dragged?.let { drag ->
++            BoxWithConstraints(Modifier.zIndex(1f)) {
++                val cell = (maxWidth + gap) / ShadeLayout.COLUMNS
++                Box(
++                    Modifier.offset { (drag.from + drag.by).round() }
++                        .width(cell * drag.item.width - gap)
++                        .height((rowHeight + gap) * drag.item.height - gap)
++                ) {
++                    ItemPicture(
++                        drag.item,
++                        bySpec[drag.item.id],
++                        live[drag.item.id],
++                        highlighted = true,
++                    )
++                }
++            }
++        }
++    }
++}
++
++/** Outlines of the cells without a tile. */
++@Composable
++private fun EmptyCells(layout: ShadeLayout, rows: Int) {
++    val empty =
++        remember(layout, rows) {
++            (0 until rows).flatMap { row ->
++                (0 until ShadeLayout.COLUMNS)
++                    .filter { layout.at(it, row) == null }
++                    .map { Item("", it, row, 1, 1) }
++            }
++        }
++    val color = MaterialTheme.colorScheme.outlineVariant
++    val line = dimensionResource(R.dimen.jesus_border_width)
++    val radius = dimensionResource(R.dimen.jesus_tile_radius)
++    ShadeCells(empty, rows) {
++        Box(
++            Modifier.drawBehind {
++                val width = line.toPx()
++                val dash = 3.dp.toPx()
++                drawRoundRect(
++                    color,
++                    topLeft = Offset(width / 2, width / 2),
++                    size = Size(size.width - width, size.height - width),
++                    cornerRadius = CornerRadius(radius.toPx()),
++                    style =
++                        Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))),
++                )
++            }
++        )
++    }
++}
++
++@Composable
++private fun EditItem(
++    item: Item,
++    tile: EditTileViewModel?,
++    live: TileViewModel?,
++    lifted: Boolean,
++    layout: () -> ShadeLayout,
++    onChange: (ShadeLayout) -> Unit,
++    onDrag: (Dragged?) -> Unit,
++    onDragBy: (Offset) -> Unit,
++    onDrop: () -> Unit,
++) {
++    var bounds by remember { mutableStateOf(Rect.Zero) }
++    val currentItem by rememberUpdatedState(item)
++    val resources = LocalResources.current
++    val name = itemName(item, tile)
++    val actions =
++        remember(item, tile) {
++            buildList {
++                fun action(label: Int, enabled: Boolean, change: (ShadeLayout) -> ShadeLayout) {
++                    if (!enabled) return
++                    add(
++                        CustomAccessibilityAction(resources.getString(label)) {
++                            onChange(change(layout()))
++                            true
++                        }
++                    )
++                }
++                val (id, column, row) = Triple(item.id, item.column, item.row)
++                action(R.string.jesus_shade_move_left, column > 0) { it.move(id, column - 1, row) }
++                action(
++                    R.string.jesus_shade_move_right,
++                    column + item.width < ShadeLayout.COLUMNS,
++                ) {
++                    it.move(id, column + 1, row)
++                }
++                action(R.string.jesus_shade_move_up, row > 0) { it.move(id, column, row - 1) }
++                action(R.string.jesus_shade_move_down, true) { it.move(id, column, row + 1) }
++                if (item.isSlider) {
++                    val height = item.height
++                    action(R.string.jesus_shade_longer, height < ShadeLayout.MAX_SLIDER) {
++                        it.resize(id, height + 1)
++                    }
++                    action(R.string.jesus_shade_shorter, height > ShadeLayout.MIN_SLIDER) {
++                        it.resize(id, height - 1)
++                    }
++                } else {
++                    action(R.string.jesus_shade_remove, tile?.isRemovable == true) {
++                        it.remove(id)
++                    }
++                }
++            }
++        }
++    val position = stringResource(R.string.jesus_shade_position, item.row + 1, item.column + 1)
++    Box(
++        Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
++            .alpha(if (lifted) 0.3f else 1f)
++            .clearAndSetSemantics {
++                contentDescription = name
++                stateDescription = position
++                customActions = actions
++            }
++            .pointerInput(item.id) {
++                detectDragGestures(
++                    onDragStart = { onDrag(Dragged(currentItem, bounds.topLeft)) },
++                    onDragEnd = onDrop,
++                    onDragCancel = { onDrag(null) },
++                ) { change, by ->
++                    change.consume()
++                    onDragBy(by)
++                }
++            }
++    ) {
++        ItemPicture(item, tile, live)
++        if (item.isSlider) {
++            val pitch =
++                with(LocalDensity.current) {
++                    (dimensionResource(R.dimen.common_tile_default_tile_height) +
++                            dimensionResource(R.dimen.jesus_shade_gap))
++                        .toPx()
++                }
++            LengthHandle(
++                Modifier.align(Alignment.BottomCenter).pointerInput(item.id, pitch) {
++                    resizeBy(pitch, { currentItem.height }) {
++                        onChange(layout().resize(item.id, it))
++                    }
++                }
++            )
++        }
++    }
++}
++
++/** Follows the finger in whole rows. */
++private suspend fun PointerInputScope.resizeBy(
++    pitch: Float,
++    height: () -> Int,
++    resize: (Int) -> Unit,
++) {
++    var start = 0
++    var moved = 0f
++    detectVerticalDragGestures(
++        onDragStart = {
++            start = height()
++            moved = 0f
++        }
++    ) { change, by ->
++        change.consume()
++        moved += by
++        resize(start + Math.round(moved / pitch))
++    }
++}
++
++@Composable
++private fun LengthHandle(modifier: Modifier) {
++    Box(modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
++        Box(Modifier.size(24.dp, 3.dp).background(MaterialTheme.colorScheme.primary))
++    }
++}
++
++/** The frame with the tiles that are not in the shade. Tap to add, or hold and drag. */
++@Composable
++private fun NotShown(
++    tiles: List<EditTileViewModel>,
++    liftedId: String?,
++    modifier: Modifier,
++    onAdd: (String) -> Unit,
++    onDrag: (Dragged?) -> Unit,
++    onDragBy: (Offset) -> Unit,
++    onDrop: () -> Unit,
++) {
++    val colors = MaterialTheme.colorScheme
++    Box(modifier.fillMaxWidth()) {
++        Column(
++            Modifier.padding(top = 8.dp)
++                .fillMaxWidth()
++                .border(dimensionResource(R.dimen.jesus_border_width), colors.outlineVariant, tileShape())
++                .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 10.dp),
++            verticalArrangement = spacedBy(8.dp),
++        ) {
++            val gap = dimensionResource(R.dimen.jesus_shade_gap)
++            LazyVerticalGrid(
++                columns = GridCells.Fixed(ShadeLayout.COLUMNS),
++                modifier = Modifier.weight(1f, fill = false),
++                horizontalArrangement = spacedBy(gap),
++                verticalArrangement = spacedBy(gap),
++            ) {
++                items(tiles, key = { it.tileSpec.spec }) { tile ->
++                    val id = tile.tileSpec.spec
++                    var bounds by remember { mutableStateOf(Rect.Zero) }
++                    val item = remember(id) { ShadeLayout.parse("0 0 1 $id").get(id) }
++                    val add = stringResource(R.string.jesus_shade_add)
++                    Box(
++                        Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
++                            .alpha(if (liftedId == id) 0.3f else 1f)
++                            .height(48.dp)
++                            .clearAndSetSemantics {
++                                contentDescription = tile.label.text
++                                onClick(add) {
++                                    onAdd(id)
++                                    true
++                                }
++                            }
++                            .pointerInput(id) {
++                                detectDragGesturesAfterLongPress(
++                                    onDragStart = { onDrag(Dragged(item, bounds.topLeft)) },
++                                    onDragEnd = onDrop,
++                                    onDragCancel = { onDrag(null) },
++                                ) { change, by ->
++                                    change.consume()
++                                    onDragBy(by)
++                                }
++                            }
++                            .clip(tileShape())
++                            .clickable { onAdd(id) }
++                    ) {
++                        ItemPicture(Item(id, 0, 0, 1, 1), tile)
++                    }
++                }
++            }
++            Text(
++                stringResource(R.string.jesus_shade_edit_hint),
++                color = colors.onSurfaceVariant,
++                style = MaterialTheme.typography.bodySmall,
++            )
++        }
++        Text(
++            stringResource(R.string.jesus_shade_not_shown),
++            color = colors.primary,
++            style = MaterialTheme.typography.labelMedium,
++            modifier =
++                Modifier.offset { IntOffset(12.dp.roundToPx(), 0) }
++                    .background(colors.surface)
++                    .padding(horizontal = 6.dp)
++                    .semantics { heading() },
++        )
++    }
++}
++
++@Composable
++private fun itemName(item: Item, tile: EditTileViewModel?): String =
++    when (item.id) {
++        ShadeLayout.BRIGHTNESS -> stringResource(R.string.jesus_shade_brightness)
++        ShadeLayout.VOLUME -> stringResource(R.string.jesus_shade_volume)
++        else -> tile?.label?.text.orEmpty()
++    }
++
++/** How a tile or slider looks while it can't be used. A tile of the shade keeps its real state. */
++@Composable
++private fun ItemPicture(
++    item: Item,
++    tile: EditTileViewModel?,
++    live: TileViewModel? = null,
++    highlighted: Boolean = false,
++) {
++    val colors = MaterialTheme.colorScheme
++    if (item.isSlider) {
++        SquareSlider(0.6f, "", Modifier.fillMaxSize().alpha(0.5f)) { color: Color ->
++            SliderIcon(
++                if (item.id == ShadeLayout.BRIGHTNESS) {
++                    BrightnessSliderViewModel.getIconForPercentage(60f)
++                } else {
++                    R.drawable.ic_music_note
++                },
++                color,
++            )
++        }
++        return
++    }
++    if (live != null) {
++        val resources = LocalResources.current
++        val uiState = remember(live, resources) { live.currentState.toUiState(resources) }
++        val icon = remember(live) { live.currentState.toIconProvider() }
++        val border = if (highlighted) colors.primary else colors.outlineVariant
++        val frame =
++            Modifier.fillMaxSize()
++                .border(dimensionResource(R.dimen.jesus_border_width), border, tileShape())
++        if (item.width > 1) LargeStaticTile(uiState, icon, frame, onClick = null)
++        else SmallStaticTile(uiState, icon, frame, onClick = null)
++        return
++    }
++    Row(
++        Modifier.fillMaxSize()
++            .background(colors.surfaceContainer, tileShape())
++            .border(
++                dimensionResource(R.dimen.jesus_border_width),
++                if (highlighted) colors.primary else colors.outlineVariant,
++                tileShape(),
++            )
++            .padding(horizontal = if (item.width > 1) 10.dp else 0.dp),
++        horizontalArrangement =
++            if (item.width > 1) spacedBy(8.dp)
++            else Arrangement.Center,
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        if (tile == null) return@Row
++        // Some icons are animated, which only this one can draw
++        SmallTileContent({ tile.icon }, colors.primary, size = { 24.dp }, animateToEnd = true)
++        if (item.width > 1) {
++            Text(
++                tile.label,
++                color = colors.onSurface,
++                style = MaterialTheme.typography.labelMedium,
++                maxLines = 2,
++                overflow = TextOverflow.Ellipsis,
++            )
++        }
++    }
++}
++
++@Composable
++private fun tileShape() = RoundedCornerShape(dimensionResource(R.dimen.jesus_tile_radius))
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeGrid.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeGrid.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..2c27a2f0192f7562bd06c8e5d7a0e0efa8352932
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeGrid.kt
+@@ -0,0 +1,232 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.qs.panels.shade
++
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.layout.Layout
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.dimensionResource
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.unit.Constraints
++import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import com.android.compose.animation.scene.ContentScope
++import com.android.compose.animation.scene.ElementKey
++import com.android.systemui.brightness.domain.model.GammaBrightness
++import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
++import com.android.systemui.brightness.ui.viewmodel.Drag
++import com.android.systemui.common.ui.compose.Icon as SystemIcon
++import com.android.systemui.compose.modifiers.sysuiResTag
++import com.android.systemui.lifecycle.rememberViewModel
++import com.android.systemui.qs.panels.shade.ShadeLayout.Item
++import com.android.systemui.qs.panels.ui.compose.BounceableInfo
++import com.android.systemui.qs.panels.ui.compose.TileListener
++import com.android.systemui.qs.panels.ui.compose.infinitegrid.Tile
++import com.android.systemui.qs.panels.ui.viewmodel.BounceableTileViewModel
++import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
++import com.android.systemui.qs.shared.ui.QuickSettings.Elements
++import com.android.systemui.qs.shared.ui.QuickSettings.Elements.toElementKey
++import com.android.systemui.res.R
++import com.android.systemui.util.policy.PolicyRestriction
++import kotlinx.coroutines.launch
++
++private val VolumeSlider = ElementKey("JesusVolumeSlider")
++
++/** Puts each item on its cells and leaves the gaps empty. */
++@Composable
++fun ShadeCells(
++    items: List<Item>,
++    rows: Int,
++    modifier: Modifier = Modifier,
++    content: @Composable (Item) -> Unit,
++) {
++    val gap = dimensionResource(R.dimen.jesus_shade_gap)
++    val rowHeight = dimensionResource(R.dimen.common_tile_default_tile_height)
++    Layout(content = { items.forEach { content(it) } }, modifier = modifier.fillMaxWidth()) {
++        measurables,
++        constraints ->
++        val space = gap.roundToPx()
++        val cellHeight = rowHeight.roundToPx()
++        // Whole pixels at both ends, so that the right edge lines up
++        fun edge(column: Int) =
++            column * (constraints.maxWidth + space) / ShadeLayout.COLUMNS
++        val placeables =
++            measurables.mapIndexed { index, measurable ->
++                val item = items[index]
++                val width = edge(item.column + item.width) - edge(item.column) - space
++                val height = item.height * (cellHeight + space) - space
++                measurable.measure(Constraints.fixed(width, height))
++            }
++        layout(constraints.maxWidth, maxOf(0, rows * (cellHeight + space) - space)) {
++            placeables.forEachIndexed { index, placeable ->
++                val item = items[index]
++                placeable.placeRelative(edge(item.column), item.row * (cellHeight + space))
++            }
++        }
++    }
++}
++
++/** The approved panel: live tiles two cells wide, icon tiles, gaps, and the two sliders. */
++@Composable
++fun ContentScope.ShadeGrid(
++    viewModel: ShadeGridViewModel,
++    brightness: BrightnessSliderViewModel?,
++    listening: () -> Boolean,
++    modifier: Modifier = Modifier,
++) {
++    val layout by viewModel.layout.collectAsStateWithLifecycle()
++    val tiles by viewModel.tiles.collectAsStateWithLifecycle(emptyList())
++    val bySpec = remember(tiles) { tiles.associateBy { it.spec.spec } }
++    val scope = rememberCoroutineScope()
++    val shown =
++        remember(layout, bySpec, brightness) {
++            layout.items().filter {
++                when {
++                    it.id == ShadeLayout.BRIGHTNESS -> brightness != null
++                    it.isSlider -> true
++                    else -> it.id in bySpec
++                }
++            }
++        }
++    ShadeCells(shown, layout.rows(), modifier.sysuiResTag("jesus_shade_grid")) { item ->
++        when (item.id) {
++            ShadeLayout.BRIGHTNESS ->
++                Element(Elements.BrightnessSlider, Modifier) { Brightness(brightness!!) }
++            ShadeLayout.VOLUME -> Element(VolumeSlider, Modifier) { Volume(viewModel, listening) }
++            else -> {
++                val tile = bySpec.getValue(item.id)
++                Element(tile.spec.toElementKey(), Modifier) {
++                    val bounceable = remember { BounceableTileViewModel() }
++                    Tile(
++                        tile = tile,
++                        iconOnly = item.width == 1,
++                        squishiness = { 1f },
++                        coroutineScope = scope,
++                        bounceableInfo = BounceableInfo(bounceable, null, null, bounceEnd = false),
++                        tileHapticsViewModelFactory = viewModel.tileHapticsViewModelFactory,
++                        detailsViewModel = viewModel.detailsViewModel,
++                        isVisible = listening,
++                    )
++                }
++            }
++        }
++    }
++    TileListener(tiles, listening)
++}
++
++/** Opens the editor, after the PIN when the phone is locked. */
++@Composable
++fun ShadeEditButton(viewModel: ShadeGridViewModel, modifier: Modifier = Modifier) {
++    val button =
++        rememberViewModel("ShadeEditButton") {
++            viewModel.editModeButtonViewModelFactory.create(ignoreTestHarness = false)
++        }
++    if (!button.isEditButtonVisible) return
++    TextButton(onClick = button::onButtonClick, modifier = modifier) {
++        Text(
++            stringResource(R.string.jesus_shade_edit),
++            color = MaterialTheme.colorScheme.onSurfaceVariant,
++            style = MaterialTheme.typography.bodyMedium,
++        )
++    }
++}
++
++@Composable
++private fun Brightness(viewModel: BrightnessSliderViewModel) {
++    val restriction by
++        viewModel.policyRestriction.collectAsStateWithLifecycle(PolicyRestriction.NoRestriction)
++    val overridden by viewModel.brightnessOverriddenByWindow.collectAsStateWithLifecycle(false)
++    val context = LocalContext.current
++    val scope = rememberCoroutineScope()
++    val min = viewModel.minBrightness.value
++    val max = viewModel.maxBrightness.value
++    var dragged by remember { mutableStateOf<Float?>(null) }
++    val current = viewModel.currentBrightness.value
++    val value = dragged ?: ((current - min) / (max - min).toFloat()).coerceIn(0f, 1f)
++    fun gamma(value: Float) = GammaBrightness(Math.round(min + value * (max - min)))
++    SquareSlider(
++        value = value,
++        description = stringResource(R.string.accessibility_brightness),
++        modifier = Modifier.sysuiResTag("slider"),
++        onChange = {
++            val restricted = restriction as? PolicyRestriction.Restricted
++            when {
++                restricted != null ->
++                    if (dragged == null) viewModel.showPolicyRestrictionDialog(restricted)
++                overridden ->
++                    viewModel.showToast(context, com.android.internal.R.string.brightness_unable_adjust_msg)
++                else -> {
++                    if (dragged == null) {
++                        viewModel.setIsDragging(true)
++                        viewModel.emitBrightnessTouchForFalsing()
++                    }
++                    dragged = it
++                    scope.launch { viewModel.onDrag(Drag.Dragging(gamma(it))) }
++                }
++            }
++        },
++        onChangeFinished = {
++            val last = dragged
++            if (last != null) {
++                viewModel.setIsDragging(false)
++                scope.launch {
++                    viewModel.onDrag(Drag.Stopped(gamma(last)))
++                    dragged = null
++                }
++            }
++        },
++        onIconClick = viewModel::onIconClick,
++        iconDescription =
++            stringResource(
++                if (viewModel.autoMode) R.string.accessibility_adaptive_brightness
++                else R.string.accessibility_brightness
++            ),
++    ) { color ->
++        SliderIcon(BrightnessSliderViewModel.getIconForPercentage(value * 100), color)
++    }
++}
++
++@Composable
++private fun Volume(viewModel: ShadeGridViewModel, listening: () -> Boolean) {
++    if (!listening()) {
++        // The shade may stay composed while closed. Do not follow the volume then.
++        SquareSlider(0f, stringResource(R.string.accessibility_volume_settings)) {}
++        return
++    }
++    val scope = rememberCoroutineScope()
++    val volume = remember(scope) { viewModel.createMediaVolume(scope) }
++    val state by volume.slider.collectAsStateWithLifecycle()
++    val range = state.valueRange
++    val length = (range.endInclusive - range.start).takeIf { it > 0 } ?: 1f
++    SquareSlider(
++        value = ((state.value - range.start) / length).coerceIn(0f, 1f),
++        description = state.a11yContentDescription,
++        modifier = Modifier.sysuiResTag("qs_media_volume"),
++        enabled = state.isEnabled,
++        onChange = { volume.onValueChanged(state, range.start + it * length) },
++        onChangeFinished = volume::onValueChangeFinished,
++        onIconClick = if (state.isMutable) ({ volume.toggleMuted(state) }) else null,
++        iconDescription = state.a11yClickDescription,
++    ) { color ->
++        state.icon?.let { SystemIcon(it, tint = color) }
++    }
++}
++
++@Composable
++internal fun SliderIcon(id: Int, color: Color) {
++    Icon(painterResource(id), contentDescription = null, tint = color)
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeGridViewModel.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeGridViewModel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..3994fa774483b713a37587593986e7b26e2d73a5
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeGridViewModel.kt
+@@ -0,0 +1,114 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.qs.panels.shade
++
++import android.media.AudioManager
++import com.android.settingslib.volume.shared.model.AudioStream
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.dagger.qualifiers.Background
++import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
++import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
++import com.android.systemui.qs.panels.ui.viewmodel.EditModeViewModel
++import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
++import com.android.systemui.qs.panels.ui.viewmodel.toolbar.EditModeButtonViewModel
++import com.android.systemui.qs.pipeline.domain.interactor.CurrentTilesInteractor
++import com.android.systemui.qs.pipeline.shared.TileSpec
++import com.android.systemui.user.domain.interactor.SelectedUserInteractor
++import com.android.systemui.util.settings.SecureSettings
++import com.android.systemui.util.settings.SettingsProxyExt.observerFlow
++import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
++import javax.inject.Inject
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.ExperimentalCoroutinesApi
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.SharingStarted
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.flow.flatMapLatest
++import kotlinx.coroutines.flow.flowOn
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.onStart
++import kotlinx.coroutines.flow.stateIn
++import kotlinx.coroutines.launch
++
++/**
++ * The tiles and sliders of the shade with their places. Android keeps the list of tiles; only the
++ * places are saved here, for each user.
++ */
++@OptIn(ExperimentalCoroutinesApi::class)
++@SysUISingleton
++class ShadeGridViewModel
++@Inject
++constructor(
++    private val currentTilesInteractor: CurrentTilesInteractor,
++    private val selectedUserInteractor: SelectedUserInteractor,
++    private val secureSettings: SecureSettings,
++    private val volumeFactory: AudioStreamSliderViewModel.Factory,
++    val tileHapticsViewModelFactory: TileHapticsViewModel.Factory,
++    val detailsViewModel: DetailsViewModel,
++    val editModeViewModel: EditModeViewModel,
++    val editModeButtonViewModelFactory: EditModeButtonViewModel.Factory,
++    @Application private val applicationScope: CoroutineScope,
++    @Background private val backgroundDispatcher: CoroutineDispatcher,
++) {
++    val tiles: Flow<List<TileViewModel>> =
++        currentTilesInteractor.currentTiles.map { tiles ->
++            tiles.map { TileViewModel(it.tile, it.spec, it.expandable) }
++        }
++
++    private val saved: Flow<ShadeLayout?> =
++        selectedUserInteractor.selectedUser.flatMapLatest { user ->
++            secureSettings
++                .observerFlow(user, SETTING)
++                .onStart { emit(Unit) }
++                .map { ShadeLayout.parse(secureSettings.getStringForUser(SETTING, user)) }
++                .flowOn(backgroundDispatcher)
++        }
++
++    val layout: StateFlow<ShadeLayout> =
++        combine(saved, currentTilesInteractor.currentTiles) { saved, tiles ->
++                val specs = tiles.map { it.spec.spec }
++                saved?.withTiles(specs) ?: ShadeLayout.createDefault(specs)
++            }
++            .stateIn(
++                applicationScope,
++                SharingStarted.Eagerly,
++                ShadeLayout.createDefault(emptyList()),
++            )
++
++    /** Saves the places, then tells Android which tiles there are and in which order. */
++    fun save(layout: ShadeLayout) {
++        val user = selectedUserInteractor.getSelectedUserId()
++        applicationScope.launch(backgroundDispatcher) {
++            secureSettings.putStringForUser(SETTING, layout.toString(), user)
++            val specs = layout.tiles().map(TileSpec::create)
++            if (specs != currentTilesInteractor.currentTilesSpecs) {
++                currentTilesInteractor.setTiles(specs)
++            }
++        }
++    }
++
++    fun reset() {
++        val user = selectedUserInteractor.getSelectedUserId()
++        applicationScope.launch(backgroundDispatcher) {
++            secureSettings.putStringForUser(SETTING, "", user)
++            currentTilesInteractor.resetTiles()
++        }
++    }
++
++    fun createMediaVolume(scope: CoroutineScope): AudioStreamSliderViewModel =
++        volumeFactory.create(
++            AudioStreamSliderViewModel.FactoryAudioStreamWrapper(
++                AudioStream(AudioManager.STREAM_MUSIC)
++            ),
++            scope,
++        )
++
++    private companion object {
++        const val SETTING = "jesus_shade_layout"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeLayout.java b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeLayout.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..a2c60c3ba1271d6378591986c5bcbab883bb6e52
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeLayout.java
+@@ -0,0 +1,249 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.qs.panels.shade;
++
++import java.util.ArrayList;
++import java.util.Collection;
++import java.util.Collections;
++import java.util.List;
++import java.util.Objects;
++import java.util.Set;
++
++/**
++ * Where tiles and sliders stand in the shade. Immutable; every change returns a new layout.
++ *
++ * <p>Gaps are real: nothing moves up to fill an empty cell. Only the rows below the last item are
++ * dropped. Which tiles exist is decided by Android's own list, see {@link #withTiles}.
++ */
++public final class ShadeLayout {
++    public static final int COLUMNS = 6;
++    public static final int MIN_SLIDER = 2;
++    public static final int MAX_SLIDER = 6;
++    public static final String BRIGHTNESS = "slider:brightness";
++    public static final String VOLUME = "slider:volume";
++
++    /** These show live information, so they are two cells wide. */
++    private static final Set<String> WIDE = Set.of("internet", "wifi", "cell", "bt");
++    /** The columns left of the sliders, where tiles go unless the user moves them further. */
++    private static final int TILE_COLUMNS = 4;
++    private static final int DEFAULT_SLIDER = 5;
++
++    /** One tile or slider and the cells it covers. */
++    public record Item(String id, int column, int row, int width, int height) {
++        public boolean isSlider() {
++            return ShadeLayout.isSlider(id);
++        }
++
++        boolean covers(int c, int r) {
++            return c >= column && c < column + width && r >= row && r < row + height;
++        }
++
++        boolean overlaps(Item o) {
++            return column < o.column + o.width && o.column < column + width
++                    && row < o.row + o.height && o.row < row + height;
++        }
++
++        Item at(int c, int r) {
++            return new Item(id, c, r, width, height);
++        }
++    }
++
++    private final List<Item> mItems;
++
++    private ShadeLayout(List<Item> items) {
++        List<Item> sorted = new ArrayList<>(items);
++        // Reading order, which is also the order for TalkBack and for Android's tile list
++        sorted.sort((a, b) -> a.row != b.row ? a.row - b.row : a.column - b.column);
++        mItems = Collections.unmodifiableList(sorted);
++    }
++
++    public static boolean isSlider(String id) {
++        return BRIGHTNESS.equals(id) || VOLUME.equals(id);
++    }
++
++    /** The sliders on the right and the tiles in order on the left. */
++    public static ShadeLayout createDefault(List<String> tiles) {
++        List<Item> items = new ArrayList<>();
++        items.add(new Item(BRIGHTNESS, 4, 0, 1, DEFAULT_SLIDER));
++        items.add(new Item(VOLUME, 5, 0, 1, DEFAULT_SLIDER));
++        return new ShadeLayout(items).withTiles(tiles);
++    }
++
++    /** Reads {@link #toString}. Anything unreadable is left out, and null means no layout. */
++    public static ShadeLayout parse(String saved) {
++        if (saved == null || saved.isEmpty()) return null;
++        List<Item> items = new ArrayList<>();
++        for (String part : saved.split("\n")) {
++            // The name comes last, because the name of an app's tile may contain anything else
++            String[] f = part.split(" ", 4);
++            if (f.length != 4 || f[3].isEmpty()) continue;
++            try {
++                Item item = item(f[3], Integer.parseInt(f[0]), Integer.parseInt(f[1]),
++                        Integer.parseInt(f[2]));
++                if (fits(item) && items.stream().noneMatch(
++                        o -> o.id.equals(item.id) || o.overlaps(item))) {
++                    items.add(item);
++                }
++            } catch (NumberFormatException e) {
++                // Skip this one
++            }
++        }
++        return items.isEmpty() ? null : new ShadeLayout(items);
++    }
++
++    @Override
++    public String toString() {
++        StringBuilder out = new StringBuilder();
++        for (Item i : mItems) {
++            if (!out.isEmpty()) out.append('\n');
++            out.append(i.column).append(' ').append(i.row).append(' ').append(i.height)
++                    .append(' ').append(i.id);
++        }
++        return out.toString();
++    }
++
++    public List<Item> items() {
++        return mItems;
++    }
++
++    public int rows() {
++        int rows = 0;
++        for (Item i : mItems) rows = Math.max(rows, i.row + i.height);
++        return rows;
++    }
++
++    /** The tiles without the sliders, in reading order. */
++    public List<String> tiles() {
++        return mItems.stream().filter(i -> !i.isSlider()).map(Item::id).toList();
++    }
++
++    public Item get(String id) {
++        for (Item i : mItems) if (i.id.equals(id)) return i;
++        return null;
++    }
++
++    public Item at(int column, int row) {
++        for (Item i : mItems) if (i.covers(column, row)) return i;
++        return null;
++    }
++
++    /** Follows Android's tile list: drops tiles that are gone and adds new ones after the rest. */
++    public ShadeLayout withTiles(Collection<String> tiles) {
++        List<Item> items = new ArrayList<>(mItems);
++        items.removeIf(i -> !i.isSlider() && !tiles.contains(i.id));
++        for (String id : tiles) {
++            if (items.stream().noneMatch(i -> i.id.equals(id))) {
++                items.add(append(items, item(id, 0, 0, 1)));
++            }
++        }
++        return new ShadeLayout(items);
++    }
++
++    /**
++     * Puts a tile or slider on a cell. What was there goes to the place that became free, or to
++     * the nearest free cells. Returns this layout if the item is unknown.
++     */
++    public ShadeLayout move(String id, int column, int row) {
++        Item item = get(id);
++        if (item == null) return this;
++        Item moved = item.at(Math.clamp(column, 0, COLUMNS - item.width), Math.max(0, row));
++        return moved.equals(item) ? this : put(item, moved);
++    }
++
++    /** Puts a tile that was not shown on a cell. */
++    public ShadeLayout add(String id, int column, int row) {
++        if (get(id) != null) return move(id, column, row);
++        Item item = item(id, 0, 0, 1);
++        return put(null, item.at(Math.clamp(column, 0, COLUMNS - item.width), Math.max(0, row)));
++    }
++
++    public ShadeLayout remove(String id) {
++        List<Item> items = new ArrayList<>(mItems);
++        items.removeIf(i -> i.id.equals(id) && !i.isSlider());
++        return new ShadeLayout(items);
++    }
++
++    /** Makes a slider longer or shorter. Tiles in the way move to the nearest free cells. */
++    public ShadeLayout resize(String id, int height) {
++        Item item = get(id);
++        if (item == null || !item.isSlider()) return this;
++        Item resized = new Item(id, item.column, item.row, 1,
++                Math.clamp(height, MIN_SLIDER, MAX_SLIDER));
++        return resized.equals(item) ? this : put(item, resized);
++    }
++
++    private ShadeLayout put(Item old, Item item) {
++        List<Item> items = new ArrayList<>(mItems);
++        if (old != null) items.remove(old);
++        List<Item> displaced = items.stream().filter(item::overlaps).toList();
++        items.removeAll(displaced);
++        items.add(item);
++        for (Item d : displaced) {
++            Item swapped = old == null ? null : d.at(old.column, old.row);
++            items.add(swapped != null && free(items, swapped) ? swapped : nearest(items, d));
++        }
++        return new ShadeLayout(items);
++    }
++
++    private static Item item(String id, int column, int row, int height) {
++        boolean slider = isSlider(id);
++        return new Item(id, column, row, WIDE.contains(id) ? 2 : 1, slider ? height : 1);
++    }
++
++    private static boolean fits(Item i) {
++        return i.column >= 0 && i.column + i.width <= COLUMNS && i.row >= 0 && i.row < 100
++                && (!i.isSlider() || i.height >= MIN_SLIDER && i.height <= MAX_SLIDER);
++    }
++
++    private static boolean free(List<Item> items, Item item) {
++        return fits(item) && items.stream().noneMatch(item::overlaps);
++    }
++
++    /** The first free place after every tile, so that gaps the user made stay. */
++    private static Item append(List<Item> items, Item item) {
++        int row = 0;
++        int column = 0;
++        for (Item i : items) {
++            if (i.isSlider()) continue;
++            if (i.row > row || i.row == row && i.column + i.width > column) {
++                row = i.row;
++                column = i.column + i.width;
++            }
++        }
++        for (; ; row++, column = 0) {
++            for (; column + item.width <= TILE_COLUMNS; column++) {
++                if (free(items, item.at(column, row))) return item.at(column, row);
++            }
++        }
++    }
++
++    private static Item nearest(List<Item> items, Item item) {
++        int bottom = item.row + item.height;
++        for (Item i : items) bottom = Math.max(bottom, i.row + i.height);
++        Item best = null;
++        int bestDistance = Integer.MAX_VALUE;
++        // The row below everything is always free
++        for (int row = 0; row <= bottom; row++) {
++            for (int column = 0; column + item.width <= COLUMNS; column++) {
++                int distance = Math.abs(row - item.row) + Math.abs(column - item.column);
++                if (distance < bestDistance && free(items, item.at(column, row))) {
++                    best = item.at(column, row);
++                    bestDistance = distance;
++                }
++            }
++        }
++        return best;
++    }
++
++    @Override
++    public boolean equals(Object o) {
++        return o instanceof ShadeLayout l && l.mItems.equals(mItems);
++    }
++
++    @Override
++    public int hashCode() {
++        return Objects.hash(mItems);
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/shade/SquareSlider.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/SquareSlider.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..d997f2f9520ab8b9e871f4c4fc035ab5de4790ae
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/SquareSlider.kt
+@@ -0,0 +1,162 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.qs.panels.shade
++
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.gestures.awaitEachGesture
++import androidx.compose.foundation.gestures.awaitFirstDown
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.rememberUpdatedState
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.res.dimensionResource
++import androidx.compose.ui.semantics.ProgressBarRangeInfo
++import androidx.compose.ui.semantics.clearAndSetSemantics
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.disabled
++import androidx.compose.ui.semantics.progressBarRangeInfo
++import androidx.compose.ui.semantics.setProgress
++import androidx.compose.ui.semantics.stateDescription
++import androidx.compose.ui.unit.dp
++import com.android.systemui.res.R
++import org.jesusos.design.Squares
++
++/**
++ * An upright slider of ten squares in a frame, with an icon below. Dragging is continuous; the
++ * squares only show the value.
++ *
++ * @param value from 0 to 1
++ * @param onChange null for a picture of the slider, as in the editor
++ */
++@Composable
++fun SquareSlider(
++    value: Float,
++    description: String,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    onChange: ((Float) -> Unit)? = null,
++    onChangeFinished: () -> Unit = {},
++    onIconClick: (() -> Unit)? = null,
++    iconDescription: String? = null,
++    icon: @Composable (Color) -> Unit,
++) {
++    val colors = MaterialTheme.colorScheme
++    val shape = RoundedCornerShape(dimensionResource(R.dimen.jesus_tile_radius))
++    val color = if (enabled) colors.primary else colors.outline
++    val currentOnChange by rememberUpdatedState(onChange)
++    val currentOnFinished by rememberUpdatedState(onChangeFinished)
++    Column(
++        modifier
++            .clip(shape)
++            .background(colors.surfaceContainer)
++            .border(dimensionResource(R.dimen.jesus_border_width), colors.outlineVariant, shape),
++        horizontalAlignment = Alignment.CenterHorizontally,
++    ) {
++        Canvas(
++            Modifier.weight(1f)
++                .fillMaxWidth()
++                .clearAndSetSemantics {
++                    contentDescription = description
++                    stateDescription = "${Math.round(value * 100)}%"
++                    if (onChange != null) {
++                        progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f)
++                        if (enabled) {
++                            setProgress {
++                                onChange(it.coerceIn(0f, 1f))
++                                onChangeFinished()
++                                true
++                            }
++                        } else {
++                            disabled()
++                        }
++                    }
++                }
++                .pointerInput(onChange != null && enabled) {
++                    if (onChange == null || !enabled) return@pointerInput
++                    awaitEachGesture {
++                        fun set(y: Float) {
++                            val margin = PADDING.toPx()
++                            val length = size.height - 2 * margin
++                            currentOnChange?.invoke(
++                                (1 - (y - margin) / length).coerceIn(0f, 1f)
++                            )
++                        }
++                        val down = awaitFirstDown()
++                        down.consume()
++                        set(down.position.y)
++                        // Every movement is used, so the shade never takes a drag for its own
++                        do {
++                            val event = awaitPointerEvent()
++                            for (change in event.changes) {
++                                if (change.id == down.id && change.pressed) set(change.position.y)
++                                change.consume()
++                            }
++                        } while (event.changes.any { it.pressed })
++                        currentOnFinished()
++                    }
++                }
++                .padding(top = PADDING, bottom = PADDING)
++        ) {
++            val pitch = size.height / STEPS
++            val side = minOf(pitch / (1 + GAP), size.width - 2 * 8.dp.toPx())
++            val line = 1.dp.toPx()
++            val filled = Squares.filled(value, STEPS)
++            for (step in 0 until STEPS) {
++                val left = (size.width - side) / 2
++                val top = size.height - step * pitch - (pitch + side) / 2
++                if (step < filled) {
++                    drawRect(color, Offset(left, top), Size(side, side))
++                } else {
++                    drawRect(
++                        colors.outlineVariant,
++                        Offset(left + line / 2, top + line / 2),
++                        Size(side - line, side - line),
++                        style = Stroke(line),
++                    )
++                }
++            }
++        }
++        Box(
++            Modifier.fillMaxWidth()
++                .height(ICON_HEIGHT)
++                .then(
++                    if (onIconClick != null) {
++                        Modifier.clickable(
++                            enabled = enabled,
++                            onClickLabel = iconDescription,
++                            onClick = onIconClick,
++                        )
++                    } else Modifier
++                ),
++            contentAlignment = Alignment.Center,
++        ) {
++            Box(Modifier.size(24.dp)) { Box(Modifier.fillMaxSize()) { icon(color) } }
++        }
++    }
++}
++
++private const val STEPS = 10
++private const val GAP = 0.3f
++private val PADDING = 10.dp
++private val ICON_HEIGHT = 48.dp
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/CommonTile.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/CommonTile.kt
+index 6db03f5f11cb3414d928be973bfc3c0fb39ed522..ead846bc0667d46c3bfa0d4d1623e7b0bdde5d60 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/CommonTile.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/CommonTile.kt
+@@ -88,6 +88,7 @@ import androidx.compose.ui.text.TextStyle
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
+ import com.android.compose.modifiers.size
+ import com.android.compose.modifiers.thenIf
+ import com.android.compose.ui.graphics.painter.rememberDrawablePainter
+@@ -144,7 +145,7 @@ fun LargeTileContent(
+         val focusBorderColor = MaterialTheme.colorScheme.secondary
+         Box(
+             modifier =
+-                Modifier.size(CommonTileDefaults.ToggleTargetSize).thenIf(isDualTarget) {
++                Modifier.width(CommonTileDefaults.ToggleTargetSize).fillMaxHeight().thenIf(isDualTarget) {
+                     Modifier.borderOnFocus(color = focusBorderColor, iconShape.topEnd)
+                         .clip(iconShape)
+                         .drawBehind { drawRect(animatedBackgroundColor) }
+@@ -214,7 +215,7 @@ fun LargeTileLabels(
+     Column(verticalArrangement = Arrangement.Center, modifier = modifier.fillMaxHeight()) {
+         TileLabel(
+             text = label,
+-            style = MaterialTheme.typography.titleSmallEmphasized,
++            style = MaterialTheme.typography.titleSmallEmphasized.copy(fontSize = 13.sp),
+             color = { animatedLabelColor },
+             isVisible = isVisible,
+         )
+@@ -222,7 +223,7 @@ fun LargeTileLabels(
+             TileLabel(
+                 secondaryLabel ?: "",
+                 color = { animatedSecondaryLabelColor },
+-                style = MaterialTheme.typography.labelMedium,
++                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
+                 isVisible = isVisible,
+                 modifier =
+                     Modifier.thenIf(
+@@ -488,8 +489,8 @@ object CommonTileDefaults {
+     val SideIconHeight = 20.dp
+     val ChevronSize = 14.dp
+     val TileEndPadding = 12.dp
+-    val TileArrangementPadding = 6.dp
+-    val TileLabelBlurWidth = 32.dp
++    val TileArrangementPadding = 2.dp
++    val TileLabelBlurWidth = 12.dp
+     const val TILE_MARQUEE_ITERATIONS = 1
+     const val TILE_INITIAL_DELAY_MILLIS = 2000
+ 
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
-index 2d6145d17d761cb163bc8ddf90ad6ab350da2a3e..abedd4732d0fa7171022f296fd3d0c42d3220d0b 100644
+index 2d6145d17d761cb163bc8ddf90ad6ab350da2a3e..9f3ddce19a1802cd4b0da169a7911e6ba80d4c52 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
 +++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
 @@ -28,6 +28,7 @@ import androidx.compose.animation.animateColorAsState
@@ -2397,7 +4139,15 @@ index 2d6145d17d761cb163bc8ddf90ad6ab350da2a3e..abedd4732d0fa7171022f296fd3d0c42
  import androidx.compose.ui.semantics.Role
  import androidx.compose.ui.semantics.contentDescription
  import androidx.compose.ui.semantics.role
-@@ -369,6 +371,11 @@ private fun TileExpandable(
+@@ -74,7 +76,6 @@ import com.android.compose.animation.bounceable
+ import com.android.compose.animation.rememberExpandableController
+ import com.android.compose.animation.scene.ContentScope
+ import com.android.compose.modifiers.thenIf
+-import com.android.compose.theme.LocalAndroidColorScheme
+ import com.android.mechanics.compose.modifier.verticalFadeContentReveal
+ import com.android.mechanics.compose.modifier.verticalTactileSurfaceReveal
+ import com.android.mechanics.effects.VerticalTactileSurfaceRevealEffect
+@@ -369,6 +370,11 @@ private fun TileExpandable(
          modifier =
              modifier
                  .clip(shape)
@@ -2409,19 +4159,93 @@ index 2d6145d17d761cb163bc8ddf90ad6ab350da2a3e..abedd4732d0fa7171022f296fd3d0c42
                  .motionTestValues { squishiness() exportAs TileMotionTestKeys.Squishness }
                  .verticalSquish(squishiness),
          useModifierBasedImplementation = true,
-diff --git a/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt b/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt
-index f7baf0860ef908db01075a45ce021bb6b378fd90..dbe0c2ff27da20e9e359475fde4318f1553eaddb 100644
---- a/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt
-+++ b/packages/SystemUI/src/com/android/systemui/qs/tiles/dialog/AudioDetailsContent.kt
-@@ -175,7 +175,7 @@ fun VolumePanelComposeScope.AudioContentsDefaultPage(
- }
+@@ -411,7 +417,7 @@ fun SmallStaticTile(
+     uiState: TileUiState,
+     iconProvider: IconProvider,
+     modifier: Modifier = Modifier,
+-    onClick: () -> Unit = {},
++    onClick: (() -> Unit)? = {},
+ ) {
+     val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = true)
  
- @Composable
--private fun AudioStreamVolumeSlider(viewModel: AudioStreamSliderViewModel) {
-+internal fun AudioStreamVolumeSlider(viewModel: AudioStreamSliderViewModel) {
-     val volumeSliderState by viewModel.slider.collectAsStateWithLifecycle()
-     VolumeSlider(
-         showLabel = false,
+@@ -420,7 +426,7 @@ fun SmallStaticTile(
+             .clip(TileDefaults.animateTileShapeAsState(uiState).value)
+             .background(colors.background)
+             .size(TileHeight)
+-            .clickable(onClick = onClick)
++            .clickable(enabled = onClick != null, onClick = onClick ?: {})
+     ) {
+         SmallTileContent(
+             iconProvider = { getTileIcon(icon = iconProvider) },
+@@ -435,7 +441,7 @@ fun LargeStaticTile(
+     uiState: TileUiState,
+     iconProvider: IconProvider,
+     modifier: Modifier = Modifier,
+-    onClick: () -> Unit = {},
++    onClick: (() -> Unit)? = {},
+ ) {
+     val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = false)
+ 
+@@ -444,12 +450,12 @@ fun LargeStaticTile(
+             .clip(TileDefaults.animateTileShapeAsState(uiState).value)
+             .background(colors.background)
+             .height(TileHeight)
+-            .clickable(onClick = onClick)
++            .clickable(enabled = onClick != null, onClick = onClick ?: {})
+             .largeTilePadding()
+     ) {
+         LargeTileContent(
+             label = uiState.label,
+-            secondaryLabel = "",
++            secondaryLabel = uiState.secondaryLabel,
+             iconProvider = { getTileIcon(icon = iconProvider) },
+             sideDrawable = null,
+             colors = colors,
+@@ -535,38 +541,25 @@ private object TileDefaults {
+             icon = MaterialTheme.colorScheme.onPrimary,
+         )
+ 
+-    /** An active tile with dual target only show the active color on the icon */
++    /** Both halves of a wide active tile are filled */
+     @Composable
+     @ReadOnlyComposable
+     fun activeDualTargetTileColors(): TileColors =
+-        TileColors(
+-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+-            iconBackground = MaterialTheme.colorScheme.primary,
+-            label = MaterialTheme.colorScheme.onSurface,
+-            secondaryLabel = MaterialTheme.colorScheme.onSurface,
+-            icon = MaterialTheme.colorScheme.onPrimary,
+-        )
++        activeTileColors().copy(iconBackground = Color.Transparent)
+ 
+     @Composable
+     @ReadOnlyComposable
+-    fun inactiveDualTargetTileColors(): TileColors =
+-        TileColors(
+-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+-            iconBackground = LocalAndroidColorScheme.current.surfaceEffect2,
+-            label = MaterialTheme.colorScheme.onSurface,
+-            secondaryLabel = MaterialTheme.colorScheme.onSurface,
+-            icon = MaterialTheme.colorScheme.onSurface,
+-        )
++    fun inactiveDualTargetTileColors(): TileColors = inactiveTileColors()
+ 
+     @Composable
+     @ReadOnlyComposable
+     fun inactiveTileColors(): TileColors =
+         TileColors(
+-            background = LocalAndroidColorScheme.current.surfaceEffect1,
++            background = MaterialTheme.colorScheme.surfaceContainer,
+             iconBackground = Color.Transparent,
+             label = MaterialTheme.colorScheme.onSurface,
+-            secondaryLabel = MaterialTheme.colorScheme.onSurface,
+-            icon = MaterialTheme.colorScheme.onSurface,
++            secondaryLabel = MaterialTheme.colorScheme.onSurfaceVariant,
++            icon = MaterialTheme.colorScheme.primary,
+         )
+ 
+     @Composable
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/QuickPulldown.java b/packages/SystemUI/src/com/android/systemui/shade/QuickPulldown.java
 new file mode 100644
 index 0000000000000000000000000000000000000000..432d637e2651a375c3bfb060d11bcc3c2453350c
@@ -2537,6 +4361,19 @@ index aca00f2446cd11703b5b8dd01555e0750c13fd63..4fd2d804b07418041cabbba5d46139c7
              mMetricsLogger.count(COUNTER_PANEL_OPEN_QS, 1);
              setExpandImmediate(true);
              mNotificationStackScrollLayoutController.setShouldShowShelfOnly(!mSplitShadeEnabled);
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
+index 15bb93fade3285f5a519c3558372c4dd030ed63b..467733cde788cf5202bbd32ce4af7d08030add8f 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
++++ b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
+@@ -427,6 +427,8 @@ constructor(
+             v.pivotX = newPivot
+             v.pivotY = v.height.toFloat() / 2
+         }
++        // updateQQSPaddings() sets the padding here, not the one of the status bar clock
++        clock.setShouldApplyPadding(false)
+         clock.setOnClickListener { launchClockActivity() }
+ 
+         dumpManager.registerDumpable(this)
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java b/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
 index 78b0da52dfba14a81c8f83fae4104c27908f0b58..24608d1db2bc16bb06a6932616a166b7cb6d6eb1 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java

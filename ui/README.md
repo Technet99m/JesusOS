@@ -47,11 +47,15 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   a pattern that joins into one shape. A wrong try is pink and says so in words. During a lockout the
   cross takes the keypad's place, empties and fills from the bottom. Android still checks the
   credential, sets the wait and offers the emergency call; the cross only shows it.
-- Lock screen: the cross, "jesus os" and up to three notifications as plain lines, with the time in
+- Lock screen: a plain background with the cross, "jesus os" and up to three notifications as plain lines, with the time in
   the bar. Android still decides which notifications appear and what they may show. While charging
   the cross is the battery level. Music adds one line with controls and moving squares. Emergency is
   Android's own button. The always-on display keeps Android's clock, and the two corner shortcuts are
   gone.
+- **Shade:** live tiles two cells wide, icon tiles, gaps, and two upright sliders of ten squares for
+  brightness and media volume, the same in both stages of the shade. **Edit** moves everything by
+  dragging, takes tiles out and changes the length of the sliders; TalkBack has an action for each.
+  Android still keeps the list of tiles, and only their places are saved here, for each user.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
