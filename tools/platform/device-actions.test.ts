@@ -294,7 +294,8 @@ check("runs exactly what the user approved, once", async () => {
   const agent = chat();
   const result = agent.call("device_request", trash);
   const ask = await card.asked();
-  expect(ask).toMatchObject({
+  // A copy, because Bun writes the matcher for the call into what it checks.
+  expect({ ...ask }).toMatchObject({
     kind: "delete",
     title: "Delete this mail for good?",
     text: "Trash: 3 messages",
