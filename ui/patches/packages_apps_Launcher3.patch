@@ -649,9 +649,27 @@ index 0def97e9863834537f026be4eff8198c9056fba4..796604b08c3a4319af310b6caffa20e3
              mShouldShowLabel = SHOW_DRAWER_LABELS.get(context);
              mThemeAllAppsIcons = ALLAPPS_THEMED_ICONS.get(context);
 diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
-index fd203ab04c0f542cd748ee3cf967a49e737fc23b..39e20b768986bfdb2f408ec789125dc1eebfcbf9 100644
+index fd203ab04c0f542cd748ee3cf967a49e737fc23b..5102918072945efb4ff87b08a7915db41fbb5b78 100644
 --- a/src/com/android/launcher3/DeviceProfile.java
 +++ b/src/com/android/launcher3/DeviceProfile.java
+@@ -697,7 +697,7 @@ public class DeviceProfile {
+      * Gets the scaled bottom of the workspace in px for the spring-loaded edit state.
+      */
+     public float getCellLayoutSpringLoadShrunkBottom(Context context) {
+-        int topOfHotseat = mHotseatProfile.getBarSizePx()
++        int topOfHotseat = mHotseatProfile.getBarSizePx() + getChatLineHeightPx()
+                 + getHotseatProfile().getSpringLoadedBarTopMarginPx();
+         return mDeviceProperties.getHeightPx() - (isVerticalBarLayout()
+                 ? getVerticalHotseatLastItemBottomOffset(context) : topOfHotseat);
+@@ -741,7 +741,7 @@ public class DeviceProfile {
+      */
+     public int getCellLayoutHeight() {
+         return mDeviceProperties.getAvailableHeightPx()
+-                - mWorkspaceProfile.getTotalWorkspacePadding().y;
++                - mWorkspaceProfile.getTotalWorkspacePadding().y - getChatLineHeightPx();
+     }
+ 
+     /**
 @@ -939,6 +939,15 @@ public class DeviceProfile {
                              + mDeviceProperties.getInsets().right,
                      getHotseatBarBottomPadding());
@@ -668,7 +686,7 @@ index fd203ab04c0f542cd748ee3cf967a49e737fc23b..39e20b768986bfdb2f408ec789125dc1
          return hotseatBarPadding;
      }
  
-@@ -1039,6 +1048,13 @@ public class DeviceProfile {
+@@ -1039,6 +1048,18 @@ public class DeviceProfile {
          }
      }
  
@@ -679,11 +697,25 @@ index fd203ab04c0f542cd748ee3cf967a49e737fc23b..39e20b768986bfdb2f408ec789125dc1
 +                && !mDeviceProperties.getTaskbarConfiguration().isTaskbarPresent();
 +    }
 +
++    /** How much higher the dock sits because of the line of minimized chats below it. */
++    public int getChatLineHeightPx() {
++        return hasDockSearch() ? inv.chatLineHeightPx : 0;
++    }
++
      public boolean isHotseatQsbEnabled() {
          return mIsHotseatQsbEnabled;
      }
+@@ -1159,7 +1180,7 @@ public class DeviceProfile {
+             // Folders should only appear below the drop target bar and above the hotseat
+             int hotseatTop = mDeviceProperties.getTaskbarConfiguration().isTaskbarPresent()
+                     ? getTaskbarProfile().getHeight()
+-                    : mHotseatProfile.getBarSizePx();
++                    : mHotseatProfile.getBarSizePx() + getChatLineHeightPx();
+             return new Rect(
+                     mDeviceProperties.getInsets().left + mWorkspaceProfile.getEdgeMarginPx(),
+                     mDeviceProperties.getInsets().top + getDropTargetProfile().getBarSizePx()
 diff --git a/src/com/android/launcher3/Hotseat.java b/src/com/android/launcher3/Hotseat.java
-index 1fe1e931af532922420a7862d84bf238d99f2596..db00593fc8881b3f7ffd08f4396936fe2e13b28f 100644
+index 1fe1e931af532922420a7862d84bf238d99f2596..43ae0d98a310297b382151be887a2d1628f3cec0 100644
 --- a/src/com/android/launcher3/Hotseat.java
 +++ b/src/com/android/launcher3/Hotseat.java
 @@ -26,13 +26,18 @@ import android.animation.ObjectAnimator;
@@ -760,7 +792,15 @@ index 1fe1e931af532922420a7862d84bf238d99f2596..db00593fc8881b3f7ffd08f4396936fe
              setGridSize(dp.getHotseatProfile().getNumShownIcons(), 1);
          }
      }
-@@ -330,6 +361,39 @@ public class Hotseat extends CellLayout implements Insettable {
+@@ -289,6 +320,7 @@ public class Hotseat extends CellLayout implements Insettable {
+             lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+             lp.height = grid.getHotseatProfile().getBarSizePx();
+         }
++        lp.bottomMargin = grid.getChatLineHeightPx();
+ 
+         Rect padding = grid.getHotseatLayoutPadding(getContext());
+         setPadding(padding.left, padding.top, padding.right, padding.bottom);
+@@ -330,6 +362,39 @@ public class Hotseat extends CellLayout implements Insettable {
          return false;
      }
  
@@ -800,7 +840,7 @@ index 1fe1e931af532922420a7862d84bf238d99f2596..db00593fc8881b3f7ffd08f4396936fe
      @Override
      protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
          super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-@@ -348,6 +412,7 @@ public class Hotseat extends CellLayout implements Insettable {
+@@ -348,6 +413,7 @@ public class Hotseat extends CellLayout implements Insettable {
      @Override
      protected void onLayout(boolean changed, int l, int t, int r, int b) {
          super.onLayout(changed, l, t, r, b);
@@ -808,6 +848,20 @@ index 1fe1e931af532922420a7862d84bf238d99f2596..db00593fc8881b3f7ffd08f4396936fe
  
          if (mQsb == null || mQsb.getVisibility() == View.GONE) {
              return;
+diff --git a/src/com/android/launcher3/InvariantDeviceProfile.java b/src/com/android/launcher3/InvariantDeviceProfile.java
+index 029a2aaf9f5ac6e975edf0cd8ba34db72c398f5e..672183bc52d342d0fe2943923df4a4f2536af0fe 100644
+--- a/src/com/android/launcher3/InvariantDeviceProfile.java
++++ b/src/com/android/launcher3/InvariantDeviceProfile.java
+@@ -137,6 +137,9 @@ public class InvariantDeviceProfile {
+      * Number of icons per row and column in the workspace.
+      */
+     public int numRows;
++
++    /** Room that SystemUI asks for above the navigation bar, for the line of minimized chats. */
++    public volatile int chatLineHeightPx;
+     public int numColumns;
+     public int numSearchContainerColumns;
+ 
 diff --git a/src/com/android/launcher3/Launcher.java b/src/com/android/launcher3/Launcher.java
 index 9d3341aa308553b5165417c9c26c497fd9fac67d..f24e6d0f5b3f95603aab53eb005c072a665c0647 100644
 --- a/src/com/android/launcher3/Launcher.java
@@ -836,6 +890,64 @@ index c624c3530d337025fae12fc942798af8a22c9d20..d084354fe9cdd186b61a7bcdab7c375b
          @JvmField val DRAWER_OPEN_KEYBOARD = backedUpItem("pref_drawer_open_keyboard", false)
          @JvmField val SHOW_DESKTOP_LABELS = backedUpItem("pref_desktop_show_labels", true)
          @JvmField val SHOW_DRAWER_LABELS = backedUpItem("pref_drawer_show_labels", true)
+diff --git a/src/com/android/launcher3/LauncherRootView.java b/src/com/android/launcher3/LauncherRootView.java
+index b8a0abd9e729100c1096b05362807b188152c844..899a28dc2ff7ee584cc1fa84af732ef16e337b54 100644
+--- a/src/com/android/launcher3/LauncherRootView.java
++++ b/src/com/android/launcher3/LauncherRootView.java
+@@ -34,6 +34,7 @@ public class LauncherRootView extends InsettableFrameLayout {
+     private boolean mForceHideBackArrow;
+ 
+     private final SysUiScrim mSysUiScrim;
++    private int mChatLineHeight;
+ 
+     public LauncherRootView(Context context, AttributeSet attrs) {
+         super(context, attrs);
+@@ -60,9 +61,22 @@ public class LauncherRootView extends InsettableFrameLayout {
+     }
+ 
+     private WindowInsets updateInsets(WindowInsets insets) {
++        int bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+         insets = WindowManagerProxy.INSTANCE.get(getContext())
+                 .normalizeWindowInsets(getContext(), insets, mTempRect);
++        // The launcher uses a fixed height for the navigation bar. SystemUI asks for more while
++        // there is a line of minimized chats above it.
++        int chatLine = Math.max(0,
++                bottom - insets.getInsets(WindowInsets.Type.navigationBars()).bottom);
++        mStatefulContainer.getDeviceProfile().inv.chatLineHeightPx = chatLine;
++        boolean moved = mChatLineHeight != chatLine;
++        mChatLineHeight = chatLine;
++        boolean sameInsets = mTempRect.equals(mInsets);
+         handleSystemWindowInsets(mTempRect);
++        if (moved && sameInsets) {
++            super.setInsets(mInsets);
++            mStatefulContainer.getStateManager().reapplyState(true /* cancelCurrentAnimation */);
++        }
+         return insets;
+     }
+ 
+diff --git a/src/com/android/launcher3/Workspace.java b/src/com/android/launcher3/Workspace.java
+index 6e417053a9c5402339a5cb46abd93fae18fa7d3d..98340f601f4f2c1194fe246ae77eb2092b18ae76 100644
+--- a/src/com/android/launcher3/Workspace.java
++++ b/src/com/android/launcher3/Workspace.java
+@@ -446,7 +446,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
+         mWorkspaceFadeInAdjacentScreens = grid.shouldFadeAdjacentWorkspaceScreens();
+ 
+         Rect padding = grid.getWorkspaceProfile().getWorkspacePadding();
+-        setPadding(padding.left, padding.top, padding.right, padding.bottom);
++        setPadding(padding.left, padding.top, padding.right,
++                padding.bottom + grid.getChatLineHeightPx());
+         mInsets.set(insets);
+ 
+         if (mWorkspaceFadeInAdjacentScreens) {
+@@ -474,7 +475,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
+         // Set insets for page indicator
+         lp.topMargin = lp.leftMargin = lp.rightMargin = 0;
+         lp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM;
+-        lp.bottomMargin = grid.getHotseatProfile().getBarSizePx();
++        lp.bottomMargin = grid.getHotseatProfile().getBarSizePx() + grid.getChatLineHeightPx();
+         mPageIndicator.setLayoutParams(lp);
+     }
+ 
 diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 index b5d4b5de847f9ec13a5914d4aac7873c5d715ba2..cbeb3bcabbcd1d32134e546327260ec2380cb046 100644
 --- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
@@ -984,7 +1096,7 @@ index d2e844951cfa92c207aef5388524c1396f019e58..ef42b136f3a4abb72a2219b5c6f0952c
      }
  
 diff --git a/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java b/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java
-index 6daba6810207e69217d4c269490bdcd51925080a..f46f5e96ac12b40bbf07325b828225d390c37603 100644
+index 6daba6810207e69217d4c269490bdcd51925080a..3b33a0291a3fc5c67ee2ec09585712495b84f2e3 100644
 --- a/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java
 +++ b/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java
 @@ -16,11 +16,16 @@
@@ -1015,7 +1127,7 @@ index 6daba6810207e69217d4c269490bdcd51925080a..f46f5e96ac12b40bbf07325b828225d3
      public LauncherAllAppsContainerView(Context context) {
          this(context, null);
      }
-@@ -40,9 +49,86 @@ public class LauncherAllAppsContainerView extends ActivityAllAppsContainerView<L
+@@ -40,9 +49,87 @@ public class LauncherAllAppsContainerView extends ActivityAllAppsContainerView<L
          super(context, attrs, defStyleAttr);
      }
  
@@ -1066,7 +1178,8 @@ index 6daba6810207e69217d4c269490bdcd51925080a..f46f5e96ac12b40bbf07325b828225d3
 +        mSearchContainer.setLayoutParams(field);
 +        int gap = res.getDimensionPixelSize(R.dimen.search_panel_gap);
 +        int side = res.getDimensionPixelSize(R.dimen.dock_margin) + inside;
-+        int bottom = Math.max(mKeyboard, mSystemBars.bottom) + gap + inside;
++        int bottom = Math.max(mKeyboard, mSystemBars.bottom
++                + mActivityContext.getDeviceProfile().getChatLineHeightPx()) + gap + inside;
 +        int height = mActivityContext.getDeviceProfile().getDeviceProperties().getHeightPx();
 +        int top = Math.max(mSystemBars.top + gap + inside,
 +                height - bottom + inside
@@ -2052,3 +2165,22 @@ index 0000000000000000000000000000000000000000..e20dd05b977f0169dea61348326fcbaf
 +        }
 +    }
 +}
+diff --git a/src/com/android/launcher3/widget/util/WidgetSizes.java b/src/com/android/launcher3/widget/util/WidgetSizes.java
+index 6756107d3b644fd302845ebe3d1cc56da9c50090..5885a917ab2fc36eaab47b7cf56071121a2cf5ab 100644
+--- a/src/com/android/launcher3/widget/util/WidgetSizes.java
++++ b/src/com/android/launcher3/widget/util/WidgetSizes.java
+@@ -37,9 +37,13 @@ public final class WidgetSizes {
+         Point cellSize = profile.getWorkspaceProfile().getCellSize();
+         Rect padding = profile.getWorkspaceProfile().getWidgetPadding();
+ 
++        // All rows share what the line of minimized chats takes.
++        int chatLine = Math.round(
++                (float) profile.getChatLineHeightPx() * spanY / profile.inv.numRows);
++
+         return new Size(
+                 (spanX * cellSize.x) + hBorderSpacing - padding.left - padding.right,
+-                (spanY * cellSize.y) + vBorderSpacing - padding.top - padding.bottom);
++                (spanY * cellSize.y) - chatLine + vBorderSpacing - padding.top - padding.bottom);
+     }
+ 
+     /**

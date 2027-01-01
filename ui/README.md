@@ -39,7 +39,8 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
   opens the filled row. Typing also finds app actions, pages of Settings and contacts, up to three
   of each. Contacts need a permission that the launcher asks for once, at the first search. The dock
   keeps the places it had, and the search bar gets the room that is left. Landscape keeps the plain
-  list and dock.
+  list and dock. When SystemUI asks for more room above the navigation bar, for the line of
+  minimized chats, the dock, squares and search move up and the home screens get shorter.
 - **Home layout:** an overlay with the summary widget above the system monitor on the first screen,
   and apps, Agents among them, on the second. Used when the launcher first creates its database.
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
