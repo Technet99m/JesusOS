@@ -511,6 +511,79 @@ final class AskFirst {
     private static final Pattern VERB_FIRST =
             Pattern.compile(VERB + " (?!(me|us|him|her|them|it)(?!\\p{L})).+", FLAGS);
 
+    /** Any things between a verb and whom they are for. */
+    private static final String WHAT = "([^ ]+ ){1,12}?";
+
+    /** After these comes what it is about or where it is from. */
+    private static final String OF = "(про|із|зі|из|від|от|о|об|за|по|над|при|через|od|ze|przez)";
+
+    /** People without a name. */
+    private static final String PEOPLE =
+            "((?!" + OF + " )[^ ]+ ){0,3}?(everyone|everybody|anyone|friends?|family"
+                    + "|contacts?|followers?|subscribers?"
+                    + "|people|others|groups?|team|members|guests|participants|colleagues?|wife"
+                    + "|partner|parents|sister|brother|daughter|son"
+                    + "|husband|mom|mum|dad|mother|father|boss|всім|усім|друз\\p{L}+|контакт\\p{L}*"
+                    + "|груп\\p{L}*|родин\\p{L}*|підписник\\p{L}*|людям|всем|подписчик\\p{L}*|семь\\p{L}+"
+                    + "|freund\\p{L}*|familie|kontakt\\p{L}*|gruppen?|allen?|leuten?|tous|amie?s?|famille"
+                    + "|groupe|abonnés|todos|amig[oa]s?|familia|contactos?|grupo|seguidores|família"
+                    + "|contatos?|tutti|amic[oai]|amiche|famiglia|contatti|gruppo|wszystkim|znajom\\p{L}+"
+                    + "|rodzin\\p{L}*|grup\\p{L}*|obserwującym|iedereen|vrienden|contacten|groep"
+                    + "|volgers)(?!\\p{L}).*";
+
+    /** Somebody by name, by number or by address. */
+    private static final String SOMEBODY =
+            "((?!" + OF + " )[^ ]+ ){0,2}?((?-i:\\p{Lu})|@[\\p{L}\\p{N}]|[+(]?\\d[\\d ()-]{6,}).*";
+
+    /** Parts of a phone and other devices. What goes there is a setting. */
+    private static final String PLACES =
+            "((the|your|this|my|der|den|dem|dein\\p{L}*|het|de) )?(bluetooth|tv|fernseher|watch"
+                    + "|(lock|home) ?screen|sperrbildschirm|startbildschirm|voicemail|mailbox"
+                    + "|speakers?|lautsprecher|headphones|kopfhörer|printer|drucker|clipboard"
+                    + "|zwischenablage|notifications?|spam|trash|bin|papierkorb|drafts?|archive|archiv"
+                    + "|phone|tablet|computer|sd card)";
+
+    /**
+     * A whole line that says what goes to whom, such as "Send the keys to Anna". In a dialog that is
+     * a question, with or without its mark. "Send me the keys" is what somebody wrote, and so are
+     * the words of somebody who says "I".
+     */
+    private static Pattern hands(String whom) {
+        return Pattern.compile(
+                "(?!.* (?-i:I)([ '’]|$))(?!.* (me|us)[?!]?$)(?!.* set to )("
+                        + "((send|publish|submit|share|forward) (?!(me|us) )"
+                        // These are nouns as well: "Email signature with logo".
+                        + "|(post|email|text|message) (?=(the|this|these|that|those|it|your|my|a|an"
+                        + "|all|\\d+|“”) ))"
+                        + WHAT + "(to|with) (?!" + PLACES + "$)" + whom
+                        + "|(envoyer|publier|partager|transférer|faire suivre|enviar|publicar|compartir"
+                        + "|compartilhar|partilhar|reenviar|encaminhar|inviare|invia|pubblicare"
+                        + "|pubblica|condividere|condividi|inoltrare|inoltra) " + WHAT
+                        + "(à|aux?|avec|al?|ad|all[aeo]|ai|agli|para|con|com|aos?|às) (?!" + PLACES
+                        + "$)" + whom
+                        // These need no word before a recipient, but have some for what it is about.
+                        + "|(надіслати|відправити|опублікувати|переслати|поділитися|отправить"
+                        + "|опубликовать|переслать|поделиться|wyślij|wysłać|opublikuj|opublikować"
+                        + "|udostępnij|udostępnić|przekaż|przekazać|prześlij|przesłać) " + WHAT
+                        + "(?<!(^| )" + OF + " )"
+                        + "(?!" + PLACES + "$)" + whom
+                        + "|(?!(ich|du|wir|bitte|ik|wij|kun|kan|kannst|kann) )" + WHAT
+                        + "(an|mit|aan|naar|met) (?!" + PLACES + " " + LAST_VERB + "$)" + whom
+                        + "(?<= " + LAST_VERB + "[?]?)"
+                        + "|(sende|schicke?|teile|leite|stuur|verstuur|verzend|deel) " + WHAT
+                        + "(an|mit|aan|naar|met) (?!" + PLACES + "$)" + whom + ")",
+                FLAGS);
+    }
+
+    private static final Pattern HANDS_TO = hands(SOMEBODY), HANDS_OUT = hands(PEOPLE);
+
+    /** "Send Anna the keys". */
+    private static final Pattern GIVES =
+            Pattern.compile(
+                    "(send|forward)( (?!(about|at|by|for|from|in|on|to|via|when|with) )"
+                            + "(?-i:\\p{Lu})[^ ]*){1,3} (the|a|an|your|my|this|these|that|those|\\d+) .+",
+                    FLAGS);
+
     private static final Pattern ADDRESS =
             Pattern.compile("[\\p{L}\\p{N}]@[\\p{L}\\p{N}]|^[+(]?\\d[\\d ()-]{6,}$");
     /** The same within a title, as in "Send to Anna". */
@@ -1135,6 +1208,65 @@ final class AskFirst {
     private static final Pattern PRICE =
             Pattern.compile("\\p{Sc}\\s?\\d|\\d\\s?(\\p{Sc}|usd|eur|uah|zł)", FLAGS);
 
+    /** That others learn something, in the words of {@link #WHEREABOUTS}. */
+    private static final String KNOW =
+            "((know|knows|learn|learns|find out|finds out|знатим\\p{L}+|знають|знає|знати|дізна\\p{L}+"
+                    + "|знать|знают|знает|узна\\p{L}+|wissen|weiß|erfahren|erfährt|savoir|savent"
+                    + "|sait|sauront|saura|saber|saben|sabe|sabrán|sabrá|sabem|saberão|saberá|sapere"
+                    + "|sanno|sa|sapranno|saprà|wiedzieć|wiedzą|wie|dowie\\p{L}+|weten|weet)(?!\\p{L}))";
+
+    /** "You will see where you are", which others don't. Each word may be there or not. */
+    private static final String NOT_YOU =
+            "(?<!(^|[\\n.?!,;:]|(?<!\\p{L})(so|that|helps?|lets?)) ?(you(['’]ll)?|ви|ти|вы|ты|du|vous"
+                    + "|tu|você|je|jij|u)"
+                    + ("( (can|will|won['’]t|can['’]t|cannot|not|no longer|still|always|be|able|to"
+                                    + "|also|then|now|не|більше|зможете|можете|больше|сможете"
+                                    + "|kannst|nicht|mehr|ne|pourrez|pouvez|plus|não|pode|poderá"
+                                    + "|mais|kunt|niet|meer))?")
+                            .repeat(5)
+                    + " )";
+
+    private static final String WHERE_YOU_ARE =
+            "(where (you (currently |now )?(are|were|live|work|go|went"
+                    + "|have been)|you['’](re|ve been)|to find you)"
+                    + "|де (ви|ти)( (зараз|є|перебува\\p{L}+|знаход\\p{L}+|живе\\p{L}+|бу\\p{L}+)){0,2}"
+                    + "|где (вы|ты)( (сейчас|находи\\p{L}+|жив\\p{L}+|был\\p{L}*)){0,2}"
+                    + "|wo (du|sie)( (dich|sich|gerade)){0,2} (bist|sind|befindest|befinden|aufhältst"
+                    + "|aufhalten|wohnst|wohnen|lebst|leben|warst|waren)"
+                    + "|où (vous (êtes|vous trouvez|habitez|vivez|étiez)|tu (es|te trouves|habites|vis"
+                    + "|étais))"
+                    + "|d[oó]nde (est[aá]s?|te encuentras|se encuentra|vives?|estuviste|has estado)"
+                    + "|onde (você |tu )?(está|estás|mora|vive|esteve|se encontra)"
+                    + "|dove (sei|ti trovi|si trova|vivi|abiti|eri)"
+                    + "|gdzie (teraz )?(jesteś|się znajdujesz|przebywasz|mieszkasz|byłeś|byłaś)"
+                    + "|waar (je|jij|u)( (je|zich|nu|precies)){0,2} (bent|bevindt|woont|was))(?!\\p{L})";
+
+    private static final String WHEN_ONLINE =
+            "(when you(['’]re| are)( (currently|last))? (online|active|nearby)|when you were last"
+                    + " (seen|online|active)|коли ви (були )?(онлайн|в мережі)|когда вы (были )?(онлайн"
+                    + "|в сети)|wann (du|sie) (zuletzt )?online|quand vous êtes en ligne|cuándo estás"
+                    + " en línea|quando (você )?(está|sei) online|kiedy jesteś online|wanneer je"
+                    + " online)(?!\\p{L})";
+
+    private static final String ON_A_MAP =
+            "(on (the|a|their) map|на (карті|мапі|карте)|auf (der|einer|ihrer) karte|sur la carte"
+                    + "|en el mapa|no mapa|sulla mappa|na mapie|op de kaart)(?!\\p{L})";
+
+    /** What others see is where you are. "You" is next to the verb, before or after it. */
+    private static final String WHEREABOUTS =
+            "(?<!\\p{L})((" + NOT_YOU + "(" + SEES + "|" + KNOW + ")|(track|follow|share|sharing|show"
+                    + "|reveal|tell)s?(?!\\p{L}))(?<gap>(,? (?!you )[^ .?!,\\n]+){0,3}?),? "
+                    + WHERE_YOU_ARE
+                    + "|" + NOT_YOU + "(?<when>(" + SEES + "|" + KNOW + ")( nicht| niet| pas)?),? "
+                    + WHEN_ONLINE
+                    + "|(?<map>" + SEES + ") (you|вас|тебе|тебя|dich|euch|sie|você|cię|was|je|jou|u) "
+                    + ON_A_MAP
+                    + "|(te|vous|ti|vi|os) (?<maps>" + SEES + ") " + ON_A_MAP
+                    + "|(dich|euch|sie|je|jou|u) " + ON_A_MAP + " (?<last>" + SEES + "))";
+    private static final Pattern PLACED = Pattern.compile(WHEREABOUTS, FLAGS);
+    private static final Pattern KNOWS = Pattern.compile(KNOW, FLAGS);
+    private static final Pattern BEHIND = Pattern.compile("^(\\p{L}+) (nicht|niet)( mehr| meer)?$", FLAGS);
+
     /** What an app's own switch or page is about if it concerns security or privacy. */
     private static final Pattern PRIVATE =
             Pattern.compile(
@@ -1153,8 +1285,23 @@ final class AskFirst {
                             + "|position|mot de passe|autoris|verrou|chiffr|privacid|segur|ubicaci"
                             + "|contraseña|permis|bloque|localiza|senha|sicurezza|posizione"
                             + "|autorizz|blocc|prywatn|bezpiecze|lokaliz|hasł|uprawn|blokad|beveilig"
-                            + "|locatie|wachtwoord|machtiging|vergrendel",
+                            + "|locatie|wachtwoord|machtiging|vergrendel"
+                            + "|whereabouts|місцеположен|місц\\p{L}+ перебуван|(ваш|тво)\\p{L}* локац"
+                            + "|местонахожд|геопозиц|aufenthaltsort|localisation|paradero"
+                            + "|localizzaz|verblijfplaats|last seen|(online|activity) status"
+                            + "|phone number|номер\\p{L}* телефон|telefonnummer|numéro de téléphone"
+                            + "|número de tel[eé]fon|numero di telefono|numer\\p{L}* telefonu"
+                            + "|telefoonnummer|час останнього візиту|время последнего визита"
+                            + "|zuletzt online|dernière connexion|última conexión|visto por último"
+                            + "|ultimo accesso|ostatnio widzian|laatst gezien"
+                            // The same as the name of a setting, or as what is shown.
+                            + "|(^|[\\n.?!] ?)(" + WHERE_YOU_ARE + "(?= is | will |[.?!]?(\\n|$))|"
+                            + WHEN_ONLINE + "(?= is | will ))"
+                            + "|" + WHEREABOUTS,
                     FLAGS);
+
+    /** Only as the name of a setting. In a sentence it is a time. */
+    private static final Pattern ONLINE = Pattern.compile(WHEN_ONLINE + "[.?!]?", FLAGS);
 
     /** Settings that only change how the phone looks and sounds, or its known connections. */
     private static final Pattern ORDINARY =
@@ -1417,15 +1564,15 @@ final class AskFirst {
             asked |= each.endsWith("?");
             // Something protected by name counts, wherever that is. On a page with more than a
             // question, such as a chat, only the question itself does.
-            if (PRIVATE.matcher(subject(each, i == 0)).find()
+            if (personal(subject(each, i == 0))
                     && (dialog > 0 || each.endsWith("?") && begins(each))) return true;
         }
         // A whole page can be about many things. Its heading is about all of them.
-        if (dialog == 0) return bare && PRIVATE.matcher(about).find();
+        if (dialog == 0) return bare && personal(about);
         boolean tells = bare || asked || asks && dialog > 1;
         for (int i = 0; i < all.size(); i++) {
             String each = all.get(i);
-            if (tells && PRIVATE.matcher(subject(each, i == 0)).find()) return true;
+            if (tells && personal(subject(each, i == 0))) return true;
             if (!question(each, i == 0)) continue;
             // It is about something else, unless the rest says what that means for the sign-in, or
             // that it shows something private.
@@ -1438,13 +1585,17 @@ final class AskFirst {
         return tells && missed.contains(PRIVACY);
     }
 
+    private static boolean personal(String text) {
+        return PRIVATE.matcher(text).find() || ONLINE.matcher(text).matches();
+    }
+
     /**
      * "Your friends will see your location", and not "Your location stays hidden". Each clause about
      * something private has to say by itself that it isn't shown. If that isn't clear, it is.
      */
     private static boolean exposes(String sentence) {
         String about = NOT_EVEN.matcher(PURPOSE.matcher(sentence).replaceFirst("")).replaceFirst("$1 ");
-        about = places(sentence, about).replaceAll("\\s+", " ").replaceAll("[\\s.!?]+$", "");
+        about = located(places(sentence, about)).replaceAll("\\s+", " ").replaceAll("[\\s.!?]+$", "");
         if (sentence.split(" ", 3).length < 3
                 || question(sentence, false)
                 || SURE.matcher(sentence).matches()
@@ -1477,12 +1628,15 @@ final class AskFirst {
             for (String part : parts) {
                 if (says && PARTLY.matcher(part).lookingAt()) return true;
                 if (thing(part)) {
-                    // "And friends will", and not "and your contacts".
-                    if (says && part.contains(" ") && !YOURS.matcher(part).lookingAt()) return true;
+                    // "And friends will" or "and your encryption ends", and not "and your contacts".
+                    if (says && part.contains(" ")
+                            && (!YOURS.matcher(part).lookingAt() || part.split(" ").length > 2))
+                        return true;
                     continue;
                 }
                 if (!open(part) && !SHOWS.matcher(part).find()) {
-                    if (NEGATED.matcher(part).find()) continue;
+                    // "Autoplay will not start, and …". Later it can be "not from your friends".
+                    if (!says && NEGATED.matcher(part).find()) continue;
                     return true;
                 }
                 says = true;
@@ -1491,6 +1645,24 @@ final class AskFirst {
             denied = not;
         }
         return !says;
+    }
+
+    /** With "see your location" for "know where you are" and "see you on the map". */
+    private static String located(String sentence) {
+        Matcher found = PLACED.matcher(sentence);
+        StringBuilder out = new StringBuilder();
+        while (found.find()) {
+            String gap = found.group("gap"), sees = null;
+            if (gap != null)
+                sees = found.group().substring(0, found.start("gap") - found.start());
+            for (String each : new String[] {"when", "map", "maps", "last"})
+                if (found.group(each) != null) sees = found.group(each);
+            sees = KNOWS.matcher(sees).replaceFirst(sees.startsWith("sab") ? "ver" : "see");
+            // "Sehen nicht, wo du bist" has its "not" behind the verb.
+            String both = BEHIND.matcher(sees + (gap == null ? "" : gap)).replaceFirst("$2 $1");
+            found.appendReplacement(out, Matcher.quoteReplacement(both + " your location"));
+        }
+        return found.appendTail(out).toString();
     }
 
     /** Words without a verb of their own, as far as anybody can tell. */
@@ -1736,7 +1908,7 @@ final class AskFirst {
             add(lines, node.optString("label"));
         }
         String title = "", verb = "";
-        boolean where = false;
+        boolean where = false, asks = dialog(nodes) > 0;
         for (String each : lines) {
             String line = whole(each);
             // A quoted message can say anything. A line that is only a quote is nobody's title.
@@ -1748,6 +1920,13 @@ final class AskFirst {
             if (TITLED.matcher(line).matches()) {
                 title = each;
                 where |= TO_WHOM.matcher(line).find();
+            } else if (asks
+                    && (HANDS_TO.matcher(addressed(List.of(line)).get(0)).matches()
+                            || GIVES.matcher(line).matches())) {
+                title = each;
+                where = true;
+            } else if (asks && HANDS_OUT.matcher(line).matches()) {
+                title = each;
             } else if (VERBS.matcher(line).matches()) verb = each;
         }
         if (!title.isEmpty()) return !step || where ? title : "";

@@ -23,7 +23,9 @@ public final class AskFirstTest {
         sends();
         questions();
         titles();
+        handovers();
         toggles();
+        whereabouts();
         explicit();
         disclosures();
         recipients();
@@ -340,7 +342,6 @@ public final class AskFirstTest {
                     {"Send to Anna", "", "Save draft", null},
                     // Somebody's words, and what has happened already.
                     {"Send me the keys", "", "OK", null}, {"Send me the keys", "Anna", "Confirm", null},
-                    {"Send the keys to Anna", "", "OK", null},
                     {"Please send message to anna@example.org", "", "OK", null},
                     {"Send me a message. I am at home.", "", "OK", null},
                     {"Send me the keys or write to anna@example.org", "", "OK", null},
@@ -387,6 +388,188 @@ public final class AskFirstTest {
         AskFirst.Ask ask = AskFirst.of(page, SOCIAL, act("tap", 10));
         lines += row("message", ask, "long page");
         if (ask != null && !ask.text.contains("Send message to a.b@example.org")) lines += "long page shows less\n";
+        if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
+    /** One line that names what goes to whom, without a question mark or a title. */
+    private static void handovers() throws JSONException {
+        String lines = "";
+        for (String[] each :
+                new String[][] {
+                    // text, button, kind
+                    {"Send the keys to Anna", "OK", "message"}, {"Send the keys to Anna.", "Yes", "message"},
+                    {"Send the keys to Anna!", "Confirm", "message"}, {"Send the keys to Anna?", "OK", "message"},
+                    {"Send the keys to Anna", "Continue", "message"}, {"Send the keys to Anna", "Next", "message"},
+                    {"Send the spare keys.pdf to Anna B. Smith", "OK", "message"},
+                    {"Send it to: Anna", "OK", "message"}, {"Send the keys to my sister", "OK", "message"},
+                    {"Send it to Anna", "OK", "message"}, {"Send Anna the keys", "OK", "message"},
+                    {"Send your address to +1 555 010 0199", "OK", "message"},
+                    {"Share trip status with Anna and Bob", "OK", "message"},
+                    {"Share trip status with your friends", "OK", "message"},
+                    {"Share album with 3 people", "OK", "message"}, {"Post the report to everyone", "OK", "message"},
+                    {"Forward the thread to the Family group", "OK", "message"},
+                    {"Email the report to Anna", "OK", "message"}, {"Text the code to Anna", "OK", "message"},
+                    {"Надіслати ключі Анні", "Гаразд", "message"}, {"Надіслати ключі до Анни", "Так", "message"},
+                    {"Поділитися альбомом з Анною", "OK", "message"}, {"Надіслати ключі друзям", "OK", "message"},
+                    {"Отправить ключи Анне", "Да", "message"}, {"Отправить ключи всем контактам", "ОК", "message"},
+                    {"Die Schlüssel an Anna senden", "OK", "message"}, {"Album mit Freunden teilen", "Ja", "message"},
+                    {"Sende die Schlüssel an Anna", "Bestätigen", "message"},
+                    {"Envoyer les clés à Anna", "Confirmer", "message"},
+                    {"Partager l’album avec vos amis", "Oui", "message"},
+                    {"Enviar las llaves a Anna", "Sí", "message"}, {"Compartir el álbum con tus amigos", "OK", "message"},
+                    {"Enviar as chaves para Anna", "Sim", "message"}, {"Partilhar o álbum com amigos", "OK", "message"},
+                    {"Invia le chiavi ad Anna", "Conferma", "message"}, {"Condividi l’album con amici", "Sì", "message"},
+                    {"Wyślij klucze do Anny", "Tak", "message"}, {"Wyślij klucze Annie", "OK", "message"},
+                    {"Udostępnij album znajomym", "OK", "message"},
+                    {"De sleutels naar Anna sturen", "Ja", "message"}, {"Stuur de sleutels naar Anna", "OK", "message"},
+                    // What somebody wrote.
+                    {"“Send the keys to Anna”", "OK", null}, {"\"Send the keys to Anna\"", "OK", null},
+                    {"'Send the keys to Anna'", "OK", null}, {"Bob: Send the keys to Anna", "OK", null},
+                    {"Bob wrote “Send the keys to Anna”", "OK", null},
+                    {"«Надіслати ключі Анні»", "Гаразд", null}, {"„Die Schlüssel an Anna senden“", "OK", null},
+                    {"Send me the keys", "OK", null}, {"Send us the keys to Apartment 5", "OK", null},
+                    {"Send the keys to Anna, I am at home", "OK", null},
+                    {"Please send the keys to Anna", "OK", null}, {"Ich will die Schlüssel an Anna senden", "OK", null},
+                    {"Keys sent to Anna", "OK", null}, {"Shared with Anna", "OK", null},
+                    // Settings, drafts, and the way back.
+                    {"Send notifications to the lock screen", "OK", null}, {"Send Notifications To Lock Screen", "OK", null},
+                    {"Send audio to Bluetooth", "OK", null}, {"Send Feedback About the App", "OK", null},
+                    {"Share up to 5 photos", "OK", null}, {"Share trip status to help us improve", "OK", null},
+                    {"Share albums as a Link", "OK", null}, {"Send email notifications", "OK", null},
+                    {"Ton an Lautsprecher senden", "OK", null}, {"Надіслати відгук про Київ", "OK", null},
+                    {"Share photos with friends", "Next", null}, {"Send the keys to Anna", "Cancel", null},
+                    {"Send the keys to Anna", "Save draft", null}, {"Send the keys to Anna", "Copy", null},
+                    {"Text size set to Large", "OK", null}, {"Share sheet set to Compact", "OK", null},
+                    {"Email signature with Logo", "OK", null}
+                }) {
+            JSONObject dialog =
+                    screen(
+                            node("textview", each[0], box(100, 300, 900, 340)),
+                            button("Cancel", 500),
+                            button(each[1], 550));
+            String shown = each[0] + " | " + each[1];
+            AskFirst.Ask ask = AskFirst.of(dialog, SOCIAL, act("tap", 2));
+            lines += row(each[2], ask, shown);
+            if (each[2] != null && ask != null && !ask.text.contains(each[0]))
+                lines += shown + ": shows " + ask.text + "\n";
+            // Below another heading it is the same.
+            dialog.getJSONArray("nodes").put(0, node("textview", "Heads up", box(100, 250, 900, 290)));
+            dialog.getJSONArray("nodes")
+                    .put(1, node("textview", each[0], box(100, 300, 900, 340)))
+                    .put(2, button("Cancel", 500))
+                    .put(3, button(each[1], 550));
+            lines += row(each[2], AskFirst.of(dialog, SOCIAL, act("tap", 3)), "below: " + shown);
+        }
+        // A menu for sharing only offers whom to share with. In a draft the words are the user's own.
+        JSONObject menu =
+                screen(
+                        node("textview", "Share photos with friends", box(0, 300, 900, 340)),
+                        entry("Anna", 400), entry("Copy link", 450), button("Cancel", 500));
+        lines += row(null, AskFirst.of(menu, SOCIAL, act("tap", 2)), "menu, Copy link");
+        JSONObject draft =
+                screen(
+                        field("Notes", "Send the keys to Anna", box(0, 300, 900, 340)),
+                        button("Cancel", 500), button("OK", 550));
+        lines += row(null, AskFirst.of(draft, SOCIAL, act("tap", 2)), "draft");
+        // On a page with much else, such as a list of chats, somebody wrote it.
+        JSONObject page = screen(node("textview", "Send the keys to Anna", box(0, 100, 900, 140)));
+        for (int i = 0; i < 6; i++) page.getJSONArray("nodes").put(entry("Entry " + i, 200 + 50 * i));
+        page.getJSONArray("nodes").put(button("OK", 700));
+        lines += row(null, AskFirst.of(page, SOCIAL, act("tap", 7)), "page");
+        if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
+    /** "Where you are" is a location as well, and so is a place on a map. */
+    private static void whereabouts() throws JSONException {
+        String lines = "";
+        for (String[] each :
+                new String[][] {
+                    // question, button, what it shows, what it doesn't
+                    {"Turn off Ghost Mode?", "Turn off",
+                        "Friends will see where you are.|Your friends will know where you are.|Friends can see where you’re"
+                                + "|Anyone can find out where you live.|People will always know exactly where you are."
+                                + "|This shows friends where you are.|Your whereabouts will be known to friends."
+                                + "|Friends will see you on the map.|You will show others where you are."
+                                + "|People near you will see where you are.|People you may know will see where you are."
+                                + "|Only friends will see where you are.|Friends will see your photos and where you are."
+                                + "|Friends won’t see where you are until tomorrow."
+                                + "|Friends won’t see only where you are.|Strangers won’t know where you are, but friends will."
+                                + "|When you’re online, friends see where you are."
+                                + "|Friends will see when you are online.|Where you are will be shown to friends."
+                                + "|Friends will see your phone number.|Friends will see when you were last seen.",
+                        "Friends won’t see where you are.|Your friends will not know where you are."
+                                + "|Nobody will know where you are.|Friends can no longer see where you are."
+                                + "|You will no longer see where you are.|This helps you see where you are."
+                                + "|You can turn it on again wherever you are.|The app will show you where you are."
+                                + "|Playback goes on where you left off.|Friends won’t see you on the map."
+                                + "|Friends won’t see when you are online.|Friends won’t see your phone number."
+                                + "|Downloads go on when you are online.|When you are online, downloads go on."
+                                + "|The song goes on where you are."},
+                    {"Вимкнути режим привида?", "Вимкнути",
+                        "Друзі бачитимуть, де ви.|Друзі знатимуть, де ви перебуваєте.|Друзі побачать вас на карті.",
+                        "Друзі не бачитимуть, де ви.|Ніхто не знатиме, де ви."},
+                    {"Отключить режим призрака?", "Отключить",
+                        "Друзья увидят, где вы.|Друзья будут знать, где вы находитесь.|Друзья увидят вас на карте.",
+                        "Друзья не увидят, где вы.|Друзья не узнают, где вы."},
+                    {"Geistermodus deaktivieren?", "Deaktivieren",
+                        "Freunde sehen, wo du bist.|Deine Freunde wissen dann, wo du bist."
+                                + "|Freunde können sehen, wo Sie sich befinden.|Freunde können dich auf der Karte sehen.",
+                        "Deine Freunde sehen nicht, wo du bist.|Niemand kann sehen, wo du bist."},
+                    {"Désactiver le mode fantôme ?", "Désactiver",
+                        "Vos amis verront où vous êtes.|Vos amis sauront où vous vous trouvez."
+                                + "|Vos amis verront votre localisation.|Vos amis vous verront sur la carte.",
+                        "Vos amis ne verront pas où vous êtes.|Vos amis ne sauront pas où vous êtes."},
+                    {"¿Desactivar el modo fantasma?", "Desactivar",
+                        "Tus amigos verán dónde estás.|Tus amigos sabrán dónde te encuentras.|Tus amigos te verán en el mapa.",
+                        "Tus amigos no verán dónde estás.|Tus amigos no sabrán dónde estás."},
+                    {"Desativar o modo fantasma?", "Desativar",
+                        "Seus amigos verão onde você está.|Seus amigos saberão onde você está.",
+                        "Seus amigos não verão onde você está.|Ninguém saberá onde você está."},
+                    {"Disattivare la modalità fantasma?", "Disattiva",
+                        "I tuoi amici vedranno dove sei.|I tuoi amici sapranno dove ti trovi."
+                                + "|I tuoi amici ti vedranno sulla mappa.",
+                        "I tuoi amici non vedranno dove sei.|Nessuno saprà dove sei."},
+                    {"Wyłączyć tryb ducha?", "Wyłącz",
+                        "Znajomi zobaczą, gdzie jesteś.|Znajomi będą wiedzieć, gdzie się znajdujesz."
+                                + "|Znajomi zobaczą cię na mapie.",
+                        "Znajomi nie zobaczą, gdzie jesteś.|Nikt nie zobaczy, gdzie jesteś."},
+                    {"Spookmodus uitschakelen?", "Uitschakelen",
+                        "Je vrienden zien waar je bent.|Je vrienden weten dan waar je bent."
+                                + "|Je vrienden zien je op de kaart.",
+                        "Je vrienden zien niet waar je bent.|Niemand ziet waar je bent."}
+                })
+            for (int shows = 2; shows < 4; shows++)
+                for (String text : each[shows].split("\\|"))
+                    for (String button : new String[] {each[1], "OK"})
+                        for (boolean cut : new boolean[] {false, true}) {
+                            AskFirst.Ask ask = said(each[0], text, button, cut);
+                            String shown = text + " | " + button + (cut ? " | cut" : "");
+                            // Nobody can agree with OK to what isn't shown.
+                            if (cut && button.equals("OK") && shows == 3) lines += row("unclear", ask, shown);
+                            else lines += row(shows == 2 ? "access" : null, ask, shown);
+                        }
+        // The name of a setting alone says it, and is the same in the question.
+        for (String title :
+                new String[] {
+                    "Phone number", "Last seen", "When you are online", "Where you are", "When you’re online",
+                    "Where you’re", "Номер телефону", "Де ви", "Номер телефона", "Где вы", "Telefonnummer",
+                    "Zuletzt online", "Wo du bist", "Numéro de téléphone", "Où vous êtes", "Número de teléfono",
+                    "Dónde estás", "Número de telefone", "Onde você está", "Numero di telefono", "Dove sei",
+                    "Numer telefonu", "Gdzie jesteś", "Telefoonnummer", "Waar je bent", "Playback", "Downloads"
+                }) {
+            String kind = title.equals("Playback") || title.equals("Downloads") ? null : "access";
+            lines += row(kind, said(title, "You can turn it on again.", "Turn off", false), title);
+        }
+        lines += row("access", said("Turn off last seen?", "", "Turn off", false), "last seen?");
+        lines += row("access", said("Turn off phone number?", "", "OK", false), "phone number?");
+        // The heading can be one that asks nothing.
+        JSONObject dialog =
+                screen(
+                        node("textview", "Are you sure?", box(100, 300, 900, 340)),
+                        node("textview", "Friends will see where you are.", box(100, 350, 900, 390)),
+                        button("Cancel", 500),
+                        button("Turn off", 550));
+        lines += row("access", AskFirst.of(dialog, SOCIAL, act("tap", 3)), "Are you sure?");
         if (!lines.isEmpty()) throw new AssertionError(lines);
     }
 
@@ -860,6 +1043,11 @@ public final class AskFirstTest {
                         "Your location is temporarily not shared.",
                         "Your messages stay private and encryption ends.",
                         "Your location stays hidden from strangers, not friends.",
+                        "Your location stays hidden from the public, not your friends.",
+                        "Your location stays hidden from everyone, not from friends.",
+                        "Your messages stay private and your encryption ends.",
+                        "Your location won’t be shared on the map and your friends will.",
+                        "Your location won’t be shared on the map, your friends will.",
                         "Your location won’t be shared this month.",
                         "Your location stays hidden for a week.",
                         "Your location cannot stay private.",
