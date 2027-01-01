@@ -393,7 +393,7 @@ index 0000000000000000000000000000000000000000..3e249048d66d6194a52585215ecb2ff9
 +    <color name="jesus_share_first_text">@color/materialColorOnPrimary</color>
 +</resources>
 diff --git a/java/src/com/android/intentresolver/ChooserActivity.java b/java/src/com/android/intentresolver/ChooserActivity.java
-index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..aca5691d3c1e1eb1a0e19b75746c492e5c57e88a 100644
+index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..1edde9399870207612b466dd60251d16384bcdab 100644
 --- a/java/src/com/android/intentresolver/ChooserActivity.java
 +++ b/java/src/com/android/intentresolver/ChooserActivity.java
 @@ -70,7 +70,9 @@ import android.os.Trace;
@@ -594,7 +594,31 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..aca5691d3c1e1eb1a0e19b75746c492e
          adjustMaxPreviewWidth();
          adjustPreviewWidth(newConfig.orientation, null);
          updateStickyContentPreview();
-@@ -2232,7 +2338,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -1945,6 +2051,15 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+         return !target.isSuspended();
+     }
+ 
++    /** Starts one of the activities of a stack, or nothing if the list no longer has the stack. */
++    void startSelectedFromStack(MultiDisplayResolveInfo stack, int which) {
++        final int position = mChooserMultiProfilePagerAdapter.getActiveListAdapter()
++                .selectFromStack(stack, which);
++        if (position != ChooserListAdapter.NO_POSITION) {
++            startSelected(position, false, true);
++        }
++    }
++
+     @Override
+     public void startSelected(int which, /* unused */ boolean always, boolean filtered) {
+         ChooserListAdapter currentListAdapter =
+@@ -1964,7 +2079,6 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+                 ChooserStackedAppDialogFragment.show(
+                         getSupportFragmentManager(),
+                         mti,
+-                        which,
+                         targetInfo.getResolveInfo().userHandle);
+                 return;
+             }
+@@ -2232,7 +2346,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
                  chooserListAdapter,
                  /*shouldShowDirectTargets =*/ shouldShowContentPreview()
                          && !ActivityManager.isLowRamDeviceStatic(),
@@ -603,7 +627,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..aca5691d3c1e1eb1a0e19b75746c492e
      }
  
      @VisibleForTesting
-@@ -2494,8 +2600,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -2494,8 +2608,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
              // the resolver list doesn't get populated, such as b/150922090, b/150918223
              // and b/150936654
              recyclerView.setAdapter(gridAdapter);
@@ -613,7 +637,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..aca5691d3c1e1eb1a0e19b75746c492e
  
              updateTabPadding();
          }
-@@ -2537,7 +2642,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -2537,7 +2650,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
          }
  
          if (recyclerView.getVisibility() == View.VISIBLE) {
@@ -622,7 +646,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..aca5691d3c1e1eb1a0e19b75746c492e
              boolean shouldShowExtraRow = shouldShowExtraRow(rowsToShow);
              for (int i = 0, childCount = recyclerView.getChildCount();
                      i < childCount && rowsToShow > 0; i++) {
-@@ -2831,7 +2936,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -2831,7 +2944,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
      }
  
      private void updateStickyContentPreview() {
@@ -631,7 +655,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..aca5691d3c1e1eb1a0e19b75746c492e
              // The sticky content preview is only shown when we show the work and personal tabs.
              // We don't show it in landscape as otherwise there is no room for scrolling.
              // If the sticky content preview will be shown at some point with orientation change,
-@@ -2917,8 +3022,12 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+@@ -2917,8 +3030,12 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
      }
  
      protected WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
@@ -647,7 +671,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..aca5691d3c1e1eb1a0e19b75746c492e
                  .setEmptyStateBottomOffset(mSystemWindowInsets.bottom);
  
 diff --git a/java/src/com/android/intentresolver/ChooserListAdapter.java b/java/src/com/android/intentresolver/ChooserListAdapter.java
-index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..471d343f17fd9a1f8e91d807b3989f442bc3408a 100644
+index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..57272a14a91d0b460d62907b61c8dee3c6f2c703 100644
 --- a/java/src/com/android/intentresolver/ChooserListAdapter.java
 +++ b/java/src/com/android/intentresolver/ChooserListAdapter.java
 @@ -61,8 +61,10 @@ import com.android.internal.config.sysui.SystemUiDeviceConfigFlags;
@@ -860,6 +884,86 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..471d343f17fd9a1f8e91d807b3989f44
          int offset = 0;
  
          // Direct share targets
+@@ -746,6 +884,25 @@ public class ChooserListAdapter extends ResolverListAdapter {
+         return null;
+     }
+ 
++    /**
++     * Choose one of the activities of a stack.
++     *
++     * The list may have changed since the stack was shown: people arrive late and push the apps
++     * down, the apps load again, or another profile's list is shown. So the stack is looked up by
++     * identity, and nothing is chosen if this list no longer has it.
++     *
++     * @return the stack's position now, or {@link #NO_POSITION}
++     */
++    public int selectFromStack(MultiDisplayResolveInfo stack, int which) {
++        for (int i = 0, count = getCount(); i < count; i++) {
++            if (getItem(i) == stack) {
++                stack.setSelected(which);
++                return i;
++            }
++        }
++        return NO_POSITION;
++    }
++
+     // Check whether {@code dri} should be added into mDisplayList.
+     private boolean shouldAddResolveInfo(DisplayResolveInfo dri) {
+         // Checks if this info is already listed in callerTargets.
+diff --git a/java/src/com/android/intentresolver/ChooserStackedAppDialogFragment.java b/java/src/com/android/intentresolver/ChooserStackedAppDialogFragment.java
+index 30e69c18d4296f8185b5919fa90bd9a7d48b97dd..67e6c372ded3f6bac91006d0c53f95d91f9befcf 100644
+--- a/java/src/com/android/intentresolver/ChooserStackedAppDialogFragment.java
++++ b/java/src/com/android/intentresolver/ChooserStackedAppDialogFragment.java
+@@ -37,33 +37,25 @@ public class ChooserStackedAppDialogFragment extends ChooserTargetActionsDialogF
+     /**
+      * Display a fragment for the user to select one of the members of a target "stack."
+      * @param stackedTarget The display info for the full stack to select within.
+-     * @param stackedTargetParentWhich The "which" value that the {@link ChooserActivity} uses to
+-     * identify the {@code stackedTarget} as presented in the chooser menu UI. If the user selects
+-     * a target in this fragment, the selection will be saved in the {@link MultiDisplayResolveInfo}
+-     * and then the {@link ChooserActivity} will receive a {@code #startSelected()} callback using
+-     * this "which" value to identify the stack that's now unambiguously resolved.
++     * If the user selects a target in this fragment, the {@link ChooserActivity} finds the stack in
++     * its list again, as its position may have changed, then saves the selection and starts it.
+      * @param userHandle
+-     *
+-     * TODO: consider taking a client-provided callback instead of {@code stackedTargetParentWhich}
+-     * to avoid coupling with {@link ChooserActivity}'s mechanism for handling the selection.
+      */
+     public static void show(
+             FragmentManager fragmentManager,
+             MultiDisplayResolveInfo stackedTarget,
+-            int stackedTargetParentWhich,
+             UserHandle userHandle) {
+         ChooserStackedAppDialogFragment fragment = new ChooserStackedAppDialogFragment(
+-                stackedTarget, stackedTargetParentWhich, userHandle);
++                stackedTarget, userHandle);
+         fragment.show(fragmentManager, TARGET_DETAILS_FRAGMENT_TAG);
+     }
+ 
+     private final MultiDisplayResolveInfo mMultiDisplayResolveInfo;
+-    private final int mParentWhich;
+ 
+     @Override
+     public void onClick(DialogInterface dialog, int which) {
+-        mMultiDisplayResolveInfo.setSelected(which);
+-        ((StartsSelectedItem) getActivity()).startSelected(mParentWhich, false, true);
++        ((ChooserActivity) getActivity())
++                .startSelectedFromStack(mMultiDisplayResolveInfo, which);
+         dismiss();
+     }
+ 
+@@ -82,10 +74,8 @@ public class ChooserStackedAppDialogFragment extends ChooserTargetActionsDialogF
+ 
+     private ChooserStackedAppDialogFragment(
+             MultiDisplayResolveInfo stackedTarget,
+-            int stackedTargetParentWhich,
+             UserHandle userHandle) {
+         super(stackedTarget.getAllDisplayTargets(), userHandle);
+         mMultiDisplayResolveInfo = stackedTarget;
+-        mParentWhich = stackedTargetParentWhich;
+     }
+ }
 diff --git a/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java b/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
 index f192d4463fbf196e756aca488ddaf73f32d91d7c..9002badf3b6c7fa30e30507ab8e31f3e288f3a06 100644
 --- a/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
@@ -1149,69 +1253,174 @@ index 68abd59896345a3f392e291123fdc9d8537f2456..10a89b8af937163067d743b083efa794
      @Override
      public void onDrawForeground(@NonNull Canvas canvas) {
          if (mScrollIndicatorDrawable != null) {
-diff --git a/tests/unit/src/com/android/intentresolver/ChooserListAdapterTest.kt b/tests/unit/src/com/android/intentresolver/ChooserListAdapterTest.kt
-index f2323417ce8873d94a26ccf643744801e80c89a3..a152fa8236c887b8831687fc48cd9b95c5b30522 100644
---- a/tests/unit/src/com/android/intentresolver/ChooserListAdapterTest.kt
-+++ b/tests/unit/src/com/android/intentresolver/ChooserListAdapterTest.kt
-@@ -169,6 +169,61 @@ class ChooserListAdapterTest {
-         assertThat(view.contentDescription).isEqualTo("$appLabel. Pinned")
-     }
+diff --git a/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt b/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt
+index bf5d5f6bd432433ff599fe49ab7dcadd6f5016e3..be8bc982a65655cf6f4c94f722c176bad5661e51 100644
+--- a/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt
++++ b/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt
+@@ -16,20 +16,25 @@
  
+ package com.android.intentresolver
+ 
++import android.content.ComponentName
+ import android.content.Context
+ import android.content.Intent
+ import android.content.pm.PackageManager
+ import android.content.pm.PackageManager.ComponentInfoFlags
++import android.content.res.Configuration
+ import android.os.UserHandle
+ import android.os.UserManager
+ import android.view.LayoutInflater
+ import com.android.intentresolver.ResolverDataProvider.createActivityInfo
+ import com.android.intentresolver.ResolverDataProvider.createResolvedComponentInfo
++import com.android.intentresolver.chooser.DisplayResolveInfo
++import com.android.intentresolver.chooser.MultiDisplayResolveInfo
+ import com.android.intentresolver.icons.TargetDataLoader
+ import com.android.intentresolver.logging.FakeEventLog
+ import com.android.intentresolver.util.TestExecutor
+ import com.android.internal.logging.InstanceId
+ import com.google.common.truth.Truth.assertThat
++import java.util.Locale
+ import org.junit.Test
+ import org.mockito.kotlin.any
+ import org.mockito.kotlin.doAnswer
+@@ -45,6 +50,7 @@ class ChooserListAdapterDataTest {
+     private val resources =
+         mock<android.content.res.Resources> {
+             on { getInteger(R.integer.config_maxShortcutTargetsPerApp) } doReturn 2
++            on { configuration } doReturn Configuration().apply { locale = Locale.US }
+         }
+     private val context =
+         mock<Context> {
+@@ -170,4 +176,132 @@ class ChooserListAdapterDataTest {
+         // we don't reset placeholder count (legacy logic, likely an oversight?)
+         assertThat(testSubject.displayResolveInfoCount).isEqualTo(resolvedTargets.size - 1)
+     }
++
++    @Test
++    fun selectFromStack_peopleArrivedMeanwhile_startsTheStack() {
++        val testSubject = createAdapterWithStack()
++        testSubject.setQuery("an")
++        val stack = testSubject.getItem(0) as MultiDisplayResolveInfo
++
++        // The user looks at the stack's dialog while a matching person arrives
++        testSubject.addPerson("Anna")
++        assertThat(testSubject.getItem(0)?.displayLabel).isEqualTo("Anna")
++
++        val position = testSubject.selectFromStack(stack, 1)
++
++        assertThat(testSubject.getItem(position)).isSameInstanceAs(stack)
++        assertThat(stack.selectedTarget).isSameInstanceAs(stack.allDisplayTargets[1])
++    }
++
++    @Test
++    fun selectFromStack_appsLoadedAgain_selectsNothing() {
++        val testSubject = createAdapterWithStack()
++        testSubject.setQuery("an")
++        val stack = testSubject.getItem(0) as MultiDisplayResolveInfo
++
++        testSubject.loadApps()
++
++        assertThat(testSubject.getItem(0)).isInstanceOf(MultiDisplayResolveInfo::class.java)
++        assertThat(testSubject.selectFromStack(stack, 1))
++            .isEqualTo(ChooserListAdapter.NO_POSITION)
++        assertThat(stack.hasSelected()).isFalse()
++    }
++
++    @Test
++    fun selectFromStack_listOfAnotherProfile_selectsNothing() {
++        val stackOwner = createAdapterWithStack()
++        stackOwner.setQuery("an")
++        val stack = stackOwner.getItem(0) as MultiDisplayResolveInfo
++        val otherProfile = createAdapterWithStack()
++        otherProfile.setQuery("an")
++
++        assertThat(otherProfile.selectFromStack(stack, 1))
++            .isEqualTo(ChooserListAdapter.NO_POSITION)
++        assertThat(stack.hasSelected()).isFalse()
++        assertThat((otherProfile.getItem(0) as MultiDisplayResolveInfo).hasSelected()).isFalse()
++    }
++
 +    @Test
 +    fun search_nameOfAnAppFindsNoPeople() {
-+        val adapter = createAdapterWithPeople("Anna", "Bohdan")
++        val testSubject = createAdapterWithStack()
++        testSubject.addPerson("Bohdan")
 +
-+        adapter.setQuery(appLabel)
++        testSubject.setQuery("android")
 +
-+        assertThat(adapter.serviceTargetCount).isEqualTo(0)
-+        assertThat(adapter.count).isEqualTo(0)
-+        assertThat(adapter.isFirstFoundCertain).isFalse()
++        assertThat(testSubject.count).isEqualTo(1)
++        assertThat(testSubject.getItem(0)?.displayLabel).isEqualTo("Android")
++        assertThat(testSubject.isFirstFoundCertain).isTrue()
 +    }
 +
 +    @Test
-+    fun search_enterTakesAPersonOnlyIfThereIsNoOther() {
-+        val adapter = createAdapterWithPeople("Anna", "Annabel")
-+        assertThat(adapter.isFirstFoundCertain).isFalse()
++    fun search_enterTakesAPersonOnlyIfThereIsNoOtherResult() {
++        val testSubject = createAdapterWithStack()
++        testSubject.addPerson("Anna")
++        testSubject.addPerson("Annabel")
++        assertThat(testSubject.isFirstFoundCertain).isFalse()
 +
-+        adapter.setQuery("anna")
-+        assertThat(adapter.count).isEqualTo(2)
-+        assertThat(adapter.isFirstFoundCertain).isFalse()
++        // Two people and the app
++        testSubject.setQuery("an")
++        assertThat(testSubject.count).isEqualTo(3)
++        assertThat(testSubject.isFirstFoundCertain).isFalse()
 +
-+        adapter.setQuery("annab")
-+        assertThat(adapter.count).isEqualTo(1)
-+        assertThat(adapter.getItem(0).displayLabel).isEqualTo("Annabel")
-+        assertThat(adapter.isFirstFoundCertain).isTrue()
++        testSubject.setQuery("anna")
++        assertThat(testSubject.count).isEqualTo(2)
++        assertThat(testSubject.isFirstFoundCertain).isFalse()
++
++        testSubject.setQuery("annab")
++        assertThat(testSubject.count).isEqualTo(1)
++        assertThat(testSubject.getItem(0)?.displayLabel).isEqualTo("Annabel")
++        assertThat(testSubject.isFirstFoundCertain).isTrue()
 +    }
 +
-+    private fun createAdapterWithPeople(vararg names: String): ChooserListAdapter {
-+        val adapter =
-+            ChooserListAdapter(
++    /** One app named "Android" with two activities, which the list shows as a stack. */
++    private fun createAdapterWithStack(): ChooserListAdapter {
++        whenever(context.createContextAsUser(any(), any())).thenReturn(context)
++        whenever(
++                resolverListController.getResolversForIntentAsUser(true, payloadIntents, userHandle)
++            )
++            .thenAnswer {
++                arrayListOf("First", "Second").mapTo(ArrayList()) {
++                    createResolvedComponentInfo(ComponentName("app", it), targetIntent, userHandle)
++                }
++            }
++        whenever(targetDataLoader.getOrLoadLabel(any())).thenAnswer {
++            (it.arguments[0] as DisplayResolveInfo).displayLabel = "Android"
++        }
++        return ChooserListAdapter(
 +                context,
-+                emptyList(),
-+                emptyArray(),
++                payloadIntents,
++                /*initialIntents=*/ null,
 +                resolverListController,
 +                userHandle,
-+                Intent(Intent.ACTION_SEND),
-+                Intent(),
-+                mock(),
++                targetIntent,
++                referrerFillInIntent,
++                resolverListCommunicator,
 +                packageManager,
-+                mEventLog,
-+                8,
-+                null,
-+                mTargetDataLoader,
++                FakeEventLog(InstanceId.fakeInstanceId(1)),
++                /*maxRankedTargets=*/ 2,
++                /*initialIntentsUserSpace=*/ userHandle,
++                targetDataLoader,
++                backgroundExecutor,
++                immediateExecutor,
 +            )
-+        adapter.addServiceResults(
-+            createDisplayResolveInfo(),
-+            names
-+                .map { createChooserTarget(it, 0.5f, ComponentName("pkg", "Class"), it) }
-+                .toMutableList(),
++            .apply { loadApps() }
++    }
++
++    private fun ChooserListAdapter.loadApps() {
++        rebuildList(true)
++        backgroundExecutor.runUntilIdle()
++        updateAlphabeticalList(true) {}
++        backgroundExecutor.runUntilIdle()
++    }
++
++    private fun ChooserListAdapter.addPerson(name: String) =
++        addServiceResults(
++            /*origTarget=*/ null,
++            mutableListOf(createChooserTarget(name, 0.5f, ComponentName("chat", "Chat"), name)),
 +            ChooserActivity.TARGET_TYPE_CHOOSER_TARGET,
 +            emptyMap(),
 +            emptyMap(),
 +        )
-+        return adapter
-+    }
-+
-     private fun createSelectableTargetInfo(isPinned: Boolean = false): TargetInfo {
-         val shortcutInfo =
-             createShortcutInfo("id-1", ComponentName("pkg", "Class"), 1).apply {
+ }
