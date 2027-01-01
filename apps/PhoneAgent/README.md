@@ -59,7 +59,7 @@ To run the action policy and cancellation tests with `check.sh`, set `ANDROID_JS
 
 ## System controls without Phone Use
 
-The same app lets a local T3 chat read and change media volume and screen brightness in the background. Phone access, the accessibility service and the screen in front do not matter. [PhoneAgentApp](src/org/jesusos/phoneagent/PhoneAgentApp.java) opens the separate abstract socket `org.jesusos.system.v1` when the owner first unlocks the phone.
+The same app lets a local T3 chat read and change ordinary phone settings in the background. Phone access, the accessibility service and the screen in front do not matter. [PhoneAgentApp](src/org/jesusos/phoneagent/PhoneAgentApp.java) opens the separate abstract socket `org.jesusos.system.v1` when the owner first unlocks the phone.
 
 Only the local agent runtime can use it: UID 5901 with the exact socket label `u:r:jesus_runtime:s0`. Unlike the Phone Use socket, it refuses the assistant. The `su` exception for a sideloaded controller on the test emulator still applies. Each connection carries one JSON line of up to 1 KiB and one reply.
 
@@ -70,20 +70,54 @@ Only the local agent runtime can use it: UID 5901 with the exact socket label `u
 {"ok":false,"error":"unverified"}
 ```
 
+These changes ask nobody, so the list in [SystemEndpoint](src/org/jesusos/phoneagent/SystemEndpoint.java) is closed and holds only ordinary, reversible settings. Anything that affects security, privacy, accounts or apps needs an approved device action instead.
+
+| Setting                                                                             | Value                                                                | Mode                                     |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------- |
+| `brightness`                                                                        | 1 to 255 on Android’s linear scale, not the percentage of the slider | `manual`, `adaptive`                     |
+| `adaptive_brightness`                                                               | 0 or 1                                                               | `off`, `on`                              |
+| `screen_timeout`                                                                    | 15 to 1800 seconds                                                   | `normal`                                 |
+| `auto_rotate`                                                                       | 0 or 1. Turning it off locks the present rotation                    | `off`, `on`                              |
+| `screen_rotation`                                                                   | 0 to 3 quarter turns. Only with auto-rotate off                      | `locked`, `automatic`                    |
+| `media_volume`, `ring_volume`, `notification_volume`, `alarm_volume`, `call_volume` | Android’s steps. Zero mutes, where Android allows it                 | `normal`, `muted`, `fixed`               |
+| `ringer_mode`                                                                       | 0 silent, 1 vibrate, 2 normal                                        | `silent`, `vibrate`, `normal`            |
+| `wifi`, `bluetooth`                                                                 | 0 or 1                                                               | `off`, `turning_on`, `on`, `turning_off` |
+| `battery_level`                                                                     | 0 to 100, read only                                                  | `charging`, `discharging`                |
+| `battery_saver`                                                                     | 0 or 1, read only                                                    | `off`, `on`                              |
+
 - `value` is always read from Android after the change. It can differ from the request: the endpoint limits it to `min` and `max`, and Android can apply its own limit. Compare the two.
-- Brightness uses Android’s linear scale from 1 to 255, not the percentage of the slider. A panel can have a higher physical minimum than the stored value shows. The mode is `manual` or `adaptive`. A change never turns adaptive brightness off, so Android can move the value again.
-- Media volume uses Android’s steps. The mode is `normal`, `muted` or `fixed`. Zero mutes, and a higher value unmutes.
+- A change of brightness never turns adaptive brightness off, so Android can move the value again. A panel can have a higher physical minimum than the stored value shows.
+- `wifi` and `bluetooth` are switches only. Android reconnects to what the owner saved. There is no way to scan, pair, join a network or read a name or address. Android switches them in the background. The endpoint waits up to three seconds, then reports `turning_on` or `turning_off`. A radio that is turning on still has the value 0, and one that is turning off still has 1.
+- A request whose connection was closed while it waited for others changes nothing.
+- Dark theme, airplane mode and the Battery Saver switch need permissions that Android gives only to privileged apps, so they are not offered.
 
-| Error         | Meaning                                                                          |
-| ------------- | -------------------------------------------------------------------------------- |
-| `invalid`     | Unknown, missing or extra fields, or a value that is not an integer.             |
-| `locked`      | Another user is in front. An ordinary lock screen does not block these controls. |
-| `denied`      | **Modify system settings** is off for this app, or a device policy blocks it.    |
-| `fixed`       | This device has no adjustable volume.                                            |
-| `unavailable` | Android could not report the setting. Nothing was changed.                       |
-| `unverified`  | The change was sent, but the setting did not move or could not be read back.     |
+| Error           | Meaning                                                                          |
+| --------------- | -------------------------------------------------------------------------------- |
+| `invalid`       | Unknown, missing or extra fields, or a value that is not an integer.             |
+| `locked`        | Another user is in front. An ordinary lock screen does not block these controls. |
+| `needs_consent` | The owner has not given the access below.                                        |
+| `denied`        | **Modify system settings** is off for this app, or a device policy blocks it.    |
+| `airplane`      | Android lets only its own settings switch Wi-Fi in airplane mode.                |
+| `refused`       | Android did not accept the switch, for example in satellite mode.                |
+| `automatic`     | Auto-rotate is on, so a locked rotation would have no effect.                    |
+| `ringer`        | Vibrate or silent keeps the notification volume at zero.                         |
+| `fixed`         | This device has no adjustable volume.                                            |
+| `read_only`     | The setting can only be read.                                                    |
+| `unsupported`   | The phone has no such hardware.                                                  |
+| `cancelled`     | The caller closed the connection first.                                          |
+| `unavailable`   | Android could not report the setting. Nothing was changed.                       |
+| `unverified`    | The change was sent, but the setting did not move or could not be read back.     |
 
-The app is `persistent` because Android 17 silently ignores volume changes from a process without foreground audio control. Android keeps a persistent system app running and restarts it after a crash. This also applies to the accessibility service in the same process. Its one permission, `WRITE_SETTINGS`, is granted to apps in the system image. A sideloaded copy needs **Modify system settings** and is not kept running.
+Android asks the owner for two kinds of access, and nothing in the image grants them in advance. The agent can open the page with the device action `consent.open`, but only the user can allow it there.
+
+| Consent          | Needed for                                      | Where                                                     |
+| ---------------- | ----------------------------------------------- | --------------------------------------------------------- |
+| `bluetooth`      | Changing `bluetooth`. Reading works without it. | Android’s **Nearby devices** dialog, a runtime permission |
+| `do_not_disturb` | Entering or leaving silent mode                 | **Do Not Disturb access** in Android Settings             |
+
+[permissions.txt](permissions.txt) lists every permission of the app. Android grants `WRITE_SETTINGS` and lets an app switch Wi-Fi and Bluetooth only if it is in the system image. It does not have to be privileged. A sideloaded copy needs **Modify system settings**, and its radio switches answer `refused`.
+
+The app is `persistent` because Android 17 silently ignores volume changes from a process without foreground audio control. Android keeps a persistent system app running and restarts it after a crash. This also applies to the accessibility service in the same process. A sideloaded copy is not kept running.
 
 Android refuses to update an installed persistent app, so `adb install -r` fails with “Persistent apps are not updateable”. Use a fresh guest, or build the app into the image.
 

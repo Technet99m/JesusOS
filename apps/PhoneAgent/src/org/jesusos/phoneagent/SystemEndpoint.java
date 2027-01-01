@@ -1,6 +1,7 @@
 package org.jesusos.phoneagent;
 
 import android.content.Context;
+import android.media.AudioManager;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
 import android.os.SystemClock;
@@ -13,29 +14,42 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Lets the local agent runtime read and change media volume and brightness. It runs as long as the
- * process does. One thread answers one request per connection, so changes never overlap.
+ * Lets the local agent runtime read and change ordinary, reversible phone settings. The list is
+ * closed. Anything that affects security, privacy, accounts or apps does not belong here, because
+ * these changes ask nobody. It runs as long as the process does. One thread answers one request per
+ * connection, so changes never overlap.
  */
 final class SystemEndpoint extends Thread {
     private static final String NAME = "org.jesusos.system.v1";
     private final Context context;
     private final SystemControls controls;
-    private LocalSocket client; // Only this thread uses it.
 
-    SystemEndpoint(Context context, SystemControls.Gate gate) {
+    SystemEndpoint(Context context) {
         super("system-controls");
         this.context = context;
         controls =
                 new SystemControls(
                         context.getSystemService(UserManager.class)::isUserForeground,
-                        (name, from, to, max) -> {
-                            String refusal = gate.refusal(name, from, to, max);
-                            // The chat may have been stopped while the user decided.
-                            return refusal == null && gone() ? "unanswered" : refusal;
-                        },
-                        Map.of(
-                                "brightness", new Brightness(context),
-                                "media_volume", new MediaVolume(context)));
+                        Map.ofEntries(
+                                Map.entry("brightness", new Brightness(context)),
+                                Map.entry("adaptive_brightness", new AdaptiveBrightness(context)),
+                                Map.entry("screen_timeout", new ScreenTimeout(context)),
+                                Map.entry("auto_rotate", new AutoRotate(context)),
+                                Map.entry("screen_rotation", new ScreenRotation(context)),
+                                volume("media_volume", AudioManager.STREAM_MUSIC),
+                                volume("ring_volume", AudioManager.STREAM_RING),
+                                volume("notification_volume", AudioManager.STREAM_NOTIFICATION),
+                                volume("alarm_volume", AudioManager.STREAM_ALARM),
+                                volume("call_volume", AudioManager.STREAM_VOICE_CALL),
+                                Map.entry("ringer_mode", new RingerMode(context)),
+                                Map.entry("wifi", new Wifi(context)),
+                                Map.entry("bluetooth", new Bluetooth(context)),
+                                Map.entry("battery_level", Battery.level(context)),
+                                Map.entry("battery_saver", Battery.saver(context))));
+    }
+
+    private Map.Entry<String, SystemControls.Control> volume(String name, int stream) {
+        return Map.entry(name, new Volume(context, stream));
     }
 
     @Override
@@ -50,10 +64,11 @@ final class SystemEndpoint extends Thread {
         }
     }
 
-    private boolean gone() {
+    /** True if the runtime gave up, for example because earlier requests took too long. */
+    private static boolean gone(LocalSocket peer) {
         try {
-            client.setSoTimeout(1);
-            return client.getInputStream().read() < 0;
+            peer.setSoTimeout(1);
+            return peer.getInputStream().read() < 0;
         } catch (IOException waiting) {
             return false; // Nothing to read, so the runtime still waits for the answer.
         }
@@ -69,9 +84,10 @@ final class SystemEndpoint extends Thread {
             } catch (IOException | JSONException malformed) {
                 request = new JSONObject(); // Answered as invalid.
             }
-            this.client = peer;
             OutputStream out = peer.getOutputStream();
-            out.write((controls.answer(request) + "\n").getBytes(StandardCharsets.UTF_8));
+            out.write(
+                    (controls.answer(request, () -> gone(peer)) + "\n")
+                            .getBytes(StandardCharsets.UTF_8));
             out.flush();
         } catch (IOException | RuntimeException gone) {
             // The runtime reports a missing reply as an unknown outcome.

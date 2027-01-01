@@ -139,16 +139,72 @@ func TestSettingsResults(t *testing.T) {
 	}
 }
 
+func TestSwitchResults(t *testing.T) {
+	for _, test := range []struct {
+		tool, args, reply, want string
+		failed                  bool
+	}{
+		{"system_set", `{"setting":"wifi","value":1}`, `{"ok":true,"setting":"wifi","value":1,"min":0,"max":1,"mode":"on"}`,
+			`{"setting":"wifi","requested":1,"value":1,"min":0,"max":1,"mode":"on"}`, false},
+		// Not done yet is neither a success nor a failure.
+		{"system_set", `{"setting":"bluetooth","value":1}`, `{"ok":true,"setting":"bluetooth","value":0,"min":0,"max":1,"mode":"turning_on"}`,
+			`"value":0,"min":0,"max":1,"mode":"turning_on","note":"Android is still turning it on. Call system_get again before you say that it is done."}`, false},
+		{"system_get", `{"setting":"wifi"}`, `{"ok":true,"setting":"wifi","value":1,"min":0,"max":1,"mode":"turning_off"}`,
+			`"note":"Android is still turning it off.`, false},
+		{"system_get", `{"setting":"battery_level"}`, `{"ok":true,"setting":"battery_level","value":64,"min":0,"max":100,"mode":"charging"}`,
+			`{"setting":"battery_level","value":64,"min":0,"max":100,"mode":"charging"}`, false},
+		{"system_get", `{"setting":"screen_rotation"}`, `{"ok":true,"setting":"screen_rotation","value":1,"min":0,"max":3,"mode":"automatic"}`,
+			`"note":"Auto-rotate is on, so Android does not use this value now."`, false},
+		{"system_set", `{"setting":"wifi","value":0}`, `{"ok":false,"error":"airplane"}`, "Quick Settings. Nothing was changed.", true},
+		{"system_set", `{"setting":"wifi","value":0}`, `{"ok":false,"error":"refused"}`, "Android refused to switch it. Nothing was changed.", true},
+		{"system_set", `{"setting":"wifi","value":0}`, `{"ok":false,"error":"unverified"}`, "did not take effect", true},
+		{"system_set", `{"setting":"screen_rotation","value":1}`, `{"ok":false,"error":"automatic"}`, "Set auto_rotate to 0 first if the user wants that. Nothing was changed.", true},
+		// Each missing access names itself, and only the user can give it.
+		{"system_set", `{"setting":"bluetooth","value":1}`, `{"ok":false,"error":"needs_consent"}`, `consent "bluetooth". Only the user can allow it there. Nothing was changed.`, true},
+		{"system_set", `{"setting":"ringer_mode","value":0}`, `{"ok":false,"error":"needs_consent"}`, `consent "do_not_disturb". Only the user`, true},
+		{"system_set", `{"setting":"ring_volume","value":4}`, `{"ok":false,"error":"needs_consent"}`, `consent "do_not_disturb". Only the user`, true},
+		{"system_get", `{"setting":"bluetooth"}`, `{"ok":false,"error":"needs_consent"}`, "no valid answer", true},
+	} {
+		c := settings(t, replies(test.reply))
+		c.start(test.tool, test.args)
+		content, failed := c.result()
+		if text := content[0]["text"]; failed != test.failed || !strings.Contains(text, test.want) {
+			t.Errorf("%s %s: %v %s", test.args, test.reply, failed, text)
+		}
+	}
+}
+
+// The prompt-free list is closed. Adding to it must be a deliberate change of this test.
+func TestSettingsList(t *testing.T) {
+	const levels = "brightness adaptive_brightness screen_timeout auto_rotate screen_rotation media_volume ring_volume notification_volume alarm_volume call_volume ringer_mode wifi bluetooth"
+	if got := strings.Join(settingNames(true), " "); got != levels {
+		t.Errorf("can change %s", got)
+	}
+	if got := strings.Join(settingNames(false), " "); got != levels+" battery_level battery_saver" {
+		t.Errorf("can read %s", got)
+	}
+	for _, s := range controls {
+		if !word.MatchString(s.name) || s.consent != "" && settingConsents[s.consent] == "" {
+			t.Errorf("incomplete: %+v", s)
+		}
+	}
+}
+
 func TestMalformedSettingsStayHere(t *testing.T) {
 	c := settings(t, replies(`{}`))
 	for _, test := range [][2]string{
-		{"system_get", `null`}, {"system_get", `{}`}, {"system_get", `{"setting":"wifi"}`}, {"system_get", `{"setting":1}`},
+		{"system_get", `null`}, {"system_get", `{}`}, {"system_get", `{"setting":"airplane_mode"}`}, {"system_get", `{"setting":1}`},
 		{"system_get", `{"setting":"brightness","value":1}`},
 		{"system_set", `{"setting":"brightness"}`}, {"system_set", `{"setting":"screen_brightness_mode","value":0}`},
 		{"system_set", `{"setting":"brightness","value":"10"}`}, {"system_set", `{"setting":"brightness","value":1.5}`},
 		{"system_set", `{"setting":"brightness","value":null}`}, {"system_set", `{"setting":"brightness","value":1000001}`},
 		{"system_set", `{"setting":"brightness","value":99999999999999999999}`},
 		{"system_set", `{"setting":"brightness","value":1,"mode":"manual"}`},
+		// Switches have no range that a wrong value could be limited to.
+		{"system_set", `{"setting":"wifi","value":2}`}, {"system_set", `{"setting":"bluetooth","value":-1}`},
+		{"system_set", `{"setting":"wifi","value":true}`}, {"system_set", `{"setting":"wifi","value":1,"ssid":"Home"}`},
+		{"system_set", `{"setting":"screen_rotation","value":4}`}, {"system_set", `{"setting":"ringer_mode","value":3}`},
+		{"system_set", `{"setting":"battery_saver","value":1}`}, {"system_set", `{"setting":"battery_level","value":100}`},
 	} {
 		c.start(test[0], test[1])
 		if content, failed := c.result(); !failed || !strings.HasSuffix(content[0]["text"], "Nothing was sent.") {

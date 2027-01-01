@@ -1,4 +1,4 @@
-// Cross-layer check of background media volume and brightness. The real phone-mcp talks to
+// Cross-layer check of the background phone settings. The real phone-mcp talks to
 // the real Android endpoint over its abstract socket, in a private namespace. Only the
 // Android framework is simulated, so this needs no device and changes no host setting.
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
@@ -16,6 +16,8 @@ const json = process.env.ANDROID_JSON_JAR;
 const check = test.skipIf(!json);
 const root = join(import.meta.dir, "../..");
 const fakes = join(import.meta.dir, "system-controls");
+// Shared with the endpoint's own test.
+const device = join(root, "apps/PhoneAgent/tests/device");
 const initial = {
   trusted_runtime: 1,
   owner_foreground: 1,
@@ -27,11 +29,27 @@ const initial = {
   volume_min: 0,
   volume_max: 25,
   volume_fixed: 0,
-  // "Ask me before changing settings" is off, as on a new phone.
-  ask_settings: 0,
-  ask_answer: 0,
+  volume_2: 5,
+  ringer: 2,
+  policy_access: 0,
+  vibrator: 1,
+  screen_off_timeout: 60000,
+  accelerometer: 1,
+  accelerometer_rotation: 1,
+  user_rotation: 3,
+  display_rotation: 0,
+  airplane_mode_on: 0,
+  // Android's own numbers for on: WIFI_STATE_ENABLED and STATE_ON.
+  wifi: 3,
+  bluetooth: 12,
+  bluetooth_present: 1,
+  bluetooth_connect: 1,
+  radio_polls: 3,
+  radio_refuses: 0,
+  radio_ignores: 0,
+  battery: 64,
+  charging: 0,
 };
-const answer = { waiting: 0, allowed: 1, refused: 2, late: 3 };
 type Name = keyof typeof initial;
 let dir: string;
 let android: Bun.Subprocess<"ignore", "pipe", "inherit">;
@@ -68,12 +86,24 @@ beforeAll(async () => {
     "PhoneAgentApp",
     "SystemEndpoint",
     "SystemControls",
+    "StoredSetting",
     "Brightness",
-    "MediaVolume",
+    "AdaptiveBrightness",
+    "ScreenTimeout",
+    "AutoRotate",
+    "ScreenRotation",
+    "Volume",
+    "RingerMode",
+    "Radio",
+    "Wifi",
+    "Bluetooth",
+    "Battery",
     "JsonLine",
   ].map((name) => join(source, name + ".java"));
-  const fake = [...new Bun.Glob("**/*.java").scanSync(fakes)].map((file) =>
-    join(fakes, file),
+  const fake = [fakes, device].flatMap((from) =>
+    [...new Bun.Glob("**/*.java").scanSync(from)].map((file) =>
+      join(from, file),
+    ),
   );
   build(
     ["javac", "--release", "17", "-Xlint:all", "-Werror", "-cp", json].concat(
@@ -253,53 +283,76 @@ check("accepts no other setting, field or raw command", async () => {
   expect(state()).toEqual(initial);
 });
 
-check("asks the user first only if they want that", async () => {
-  const louder: Call = ["system_set", { setting: "media_volume", value: 90 }];
-  await chat([louder]);
-  expect(log).not.toContain("asked");
-
-  setState({ ask_settings: 1, ask_answer: answer.allowed });
-  const [changed, same, read] = await chat([
-    louder,
-    louder,
-    ["system_get", { setting: "media_volume" }],
+check("switches the radios and waits until Android is done", async () => {
+  const results = await chat([
+    ["system_set", { setting: "wifi", value: 0 }],
+    ["system_set", { setting: "bluetooth", value: 0 }],
+    ["system_set", { setting: "bluetooth", value: 1 }],
+    ["system_get", { setting: "wifi" }],
   ]);
-  expect(changed).toMatchObject({ requested: 90, value: 25, clamped: true });
-  expect(same).toMatchObject({ value: 25 });
-  expect(read).toMatchObject({ value: 25 });
-  // With the value that Android would really set, and only for a change.
-  expect(log.match(/asked .*/g)).toEqual(["asked media_volume 5 25 25"]);
+  expect(results[0]).toMatchObject({ requested: 0, value: 0, mode: "off" });
+  expect(results[1]).toMatchObject({ requested: 0, value: 0, mode: "off" });
+  expect(results[2]).toMatchObject({ requested: 1, value: 1, mode: "on" });
+  expect(results[3]).toMatchObject({ setting: "wifi", value: 0, mode: "off" });
+  expect(state()).toEqual({ ...initial, wifi: 1 });
 });
 
-check("without the user's OK nothing changes", async () => {
-  for (const [given, reason] of [
-    [answer.refused, "said no"],
-    [answer.late, "did not answer"],
-  ] as const) {
-    const asking = { ask_settings: 1, ask_answer: given };
-    setState(asking);
-    const results = await chat([
-      ["system_set", { setting: "brightness", value: 60 }],
-      ["system_set", { setting: "media_volume", value: 12 }],
-    ]);
-    for (const result of results) {
-      expect(result.failed).toContain(reason);
-      expect(result.failed).toContain("Nothing was changed");
-    }
-    expect(state()).toEqual({ ...initial, ...asking });
+check("says when a radio is still switching", async () => {
+  setState({ radio_polls: 10000 });
+  const [slow] = await chat([["system_set", { setting: "wifi", value: 0 }]]);
+  expect(slow).toMatchObject({ requested: 0, value: 1, mode: "turning_off" });
+  expect(slow.note).toContain("still turning it off");
+});
+
+check("changes nothing that Android or the owner did not allow", async () => {
+  const wifi: Call = ["system_set", { setting: "wifi", value: 0 }];
+  const bluetooth: Call = ["system_set", { setting: "bluetooth", value: 0 }];
+  const silent: Call = ["system_set", { setting: "ringer_mode", value: 0 }];
+  const cases: [Partial<Record<Name, number>>, Call, string][] = [
+    [{ airplane_mode_on: 1 }, wifi, "Airplane mode is on"],
+    [{ radio_refuses: 1 }, wifi, "Android refused to switch it"],
+    [{ bluetooth_connect: 0 }, bluetooth, 'consent "bluetooth"'],
+    [{}, silent, 'consent "do_not_disturb"'],
+    [{ owner_foreground: 0 }, bluetooth, "unlock it"],
+  ];
+  for (const [change, call, reason] of cases) {
+    setState(change);
+    const [result] = await chat([call]);
+    expect(result.failed).toContain(reason);
+    expect(result.failed).toContain("Nothing was changed");
+    expect(state()).toEqual({ ...initial, ...change });
   }
 });
 
-check("a late OK for a chat that has ended changes nothing", async () => {
-  setState({ ask_settings: 1, ask_answer: answer.waiting });
-  const guest = open([["system_set", { setting: "brightness", value: 60 }]]);
-  for (let n = 0; n < 200 && !log.includes("asked"); n++) await Bun.sleep(25);
-  expect(log).toContain("asked brightness 100 60 255");
-  guest.kill("SIGKILL");
-  await guest.exited;
-  setState({ ask_settings: 1, ask_answer: answer.allowed });
-  // Android serves one request at a time, so the first one is over when this one is answered.
+check("locks the screen's rotation where it is", async () => {
+  setState({ display_rotation: 1 });
+  const results = await chat([
+    ["system_set", { setting: "screen_rotation", value: 2 }],
+    ["system_set", { setting: "auto_rotate", value: 0 }],
+    ["system_get", { setting: "screen_rotation" }],
+    ["system_set", { setting: "screen_timeout", value: 300 }],
+    ["system_get", { setting: "battery_level" }],
+  ]);
+  expect(results[0].failed).toContain("Auto-rotate is on");
+  expect(results[1]).toMatchObject({ value: 0, mode: "off" });
+  expect(results[2]).toMatchObject({ value: 1, mode: "locked" });
+  expect(results[3]).toMatchObject({ value: 300, min: 15, max: 1800 });
+  expect(results[4]).toMatchObject({ value: 64, mode: "discharging" });
+  expect(state().screen_off_timeout).toBe(300000);
+});
+
+check("a request of a chat that has ended changes nothing", async () => {
+  // Android serves one request at a time. The slow one keeps the other waiting.
+  setState({ radio_polls: 10000 });
+  const slow = open([["system_set", { setting: "wifi", value: 0 }]]);
+  for (let n = 0; n < 200 && !log.includes("request"); n++) await Bun.sleep(25);
+  const ended = open([["system_set", { setting: "brightness", value: 60 }]]);
+  await Bun.sleep(1000);
+  ended.kill("SIGKILL");
+  await ended.exited;
+  await slow.exited;
   const [light] = await chat([["system_get", { setting: "brightness" }]]);
+  expect(log.match(/request/g)).toHaveLength(3);
   expect(light).toMatchObject({ value: 100 });
   expect(state().screen_brightness).toBe(100);
 });
