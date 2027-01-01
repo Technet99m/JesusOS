@@ -37,7 +37,7 @@ Item {
                     Label {
                         id: value
                         text: page.digits.padStart(6, "0").slice(unit.index * 2, unit.index * 2 + 2)
-                        font.pixelSize: page.width < 360 ? 44 : 54
+                        font.pixelSize: page.width < 360 || (page.wide && page.width < 540) ? 44 : 54
                         font.weight: Font.Light
                         color: page.digits.length > (2 - unit.index) * 2 ? MobileTheme.accent : MobileTheme.tone("#7f9b9a")
                     }
@@ -185,16 +185,18 @@ Item {
         x: !page.wide ? (parent.width - width) / 2 : page.entry ? parent.width * 0.75 - width / 2 : parent.width - width - 20
         y: !page.wide ? parent.height - height - 28 : page.entry ? parent.height / 2 + 8 : (parent.height - height) / 2
         spacing: 12
+        readonly property real buttonLimit: page.wide && cancel.visible ? page.width / 4 - 12 : 140
         ClockButton {
+            id: cancel
             visible: page.adding && page.clockState.timers.length > 0
-            width: 120
+            width: Math.min(120, parent.buttonLimit)
             height: 64
             mono: page.mono
             label: "Cancel"
             onTapped: page.adding = false
         }
         ClockButton {
-            width: page.entry ? 140 : 64
+            width: page.entry ? Math.min(140, parent.buttonLimit) : 64
             height: 64
             radius: page.entry ? 20 : 32
             mono: page.mono

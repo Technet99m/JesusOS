@@ -11,7 +11,7 @@ PanelWindow {
     required property string text
     required property int more
     required property string againLabel
-    readonly property bool wide: width >= 560 && width > height
+    readonly property bool wide: width >= 460 && width > height
     signal stopped
     signal again
     screen: Quickshell.screens.find(s => s.name === "DSI-1") || Quickshell.screens[0]

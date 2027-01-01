@@ -25,7 +25,8 @@ Item {
         required property int initial
         property var format: n => Time.two(n)
         readonly property alias value: tumbler.currentIndex
-        width: page.wide ? 102 : 120
+        // Leave room for all seven days and the three editor actions.
+        width: page.wide ? Math.min(102, (page.width - 300) / 2) : 120
         spacing: 4
         function step(by) {
             tumbler.currentIndex = (tumbler.currentIndex + by + count) % count

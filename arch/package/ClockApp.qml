@@ -6,7 +6,7 @@ FloatingWindow {
     id: app
     required property string mono
     required property ClockState clockState
-    readonly property bool wide: width >= 560 && width > height
+    readonly property bool wide: width >= 460 && width > height
     property string page: "Clock"
     title: "Clock"
     color: MobileTheme.background
