@@ -568,6 +568,24 @@ index 0000000000000000000000000000000000000000..11f4a6c15415e910d137d41f2bfc8c06
 +        android:fillColor="#FFF"
 +        android:pathData="M4,2h16a2,2 0 0 1 2,2v12a2,2 0 0 1 -2,2H6l-4,4V4a2,2 0 0 1 2,-2z" />
 +</vector>
+diff --git a/packages/SystemUI/res/drawable/jesus_corner_window.xml b/packages/SystemUI/res/drawable/jesus_corner_window.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..217f18da6fb7bfbcb228431a4d1a1d6c62ebc4f4
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/jesus_corner_window.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <corners android:radius="@dimen/notification_corner_radius" />
++    <solid android:color="@color/materialColorSurface" />
++    <stroke
++        android:width="@dimen/jesus_border_width"
++        android:color="@color/materialColorPrimary" />
++</shape>
 diff --git a/packages/SystemUI/res/drawable/jesus_menu_row.xml b/packages/SystemUI/res/drawable/jesus_menu_row.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..0b5cd7f424885435827338788ffb9e8b89427d5e
@@ -824,6 +842,51 @@ index 9864bab5847bdeba887f7d5c54c0442f069bd8ee..fda70ce49b16b311fd57ee706f188efd
      app:layout_constraintStart_toStartOf="parent"
      app:layout_constraintEnd_toEndOf="parent"
      app:layout_constraintWidth_max="382dp"
+diff --git a/packages/SystemUI/res/layout/jesus_corner_window.xml b/packages/SystemUI/res/layout/jesus_corner_window.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..733148d6cc383730773e7dd2d1589ea1a1dc529e
+--- /dev/null
++++ b/packages/SystemUI/res/layout/jesus_corner_window.xml
+@@ -0,0 +1,39 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/jesus_corner_window"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content">
++
++    <TextView
++        android:id="@+id/jesus_corner_window_text"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="@dimen/jesus_corner_window_title_overlap"
++        android:background="@drawable/jesus_corner_window"
++        android:ellipsize="end"
++        android:fontFamily="variable-body-medium"
++        android:maxLines="3"
++        android:paddingHorizontal="14dp"
++        android:paddingTop="14dp"
++        android:paddingBottom="12dp"
++        android:textColor="@color/materialColorOnSurface"
++        android:textSize="15sp" />
++
++    <!-- Covers the border, as the titles of the other frames do -->
++    <TextView
++        android:id="@+id/jesus_corner_window_app"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginHorizontal="10dp"
++        android:background="@color/materialColorSurface"
++        android:ellipsize="end"
++        android:fontFamily="variable-label-medium-emphasized"
++        android:maxLines="1"
++        android:paddingHorizontal="6dp"
++        android:textColor="@color/materialColorPrimary"
++        android:textSize="@dimen/jesus_frame_title_size" />
++</FrameLayout>
 diff --git a/packages/SystemUI/res/layout/jesus_lockscreen_foot.xml b/packages/SystemUI/res/layout/jesus_lockscreen_foot.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..abd4d029a26841f6776989f4d72c0d6c261b3b78
@@ -1270,10 +1333,10 @@ index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..cdf902606c67432bd92d6233708ffcb5
      <dimen name="volume_dialog_half_opened_offset">-128dp</dimen>
 diff --git a/packages/SystemUI/res/values/jesus_dimens.xml b/packages/SystemUI/res/values/jesus_dimens.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..6d8453e71a1c2f4c0086add38ff15dccddc905c3
+index 0000000000000000000000000000000000000000..36667a546dcee45253656389cd39d5a05ca0387a
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_dimens.xml
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,55 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -1323,6 +1386,11 @@ index 0000000000000000000000000000000000000000..6d8453e71a1c2f4c0086add38ff15dcc
 +    <dimen name="jesus_menu_icon_gap">16dp</dimen>
 +    <dimen name="jesus_menu_text_size">17sp</dimen>
 +    <dimen name="jesus_menu_message_margin">64dp</dimen>
++
++    <!-- New notification, a small window in the corner -->
++    <dimen name="jesus_corner_window_width">236dp</dimen>
++    <!-- Half the height of the app's name, which lies on the border -->
++    <dimen name="jesus_corner_window_title_overlap">9sp</dimen>
 +</resources>
 diff --git a/packages/SystemUI/res/values/jesus_strings.xml b/packages/SystemUI/res/values/jesus_strings.xml
 new file mode 100644
@@ -2995,17 +3063,16 @@ index 0000000000000000000000000000000000000000..7144c801fe7fe8abd9227b8031b88983
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..4b7ba10272b8eb8d850189a7c1f6f71d42a2f56c
+index 0000000000000000000000000000000000000000..a17a2376eb0f890f614e17e45d5f388e500417f1
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,235 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
 + */
 +package com.android.systemui.keyguard.ui.viewmodel
 +
-+import android.app.Notification
 +import android.content.Context
 +import android.os.RemoteException
 +import android.os.UserHandle
@@ -3028,6 +3095,7 @@ index 0000000000000000000000000000000000000000..4b7ba10272b8eb8d850189a7c1f6f71d
 +import com.android.systemui.statusbar.notification.collection.NotificationEntry
 +import com.android.systemui.statusbar.notification.collection.PipelineEntry
 +import com.android.systemui.statusbar.pipeline.battery.domain.interactor.BatteryInteractor
++import com.android.systemui.statusbar.notification.row.CornerWindow.oneLine
 +import com.android.systemui.statusbar.policy.KeyguardStateController
 +import com.android.systemui.user.domain.interactor.SelectedUserInteractor
 +import com.android.systemui.util.settings.SecureSettings
@@ -3110,17 +3178,10 @@ index 0000000000000000000000000000000000000000..4b7ba10272b8eb8d850189a7c1f6f71d
 +    private fun NotificationEntry.lockscreenText(): String {
 +        val notification =
 +            if (isSensitive().value) sbn.notification.publicVersion else sbn.notification
-+        val extras = notification?.extras
-+        val title = extras?.getCharSequence(Notification.EXTRA_TITLE).oneLine()
-+        val text = extras?.getCharSequence(Notification.EXTRA_TEXT).oneLine()
-+        return listOf(title, text)
-+            .filter { it.isNotEmpty() }
-+            .joinToString(": ")
++        return notification
++            .oneLine()
 +            .ifEmpty { context.getString(com.android.internal.R.string.notification_hidden_text) }
 +    }
-+
-+    private fun CharSequence?.oneLine() =
-+        this?.take(MAX_CHARS)?.replace(WHITESPACE, " ")?.trim().orEmpty()
 +
 +    /** Opens the notification as a tap in the shade does, with the PIN first where needed. */
 +    fun onNotificationClicked(key: String) {
@@ -3239,9 +3300,6 @@ index 0000000000000000000000000000000000000000..4b7ba10272b8eb8d850189a7c1f6f71d
 +
 +    private companion object {
 +        const val MAX_LINES = 3
-+        /** More than fits on one line, without copying a whole mail. */
-+        const val MAX_CHARS = 200
-+        val WHITESPACE = Regex("\\s+")
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
@@ -5376,11 +5434,101 @@ index 857a8916f2cea877c725b026e5b0b31aa57d87f6..89212ffb5bb14b5501f73ed6a5e8b2ab
      fun bindWhileAttached(view: NotificationIconContainer, displayId: Int): DisposableHandle {
          return traceSection("NICStatusBar#bindWhileAttached") {
              view.repeatWhenAttached {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/CornerWindow.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/CornerWindow.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..d177b30b7e036e5a05422ec2b8647f25e45c13b7
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/CornerWindow.kt
+@@ -0,0 +1,60 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.statusbar.notification.row
++
++import android.app.Notification
++import android.content.Context
++import android.widget.RemoteViews
++import com.android.systemui.res.R
++
++/**
++ * A new notification as a small window in the corner: the app's name in the border and one plain
++ * text. Opening the notification or the shade works as for any other heads-up.
++ */
++object CornerWindow {
++    /** More than fits, without copying a whole mail. */
++    private const val MAX_CHARS = 200
++    private val WHITESPACE = Regex("\\s+")
++
++    /** Null if Android's own view has to be shown, because its buttons or its look matter. */
++    @JvmStatic
++    fun create(context: Context, notification: Notification): RemoteViews? {
++        @Suppress("DEPRECATION")
++        val hasOwnView =
++            notification.contentView != null ||
++                notification.bigContentView != null ||
++                notification.headsUpContentView != null
++        if (
++            hasOwnView ||
++                // Calls and alarms
++                notification.fullScreenIntent != null ||
++                notification.isStyle(Notification.CallStyle::class.java) ||
++                notification.isPromotedOngoing ||
++                notification.isMediaNotification ||
++                notification.isColorized
++        ) {
++            return null
++        }
++        val text = notification.oneLine()
++        if (text.isEmpty()) return null
++        return RemoteViews(context.packageName, R.layout.jesus_corner_window).apply {
++            setTextViewText(R.id.jesus_corner_window_app, notification.loadHeaderAppName(context))
++            setTextViewText(R.id.jesus_corner_window_text, text)
++        }
++    }
++
++    /** Title and text of this notification, such as "Anna: see you at 7?". */
++    @JvmStatic
++    fun Notification?.oneLine(): String {
++        val extras = this?.extras ?: return ""
++        return listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT)
++            .map { extras.getCharSequence(it).clean() }
++            .filter { it.isNotEmpty() }
++            .joinToString(": ")
++    }
++
++    private fun CharSequence?.clean() =
++        this?.take(MAX_CHARS)?.replace(WHITESPACE, " ")?.trim().orEmpty()
++}
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ExpandableNotificationRow.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ExpandableNotificationRow.java
-index 05c6bffd289fa19abc36f91f8486d386f77c206b..29177f483227d1a775b3886881ebad42146e8724 100644
+index 05c6bffd289fa19abc36f91f8486d386f77c206b..f98697650db3bf2232bdcdf1364a1609ab388818 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ExpandableNotificationRow.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ExpandableNotificationRow.java
-@@ -1316,6 +1316,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
+@@ -243,6 +243,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
+      * Has this notification been expanded while it was pinned
+      */
+     private boolean mExpandedWhenPinned;
++    private boolean mIsCornerWindow;
+     /**
+      * Is the user currently swiping down on this row to expand it
+      */
+@@ -427,6 +428,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
+             if (isPinned()) {
+                 nowExpanded = !mExpandedWhenPinned;
+                 mExpandedWhenPinned = nowExpanded;
++                updateInFrame();
+                 // Also notify any expansion changed listeners. This is necessary since the
+                 // expansion doesn't actually change (it's already system expanded) but it
+                 // changes visually
+@@ -673,6 +675,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
+         for (NotificationContentView l : mLayouts) {
+             l.onNotificationUpdated();
+         }
++        updateInFrame();
+         mShowingPublicInitialized = false;
+         if (mMenuRow != null) {
+             mMenuRow.onNotificationUpdated();
+@@ -1316,6 +1319,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
          if (notificationRowTransparency()) {
              updateBackgroundTint();
          }
@@ -5388,7 +5536,7 @@ index 05c6bffd289fa19abc36f91f8486d386f77c206b..29177f483227d1a775b3886881ebad42
          setChronometerRunning(mLastChronometerRunning);
          if (isAboveShelf() != wasAboveShelf) {
              mAboveShelfChangedListener.onAboveShelfStateChanged(!wasAboveShelf);
-@@ -1873,6 +1874,12 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
+@@ -1873,6 +1877,25 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
          if (notificationRowTransparency()) {
              updateBackgroundTint();
          }
@@ -5397,11 +5545,24 @@ index 05c6bffd289fa19abc36f91f8486d386f77c206b..29177f483227d1a775b3886881ebad42
 +
 +    /** A heads-up is a window of its own, all others share the frame of the shade. */
 +    private void updateInFrame() {
-+        mBackgroundNormal.setInFrame(!isPinned() && !isHeadsUpAnimatingAway());
++        boolean headsUp = isPinned() || isHeadsUpAnimatingAway();
++        boolean cornerWindow = headsUp && !mExpandedWhenPinned && !mIsSummaryWithChildren
++                && !areGutsExposed() && getShowingLayout().hasCornerWindow();
++        // The corner window brings its own border
++        mBackgroundNormal.setInFrame(!headsUp || cornerWindow);
++        if (mIsCornerWindow != cornerWindow) {
++            mIsCornerWindow = cornerWindow;
++            requestLayout();
++        }
++    }
++
++    /** Whether this is a small window in the corner now, see {@link CornerWindow}. */
++    public boolean isCornerWindow() {
++        return mIsCornerWindow;
      }
  
      public void setHeadsUpAnimatingAwayListener(Consumer<Boolean> listener) {
-@@ -2368,6 +2375,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
+@@ -2368,6 +2391,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
      @Override
      protected void onFinishInflate() {
          super.onFinishInflate();
@@ -5409,6 +5570,19 @@ index 05c6bffd289fa19abc36f91f8486d386f77c206b..29177f483227d1a775b3886881ebad42
          mPublicLayout = findViewById(R.id.expandedPublic);
          mPrivateLayout = findViewById(R.id.expanded);
          mLayouts = new NotificationContentView[]{mPrivateLayout, mPublicLayout};
+@@ -2544,10 +2568,12 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
+ 
+     void onGutsOpened() {
+         resetTranslation();
++        updateInFrame();
+         updateContentAccessibilityImportanceForGuts(false /* isEnabled */);
+     }
+ 
+     void onGutsClosed() {
++        updateInFrame();
+         updateContentAccessibilityImportanceForGuts(true /* isEnabled */);
+         mIsSnoozed = false;
+     }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
 index 22525f49239b1368b8e3accc1106f2e8a4e49fe4..81d6199d707507adcf7f3268ea76811b6faa45d5 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
@@ -5453,11 +5627,77 @@ index 22525f49239b1368b8e3accc1106f2e8a4e49fe4..81d6199d707507adcf7f3268ea76811b
          } else {
              baseLayer.mutate().setTintMode(PorterDuff.Mode.SRC_ATOP);
              baseLayer.setTint(tintColor);
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationContentView.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationContentView.java
+index 3c4032f156efef1d3eb049f764e053f99dd82be0..8d851f68777993125f90d128f3259794c4cf9054 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationContentView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationContentView.java
+@@ -207,6 +207,7 @@ public class NotificationContentView extends FrameLayout implements Notification
+     private UiEventLogger mUiEventLogger;
+ 
+     private boolean mIsHUNCompact;
++    private boolean mIsCornerWindow;
+ 
+     public NotificationContentView(Context context, AttributeSet attrs) {
+         super(context, attrs);
+@@ -544,6 +545,7 @@ public class NotificationContentView extends FrameLayout implements Notification
+             mHeadsUpChild = null;
+             mHeadsUpWrapper = null;
+             mIsHUNCompact = false;
++            mIsCornerWindow = false;
+             if (mTransformationStartVisibleType == VISIBLE_TYPE_HEADSUP) {
+                 mTransformationStartVisibleType = VISIBLE_TYPE_NONE;
+             }
+@@ -556,6 +558,7 @@ public class NotificationContentView extends FrameLayout implements Notification
+         mHeadsUpChild = child;
+         mHeadsUpWrapper = NotificationViewWrapper.wrap(getContext(), child,
+                 mContainingNotification);
++        mIsCornerWindow = child.getId() == R.id.jesus_corner_window;
+ 
+         mIsHUNCompact = mHeadsUpWrapper instanceof NotificationCompactHeadsUpTemplateViewWrapper;
+         if (mIsHUNCompact) {
+@@ -892,7 +895,12 @@ public class NotificationContentView extends FrameLayout implements Notification
+     }
+ 
+     public boolean isHUNCompact() {
+-        return mIsHUNCompact;
++        return mIsHUNCompact || mIsCornerWindow;
++    }
++
++    /** Whether the heads-up is {@link CornerWindow} and not Android's own view. */
++    boolean hasCornerWindow() {
++        return mIsCornerWindow;
+     }
+ 
+     private boolean isGroupExpanded() {
+@@ -1298,6 +1306,8 @@ public class NotificationContentView extends FrameLayout implements Notification
+         }
+ 
+         if ((mIsHeadsUp || mHeadsUpAnimatingAway) && mHeadsUpChild != null
++                // In the open shade a new notification looks like the others
++                && (!mIsCornerWindow || mHeadsUpAnimatingAway || mContainingNotification.isPinned())
+                 && mContainingNotification.canShowHeadsUp()) {
+             if (viewHeight <= getViewHeight(VISIBLE_TYPE_HEADSUP) || noExpandedChild) {
+                 return VISIBLE_TYPE_HEADSUP;
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt
+index 3e6e38ac6e2556f9e6537facb2a763feebc74d4a..f88c9213e72c8fa14235a4dd95980dc8e6402134 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt
+@@ -859,7 +859,9 @@ constructor(
+                         if (isHeadsUpCompact) {
+                             builder.createCompactHeadsUpContentView()
+                         } else {
+-                            @Suppress("DEPRECATION") builder.createHeadsUpContentView()
++                            @Suppress("DEPRECATION")
++                            CornerWindow.create(systemUiContext, entry.sbn.notification)
++                                ?: builder.createHeadsUpContentView()
+                         }
+                     } else null
+                 val public =
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java
-index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..41aefb2a309b86b2cd7e923452edf641a22f67ed 100644
+index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..fe1a572896f717e2bc08e21def7e6a09cc98ed21 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout.java
-@@ -502,6 +502,11 @@ public class NotificationStackScrollLayout
+@@ -502,9 +502,15 @@ public class NotificationStackScrollLayout
      private boolean mHeadsUpGoingAwayAnimationsAllowed = true;
      private final Runnable mReflingAndAnimateScroll = this::animateScroll;
      private int mCornerRadius;
@@ -5469,7 +5709,11 @@ index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..41aefb2a309b86b2cd7e923452edf641
      private int mMinimumPaddings;
      private int mQsTilePadding;
      private int mSidePaddings;
-@@ -806,6 +811,8 @@ public class NotificationStackScrollLayout
++    private int mCornerWindowWidth;
+     private final Rect mBackgroundAnimationRect = new Rect();
+     private final ArrayList<BiConsumer<Float, Float>> mExpandedHeightListeners = new ArrayList<>();
+     private int mHeadsUpInset;
+@@ -806,6 +812,8 @@ public class NotificationStackScrollLayout
      }
  
      void updateBgColor() {
@@ -5478,7 +5722,7 @@ index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..41aefb2a309b86b2cd7e923452edf641
          for (int i = 0; i < getChildCount(); i++) {
              View child = getChildAt(i);
              if (child instanceof ActivatableNotificationView activatableView) {
-@@ -814,6 +821,18 @@ public class NotificationStackScrollLayout
+@@ -814,6 +822,18 @@ public class NotificationStackScrollLayout
          }
      }
  
@@ -5497,7 +5741,11 @@ index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..41aefb2a309b86b2cd7e923452edf641
      private void onJustBeforeDraw() {
          if (SceneContainerFlag.isEnabled()) {
              if (mChildrenUpdateRequested) {
-@@ -988,6 +1007,7 @@ public class NotificationStackScrollLayout
+@@ -985,9 +1005,11 @@ public class NotificationStackScrollLayout
+         mMinimumPaddings = res.getDimensionPixelSize(R.dimen.notification_side_paddings_single);
+         mQsTilePadding = res.getDimensionPixelOffset(R.dimen.qs_tile_margin_horizontal);
+         mSidePaddings = mMinimumPaddings;  // Updated in onMeasure by updateSidePadding()
++        mCornerWindowWidth = res.getDimensionPixelSize(R.dimen.jesus_corner_window_width);
          mMinInteractionHeight = res.getDimensionPixelSize(
                  R.dimen.notification_min_interaction_height);
          mCornerRadius = res.getDimensionPixelSize(R.dimen.notification_corner_radius);
@@ -5505,7 +5753,52 @@ index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..41aefb2a309b86b2cd7e923452edf641
          mHeadsUpInset = mStatusBarHeight + res.getDimensionPixelSize(
                  R.dimen.heads_up_status_bar_padding);
          mQsScrollBoundaryPosition = SystemBarUtils.getQuickQsOffsetHeight(mContext);
-@@ -4147,6 +4167,8 @@ public class NotificationStackScrollLayout
+@@ -1143,6 +1165,9 @@ public class NotificationStackScrollLayout
+ 
+         int childWidthSpec = MeasureSpec.makeMeasureSpec(width - mSidePaddings * 2,
+                 MeasureSpec.getMode(widthMeasureSpec));
++        int cornerWindowSpec = MeasureSpec.makeMeasureSpec(
++                Math.min(mCornerWindowWidth, MeasureSpec.getSize(childWidthSpec)),
++                MeasureSpec.EXACTLY);
+         // Don't constrain the height of the children so we know how big they'd like to be
+         int childHeightSpec = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(heightMeasureSpec),
+                 MeasureSpec.UNSPECIFIED);
+@@ -1151,7 +1176,9 @@ public class NotificationStackScrollLayout
+         // correctly as they are used to calculate how many we can fit on the screen.
+         final int size = getChildCount();
+         for (int i = 0; i < size; i++) {
+-            measureChild(getChildAt(i), childWidthSpec, childHeightSpec);
++            View child = getChildAt(i);
++            measureChild(child, isCornerWindow(child) ? cornerWindowSpec : childWidthSpec,
++                    childHeightSpec);
+         }
+         if (SceneContainerFlag.isEnabled()) {
+             setMaxLayoutHeight(getMeasuredHeight());
+@@ -1166,6 +1193,10 @@ public class NotificationStackScrollLayout
+         super.requestLayout();
+     }
+ 
++    private static boolean isCornerWindow(View view) {
++        return view instanceof ExpandableNotificationRow row && row.isCornerWindow();
++    }
++
+     private void notifyStackHeightChangedListeners() {
+         for (Runnable listener : mStackHeightChangedListeners) {
+             listener.run();
+@@ -1220,6 +1251,12 @@ public class NotificationStackScrollLayout
+                 // the screen
+                 float width = child.getMeasuredWidth();
+                 float height = child.getMeasuredHeight();
++                if (isCornerWindow(child)) {
++                    int left = isLayoutRtl()
++                            ? mSidePaddings : (int) (getWidth() - mSidePaddings - width);
++                    child.layout(left, 0, left + (int) width, (int) height);
++                    continue;
++                }
+                 child.layout((int) (centerX - width / 2.0f),
+                         0,
+                         (int) (centerX + width / 2.0f),
+@@ -4147,6 +4184,8 @@ public class NotificationStackScrollLayout
                  }
              }
          }
@@ -5514,7 +5807,7 @@ index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..41aefb2a309b86b2cd7e923452edf641
          // dispatch all touches to TouchHandlers, so they can decide whether they want to handle it.
          return TouchLogger.logDispatchTouch(TAG, ev, super.dispatchTouchEvent(ev));
      }
-@@ -6874,6 +6896,7 @@ public class NotificationStackScrollLayout
+@@ -6874,6 +6913,7 @@ public class NotificationStackScrollLayout
              mBlurNode.setRenderEffect(mBlurEffect);
              Canvas blurCanvas = mBlurNode.beginRecording();
              // draw all the children (except HUNs) on the blurred canvas
@@ -5522,7 +5815,7 @@ index 8ebc4fae5a0f14cd2b6b7c5e4bcf90ad92766a16..41aefb2a309b86b2cd7e923452edf641
              super.dispatchDraw(blurCanvas);
              mBlurNode.endRecording();
              // apply clipping to the canvas
-@@ -6897,6 +6920,7 @@ public class NotificationStackScrollLayout
+@@ -6897,6 +6937,7 @@ public class NotificationStackScrollLayout
                  //  of in dispatchDraw
                  applyClipToCanvas(canvas);
              }

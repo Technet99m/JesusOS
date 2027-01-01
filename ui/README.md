@@ -62,6 +62,8 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   Lockdown, lock and emergency work as in Android.
 - **Volume pop-up:** the upright squares of the shade in a small frame beside the buttons. Tapping the
   icon opens Android's volume settings, which also have the ringer.
+- **New notifications:** a small window in the top right corner with the app's name in its border. Calls,
+  alarms and notifications with their own view keep Android's pop-up and its buttons.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
