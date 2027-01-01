@@ -7,9 +7,9 @@ import android.net.LocalSocket;
 import android.os.SystemClock;
 import android.os.UserManager;
 import android.provider.Settings;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -20,26 +20,12 @@ public final class SystemEndpointTest {
     private static final String LEVEL = Settings.System.SCREEN_BRIGHTNESS;
     private static final String MODE = Settings.System.SCREEN_BRIGHTNESS_MODE;
 
-    /** What the user answers, and what they were asked. */
-    private static volatile String refusal;
-
-    private static volatile String asked = "";
-
-    /** The runtime closed its side before the user answered. */
-    private static volatile boolean hungUp;
-
     public static void main(String[] args) throws Exception {
         reset();
         // Another process holds the name at first. The endpoint keeps trying.
         LocalServerSocket taken = new LocalServerSocket("taken");
         SystemClock.meanwhile = SystemEndpointTest::yield;
-        SystemEndpoint endpoint =
-                new SystemEndpoint(
-                        new Context(),
-                        (name, from, to, max) -> {
-                            asked = name + " " + from + " " + to + " " + max;
-                            return refusal;
-                        });
+        SystemEndpoint endpoint = new SystemEndpoint(new Context());
         endpoint.setDaemon(true);
         endpoint.start();
         Thread.sleep(50);
@@ -50,7 +36,6 @@ public final class SystemEndpointTest {
         }
         peer();
         requests();
-        gate();
         brightness();
         volume();
         owner();
@@ -91,25 +76,6 @@ public final class SystemEndpointTest {
         }
         same(100, Settings.System.values.get(LEVEL));
         same(12, AudioManager.volume);
-    }
-
-    private static void gate() throws Exception {
-        reset();
-        refusal = "refused";
-        error("refused", set("media_volume", 99));
-        same("media_volume 12 30 30", asked);
-        same(12, AudioManager.volume);
-        asked = "";
-        // Nothing would change, and reading is free.
-        ok(set("media_volume", 12), "media_volume", 12, 0, 30, "normal");
-        ok(get("media_volume"), "media_volume", 12, 0, 30, "normal");
-        same("", asked);
-        refusal = null;
-        hungUp = true;
-        error("unanswered", set("media_volume", 9));
-        same(12, AudioManager.volume);
-        hungUp = false;
-        ok(set("media_volume", 5), "media_volume", 5, 0, 30, "normal");
     }
 
     private static void brightness() throws Exception {
@@ -259,19 +225,7 @@ public final class SystemEndpointTest {
                     }
                 };
         byte[] bytes = (request + "\n").getBytes(StandardCharsets.UTF_8);
-        LocalServerSocket.connect(
-                new LocalSocket(
-                        new InputStream() {
-                            private int at;
-
-                            @Override
-                            public int read() throws IOException {
-                                if (at < bytes.length) return bytes[at++] & 0xff;
-                                if (!hungUp) throw new IOException("Try again");
-                                return -1;
-                            }
-                        },
-                        out));
+        LocalServerSocket.connect(new LocalSocket(new ByteArrayInputStream(bytes), out));
         return reply.get(5, TimeUnit.SECONDS);
     }
 

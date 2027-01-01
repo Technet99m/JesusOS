@@ -12,9 +12,7 @@ public final class PhoneAgentApp extends Application {
     public void onCreate() {
         super.onCreate();
         if (getSystemService(UserManager.class).isSystemUser()) {
-            SystemControls.Gate gate =
-                    (name, from, to, max) -> Asks.setting(this, name, from, to, max);
-            new SystemEndpoint(this, gate).start();
+            new SystemEndpoint(this).start();
             new ActionsEndpoint(this).start();
         }
     }
