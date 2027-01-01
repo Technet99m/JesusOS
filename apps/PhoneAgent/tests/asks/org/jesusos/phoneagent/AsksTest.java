@@ -185,10 +185,18 @@ public final class AsksTest {
     }
 
     private static void bar() throws Exception {
-        // No card and no bar.
+        // No bar, but a card that needs longer to find its chat.
         CompletableFuture<String> result = approve(ask("Remove Maps"), "call-a");
+        Bundle slow = shown();
+        SystemClock.advance(5_000);
+        same("shown", on(() -> Asks.claim(slow.getString("id"))));
+        SystemClock.advance(20_000);
+        same("answered", answer(slow, "accept", ""));
+        same(null, result.get(5, TimeUnit.SECONDS));
+        // No card and no bar.
+        result = approve(ask("Remove Maps"), "call-a");
         shown();
-        SystemClock.advance(1_501);
+        SystemClock.advance(12_001);
         same("hidden", result.get(5, TimeUnit.SECONDS));
         none();
         // The bar asks if no card has claimed the question in time.
