@@ -92,7 +92,7 @@ Column {
         delegate: Rectangle {
             id: row
             required property var modelData
-            width: launcher.compact ? Math.min(288, ListView.view.width * 0.45) : ListView.view.width
+            width: launcher.compact ? Math.min(288, ListView.view.width) : ListView.view.width
             height: launcher.compact ? ListView.view.height : 60
             radius: 12
             color: tap.pressed ? MobileTheme.pressed : MobileTheme.panel

@@ -552,7 +552,7 @@ Scope {
         id: drawer
         // With little space above the keyboard, put search beside Cancel
         // and scroll the matches sideways.
-        readonly property bool compact: mobile.sheet === "launcher" && height < 280 && width >= 580
+        readonly property bool compact: mobile.sheet === "launcher" && height < 280
         readonly property bool wide: mobile.sheet !== "launcher" && width >= 600 && width > height
         readonly property int padding: compact ? (height < 108 ? 3 : 6) : wide ? 5 : 16
         exclusionMode: mobile.sheet === "launcher" ? ExclusionMode.Normal : ExclusionMode.Ignore

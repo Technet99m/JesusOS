@@ -18,6 +18,9 @@ if [[ ${1:-} == landscape ]]; then scale=$landscape; fi
 if [[ ${2:-} == resize ]]; then
     [[ -f $state/config/glib-2.0/settings/keyfile ]] || exit 0
     gsettings set sm.puri.Squeekboard scale-in-vertical-screen-orientation "$scale"
+    # The keyfile backend notifies Squeekboard asynchronously. An immediate
+    # show can reuse the old scale until the first key changes the layout.
+    sleep 0.25
     # Reapply the geometry of an open panel without dismissing it or
     # summoning a keyboard the user has already hidden.
     if [[ $(quickshell ipc -p /package/shell.qml call keyboard state) == open ]]; then
