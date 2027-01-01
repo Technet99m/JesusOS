@@ -41,11 +41,17 @@ public final class ManagerSession {
         public final int number;
         public final State state;
         public final int run;
+        /** Zero when the saved profile could not be read. */
+        public final int peers;
 
-        private Row(int number, State state, int run) {
+        public final int routes;
+
+        private Row(int number, State state, int run, int peers, int routes) {
             this.number = number;
             this.state = state;
             this.run = run;
+            this.peers = peers;
+            this.routes = routes;
         }
 
         public boolean allows(Action action) {
@@ -131,20 +137,22 @@ public final class ManagerSession {
 
     private void load(int number) {
         try {
-            add(vault.load(id(number)));
-            rows.put(number, new Row(number, State.STOPPED, 0));
+            TunnelProfile profile = vault.load(id(number));
+            add(profile);
+            int routes = profile.routing.prefixes.size();
+            rows.put(number, new Row(number, State.STOPPED, 0, profile.peers.size(), routes));
             return;
         } catch (StoreException failure) {
             if (failure.reason == StoreException.Reason.MISSING) return;
             if (failure.reason != StoreException.Reason.UNREADABLE) {
                 // Never reuse a slot whose contents could not be determined.
-                rows.put(number, new Row(number, State.UNAVAILABLE, 0));
+                rows.put(number, new Row(number, State.UNAVAILABLE, 0, 0, 0));
                 return;
             }
         } catch (ProfileException invalid) {
             // An incompatible profile cannot be started.
         }
-        rows.put(number, new Row(number, State.UNREADABLE, 0));
+        rows.put(number, new Row(number, State.UNREADABLE, 0, 0, 0));
     }
 
     private void add(TunnelProfile profile) throws ProfileException {
@@ -241,7 +249,9 @@ public final class ManagerSession {
             load(approval.number);
             throw failure;
         }
-        rows.put(approval.number, new Row(approval.number, State.STOPPED, 0));
+        rows.put(
+                approval.number,
+                new Row(approval.number, State.STOPPED, 0, approval.peers, approval.routes));
         return true;
     }
 
@@ -306,7 +316,8 @@ public final class ManagerSession {
             default:
                 state = State.FAILED;
         }
-        rows.put(number, new Row(number, state, run));
+        Row previous = rows.get(number);
+        rows.put(number, new Row(number, state, run, previous.peers, previous.routes));
     }
 
     public TunnelPolicy.Status status(Row row) {

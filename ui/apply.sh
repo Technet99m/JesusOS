@@ -7,7 +7,7 @@ if (($# != 2)) || [[ $1 != check && $1 != apply && $1 != revert ]]; then
 fi
 here=$(cd "$(dirname "$0")" && pwd) platform=$(realpath -e -- "$2")
 projects=(frameworks/base packages/overlays/Lineage packages/apps/ThemePicker
-  packages/apps/Launcher3 packages/apps/Settings packages/apps/LineageParts
+  packages/apps/Launcher3 packages/apps/Settings packages/apps/LineageParts packages/apps/ExactCalculator
   packages/apps/SetupWizard packages/apps/Updater lineage-sdk vendor/lineage)
 target=$platform/vendor/jesus
 work=$(mktemp -d)
@@ -35,6 +35,8 @@ try() { # DIRECTION PROJECT: would the patch go on (or come off) cleanly?
   [[ $1 == revert ]] && flag=(--reverse)
   apply_patch "$2" --check "${flag[@]}" 2>/dev/null
 }
+projects+=(packages/apps/Contacts)
+
 files() { # Product files, as "source<TAB>path under vendor/jesus"
   (cd "$here/vendor" && find . -type f -printf 'vendor/%P\t%P\n')
   (cd "$here/design" && find AndroidManifest.xml res src -type f -printf 'design/%p\tdesign/%p\n')

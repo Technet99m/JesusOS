@@ -29,9 +29,11 @@ if (($#)); then
       frameworks_base) project=frameworks/base ;;
       packages_overlays_Lineage) project=packages/overlays/Lineage ;;
       packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
+      packages_apps_Contacts) project=packages/apps/Contacts ;;
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
       packages_apps_LineageParts) project=packages/apps/LineageParts ;;
+      packages_apps_ExactCalculator) project=packages/apps/ExactCalculator ;;
       packages_apps_Updater) project=packages/apps/Updater ;;
       packages_apps_SetupWizard) project=packages/apps/SetupWizard ;;
       lineage-sdk) project=lineage-sdk ;;
