@@ -2088,10 +2088,10 @@ index 5ed1a6315c5cc7b3f355e459f036c3c90bbf6918..9ee5099d350e072810b014cd18ad9838
  
 diff --git a/src/com/android/launcher3/graphics/theme/FramedIcons.kt b/src/com/android/launcher3/graphics/theme/FramedIcons.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..feda40cebb85d6f309a604c307740c474263e8a9
+index 0000000000000000000000000000000000000000..d0cb7961647ffd1278ffe6d24f38d1fbacf43c96
 --- /dev/null
 +++ b/src/com/android/launcher3/graphics/theme/FramedIcons.kt
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,156 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -2210,6 +2210,7 @@ index 0000000000000000000000000000000000000000..feda40cebb85d6f309a604c307740c47
 +        bounds: Rect,
 +        paint: Paint,
 +    ) {
++        if (bounds.isEmpty) return
 +        if (isPicture) {
 +            canvas.resizeToContentSize(bounds, iconShape.pathSize.toFloat()) {
 +                drawPath(iconShape.path, fill)
