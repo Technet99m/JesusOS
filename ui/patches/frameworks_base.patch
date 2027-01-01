@@ -936,6 +936,112 @@ index c8561a302b503e28d329117bb097b9f9f5348c4c..9bc3aff1520cf7d7b84df34d17c43214
  
              <com.android.systemui.statusbar.notification.row.FooterViewButton
                  android:id="@+id/settings_button"
+diff --git a/packages/SystemUI/res/layout/volume_dialog.xml b/packages/SystemUI/res/layout/volume_dialog.xml
+index 9eb372e7c3b3df62a98107d75ebf7b658be56669..f777afe9aeb1ab9104c4e1d553cdc8e0c6ab81b7 100644
+--- a/packages/SystemUI/res/layout/volume_dialog.xml
++++ b/packages/SystemUI/res/layout/volume_dialog.xml
+@@ -28,10 +28,7 @@
+         android:id="@+id/volume_dialog_background"
+         android:layout_width="@dimen/volume_dialog_width"
+         android:layout_height="0dp"
+-        android:layout_marginTop="@dimen/volume_dialog_background_top_margin"
+-        android:layout_marginBottom="@dimen/volume_dialog_background_margin_negative"
+-        android:background="@drawable/volume_dialog_background"
+-        app:layout_constraintBottom_toBottomOf="@id/volume_dialog_bottom_section_container"
++        app:layout_constraintBottom_toBottomOf="@id/volume_dialog_main_slider_container"
+         app:layout_constraintEnd_toEndOf="@id/volume_dialog_main_slider_container"
+         app:layout_constraintStart_toStartOf="@id/volume_dialog_main_slider_container"
+         app:layout_constraintTop_toTopOf="@id/volume_dialog_main_slider_container"/>
+@@ -42,6 +39,7 @@
+         android:layout_height="0dp"
+         android:layout_marginBottom="@dimen/volume_dialog_components_spacing"
+         android:clipChildren="false"
++        android:visibility="gone"
+         app:layout_constraintBottom_toTopOf="@id/volume_dialog_main_slider_container"
+         app:layout_constraintEnd_toEndOf="@id/volume_dialog_background"
+         app:layout_constraintHeight_default="spread"
+@@ -52,9 +50,8 @@
+         <include layout="@layout/volume_dialog_top_section"/>
+     </FrameLayout>
+ 
+-    <include
++    <FrameLayout
+         android:id="@+id/volume_dialog_main_slider_container"
+-        layout="@layout/volume_dialog_slider"
+         android:layout_width="@dimen/volume_dialog_slider_width"
+         android:layout_height="0dp"
+         android:layout_marginTop="@dimen/volume_dialog_slider_vertical_margin"
+@@ -67,7 +64,22 @@
+         app:layout_constraintHeight_max="@dimen/volume_dialog_slider_height"
+         app:layout_constraintTop_toTopOf="parent"
+         app:layout_constraintHorizontal_bias="1"
+-        app:layout_constraintVertical_bias="0.5"/>
++        app:layout_constraintVertical_bias="0.37">
++
++        <include layout="@layout/volume_dialog_slider"/>
++
++        <!-- Opens the volume settings. The icon below it is part of the slider. -->
++        <ImageButton
++            android:id="@+id/volume_dialog_settings"
++            android:layout_width="match_parent"
++            android:layout_height="@dimen/volume_dialog_button_size"
++            android:layout_gravity="bottom"
++            android:background="@drawable/ripple_drawable_20dp"
++            android:contentDescription="@string/accessibility_volume_settings"
++            android:soundEffectsEnabled="false"
++            android:tag="over_slider_icon"
++            android:visibility="gone"/>
++    </FrameLayout>
+ 
+     <LinearLayout
+         android:id="@+id/volume_dialog_bottom_section_container"
+@@ -91,8 +103,6 @@
+         android:id="@+id/volume_dialog_floating_sliders_container"
+         android:layout_width="wrap_content"
+         android:layout_height="0dp"
+-        android:layout_marginTop="@dimen/volume_dialog_floating_sliders_vertical_padding_negative"
+-        android:layout_marginBottom="@dimen/volume_dialog_floating_sliders_vertical_padding_negative"
+         android:clipChildren="false"
+         android:clipToOutline="false"
+         android:clipToPadding="false"
+diff --git a/packages/SystemUI/res/layout/volume_dialog_bottom_section.xml b/packages/SystemUI/res/layout/volume_dialog_bottom_section.xml
+index dfd2680498e45fd3b03262397257fce0175e7297..02914ad6ae336d7fad22abb6afaf4317eb3da37f 100644
+--- a/packages/SystemUI/res/layout/volume_dialog_bottom_section.xml
++++ b/packages/SystemUI/res/layout/volume_dialog_bottom_section.xml
+@@ -26,16 +26,4 @@
+         android:scaleType="centerInside"
+         android:soundEffectsEnabled="false"
+         android:visibility="gone"/>
+-
+-    <ImageButton
+-        android:id="@+id/volume_dialog_settings"
+-        android:layout_width="@dimen/volume_dialog_button_size"
+-        android:layout_height="@dimen/volume_dialog_button_size"
+-        android:layout_gravity="center"
+-        android:background="@drawable/ripple_drawable_20dp"
+-        android:contentDescription="@string/accessibility_volume_settings"
+-        android:scaleType="centerInside"
+-        android:soundEffectsEnabled="false"
+-        android:padding="4dp"
+-        android:tint="@color/materialColorPrimary"/>
+ </merge>
+diff --git a/packages/SystemUI/res/layout/volume_dialog_slider_floating.xml b/packages/SystemUI/res/layout/volume_dialog_slider_floating.xml
+index db800aa4a873dd7d6ef25bb60d6d55f61c26c331..e36d667d73c49da1bdc744c595b73f0671847a03 100644
+--- a/packages/SystemUI/res/layout/volume_dialog_slider_floating.xml
++++ b/packages/SystemUI/res/layout/volume_dialog_slider_floating.xml
+@@ -15,10 +15,7 @@
+ -->
+ <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+     android:layout_width="wrap_content"
+-    android:layout_height="wrap_content"
+-    android:background="@drawable/volume_dialog_floating_slider_background"
+-    android:paddingHorizontal="@dimen/volume_dialog_floating_sliders_horizontal_padding"
+-    android:paddingVertical="@dimen/volume_dialog_floating_sliders_vertical_padding">
++    android:layout_height="wrap_content">
+ 
+     <include layout="@layout/volume_dialog_slider" />
+ </FrameLayout>
+\ No newline at end of file
 diff --git a/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml b/packages/SystemUI/res/values-h400dp-land/qs_dimens.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..be613b1b95cebc28a8f49b2d2c9c55890c2caacc
@@ -1101,7 +1207,7 @@ index 140bb805af522ea0a29cbc1ff4e754227d67f5fc..373897ad4db023881bf3722885fdba25
      <!--
      Certain devices may not ever want to show lockscreen content, and should be directed
 diff --git a/packages/SystemUI/res/values/dimens.xml b/packages/SystemUI/res/values/dimens.xml
-index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..2d1d748b29b1c91ba5b3318b6a7001972f763140 100644
+index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..cdf902606c67432bd92d6233708ffcb5b3140ef1 100644
 --- a/packages/SystemUI/res/values/dimens.xml
 +++ b/packages/SystemUI/res/values/dimens.xml
 @@ -352,7 +352,7 @@
@@ -1122,6 +1228,46 @@ index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..2d1d748b29b1c91ba5b3318b6a700197
      <dimen name="ambient_indication_margin_bottom">71dp</dimen>
  
  
+@@ -2174,7 +2174,7 @@
+ 
+     <!-- Volume start -->
+     <dimen name="volume_dialog_window_width">176dp</dimen>
+-    <dimen name="volume_dialog_width">60dp</dimen>
++    <dimen name="volume_dialog_width">46dp</dimen>
+ 
+     <dimen name="volume_dialog_background_corner_radius">30dp</dimen>
+     <!-- top margin covers half the ringer button + components spacing -->
+@@ -2183,7 +2183,7 @@
+     <dimen name="volume_dialog_background_margin_negative">-6dp</dimen>
+     <dimen name="volume_dialog_background_surface_blur_radius">23dp</dimen>
+ 
+-    <dimen name="volume_dialog_window_margin">12dp</dimen>
++    <dimen name="volume_dialog_window_margin">10dp</dimen>
+     <dimen name="volume_dialog_horizontal_window_margin">52dp</dimen>
+     <dimen name="volume_dialog_components_spacing">4dp</dimen>
+     <dimen name="volume_dialog_floating_sliders_spacing">8dp</dimen>
+@@ -2193,8 +2193,8 @@
+     <dimen name="volume_dialog_floating_sliders_horizontal_padding">4dp</dimen>
+     <dimen name="volume_dialog_floating_sliders_vertical_padding">10dp</dimen>
+     <dimen name="volume_dialog_button_size">48dp</dimen>
+-    <dimen name="volume_dialog_slider_width">52dp</dimen>
+-    <dimen name="volume_dialog_slider_height">254dp</dimen>
++    <dimen name="volume_dialog_slider_width">46dp</dimen>
++    <dimen name="volume_dialog_slider_height">268dp</dimen>
+ 
+     <dimen name="volume_dialog_horizontal_height">56dp</dimen>
+     <dimen name="volume_dialog_horizontal_background_corner_radius">28dp</dimen>
+@@ -2207,8 +2207,8 @@
+         A primary goal of this margin is to vertically constraint slider height in the landscape
+         orientation when the vertical space is limited
+     -->
+-    <dimen name="volume_dialog_slider_vertical_margin">124dp</dimen>
+-    <dimen name="volume_dialog_slider_vertical_margin_with_captions_toggle">130dp</dimen>
++    <dimen name="volume_dialog_slider_vertical_margin">56dp</dimen>
++    <dimen name="volume_dialog_slider_vertical_margin_with_captions_toggle">108dp</dimen>
+     <dimen name="volume_dialog_slider_horizontal_margin">81dp</dimen>
+     <dimen name="volume_dialog_slider_horizontal_margin_with_captions_toggle">124dp</dimen>
+     <dimen name="volume_dialog_half_opened_offset">-128dp</dimen>
 diff --git a/packages/SystemUI/res/values/jesus_dimens.xml b/packages/SystemUI/res/values/jesus_dimens.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..6d8453e71a1c2f4c0086add38ff15dccddc905c3
@@ -4713,10 +4859,10 @@ index 0000000000000000000000000000000000000000..a2c60c3ba1271d6378591986c5bcbab8
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/shade/SquareSlider.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/SquareSlider.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..d997f2f9520ab8b9e871f4c4fc035ab5de4790ae
+index 0000000000000000000000000000000000000000..32597b63ec42bfdba1eea9d969cd32199fa27f21
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/SquareSlider.kt
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,168 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -4747,6 +4893,7 @@ index 0000000000000000000000000000000000000000..d997f2f9520ab8b9e871f4c4fc035ab5
 +import androidx.compose.ui.geometry.Offset
 +import androidx.compose.ui.geometry.Size
 +import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.drawscope.DrawScope
 +import androidx.compose.ui.graphics.drawscope.Stroke
 +import androidx.compose.ui.input.pointer.pointerInput
 +import androidx.compose.ui.res.dimensionResource
@@ -4837,24 +4984,7 @@ index 0000000000000000000000000000000000000000..d997f2f9520ab8b9e871f4c4fc035ab5
 +                }
 +                .padding(top = PADDING, bottom = PADDING)
 +        ) {
-+            val pitch = size.height / STEPS
-+            val side = minOf(pitch / (1 + GAP), size.width - 2 * 8.dp.toPx())
-+            val line = 1.dp.toPx()
-+            val filled = Squares.filled(value, STEPS)
-+            for (step in 0 until STEPS) {
-+                val left = (size.width - side) / 2
-+                val top = size.height - step * pitch - (pitch + side) / 2
-+                if (step < filled) {
-+                    drawRect(color, Offset(left, top), Size(side, side))
-+                } else {
-+                    drawRect(
-+                        colors.outlineVariant,
-+                        Offset(left + line / 2, top + line / 2),
-+                        Size(side - line, side - line),
-+                        style = Stroke(line),
-+                    )
-+                }
-+            }
++            drawSquares(value, color, colors.outlineVariant)
 +        }
 +        Box(
 +            Modifier.fillMaxWidth()
@@ -4871,6 +5001,28 @@ index 0000000000000000000000000000000000000000..d997f2f9520ab8b9e871f4c4fc035ab5
 +            contentAlignment = Alignment.Center,
 +        ) {
 +            Box(Modifier.size(24.dp)) { Box(Modifier.fillMaxSize()) { icon(color) } }
++        }
++    }
++}
++
++/** Ten squares one above the other, filled from the bottom up to [value], which is from 0 to 1. */
++fun DrawScope.drawSquares(value: Float, color: Color, emptyColor: Color) {
++    val pitch = size.height / STEPS
++    val side = minOf(pitch / (1 + GAP), size.width - 2 * 8.dp.toPx())
++    val line = 1.dp.toPx()
++    val filled = Squares.filled(value, STEPS)
++    for (step in 0 until STEPS) {
++        val left = (size.width - side) / 2
++        val top = size.height - step * pitch - (pitch + side) / 2
++        if (step < filled) {
++            drawRect(color, Offset(left, top), Size(side, side))
++        } else {
++            drawRect(
++                emptyColor,
++                Offset(left + line / 2, top + line / 2),
++                Size(side - line, side - line),
++                style = Stroke(line),
++            )
 +        }
 +    }
 +}
@@ -6428,6 +6580,447 @@ index ea7a1925d5efbce0894d77a9795e7cd6021fa254..00bf9810b7d39d698c1c7b935caa203b
                  for (String category : ThemeOverlayApplier.THEME_CATEGORIES) {
                      if (object.has(category)) {
                          OverlayIdentifier identifier =
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/ringer/ui/binder/VolumeDialogRingerViewBinder.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/ringer/ui/binder/VolumeDialogRingerViewBinder.kt
+index 4e1f921e1ef19411deaa5e9a945482dc17f72e01..f5a36e10c26ccc3e628978aa5a514a03278e373c 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/dialog/ringer/ui/binder/VolumeDialogRingerViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/volume/dialog/ringer/ui/binder/VolumeDialogRingerViewBinder.kt
+@@ -111,6 +111,9 @@ constructor(
+         }
+ 
+     override fun CoroutineScope.bind(view: View) {
++        // The upright window shows sliders only. The volume settings still have the ringer.
++        if (viewModel.isVolumeDialogVertical) return
++
+         val volumeDialogBackgroundView = view.requireViewById<View>(R.id.volume_dialog_background)
+         val ringerBackgroundView = view.requireViewById<View>(R.id.ringer_buttons_background)
+         val drawerContainer = view.requireViewById<MotionLayout>(R.id.volume_ringer_drawer)
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/settings/ui/binder/VolumeDialogSettingsButtonViewBinder.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/settings/ui/binder/VolumeDialogSettingsButtonViewBinder.kt
+index cf9136b4daf427cc9a06940bc3475806c0b2ea73..af6f438b12528fe61120dfe7d19f22098823af3c 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/dialog/settings/ui/binder/VolumeDialogSettingsButtonViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/volume/dialog/settings/ui/binder/VolumeDialogSettingsButtonViewBinder.kt
+@@ -44,8 +44,16 @@ constructor(
+             .onEach { isVisible -> button.visibility = if (isVisible) View.VISIBLE else View.GONE }
+             .launchInTraced("VDSBVB#isVisible", this)
+ 
+-        viewModel.icon.onEach { button.setImageDrawable(it) }.launchInTraced("VDSBVB#icon", this)
++        // In the upright window the button lies over the icon of the slider
++        if (button.tag != OVER_SLIDER_ICON) {
++            viewModel.icon.onEach { button.setImageDrawable(it) }.launchInTraced("VDSBVB#icon", this)
++        }
+ 
+         button.setOnClickListener { viewModel.onButtonClicked() }
+     }
++
++    private companion object {
++        /** The tag of the button in volume_dialog.xml */
++        const val OVER_SLIDER_ICON = "over_slider_icon"
++    }
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt
+index 3b5a8e93db810891ebd805cb55f1e91ff1d0aa47..98566d86031b5d9ff449e9e924bfe7c52a1ac832 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt
+@@ -17,21 +17,37 @@
+ package com.android.systemui.volume.dialog.sliders.ui
+ 
+ import android.view.View
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
+ import androidx.compose.foundation.gestures.Orientation
+ import androidx.compose.foundation.interaction.DragInteraction
+ import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.ColumnScope
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SliderDefaults
++import androidx.compose.material3.SliderState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.input.pointer.pointerInput
+ import androidx.compose.ui.platform.ComposeView
++import androidx.compose.ui.res.dimensionResource
++import androidx.compose.ui.semantics.clearAndSetSemantics
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.DpSize
+ import androidx.compose.ui.unit.dp
+@@ -40,11 +56,13 @@ import com.android.compose.theme.PlatformTheme
+ import com.android.systemui.common.ui.compose.Icon
+ import com.android.systemui.haptics.slider.SliderHapticFeedbackFilter
+ import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
++import com.android.systemui.qs.panels.shade.drawSquares
+ import com.android.systemui.res.R
+ import com.android.systemui.volume.dialog.domain.interactor.ExpandedAudioTileDetailsFeatureInteractor
+ import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderScope
+ import com.android.systemui.volume.dialog.sliders.ui.compose.SliderTrack
+ import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogOverscrollViewModel
++import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderStateModel
+ import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderViewModel
+ import com.android.systemui.volume.haptics.ui.VolumeHapticsConfigsProvider
+ import com.android.systemui.volume.ui.compose.slider.AccessibilityParams
+@@ -134,91 +152,157 @@ private fun VolumeDialogSlider(
+         }
+     }
+ 
+-    Slider(
+-        value = sliderStateModel.value,
+-        valueRange = sliderStateModel.valueRange,
+-        onValueChanged = { value ->
+-            overscrollViewModel.setSlider(
+-                value = value,
+-                min = sliderStateModel.valueRange.start,
+-                max = sliderStateModel.valueRange.endInclusive,
+-            )
+-            viewModel.setStreamVolume(value, true)
+-        },
+-        onValueChangeFinished = { viewModel.onSliderChangeFinished(it) },
+-        isEnabled = !sliderStateModel.isDisabled,
+-        isReverseDirection = true,
+-        isVertical = isVolumeDialogVertical,
+-        colors = colors,
+-        interactionSource = interactionSource,
+-        haptics =
+-            Haptics.Enabled(
+-                hapticsViewModelFactory = hapticsViewModelFactory,
+-                hapticConfigs =
+-                    VolumeHapticsConfigsProvider.continuousConfigs(SliderHapticFeedbackFilter()),
+-                orientation =
+-                    if (isVolumeDialogVertical) {
+-                        Orientation.Vertical
+-                    } else {
+-                        Orientation.Horizontal
+-                    },
+-            ),
+-        stepDistance = 1f,
+-        track = { sliderState ->
+-            SliderTrack(
+-                sliderState,
+-                colors = colors,
+-                isEnabled = !sliderStateModel.isDisabled,
+-                isVertical = isVolumeDialogVertical,
+-                activeTrackEndIcon = { iconsState ->
+-                    SliderIcon(
+-                        icon = {
+-                            Icon(
+-                                icon = sliderStateModel.icon,
+-                                tint = null,
+-                                modifier = Modifier.size(dimensions.iconSize),
+-                            )
+-                        },
+-                        isVisible = !iconsState.isInactiveTrackEndIconVisible,
+-                    )
+-                },
+-                inactiveTrackEndIcon = { iconsState ->
+-                    SliderIcon(
+-                        icon = {
+-                            Icon(
+-                                icon = sliderStateModel.icon,
+-                                tint = null,
+-                                modifier = Modifier.size(dimensions.iconSize),
+-                            )
++    val slider: @Composable (Modifier) -> Unit = { sliderModifier ->
++        Slider(
++            value = sliderStateModel.value,
++            valueRange = sliderStateModel.valueRange,
++            onValueChanged = { value ->
++                overscrollViewModel.setSlider(
++                    value = value,
++                    min = sliderStateModel.valueRange.start,
++                    max = sliderStateModel.valueRange.endInclusive,
++                )
++                viewModel.setStreamVolume(value, true)
++            },
++            onValueChangeFinished = { viewModel.onSliderChangeFinished(it) },
++            isEnabled = !sliderStateModel.isDisabled,
++            isReverseDirection = true,
++            isVertical = isVolumeDialogVertical,
++            colors = colors,
++            interactionSource = interactionSource,
++            haptics =
++                Haptics.Enabled(
++                    hapticsViewModelFactory = hapticsViewModelFactory,
++                    hapticConfigs =
++                        VolumeHapticsConfigsProvider.continuousConfigs(SliderHapticFeedbackFilter()),
++                    orientation =
++                        if (isVolumeDialogVertical) {
++                            Orientation.Vertical
++                        } else {
++                            Orientation.Horizontal
+                         },
+-                        isVisible = iconsState.isInactiveTrackEndIconVisible,
+-                    )
+-                },
+-                trackSize = dimensions.trackSize,
+-            )
+-        },
+-        thumb = { sliderState, interactions ->
+-            SliderDefaults.Thumb(
+-                sliderState = sliderState,
+-                interactionSource = interactions,
+-                enabled = !sliderStateModel.isDisabled,
+-                colors = colors,
+-                thumbSize = DpSize(dimensions.thumbWidth, dimensions.thumbHeight),
+-            )
+-        },
+-        accessibilityParams = AccessibilityParams(contentDescription = sliderStateModel.label),
+-        modifier =
+-            modifier.pointerInput(Unit) {
+-                coroutineScope {
+-                    val currentContext = currentCoroutineContext()
+-                    awaitPointerEventScope {
+-                        while (currentContext.isActive) {
+-                            viewModel.onTouchEvent(awaitPointerEvent())
+-                        }
+-                    }
++                ),
++            stepDistance = 1f,
++            track = { sliderState ->
++                if (isVolumeDialogVertical) {
++                    SquareTrack(sliderState, isEnabled = !sliderStateModel.isDisabled)
++                    return@Slider
++                }
++                SliderTrack(
++                    sliderState,
++                    colors = colors,
++                    isEnabled = !sliderStateModel.isDisabled,
++                    isVertical = isVolumeDialogVertical,
++                    activeTrackEndIcon = { iconsState ->
++                        SliderIcon(
++                            icon = {
++                                Icon(
++                                    icon = sliderStateModel.icon,
++                                    tint = null,
++                                    modifier = Modifier.size(dimensions.iconSize),
++                                )
++                            },
++                            isVisible = !iconsState.isInactiveTrackEndIconVisible,
++                        )
++                    },
++                    inactiveTrackEndIcon = { iconsState ->
++                        SliderIcon(
++                            icon = {
++                                Icon(
++                                    icon = sliderStateModel.icon,
++                                    tint = null,
++                                    modifier = Modifier.size(dimensions.iconSize),
++                                )
++                            },
++                            isVisible = iconsState.isInactiveTrackEndIconVisible,
++                        )
++                    },
++                    trackSize = dimensions.trackSize,
++                )
++            },
++            thumb = { sliderState, interactions ->
++                if (isVolumeDialogVertical) {
++                    // The last filled square shows the value
++                    Spacer(Modifier.width(dimensions.thumbWidth))
++                    return@Slider
+                 }
++                SliderDefaults.Thumb(
++                    sliderState = sliderState,
++                    interactionSource = interactions,
++                    enabled = !sliderStateModel.isDisabled,
++                    colors = colors,
++                    thumbSize = DpSize(dimensions.thumbWidth, dimensions.thumbHeight),
++                )
+             },
+-    )
++            accessibilityParams = AccessibilityParams(contentDescription = sliderStateModel.label),
++            modifier =
++                sliderModifier.pointerInput(Unit) {
++                    coroutineScope {
++                        val currentContext = currentCoroutineContext()
++                        awaitPointerEventScope {
++                            while (currentContext.isActive) {
++                                viewModel.onTouchEvent(awaitPointerEvent())
++                            }
++                        }
++                    }
++                },
++        )
++    }
++    if (isVolumeDialogVertical) {
++        VolumeFrame(sliderStateModel, modifier) { slider(Modifier.weight(1f)) }
++    } else {
++        slider(modifier)
++    }
++}
++
++/** The squares of [SquareSlider][com.android.systemui.qs.panels.shade.SquareSlider] as a track. */
++@OptIn(ExperimentalMaterial3Api::class)
++@Composable
++private fun SquareTrack(sliderState: SliderState, isEnabled: Boolean) {
++    val colors = MaterialTheme.colorScheme
++    Canvas(Modifier.fillMaxSize()) {
++        val range = sliderState.valueRange
++        val length = range.endInclusive - range.start
++        val value = if (length > 0) (sliderState.value - range.start) / length else 0f
++        drawSquares(
++            value.coerceIn(0f, 1f),
++            if (isEnabled) colors.primary else colors.outline,
++            colors.outlineVariant,
++        )
++    }
++}
++
++/** Frame around one upright slider, with the icon of its stream at the bottom. */
++@Composable
++private fun VolumeFrame(
++    state: VolumeDialogSliderStateModel,
++    modifier: Modifier = Modifier,
++    slider: @Composable ColumnScope.() -> Unit,
++) {
++    val colors = MaterialTheme.colorScheme
++    val shape = RoundedCornerShape(dimensionResource(R.dimen.jesus_tile_radius))
++    Column(
++        modifier
++            .fillMaxSize()
++            .background(colors.surfaceContainer, shape)
++            .border(dimensionResource(R.dimen.jesus_border_width), colors.primary, shape)
++            .padding(top = 10.dp),
++        horizontalAlignment = Alignment.CenterHorizontally,
++    ) {
++        slider()
++        // In the main slider volume_dialog_settings lies over the icon and takes the taps
++        Box(
++            Modifier.height(dimensionResource(R.dimen.volume_dialog_button_size))
++                .clearAndSetSemantics {},
++            contentAlignment = Alignment.Center,
++        ) {
++            Icon(
++                icon = state.icon,
++                tint = if (state.isDisabled) colors.outline else colors.primary,
++                modifier = Modifier.size(24.dp),
++            )
++        }
++    }
+ }
+ 
+ data class VolumeSliderDimensions(
+@@ -231,7 +315,7 @@ data class VolumeSliderDimensions(
+         val Vertical =
+             VolumeSliderDimensions(
+                 iconSize = 20.dp,
+-                thumbWidth = 52.dp,
++                thumbWidth = 46.dp,
+                 thumbHeight = 4.dp,
+                 trackSize = 40.dp,
+             )
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSlidersViewBinder.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSlidersViewBinder.kt
+index 7322fd8b5597f17e69ee5d4a5dc54f964cc8a6ca..947b5e0f43db0360ffba177d52511dcf94211742 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSlidersViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSlidersViewBinder.kt
+@@ -16,9 +16,6 @@
+ 
+ package com.android.systemui.volume.dialog.sliders.ui
+ 
+-import android.graphics.drawable.Drawable
+-import android.graphics.drawable.GradientDrawable
+-import android.graphics.drawable.LayerDrawable
+ import android.view.LayoutInflater
+ import android.view.View
+ import android.view.ViewGroup
+@@ -26,15 +23,12 @@ import androidx.annotation.LayoutRes
+ import androidx.compose.ui.util.fastForEachIndexed
+ import com.android.app.tracing.coroutines.launchInTraced
+ import com.android.app.tracing.coroutines.launchTraced
+-import com.android.internal.graphics.drawable.BackgroundBlurDrawable
+ import com.android.systemui.res.R
+-import com.android.systemui.util.children
+ import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
+ import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderComponent
+ import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSlidersViewModel
+ import com.android.systemui.volume.dialog.ui.binder.ViewBinder
+ import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
+-import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
+ import javax.inject.Inject
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.flow.onEach
+@@ -45,7 +39,6 @@ class VolumeDialogSlidersViewBinder
+ constructor(
+     private val viewModel: VolumeDialogSlidersViewModel,
+     private val dialogViewModel: VolumeDialogViewModel,
+-    private val windowRootViewBlurInteractor: WindowRootViewBlurInteractor,
+ ) : ViewBinder {
+ 
+     override fun CoroutineScope.bind(view: View) {
+@@ -83,61 +76,10 @@ constructor(
+                 )
+                 floatingSliderViewBinders.fastForEachIndexed { index, sliderComponent ->
+                     val sliderContainer = floatingSlidersContainer.getChildAt(index)
+-                    if (viewModel.showBlur) {
+-                        sliderContainer.updateBackground()
+-                    }
+                     bindSlider(sliderComponent, sliderContainer, arrayOf(sliderContainer))
+                 }
+             }
+             .launchInTraced("VDSVB#sliders", this)
+-
+-        if (viewModel.showBlur) {
+-            launchTraced("VDSVB#isBlurCurrentlySupported") {
+-                windowRootViewBlurInteractor.isBlurCurrentlySupported.collect { supported ->
+-                    for (child in floatingSlidersContainer.children) {
+-                        child.setIsBlurSupported(supported)
+-                    }
+-                }
+-            }
+-        }
+-    }
+-
+-    private fun View.updateBackground() {
+-        if (background is LayerDrawable) {
+-            return
+-        }
+-        val surfaceEffect = background as GradientDrawable
+-        val blurDrawable = viewRootImpl.createBackgroundBlurDrawable()
+-        val dialogCornerRadius: Int =
+-            context.resources.getDimensionPixelSize(
+-                R.dimen.volume_dialog_floating_slider_background_corner_radius
+-            )
+-        blurDrawable.setCornerRadius(dialogCornerRadius.toFloat())
+-        blurDrawable.setBlurRadius(0)
+-        background = LayerDrawable(arrayOf<Drawable>(blurDrawable, surfaceEffect))
+-        setIsBlurSupported(windowRootViewBlurInteractor.isBlurCurrentlySupported.value)
+-    }
+-
+-    private fun View.setIsBlurSupported(supported: Boolean) {
+-        val layers = (background as LayerDrawable)
+-        (layers.getDrawable(0) as BackgroundBlurDrawable).setBlurRadius(
+-            if (supported) {
+-                context.resources.getDimensionPixelSize(
+-                    R.dimen.volume_dialog_background_surface_blur_radius
+-                )
+-            } else {
+-                0
+-            }
+-        )
+-        (layers.getDrawable(1) as GradientDrawable).setColor(
+-            context.getColor(
+-                if (supported) {
+-                    R.color.volume_dialog_view_background_blur
+-                } else {
+-                    R.color.volume_dialog_view_background_blur_fallback
+-                }
+-            )
+-        )
+     }
+ 
+     private fun CoroutineScope.bindSlider(
 diff --git a/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java b/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java
 index 1966369ae25ee040fbf6c22bf5ed8883b504e26e..d281ba6f1a2b09b34c9472006089bf4099a8f2a9 100644
 --- a/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java
@@ -6511,3 +7104,22 @@ index 896746db0d69051496ab1428d9cec3e2a4ec654d..28fb3668130ed906c005cb2dea61677a
          val listView =
              object : ViewGroup(mContext) {
                  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {}
+diff --git a/packages/SystemUI/tests/utils/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSlidersViewBinderKosmos.kt b/packages/SystemUI/tests/utils/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSlidersViewBinderKosmos.kt
+index 8676e6341dbbc259b19f35542144c38a064760cb..3e70377f20806a9ddef3243a7ce82149789cb83f 100644
+--- a/packages/SystemUI/tests/utils/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSlidersViewBinderKosmos.kt
++++ b/packages/SystemUI/tests/utils/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSlidersViewBinderKosmos.kt
+@@ -19,13 +19,8 @@ package com.android.systemui.volume.dialog.sliders.ui
+ import com.android.systemui.kosmos.Kosmos
+ import com.android.systemui.volume.dialog.sliders.ui.viewmodel.volumeDialogSlidersViewModel
+ import com.android.systemui.volume.dialog.ui.viewmodel.volumeDialogViewModel
+-import com.android.systemui.window.domain.interactor.windowRootViewBlurInteractor
+ 
+ val Kosmos.volumeDialogSlidersViewBinder by
+     Kosmos.Fixture {
+-        VolumeDialogSlidersViewBinder(
+-            volumeDialogSlidersViewModel,
+-            volumeDialogViewModel,
+-            windowRootViewBlurInteractor,
+-        )
++        VolumeDialogSlidersViewBinder(volumeDialogSlidersViewModel, volumeDialogViewModel)
+     }

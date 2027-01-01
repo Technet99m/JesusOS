@@ -60,6 +60,8 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   notifications. Clear all is plain text below it, next to Android's history and settings buttons.
 - **Power menu:** a framed list at the bottom of the screen. Power off and restart need a second tap.
   Lockdown, lock and emergency work as in Android.
+- **Volume pop-up:** the upright squares of the shade in a small frame beside the buttons. Tapping the
+  icon opens Android's volume settings, which also have the ringer.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
