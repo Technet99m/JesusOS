@@ -1,0 +1,2807 @@
+diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+index 8c20b93..2d12ac3 100644
+--- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
++++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+@@ -27,13 +27,17 @@ import android.util.Log
+ import android.view.GestureDetector
+ import android.view.KeyEvent
+ import android.view.MotionEvent
++import android.view.ViewConfiguration
+ import android.view.ViewGroup
+ import android.view.WindowManager
+ import android.widget.Button
++import android.widget.FrameLayout
+ import android.widget.HorizontalScrollView
+ import android.widget.ImageButton
+ import android.widget.ImageView
++import android.widget.TextView
+ import android.widget.Toast
++import androidx.activity.OnBackPressedCallback
+ import androidx.activity.enableEdgeToEdge
+ import androidx.activity.viewModels
+ import androidx.appcompat.app.AppCompatActivity
+@@ -56,10 +60,11 @@ import androidx.camera.viewfinder.core.ZoomGestureDetector
+ import androidx.cardview.widget.CardView
+ import androidx.constraintlayout.widget.ConstraintLayout
+ import androidx.core.content.ContextCompat
++import androidx.core.graphics.Insets
+ import androidx.core.view.ViewCompat
+ import androidx.core.view.WindowCompat
+ import androidx.core.view.WindowInsetsCompat
+-import androidx.core.view.WindowInsetsControllerCompat
++import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+ import androidx.core.view.children
+ import androidx.core.view.isInvisible
+ import androidx.core.view.isVisible
+@@ -100,7 +105,6 @@ import org.lineageos.aperture.ext.slide
+ import org.lineageos.aperture.ext.slideDown
+ import org.lineageos.aperture.ext.smoothRotate
+ import org.lineageos.aperture.ext.transform
+-import org.lineageos.aperture.ext.updateBarsVisibility
+ import org.lineageos.aperture.models.AssistantIntent
+ import org.lineageos.aperture.models.CameraConfiguration
+ import org.lineageos.aperture.models.CameraFacing
+@@ -142,7 +146,13 @@ import java.io.ByteArrayInputStream
+ import java.io.FileNotFoundException
+ import java.io.InputStream
+ import kotlin.math.abs
++import kotlin.math.hypot
++import kotlin.math.roundToInt
+ import kotlin.reflect.safeCast
++import kotlinx.coroutines.flow.combine
++import org.lineageos.aperture.models.ProExposure
++import org.lineageos.aperture.ui.views.SettingsBar
++import org.lineageos.aperture.ui.views.SettingsBar.Setting
+ import androidx.camera.core.CameraState as CameraXCameraState
+ 
+ @androidx.annotation.OptIn(ExperimentalCamera2Interop::class, ExperimentalZeroShutterLag::class)
+@@ -152,14 +162,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+     // Views
+     private val askButton by lazy { findViewById<Button>(R.id.askButton) }
++    private val askLayout by lazy { findViewById<FrameLayout>(R.id.askLayout) }
+     private val aspectRatioButton by lazy { findViewById<Button>(R.id.aspectRatioButton) }
+     private val cameraModeSelectorLayout by lazy { findViewById<CameraModeSelectorLayout>(R.id.cameraModeSelectorLayout) }
+     private val capturePreviewLayout by lazy { findViewById<CapturePreviewLayout>(R.id.capturePreviewLayout) }
+     private val countDownView by lazy { findViewById<CountDownView>(R.id.countDownView) }
+     private val effectButton by lazy { findViewById<Button>(R.id.effectButton) }
+     private val exposureLevel by lazy { findViewById<VerticalSlider>(R.id.exposureLevel) }
+-    private val flashButton by lazy { findViewById<ImageButton>(R.id.flashButton) }
+-    private val flipCameraButton by lazy { findViewById<ImageButton>(R.id.flipCameraButton) }
+     private val galleryButtonCardView by lazy { findViewById<CardView>(R.id.galleryButtonCardView) }
+     private val galleryButtonIconImageView by lazy { findViewById<ImageView>(R.id.galleryButtonIconImageView) }
+     private val galleryButtonPreviewImageView by lazy { findViewById<ImageView>(R.id.galleryButtonPreviewImageView) }
+@@ -172,13 +181,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+     private val mainLayout by lazy { findViewById<ConstraintLayout>(R.id.mainLayout) }
+     private val micButton by lazy { findViewById<Button>(R.id.micButton) }
+     private val previewBlurView by lazy { findViewById<PreviewBlurView>(R.id.previewBlurView) }
+-    private val proButton by lazy { findViewById<ImageButton>(R.id.proButton) }
+     private val screenFlashView by lazy { findViewById<ScreenFlashView>(R.id.screenFlashView) }
+-    private val secondaryBottomBarLayout by lazy { findViewById<ConstraintLayout>(R.id.secondaryBottomBarLayout) }
+     private val secondaryTopBarLayout by lazy { findViewById<HorizontalScrollView>(R.id.secondaryTopBarLayout) }
++    private val settingsBar by lazy { findViewById<SettingsBar>(R.id.settingsBar) }
+     private val settingsButton by lazy { findViewById<Button>(R.id.settingsButton) }
+     private val shutterButton by lazy { findViewById<ImageButton>(R.id.shutterButton) }
+-    private val timerButton by lazy { findViewById<Button>(R.id.timerButton) }
++    private val titleButton by lazy { findViewById<TextView>(R.id.titleButton) }
+     private val videoFrameRateButton by lazy { findViewById<Button>(R.id.videoFrameRateButton) }
+     private val videoQualityButton by lazy { findViewById<Button>(R.id.videoQualityButton) }
+     private val videoRecordingStateButton by lazy { findViewById<ImageButton>(R.id.videoRecordingStateButton) }
+@@ -206,13 +214,46 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+     private val isGoogleLensAvailable by lazy { GoogleLensUtils.isGoogleLensAvailable(this) }
+ 
+     private var viewFinderTouchEvent: MotionEvent? = null
++
++    private var systemBars = Insets.NONE
++
++    /** Height of the picture divided by its width. */
++    private var pictureRatio = 4f / 3
++
++    private val closeSliderCallback = object : OnBackPressedCallback(false) {
++        override fun handleOnBackPressed() = settingsBar.close()
++    }
++
+     private val gestureDetector by lazy {
+         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
++            private var doubleTapX = 0f
++            private var doubleTapY = 0f
++
+             override fun onSingleTapUp(e: MotionEvent): Boolean {
+                 viewFinderTouchEvent = e
+                 return false
+             }
+ 
++            override fun onDoubleTap(e: MotionEvent): Boolean {
++                doubleTapX = e.x
++                doubleTapY = e.y
++                return false
++            }
++
++            // Waits for the finger to lift, because a drag after the second tap zooms
++            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
++                val slop = ViewConfiguration.get(this@CameraActivity).scaledTouchSlop
++                if (e.actionMasked != MotionEvent.ACTION_UP || !canFlipCamera
++                    || hypot(e.x - doubleTapX, e.y - doubleTapY) > slop
++                ) {
++                    return false
++                }
++                // The view doesn't see this event, or it would focus too
++                viewFinder.isPressed = false
++                viewModel.flipCamera()
++                return true
++            }
++
+             override fun onFling(
+                 e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float
+             ): Boolean {
+@@ -296,9 +337,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+     private val forceTorchSnackbar by lazy {
+         Snackbar.make(
+-            secondaryBottomBarLayout, R.string.force_torch_help, Snackbar.LENGTH_INDEFINITE
++            settingsBar, R.string.force_torch_help, Snackbar.LENGTH_INDEFINITE
+         )
+-            .setAnchorView(secondaryBottomBarLayout)
++            .setAnchorView(settingsBar)
+             .setAction(android.R.string.ok) {
+                 viewModel.setForceModeHelpShown(true)
+             }
+@@ -375,15 +416,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         // Enable edge-to-edge
+         enableEdgeToEdge()
+ 
+-        // Hide the status bars
+-        window.updateBarsVisibility(
+-            WindowInsetsControllerCompat.BEHAVIOR_DEFAULT,
+-            statusBars = false,
+-        )
+-
+-        // Force dark navigation bar
+-        WindowCompat.getInsetsController(window, window.decorView)
+-            .isAppearanceLightNavigationBars = false
++        // Force dark system bars
++        WindowCompat.getInsetsController(window, window.decorView).apply {
++            isAppearanceLightStatusBars = false
++            isAppearanceLightNavigationBars = false
++        }
+ 
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
+             && keyguardManager.isKeyguardLocked
+@@ -418,10 +455,14 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+         // Setup window insets
+         ViewCompat.setOnApplyWindowInsetsListener(mainLayout) { _, windowInsets ->
+-            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
++            val insets = windowInsets.getInsets(
++                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
++            )
++            systemBars = insets
++            layoutPicture()
+ 
+             cameraModeSelectorLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+-                bottomMargin = insets.bottom
++                bottomMargin = insets.bottom + 8.px
+                 leftMargin = insets.left
+                 rightMargin = insets.right
+             }
+@@ -435,6 +476,16 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             windowInsets
+         }
+ 
++        mainLayout.addOnLayoutChangeListener { _, left, top, right, bottom, l, t, r, b ->
++            if (right - left != r - l || bottom - top != b - t) {
++                // The layout pass that is running can't take new sizes
++                mainLayout.post { layoutPicture() }
++            }
++        }
++
++        settingsBar.onOpenChanged = { closeSliderCallback.isEnabled = it }
++        onBackPressedDispatcher.addCallback(this, closeSliderCallback)
++
+         // Set secondary top bar button callbacks
+         aspectRatioButton.setOnClickListener { viewModel.cyclePhotoAspectRatio() }
+         videoQualityButton.setOnClickListener { viewModel.cycleVideoQuality() }
+@@ -442,12 +493,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         videoDynamicRangeButton.setOnClickListener { viewModel.cycleVideoDynamicRange() }
+         effectButton.setOnClickListener { viewModel.cycleExtensionMode() }
+         gridButton.setOnClickListener { viewModel.cycleGridMode() }
+-        timerButton.setOnClickListener { viewModel.toggleTimerMode() }
+         micButton.setOnClickListener { viewModel.toggleVideoMicrophoneEnabled() }
+         settingsButton.setOnClickListener { openSettings() }
+ 
+-        // Set secondary bottom bar button callbacks
+-        proButton.setOnClickListener {
++        titleButton.setOnClickListener {
+             secondaryTopBarLayout.slide()
+         }
+         googleLensButton.setOnClickListener {
+@@ -455,8 +504,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                 GoogleLensUtils.launchGoogleLens(this)
+             }
+         }
+-        flashButton.setOnClickListener { viewModel.cycleFlashMode(false) }
+-        flashButton.setOnLongClickListener { viewModel.cycleFlashMode(true) }
+ 
+         // Observe manual focus
+         viewFinder.setOnTouchListener { _, event ->
+@@ -466,12 +513,16 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             return@setOnTouchListener gestureDetector.onTouchEvent(event)
+         }
+         viewFinder.setOnClickListener {
+-            // Reset exposure level to 0 EV
+-            viewModel.setExposureCompensationLevel(0.5f)
++            // Pro mode has its own control, which a tap must not reset
++            if (viewModel.cameraMode.value != CameraMode.PRO) {
++                // Reset exposure level to 0 EV
++                viewModel.setExposureCompensationLevel(0.5f)
+ 
+-            exposureLevel.isVisible = true
+-            handler.removeMessages(MSG_HIDE_EXPOSURE_SLIDER)
+-            handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_EXPOSURE_SLIDER), 2000)
++                exposureLevel.isVisible = true
++                handler.removeMessages(MSG_HIDE_EXPOSURE_SLIDER)
++                handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_EXPOSURE_SLIDER), 2000)
++            }
++            settingsBar.close()
+ 
+             secondaryTopBarLayout.slideDown()
+         }
+@@ -515,8 +566,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         }
+ 
+         // Set primary bar button callbacks
+-        flipCameraButton.setOnClickListener { viewModel.flipCamera() }
+-
+         videoRecordingStateButton.setOnClickListener {
+             viewModel.onVideoRecordingStateButtonPress()
+         }
+@@ -524,7 +573,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         shutterButton.setOnClickListener {
+             // Shutter animation
+             when (viewModel.cameraMode.value) {
+-                CameraMode.PHOTO -> startShutterAnimation(ShutterAnimation.PhotoCapture)
++                CameraMode.PHOTO,
++                CameraMode.PRO -> startShutterAnimation(ShutterAnimation.PhotoCapture)
+                 CameraMode.VIDEO -> {
+                     if (countDownView.cancelCountDown()) {
+                         viewModel.cameraState.value = CameraState.IDLE
+@@ -541,7 +591,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+             startTimerAndRun {
+                 when (viewModel.cameraMode.value) {
+-                    CameraMode.PHOTO -> viewModel.takePhoto()
++                    CameraMode.PHOTO, CameraMode.PRO -> viewModel.takePhoto()
+                     CameraMode.VIDEO -> viewModel.captureVideo()
+                     else -> {}
+                 }
+@@ -685,8 +735,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                         forceTorchSnackbar.show()
+                     }
+ 
+-                    is Event.FlipCameraAnimation ->
+-                        (flipCameraButton.drawable as AnimatedVectorDrawable).start()
++                    // The blurred preview already shows it
++                    is Event.FlipCameraAnimation -> Unit
+ 
+                     is Event.PhotoCaptureStatus -> when (event) {
+                         is Event.PhotoCaptureStatus.CaptureStarted -> {
+@@ -733,6 +783,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             viewModel.cameraMode.collectLatest { cameraMode ->
+                 // Hide secondary top bar
+                 secondaryTopBarLayout.isVisible = false
++                settingsBar.close()
+ 
+                 // Update secondary top bar buttons
+                 aspectRatioButton.isVisible = cameraMode != CameraMode.VIDEO
+@@ -741,11 +792,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                 videoDynamicRangeButton.isVisible = cameraMode == CameraMode.VIDEO
+                 micButton.isVisible = cameraMode == CameraMode.VIDEO
+ 
+-                // Update secondary bottom bar buttons
+-                proButton.isVisible = cameraMode != CameraMode.QR
+-                googleLensButton.isVisible = cameraMode == CameraMode.QR && isGoogleLensAvailable
++                // Scanning has no other settings
++                titleButton.isEnabled = cameraMode != CameraMode.QR
+ 
+                 // Update primary bar buttons
++                googleLensButton.isVisible = cameraMode == CameraMode.QR && isGoogleLensAvailable
+                 shutterButton.isInvisible = cameraMode == CameraMode.QR
+ 
+                 // Update camera mode selector
+@@ -755,24 +806,23 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+         launch {
+             viewModel.cameraModeTransition.collectLatest { (oldCameraMode, newCameraMode) ->
+-                when (oldCameraMode) {
+-                    CameraMode.PHOTO -> when (newCameraMode) {
+-                        CameraMode.VIDEO -> startShutterAnimation(ShutterAnimation.PhotoToVideo)
+-                        else -> startShutterAnimation(ShutterAnimation.InitPhoto)
+-                    }
+-
+-                    CameraMode.VIDEO -> when (newCameraMode) {
+-                        CameraMode.PHOTO -> startShutterAnimation(ShutterAnimation.VideoToPhoto)
+-                        else -> startShutterAnimation(ShutterAnimation.InitVideo)
+-                    }
+-
+-                    CameraMode.QR, null -> when (newCameraMode) {
+-                        CameraMode.PHOTO -> startShutterAnimation(ShutterAnimation.InitPhoto)
++                when {
++                    newCameraMode == CameraMode.VIDEO -> startShutterAnimation(
++                        when (oldCameraMode?.takesPhotos) {
++                            true -> ShutterAnimation.PhotoToVideo
++                            else -> ShutterAnimation.InitVideo
++                        }
++                    )
+ 
+-                        CameraMode.VIDEO -> startShutterAnimation(ShutterAnimation.InitVideo)
++                    newCameraMode.takesPhotos -> startShutterAnimation(
++                        when (oldCameraMode) {
++                            CameraMode.VIDEO -> ShutterAnimation.VideoToPhoto
++                            else -> ShutterAnimation.InitPhoto
++                        }
++                    )
+ 
+-                        CameraMode.QR -> {}
+-                    }
++                    // There is no shutter while scanning
++                    else -> Unit
+                 }
+             }
+         }
+@@ -889,7 +939,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         launch {
+             viewModel.cameraState.collectLatest { cameraState ->
+                 // Update secondary bar buttons
+-                timerButton.isEnabled = cameraState == CameraState.IDLE
+                 askAboutView?.update()
+                 aspectRatioButton.isEnabled = cameraState == CameraState.IDLE
+                 effectButton.isEnabled = cameraState == CameraState.IDLE
+@@ -900,7 +949,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                 // Update primary bar buttons
+                 galleryButtonCardView.isEnabled = cameraState == CameraState.IDLE
+                 // Shutter button must stay enabled
+-                flipCameraButton.isEnabled = cameraState == CameraState.IDLE
+                 videoRecordingStateButton.isVisible = cameraState.isRecordingVideo
+ 
+                 // Update camera mode selector
+@@ -945,15 +993,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                     }
+                 }
+ 
+-                // Rotate secondary bottom bar buttons
+-                proButton.smoothRotate(compensationValue)
+                 lensSelectorLayout.setScreenRotation(screenRotation)
+-                flashButton.smoothRotate(compensationValue)
+ 
+                 // Rotate primary bar buttons
+                 galleryButtonCardView.smoothRotate(compensationValue)
+-                shutterButton.smoothRotate(compensationValue)
+-                flipCameraButton.smoothRotate(compensationValue)
++                askLayout.smoothRotate(compensationValue)
++                videoRecordingStateButton.smoothRotate(compensationValue)
+ 
+                 // Rotate capture preview
+                 capturePreviewLayout.setScreenRotation(screenRotation)
+@@ -979,36 +1024,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             }
+         }
+ 
+-        launch {
+-            viewModel.supportedFlashModes.collectLatest { supportedFlashModes ->
+-                // Hide the button if the only available mode is off,
+-                // we want the user to know if any other mode is being used
+-                flashButton.isVisible = supportedFlashModes.size != 1
+-                        || supportedFlashModes.first() != FlashMode.OFF
+-            }
+-        }
+-
+-        launch {
+-            viewModel.flashMode.collectLatest { flashMode ->
+-                // Update secondary bar buttons
+-                flashButton.setImageResource(
+-                    when (flashMode) {
+-                        FlashMode.OFF -> R.drawable.ic_flash_off
+-                        FlashMode.AUTO -> R.drawable.ic_flash_auto
+-                        FlashMode.ON -> R.drawable.ic_flash_on
+-                        FlashMode.TORCH -> R.drawable.ic_flashlight_on
+-                        FlashMode.SCREEN -> R.drawable.ic_flash_screen
+-                    }
+-                )
+-            }
+-        }
+-
+-        launch {
+-            viewModel.isFlashButtonEnabled.collectLatest { isFlashButtonEnabled ->
+-                flashButton.isEnabled = isFlashButtonEnabled
+-            }
+-        }
+-
+         launch {
+             viewModel.gridMode.collectLatest { gridMode ->
+                 gridView.mode = gridMode
+@@ -1037,25 +1052,26 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         }
+ 
+         launch {
+-            viewModel.timerMode.collectLatest { timerMode ->
+-                // Update secondary bar buttons
+-                timerButton.setCompoundDrawablesWithIntrinsicBounds(
+-                    0,
+-                    when (timerMode) {
+-                        TimerMode.OFF -> R.drawable.ic_timer_off
+-                        TimerMode.ON_3S -> R.drawable.ic_timer_3_alt_1
+-                        TimerMode.ON_10S -> R.drawable.ic_timer_10_alt_1
+-                    },
+-                    0,
+-                    0
+-                )
+-                timerButton.setText(
+-                    when (timerMode) {
+-                        TimerMode.OFF -> R.string.timer_off
+-                        TimerMode.ON_3S -> R.string.timer_3
+-                        TimerMode.ON_10S -> R.string.timer_10
+-                    }
+-                )
++            combine<Any?, _>(
++                viewModel.cameraConfiguration,
++                viewModel.cameraState,
++                viewModel.supportedFlashModes,
++                viewModel.flashMode,
++                viewModel.isFlashButtonEnabled,
++                viewModel.timerMode,
++                viewModel.proExposure,
++                viewModel.exposureReading,
++                viewModel.exposureCompensationIndex,
++            ) { it[0] as CameraConfiguration }.collect { updateSettings(it) }
++        }
++
++        launch {
++            combine(
++                viewModel.cameraMode, viewModel.cameraState
++            ) { cameraMode, cameraState ->
++                cameraMode != CameraMode.PRO && !cameraState.isRecordingVideo
++            }.collectLatest {
++                askLayout.isVisible = it
+             }
+         }
+ 
+@@ -1080,11 +1096,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             viewModel.thermalStatus.collectLatest { thermalStatus ->
+                 val showSnackBar = { stringId: Int ->
+                     Snackbar.make(
+-                        secondaryBottomBarLayout,
++                        settingsBar,
+                         stringId,
+                         Snackbar.LENGTH_INDEFINITE
+                     )
+-                        .setAnchorView(secondaryBottomBarLayout)
++                        .setAnchorView(settingsBar)
+                         .setAction(android.R.string.ok) {
+                             // Do nothing
+                         }
+@@ -1403,8 +1419,15 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         }
+ 
+         launch {
++            // A double tap can't be made with a screen reader, so offer it as an action there
+             viewModel.canFlipCamera.collectLatest { canFlipCamera ->
+-                flipCameraButton.isInvisible = !canFlipCamera
++                when (canFlipCamera) {
++                    true -> ViewCompat.replaceAccessibilityAction(
++                        viewFinder, flipCameraAction, flipCameraAction.label
++                    ) { _, _ -> viewModel.flipCamera() }
++
++                    false -> ViewCompat.removeAccessibilityAction(viewFinder, flipCameraAction.id)
++                }
+             }
+         }
+ 
+@@ -1687,13 +1710,232 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                 .setHotPixelMode(camera2Options.hotPixelMode)
+                 .build()
+             )
++
++            // The options above replace all others, so this comes after them
++            viewModel.applyExposure()
+         }
+ 
++        updatePictureRatio(cameraConfiguration)
++        viewModel.onCameraBound(cameraConfiguration)
++
+         // Restore settings that can be set on the fly
+         viewModel.setVideoMicrophoneEnabled(viewModel.videoMicMode.value)
++    }
+ 
+-        // Reset exposure level
+-        viewModel.setExposureCompensationLevel(0.5f)
++    private val canFlipCamera
++        get() = viewModel.canFlipCamera.value && viewModel.cameraState.value == CameraState.IDLE
++
++    private val flipCameraAction by lazy {
++        AccessibilityActionCompat(
++            R.id.flipCameraAction, getString(R.string.flip_camera_button_description)
++        )
++    }
++
++    private fun updatePictureRatio(cameraConfiguration: CameraConfiguration) {
++        val isWide = when (cameraConfiguration) {
++            is CameraConfiguration.Photo ->
++                cameraConfiguration.photoAspectRatio == AspectRatio.RATIO_16_9
++
++            is CameraConfiguration.Video -> true
++            is CameraConfiguration.Qr -> false
++        }
++        pictureRatio = if (isWide) 16f / 9 else 4f / 3
++        layoutPicture()
++
++        val ratio = getString(if (isWide) R.string.aspect_ratio_16_9 else R.string.aspect_ratio_4_3)
++        val title = getString(
++            when (cameraConfiguration.cameraMode) {
++                CameraMode.PHOTO -> R.string.camera_mode_photo
++                CameraMode.VIDEO -> R.string.camera_mode_video
++                CameraMode.QR -> R.string.camera_mode_qr
++                CameraMode.PRO -> R.string.camera_mode_pro
++            }
++        ).lowercase(resources.configuration.locales[0])
++        titleButton.text = when (cameraConfiguration) {
++            is CameraConfiguration.Photo -> "$title $ratio"
++            else -> title
++        }
++        titleButton.contentDescription = when (cameraConfiguration) {
++            is CameraConfiguration.Qr -> null
++            else -> titleButton.text.toString() + ", " +
++                    getString(R.string.more_settings_description)
++        }
++    }
++
++    /**
++     * Make the frame exactly as large as the picture, so there are no bars inside it.
++     */
++    private fun layoutPicture() {
++        val top = systemBars.top + FRAME_TOP.px
++        val availableWidth =
++            mainLayout.width - systemBars.left - systemBars.right - 2 * FRAME_SIDE.px
++        val availableHeight = mainLayout.height - top - systemBars.bottom - CONTROLS_HEIGHT.px
++        if (availableWidth <= 0 || availableHeight <= 0) return
++
++        val width = minOf(availableWidth, (availableHeight / pictureRatio).roundToInt())
++        val height = (width * pictureRatio).roundToInt()
++        val params = viewFinder.layoutParams as ViewGroup.MarginLayoutParams
++        if (params.width != width || params.height != height || params.topMargin != top) {
++            viewFinder.updateLayoutParams<ViewGroup.MarginLayoutParams> {
++                this.width = width
++                this.height = height
++                topMargin = top
++            }
++        }
++    }
++
++    /**
++     * Show the settings that this camera has in this mode, and nothing that it hasn't.
++     */
++    private fun updateSettings(cameraConfiguration: CameraConfiguration) {
++        val isIdle = viewModel.cameraState.value == CameraState.IDLE
++
++        settingsBar.update(cameraConfiguration.cameraMode == CameraMode.PRO, buildMap {
++            if (cameraConfiguration is CameraConfiguration.Video) {
++                put(Setting.VIDEO_QUALITY, SettingsBar.State(getString(
++                    when (cameraConfiguration.videoQuality) {
++                        Quality.SD -> R.string.video_quality_sd
++                        Quality.HD -> R.string.video_quality_hd
++                        Quality.FHD -> R.string.video_quality_fhd
++                        Quality.QHD -> R.string.video_quality_qhd
++                        Quality.UHD -> R.string.video_quality_uhd
++                        else -> throw Exception("Unknown video quality")
++                    }
++                )))
++                cameraConfiguration.videoFrameRate?.let {
++                    put(Setting.VIDEO_FRAME_RATE, SettingsBar.State(
++                        getString(R.string.setting_fps, it.value)
++                    ))
++                }
++            }
++
++            if (cameraConfiguration is CameraConfiguration.Photo) {
++                putExposure(cameraConfiguration, isIdle)
++            }
++
++            val flashModes = viewModel.supportedFlashModes.value
++            // Hide it if the only available mode is off,
++            // we want the user to know if any other mode is being used
++            if (flashModes.any { it != FlashMode.OFF }) {
++                put(Setting.FLASH, flashState(flashModes))
++            }
++
++            if (cameraConfiguration !is CameraConfiguration.Qr) {
++                val timerMode = viewModel.timerMode.value
++                put(Setting.TIMER, SettingsBar.State(
++                    timerMode.label,
++                    isEnabled = isIdle,
++                    onClick = viewModel::toggleTimerMode,
++                    slider = SettingsBar.Slider(
++                        TimerMode.entries.map { it.label },
++                        timerMode.ordinal,
++                        isAuto = null,
++                        onPosition = { viewModel.setTimerMode(TimerMode.entries[it]) },
++                    ),
++                ))
++            }
++        })
++    }
++
++    private val TimerMode.label
++        get() = when (this) {
++            TimerMode.OFF -> getString(R.string.setting_off)
++            else -> getString(R.string.setting_seconds, seconds)
++        }
++
++    private fun MutableMap<Setting, SettingsBar.State>.putExposure(
++        cameraConfiguration: CameraConfiguration.Photo, isIdle: Boolean,
++    ) {
++        val isPro = cameraConfiguration.cameraMode == CameraMode.PRO
++        val camera = cameraConfiguration.camera
++        val manual = camera.manualExposure
++        val exposure = viewModel.proExposure.value
++        val reading = viewModel.exposureReading.value
++
++        // In Pro mode only what can be set gets a tile. Otherwise it's only what the camera uses.
++        if (!isPro || manual.isSupported) {
++            val iso = exposure.iso ?: reading.iso
++            if (isPro || iso != null) {
++                put(Setting.ISO, SettingsBar.State(
++                    iso?.toString() ?: getString(R.string.setting_auto),
++                    isEnabled = !isPro || isIdle,
++                    slider = if (!isPro) null else SettingsBar.Slider(
++                        manual.isos.map { it.toString() },
++                        iso?.let { manual.isos.indexOf(ProExposure.nearest(manual.isos, it)) } ?: 0,
++                        isAuto = exposure.iso == null,
++                        onPosition = { viewModel.setIso(manual.isos[it]) },
++                        onAuto = { viewModel.setIso(null) },
++                    ),
++                ))
++            }
++
++            val shutter = exposure.shutter ?: reading.shutter
++            if (isPro || shutter != null) {
++                put(Setting.SHUTTER, SettingsBar.State(
++                    shutter?.let(ProExposure::formatShutter) ?: getString(R.string.setting_auto),
++                    isEnabled = !isPro || isIdle,
++                    slider = if (!isPro) null else SettingsBar.Slider(
++                        manual.shutters.map(ProExposure::formatShutter),
++                        shutter?.let {
++                            manual.shutters.indexOf(ProExposure.nearest(manual.shutters, it))
++                        } ?: 0,
++                        isAuto = exposure.shutter == null,
++                        onPosition = { viewModel.setShutter(manual.shutters[it]) },
++                        onAuto = { viewModel.setShutter(null) },
++                    ),
++                ))
++            }
++        }
++
++        val range = camera.exposureCompensationRange
++        if (range.start < range.endInclusive) {
++            val index = viewModel.exposureCompensationIndex.value
++            val label = { it: Int ->
++                ProExposure.formatEv(it * camera.exposureCompensationStep)
++            }
++            put(Setting.EXPOSURE, SettingsBar.State(
++                label(if (exposure.isFullyManual) 0 else index),
++                // It only corrects what the camera measures
++                isEnabled = !isPro || (isIdle && !exposure.isFullyManual),
++                slider = if (!isPro) null else SettingsBar.Slider(
++                    (range.start..range.endInclusive).map(label),
++                    index - range.start,
++                    isAuto = index == 0,
++                    onPosition = { viewModel.setExposureCompensationIndex(range.start + it) },
++                    onAuto = { viewModel.setExposureCompensationIndex(0) },
++                ),
++            ))
++        }
++    }
++
++    private fun flashState(flashModes: Set<FlashMode>): SettingsBar.State {
++        val flashMode = viewModel.flashMode.value
++        val label = { it: FlashMode ->
++            getString(
++                when (it) {
++                    FlashMode.OFF -> R.string.setting_off
++                    FlashMode.AUTO -> R.string.setting_auto
++                    FlashMode.ON -> R.string.setting_on
++                    FlashMode.TORCH -> R.string.setting_torch
++                    FlashMode.SCREEN -> R.string.setting_screen
++                }
++            )
++        }
++        val positions = flashModes.filter { it != FlashMode.AUTO }
++        return SettingsBar.State(
++            label(flashMode),
++            isEnabled = viewModel.isFlashButtonEnabled.value
++                    && !viewModel.proExposure.value.isFullyManual,
++            onClick = { viewModel.cycleFlashMode(false) },
++            onLongClick = { viewModel.cycleFlashMode(true) },
++            slider = SettingsBar.Slider(
++                positions.map(label),
++                positions.indexOf(flashMode).coerceAtLeast(0),
++                isAuto = if (FlashMode.AUTO in flashModes) flashMode == FlashMode.AUTO else null,
++                onPosition = { viewModel.setPhotoFlashMode(positions[it]) },
++                onAuto = { viewModel.setPhotoFlashMode(FlashMode.AUTO) },
++            ),
++        )
+     }
+ 
+     private fun updateGalleryButton(uri: Uri?, fromCapture: Boolean) {
+@@ -2103,6 +2345,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+     companion object {
+         private val LOG_TAG = CameraActivity::class.simpleName!!
+ 
++        // In dp. The title takes the upper half of the first one.
++        private const val FRAME_TOP = 28
++        private const val FRAME_SIDE = 16
++
++        /** Everything below the picture: settings, shutter and modes with the space around them. */
++        private const val CONTROLS_HEIGHT = 62 + 88 + 56 + 32
++
+         private const val MSG_HIDE_ZOOM_SLIDER = 0
+         private const val MSG_HIDE_FOCUS_RING = 1
+         private const val MSG_HIDE_EXPOSURE_SLIDER = 2
+diff --git a/app/src/main/java/org/lineageos/aperture/ext/ProExposure.kt b/app/src/main/java/org/lineageos/aperture/ext/ProExposure.kt
+new file mode 100644
+index 0000000..e65e090
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/ext/ProExposure.kt
+@@ -0,0 +1,112 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.aperture.ext
++
++import android.hardware.camera2.CameraCaptureSession
++import android.hardware.camera2.CameraCharacteristics
++import android.hardware.camera2.CameraMetadata
++import android.hardware.camera2.CaptureRequest
++import android.hardware.camera2.CaptureResult
++import android.hardware.camera2.TotalCaptureResult
++import android.os.Build
++import androidx.camera.camera2.interop.Camera2CameraInfo
++import androidx.camera.camera2.interop.ExperimentalCamera2Interop
++import androidx.camera.camera2.interop.applyCamera2InteropAsync
++import androidx.camera.core.CameraControl
++import org.lineageos.aperture.models.ExposureReading
++import org.lineageos.aperture.models.ManualExposure
++import org.lineageos.aperture.models.ProExposure
++
++/** What this camera says about manual exposure. Nothing is assumed. */
++@ExperimentalCamera2Interop
++fun Camera2CameraInfo.manualExposure(): ManualExposure {
++    val capabilities = getCameraCharacteristic(
++        CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES
++    ) ?: return ManualExposure()
++    val aeModes = getCameraCharacteristic(
++        CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES
++    ) ?: return ManualExposure()
++    val iso = getCameraCharacteristic(
++        CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE
++    ) ?: return ManualExposure()
++    val shutter = getCameraCharacteristic(
++        CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE
++    ) ?: return ManualExposure()
++    if (CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR !in capabilities
++        || CameraMetadata.CONTROL_AE_MODE_OFF !in aeModes
++    ) {
++        return ManualExposure()
++    }
++
++    val priorities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
++        getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_PRIORITY_MODES)
++    } else {
++        null
++    } ?: IntArray(0)
++
++    return ManualExposure.of(
++        iso.lower..iso.upper,
++        shutter.lower..shutter.upper,
++        isoAlone = ISO_PRIORITY in priorities,
++        shutterAlone = SHUTTER_PRIORITY in priorities,
++    )
++}
++
++/**
++ * Applies [exposure] on top of the options that are already set, and reports what the sensor uses.
++ *
++ * @param onReading called on a camera thread for each preview frame
++ */
++@ExperimentalCamera2Interop
++fun CameraControl.applyExposure(exposure: ProExposure, onReading: (ExposureReading) -> Unit) =
++    applyCamera2InteropAsync {
++        val (iso, shutter) = exposure
++
++        if (iso != null) {
++            setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
++        } else {
++            clearCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY)
++        }
++
++        if (shutter != null) {
++            setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, shutter)
++        } else {
++            clearCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME)
++        }
++
++        if (exposure.isFullyManual) {
++            setCaptureRequestOption(
++                CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF
++            )
++        } else {
++            clearCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE)
++        }
++
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
++            if (iso != null && shutter == null) {
++                setCaptureRequestOption(CaptureRequest.CONTROL_AE_PRIORITY_MODE, ISO_PRIORITY)
++            } else if (shutter != null && iso == null) {
++                setCaptureRequestOption(CaptureRequest.CONTROL_AE_PRIORITY_MODE, SHUTTER_PRIORITY)
++            } else {
++                clearCaptureRequestOption(CaptureRequest.CONTROL_AE_PRIORITY_MODE)
++            }
++        }
++
++        setRepeatingCaptureCallback(Runnable::run, object : CameraCaptureSession.CaptureCallback() {
++            override fun onCaptureCompleted(
++                session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult
++            ) = onReading(
++                ExposureReading(
++                    result.get(CaptureResult.SENSOR_SENSITIVITY),
++                    result.get(CaptureResult.SENSOR_EXPOSURE_TIME),
++                )
++            )
++        })
++    }
++
++// The values of CameraMetadata.CONTROL_AE_PRIORITY_MODE_*, which older versions don't have.
++private const val ISO_PRIORITY = 1
++private const val SHUTTER_PRIORITY = 2
+diff --git a/app/src/main/java/org/lineageos/aperture/models/Camera.kt b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
+index 0847e6f..eadbc9e 100644
+--- a/app/src/main/java/org/lineageos/aperture/models/Camera.kt
++++ b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
+@@ -23,6 +23,7 @@ import androidx.camera.video.Recorder
+ import androidx.core.util.toClosedRange
+ import androidx.lifecycle.asFlow
+ import org.lineageos.aperture.ext.getSupportedModes
++import org.lineageos.aperture.ext.manualExposure
+ import org.lineageos.aperture.repositories.OverlaysRepository
+ import java.util.SortedMap
+ import kotlin.reflect.safeCast
+@@ -70,6 +71,11 @@ class Camera private constructor(
+     val exposureCompensationRange =
+         cameraInfo.exposureState.exposureCompensationRange.toClosedRange<Int>()
+ 
++    /** How much one step of [exposureCompensationRange] changes the exposure, in EV. */
++    val exposureCompensationStep = cameraInfo.exposureState.exposureCompensationStep.toFloat()
++
++    val manualExposure = camera2CameraInfo.manualExposure()
++
+     val intrinsicZoomRatio = cameraInfo.intrinsicZoomRatio
+ 
+     private val imageCaptureCapabilities = ImageCapture.getImageCaptureCapabilities(cameraInfo)
+diff --git a/app/src/main/java/org/lineageos/aperture/models/CameraConfiguration.kt b/app/src/main/java/org/lineageos/aperture/models/CameraConfiguration.kt
+index f9eb1be..4e21bb6 100644
+--- a/app/src/main/java/org/lineageos/aperture/models/CameraConfiguration.kt
++++ b/app/src/main/java/org/lineageos/aperture/models/CameraConfiguration.kt
+@@ -74,6 +74,7 @@ sealed interface CameraConfiguration {
+      * @param enableHighResolution Whether to enable high resolution or not
+      * @param photoCaptureMode The `ImageCapture.CAPTURE_MODE_*` to use
+      * @param photoOutputFormat The [PhotoOutputFormat] to use
++     * @param cameraMode Either [CameraMode.PHOTO] or [CameraMode.PRO]
+      */
+     data class Photo(
+         override val camera: Camera,
+@@ -83,9 +84,8 @@ sealed interface CameraConfiguration {
+         val photoAspectRatio: Int,
+         val enableHighResolution: Boolean,
+         val photoOutputFormat: PhotoOutputFormat,
+-    ) : CameraConfiguration {
+-        override val cameraMode = CameraMode.PHOTO
+-    }
++        override val cameraMode: CameraMode = CameraMode.PHOTO,
++    ) : CameraConfiguration
+ 
+     /**
+      * Video mode configuration.
+diff --git a/app/src/main/java/org/lineageos/aperture/models/CameraMode.kt b/app/src/main/java/org/lineageos/aperture/models/CameraMode.kt
+index 1197537..3a7ef1b 100644
+--- a/app/src/main/java/org/lineageos/aperture/models/CameraMode.kt
++++ b/app/src/main/java/org/lineageos/aperture/models/CameraMode.kt
+@@ -5,15 +5,14 @@
+ 
+ package org.lineageos.aperture.models
+ 
++/** In the order in which they are shown. */
+ enum class CameraMode(
+     val supportedFlashModes: Set<FlashMode>,
+ ) {
+-    PHOTO(
++    QR(
+         setOf(
+             FlashMode.OFF,
+-            FlashMode.AUTO,
+-            FlashMode.ON,
+-            FlashMode.SCREEN,
++            FlashMode.TORCH,
+         ),
+     ),
+     VIDEO(
+@@ -22,10 +21,17 @@ enum class CameraMode(
+             FlashMode.TORCH,
+         ),
+     ),
+-    QR(
++    PHOTO(
+         setOf(
+             FlashMode.OFF,
+-            FlashMode.TORCH,
++            FlashMode.AUTO,
++            FlashMode.ON,
++            FlashMode.SCREEN,
+         ),
+     ),
++
++    /** [PHOTO] with an exposure that can be set by hand. */
++    PRO(PHOTO.supportedFlashModes);
++
++    val takesPhotos get() = this == PHOTO || this == PRO
+ }
+diff --git a/app/src/main/java/org/lineageos/aperture/models/ProExposure.kt b/app/src/main/java/org/lineageos/aperture/models/ProExposure.kt
+new file mode 100644
+index 0000000..7e568ae
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/models/ProExposure.kt
+@@ -0,0 +1,114 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.aperture.models
++
++import kotlin.math.abs
++import kotlin.math.roundToLong
++
++/** What the sensor used for a frame. Null if the camera doesn't say. */
++data class ExposureReading(
++    val iso: Int? = null,
++    val shutter: Long? = null,
++)
++
++/**
++ * What a camera lets the user set by hand. Empty lists mean that it can't be set.
++ *
++ * @param isos the sensitivities to choose from, lowest first
++ * @param shutters the exposure times to choose from in nanoseconds, shortest first
++ * @param isoAlone whether the camera still picks the exposure time for a chosen sensitivity
++ * @param shutterAlone whether the camera still picks the sensitivity for a chosen exposure time
++ */
++data class ManualExposure(
++    val isos: List<Int> = listOf(),
++    val shutters: List<Long> = listOf(),
++    val isoAlone: Boolean = false,
++    val shutterAlone: Boolean = false,
++) {
++    val isSupported = isos.size > 1 && shutters.size > 1
++
++    companion object {
++        private const val SECOND = 1_000_000_000L
++
++        /** Longer exposures would freeze the preview. */
++        private const val LONGEST = SECOND
++
++        private val ISO_STOPS = listOf(
++            25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250,
++            1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800, 16000, 20000, 25600,
++        )
++
++        private val SHUTTER_STOPS = listOf(
++            16000, 8000, 4000, 2000, 1000, 500, 250, 125, 60, 30, 15, 8, 4, 2, 1,
++        ).map { SECOND / it }
++
++        fun of(
++            iso: ClosedRange<Int>,
++            shutter: ClosedRange<Long>,
++            isoAlone: Boolean,
++            shutterAlone: Boolean,
++        ) = ManualExposure(
++            isos = ISO_STOPS.filter { it in iso },
++            shutters = SHUTTER_STOPS.filter { it in shutter && it <= LONGEST },
++            isoAlone = isoAlone,
++            shutterAlone = shutterAlone,
++        )
++    }
++}
++
++/** The exposure set in Pro mode. Null is automatic. */
++data class ProExposure(
++    val iso: Int? = null,
++    val shutter: Long? = null,
++) {
++    /** The camera measures nothing itself, so exposure compensation and flash have no effect. */
++    val isFullyManual = iso != null && shutter != null
++
++    /**
++     * Most cameras can't measure one value when the other is set. Then the other one stays at
++     * what it was, and both go back to automatic together.
++     */
++    fun withIso(value: Int?, camera: ManualExposure, now: ExposureReading) = when {
++        value == null -> if (camera.shutterAlone) copy(iso = null) else ProExposure()
++        shutter != null || camera.isoAlone -> copy(iso = value)
++        else -> ProExposure(value, nearest(camera.shutters, now.shutter ?: DEFAULT_SHUTTER))
++    }
++
++    /** See [withIso]. */
++    fun withShutter(value: Long?, camera: ManualExposure, now: ExposureReading) = when {
++        value == null -> if (camera.isoAlone) copy(shutter = null) else ProExposure()
++        iso != null || camera.shutterAlone -> copy(shutter = value)
++        else -> ProExposure(nearest(camera.isos, now.iso ?: DEFAULT_ISO), value)
++    }
++
++    companion object {
++        private const val DEFAULT_ISO = 100
++        private const val DEFAULT_SHUTTER = 1_000_000_000L / 60
++
++        /** Stops are ratios, so the nearest one is the one with the smallest ratio. */
++        fun <T : Number> nearest(stops: List<T>, value: T) = stops.minBy {
++            val ratio = it.toDouble() / value.toDouble()
++            if (ratio < 1) 1 / ratio else ratio
++        }
++
++        /** 1/240 or 0.5s, as photographers write it. */
++        fun formatShutter(nanos: Long): String {
++            val seconds = nanos / 1e9
++            if (seconds > 0.3) {
++                val tenths = (seconds * 10).roundToLong()
++                return if (tenths % 10 == 0L) "${tenths / 10}s" else "${tenths / 10}.${tenths % 10}s"
++            }
++            return "1/${(1 / seconds).roundToLong()}"
++        }
++
++        /** -0.7, 0.0 or +1.3 */
++        fun formatEv(ev: Float): String {
++            val tenths = (abs(ev) * 10).roundToLong()
++            val sign = if (tenths == 0L) "" else if (ev < 0) "-" else "+"
++            return "$sign${tenths / 10}.${tenths % 10}"
++        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt b/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
+index 0d249b8..6b67e61 100644
+--- a/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
++++ b/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
+@@ -89,6 +89,7 @@ class PreferencesRepository(
+         enumMapper = {
+             when (it) {
+                 CameraMode.PHOTO -> "photo"
++                CameraMode.PRO -> "pro"
+                 CameraMode.VIDEO -> "video"
+                 CameraMode.QR -> "qr"
+             }
+diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt b/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
+index a32f3df..f2765cc 100644
+--- a/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
++++ b/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
+@@ -5,18 +5,15 @@
+ 
+ package org.lineageos.aperture.ui.views
+ 
+-import android.animation.ValueAnimator
+ import android.content.Context
+ import android.util.AttributeSet
+ import android.view.LayoutInflater
+ import android.widget.FrameLayout
+ import android.widget.LinearLayout
+-import androidx.core.view.doOnLayout
+ import androidx.core.view.isInvisible
+ import androidx.core.view.isVisible
+ import com.google.android.material.button.MaterialButton
+ import org.lineageos.aperture.R
+-import org.lineageos.aperture.ext.px
+ import org.lineageos.aperture.models.CameraMode
+ import org.lineageos.aperture.models.CameraState
+ import org.lineageos.aperture.utils.TimeUtils
+@@ -27,7 +24,6 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
+ ) : FrameLayout(context, attrs) {
+     // Views
+     private val cameraModeButtonsLinearLayout by lazy { findViewById<LinearLayout>(R.id.cameraModeButtonsLinearLayout) }
+-    private val cameraModeHighlightButton by lazy { findViewById<MaterialButton>(R.id.cameraModeHighlightButton) }
+     private val videoDurationButton by lazy { findViewById<MaterialButton>(R.id.videoDurationButton) }
+ 
+     // System services
+@@ -54,8 +50,10 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
+                         CameraMode.PHOTO -> R.string.camera_mode_photo
+                         CameraMode.VIDEO -> R.string.camera_mode_video
+                         CameraMode.QR -> R.string.camera_mode_qr
++                        CameraMode.PRO -> R.string.camera_mode_pro
+                     }
+                 )
++                text = text.toString().lowercase(resources.configuration.locales[0])
+                 setOnClickListener { onModeSelectedCallback(cameraMode) }
+             }.also {
+                 cameraModeButtonsLinearLayout.addView(it)
+@@ -64,32 +62,9 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
+     }
+ 
+     fun setCurrentCameraMode(cameraMode: CameraMode) {
+-        val currentCameraModeButton =
+-            cameraToButton[cameraMode] ?: throw Exception("No button for $cameraMode")
+-
+         cameraToButton.forEach {
+             it.value.isEnabled = cameraMode != it.key
+-        }
+-
+-        // Animate camera mode change
+-        doOnLayout {
+-            // Animate position
+-            ValueAnimator.ofFloat(
+-                cameraModeHighlightButton.x, currentCameraModeButton.x + 16.px
+-            ).apply {
+-                addUpdateListener { valueAnimator ->
+-                    cameraModeHighlightButton.x = valueAnimator.animatedValue as Float
+-                }
+-            }.start()
+-
+-            // Animate width
+-            ValueAnimator.ofInt(
+-                cameraModeHighlightButton.width, currentCameraModeButton.width
+-            ).apply {
+-                addUpdateListener { valueAnimator ->
+-                    cameraModeHighlightButton.width = valueAnimator.animatedValue as Int
+-                }
+-            }.start()
++            it.value.isSelected = cameraMode == it.key
+         }
+     }
+ 
+@@ -113,7 +88,6 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
+     }
+ 
+     private fun updateButtons() {
+-        cameraModeHighlightButton.isInvisible = cameraState.isRecordingVideo || inSingleCaptureMode
+         cameraToButton.forEach {
+             it.value.isInvisible = cameraState.isRecordingVideo || inSingleCaptureMode
+         }
+diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/FrameView.kt b/app/src/main/java/org/lineageos/aperture/ui/views/FrameView.kt
+new file mode 100644
+index 0000000..ab3db14
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/ui/views/FrameView.kt
+@@ -0,0 +1,53 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.aperture.ui.views
++
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Paint
++import android.graphics.Path
++import android.util.AttributeSet
++import android.view.View
++import org.lineageos.aperture.R
++import org.lineageos.aperture.ext.px
++
++/**
++ * The thin frame around the picture. The preview is a surface that can't be clipped, so this covers
++ * its corners instead.
++ */
++class FrameView @JvmOverloads constructor(
++    context: Context, attrs: AttributeSet? = null,
++) : View(context, attrs) {
++    private val corners = Path()
++    private val cornerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = context.getColor(R.color.camera_background)
++    }
++    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = context.getColor(R.color.camera_accent)
++        style = Paint.Style.STROKE
++        strokeWidth = 1.px.toFloat()
++    }
++
++    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
++        val inset = linePaint.strokeWidth / 2
++        val radius = 10.px.toFloat()
++        corners.reset()
++        corners.fillType = Path.FillType.EVEN_ODD
++        corners.addRect(0f, 0f, w.toFloat(), h.toFloat(), Path.Direction.CW)
++        corners.addRoundRect(
++            inset, inset, w - inset, h - inset, radius, radius, Path.Direction.CW
++        )
++    }
++
++    override fun onDraw(canvas: Canvas) {
++        val inset = linePaint.strokeWidth / 2
++        val radius = 10.px.toFloat()
++        canvas.drawPath(corners, cornerPaint)
++        canvas.drawRoundRect(
++            inset, inset, width - inset, height - inset, radius, radius, linePaint
++        )
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt b/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt
+index c15c0b3..415936b 100644
+--- a/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt
++++ b/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt
+@@ -117,8 +117,8 @@ class LensSelectorLayout @JvmOverloads constructor(
+     private fun inflateButton(): Button {
+         val button = layoutInflater.inflate(R.layout.lens_selector_button, this, false) as Button
+         return button.apply {
+-            layoutParams = LayoutParams(32.px, 32.px).apply {
+-                setMargins(5)
++            layoutParams = LayoutParams(44.px, 40.px).apply {
++                setMargins(3.px)
+             }
+         }
+     }
+diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/SettingsBar.kt b/app/src/main/java/org/lineageos/aperture/ui/views/SettingsBar.kt
+new file mode 100644
+index 0000000..4dc5a65
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/ui/views/SettingsBar.kt
+@@ -0,0 +1,232 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.aperture.ui.views
++
++import android.content.Context
++import android.text.SpannableStringBuilder
++import android.text.Spanned
++import android.text.style.ForegroundColorSpan
++import android.util.AttributeSet
++import android.view.Gravity
++import android.view.View
++import android.view.ViewGroup
++import android.widget.FrameLayout
++import android.widget.HorizontalScrollView
++import android.widget.LinearLayout
++import android.widget.SeekBar
++import android.widget.TextView
++import androidx.annotation.IdRes
++import androidx.annotation.StringRes
++import androidx.core.view.ViewCompat
++import androidx.core.view.isInvisible
++import androidx.core.view.isVisible
++import androidx.core.view.updateLayoutParams
++import org.lineageos.aperture.R
++import org.lineageos.aperture.ext.px
++
++/**
++ * The settings under the picture. Normally a line of words, in Pro mode a row of tiles. A tile turns
++ * into a slider, which takes the place of the row.
++ */
++class SettingsBar @JvmOverloads constructor(
++    context: Context, attrs: AttributeSet? = null,
++) : FrameLayout(context, attrs) {
++    enum class Setting(
++        @param:IdRes val viewId: Int,
++        @param:StringRes val label: Int?,
++        @param:StringRes val description: Int? = null,
++    ) {
++        VIDEO_QUALITY(R.id.videoQualityText, null),
++        VIDEO_FRAME_RATE(R.id.videoFrameRateText, null),
++        ISO(R.id.isoButton, R.string.setting_iso, R.string.setting_iso_description),
++        SHUTTER(
++            R.id.shutterSpeedButton, R.string.setting_shutter, R.string.setting_shutter_description
++        ),
++        EXPOSURE(R.id.exposureButton, R.string.setting_ev, R.string.setting_ev_description),
++        FLASH(R.id.flashButton, R.string.setting_flash, R.string.flash_button_description),
++        TIMER(R.id.timerButton, R.string.setting_timer, R.string.setting_timer_description),
++    }
++
++    /**
++     * @param value the text to show
++     * @param isEnabled whether the user can change it now
++     * @param onClick what a tap does in the line of words, null if it can only be read there
++     * @param slider what the tile turns into
++     */
++    data class State(
++        val value: String,
++        val isEnabled: Boolean = true,
++        val onClick: (() -> Unit)? = null,
++        val onLongClick: (() -> Boolean)? = null,
++        val slider: Slider? = null,
++    )
++
++    /**
++     * @param values the texts of all positions
++     * @param position the current one
++     * @param isAuto whether the camera picks the value, null if it can't
++     */
++    data class Slider(
++        val values: List<String>,
++        val position: Int,
++        val isAuto: Boolean?,
++        val onPosition: (Int) -> Unit,
++        val onAuto: () -> Unit = {},
++    )
++
++    /** The setting whose slider is open. */
++    var openSetting: Setting? = null
++        private set
++
++    /** Called when a slider opens or closes. */
++    var onOpenChanged: (isOpen: Boolean) -> Unit = {}
++
++    private val scrollView by lazy { findViewById<HorizontalScrollView>(R.id.settingsScrollView) }
++    private val sliderLayout by lazy { findViewById<LinearLayout>(R.id.sliderLinearLayout) }
++    private val sliderLabel by lazy { findViewById<TextView>(R.id.sliderLabel) }
++    private val sliderSeekBar by lazy { findViewById<SeekBar>(R.id.sliderSeekBar) }
++    private val sliderValue by lazy { findViewById<TextView>(R.id.sliderValue) }
++    private val sliderAuto by lazy { findViewById<TextView>(R.id.sliderAuto) }
++
++    private val accentColor = context.getColor(R.color.camera_accent)
++    private val mutedColor = context.getColor(R.color.camera_text_muted)
++
++    private var isTiles = false
++    private var states = mapOf<Setting, State>()
++
++    init {
++        inflate(context, R.layout.settings_bar, this)
++
++        sliderSeekBar.progressDrawable = SquaresDrawable(
++            accentColor, context.getColor(R.color.camera_border)
++        )
++        sliderSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
++            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
++                if (fromUser) openSlider?.onPosition?.invoke(progress)
++            }
++
++            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
++            override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
++        })
++        sliderLabel.setOnClickListener { close() }
++        sliderAuto.setOnClickListener { openSlider?.onAuto?.invoke() }
++
++        setTiles(false)
++    }
++
++    private val openSlider
++        get() = openSetting?.let { states[it] }?.takeIf { it.isEnabled }?.slider
++
++    /** Shows [states], in the order of [Setting]. Settings without a state are hidden. */
++    fun update(isTiles: Boolean, states: Map<Setting, State>) {
++        if (this.isTiles != isTiles) {
++            close()
++            setTiles(isTiles)
++        }
++        if (this.states != states) {
++            this.states = states
++            for (setting in Setting.entries) updateSetting(setting, states[setting])
++        }
++        if (openSetting != null && openSlider == null) close()
++        updateSlider()
++    }
++
++    fun close() {
++        val setting = openSetting ?: return
++        openSetting = null
++        // Don't leave a keyboard without a place
++        val hadFocus = sliderLayout.hasFocus()
++        sliderLayout.isVisible = false
++        scrollView.isInvisible = false
++        if (hadFocus) findViewById<View>(setting.viewId).requestFocus()
++        onOpenChanged(false)
++    }
++
++    private fun open(setting: Setting) {
++        openSetting = setting
++        if (openSlider == null) {
++            openSetting = null
++            return
++        }
++        scrollView.isInvisible = true
++        sliderLayout.isVisible = true
++        updateSlider()
++        onOpenChanged(true)
++    }
++
++    private fun setTiles(isTiles: Boolean) {
++        this.isTiles = isTiles
++        for (setting in Setting.entries) {
++            val view = findViewById<TextView>(setting.viewId)
++            view.setBackgroundResource(if (isTiles) R.drawable.camera_tile else 0)
++            view.updateLayoutParams<LinearLayout.LayoutParams> {
++                width = if (isTiles) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
++                height = if (isTiles) 54.px else 48.px
++                weight = 1f
++                gravity = if (isTiles) Gravity.BOTTOM else Gravity.TOP
++                marginStart = if (isTiles) 3.px else 0
++                marginEnd = if (isTiles) 3.px else 0
++            }
++            val side = if (isTiles) 0 else 4.px
++            view.setPadding(side, 0, side, 0)
++            view.minWidth = if (isTiles) 56.px else 0
++        }
++    }
++
++    private fun updateSetting(setting: Setting, state: State?) {
++        val view = findViewById<TextView>(setting.viewId)
++        view.isVisible = state != null
++        if (state == null) return
++
++        val label = setting.label?.let(context::getString)
++        view.text = SpannableStringBuilder().apply {
++            label?.let {
++                append(it, ForegroundColorSpan(accentColor), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
++                append(if (isTiles) "\n" else " ")
++            }
++            if (isTiles || state.onClick != null) {
++                append(state.value)
++            } else {
++                append(
++                    state.value, ForegroundColorSpan(mutedColor), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
++                )
++            }
++        }
++        view.contentDescription = setting.description?.let {
++            context.getString(it) + ", " + state.value
++        }
++        view.alpha = if (state.isEnabled) 1f else 0.5f
++
++        val onClick = if (isTiles) state.slider?.let { { open(setting) } } else state.onClick
++        view.setOnClickListener(onClick?.let { { _ -> it() } })
++        view.isClickable = onClick != null
++        view.setOnLongClickListener(state.onLongClick?.let { { _ -> it() } })
++        view.isLongClickable = state.onLongClick != null
++        view.isFocusable = onClick != null
++        view.isEnabled = state.isEnabled
++    }
++
++    private fun updateSlider() {
++        val setting = openSetting ?: return
++        val slider = openSlider ?: return
++        val state = states.getValue(setting)
++
++        sliderLabel.setText(requireNotNull(setting.label))
++        sliderLabel.contentDescription = context.getString(R.string.setting_back_description)
++        sliderSeekBar.max = slider.values.lastIndex
++        sliderSeekBar.progress = slider.position
++        sliderSeekBar.contentDescription = setting.description?.let(context::getString)
++        ViewCompat.setStateDescription(sliderSeekBar, state.value)
++        sliderValue.text = state.value
++        // The slider already says it
++        sliderValue.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
++        sliderAuto.isVisible = slider.isAuto != null
++        val isAuto = slider.isAuto == true
++        sliderAuto.isSelected = isAuto
++        sliderAuto.setTextColor(if (isAuto) accentColor else mutedColor)
++        sliderAuto.contentDescription = context.getString(R.string.setting_auto_description)
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/SquaresDrawable.kt b/app/src/main/java/org/lineageos/aperture/ui/views/SquaresDrawable.kt
+new file mode 100644
+index 0000000..ec8fffb
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/ui/views/SquaresDrawable.kt
+@@ -0,0 +1,80 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.aperture.ui.views
++
++import android.graphics.Canvas
++import android.graphics.ColorFilter
++import android.graphics.Paint
++import android.graphics.PixelFormat
++import android.graphics.drawable.Drawable
++import android.view.View
++import org.lineageos.aperture.ext.px
++import kotlin.math.max
++import kotlin.math.min
++import kotlin.math.roundToInt
++
++/** A slider of ten squares. The level runs from 0 to 10000, like any progress drawable. */
++class SquaresDrawable(
++    filledColor: Int,
++    emptyColor: Int,
++) : Drawable() {
++    private val filled = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = filledColor }
++    private val empty = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = emptyColor
++        style = Paint.Style.STROKE
++        strokeWidth = 1.px.toFloat()
++    }
++
++    override fun draw(canvas: Canvas) {
++        // Anything above zero fills a square
++        val count = if (level <= 0) 0 else max(1, (level / 10000f * SQUARES).roundToInt())
++        val step = bounds.width() / SQUARES.toFloat()
++        val size = min(step * 0.72f, bounds.height().toFloat())
++        val top = bounds.exactCenterY() - size / 2
++        val inset = empty.strokeWidth / 2
++        for (i in 0 until SQUARES) {
++            val column = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) {
++                SQUARES - 1 - i
++            } else {
++                i
++            }
++            val left = bounds.left + column * step + (step - size) / 2
++            if (i < count) {
++                canvas.drawRect(left, top, left + size, top + size, filled)
++            } else {
++                canvas.drawRect(
++                    left + inset, top + inset, left + size - inset, top + size - inset, empty
++                )
++            }
++        }
++    }
++
++    override fun onLevelChange(level: Int): Boolean {
++        invalidateSelf()
++        return true
++    }
++
++    override fun getIntrinsicHeight() = 24.px
++
++    override fun setAlpha(alpha: Int) {
++        filled.alpha = alpha
++        empty.alpha = alpha
++        invalidateSelf()
++    }
++
++    override fun setColorFilter(colorFilter: ColorFilter?) {
++        filled.colorFilter = colorFilter
++        empty.colorFilter = colorFilter
++        invalidateSelf()
++    }
++
++    @Deprecated("Deprecated in Java")
++    override fun getOpacity() = PixelFormat.TRANSLUCENT
++
++    private companion object {
++        const val SQUARES = 10
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
+index 01d2461..d919707 100644
+--- a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
++++ b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
+@@ -97,6 +97,12 @@ import java.util.concurrent.ExecutorService
+ import java.util.concurrent.Executors
+ import java.util.concurrent.atomic.AtomicInteger
+ import kotlin.reflect.safeCast
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.flow
++import org.lineageos.aperture.ext.applyExposure
++import org.lineageos.aperture.models.ExposureReading
++import org.lineageos.aperture.models.ManualExposure
++import org.lineageos.aperture.models.ProExposure
+ 
+ /**
+  * [ViewModel] representing a camera session. This data is used to receive
+@@ -359,7 +365,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+         qrFlashMode,
+     ) { cameraConfiguration, photoFlashMode, videoFlashMode, qrFlashMode ->
+         when (cameraConfiguration.cameraMode) {
+-            CameraMode.PHOTO -> photoFlashMode
++            CameraMode.PHOTO, CameraMode.PRO -> photoFlashMode
+             CameraMode.VIDEO -> videoFlashMode
+             CameraMode.QR -> qrFlashMode
+         }
+@@ -371,6 +377,35 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+             replay = 1
+         )
+ 
++    private val _proExposure = MutableStateFlow(ProExposure())
++
++    /**
++     * The exposure set in Pro mode. Always automatic in the other modes.
++     */
++    val proExposure = _proExposure.asStateFlow()
++
++    private val latestReading = MutableStateFlow(ExposureReading())
++
++    /**
++     * What the sensor uses now, a few times per second so that it can be read.
++     */
++    val exposureReading = flow {
++        latestReading.collect {
++            emit(it)
++            delay(EXPOSURE_READING_INTERVAL_MS)
++        }
++    }
++        .stateIn(
++            viewModelScope,
++            started = SharingStarted.WhileSubscribed(),
++            initialValue = ExposureReading(),
++        )
++
++    /**
++     * The camera and mode that [proExposure] and the exposure compensation were set for.
++     */
++    private var exposureOwner: Pair<Camera, CameraMode>? = null
++
+     /**
+      * The flash mode that will actually be used.
+      */
+@@ -379,11 +414,15 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+         wantedFlashMode,
+         forceTorch,
+         cameraConfiguration,
+-    ) { supportedFlashModes, wantedFlashMode, forceTorch, cameraConfiguration ->
+-        val flashMode = wantedFlashMode.takeIf { it in supportedFlashModes } ?: FlashMode.OFF
++        _proExposure,
++    ) { supportedFlashModes, wantedFlashMode, forceTorch, cameraConfiguration, proExposure ->
++        // The flash is part of the automatic exposure
++        val flashMode = wantedFlashMode.takeIf {
++            it in supportedFlashModes && !proExposure.isFullyManual
++        } ?: FlashMode.OFF
+ 
+         val shouldForceTorch = forceTorch
+-                && cameraConfiguration.cameraMode == CameraMode.PHOTO
++                && cameraConfiguration.cameraMode.takesPhotos
+                 && FlashMode.TORCH in cameraConfiguration.camera.supportedFlashModes
+ 
+         when (shouldForceTorch) {
+@@ -573,15 +612,15 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+         )
+ 
+     @OptIn(ExperimentalCoroutinesApi::class)
+-    private val exposureCompensationIndex = exposureCompensationRangeToLevel
++    val exposureCompensationIndex = exposureCompensationRangeToLevel
+         .mapLatest { (exposureCompensationLevel, exposureCompensationRange) ->
+             Int.mapToRange(exposureCompensationLevel, exposureCompensationRange)
+         }
+         .flowOn(Dispatchers.IO)
+-        .shareIn(
++        .stateIn(
+             viewModelScope,
+             started = SharingStarted.WhileSubscribed(),
+-            replay = 1
++            initialValue = 0
+         )
+ 
+     val isShutterButtonEnabled = combine(
+@@ -1316,7 +1355,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+         val cameraConfiguration = _cameraConfiguration.value ?: return false
+ 
+         // Long-press is supported only on photo mode and if torch mode is available
+-        val forceTorchAvailable = cameraConfiguration.cameraMode == CameraMode.PHOTO
++        val forceTorchAvailable = cameraConfiguration.cameraMode.takesPhotos
+                 && cameraConfiguration.camera.supportedFlashModes.contains(FlashMode.TORCH)
+         if (forceTorch && !forceTorchAvailable) {
+             this.forceTorch.value = false
+@@ -1337,7 +1376,8 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+ 
+                 false -> supportedFlashModes.value.toList().next(flashMode.value)?.let {
+                     when (cameraConfiguration.cameraMode) {
+-                        CameraMode.PHOTO -> preferencesRepository.photoFlashMode.value = it
++                        CameraMode.PHOTO,
++                        CameraMode.PRO -> preferencesRepository.photoFlashMode.value = it
+                         CameraMode.VIDEO -> preferencesRepository.videoFlashMode.value = it
+                         CameraMode.QR -> qrFlashMode.value = it
+                     }
+@@ -1358,6 +1398,79 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+         return true
+     }
+ 
++    /**
++     * Set the flash mode for photos.
++     */
++    fun setPhotoFlashMode(flashMode: FlashMode) {
++        forceTorch.value = false
++        preferencesRepository.photoFlashMode.value = flashMode
++    }
++
++    fun setTimerMode(timerMode: TimerMode) {
++        preferencesRepository.timerMode.value = timerMode
++    }
++
++    /**
++     * Set the sensitivity in Pro mode, null for automatic.
++     */
++    fun setIso(iso: Int?) = updateProExposure { camera ->
++        withIso(iso, camera, latestReading.value)
++    }
++
++    /**
++     * Set the exposure time in Pro mode in nanoseconds, null for automatic.
++     */
++    fun setShutter(shutter: Long?) = updateProExposure { camera ->
++        withShutter(shutter, camera, latestReading.value)
++    }
++
++    private fun updateProExposure(block: ProExposure.(ManualExposure) -> ProExposure) {
++        val cameraConfiguration = _cameraConfiguration.value ?: return
++        val manualExposure = cameraConfiguration.camera.manualExposure
++        if (cameraConfiguration.cameraMode == CameraMode.PRO && manualExposure.isSupported) {
++            _proExposure.value = _proExposure.value.block(manualExposure)
++            applyExposure()
++        }
++    }
++
++    /**
++     * Call when the camera was bound and its other options are set. What the user set in Pro mode
++     * is kept until they choose another camera or mode, so a look at the last photo doesn't undo it.
++     */
++    fun onCameraBound(cameraConfiguration: CameraConfiguration) {
++        val owner = cameraConfiguration.camera to cameraConfiguration.cameraMode
++        if (cameraConfiguration.cameraMode != CameraMode.PRO || owner != exposureOwner) {
++            _proExposure.value = ProExposure()
++            setExposureCompensationLevel(0.5f)
++        }
++        exposureOwner = owner
++        latestReading.value = ExposureReading()
++    }
++
++    /**
++     * Apply [proExposure] to the camera.
++     */
++    fun applyExposure() {
++        if (_cameraConfiguration.value?.cameraMode?.takesPhotos != true) return
++
++        cameraController.cameraControl?.applyExposure(_proExposure.value) {
++            latestReading.value = it
++        }
++    }
++
++    /**
++     * Set the exposure compensation in steps of the camera.
++     */
++    fun setExposureCompensationIndex(index: Int) {
++        val range = _cameraConfiguration.value?.camera?.exposureCompensationRange ?: return
++        val steps = range.endInclusive - range.start
++        if (steps > 0) {
++            setExposureCompensationLevel(
++                ((index - range.start) / steps.toFloat()).coerceIn(0f, 1f)
++            )
++        }
++    }
++
+     /**
+      * Set whether the force torch help has been shown.
+      */
+@@ -1646,7 +1759,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+         camera: Camera,
+         cameraMode: CameraMode,
+     ) = when (cameraMode) {
+-        CameraMode.PHOTO -> {
++        CameraMode.PHOTO, CameraMode.PRO -> {
+             // Enable ZSL when requested by the user and supported by the camera
+             val photoCaptureMode = when (
+                 val photoCaptureMode = preferencesRepository.photoCaptureMode.value
+@@ -1686,12 +1799,17 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+ 
+             CameraConfiguration.Photo(
+                 camera = camera,
+-                extensionMode = preferencesRepository.photoEffect.value,
++                extensionMode = when (cameraMode) {
++                    // Effects set their own exposure
++                    CameraMode.PRO -> ExtensionMode.NONE
++                    else -> preferencesRepository.photoEffect.value
++                },
+                 camera2Options = buildPhotoCamera2Options(camera, photoCaptureMode),
+                 photoCaptureMode = photoCaptureMode,
+                 photoAspectRatio = preferencesRepository.photoAspectRatio.value,
+                 enableHighResolution = overlaysRepository.enableHighResolution,
+                 photoOutputFormat = photoOutputFormat,
++                cameraMode = cameraMode,
+             )
+         }
+ 
+@@ -1866,6 +1984,8 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+     companion object {
+         private val LOG_TAG = CameraViewModel::class.simpleName!!
+ 
++        private const val EXPOSURE_READING_INTERVAL_MS = 250L
++
+         private const val SINGLE_CAPTURE_PHOTO_BUFFER_INITIAL_SIZE_BYTES = 8 * 1024 * 1024 // 8 MiB
+ 
+         private val cameraFacingComparator = Comparator.comparingInt<CameraFacing> {
+diff --git a/app/src/main/res/animator/photo_video_color.xml b/app/src/main/res/animator/photo_video_color.xml
+index 7aab53e..65a4c76 100644
+--- a/app/src/main/res/animator/photo_video_color.xml
++++ b/app/src/main/res/animator/photo_video_color.xml
+@@ -7,6 +7,6 @@
+     <objectAnimator
+         android:duration="300"
+         android:propertyName="fillColor"
+-        android:valueFrom="?attr/colorSecondaryContainer"
+-        android:valueTo="@android:color/white" />
++        android:valueFrom="@color/camera_accent"
++        android:valueTo="@color/camera_text" />
+ </set>
+diff --git a/app/src/main/res/animator/video_end_cap_alpha.xml b/app/src/main/res/animator/video_end_cap_alpha.xml
+index 26168f3..89213a4 100644
+--- a/app/src/main/res/animator/video_end_cap_alpha.xml
++++ b/app/src/main/res/animator/video_end_cap_alpha.xml
+@@ -6,7 +6,7 @@
+ <set xmlns:android="http://schemas.android.com/apk/res/android">
+     <objectAnimator
+         android:propertyName="fillColor"
+-        android:valueTo="@android:color/white" />
++        android:valueTo="@color/camera_text" />
+ 
+     <objectAnimator
+         android:duration="300"
+diff --git a/app/src/main/res/animator/video_end_rec_square.xml b/app/src/main/res/animator/video_end_rec_square.xml
+index 458ab83..748c418 100644
+--- a/app/src/main/res/animator/video_end_rec_square.xml
++++ b/app/src/main/res/animator/video_end_rec_square.xml
+@@ -8,7 +8,7 @@
+         android:duration="300"
+         android:interpolator="@android:interpolator/fast_out_slow_in"
+         android:propertyName="pathData"
+-        android:valueFrom="M 27 27 C 33 27 39 27 45 27 C 45 33 45 39 45 45 C 39 45 33 45 27 45 C 27 39 27 33 27 27 Z"
+-        android:valueTo="M 13.373 13.373 C 25.869 0.876 46.131 0.876 58.627 13.373 C 71.124 25.869 71.124 46.131 58.627 58.627 C 46.131 71.124 25.869 71.124 13.373 58.627 C 0.876 46.131 0.876 25.869 13.373 13.373 Z"
++        android:valueFrom="M 54 26 C 60 26 68 26 74 26 C 74 32 74 40 74 46 C 68 46 60 46 54 46 C 54 40 54 32 54 26 Z"
++        android:valueTo="M 42 14 C 56 14 72 14 86 14 C 86 28 86 44 86 58 C 72 58 56 58 42 58 C 42 44 42 28 42 14 Z"
+         android:valueType="pathType" />
+ </set>
+diff --git a/app/src/main/res/animator/video_photo_color.xml b/app/src/main/res/animator/video_photo_color.xml
+index 477348f..b445c37 100644
+--- a/app/src/main/res/animator/video_photo_color.xml
++++ b/app/src/main/res/animator/video_photo_color.xml
+@@ -7,6 +7,6 @@
+     <objectAnimator
+         android:duration="300"
+         android:propertyName="fillColor"
+-        android:valueFrom="@android:color/white"
+-        android:valueTo="?attr/colorSecondaryContainer" />
++        android:valueFrom="@color/camera_text"
++        android:valueTo="@color/camera_accent" />
+ </set>
+diff --git a/app/src/main/res/animator/video_start_cap_alpha.xml b/app/src/main/res/animator/video_start_cap_alpha.xml
+index 55c1da7..48b92e4 100644
+--- a/app/src/main/res/animator/video_start_cap_alpha.xml
++++ b/app/src/main/res/animator/video_start_cap_alpha.xml
+@@ -6,7 +6,7 @@
+ <set xmlns:android="http://schemas.android.com/apk/res/android">
+     <objectAnimator
+         android:propertyName="fillColor"
+-        android:valueTo="@android:color/white" />
++        android:valueTo="@color/camera_text" />
+ 
+     <objectAnimator
+         android:duration="300"
+diff --git a/app/src/main/res/animator/video_start_rec_square.xml b/app/src/main/res/animator/video_start_rec_square.xml
+index 735cfaf..90c268f 100644
+--- a/app/src/main/res/animator/video_start_rec_square.xml
++++ b/app/src/main/res/animator/video_start_rec_square.xml
+@@ -8,7 +8,7 @@
+         android:duration="300"
+         android:interpolator="@android:interpolator/fast_out_slow_in"
+         android:propertyName="pathData"
+-        android:valueFrom="M 13.373 13.373 C 25.869 0.876 46.131 0.876 58.627 13.373 C 71.124 25.869 71.124 46.131 58.627 58.627 C 46.131 71.124 25.869 71.124 13.373 58.627 C 0.876 46.131 0.876 25.869 13.373 13.373 Z"
+-        android:valueTo="M 27 27 C 33 27 39 27 45 27 C 45 33 45 39 45 45 C 39 45 33 45 27 45 C 27 39 27 33 27 27 Z"
++        android:valueFrom="M 42 14 C 56 14 72 14 86 14 C 86 28 86 44 86 58 C 72 58 56 58 42 58 C 42 44 42 28 42 14 Z"
++        android:valueTo="M 54 26 C 60 26 68 26 74 26 C 74 32 74 40 74 46 C 68 46 60 46 54 46 C 54 40 54 32 54 26 Z"
+         android:valueType="pathType" />
+ </set>
+diff --git a/app/src/main/res/color/camera_mode_selector_text.xml b/app/src/main/res/color/camera_mode_selector_text.xml
+index debe4a5..6d6263c 100644
+--- a/app/src/main/res/color/camera_mode_selector_text.xml
++++ b/app/src/main/res/color/camera_mode_selector_text.xml
+@@ -4,6 +4,6 @@
+      SPDX-License-Identifier: Apache-2.0
+ -->
+ <selector xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item android:color="@color/dark_grey" android:state_enabled="true" />
+-    <item android:color="@android:color/white" android:state_enabled="false" />
++    <item android:color="@color/camera_text" android:state_enabled="true" />
++    <item android:color="@color/camera_accent" android:state_enabled="false" />
+ </selector>
+diff --git a/app/src/main/res/color/camera_scrim.xml b/app/src/main/res/color/camera_scrim.xml
+new file mode 100644
+index 0000000..2ce7043
+--- /dev/null
++++ b/app/src/main/res/color/camera_scrim.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:alpha="0.7" android:color="@color/camera_background" />
++</selector>
+diff --git a/app/src/main/res/color/camera_setting_text.xml b/app/src/main/res/color/camera_setting_text.xml
+new file mode 100644
+index 0000000..09bb028
+--- /dev/null
++++ b/app/src/main/res/color/camera_setting_text.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:alpha="0.5" android:color="@color/camera_text_muted" android:state_enabled="false" />
++    <item android:color="@color/camera_text" />
++</selector>
+diff --git a/app/src/main/res/color/lens_selector_button_background.xml b/app/src/main/res/color/lens_selector_button_background.xml
+index ec6a8cb..ac82fdf 100644
+--- a/app/src/main/res/color/lens_selector_button_background.xml
++++ b/app/src/main/res/color/lens_selector_button_background.xml
+@@ -4,6 +4,6 @@
+      SPDX-License-Identifier: Apache-2.0
+ -->
+ <selector xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item android:color="@android:color/transparent" android:state_selected="false" />
+-    <item android:color="?attr/colorSecondaryContainer" android:state_selected="true" />
++    <item android:color="@color/camera_scrim" android:state_selected="false" />
++    <item android:color="@color/camera_accent" android:state_selected="true" />
+ </selector>
+diff --git a/app/src/main/res/color/lens_selector_button_text.xml b/app/src/main/res/color/lens_selector_button_text.xml
+new file mode 100644
+index 0000000..2cb3513
+--- /dev/null
++++ b/app/src/main/res/color/lens_selector_button_text.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:color="@color/camera_on_accent" android:state_selected="true" />
++    <item android:color="@color/camera_text" />
++</selector>
+diff --git a/app/src/main/res/color/secondary_bar_button_icon.xml b/app/src/main/res/color/secondary_bar_button_icon.xml
+index 795a37b..69b236b 100644
+--- a/app/src/main/res/color/secondary_bar_button_icon.xml
++++ b/app/src/main/res/color/secondary_bar_button_icon.xml
+@@ -4,6 +4,6 @@
+      SPDX-License-Identifier: Apache-2.0
+ -->
+ <selector xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item android:color="@android:color/white" android:state_enabled="true" />
+-    <item android:color="@color/dark_grey" android:state_enabled="false" />
++    <item android:color="@color/camera_text" android:state_enabled="true" />
++    <item android:color="@color/camera_border" android:state_enabled="false" />
+ </selector>
+diff --git a/app/src/main/res/drawable/camera_focus_circle.xml b/app/src/main/res/drawable/camera_focus_circle.xml
+index 7d40e54..f4cb0db 100644
+--- a/app/src/main/res/drawable/camera_focus_circle.xml
++++ b/app/src/main/res/drawable/camera_focus_circle.xml
+@@ -1,14 +1,16 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!--
+-     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-FileCopyrightText: The JesusOS Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
+-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item>
+-        <shape android:shape="oval">
+-            <stroke
+-                android:width="1dp"
+-                android:color="@android:color/white" />
+-        </shape>
+-    </item>
+-</layer-list>
++<!-- Four corners -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="75dp"
++    android:height="75dp"
++    android:viewportWidth="75"
++    android:viewportHeight="75">
++    <path
++        android:pathData="M1,18 V1 H18 M57,1 H74 V18 M74,57 V74 H57 M18,74 H1 V57"
++        android:strokeWidth="2"
++        android:strokeColor="@color/camera_text" />
++</vector>
+diff --git a/app/src/main/res/drawable/camera_thumbnail_border.xml b/app/src/main/res/drawable/camera_thumbnail_border.xml
+new file mode 100644
+index 0000000..7130c6a
+--- /dev/null
++++ b/app/src/main/res/drawable/camera_thumbnail_border.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="rectangle">
++    <stroke
++        android:width="1dp"
++        android:color="@color/camera_text" />
++    <corners android:radius="10dp" />
++</shape>
+diff --git a/app/src/main/res/drawable/camera_tile.xml b/app/src/main/res/drawable/camera_tile.xml
+new file mode 100644
+index 0000000..a23003b
+--- /dev/null
++++ b/app/src/main/res/drawable/camera_tile.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="?attr/colorControlHighlight">
++    <item>
++        <shape android:shape="rectangle">
++            <solid android:color="@color/camera_tile" />
++            <stroke
++                android:width="1dp"
++                android:color="@color/camera_border" />
++            <corners android:radius="10dp" />
++        </shape>
++    </item>
++</ripple>
+diff --git a/app/src/main/res/drawable/camera_tile_active.xml b/app/src/main/res/drawable/camera_tile_active.xml
+new file mode 100644
+index 0000000..b673459
+--- /dev/null
++++ b/app/src/main/res/drawable/camera_tile_active.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="?attr/colorControlHighlight">
++    <item>
++        <shape android:shape="rectangle">
++            <solid android:color="@color/camera_tile" />
++            <stroke
++                android:width="1dp"
++                android:color="@color/camera_accent" />
++            <corners android:radius="10dp" />
++        </shape>
++    </item>
++</ripple>
+diff --git a/app/src/main/res/drawable/camera_title_background.xml b/app/src/main/res/drawable/camera_title_background.xml
+new file mode 100644
+index 0000000..5df9f3b
+--- /dev/null
++++ b/app/src/main/res/drawable/camera_title_background.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Only the middle is filled, so that the touch target can be taller than the text. -->
++<inset xmlns:android="http://schemas.android.com/apk/res/android"
++    android:insetTop="14dp"
++    android:insetBottom="14dp">
++    <shape android:shape="rectangle">
++        <solid android:color="@color/camera_background" />
++        <corners android:radius="4dp" />
++    </shape>
++</inset>
+diff --git a/app/src/main/res/drawable/ic_shutter_base.xml b/app/src/main/res/drawable/ic_shutter_base.xml
+index f6f3800..5603afb 100644
+--- a/app/src/main/res/drawable/ic_shutter_base.xml
++++ b/app/src/main/res/drawable/ic_shutter_base.xml
+@@ -1,43 +1,39 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!--
+-     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-FileCopyrightText: The JesusOS Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
+ <vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="72dp"
++    android:width="128dp"
+     android:height="72dp"
+-    android:viewportWidth="72"
++    android:viewportWidth="128"
+     android:viewportHeight="72">
+     <group android:name="backplate">
+         <path
+-            android:fillColor="@color/gray_10"
+-            android:fillType="evenOdd"
+-            android:pathData="M70 36C70 54.7777 54.7777 70 36 70C17.2223 70 2 54.7777 2 36C2 17.2223 17.2223 2 36 2C54.7777 2 70 17.2223 70 36Z"
+-            android:strokeWidth="4"
+-            android:strokeColor="@android:color/white" />
++            android:pathData="M 27 8 H 15 V 64 H 27 M 101 8 H 113 V 64 H 101"
++            android:strokeWidth="5"
++            android:strokeColor="@color/camera_text" />
+     </group>
+     <group
+         android:name="record"
+-        android:pivotX="36"
++        android:pivotX="64"
+         android:pivotY="36"
+         android:scaleX="1.0"
+         android:scaleY="1.0">
+         <path
+             android:name="record_src"
+-            android:fillColor="@color/rec_red"
+-            android:fillType="evenOdd"
+-            android:pathData="M4 36C4 18.3269 18.3269 4 36 4C53.6731 4 68 18.3269 68 36C68 53.6731 53.6731 68 36 68C18.3269 68 4 53.6731 4 36Z" />
++            android:fillColor="@color/camera_error"
++            android:pathData="M 42 14 C 56 14 72 14 86 14 C 86 28 86 44 86 58 C 72 58 56 58 42 58 C 42 44 42 28 42 14 Z" />
+     </group>
+     <group
+         android:name="capture"
+-        android:pivotX="36"
++        android:pivotX="64"
+         android:pivotY="36"
+         android:scaleX="1.0"
+         android:scaleY="1.0">
+         <path
+             android:name="capture_src"
+-            android:fillColor="?attr/colorSecondaryContainer"
+-            android:fillType="evenOdd"
+-            android:pathData="M68 36C68 53.6731 53.6731 68 36 68C18.3269 68 4 53.6731 4 36C4 18.3269 18.3269 4 36 4C53.6731 4 68 18.3269 68 36Z" />
++            android:fillColor="@color/camera_accent"
++            android:pathData="M 42 14 C 56 14 72 14 86 14 C 86 28 86 44 86 58 C 72 58 56 58 42 58 C 42 44 42 28 42 14 Z" />
+     </group>
+ </vector>
+diff --git a/app/src/main/res/layout/activity_camera.xml b/app/src/main/res/layout/activity_camera.xml
+index 5e0ee87..2b33971 100644
+--- a/app/src/main/res/layout/activity_camera.xml
++++ b/app/src/main/res/layout/activity_camera.xml
+@@ -9,7 +9,7 @@
+     android:id="@+id/mainLayout"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:background="@android:color/black"
++    android:background="@color/camera_background"
+     android:keepScreenOn="true"
+     tools:context=".CameraActivity">
+ 
+@@ -18,7 +18,6 @@
+         android:layout_width="0dp"
+         android:layout_height="0dp"
+         android:soundEffectsEnabled="false"
+-        app:layout_constraintBottom_toTopOf="@+id/secondaryBottomBarLayout"
+         app:layout_constraintEnd_toEndOf="parent"
+         app:layout_constraintStart_toStartOf="parent"
+         app:layout_constraintTop_toTopOf="parent"
+@@ -70,28 +69,21 @@
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+         android:layout_marginStart="12dp"
+-        android:layout_marginTop="12dp"
++        android:layout_marginTop="28dp"
+         android:layout_marginEnd="12dp"
+         android:layout_marginBottom="12dp"
+         android:visibility="gone"
+         app:layout_constraintStart_toStartOf="@+id/viewFinder"
+         app:layout_constraintTop_toTopOf="@+id/viewFinder" />
+ 
+-    <Button
+-        android:id="@+id/askButton"
+-        style="@style/Widget.Material3.Button.Icon"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:layout_marginTop="48dp"
+-        android:layout_marginEnd="12dp"
+-        android:minHeight="48dp"
+-        android:text="@string/ask_button"
+-        android:textColor="@android:color/white"
+-        android:visibility="gone"
+-        app:backgroundTint="#99000000"
+-        app:icon="@drawable/ic_ask"
+-        app:iconTint="@android:color/white"
++    <org.lineageos.aperture.ui.views.FrameView
++        android:id="@+id/frameView"
++        android:layout_width="0dp"
++        android:layout_height="0dp"
++        android:importantForAccessibility="no"
++        app:layout_constraintBottom_toBottomOf="@+id/viewFinder"
+         app:layout_constraintEnd_toEndOf="@+id/viewFinder"
++        app:layout_constraintStart_toStartOf="@+id/viewFinder"
+         app:layout_constraintTop_toTopOf="@+id/viewFinder" />
+ 
+     <org.lineageos.aperture.ui.views.CountDownView
+@@ -108,12 +100,13 @@
+         android:id="@+id/zoomLevel"
+         android:layout_width="250dp"
+         android:layout_height="32dp"
++        android:layout_marginBottom="62dp"
+         android:visibility="gone"
+         app:layout_constraintBottom_toBottomOf="@+id/viewFinder"
+         app:layout_constraintEnd_toEndOf="parent"
+         app:layout_constraintStart_toStartOf="parent"
+-        app:thumbColor="@android:color/white"
+-        app:thumbTextColor="@android:color/black"
++        app:thumbColor="@color/camera_accent"
++        app:thumbTextColor="@color/camera_on_accent"
+         app:thumbTextSize="10dp"
+         app:trackColor="#7FCCCCCC" />
+ 
+@@ -124,10 +117,10 @@
+         android:layout_marginEnd="8dp"
+         android:visibility="gone"
+         app:layout_constraintBottom_toBottomOf="@+id/viewFinder"
+-        app:layout_constraintEnd_toEndOf="parent"
++        app:layout_constraintEnd_toEndOf="@+id/viewFinder"
+         app:layout_constraintTop_toTopOf="@+id/viewFinder"
+-        app:thumbColor="@android:color/white"
+-        app:thumbTextColor="@android:color/black"
++        app:thumbColor="@color/camera_accent"
++        app:thumbTextColor="@color/camera_on_accent"
+         app:thumbTextSize="10dp"
+         app:trackBorderColor="#a9a7aa"
+         app:trackColorGradient="true"
+@@ -135,17 +128,27 @@
+         app:trackColorGradientEnd="#242424"
+         app:trackColorGradientStart="#8d9299" />
+ 
++    <org.lineageos.aperture.ui.views.LensSelectorLayout
++        android:id="@+id/lensSelectorLayout"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginBottom="11dp"
++        android:orientation="horizontal"
++        app:layout_constraintBottom_toBottomOf="@+id/viewFinder"
++        app:layout_constraintEnd_toEndOf="@+id/viewFinder"
++        app:layout_constraintStart_toStartOf="@+id/viewFinder" />
++
+     <HorizontalScrollView
+         android:id="@+id/secondaryTopBarLayout"
+         android:layout_width="0dp"
+         android:layout_height="wrap_content"
+-        android:background="#99000000"
++        android:background="@color/camera_scrim"
+         android:fillViewport="true"
+         android:scrollbars="none"
+         android:visibility="gone"
+-        app:layout_constraintBottom_toTopOf="@+id/secondaryBottomBarLayout"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toStartOf="parent">
++        app:layout_constraintBottom_toBottomOf="@+id/viewFinder"
++        app:layout_constraintEnd_toEndOf="@+id/viewFinder"
++        app:layout_constraintStart_toStartOf="@+id/viewFinder">
+ 
+         <LinearLayout
+             android:layout_width="wrap_content"
+@@ -197,12 +200,6 @@
+                 android:text="@string/mic_off" />
+ 
+             <!-- Common settings -->
+-            <Button
+-                android:id="@+id/timerButton"
+-                style="@style/Theme.Aperture.Camera.SecondaryTopBarButton"
+-                android:drawableTop="@drawable/ic_timer_off"
+-                android:text="@string/timer_off" />
+-
+             <Button
+                 android:id="@+id/gridButton"
+                 style="@style/Theme.Aperture.Camera.SecondaryTopBarButton"
+@@ -224,78 +221,45 @@
+ 
+     </HorizontalScrollView>
+ 
+-    <androidx.constraintlayout.widget.ConstraintLayout
+-        android:id="@+id/secondaryBottomBarLayout"
++    <!-- Sits in the top line of the frame. Opens the settings that aren't under the picture. -->
++    <TextView
++        android:id="@+id/titleButton"
++        android:layout_width="wrap_content"
++        android:layout_height="48dp"
++        android:layout_marginStart="12dp"
++        android:background="@drawable/camera_title_background"
++        android:gravity="center"
++        android:minWidth="48dp"
++        android:paddingHorizontal="6dp"
++        android:textColor="@color/camera_accent"
++        android:textSize="13sp"
++        app:layout_constraintBottom_toTopOf="@+id/viewFinder"
++        app:layout_constraintStart_toStartOf="@+id/viewFinder"
++        app:layout_constraintTop_toTopOf="@+id/viewFinder" />
++
++    <org.lineageos.aperture.ui.views.SettingsBar
++        android:id="@+id/settingsBar"
+         android:layout_width="0dp"
+-        android:layout_height="72dp"
+-        app:layout_constraintBottom_toTopOf="@+id/primaryBarLayout"
++        android:layout_height="62dp"
++        android:layout_marginHorizontal="16dp"
+         app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toStartOf="parent">
+-
+-        <com.google.android.material.divider.MaterialDivider
+-            android:layout_width="0dp"
+-            android:layout_height="wrap_content"
+-            app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintStart_toStartOf="parent" />
+-
+-        <ImageButton
+-            android:id="@+id/proButton"
+-            style="@style/Theme.Aperture.Camera.SecondaryBottomBarButton"
+-            android:layout_marginStart="40dp"
+-            android:contentDescription="@string/pro_button_description"
+-            android:scaleType="fitXY"
+-            app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toTopOf="parent"
+-            app:srcCompat="@drawable/ic_pro_button" />
+-
+-        <ImageButton
+-            android:id="@+id/googleLensButton"
+-            style="@style/Theme.Aperture.Camera.SecondaryBottomBarButton"
+-            android:layout_marginStart="40dp"
+-            android:contentDescription="@string/google_lens_button_description"
+-            android:src="@drawable/ic_google_lens"
+-            android:visibility="gone"
+-            app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toTopOf="parent"
+-            app:tint="@android:color/white" />
+-
+-        <org.lineageos.aperture.ui.views.LensSelectorLayout
+-            android:id="@+id/lensSelectorLayout"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:orientation="horizontal"
+-            app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toTopOf="parent" />
+-
+-        <ImageButton
+-            android:id="@+id/flashButton"
+-            style="@style/Theme.Aperture.Camera.SecondaryBottomBarButton"
+-            android:layout_marginEnd="40dp"
+-            android:contentDescription="@string/flash_button_description"
+-            app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintTop_toTopOf="parent"
+-            app:srcCompat="@drawable/ic_flash_off" />
+-    </androidx.constraintlayout.widget.ConstraintLayout>
++        app:layout_constraintStart_toStartOf="parent"
++        app:layout_constraintTop_toBottomOf="@+id/viewFinder" />
+ 
+     <androidx.constraintlayout.widget.ConstraintLayout
+         android:id="@+id/primaryBarLayout"
+         android:layout_width="0dp"
+-        android:layout_height="wrap_content"
+-        android:paddingTop="16dp"
++        android:layout_height="88dp"
++        android:paddingHorizontal="24dp"
+         app:layout_constraintBottom_toTopOf="@+id/cameraModeSelectorLayout"
+         app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toStartOf="parent">
++        app:layout_constraintStart_toStartOf="parent"
++        app:layout_constraintTop_toBottomOf="@+id/settingsBar">
+ 
+         <ImageButton
+             android:id="@+id/shutterButton"
+-            android:layout_width="75dp"
+-            android:layout_height="75dp"
++            android:layout_width="128dp"
++            android:layout_height="72dp"
+             android:background="@null"
+             android:contentDescription="@string/shutter_button_description"
+             android:soundEffectsEnabled="false"
+@@ -307,13 +271,12 @@
+ 
+         <androidx.cardview.widget.CardView
+             android:id="@+id/galleryButtonCardView"
+-            android:layout_width="60dp"
+-            android:layout_height="60dp"
+-            android:layout_gravity="center"
+-            android:layout_marginStart="32dp"
+-            android:backgroundTint="?colorSecondaryContainer"
+-            android:scaleType="fitXY"
+-            app:cardCornerRadius="8dp"
++            android:layout_width="76dp"
++            android:layout_height="76dp"
++            android:foreground="@drawable/camera_thumbnail_border"
++            app:cardBackgroundColor="@color/camera_tile"
++            app:cardCornerRadius="10dp"
++            app:cardElevation="0dp"
+             app:layout_constraintBottom_toBottomOf="parent"
+             app:layout_constraintStart_toStartOf="parent"
+             app:layout_constraintTop_toTopOf="parent">
+@@ -327,9 +290,9 @@
+                     android:layout_width="match_parent"
+                     android:layout_height="match_parent"
+                     android:contentDescription="@string/gallery_button_description"
+-                    android:scaleX="0.50"
+-                    android:scaleY="0.50"
+-                    app:tint="?attr/colorOnSecondaryContainer" />
++                    android:scaleX="0.40"
++                    android:scaleY="0.40"
++                    app:tint="@color/camera_accent" />
+ 
+                 <ImageView
+                     android:id="@+id/galleryButtonPreviewImageView"
+@@ -343,37 +306,68 @@
+ 
+         </androidx.cardview.widget.CardView>
+ 
+-        <ImageButton
+-            android:id="@+id/flipCameraButton"
+-            android:layout_width="60dp"
+-            android:layout_height="60dp"
+-            android:layout_marginEnd="32dp"
+-            android:background="@null"
+-            android:contentDescription="@string/flip_camera_button_description"
+-            android:scaleType="center"
+-            android:src="@drawable/ic_flip_camera"
++        <!-- The mode decides whether Ask has a place here, and AskAboutView whether it shows. -->
++        <FrameLayout
++            android:id="@+id/askLayout"
++            android:layout_width="76dp"
++            android:layout_height="76dp"
+             app:layout_constraintBottom_toBottomOf="parent"
+             app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintTop_toTopOf="parent" />
++            app:layout_constraintTop_toTopOf="parent">
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/askButton"
++                android:layout_width="match_parent"
++                android:layout_height="match_parent"
++                android:background="@drawable/camera_tile_active"
++                android:gravity="center"
++                android:insetTop="0dp"
++                android:insetBottom="0dp"
++                android:padding="4dp"
++                android:text="@string/ask_button"
++                android:textColor="@color/camera_accent"
++                android:textSize="14sp"
++                android:visibility="gone"
++                app:backgroundTint="@null"
++                app:icon="@drawable/ic_ask"
++                app:iconGravity="top"
++                app:iconPadding="4dp"
++                app:iconSize="28dp"
++                app:iconTint="@color/camera_accent" />
++        </FrameLayout>
++
++        <ImageButton
++            android:id="@+id/googleLensButton"
++            android:layout_width="48dp"
++            android:layout_height="48dp"
++            android:background="?attr/selectableItemBackgroundBorderless"
++            android:contentDescription="@string/google_lens_button_description"
++            android:src="@drawable/ic_google_lens"
++            android:visibility="gone"
++            app:layout_constraintBottom_toBottomOf="parent"
++            app:layout_constraintLeft_toLeftOf="parent"
++            app:layout_constraintRight_toRightOf="parent"
++            app:layout_constraintTop_toTopOf="parent"
++            app:tint="@color/camera_text" />
+ 
+         <ImageButton
+             android:id="@+id/videoRecordingStateButton"
+-            android:layout_width="32dp"
+-            android:layout_height="32dp"
++            android:layout_width="48dp"
++            android:layout_height="48dp"
++            android:layout_marginEnd="14dp"
+             android:background="@null"
+             android:contentDescription="@string/video_recording_state_button_description"
+             android:src="@drawable/avd_video_recording_pause"
+             android:visibility="gone"
+             app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintEnd_toEndOf="@+id/flipCameraButton"
+-            app:layout_constraintStart_toStartOf="@+id/flipCameraButton"
++            app:layout_constraintEnd_toEndOf="parent"
+             app:layout_constraintTop_toTopOf="parent" />
+     </androidx.constraintlayout.widget.ConstraintLayout>
+ 
+     <org.lineageos.aperture.ui.views.CameraModeSelectorLayout
+         android:id="@+id/cameraModeSelectorLayout"
+         android:layout_width="0dp"
+-        android:layout_height="wrap_content"
++        android:layout_height="56dp"
+         app:layout_constraintBottom_toBottomOf="parent"
+         app:layout_constraintEnd_toEndOf="parent"
+         app:layout_constraintStart_toStartOf="parent" />
+diff --git a/app/src/main/res/layout/camera_mode_button.xml b/app/src/main/res/layout/camera_mode_button.xml
+index ce5f072..43e6d87 100644
+--- a/app/src/main/res/layout/camera_mode_button.xml
++++ b/app/src/main/res/layout/camera_mode_button.xml
+@@ -8,9 +8,9 @@
+     android:layout_width="wrap_content"
+     android:layout_height="wrap_content"
+     android:backgroundTint="@android:color/transparent"
+-    android:padding="0dp"
+-    android:textAllCaps="true"
++    android:minWidth="56dp"
++    android:paddingHorizontal="8dp"
++    android:textAllCaps="false"
+     android:textColor="@color/camera_mode_selector_text"
+-    android:textStyle="bold"
+-    android:typeface="monospace"
++    android:textSize="16sp"
+     app:iconPadding="0dp" />
+diff --git a/app/src/main/res/layout/camera_mode_selector_layout.xml b/app/src/main/res/layout/camera_mode_selector_layout.xml
+index 03f1e30..beac321 100644
+--- a/app/src/main/res/layout/camera_mode_selector_layout.xml
++++ b/app/src/main/res/layout/camera_mode_selector_layout.xml
+@@ -7,21 +7,7 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:padding="16dp">
+-
+-    <com.google.android.material.button.MaterialButton
+-        android:id="@+id/cameraModeHighlightButton"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:backgroundTint="?attr/colorSecondaryContainer"
+-        android:enabled="false"
+-        android:padding="0dp"
+-        app:iconPadding="0dp"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
++    android:layout_height="wrap_content">
+ 
+     <LinearLayout
+         android:id="@+id/cameraModeButtonsLinearLayout"
+@@ -38,10 +24,10 @@
+         android:id="@+id/videoDurationButton"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+-        android:backgroundTint="@color/rec_red"
++        android:backgroundTint="@color/camera_error"
+         android:enabled="false"
+         android:padding="0dp"
+-        android:textColor="@android:color/white"
++        android:textColor="@color/camera_background"
+         android:visibility="gone"
+         app:iconPadding="0dp"
+         app:layout_constraintBottom_toBottomOf="parent"
+diff --git a/app/src/main/res/layout/lens_selector_button.xml b/app/src/main/res/layout/lens_selector_button.xml
+index ca00b32..a8e4606 100644
+--- a/app/src/main/res/layout/lens_selector_button.xml
++++ b/app/src/main/res/layout/lens_selector_button.xml
+@@ -5,13 +5,12 @@
+ -->
+ <androidx.appcompat.widget.AppCompatButton xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:tools="http://schemas.android.com/tools"
+-    android:layout_width="32dp"
+-    android:layout_height="32dp"
++    android:layout_width="44dp"
++    android:layout_height="40dp"
+     android:layout_weight="1"
+     android:background="@drawable/lens_selector_button_background"
+     android:backgroundTint="@color/lens_selector_button_background"
+     android:paddingHorizontal="0dp"
+     android:textAlignment="center"
+-    android:textColor="@android:color/white"
+-    android:textSize="10dp"
+-    tools:ignore="SpUsage" />
++    android:textColor="@color/lens_selector_button_text"
++    android:textSize="14sp" />
+diff --git a/app/src/main/res/layout/settings_bar.xml b/app/src/main/res/layout/settings_bar.xml
+new file mode 100644
+index 0000000..28d0989
+--- /dev/null
++++ b/app/src/main/res/layout/settings_bar.xml
+@@ -0,0 +1,104 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<merge xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <HorizontalScrollView
++        android:id="@+id/settingsScrollView"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:fillViewport="true"
++        android:scrollbars="none">
++
++        <LinearLayout
++            android:id="@+id/settingsLinearLayout"
++            android:layout_width="wrap_content"
++            android:layout_height="match_parent"
++            android:baselineAligned="false"
++            android:orientation="horizontal">
++
++            <TextView
++                android:id="@+id/videoQualityText"
++                style="@style/Theme.Aperture.Camera.Setting"
++                android:visibility="gone" />
++
++            <TextView
++                android:id="@+id/videoFrameRateText"
++                style="@style/Theme.Aperture.Camera.Setting"
++                android:visibility="gone" />
++
++            <TextView
++                android:id="@+id/isoButton"
++                style="@style/Theme.Aperture.Camera.Setting"
++                android:visibility="gone" />
++
++            <TextView
++                android:id="@+id/shutterSpeedButton"
++                style="@style/Theme.Aperture.Camera.Setting"
++                android:visibility="gone" />
++
++            <TextView
++                android:id="@+id/exposureButton"
++                style="@style/Theme.Aperture.Camera.Setting"
++                android:visibility="gone" />
++
++            <TextView
++                android:id="@+id/flashButton"
++                style="@style/Theme.Aperture.Camera.Setting"
++                android:visibility="gone" />
++
++            <TextView
++                android:id="@+id/timerButton"
++                style="@style/Theme.Aperture.Camera.Setting"
++                android:visibility="gone" />
++        </LinearLayout>
++    </HorizontalScrollView>
++
++    <LinearLayout
++        android:id="@+id/sliderLinearLayout"
++        android:layout_width="match_parent"
++        android:layout_height="54dp"
++        android:layout_gravity="bottom"
++        android:background="@drawable/camera_tile_active"
++        android:gravity="center_vertical"
++        android:orientation="horizontal"
++        android:visibility="gone">
++
++        <TextView
++            android:id="@+id/sliderLabel"
++            style="@style/Theme.Aperture.Camera.Setting"
++            android:minWidth="48dp"
++            android:paddingHorizontal="12dp"
++            android:textColor="@color/camera_accent"
++            android:textSize="15sp" />
++
++        <SeekBar
++            android:id="@+id/sliderSeekBar"
++            android:layout_width="0dp"
++            android:layout_height="48dp"
++            android:layout_weight="1"
++            android:background="@null"
++            android:maxHeight="24dp"
++            android:paddingHorizontal="0dp"
++            android:splitTrack="false"
++            android:thumb="@null" />
++
++        <TextView
++            android:id="@+id/sliderValue"
++            style="@style/Theme.Aperture.Camera.Setting"
++            android:minWidth="64dp"
++            android:paddingHorizontal="8dp"
++            android:textColor="@color/camera_text"
++            android:textSize="15sp" />
++
++        <TextView
++            android:id="@+id/sliderAuto"
++            style="@style/Theme.Aperture.Camera.Setting"
++            android:minWidth="48dp"
++            android:paddingEnd="12dp"
++            android:text="@string/setting_auto"
++            android:textSize="15sp" />
++    </LinearLayout>
++</merge>
+diff --git a/app/src/main/res/values/colors_camera.xml b/app/src/main/res/values/colors_camera.xml
+new file mode 100644
+index 0000000..7d6bef3
+--- /dev/null
++++ b/app/src/main/res/values/colors_camera.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Android's colour roles, so the camera follows the chosen palette. It is always dark. -->
++<resources>
++    <color name="camera_background">@android:color/system_surface_dark</color>
++    <color name="camera_tile">@android:color/system_surface_container_dark</color>
++    <color name="camera_border">@android:color/system_outline_variant_dark</color>
++    <color name="camera_text">@android:color/system_on_surface_dark</color>
++    <color name="camera_text_muted">@android:color/system_on_surface_variant_dark</color>
++    <color name="camera_accent">@android:color/system_primary_dark</color>
++    <color name="camera_on_accent">@android:color/system_on_primary_dark</color>
++    <color name="camera_error">@android:color/system_error_dark</color>
++</resources>
+diff --git a/app/src/main/res/values/ids.xml b/app/src/main/res/values/ids.xml
+new file mode 100644
+index 0000000..4954528
+--- /dev/null
++++ b/app/src/main/res/values/ids.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <item name="flipCameraAction" type="id" />
++</resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 7a38313..8d0ed14 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -243,6 +243,28 @@
+     <string name="camera_mode_photo">Photo</string>
+     <string name="camera_mode_video">Video</string>
+     <string name="camera_mode_qr">Scan</string>
++    <string name="camera_mode_pro">Pro</string>
++
++    <!-- Settings under the picture -->
++    <string name="setting_iso" translatable="false">iso</string>
++    <string name="setting_shutter" translatable="false">s</string>
++    <string name="setting_ev" translatable="false">ev</string>
++    <string name="setting_flash">flash</string>
++    <string name="setting_timer">timer</string>
++    <string name="setting_iso_description">Light sensitivity</string>
++    <string name="setting_shutter_description">Exposure time</string>
++    <string name="setting_ev_description">Exposure compensation</string>
++    <string name="setting_timer_description">Timer</string>
++    <string name="setting_auto">auto</string>
++    <string name="setting_auto_description">Set automatically</string>
++    <string name="setting_off">off</string>
++    <string name="setting_on">on</string>
++    <string name="setting_torch">torch</string>
++    <string name="setting_screen">screen</string>
++    <string name="setting_seconds"><xliff:g example="10" id="seconds">%d</xliff:g>s</string>
++    <string name="setting_fps"><xliff:g example="60" id="fps">%d</xliff:g> fps</string>
++    <string name="setting_back_description">Back to all settings</string>
++    <string name="more_settings_description">More camera settings</string>
+ 
+     <!-- Video dynamic ranges -->
+     <string name="video_dynamic_range_sdr" translatable="false">SDR</string>
+diff --git a/app/src/main/res/values/themes.xml b/app/src/main/res/values/themes.xml
+index 7d061a2..b477dfa 100644
+--- a/app/src/main/res/values/themes.xml
++++ b/app/src/main/res/values/themes.xml
+@@ -14,7 +14,16 @@
+     <!-- Main activity theme. -->
+     <style name="Theme.Aperture.Camera" parent="Theme.Material3.Dark.NoActionBar">
+         <item name="android:navigationBarColor">@android:color/transparent</item>
+-        <item name="android:windowBackground">@android:color/black</item>
++        <item name="android:windowBackground">@color/camera_background</item>
++        <item name="android:fontFamily">variable-body-medium</item>
++        <item name="fontFamily">variable-body-medium</item>
++        <item name="colorPrimary">@color/camera_accent</item>
++        <item name="colorOnPrimary">@color/camera_on_accent</item>
++        <item name="colorSecondaryContainer">@color/camera_tile</item>
++        <item name="colorOnSecondaryContainer">@color/camera_accent</item>
++        <item name="colorSurface">@color/camera_background</item>
++        <item name="colorOnSurface">@color/camera_text</item>
++        <item name="colorOutlineVariant">@color/camera_border</item>
+         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="O_MR1">
+             shortEdges
+         </item>
+@@ -38,15 +47,18 @@
+         <item name="android:hyphenationFrequency">normal</item>
+         <item name="android:maxLines">3</item>
+         <item name="android:paddingHorizontal">0dp</item>
+-        <item name="android:textStyle">bold</item>
+-        <item name="android:typeface">monospace</item>
+     </style>
+ 
+-    <!-- Secondary bottom bar icons theme -->
+-    <style name="Theme.Aperture.Camera.SecondaryBottomBarButton" parent="Theme.Aperture.Camera.SecondaryBarButton">
+-        <item name="android:layout_width">48dp</item>
++    <!-- One setting: a word under the picture, or a tile in Pro mode -->
++    <style name="Theme.Aperture.Camera.Setting" parent="">
++        <item name="android:layout_width">wrap_content</item>
+         <item name="android:layout_height">48dp</item>
+-        <item name="android:padding">4dp</item>
++        <item name="android:fontFamily">variable-body-medium</item>
++        <item name="android:gravity">center</item>
++        <item name="android:letterSpacing">0</item>
++        <item name="android:textAllCaps">false</item>
++        <item name="android:textColor">@color/camera_setting_text</item>
++        <item name="android:textSize">13sp</item>
+     </style>
+ 
+     <!-- Info chip -->

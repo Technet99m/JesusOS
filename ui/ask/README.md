@@ -12,6 +12,7 @@ Apply these patches to the synced phone projects with or without the JesusOS the
 | `packages_apps_Launcher3.patch` | `packages/apps/Launcher3` | `09d6825267129355be19677e3caf513ba3e7b3ef` |
 | `frameworks_native.patch`       | `frameworks/native`       | `2366c0f273df2d37a667e96c1c267d3459bf4568` |
 | `packages_apps_Aperture.patch`  | `packages/apps/Aperture`  | `767ab91bf6cb1f77928752f24994a6deede6467e` |
+| `camera.patch`                  | `packages/apps/Aperture`  | after `packages_apps_Aperture.patch`       |
 | `packages_apps_Contacts.patch`  | `packages/apps/Contacts`  | `117939bb307da6953448ee26d08f65a2526862c9` |
 | `packages_apps_Settings.patch`  | `packages/apps/Settings`  | `3e01adbaf64049d4a67ee492739eed8257da0565` |
 
@@ -24,12 +25,14 @@ for p in assistant_keyboard assistant_ime assistant_dispatch quick_chat; do
   git -C PLATFORM/frameworks/base apply --check "$PWD/ui/ask/$p.patch" &&
   git -C PLATFORM/frameworks/base apply "$PWD/ui/ask/$p.patch"
 done
+git -C PLATFORM/packages/apps/Aperture apply --check "$PWD/ui/ask/camera.patch" &&
+git -C PLATFORM/packages/apps/Aperture apply "$PWD/ui/ask/camera.patch"
 ```
 
 Apply the dispatcher and native patches together before rebuilding. They connect
 the system server to InputDispatcher. To remove the patches, use `--reverse`
 in reverse order, starting with `assistant_dispatch.patch`, `assistant_ime.patch`
-and `assistant_keyboard.patch`. `quick_chat.patch` shares no file with the others. Apply it
+and `assistant_keyboard.patch`. Remove `camera.patch` before `packages_apps_Aperture.patch`. `quick_chat.patch` shares no file with the others. Apply it
 together with `packages_apps_Launcher3.patch`, because Launcher3 calls a method it adds to SystemUI.
 
 ## Quick-chat
@@ -186,3 +189,26 @@ the agent about this view".
 - Not offered by the lock screen camera, the QR scanner shortcut or a capture request from another
   app, nor to other users. Disabled while capturing or recording.
 - Frames stay in memory. Nothing is written to storage or the gallery.
+
+### Look and Pro mode
+
+`camera.patch` gives the camera the JesusOS look. It moves the Ask button, so it needs
+`packages_apps_Aperture.patch` under it. `ui/apply.sh` applies neither. Without the theme the camera
+uses the phone's own palette and font.
+
+- **Picture.** A thin frame exactly around the picture, 4:3 or 16:9. Double tap to switch cameras;
+  TalkBack has an action for it. Dragging after the second tap still zooms.
+- **More settings.** Tap the title in the frame for aspect ratio, effects, grid, video options and
+  the camera's settings page.
+- **Photo and video.** One line with what the camera uses now. Tap flash or timer to change it, and
+  touch and hold flash for the torch. Ask is a tile beside the shutter.
+- **Pro.** Tiles for sensitivity, exposure time, exposure compensation, flash and timer. Each opens
+  a slider of ten squares. Tap its name, the picture or Back to return. Ask isn't shown here.
+
+Pro only shows what the camera reports. Sensitivity and exposure time need `MANUAL_SENSOR`. Most
+cameras can't measure one of them when the other is set. Then the other stays at its last value, and
+**auto** on either one returns both. Flash and exposure compensation are off while both are set by
+hand. Exposures stop at one second, because the preview can't be faster than that. The settings last
+until another camera or mode is chosen.
+
+`tests/ProExposureTest.java` checks these rules. Compile it against Aperture's classes.
