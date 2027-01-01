@@ -112,6 +112,17 @@ index 042be80..b4806e9 100644
          android:layout_gravity="center" />
  
  </merge>
+diff --git a/res/layout/blocked_participants_activity.xml b/res/layout/blocked_participants_activity.xml
+index 770078e..42c9257 100644
+--- a/res/layout/blocked_participants_activity.xml
++++ b/res/layout/blocked_participants_activity.xml
+@@ -19,6 +19,5 @@
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     android:name="com.android.messaging.ui.BlockedParticipantsFragment"
+     android:id="@+id/blocked_participants_fragment"
+-    android:theme="@style/Theme.MaterialComponents.Light.DarkActionBar"
+     android:layout_width="fill_parent"
+     android:layout_height="match_parent" />
 diff --git a/res/layout/compose_message_view.xml b/res/layout/compose_message_view.xml
 index 4ebb7fe..41265d0 100644
 --- a/res/layout/compose_message_view.xml
@@ -147,6 +158,19 @@ index 4ebb7fe..41265d0 100644
                          android:src="@drawable/ic_send_light"
                          android:background="@drawable/send_arrow_background"
                          android:contentDescription="@string/sendButtonContentDescription"
+diff --git a/res/layout/contact_picker_fragment.xml b/res/layout/contact_picker_fragment.xml
+index ce32a64..77b9874 100644
+--- a/res/layout/contact_picker_fragment.xml
++++ b/res/layout/contact_picker_fragment.xml
+@@ -27,7 +27,7 @@
+         android:layout_width="match_parent"
+         android:minHeight="?attr/actionBarSize"
+         android:background="@color/action_bar_background_color"
+-        app:theme="@style/ThemeOverlay.AppCompat.ActionBar">
++        android:theme="@style/ChatToolbar">
+ 
+         <com.android.messaging.ui.MaxHeightScrollView
+             android:layout_width="match_parent"
 diff --git a/res/layout/conversation_list_item_view.xml b/res/layout/conversation_list_item_view.xml
 index 382796a..1fc3fda 100644
 --- a/res/layout/conversation_list_item_view.xml
@@ -387,6 +411,80 @@ index 353c871..1eb6e50 100644
      android:contentDescription="@null">
  </ImageButton>
 \ No newline at end of file
+diff --git a/res/layout/people_and_options_activity.xml b/res/layout/people_and_options_activity.xml
+index e17df23..c1d22e2 100644
+--- a/res/layout/people_and_options_activity.xml
++++ b/res/layout/people_and_options_activity.xml
+@@ -19,6 +19,5 @@
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     android:name="com.android.messaging.ui.conversationsettings.PeopleAndOptionsFragment"
+     android:id="@+id/people_and_options_fragment"
+-    android:theme="@style/Theme.MaterialComponents.Light.DarkActionBar"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent" />
+diff --git a/res/layout/permission_check_activity.xml b/res/layout/permission_check_activity.xml
+index 57f665c..9c74d26 100644
+--- a/res/layout/permission_check_activity.xml
++++ b/res/layout/permission_check_activity.xml
+@@ -46,7 +46,7 @@
+     <View
+         android:layout_width="match_parent"
+         android:layout_height="1dp"
+-        android:background="@android:color/white" />
++        android:background="@color/chat_on_primary" />
+     <!-- Buttons -->
+     <LinearLayout
+         android:layout_width="match_parent"
+diff --git a/res/layout/vcard_detail_activity.xml b/res/layout/vcard_detail_activity.xml
+index 2bcfde0..3da4b14 100644
+--- a/res/layout/vcard_detail_activity.xml
++++ b/res/layout/vcard_detail_activity.xml
+@@ -19,6 +19,5 @@
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     android:name="com.android.messaging.ui.VCardDetailFragment"
+     android:id="@+id/vcard_detail_fragment"
+-    android:theme="@style/Theme.MaterialComponents.Light.DarkActionBar"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent" />
+diff --git a/res/layout/widget_conversation_list_item.xml b/res/layout/widget_conversation_list_item.xml
+index 200dbf5..673ba37 100644
+--- a/res/layout/widget_conversation_list_item.xml
++++ b/res/layout/widget_conversation_list_item.xml
+@@ -125,7 +125,7 @@
+                 android:maxLines="2"
+                 android:textSize="13sp"
+                 android:layout_marginBottom="5dip"
+-                android:textColor="@color/conversation_list_error"
++                android:textColor="@color/widget_outgoing_error"
+                 android:ellipsize="end" />
+ 
+         </LinearLayout>
+diff --git a/res/layout/widget_message_item_incoming.xml b/res/layout/widget_message_item_incoming.xml
+index 4e061d3..05d5fea 100644
+--- a/res/layout/widget_message_item_incoming.xml
++++ b/res/layout/widget_message_item_incoming.xml
+@@ -92,7 +92,7 @@
+             android:layout_width="wrap_content"
+             android:textAppearance="?android:attr/textAppearanceSmallInverse"
+             android:singleLine="true"
+-            android:textColor="@color/timestamp_text_incoming" />
++            android:textColor="@color/widget_incoming_text_color" />
+ 
+         <FrameLayout
+             android:id="@+id/attachmentFrame"
+diff --git a/res/layout/widget_message_item_outgoing.xml b/res/layout/widget_message_item_outgoing.xml
+index 6217c18..650d6f5 100644
+--- a/res/layout/widget_message_item_outgoing.xml
++++ b/res/layout/widget_message_item_outgoing.xml
+@@ -92,7 +92,7 @@
+             android:layout_width="wrap_content"
+             android:textAppearance="?android:attr/textAppearanceSmallInverse"
+             android:singleLine="true"
+-            android:textColor="@color/timestamp_text_outgoing" />
++            android:textColor="@color/widget_outgoing_text_color" />
+ 
+         <FrameLayout
+             android:id="@+id/attachmentFrame"
 diff --git a/res/layout/widget_missing_permission.xml b/res/layout/widget_missing_permission.xml
 index 712ad02..0884606 100644
 --- a/res/layout/widget_missing_permission.xml
@@ -398,6 +496,18 @@ index 712ad02..0884606 100644
 -    android:background="@color/action_bar_background_color"
 +    android:background="@android:color/system_accent1_600"
      android:freezesText="true" />
+diff --git a/res/menu/attachment_chooser_menu.xml b/res/menu/attachment_chooser_menu.xml
+index f0d9a3e..97bc647 100644
+--- a/res/menu/attachment_chooser_menu.xml
++++ b/res/menu/attachment_chooser_menu.xml
+@@ -21,6 +21,7 @@
+     xmlns:tools="http://schemas.android.com/tools" >
+     <item
+         android:id="@+id/action_confirm_selection"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_checkmark_light"
+         android:orderInCategory="100"
+         android:title="@string/action_confirm_selection"
 diff --git a/res/menu/compose_menu.xml b/res/menu/compose_menu.xml
 index a8f6fe5..dc8895e 100644
 --- a/res/menu/compose_menu.xml
@@ -466,6 +576,18 @@ index 57e561b..9719e86 100644
          android:icon="@drawable/ic_person_add_light"
          android:orderInCategory="90"
          android:title="@string/action_add_contact"
+diff --git a/res/menu/vcard_detail_fragment_menu.xml b/res/menu/vcard_detail_fragment_menu.xml
+index ea923cb..4284740 100644
+--- a/res/menu/vcard_detail_fragment_menu.xml
++++ b/res/menu/vcard_detail_fragment_menu.xml
+@@ -20,6 +20,7 @@
+ 
+     <item
+         android:id="@+id/action_add_contact"
++        appcompat:iconTint="@color/chat_on_surface"
+         android:icon="@drawable/ic_person_add_light"
+         android:orderInCategory="100"
+         android:title="@string/action_add_contact"
 diff --git a/res/values-night/lineage_colors.xml b/res/values-night/lineage_colors.xml
 index 1958fb2..c3dbac8 100644
 --- a/res/values-night/lineage_colors.xml
@@ -500,10 +622,10 @@ index 1958fb2..c3dbac8 100644
 +    <color name="chat_error">@android:color/system_error_dark</color>
  </resources>
 diff --git a/res/values/colors.xml b/res/values/colors.xml
-index 1b48f34..bff265b 100644
+index 1b48f34..45bd964 100644
 --- a/res/values/colors.xml
 +++ b/res/values/colors.xml
-@@ -16,76 +16,76 @@
+@@ -16,76 +16,75 @@
      limitations under the License.
  -->
  <resources>
@@ -559,7 +681,6 @@ index 1b48f34..bff265b 100644
 +    <color name="message_text">@color/chat_on_surface</color>
 +    <color name="timestamp_text_outgoing">@color/chat_on_primary</color>
 +    <color name="timestamp_text_incoming">@color/chat_on_surface_variant</color>
-+    <color name="timestamp_text_failed">@color/chat_error</color>
 +    <color name="compose_send_text_color">@color/chat_on_surface</color>
 +
 +    <color name="message_title_text">@color/chat_on_surface</color>
@@ -630,7 +751,7 @@ index 1b48f34..bff265b 100644
  
      <color name="translucent_white">#80ffffff</color>
  
-@@ -108,14 +108,14 @@
+@@ -108,14 +107,14 @@
  
      <color name="letter_tile_font_color">#ffffff</color>
  
@@ -651,14 +772,16 @@ index 1b48f34..bff265b 100644
  
      <color name="notification_sender_text">#DE000000</color>
      <color name="notification_secondary_text">#8A000000</color>
-@@ -125,23 +125,23 @@
+@@ -125,33 +124,36 @@
      <color name="notification_warning_color">#ff0000</color>
      <color name="notification_subject_color">#DE000000</color>
  
 -    <color name="participant_list_text_primary">#4d4d4d</color>
+-    <color name="people_and_options_header_text">#6d6d6d</color>
+-    <color name="people_and_options_list_divider">#cccccc</color>
 +    <color name="participant_list_text_primary">@color/chat_on_surface</color>
-     <color name="people_and_options_header_text">#6d6d6d</color>
-     <color name="people_and_options_list_divider">#cccccc</color>
++    <color name="people_and_options_header_text">@color/chat_on_surface_variant</color>
++    <color name="people_and_options_list_divider">@color/chat_outline_variant</color>
  
      <color name="fab_color">@color/lineage_accent</color>
  
@@ -670,7 +793,8 @@ index 1b48f34..bff265b 100644
 +    <color name="list_empty_text">@color/chat_on_surface_variant</color>
      <color name="unblock_item_text_color">@color/lineage_accent</color>
      <color name="open_conversation_animation_background_shadow">#40000000</color>
-     <color name="compose_notification_bar_background">@color/primary_color</color>
+-    <color name="compose_notification_bar_background">@color/primary_color</color>
++    <color name="compose_notification_bar_background">@color/chat_surface</color>
  
 -    <color name="sim_selector_text_primary">#4d4d4d</color>
 -    <color name="sim_selector_text_secondary">#999999</color>
@@ -683,7 +807,23 @@ index 1b48f34..bff265b 100644
  
      <color name="text_highlight_color">@android:color/system_accent1_100</color>
      <color name="search_view_text_cursor">#b0dddddd</color>
-@@ -161,5 +161,5 @@
+ 
+-    <color name="settings_list_text_primary">#4d4d4d</color>
+-    <color name="settings_list_text_secondary">#6d6d6d</color>
+-    <color name="group_mms_setting_text_color">#333333</color>
++    <color name="settings_list_text_primary">@color/chat_on_surface</color>
++    <color name="settings_list_text_secondary">@color/chat_on_surface_variant</color>
++    <color name="group_mms_setting_text_color">@color/chat_on_surface</color>
+ 
+     <color name="contact_picker_button_text_color">@color/primary_color</color>
+ 
++    <!-- Widget bubbles are fixed dark (incoming) and light (outgoing) in both modes. -->
++    <color name="widget_incoming_error">@android:color/system_error_dark</color>
++    <color name="widget_outgoing_error">@android:color/system_error_light</color>
+     <color name="widget_text_color">#424242</color>
+     <color name="widget_incoming_text_color">@android:color/white</color>
+     <color name="widget_outgoing_text_color">#424242</color>
+@@ -161,5 +163,5 @@
  
      <color name="fastscroll_track_color">#1e000000</color>
      <color name="fastscroll_thumb_color">#42000000</color>
@@ -742,42 +882,51 @@ index 4dee609..5c49c2d 100644
      <string name="mediapicker_galleryChooserDescription">Choose images from this device</string>
      <string name="mediapicker_audioChooserDescription">Record audio</string>
 diff --git a/res/values/styles.xml b/res/values/styles.xml
-index cb035b9..18e9ae5 100644
+index cb035b9..b535eff 100644
 --- a/res/values/styles.xml
 +++ b/res/values/styles.xml
-@@ -51,6 +51,9 @@
-     </style>
- 
-     <style name="BugleTheme.ConversationActivityBase" parent="BugleTheme">
+@@ -19,8 +19,14 @@
+     <!--
+         Base application theme
+     -->
+-    <style name="BugleBaseTheme" parent="Theme.MaterialComponents.Light.DarkActionBar">
+-        <item name="android:forceDarkAllowed">true</item>
++    <style name="BugleBaseTheme" parent="Theme.MaterialComponents.DayNight">
 +        <item name="android:forceDarkAllowed">false</item>
++        <item name="android:windowBackground">@color/window_background</item>
++        <item name="android:statusBarColor">@color/action_bar_background_color</item>
 +        <item name="android:windowLightStatusBar">@bool/light_navigation_bar</item>
 +        <item name="actionBarTheme">@style/ChatToolbar</item>
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="windowActionBarOverlay">true</item>
-         <item name="colorAccent">@color/lineage_accent</item>
-@@ -66,6 +69,9 @@
++        <item name="colorSurface">@color/chat_surface</item>
++        <item name="colorOnSurface">@color/chat_on_surface</item>
+         <item name="android:navigationBarColor">@color/navigation_bar_bg</item>
+         <item name="android:windowLightNavigationBar">@bool/light_navigation_bar</item>
+         <item name="android:elegantTextHeight">true</item>
+@@ -39,7 +45,7 @@
+         <item name="preferenceTheme">@style/AppPreferenceThemeOverlay</item>
      </style>
  
-     <style name="BugleTheme.ConversationListActivity" parent="BugleTheme">
-+        <item name="android:forceDarkAllowed">false</item>
-+        <item name="android:windowLightStatusBar">@bool/light_navigation_bar</item>
-+        <item name="actionBarTheme">@style/ChatToolbar</item>
-         <item name="android:windowBackground">@color/window_background</item>
-     </style>
- 
-@@ -88,6 +94,11 @@
+-    <style name="LaunchTheme" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
++    <style name="LaunchTheme" parent="BugleBaseTheme">
+          <item name="colorPrimary">@color/action_bar_background_color</item>
+          <item name="colorPrimaryDark">@color/action_bar_background_color_dark</item>
+          <item name="android:elegantTextHeight">true</item>
+@@ -88,13 +94,21 @@
          <item name="android:windowNoDisplay">true</item>
      </style>
  
+-    <style name="BugleActionBar" parent="@style/Widget.AppCompat.Light.ActionBar.Solid">
 +    <style name="ChatToolbar" parent="ThemeOverlay.AppCompat.ActionBar">
 +        <item name="colorControlNormal">@color/chat_on_surface</item>
++        <item name="android:colorControlNormal">@color/chat_on_surface</item>
++        <item name="android:textColorSecondary">@color/chat_on_surface_variant</item>
 +        <item name="android:textColorPrimary">@color/chat_on_surface</item>
 +    </style>
 +
-     <style name="BugleActionBar" parent="@style/Widget.AppCompat.Light.ActionBar.Solid">
++    <style name="BugleActionBar" parent="@style/Widget.AppCompat.ActionBar.Solid">
          <item name="height">@dimen/action_bar_height</item>
          <item name="displayOptions">showTitle</item>
-@@ -95,6 +106,7 @@
+         <item name="titleTextStyle">@style/BugleActionBarTitleTextStyle</item>
      </style>
  
      <style name="BugleActionBarTitleTextStyle" parent="@style/TextAppearance.AppCompat.Widget.ActionBar.Title">
@@ -785,7 +934,7 @@ index cb035b9..18e9ae5 100644
        <item name="android:textColor">@color/action_bar_title_text_color</item>
        <item name="android:textSize">@dimen/action_bar_text_size</item>
        <item name="android:lines">1</item>
-@@ -110,6 +122,7 @@
+@@ -110,6 +124,7 @@
      </style>
  
      <style name="ConversationMessageText">
@@ -793,7 +942,7 @@ index cb035b9..18e9ae5 100644
          <item name="android:background">@null</item>
          <item name="android:textAlignment">viewStart</item>
      </style>
-@@ -139,7 +152,7 @@
+@@ -139,7 +154,7 @@
          <item name="android:singleLine">false</item>
          <item name="android:textSize">@dimen/conversation_compose_send_text_size</item>
          <item name="android:gravity">center_vertical</item>
@@ -802,7 +951,7 @@ index cb035b9..18e9ae5 100644
          <item name="android:paddingStart">@dimen/compose_message_text_box_padding_side</item>
          <item name="android:paddingEnd">@dimen/compose_message_text_box_padding_side</item>
          <item name="android:layout_marginEnd">8dp</item>
-@@ -150,6 +163,7 @@
+@@ -150,6 +165,7 @@
          <item name="android:textCursorDrawable">@null</item>
          <item name="android:inputType">textShortMessage|textAutoCorrect|textCapSentences|textMultiLine</item>
          <item name="android:colorAccent">@color/lineage_accent</item>
@@ -810,7 +959,7 @@ index cb035b9..18e9ae5 100644
      </style>
  
      <style name="ConversationComposeSubjectText" parent="ConversationComposeSendText">
-@@ -175,6 +189,7 @@
+@@ -175,6 +191,7 @@
      </style>
  
      <style name="RecipientEditTextView">
@@ -818,7 +967,7 @@ index cb035b9..18e9ae5 100644
          <item name="android:textSize">@dimen/recipient_edit_text_size</item>
          <item name="android:textColor">@color/compose_contact_text</item>
          <item name="android:textColorHint">@color/compose_contact_faint_text</item>
-@@ -201,17 +216,39 @@
+@@ -201,17 +218,39 @@
          <item name="android:textColor">@android:color/white</item>
      </style>
  
@@ -858,7 +1007,7 @@ index cb035b9..18e9ae5 100644
          <item name="android:textSize">@dimen/audio_attachment_text_size</item>
          <item name="android:textColor">@color/audio_attachment_timer_text_color</item>
          <item name="android:layout_marginEnd">16dp</item>
-@@ -278,6 +315,7 @@
+@@ -278,6 +317,7 @@
      </style>
  
      <style name="ConversationListItemViewTextStyle">
@@ -866,7 +1015,7 @@ index cb035b9..18e9ae5 100644
          <item name="android:includeFontPadding">false</item>
          <item name="android:textSize">14sp</item>
          <item name="android:background">@null</item>
-@@ -418,12 +456,13 @@
+@@ -418,12 +458,13 @@
      </style>
  
      <style name="MessageSimIndicator">
@@ -881,6 +1030,24 @@ index cb035b9..18e9ae5 100644
      </style>
  
      <style name="ColorAccentGrayOverrideStyle">
+@@ -558,7 +599,7 @@
+         <item name="android:paddingStart">40dp</item>
+         <item name="android:paddingEnd">40dp</item>
+         <item name="android:textSize">16sp</item>
+-        <item name="android:textColor">@android:color/white</item>
++        <item name="android:textColor">@color/chat_on_primary</item>
+         <item name="android:fontFamily">roboto-regular</item>
+     </style>
+     <style name="PromoScreenTextStyle.CenterAligned">
+@@ -570,7 +611,7 @@
+         <item name="android:textAllCaps">true</item>
+         <item name="android:textStyle">bold</item>
+         <item name="android:background">?android:attr/selectableItemBackground</item>
+-        <item name="android:textColor">@android:color/white</item>
++        <item name="android:textColor">@color/chat_on_primary</item>
+         <item name="android:gravity">center</item>
+     </style>
+     <style name="DirectoryHeaderStyle">
 diff --git a/src/com/android/messaging/datamodel/DatabaseHelper.java b/src/com/android/messaging/datamodel/DatabaseHelper.java
 index 3eb6a26..8f8066a 100644
 --- a/src/com/android/messaging/datamodel/DatabaseHelper.java
@@ -1238,6 +1405,26 @@ index a9f30c4..b3da33c 100644
      public Drawable getFastScrollThumbDrawable(final boolean pressed) {
          if (pressed) {
              return ImageUtils.getTintedDrawable(mContext, mFastScrollThumbPressedDrawable,
+diff --git a/src/com/android/messaging/ui/PermissionCheckActivity.java b/src/com/android/messaging/ui/PermissionCheckActivity.java
+index 1f05c33..bbe6d53 100644
+--- a/src/com/android/messaging/ui/PermissionCheckActivity.java
++++ b/src/com/android/messaging/ui/PermissionCheckActivity.java
+@@ -31,7 +31,6 @@ import androidx.annotation.NonNull;
+ import com.android.messaging.Factory;
+ import com.android.messaging.R;
+ import com.android.messaging.util.OsUtil;
+-import com.android.messaging.util.UiUtils;
+ 
+ /**
+  * Activity to check if the user has required permissions. If not, it will try to prompt the user
+@@ -54,7 +53,6 @@ public class PermissionCheckActivity extends Activity {
+         }
+ 
+         setContentView(R.layout.permission_check_activity);
+-        UiUtils.setStatusBarColor(this, getColor(R.color.permission_check_activity_background));
+ 
+         findViewById(R.id.exit).setOnClickListener(view -> finish());
+ 
 diff --git a/src/com/android/messaging/ui/contact/ContactPickerFragment.java b/src/com/android/messaging/ui/contact/ContactPickerFragment.java
 index 66162bf..d32902f 100644
 --- a/src/com/android/messaging/ui/contact/ContactPickerFragment.java
@@ -1950,3 +2137,18 @@ index c362398..18f0dd0 100644
          if (mMediaPickerPanel != null) {
              mMediaPickerPanel.setExpanded(false, animate, MediaPickerPanel.PAGE_NOT_SET);
          }
+diff --git a/src/com/android/messaging/widget/WidgetConversationService.java b/src/com/android/messaging/widget/WidgetConversationService.java
+index 6b854c3..18fac1f 100644
+--- a/src/com/android/messaging/widget/WidgetConversationService.java
++++ b/src/com/android/messaging/widget/WidgetConversationService.java
+@@ -378,8 +378,8 @@ public class WidgetConversationService extends RemoteViewsService {
+                 final Spannable colorStr = new SpannableString(statusText);
+                 if (showInRed) {
+                     colorStr.setSpan(new ForegroundColorSpan(
+-                            mContext.getResources().getColor(R.color.timestamp_text_failed,
+-                                    mContext.getTheme())),
++                            mContext.getColor(message.getIsIncoming()
++                                    ? R.color.widget_incoming_error : R.color.widget_outgoing_error)),
+                             0, statusText.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                 }
+                 remoteViews.setTextViewText(R.id.date, colorStr);
