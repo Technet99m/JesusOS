@@ -874,7 +874,7 @@ final class AskFirst {
     /** What is denied for some time isn't denied after it. */
     private static final Pattern TIMES =
             Pattern.compile(
-                    "(?<!\\p{L})(\\d+|(?<!from )now|today|tonight|tomorrow|currently|temporar\\p{L}*"
+                    "(?<!\\p{L})(\\d+|now|today|tonight|tomorrow|currently|temporar\\p{L}*"
                             + "|initially|at first|moment|a while|time being|(second|minute|hour|day"
                             + "|night|morning|evening|week|weekend|month|year)s?"
                             + "|зараз|сьогодні|завтра|наразі|тимчасов\\p{L}*|поки|годин\\p{L}*"
