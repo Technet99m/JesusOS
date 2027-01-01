@@ -100,8 +100,21 @@ index 15f12f6..b0a9f55 100644
  
      </FrameLayout>
  
+diff --git a/res/layout/account_filter_header.xml b/res/layout/account_filter_header.xml
+index d348e82..d2d21d3 100644
+--- a/res/layout/account_filter_header.xml
++++ b/res/layout/account_filter_header.xml
+@@ -25,7 +25,7 @@
+     android:paddingTop="@dimen/list_header_extra_top_padding"
+     android:visibility="gone"
+     android:orientation="horizontal"
+-    android:background="@color/background_primary">
++    android:background="@color/ct_surface">
+ 
+     <ImageView
+         android:id="@+id/account_filter_icon"
 diff --git a/res/layout/contact_list_content.xml b/res/layout/contact_list_content.xml
-index f728d36..0fcebc2 100644
+index f728d36..f06cab8 100644
 --- a/res/layout/contact_list_content.xml
 +++ b/res/layout/contact_list_content.xml
 @@ -26,7 +26,8 @@
@@ -114,7 +127,25 @@ index f728d36..0fcebc2 100644
  
      <LinearLayout
          android:id="@+id/alert_container"
-@@ -103,4 +104,19 @@
+@@ -45,7 +46,8 @@
+             android:paddingTop="16dp"
+             android:paddingBottom="16dp"
+             android:layout_weight="1"
+-            android:textColor="@android:color/black"
++            android:fontFamily="variable-body-medium"
++            android:textColor="@color/ct_text"
+             android:textSize="16sp"/>
+ 
+         <ImageView
+@@ -56,6 +58,7 @@
+             android:contentDescription="@string/dismiss_sync_alert"
+             android:background="?android:attr/selectableItemBackground"
+             android:scaleType="center"
++            android:tint="@color/ct_muted"
+             android:src="@drawable/quantum_ic_cancel_vd_theme_24" />
+     </LinearLayout>
+ 
+@@ -103,4 +106,19 @@
              android:visibility="gone" />
      </FrameLayout>
  
@@ -448,6 +479,17 @@ index 9f90bc7..3df2ba1 100644
          android:textColor="@color/searchbox_text_color"
          android:textColorHint="@color/searchbox_hint_text_color"
          android:textCursorDrawable="@drawable/searchedittext_custom_cursor"
+diff --git a/res/layout/search_header.xml b/res/layout/search_header.xml
+index 6907a62..0d14781 100644
+--- a/res/layout/search_header.xml
++++ b/res/layout/search_header.xml
+@@ -23,4 +23,5 @@
+     android:paddingTop="24dip"
+     android:gravity="center_horizontal"
+     android:textAppearance="?android:attr/textAppearanceLarge"
+-    android:textColor="?android:attr/textColorSecondary" />
++    android:fontFamily="variable-body-medium"
++    android:textColor="@color/ct_muted" />
 diff --git a/res/values-night/colors.xml b/res/values-night/colors.xml
 index fc5bb30..6a9c31a 100644
 --- a/res/values-night/colors.xml
@@ -487,7 +529,7 @@ index 0000000..321a23d
 +    <color name="ct_on_accent">@android:color/system_on_primary_dark</color>
 +</resources>
 diff --git a/res/values/colors.xml b/res/values/colors.xml
-index 429695e..f37d84c 100644
+index 429695e..16d3688 100644
 --- a/res/values/colors.xml
 +++ b/res/values/colors.xml
 @@ -25,8 +25,8 @@
@@ -510,6 +552,15 @@ index 429695e..f37d84c 100644
  
      <!-- Color of the mime-type icons inside the editor. 50% black. -->
      <color name="editor_icon_color">#7f7f7f</color>
+@@ -86,7 +86,7 @@
+     <color name="disabled_contact_list_name_text">#4D000000</color>
+ 
+     <!-- Color of background of all empty states. -->
+-    <color name="empty_state_background">#efefef</color>
++    <color name="empty_state_background">@color/ct_surface</color>
+ 
+     <!-- Color of ripples used for views with dark backgrounds -->
+     <color name="ripple_material_dark">#a0ffffff</color>
 @@ -97,7 +97,7 @@
      <color name="secondary_text_color">@color/dialtacts_secondary_text_color</color>
  
@@ -528,6 +579,15 @@ index 429695e..f37d84c 100644
  
      <!-- Text color used for character counter when the max limit has been exceeded -->
      <color name="call_subject_limit_exceeded">#d1041c</color>
+@@ -233,7 +233,7 @@
+     <color name="device_account_tint_color">#7f7f7f</color>
+ 
+     <!-- Background color for sync-off alert. -->
+-    <color name="alert_background">#e0e0e0</color>
++    <color name="alert_background">@color/ct_card</color>
+ 
+     <!-- Divider color in navigation drawer -->
+     <color name="drawer_divider_color">#E5E5E5</color>
 diff --git a/res/values/contacts_actions.xml b/res/values/contacts_actions.xml
 new file mode 100644
 index 0000000..8d792d4
@@ -609,7 +669,7 @@ index 9bd8bbe..33b2bf5 100644
      <!-- The top margin when the sub header and text views are both gone -->
      <dimen name="expanding_entry_card_item_header_only_margin_bottom">2dp</dimen>
 diff --git a/res/values/styles.xml b/res/values/styles.xml
-index a4c10b8..940fe41 100644
+index a4c10b8..c9f06da 100644
 --- a/res/values/styles.xml
 +++ b/res/values/styles.xml
 @@ -23,6 +23,7 @@
@@ -629,7 +689,35 @@ index a4c10b8..940fe41 100644
          <item name="android:layout_marginBottom">@dimen/expanding_entry_card_marginBottom</item>
          <item name="android:layout_marginEnd">@dimen/expanding_entry_card_marginStartEnd</item>
          <item name="android:layout_marginStart">@dimen/expanding_entry_card_marginStartEnd</item>
-@@ -402,6 +403,7 @@
+@@ -380,28 +381,28 @@
+     <!-- Text style for empty states (no account view, empty label). -->
+     <style name="EmptyStateTextStyle">
+         <item name="android:textSize">18sp</item>
+-        <item name="android:textColor">#000000</item>
+-        <item name="android:alpha">0.54</item>
+-        <item name="android:fontFamily">sans-serif</item>
++        <item name="android:textColor">@color/ct_muted</item>
++        <item name="android:fontFamily">variable-body-medium</item>
+     </style>
+ 
+     <!-- Button style for main contacts no account empty view. -->
+     <style name="NoAccountViewButtonStyle" parent="@style/Widget.AppCompat.Button.Borderless">
+         <item name="android:textSize">14sp</item>
+-        <item name="android:textColor">@color/primary_color</item>
+-        <item name="android:fontFamily">sans-serif-medium</item>
++        <item name="android:textColor">@color/ct_accent</item>
++        <item name="android:fontFamily">variable-label-large-emphasized</item>
+         <item name="android:textAllCaps">true</item>
+     </style>
+ 
+     <!-- Add contacts button style for empty states. -->
+     <style name="AddContactsButtonStyle" parent="@style/Widget.AppCompat.Button.Borderless">
+         <item name="android:textSize">16sp</item>
+-        <item name="android:textColor">@color/primary_color</item>
+-        <item name="android:fontFamily">sans-serif-medium</item>
++        <item name="android:textColor">@color/ct_accent</item>
++        <item name="android:fontFamily">variable-label-large-emphasized</item>
+         <item name="android:textAllCaps">true</item>
      </style>
  
      <style name="SectionHeaderStyle" parent="@android:style/TextAppearance.Large">
@@ -637,7 +725,18 @@ index a4c10b8..940fe41 100644
          <item name="android:textSize">16sp</item>
          <item name="android:textAllCaps">true</item>
          <item name="android:textColor">@color/section_header_text_color</item>
-@@ -442,7 +444,8 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
+@@ -410,8 +411,8 @@
+ 
+     <style name="DirectoryHeaderStyle" parent="@android:style/TextAppearance.Small">
+         <item name="android:textSize">14sp</item>
+-        <item name="android:textColor">@color/dialtacts_secondary_text_color</item>
+-        <item name="android:fontFamily">sans-serif-medium</item>
++        <item name="android:textColor">@color/ct_muted</item>
++        <item name="android:fontFamily">variable-label-medium-emphasized</item>
+     </style>
+ 
+     <!-- TextView style used for headers.
+@@ -442,7 +443,8 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
  
      <style name="TextAppearanceSmall" parent="@android:style/TextAppearance.Small">
          <item name="android:textSize">14sp</item>
