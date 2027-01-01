@@ -24,6 +24,7 @@ class Capture(unittest.TestCase):
         mode="JESUSOS_SIMULATOR",
         output="test",
         target="focused",
+        switch_window=False,
     ):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -33,14 +34,17 @@ class Capture(unittest.TestCase):
                         {"name":"%s","id":0,"focused":true,"activeWorkspace":{"id":1}},
                         {"name":"DP-1","id":1,"focused":false,"activeWorkspace":{"id":2}}
                     ]' "$OUTPUT" ;;
-                    "-j clients") echo '[
-                        {"class":"editor","address":"0xaa","mapped":true,"monitor":0,"workspace":{"id":1},"focusHistoryID":0},
+                    "-j clients") printf '[
+                        {"class":"editor","address":"%s","mapped":true,"monitor":0,"workspace":{"id":1},"focusHistoryID":0},
                         {"class":"dock","address":"0xbb","mapped":true,"monitor":1,"workspace":{"id":2},"focusHistoryID":1}
-                    ]' ;;
+                    ]' "$(cat "$XDG_RUNTIME_DIR/window")" ;;
                     jesus-primary) cat "$XDG_RUNTIME_DIR/owner" ;;
                     *) exit 1 ;;
                 esac""",
-                "grim": 'for file do :; done; test "$1" = -o && printf %s "$2" > "$file"',
+                "grim": """for file do :; done
+                    echo "$NEXT_WINDOW" > "$XDG_RUNTIME_DIR/window"
+                    test "$1" = -o && printf %s "$2" > "$file"
+                """,
                 "wl-paste": """touch "$XDG_RUNTIME_DIR/read"
                     echo "$AFTER" > "$XDG_RUNTIME_DIR/owner"
                     echo 'selected text'""",
@@ -51,23 +55,38 @@ class Capture(unittest.TestCase):
                 script.chmod(0o700)
             if owner is not None:
                 (root / "owner").write_text(owner)
-            result = subprocess.check_output(
+            (root / "window").write_text("0xaa")
+            result = subprocess.run(
                 [Path(__file__).parent / "package/jesus-t3", "capture", target],
+                check=not switch_window,
+                stdout=subprocess.PIPE,
                 env={
                     "PATH": f"{root}:/usr/bin",
                     "HOME": directory,
                     "XDG_RUNTIME_DIR": directory,
                     "OUTPUT": output,
+                    "NEXT_WINDOW": "0xcc" if switch_window else "0xaa",
                     **({mode: "1"} if mode else {}),
                     "AFTER": after or owner or "",
                 },
             )
-            context = json.loads(result)
+            if switch_window:
+                self.assertEqual((root / "window").read_text().strip(), "0xcc")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(result.stdout)
+                self.assertFalse((root / "read").exists())
+                self.assertFalse(list((root / "jesus-t3").glob("frame.*")))
+                return
+            context = json.loads(result.stdout)
             expected = output if target == "focused" else target
             self.assertEqual(context["output"], expected)
             self.assertEqual(context["app"], "dock" if expected == "DP-1" else "editor")
             self.assertEqual(Path(context["screen"]).read_text(), expected)
             return context["selection"], (root / "read").exists()
+
+    def test_window_switch_during_capture_discards_frame_before_reading_selection(self):
+        # The second window can belong to the same application.
+        self.capture("0xaa:1", mode="JESUSOS_MOBILE", switch_window=True)
 
     def test_pinned_dock_after_focus_moves_to_phone(self):
         for owner in ("0xaa:1", "0xbb:1"):

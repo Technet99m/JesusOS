@@ -34,17 +34,23 @@ verified_selection() {
   fi
 }
 
-capture() {
-  local output app="" screen="" monitor window
+capture_target() {
+  local monitor
   monitor=$(hyprctl -j monitors | jq -cer --arg target "$1" \
-    'first(.[]|select(if $target == "focused" then .focused else .name == $target end))')
-  output=$(jq -r .name <<<"$monitor")
-  window=$(hyprctl -j clients | jq -c --argjson m "$monitor" '
+    'first(.[]|select(if $target == "focused" then .focused else .name == $target end))') || return 1
+  hyprctl -j clients | jq -ce --argjson m "$monitor" '
     map(select(.mapped and (.hidden|not) and .monitor == $m.id and
       .workspace.id == (if $m.specialWorkspace.id != 0 and $m.specialWorkspace.id != null
                         then $m.specialWorkspace.id else $m.activeWorkspace.id end))) |
-    min_by(.focusHistoryID)')
-  app=$(jq -r '.class // empty' <<<"$window")
+    min_by(.focusHistoryID) |
+    {output:$m.name, focused:$m.focused, window:{monitor:$m.id, workspace:.workspace.id, address, class}}'
+}
+
+capture() {
+  local output app screen="" before after=""
+  before=$(capture_target "$1")
+  output=$(jq -r .output <<<"$before")
+  app=$(jq -r '.window.class // empty' <<<"$before")
   if [[ -n $app ]]; then
     screen=$(mktemp --suffix=.jpg "$runtime/frame.XXXXXXXX")
     if ! grim -o "$output" -t jpeg -q 84 -s 0.75 "$screen"; then
@@ -52,15 +58,23 @@ capture() {
       screen=""
     fi
   fi
+  # A window can change while grim reads the output. Never pair the old
+  # window's label or PRIMARY selection with pixels from the new one.
+  if [[ -n $app && (${JESUSOS_MOBILE:-} == 1 || ${JESUSOS_SIMULATOR:-} == 1 ||
+        ${JESUSOS_RAM_SESSION:-} == 1 || $output == DSI-1) ]]; then
+    if ! after=$(capture_target "$output") ||
+       ! jq -e --argjson before "$before" '.window == $before.window' <<<"$after" >/dev/null; then
+      if [[ -n $screen ]]; then unlink "$screen"; fi
+      return 1
+    fi
+  fi
   {
-    if [[ -n $app && $(jq -r .focused <<<"$monitor") == true ]]; then
-      # The stock phone shell and temporary diagnostic session can run
-      # without the opt-in mobile shell environment.
-      if [[ ${JESUSOS_MOBILE:-} == 1 || ${JESUSOS_SIMULATOR:-} == 1 ||
-            ${JESUSOS_RAM_SESSION:-} == 1 || $output == DSI-1 ]]; then
-        verified_selection "$(jq -r '.address // empty' <<<"$window")"
-      else
+    if [[ -n $app && $(jq -r .focused <<<"$before") == true ]]; then
+      if [[ -z $after ]]; then
+        # Ordinary desktop sessions retain their original PRIMARY behavior.
         primary_text
+      elif [[ $(jq -r .focused <<<"$after") == true ]]; then
+        verified_selection "$(jq -r '.window.address // empty' <<<"$before")"
       fi
     fi
   } | jq -Rsc --arg app "$app" --arg screen "$screen" --arg output "$output" \
