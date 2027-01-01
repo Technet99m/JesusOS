@@ -4341,10 +4341,10 @@ index 9f4d35f60578dafaf0661f43e58c315d3ca84537..42f1cd42feb4c76ef07b04bfa767a54d
  }
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeEditor.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeEditor.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..3748522347f33b07938f91a0e4aea8fb347d3415
+index 0000000000000000000000000000000000000000..92925073455eefc2cb4f84779cad60617e55bdad
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeEditor.kt
-@@ -0,0 +1,635 @@
+@@ -0,0 +1,639 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -4744,7 +4744,10 @@ index 0000000000000000000000000000000000000000..3748522347f33b07938f91a0e4aea8fb
 +                stateDescription = position
 +                customActions = actions
 +            }
-+            .pointerInput(item.id, holdToDrag) {
++    ) {
++        // Beside the handle, not around it, so that one touch never moves and resizes
++        Box(
++            Modifier.fillMaxSize().pointerInput(item.id, holdToDrag) {
 +                val start = { _: Offset -> onDrag(Dragged(currentItem, bounds.topLeft)) }
 +                val move = { change: PointerInputChange, by: Offset ->
 +                    change.consume()
@@ -4757,8 +4760,9 @@ index 0000000000000000000000000000000000000000..3748522347f33b07938f91a0e4aea8fb
 +                    detectDragGestures(start, onDrop, { onDrag(null) }, move)
 +                }
 +            }
-+    ) {
-+        ItemPicture(item, tile, live)
++        ) {
++            ItemPicture(item, tile, live)
++        }
 +        if (item.isSlider) {
 +            val pitch =
 +                with(LocalDensity.current) {
@@ -6922,7 +6926,7 @@ index 311d0bfe6dd3b944b75885f80c439d36105a3ed9..71cb165372c8b5c80135f840401ce279
              layoutParams.height = newSystemIconsHeight;
              systemIconsContainer.setLayoutParams(layoutParams);
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
-index 433bccf4c0108dbf285f39b1e9b5383a60fda61a..8b413352e32242cfcfc948e4e82828a15ceec740 100644
+index 433bccf4c0108dbf285f39b1e9b5383a60fda61a..391323503170197811015de976868d7c678191df 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 @@ -86,6 +86,7 @@ import com.android.systemui.shade.ui.ShadeColors;
@@ -6941,7 +6945,7 @@ index 433bccf4c0108dbf285f39b1e9b5383a60fda61a..8b413352e32242cfcfc948e4e82828a1
  
          // Cancel blanking transitions that were pending before we requested a new state
          if (mPendingFrameCallback != null) {
-@@ -1697,8 +1699,26 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -1697,8 +1699,28 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
          return ShadeColors.shadePanel(mContext, isBlurCurrentlySupported(), true);
      }
  
@@ -6953,7 +6957,9 @@ index 433bccf4c0108dbf285f39b1e9b5383a60fda61a..8b413352e32242cfcfc948e4e82828a1
 +            return;
 +        }
 +        boolean keepBar = Flags.bouncerUiRevamp() && mState == ScrimState.BOUNCER_SCRIMMED
-+                && oldState == ScrimState.KEYGUARD && !mKeyguardOccluded;
++                && oldState == ScrimState.KEYGUARD && !mKeyguardOccluded
++                // Quick settings can be open on the lock screen, and have a header in this place
++                && mQsExpansion == 0f && mTransitionToFullShadeProgress == 0f;
 +        mScrimInFront.setTranslationY(
 +                keepBar ? Utils.getStatusBarHeaderHeightKeyguard(mContext) : 0);
 +    }
