@@ -79,7 +79,7 @@ Item {
             leftMargin: 20
             rightMargin: page.wide ? 104 : 20
             topMargin: page.wide ? 12 : 20
-            bottomMargin: page.wide ? 12 : 108
+            bottomMargin: (page.wide ? 12 : 108) + (saveError.visible ? saveError.height + 8 : 0)
         }
         spacing: 12
         clip: true
@@ -176,9 +176,10 @@ Item {
         }
     }
     Label {
+        id: saveError
         anchors {
-            bottom: add.top
-            bottomMargin: 8
+            bottom: page.wide ? parent.bottom : add.top
+            bottomMargin: page.wide ? 12 : 8
             horizontalCenter: parent.horizontalCenter
         }
         visible: !page.draft && !!text

@@ -15,7 +15,7 @@ Scope {
     property list<string> soundCommand: ["pw-play", "--media-role", "Alarm", "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"]
     property string error: ""
 
-    property var alarms: Time.readAlarms(file.text())
+    property var alarms: []
     property var snoozes: []
     property var timers: []
     property var ringing: []
@@ -37,15 +37,18 @@ Scope {
         id: file
         path: Quickshell.statePath("clock.json")
         blockLoading: true
+        blockWrites: true
         printErrors: false
-        onSaved: state.error = ""
         onSaveFailed: state.error = "Could not save alarms"
     }
     Timer {
         id: wake
         onTriggered: state.check()
     }
-    Component.onCompleted: schedule()
+    Component.onCompleted: {
+        alarms = Time.readAlarms(file.text())
+        schedule()
+    }
 
     function check() {
         const now = Date.now(), up = steady.elapsedMs()
@@ -53,10 +56,16 @@ Scope {
         lastCheck = now
         if (due.length) {
             const once = due.filter(d => !d.alarm.days.length).map(d => d.alarm.id)
-            if (once.length)
-                storeAlarms(alarms.map(a => once.includes(a.id) ? Object.assign({}, a, {
+            if (once.length) {
+                const next = alarms.map(a => once.includes(a.id) ? Object.assign({}, a, {
                         enabled: false
-                    }) : a))
+                    }) : a)
+                // A fired one-shot must stay off in this session even if storage fails.
+                if (!storeAlarms(next)) {
+                    alarms = next
+                    error = "Save failed. May ring after restart."
+                }
+            }
             for (const d of due) {
                 lastFired[d.alarm.id] = d.at
                 if (d.late)
@@ -102,10 +111,20 @@ Scope {
         return alarm.label ? at + " · " + alarm.label : at
     }
     function storeAlarms(next) {
-        alarms = Time.sortAlarms(next)
+        // Commit user changes only after the small state file is saved.
+        const sorted = Time.sortAlarms(next)
+        error = ""
         file.setText(JSON.stringify({
-            alarms
+            alarms: sorted
         }) + "\n")
+        if (error) {
+            // FileView caches even a failed write and skips identical text.
+            file.reload()
+            file.waitForJob()
+            return false
+        }
+        alarms = sorted
+        return true
     }
     function nextId(items) {
         return items.reduce((id, item) => Math.max(id, item.id), 0) + 1
@@ -122,27 +141,31 @@ Scope {
             label: alarm.label.trim().slice(0, 60),
             enabled: true
         })
+        if (!storeAlarms(alarms.filter(a => a.id !== saved.id).concat([saved])))
+            return
         cancelSnooze(saved.id)
         quiet("alarm", saved.id)
         delete lastFired[saved.id]
-        storeAlarms(alarms.filter(a => a.id !== saved.id).concat([saved]))
         schedule()
     }
     function enableAlarm(id, enabled) {
         check()
+        const next = alarms.map(a => a.id === id ? Object.assign({}, a, {
+                enabled
+            }) : a)
+        if (!storeAlarms(next))
+            return
         if (!enabled) {
             cancelSnooze(id)
             quiet("alarm", id)
         }
-        storeAlarms(alarms.map(a => a.id === id ? Object.assign({}, a, {
-                enabled
-            }) : a))
         schedule()
     }
     function removeAlarm(id) {
+        if (!storeAlarms(alarms.filter(a => a.id !== id)))
+            return
         cancelSnooze(id)
         quiet("alarm", id)
-        storeAlarms(alarms.filter(a => a.id !== id))
         schedule()
     }
     function cancelSnooze(id) {
