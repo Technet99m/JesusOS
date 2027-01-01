@@ -925,18 +925,20 @@ index c624c3530d337025fae12fc942798af8a22c9d20..d084354fe9cdd186b61a7bcdab7c375b
          @JvmField val SHOW_DESKTOP_LABELS = backedUpItem("pref_desktop_show_labels", true)
          @JvmField val SHOW_DRAWER_LABELS = backedUpItem("pref_drawer_show_labels", true)
 diff --git a/src/com/android/launcher3/LauncherRootView.java b/src/com/android/launcher3/LauncherRootView.java
-index b8a0abd9e729100c1096b05362807b188152c844..33f6489e8db90b9592ee69560b379820f3a86868 100644
+index b8a0abd9e729100c1096b05362807b188152c844..9275a028d046f9e6dc33c87d9f6e12b853efd215 100644
 --- a/src/com/android/launcher3/LauncherRootView.java
 +++ b/src/com/android/launcher3/LauncherRootView.java
-@@ -34,6 +34,7 @@ public class LauncherRootView extends InsettableFrameLayout {
+@@ -34,6 +34,9 @@ public class LauncherRootView extends InsettableFrameLayout {
      private boolean mForceHideBackArrow;
  
      private final SysUiScrim mSysUiScrim;
-+    private int mChatLineHeight;
++    // What this window was last laid out with. Unknown at first, because the profile may have kept
++    // the height from an earlier window.
++    private int mChatLineHeight = -1;
  
      public LauncherRootView(Context context, AttributeSet attrs) {
          super(context, attrs);
-@@ -60,9 +61,25 @@ public class LauncherRootView extends InsettableFrameLayout {
+@@ -60,9 +63,27 @@ public class LauncherRootView extends InsettableFrameLayout {
      }
  
      private WindowInsets updateInsets(WindowInsets insets) {
@@ -947,9 +949,11 @@ index b8a0abd9e729100c1096b05362807b188152c844..33f6489e8db90b9592ee69560b379820
                  .normalizeWindowInsets(getContext(), insets, mTempRect);
 +        // The launcher uses a fixed height for the navigation bar. SystemUI asks for more while
 +        // there is a line of minimized chats above it.
-+        int chatLine = Math.max(0, bottom - insets.getInsetsIgnoringVisibility(
++        DeviceProfile grid = mStatefulContainer.getDeviceProfile();
++        grid.inv.chatLineHeightPx = Math.max(0, bottom - insets.getInsetsIgnoringVisibility(
 +                WindowInsets.Type.navigationBars()).bottom);
-+        mStatefulContainer.getDeviceProfile().inv.chatLineHeightPx = chatLine;
++        // Only what this window uses counts: nothing moves in landscape.
++        int chatLine = grid.getChatLineHeightPx();
 +        boolean moved = mChatLineHeight != chatLine;
 +        mChatLineHeight = chatLine;
 +        boolean sameInsets = mTempRect.equals(mInsets);
