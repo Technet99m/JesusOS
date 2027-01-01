@@ -58,9 +58,13 @@ function build(args: string[], cwd = root, env = {}) {
   expect(result.exitCode, result.stderr.toString()).toBe(0);
 }
 const rollout = () =>
-  join(dir, `codex/sessions/2027/01/01/rollout-2027-01-01T10-00-00-${thread}.jsonl`);
+  join(
+    dir,
+    `codex/sessions/2027/01/01/rollout-2027-01-01T10-00-00-${thread}.jsonl`,
+  );
 const event = (type: string) =>
-  JSON.stringify({ type: "event_msg", payload: { type, turn_id: turn } }) + "\n";
+  JSON.stringify({ type: "event_msg", payload: { type, turn_id: turn } }) +
+  "\n";
 
 beforeAll(async () => {
   if (!jar) return;
@@ -345,32 +349,39 @@ check("asks only an owner who can see it", async () => {
   await agent.close();
 });
 
-check("names missing access and shows its page without granting it", async () => {
-  setState({ mailbox_granted: 0 });
-  const agent = chat();
-  const { actions, consents } = await agent.call("device_actions");
-  expect(actions).toEqual([
-    expect.objectContaining({ action: "consent.open", asks_user: false }),
-    expect.objectContaining({
-      action: "mail.delete",
-      asks_user: true,
-      needs_consent: ["mailbox"],
-    }),
-    expect.objectContaining({ action: "packages.stage", asks_user: false }),
-  ]);
-  expect(consents).toEqual([
-    { consent: "mailbox", how: "Turn on Mailbox in Settings.", granted: false },
-  ]);
-  const refused = await agent.call("device_request", trash);
-  expect(refused.failed).toContain("mailbox: Turn on Mailbox in Settings.");
-  const open = { action: "consent.open", args: { consent: "mailbox" } };
-  expect(await agent.call("device_run", open)).toMatchObject({
-    requested: "mailbox",
-  });
-  expect(state()).toMatchObject({ mailbox_page: 1, mailbox_granted: 0 });
-  expect(await card.look()).toEqual({});
-  await agent.close();
-});
+check(
+  "names missing access and shows its page without granting it",
+  async () => {
+    setState({ mailbox_granted: 0 });
+    const agent = chat();
+    const { actions, consents } = await agent.call("device_actions");
+    expect(actions).toEqual([
+      expect.objectContaining({ action: "consent.open", asks_user: false }),
+      expect.objectContaining({
+        action: "mail.delete",
+        asks_user: true,
+        needs_consent: ["mailbox"],
+      }),
+      expect.objectContaining({ action: "packages.stage", asks_user: false }),
+    ]);
+    expect(consents).toEqual([
+      {
+        consent: "mailbox",
+        how: "Turn on Mailbox in Settings.",
+        granted: false,
+      },
+    ]);
+    const refused = await agent.call("device_request", trash);
+    expect(refused.failed).toContain("mailbox: Turn on Mailbox in Settings.");
+    const open = { action: "consent.open", args: { consent: "mailbox" } };
+    expect(await agent.call("device_run", open)).toMatchObject({
+      requested: "mailbox",
+    });
+    expect(state()).toMatchObject({ mailbox_page: 1, mailbox_granted: 0 });
+    expect(await card.look()).toEqual({});
+    await agent.close();
+  },
+);
 
 check("neither side serves an unexpected peer", async () => {
   const wrongPhone = chat("10001");

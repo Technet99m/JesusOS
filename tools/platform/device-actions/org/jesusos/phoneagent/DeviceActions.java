@@ -2,6 +2,10 @@ package org.jesusos.phoneagent;
 
 import android.content.Context;
 import android.os.State;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -9,8 +13,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /** The real consent.open, and a mailbox whose mail can change or be deleted for good. */
 final class DeviceActions {
