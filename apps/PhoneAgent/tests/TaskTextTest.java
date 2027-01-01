@@ -6,11 +6,6 @@ public final class TaskTextTest {
             "Add a contact named Jane Doe with phone 555-010-1234 and email jane@example.com.";
 
     public static void main(String[] args) {
-        // The same as in reply_log_test.go of jesusd.
-        check(
-                TaskText.digest("Hello!")
-                        .equals("334d016f755cd6dc58c53a86e183882f8ec14f52fb05345887c8a5edd42c87b7"));
-
         // Only values from the request, whole.
         check(TaskText.supplied(ADD, "Jane"));
         check(TaskText.supplied(ADD, "Jane Doe"));

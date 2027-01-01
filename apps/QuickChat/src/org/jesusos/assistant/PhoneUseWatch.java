@@ -16,8 +16,8 @@ import java.util.concurrent.Executors;
  */
 final class PhoneUseWatch {
     interface Listener {
-        /** {@code task} is the digest of the chat's task that began or ended, or empty. */
-        void onPhoneUse(boolean active, String ended, String task);
+        /** {@code call} names the tool call whose task began or ended, or is empty. */
+        void onPhoneUse(boolean active, String ended, String call);
 
         /** Phone Use began or ended to wait for the user's OK. See {@link #ask}. */
         void onPhoneAsk();
@@ -41,7 +41,7 @@ final class PhoneUseWatch {
     private boolean watching, active, reading, again;
     private String resultId = "";
     private LiveAsk ask;
-    private String askTask = "";
+    private String askCall;
 
     /** The answer that Phone Use hasn't taken yet. What was read before that is out of date. */
     private LiveAsk answering;
@@ -60,9 +60,9 @@ final class PhoneUseWatch {
         return ask;
     }
 
-    /** The digest of the task that waits for {@link #ask}, or empty for a phone setting. */
-    String askTask() {
-        return askTask;
+    /** The call whose task waits for {@link #ask}. Empty if unknown, null for a phone setting. */
+    String askCall() {
+        return askCall;
     }
 
     /** The user can see the question here, so Phone Use doesn't show its own. */
@@ -70,8 +70,11 @@ final class PhoneUseWatch {
         reader.execute(() -> call("askShown", ask.id, null));
     }
 
-    /** {@code how} is accept, decline, or edit with the new text. Phone Use checks it again. */
-    void answer(LiveAsk shown, String how, String text) {
+    /**
+     * {@code how} is accept, decline, or edit with the new text. Phone Use checks it again, and
+     * {@code refused} runs if it didn't take the answer.
+     */
+    void answer(LiveAsk shown, String how, String text, Runnable refused) {
         ask = null;
         answering = shown;
         Bundle args = new Bundle();
@@ -80,10 +83,12 @@ final class PhoneUseWatch {
         if (how.equals("edit")) args.putString("text", text);
         reader.execute(
                 () -> {
-                    call("answerAsk", shown.id, args);
+                    Bundle reply = call("answerAsk", shown.id, args);
+                    boolean took = reply != null && "answered".equals(reply.getString("state"));
                     main.post(
                             () -> {
                                 if (answering == shown) answering = null;
+                                if (!took) refused.run();
                                 read();
                             });
                 });
@@ -165,12 +170,12 @@ final class PhoneUseWatch {
         // A phone setting needs no Phone Use task, so this can come without one.
         ask = ask(reply);
         if (ask != null && ask.same(answering)) ask = null;
-        askTask = ask == null ? "" : reply.getBundle("ask").getString("task", "");
+        askCall = ask == null ? null : reply.getBundle("ask").getString("call");
         if (changed)
             listener.onPhoneUse(
                     now,
                     reply == null ? "" : reply.getString("ended", ""),
-                    reply == null ? "" : reply.getString("task", ""));
+                    reply == null ? "" : reply.getString("call", ""));
         if (ask == null ? before != null : !ask.same(before)) listener.onPhoneAsk();
         if (again) {
             again = false;

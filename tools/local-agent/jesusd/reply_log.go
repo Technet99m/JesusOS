@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -24,7 +25,7 @@ const (
 	optionLimit   = 8
 	answerLimit   = 12 << 10
 	// Phone Use runs one task at a time, so only the newest can matter.
-	phoneTaskLimit = 8
+	phoneCallLimit = 8
 )
 
 // replyDetail is what the card shows of T3's work besides the answer. Tool output never gets here.
@@ -36,7 +37,7 @@ type replyDetail struct {
 	Pattern     string
 	Patterns    []string
 	ToolName    string
-	phoneTask   string // digest of the task given to Phone Use
+	phoneCall   string // identity of a call that started a phone task
 	Steps       []struct{ ID, Text, Status string }
 	RequestKind string
 	Prompt      string
@@ -51,8 +52,8 @@ type replyDetail struct {
 	}
 }
 
-// detailFields names the fields each item type may fill. Anything else is never read, except for the task
-// in the input of phone_start, of which only a digest is kept. Only the shape of a listed field can be wrong,
+// detailFields names the fields each item type may fill. Anything else is never read, except for the IDs
+// of a phone_start call, of which only a digest is kept. Only the shape of a listed field can be wrong,
 // and then the detail is left out.
 var detailFields = map[string][]string{
 	"command_execution":  {"title", "input", "description"},
@@ -90,26 +91,30 @@ func (i *replyItem) UnmarshalJSON(raw []byte) error {
 	var d replyDetail
 	if err == nil && json.Unmarshal(small, &d) == nil {
 		if i.Type == "dynamic_tool" {
-			d.phoneTask = phoneTaskDigest(d.ToolName, all["input"])
+			d.phoneCall = phoneCallID(d.ToolName, all["providerTurnId"], all["nativeItemRef"])
 		}
 		i.detail = &d
 	}
 	return nil
 }
 
-// phoneTaskDigest identifies the task a run has given to Phone Use, without its text. Phone Use reports the same
-// digest, so that Stop and questions there reach this run and no other. See TaskText.digest in PhoneAgent.
-func phoneTaskDigest(tool string, input json.RawMessage) string {
-	var start struct{ Task string }
-	if !strings.HasSuffix(tool, "phone_start") || json.Unmarshal(input, &start) != nil {
+var codexTurnID = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+
+// phoneCallID identifies one phone_start call by Codex's IDs for its turn and item. Phone Use gets the same identity
+// with the call itself, so that Stop and questions there reach this run and no other, even if another run asks for
+// the same task. See callOf in tools/phone-agent. It is "" when T3 does not say which call this is.
+func phoneCallID(tool string, providerTurn, nativeItem json.RawMessage) string {
+	var turn string
+	var item struct{ Driver, NativeID string }
+	if !strings.HasSuffix(tool, "phone_start") || json.Unmarshal(providerTurn, &turn) != nil ||
+		json.Unmarshal(nativeItem, &item) != nil || item.Driver != "codex" || item.NativeID == "" {
 		return ""
 	}
-	// As taskText in tools/phone-agent does before it passes the task on.
-	task := strings.TrimSpace(strings.ReplaceAll(start.Task, "\r\n", "\n"))
-	if task == "" {
+	_, turn, _ = strings.Cut(turn, ":native-turn:")
+	if !codexTurnID.MatchString(turn) {
 		return ""
 	}
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(task)))
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(turn+"/"+item.NativeID)))
 }
 
 type replyStep struct {
@@ -123,7 +128,7 @@ type stepRecord struct {
 	runID     string
 	position  int64
 	plan      bool
-	phoneTask string
+	phoneCall string
 	steps     []replyStep
 }
 
@@ -164,7 +169,7 @@ func (p *replyProjection) putSteps(i *replyItem) {
 		add(i.ID, "web", i.Status, append(slices.Clone(d.Patterns), d.Title)...)
 	case "dynamic_tool":
 		add(i.ID, "tool", i.Status, d.Title, d.ToolName)
-		r.phoneTask = d.phoneTask
+		r.phoneCall = d.phoneCall
 	case "subagent":
 		add(i.ID, "agent", i.Status, d.Title)
 	case "todo_list":
@@ -182,12 +187,12 @@ func (p *replyProjection) putSteps(i *replyItem) {
 	p.steps[i.ID] = r
 }
 
-// phoneTasks lists the digests of the newest tasks the watched run has given to Phone Use.
-func (p *replyProjection) phoneTasks() []string {
+// phoneCalls lists the newest calls of the watched run that started a phone task.
+func (p *replyProjection) phoneCalls() []string {
 	last := map[string]int64{}
 	for _, r := range p.steps {
-		if r.phoneTask != "" && r.runID == p.promptRun && r.position > p.anchor {
-			last[r.phoneTask] = max(last[r.phoneTask], r.position)
+		if r.phoneCall != "" && r.runID == p.promptRun && r.position > p.anchor {
+			last[r.phoneCall] = max(last[r.phoneCall], r.position)
 		}
 	}
 	out := slices.SortedFunc(maps.Keys(last), func(a, b string) int {
@@ -196,7 +201,7 @@ func (p *replyProjection) phoneTasks() []string {
 		}
 		return strings.Compare(a, b)
 	})
-	return out[max(0, len(out)-phoneTaskLimit):]
+	return out[max(0, len(out)-phoneCallLimit):]
 }
 
 // progress lists the agent's own plan if it has one, and otherwise the tools it used. When there are too
@@ -526,6 +531,10 @@ func (w *replyWriter) flush(ctx context.Context, p *replyProjection) {
 func (w *replyWriter) decorate(out map[string]any) {
 	ask, _ := out["ask"].(*replyAsk)
 	delete(out, "answer")
+	// The card gives the user's words back even if the request has gone.
+	if w.answered.State == "stale" {
+		out["answer"] = w.answered
+	}
 	if ask == nil {
 		return
 	}

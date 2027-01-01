@@ -30,6 +30,7 @@ type replyProjection struct {
 	sequence   int64
 	eventLogID string
 	deltaFails int
+	synced     bool // the current subscription has caught up, so an open request is really open
 	// full asks for the whole thread instead of its recent window. The window leaves out old turns and
 	// queued turns that were cancelled. Set it before the first payload to find a prompt that may be old.
 	full bool
@@ -201,6 +202,7 @@ func (p *replyProjection) apply(chunk json.RawMessage) (map[string]any, error) {
 		if c.EventLogID != "" {
 			p.eventLogID = c.EventLogID
 		}
+		p.synced = true
 		return nil, nil
 	case "snapshot":
 		return p.applySnapshot(&c)
@@ -274,7 +276,7 @@ func (p *replyProjection) applySnapshot(c *replyChunk) (map[string]any, error) {
 			return nil, p.restart(err.Error())
 		}
 	}
-	p.sequence, p.resumable = *c.SnapshotSequence, true
+	p.sequence, p.resumable, p.synced = *c.SnapshotSequence, true, true
 	run, found := p.runs[p.promptRun]
 	if p.matched && !p.full && (!found || (c.HasMoreHistory && run.Status == "completed" && p.reply(true) == nil)) {
 		p.full = true
@@ -599,8 +601,8 @@ func (p *replyProjection) changed() map[string]any {
 			}
 		}
 		out["state"] = state
-		if tasks := p.phoneTasks(); len(tasks) > 0 {
-			out["phoneTasks"] = tasks
+		if calls := p.phoneCalls(); len(calls) > 0 {
+			out["phoneCalls"] = calls
 		}
 		if steps := p.progress(); len(steps) > 0 {
 			out["steps"] = steps

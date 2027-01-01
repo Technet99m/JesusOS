@@ -73,6 +73,21 @@ public final class LiveReplyStateTest {
         check(s.answer.equals("sending"));
         check(snap(s, 4, "waiting", "", "") && s.detail(null, ask, true, "a", "failed"));
         check(snap(s, 5, "waiting", "", "") && !s.detail(null, ask, true, "a", "failed"));
+        // The report that refuses it can also be the one that says the connection is gone.
+        for (String refusal : new String[] {"failed", "stale"}) {
+            long seq = refusal.equals("failed") ? 6 : 10;
+            s.answer = "sending";
+            check(snap(s, seq, "waiting", "", "offline"));
+            check(!s.detail(null, ask, true, "a", refusal));
+            check(snap(s, seq + 1, "waiting", "", "offline"));
+            check(!s.detail(null, ask, true, "a", refusal));
+            check(snap(s, seq + 2, "waiting", "", "") && s.detail(null, ask, true, "a", refusal));
+            check(snap(s, seq + 3, "waiting", "", "") && !s.detail(null, ask, true, "a", refusal));
+        }
+        // By then the agent may ask for something else, which has its own pause.
+        s.answer = "sending";
+        check(snap(s, 14, "waiting", "", "offline") && !s.detail(null, ask, true, "a", "failed"));
+        check(snap(s, 15, "waiting", "", "") && !s.detail(null, ask("b", "1"), true, "", ""));
         // It did get through, so nothing is open any more.
         s.answer = "sending";
         s.reconnect();
@@ -80,14 +95,14 @@ public final class LiveReplyStateTest {
         check(s.answer.isEmpty() && !s.asks());
     }
 
-    private static LiveReplyState using(boolean local, String... tasks) {
+    private static LiveReplyState using(boolean local, String... calls) {
         LiveReplyState s = asked("t1");
         s.local = local;
-        s.phoneTasks = List.of(tasks);
+        s.phoneCalls = List.of(calls);
         return s;
     }
 
-    /** Stop on the Phone Use bar ends the chat that gave it the task, and no other. */
+    /** Stop on the Phone Use bar ends the chat whose call started the task, and no other. */
     private static void owner() {
         LiveReplyState one = using(true, "x", "y"), two = using(true, "z"), none = using(true);
         List<LiveReplyState> all = List.of(one, two, none, using(false, "y", "w"));
@@ -99,7 +114,7 @@ public final class LiveReplyStateTest {
         check(snap(two, 1, "complete", "Done", "") && LiveReplyState.owner(all, "z") == null);
         // Another question in the same chat starts without one.
         one.sent(new Command("c2", "m2", "Next"));
-        check(one.phoneTasks.isEmpty());
+        check(one.phoneCalls.isEmpty());
     }
 
     /** Replace turns the card away from its chat, which still has to take the text back. */

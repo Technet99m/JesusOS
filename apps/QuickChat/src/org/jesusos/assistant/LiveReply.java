@@ -94,6 +94,9 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     private final LiveUndo<LiveChat> undo = new LiveUndo<>();
 
+    /** The Phone Use question that has come up in its chat, and the one that was left to it. */
+    private LiveAsk raised, claimed;
+
     private Covered covered;
     ReplySheetActivity sheet;
 
@@ -767,21 +770,21 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     /** What Phone Use asks for a task of this chat, or null. */
     private LiveAsk phoneAsk() {
         LiveAsk now = phone.ask();
-        return now != null && asked(phone.askTask()) == chat ? now : null;
+        return now != null && asked(phone.askCall()) == chat ? now : null;
     }
 
-    /** The chat that gave Phone Use this task, or null. */
-    private LiveChat using(String task) {
+    /** The chat that started a phone task with this call, or null. */
+    private LiveChat using(String call) {
         List<LiveReplyState> states = new ArrayList<>();
         for (LiveChat each : chats) states.add(each.state);
-        LiveReplyState owner = LiveReplyState.owner(states, task);
+        LiveReplyState owner = LiveReplyState.owner(states, call);
         for (LiveChat each : chats) if (each.state == owner) return each;
         return null;
     }
 
-    /** Where the user is asked. A phone setting names no task, so any running chat can show it. */
-    private LiveChat asked(String task) {
-        if (!task.isEmpty()) return using(task);
+    /** Where the user is asked. A phone setting has no task, so any running chat can show it. */
+    private LiveChat asked(String call) {
+        if (call != null) return using(call);
         if (chat.live() && chat.state.local) return chat;
         for (LiveChat each : chats) if (each.live() && each.state.local) return each;
         return null;
@@ -802,7 +805,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (!forPhone && (chat.stream == null || answering())) return;
         if (!chat.guard.takes(now, obscured, SystemClock.uptimeMillis())) return;
         if (forPhone) {
-            phone.answer(now, how, "");
+            phone.answer(now, how, "", () -> {});
             changed();
             return;
         }
@@ -838,18 +841,31 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             return;
         }
         chat.about = null;
-        chat.written = "";
+        LiveChat told = chat;
         steps.back(true);
         card.sent();
-        if (!about.changes()) chat.picks.write(about.question(), text);
-        else {
+        if (!about.changes()) {
+            chat.written = "";
+            chat.picks.write(about.question(), text);
+        } else {
             chat.guard.spend();
-            if (forPhone) phone.answer(now, "edit", text);
-            else {
+            if (forPhone) {
+                chat.written = "";
+                phone.answer(now, "edit", text, () -> untold(told, text));
+            } else {
+                chat.tell(text);
                 chat.stream.answer(chat.reply("decline", null, text));
                 chat.state.answer = "sending";
             }
         }
+        changed();
+    }
+
+    /** Phone Use didn't take the new text, so the user gets it back. */
+    private void untold(LiveChat c, String text) {
+        if (!chats.contains(c)) return;
+        c.giveBack(text);
+        c.note = R.string.live_answer_stale;
         changed();
     }
 
@@ -999,6 +1015,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             c.read = false;
         }
         if (c.state.editable()) correct(c);
+        // T3 can name the call after Phone Use has already asked.
+        raise();
         changed();
     }
 
@@ -1036,13 +1054,13 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     // Phone Use
 
     @Override
-    public void onPhoneUse(boolean active, String ended, String task) {
+    public void onPhoneUse(boolean active, String ended, String call) {
         // A new Phone Use task clears the controller's draft handles.
         if (active) invalidateDraft();
         // Stop on the Phone Use bar ends the whole request, but none of another chat. Without a
         // certain owner only the task itself ends, which its agent is told.
         if (!active && "stopped".equals(ended) && draft == null) {
-            LiveChat owner = using(task);
+            LiveChat owner = using(call);
             if (owner != null) stop(owner);
         }
         changed();
@@ -1052,23 +1070,26 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     /** Phone Use waits for the user before it sends, saves or changes something. */
     @Override
     public void onPhoneAsk() {
-        LiveAsk now = phone.ask();
-        LiveChat owner = now == null ? null : asked(phone.askTask());
-        if (owner != null && !locked()) {
-            if (owner != chat && !steps.writing()) {
-                leave();
-                chat = owner;
-            }
-            if (owner == chat) {
-                // New, or still open after an answer that Phone Use didn't take.
-                chat.guard.again(SystemClock.uptimeMillis());
-                steps.raise();
-            }
-        }
+        // New, or still open after an answer that Phone Use didn't take.
+        raised = null;
+        raise();
         changed();
-        // Without the chat that asked for it, or if Android hides the card, Phone Use asks on its
-        // own bar.
-        if (phoneAsk() != null && card.shown()) phone.showing(now);
+    }
+
+    /** Once for each question. Until its chat is known, Phone Use asks on its own bar. */
+    private void raise() {
+        LiveAsk now = phone.ask();
+        if (now == null || raised != null || locked()) return;
+        LiveChat owner = asked(phone.askCall());
+        if (owner == null) return;
+        raised = now;
+        if (owner != chat && !steps.writing()) {
+            leave();
+            chat = owner;
+        }
+        if (owner != chat) return;
+        chat.guard.again(SystemClock.uptimeMillis());
+        steps.raise();
     }
 
     // What the user does with the card
@@ -1565,6 +1586,12 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         }
         if (chat.state != null && !chat.state.running()) chat.state.seen = true;
         card.show();
+        // However the question got here, Phone Use takes it off its own bar. It stays there if
+        // Android hides the card.
+        LiveAsk asked = phoneAsk();
+        if (asked == null || asked.same(claimed) || !card.shown()) return;
+        claimed = asked;
+        phone.showing(asked);
     }
 
     /**

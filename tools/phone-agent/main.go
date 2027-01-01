@@ -381,8 +381,9 @@ type call struct {
 
 type server struct {
 	// exchange takes {"op":"status"}, {"op":"observe"} or {"op":"act","id","decision"},
-	// and in interactive mode also {"op":"start","task"}, {"op":"cancel"} or
-	// {"op":"apps"}. Only the latter returns {"apps"} without a task grant.
+	// and in interactive mode also {"op":"start","task","call"}, {"op":"cancel"} or
+	// {"op":"apps"}. Only the latter returns {"apps"} without a task grant. "call"
+	// is missing if Codex did not name the call.
 	// It returns {"id","task","apps","step","last","unchanged","screen","png"}, or
 	// {"state"} when there is no observation.
 	exchange func(ctx context.Context, request json.RawMessage, grant string) (json.RawMessage, error)
@@ -485,6 +486,11 @@ func (s *server) call(id json.RawMessage, tool string, args, meta json.RawMessag
 		ctx, cancel = context.WithTimeout(ctx, s.wait)
 	}
 	mine := &call{id: string(id), turn: turnOf(meta), cancel: cancel}
+	if s.interactive && tool == "phone_start" && complaint == "" {
+		if name := callOf(mine.turn, meta); name != "" {
+			request = append(request[:len(request)-1:len(request)-1], `,"call":"`+name+`"}`...)
+		}
+	}
 	if complaint == "" {
 		s.mu.Lock()
 		if s.current != nil || s.closed {

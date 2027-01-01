@@ -50,7 +50,7 @@ public final class AgentService extends AccessibilityService {
     private static String ended = "";
 
     /** Names the current or last task if a chat started it, so that only that chat ends with it. */
-    private static String taskDigest = "";
+    private static String call = "";
 
     private void notifyActive() {
         Asks.changed(this);
@@ -99,7 +99,7 @@ public final class AgentService extends AccessibilityService {
         reply.putBoolean("active", running());
         reply.putString("ended", running() ? "" : ended);
         reply.putString("resultId", resultId);
-        reply.putString("task", taskDigest);
+        reply.putString("call", call);
         reply.putString("outcome", summary);
         Asks.describe(reply);
         return running() ? "running" : "idle";
@@ -194,18 +194,19 @@ public final class AgentService extends AccessibilityService {
         if (running() || !connected() || !owner.hasWindowFocus() || !Access.enabled(owner)) return;
         // The test variants bring their own model. The built-in controller asks the assistant.
         String id = Access.builtIn(owner) ? UUID.randomUUID().toString() : null;
-        service.begin(owner, task, id, -1);
+        service.begin(owner, task, id, "", -1);
     }
 
     static void startTheme(String id) {
-        service.begin(null, ThemeScope.ENABLE, id, -1);
+        service.begin(null, ThemeScope.ENABLE, id, "", -1);
     }
 
     /**
      * Starts a task under the active Phone Use setting with the assistant still in front. Call on
-     * the main thread with a fresh UUID. Returns whether the task started.
+     * the main thread with a fresh UUID. {@code call} names the tool call, or is empty. Returns
+     * whether the task started.
      */
-    static boolean startInteractive(String id, String task, int window) {
+    static boolean startInteractive(String id, String task, String call, int window) {
         if (Looper.myLooper() != Looper.getMainLooper()
                 || running()
                 || !connected()
@@ -216,7 +217,7 @@ public final class AgentService extends AccessibilityService {
                 || !Access.enabled(service)
                 || window < 0
                 || InteractiveConsent.chatWindow(service) != window) return false;
-        service.begin(null, task, id, window);
+        service.begin(null, task, id, call, window);
         return running() && id.equals(service.active.requestId);
     }
 
@@ -238,13 +239,14 @@ public final class AgentService extends AccessibilityService {
         }
     }
 
-    private void begin(MainActivity owner, String task, String id, int chatWindow) {
+    private void begin(
+            MainActivity owner, String task, String id, String call, int chatWindow) {
         draftSources.clear();
         cancelDraft();
         dismiss();
         Run run = new Run(owner, task, id, chatWindow);
         active = run;
-        taskDigest = run.interactive ? TaskText.digest(task) : "";
+        AgentService.call = call;
         Decisions.begin(id);
         notifyActive();
         try {
@@ -945,7 +947,7 @@ public final class AgentService extends AccessibilityService {
                     AgentService.this,
                     ask,
                     editable,
-                    taskDigest,
+                    call,
                     (how, text) -> answered(now, ask, decision, action, how, text))) {
                 asking = false;
                 end("unavailable", "Another question is open. Stopped.");

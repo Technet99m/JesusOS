@@ -1,10 +1,19 @@
 package main
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"reflect"
+	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -34,8 +43,8 @@ func TestReplySteps(t *testing.T) {
 	if raw, _ := json.Marshal(out); strings.Contains(string(raw), "PRIVATE") {
 		t.Fatalf("tool data was reported: %s", raw)
 	}
-	if out["phoneTasks"] != nil {
-		t.Fatal("only phone_start names a task")
+	if out["phoneCalls"] != nil {
+		t.Fatal("only phone_start starts a task")
 	}
 	plan := itemRow("plan", "R", "todo_list", "running", 10, obj{"steps": []any{
 		obj{"id": "1", "text": "Open Calendar", "status": "completed"}, obj{"id": "2", "text": "Message Anna", "status": "pending"}}})
@@ -44,30 +53,60 @@ func TestReplySteps(t *testing.T) {
 	}
 }
 
-// The digest is the same as in TaskTextTest of PhoneAgent.
-func TestReplyNamesItsPhoneTasks(t *testing.T) {
-	const digest = "334d016f755cd6dc58c53a86e183882f8ec14f52fb05345887c8a5edd42c87b7"
+// Codex's IDs in T3's record of a tool call, as T3 0.1.18 writes them.
+func phoneStart(id, run, turn, native string, position int) obj {
+	return itemRow(id, run, "dynamic_tool", "running", position, obj{"toolName": "phone.phone_start", "input": obj{"task": "Hello!"},
+		"providerTurnId": "provider-turn:provider:codex:native-turn:" + turn, "nativeItemRef": obj{"driver": "codex", "nativeId": native, "strength": "strong"}})
+}
+
+// The identity is the same as in interactive_test.go of phone-agent.
+func TestReplyNamesItsPhoneCalls(t *testing.T) {
+	const turn, other = "01a2a46a-145e-7833-8817-bc04ebc369f0", "01a2a46b-0000-7833-8817-bc04ebc369f0"
+	const first = "ae8541bd17a76f5b86766adc98afa0b642a65cb37b9efb673c2b1afccd6a90b0"
 	p := started(t)
-	call := func(seq int, id, run, tool string, input any) obj {
-		return event(seq, "turn-item.updated", itemRow(id, run, "dynamic_tool", "running", seq, obj{"toolName": tool, "input": input}))
+	put := func(seq int, row obj, change obj) obj {
+		for k, v := range change {
+			row[k] = v
+		}
+		return event(seq, "turn-item.updated", row)
 	}
 	out := mustApply(t, p,
-		call(4, "a", "R", "phone.phone_start", obj{"task": " Hello!\r\n"}),
-		call(5, "b", "R", "phone.phone_start", "odd"),
-		call(6, "c", "R", "phone.phone_act", obj{"task": "other tool"}),
-		call(7, "d", "R0", "phone.phone_start", obj{"task": "other run"}))
-	if !reflect.DeepEqual(out["phoneTasks"], []string{digest}) {
-		t.Fatalf("%v", out["phoneTasks"])
+		put(4, phoneStart("a", "R", turn, "call_1", 4), nil),
+		put(5, phoneStart("b", "R", turn, "call_x", 5), obj{"toolName": "phone.phone_act"}),
+		// T3 has to say which call it is. A wrong shape costs only that, not the step.
+		put(6, phoneStart("c", "R", "odd", "call_x", 6), nil),
+		put(7, phoneStart("d", "R", turn, "call_x", 7), obj{"nativeItemRef": nil}),
+		put(8, phoneStart("e", "R", turn, "call_x", 8), obj{"nativeItemRef": "odd", "providerTurnId": 7}),
+		put(9, phoneStart("f", "R", turn, "call_x", 9), obj{"nativeItemRef": obj{"driver": "other", "nativeId": "call_x"}}),
+		put(10, phoneStart("g", "R0", other, "call_1", 10), nil))
+	if !reflect.DeepEqual(out["phoneCalls"], []string{first}) || len(out["steps"].([]replyStep)) != 6 {
+		t.Fatalf("%v %v", out["phoneCalls"], out["steps"])
 	}
-	if raw, _ := json.Marshal(out); strings.Contains(string(raw), "Hello") {
-		t.Fatalf("the task itself was reported: %s", raw)
+	if raw, _ := json.Marshal(out); strings.Contains(string(raw), "Hello") || strings.Contains(string(raw), "call_1") {
+		t.Fatalf("the call itself was reported: %s", raw)
 	}
-	for i := range 2 * phoneTaskLimit {
-		out = mustApply(t, p, call(8+i, fmt.Sprint(i), "R", "phone.phone_start", obj{"task": fmt.Sprint(i)}))
+	for i := range 2 * phoneCallLimit {
+		out = mustApply(t, p, put(11+i, phoneStart(fmt.Sprint(i), "R", turn, fmt.Sprint("later", i), 11+i), nil))
 	}
-	tasks := out["phoneTasks"].([]string)
-	if len(tasks) != phoneTaskLimit || tasks[phoneTaskLimit-1] != phoneTaskDigest("phone_start", json.RawMessage(fmt.Sprintf(`{"task":"%d"}`, 2*phoneTaskLimit-1))) {
-		t.Fatalf("%v", tasks)
+	calls := out["phoneCalls"].([]string)
+	if len(calls) != phoneCallLimit || slices.Contains(calls, first) {
+		t.Fatalf("%v", calls)
+	}
+}
+
+// Two chats may ask for the same task, and a refused attempt stays in the record of its run.
+func TestSameTaskInAnotherChatIsAnotherCall(t *testing.T) {
+	calls := func(turn, native string) []string {
+		p := started(t)
+		out := mustApply(t, p, event(4, "turn-item.updated", phoneStart("a", "R", turn, native, 4)))
+		return out["phoneCalls"].([]string)
+	}
+	refused := calls("01a2a46b-0000-7833-8817-bc04ebc369f0", "call_1")
+	if running := calls("01a2a46a-145e-7833-8817-bc04ebc369f0", "call_1"); slices.Contains(refused, running[0]) {
+		t.Fatal("Stop would reach the chat whose attempt was refused")
+	}
+	if retry := calls("01a2a46a-145e-7833-8817-bc04ebc369f0", "call_2"); slices.Contains(calls("01a2a46a-145e-7833-8817-bc04ebc369f0", "call_1"), retry[0]) {
+		t.Fatal("a second call looks like the first")
 	}
 }
 
@@ -219,6 +258,19 @@ func TestLinkedMachineKeepsItsApprovals(t *testing.T) {
 	}
 }
 
+// The request was settled elsewhere while the user was still writing. The card has to hear that nobody got the text.
+func TestLateAnswerIsReportedWithoutARequest(t *testing.T) {
+	p, ask := asked(t, "approval_request", obj{"prompt": "x"}, nil)
+	mustApply(t, p, event(6, "runtime-request.updated", obj{"id": "q", "status": "resolved"}))
+	w := &replyWriter{request: &cardRequest{ThreadID: "T"}, target: &replyTarget{}}
+	w.answer(t.Context(), p, cardAnswer{ID: "q", Seen: ask.Seen, Decision: "decline", Feedback: "Say 14:00"})
+	out := current(p)
+	w.decorate(out)
+	if out["ask"] != nil || out["answer"] != (answerStatus{"q", "stale"}) {
+		t.Fatalf("%v", out)
+	}
+}
+
 func TestReplyHistoryComesOnceWithTheSnapshot(t *testing.T) {
 	p := newReplyProjection("T", "M3")
 	p.full, p.history = true, true
@@ -284,5 +336,65 @@ func TestAnswerAfterReconnect(t *testing.T) {
 	mustApply(t, p, event(6, "runtime-request.updated", obj{"id": "q", "status": "resolved"}))
 	if w.resumed(p) || ask == nil {
 		t.Fatal("offered a closed request again")
+	}
+}
+
+// After a reconnect T3 sends what was missed one event at a time. Until it has caught up, a request that looks
+// open may be answered already, so neither the card nor its waiting tap may rely on it.
+func TestAnswerWaitsForTheWholeReplay(t *testing.T) {
+	for name, still := range map[string]bool{"answered": false, "lost": true} {
+		t.Run(name, func(t *testing.T) {
+			p, _ := asked(t, "approval_request", obj{"prompt": "x"}, nil)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				conn, rw := peerStopSocket(t, w, r)
+				if conn == nil {
+					return
+				}
+				defer conn.Close()
+				send := func(values ...any) {
+					peerStopWrite(conn, obj{"_tag": "Chunk", "requestId": "1", "values": values})
+				}
+				send(event(6, "turn-item.updated", itemRow("s", "R", "command_execution", "completed", 3, obj{"input": "ls"})))
+				time.Sleep(300 * time.Millisecond) // Longer than the card waits between two updates.
+				if still {
+					send(obj{"kind": "synchronized"})
+				} else {
+					send(event(7, "runtime-request.updated", obj{"id": "q", "status": "resolved"}), obj{"kind": "synchronized"})
+				}
+				io.Copy(io.Discard, rw)
+			}))
+			defer server.Close()
+			pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			card := os.NewFile(uintptr(pair[1]), "card")
+			defer card.Close()
+			file := os.NewFile(uintptr(pair[0]), "daemon")
+			conn, err := net.FileConn(file)
+			file.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+			w := &replyWriter{conn: conn.(*net.UnixConn), request: &cardRequest{ThreadID: "T", MessageID: "U"},
+				target:  &replyTarget{api: &replyAPI{client: server.Client(), origin: server.URL, token: "owner"}},
+				answers: make(chan cardAnswer, queuedAnswers), dispatched: make(chan dispatchedAnswer, queuedAnswers),
+				answered: answerStatus{"q", "sending"}, accepted: true, last: map[string]any{"reason": "offline"}}
+			go func() {
+				var stopping bool
+				var attempts int
+				w.subscribe(ctx, p, make(chan struct{}), &stopping, &attempts)
+			}()
+			line, err := bufio.NewReader(card).ReadString('\n')
+			if err != nil {
+				t.Fatal(err)
+			}
+			if failed := strings.Contains(line, `"state":"failed"`); failed != still || strings.Contains(line, `"ask"`) != still || !strings.Contains(line, `"ls"`) {
+				t.Fatalf("the first report after the reconnect: %s", line)
+			}
+		})
 	}
 }

@@ -32,15 +32,19 @@ type phone struct {
 	replies map[string][]string
 	ops     []string
 	grants  []string
+	call    string // the last one named by a start
 }
 
 func (p *phone) exchange(ctx context.Context, request json.RawMessage, grant string) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	var fields struct{ Op string }
+	var fields struct{ Op, Call string }
 	json.Unmarshal(request, &fields)
 	p.mu.Lock()
+	if fields.Op == "start" {
+		p.call = fields.Call
+	}
 	p.ops = append(p.ops, fields.Op)
 	p.grants = append(p.grants, grant)
 	list := p.replies[fields.Op]
@@ -69,6 +73,12 @@ func (p *phone) sent() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return strings.Join(p.ops, " ")
+}
+
+func (p *phone) lastCall() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.call
 }
 
 func newPhone() *phone {
@@ -156,6 +166,34 @@ func TestStartReturnsTheFirstObservation(t *testing.T) {
 		hangUp()
 		if p.ops[len(p.ops)-1] != "cancel" || p.grants[len(p.grants)-1] != p.grants[before+1] {
 			t.Error("the open run was not cancelled")
+		}
+	})
+}
+
+// jesusd's reply_log_test.go expects the same identity for these IDs.
+const firstCall = "ae8541bd17a76f5b86766adc98afa0b642a65cb37b9efb673c2b1afccd6a90b0"
+
+// The same task asked for twice is two calls, so that Stop never reaches the wrong chat.
+func TestStartNamesItsCall(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPhone()
+		p.replies["start"] = []string{"busy"}
+		c, _ := chat(t, p)
+		seen := map[string]bool{}
+		for _, id := range []string{"call_1", "call_2"} {
+			c.meta = strings.Replace(metaOf(turnID), `"c"`, `"`+id+`"`, 1)
+			c.start("phone_start", startArgs)
+			c.state("busy")
+			if id == "call_1" && p.lastCall() != firstCall {
+				t.Errorf("call %q", p.lastCall())
+			}
+			seen[p.lastCall()] = true
+		}
+		c.meta = strings.Replace(metaOf(turnID), `"callId":"c",`, "", 1)
+		c.start("phone_start", startArgs)
+		c.state("busy")
+		if len(seen) != 2 || p.lastCall() != "" {
+			t.Errorf("%v, then %q", seen, p.lastCall())
 		}
 	})
 }

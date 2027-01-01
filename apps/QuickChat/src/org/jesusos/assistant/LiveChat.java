@@ -43,6 +43,9 @@ final class LiveChat {
     /** Unsent text, and what was there before the user started to speak. */
     String written = "", spokenAfter = "";
 
+    /** What was sent as an answer to the request {@link #toldTo}, until it is known to be taken. */
+    private String told = "", toldTo = "";
+
     int note;
 
     /** Whether the user had seen the end of a restored run. */
@@ -148,22 +151,45 @@ final class LiveChat {
         }
         JSONObject answer = s.optJSONObject("answer");
         LiveAsk before = state.ask;
-        JSONArray tasks = s.optJSONArray("phoneTasks");
-        if (tasks != null) {
-            List<String> digests = new ArrayList<>();
-            for (int i = 0; i < tasks.length(); i++) digests.add(tasks.optString(i));
-            state.phoneTasks = digests;
+        JSONArray calls = s.optJSONArray("phoneCalls");
+        if (calls != null) {
+            List<String> names = new ArrayList<>();
+            for (int i = 0; i < calls.length(); i++) names.add(calls.optString(i));
+            state.phoneCalls = names;
         }
+        String answered = answer == null ? "" : string(answer, "id");
+        String how = answer == null ? "" : string(answer, "state");
         if (state.detail(
                 s.has("steps") ? steps(s.optJSONArray("steps")) : null,
                 ask(s.optJSONObject("ask")),
                 s.optBoolean("answerable"),
-                answer == null ? "" : string(answer, "id"),
-                answer == null ? "" : string(answer, "state")))
-            again = true;
+                answered,
+                how)) again = true;
+        settle(answered, how);
         // What the user writes about the old request stays. Sending it then says what happened.
         if (state.ask == null || !state.ask.same(before)) picks = new LiveAsk.Picks();
         return true;
+    }
+
+    /** The user's own words go along with an answer. They come back if nobody takes it. */
+    void tell(String text) {
+        told = text;
+        toldTo = state.ask.id;
+        written = "";
+    }
+
+    /** Puts a text back into the field, before anything written since. */
+    void giveBack(String text) {
+        written = unsent() ? text + "\n\n" + written : text;
+    }
+
+    private void settle(String answered, String how) {
+        if (told.isEmpty()) return;
+        boolean refused = answered.equals(toldTo) && (how.equals("failed") || how.equals("stale"));
+        boolean open = state.ask != null && state.ask.id.equals(toldTo);
+        if (refused || open && again || state.phase == LiveReplyState.Phase.FAILED) giveBack(told);
+        else if (open || state.reconnecting) return;
+        told = toldTo = "";
     }
 
     /** A rewrite was sent with instructions around it. Only the user's own words are shown. */

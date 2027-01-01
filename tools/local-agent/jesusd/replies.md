@@ -59,10 +59,11 @@ Each snapshot may carry `steps`, at most 40 lines of `id`, `kind`, `text` and
 the steps are that plan. Otherwise they are the commands, files, searches and
 tools it used. Tool output, tool arguments and reasoning never leave the daemon.
 
-`phoneTasks` lists the SHA-256 digests of the tasks the run has given to
-Phone Use, at most the newest 8. Phone Use reports the digest of its current
-or last task, so its Stop button and its questions reach only the run that
-started the task.
+`phoneCalls` identifies the newest 8 `phone_start` calls of the run, each as the
+SHA-256 digest of its Codex turn ID and call ID. Phone Use reports the call that
+started its current or last task, so its Stop button and its questions reach only
+that run, even if another chat asks for the same task. A call that T3 cannot
+identify is left out, and then Stop ends only the phone task.
 
 While T3 waits for the user, `ask` describes one request. Approvals come before
 questions. `seen` is a digest of everything in `ask`. To respond, write one line
@@ -75,16 +76,17 @@ on the same socket:
 ```
 
 - An answer whose `id` or `seen` does not match the request that is open now is
-  refused and reported as `{"answer":{"state":"stale"}}`. It is never applied to
-  another request.
+  refused and reported as `{"answer":{"state":"stale"}}`, also when no request is
+  open any more. It is never applied to another request.
 - `accept`, `decline` and `cancel` are possible when `decisions` lists them.
   Agreeing for a whole session or for good is possible only in T3. So is
   agreeing to text that is too long for the card, which `truncated` marks.
 - Control and invisible characters are written out, such as `<U+202E>`.
 - While an answer is `sending`, further taps on the same request do nothing.
   `failed` means T3 did not confirm it, or still reports the request as open
-  after a reconnect. Repeating the same answer repeats the same command, which T3 runs at most once. Closing the card does not take
-  back an answer.
+  after a reconnect, once it has sent everything that happened meanwhile.
+  Repeating the same answer repeats the same command, which T3 runs at most
+  once. Closing the card does not take back an answer.
 - `answerable` is false for a linked machine, whose requests are answered in
   its own T3.
 

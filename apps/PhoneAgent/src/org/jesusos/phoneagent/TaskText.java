@@ -1,8 +1,5 @@
 package org.jesusos.phoneagent;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -49,23 +46,6 @@ final class TaskText {
             Pattern.compile("\\b(create|add|save|store|make)\\b", FLAGS);
     private static final Pattern CONTACT =
             Pattern.compile("\\b(contacts?|phone number|address book)\\b", FLAGS);
-
-    /**
-     * Names a task without its text. The assistant compares it with what its chats have asked for.
-     * See phoneTaskDigest in tools/local-agent/jesusd/reply_log.go.
-     */
-    static String digest(String task) {
-        try {
-            StringBuilder out = new StringBuilder();
-            for (byte b :
-                    MessageDigest.getInstance("SHA-256")
-                            .digest(task.getBytes(StandardCharsets.UTF_8)))
-                out.append(String.format(Locale.ROOT, "%02x", b));
-            return out.toString();
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
-    }
 
     /** Whether the user's request contains this value as whole words or a whole phone number. */
     static boolean supplied(String task, String value) {

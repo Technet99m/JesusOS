@@ -192,6 +192,7 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 		return err
 	}
 	defer s.Close()
+	p.synced = false
 	tag, payload := "orchestration.subscribeThread", p.payload()
 	var renew <-chan time.Time
 	if t.peer {
@@ -224,7 +225,7 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 		stop = nil
 	}
 	var interrupt <-chan error
-	// Until this subscription has reported, the request may already be answered.
+	// Until this subscription has caught up, the request may already be answered.
 	var answers <-chan cardAnswer
 	w.fresh = false
 	halted := stop
@@ -315,7 +316,7 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 				renew = time.After(5 * time.Second)
 			}
 		case <-tick.C:
-			if pending != nil {
+			if pending != nil && p.synced {
 				if w.emit(pending) != nil || terminalReply(pending) {
 					return nil
 				}
@@ -365,13 +366,13 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 					if p.turns != nil {
 						w.turns, w.question, p.turns = p.turns, p.question, nil
 					}
-					if p.last != nil && answers == nil {
+					if p.synced && p.last != nil && answers == nil {
 						answers, w.fresh = w.answers, true
 						if w.resumed(p) && pending == nil {
 							pending = current(p)
 						}
 					}
-					if pending == nil && w.last["reason"] == "offline" && p.last != nil {
+					if p.synced && pending == nil && w.last["reason"] == "offline" && p.last != nil {
 						pending = p.last
 					}
 				}

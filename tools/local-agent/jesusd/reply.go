@@ -233,7 +233,7 @@ type replyWriter struct {
 	dispatched chan dispatchedAnswer
 	answered   answerStatus
 	accepted   bool // whether T3 has taken the answer
-	fresh      bool // whether the current subscription has reported
+	fresh      bool // whether the current subscription has caught up
 	sending    sync.WaitGroup
 	turns      []replyTurn // not sent yet
 	question   string      // the watched one, sent with them

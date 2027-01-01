@@ -7,8 +7,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -41,6 +43,18 @@ func turnOf(meta json.RawMessage) turn {
 		return turn{}
 	}
 	return turn{fields.Thread, fields.Codex.Turn}
+}
+
+// callOf identifies one tool call by Codex's IDs, without showing them. Nothing else has the same one, not even
+// another call for the same task. jesusd finds the call in T3's record of the turn: see phoneCallID in its reply_log.go.
+func callOf(t turn, meta json.RawMessage) string {
+	var fields struct {
+		Call string `json:"callId"`
+	}
+	if t == (turn{}) || json.Unmarshal(meta, &fields) != nil || fields.Call == "" {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(t.id+"/"+fields.Call)))
 }
 
 // codexHome is where this process's Codex keeps its state.

@@ -106,10 +106,10 @@ final class LiveReplyState {
     String answer = "";
 
     /**
-     * Digests of the tasks this run has given to Phone Use. Only Stop on the bar of one of them
-     * also ends this run.
+     * The calls with which this run started phone tasks. Only Stop on the bar of one of them also
+     * ends this run.
      */
-    List<String> phoneTasks = List.of();
+    List<String> phoneCalls = List.of();
 
     /** Whether the user has seen the current outcome. */
     boolean seen = true;
@@ -119,6 +119,9 @@ final class LiveReplyState {
 
     /** Whether the run is followed over a new connection that has not confirmed anything yet. */
     private boolean resumed;
+
+    /** Whether the last answer was refused and the user can't have tried again yet. */
+    private boolean rejected;
 
     boolean queued;
     private long seq = -1;
@@ -200,10 +203,11 @@ final class LiveReplyState {
     private void begin() {
         phase = Phase.SENDING;
         turnId = reason = kind = "";
-        truncated = reconnecting = resumed = refused = stopped = stopping = queued = false;
+        truncated = reconnecting = resumed = rejected = false;
+        refused = stopped = stopping = queued = false;
         ask = null;
         answer = "";
-        phoneTasks = List.of();
+        phoneCalls = List.of();
         seen = true;
         seq = -1;
     }
@@ -308,13 +312,13 @@ final class LiveReplyState {
     }
 
     /**
-     * The one chat that gave Phone Use this task, or null if that isn't certain. Nothing may be
-     * stopped or asked in another chat.
+     * The one chat that made this call, or null if that isn't certain. Nothing may be stopped or
+     * asked in another chat.
      */
-    static LiveReplyState owner(List<LiveReplyState> chats, String task) {
+    static LiveReplyState owner(List<LiveReplyState> chats, String call) {
         LiveReplyState found = null;
         for (LiveReplyState each : chats) {
-            if (!each.live() || !each.local || !each.phoneTasks.contains(task)) continue;
+            if (!each.live() || !each.local || !each.phoneCalls.contains(call)) continue;
             if (found != null) return null;
             found = each;
         }
@@ -335,15 +339,15 @@ final class LiveReplyState {
         ask = phase == Phase.WAITING ? open : null;
         if (ask != null && ask.id.equals(answered)) answer = how;
         else if (!same || ask == null || resumed && !reconnecting) answer = "";
+        boolean refusal = answer.equals("failed") || answer.equals("stale");
+        // Losing the connection can itself refuse the answer. The report that says so can't be
+        // acted on yet, and the next one looks the same.
+        rejected = refusal && (rejected || !answer.equals(before));
         if (reconnecting) return false;
         // The service forgets an answer with its connection. If the request is still open on the new
         // one, the answer was lost.
-        boolean retry =
-                ask != null
-                        && (resumed && answer.isEmpty()
-                                || !answer.equals(before)
-                                        && (answer.equals("failed") || answer.equals("stale")));
-        resumed = false;
+        boolean retry = ask != null && (resumed && answer.isEmpty() || rejected);
+        resumed = rejected = false;
         return retry;
     }
 
