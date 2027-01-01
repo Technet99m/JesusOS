@@ -8,6 +8,7 @@ PRODUCT_PACKAGE_OVERLAYS += vendor/jesus/overlay
 
 PRODUCT_PACKAGES += \
     JesusFetch \
+    JesusPermissionControllerOverlay \
     JetBrainsMono.ttf
 
 # Lets the monitor widget read /proc/stat
