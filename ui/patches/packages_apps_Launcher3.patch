@@ -104,6 +104,20 @@ index d19ab83d4f696340e8fd5f8d6bd58165c0e3168c..78996309e6ff66f8e67b1c14d699b9fe
          return new ScrimColors(backgroundColor, /* foregroundColor */ Color.TRANSPARENT);
      }
  }
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
+index e927d903d4a3797bea1aa3d2ea3bd1e5c8b598c7..c931b624297fa2d5b9cd5a4678756ca8a7bb4a83 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/PortraitStatesTouchController.java
+@@ -173,7 +173,8 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
+      */
+     static boolean isTouchOverHotseat(Launcher launcher, MotionEvent ev) {
+         DeviceProfile dp = launcher.getDeviceProfile();
+-        int hotseatHeight = dp.getHotseatProfile().getBarSizePx() + dp.getInsets().bottom;
++        int hotseatHeight = dp.getHotseatProfile().getBarSizePx() + dp.getChatLineHeightPx()
++                + dp.getInsets().bottom;
+         return (ev.getY() >= (launcher.getDragLayer().getHeight() - hotseatHeight));
+     }
+ 
 diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
 index afa87a5619fe4b7c7781a21b7f4aaccf677a6188..4c7dd29d17ebd53d5fee64412be55bc7ebfb7ec0 100644
 --- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
@@ -118,6 +132,20 @@ index afa87a5619fe4b7c7781a21b7f4aaccf677a6188..4c7dd29d17ebd53d5fee64412be55bc7
                          widthPx,
                          heightPx
                  );
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 4ca0a119f5eaade708989b74d4c0ed6b55594959..7ebc49072499a51d18e89b63309aca4037d6f3d5 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -5029,7 +5029,8 @@ public abstract class RecentsView<
+             // Note: PiP2 handles entering differently, so skip if enable_pip2=true.
+             mSystemUiProxy.setPipAnimationTypeToAlpha();
+             mSystemUiProxy.setShelfHeight(true,
+-                    mContainer.getDeviceProfile().getHotseatProfile().getBarSizePx());
++                    mContainer.getDeviceProfile().getHotseatProfile().getBarSizePx()
++                            + mContainer.getDeviceProfile().getChatLineHeightPx());
+             // Transaction to hide the task to avoid flicker for entering PiP from split-screen.
+             // See also {@link AbsSwipeUpHandler#maybeFinishSwipeToHome}.
+             PictureInPictureSurfaceTransaction tx =
 diff --git a/res/color/dock_background.xml b/res/color/dock_background.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..5e1fa79b7a8111ee40711b0c7ef117a24405b343
@@ -2360,3 +2388,67 @@ index 6756107d3b644fd302845ebe3d1cc56da9c50090..2edbf6bfecc898b6ffb14915a73fa36b
      }
  
      /**
+diff --git a/tests/multivalentTests/src/com/android/launcher3/allapps/AllAppsGridAdapterTest.java b/tests/multivalentTests/src/com/android/launcher3/allapps/AllAppsGridAdapterTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..2debcea3d595bac84767773b25dd94b15e73cbec
+--- /dev/null
++++ b/tests/multivalentTests/src/com/android/launcher3/allapps/AllAppsGridAdapterTest.java
+@@ -0,0 +1,58 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.launcher3.allapps;
++
++import static com.android.launcher3.allapps.AllAppsGridAdapter.getRowsNotForAccessibility;
++import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_ALL_APPS_DIVIDER;
++import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_EMPTY_SEARCH;
++import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_ICON;
++
++import static org.junit.Assert.assertEquals;
++
++import androidx.test.ext.junit.runners.AndroidJUnit4;
++import androidx.test.filters.SmallTest;
++
++import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++
++import java.util.List;
++
++@SmallTest
++@RunWith(AndroidJUnit4.class)
++public class AllAppsGridAdapterTest {
++
++    private static final AdapterItem APP = new AdapterItem(VIEW_TYPE_ICON);
++    private static final AdapterItem DIVIDER = new AdapterItem(VIEW_TYPE_ALL_APPS_DIVIDER);
++    private static final AdapterItem CONTACT =
++            new AdapterItem(1 << BaseAllAppsAdapter.NEXT_ID) {
++                @Override
++                protected boolean isCountedForAccessibility() {
++                    return true;
++                }
++            };
++
++    @Test
++    public void foundRowsCount() {
++        assertEquals(0, getRowsNotForAccessibility(List.of(CONTACT, CONTACT), 1));
++        assertEquals(0, getRowsNotForAccessibility(List.of(APP, CONTACT), 1));
++    }
++
++    @Test
++    public void otherRowsCountOnlyUpToThePosition() {
++        List<AdapterItem> items = List.of(APP, DIVIDER, APP);
++        assertEquals(0, getRowsNotForAccessibility(items, 0));
++        assertEquals(1, getRowsNotForAccessibility(items, 2));
++        assertEquals(1, getRowsNotForAccessibility(items, 9));
++    }
++
++    @Test
++    public void noResults() {
++        assertEquals(1, getRowsNotForAccessibility(
++                List.of(new AdapterItem(VIEW_TYPE_EMPTY_SEARCH)), 0));
++        assertEquals(0, getRowsNotForAccessibility(List.of(), -1));
++    }
++}
