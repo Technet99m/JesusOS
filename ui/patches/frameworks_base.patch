@@ -3620,10 +3620,10 @@ index 0feca9f66846b1f8d91309acf6d11ce0889b66f8..a5187783f9123947a10e789256936e69
          )
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..882a831b254d264d5c5cdadac569eec718274fcf
+index 0000000000000000000000000000000000000000..d67975a89a4ba4fe84673996731533f382fb6444
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt
-@@ -0,0 +1,190 @@
+@@ -0,0 +1,200 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -3758,7 +3758,16 @@ index 0000000000000000000000000000000000000000..882a831b254d264d5c5cdadac569eec7
 +            constrainWidth(cross, MATCH_CONSTRAINT)
 +            constrainHeight(cross, MATCH_CONSTRAINT)
 +            connect(cross, TOP, PARENT_ID, TOP, Utils.getStatusBarHeaderHeightKeyguard(context))
-+            connect(cross, BOTTOM, R.id.device_entry_icon_view, TOP)
++            val lock = R.id.device_entry_icon_view
++            if (context.resources.configuration.fontScale > LARGE_TEXT) {
++                // Android's messages need a second line, which would run over the lock. They go
++                // above it, and the cross gives way.
++                val messages = R.id.keyguard_indication_area
++                connect(messages, BOTTOM, lock, TOP)
++                connect(cross, BOTTOM, messages, TOP)
++            } else {
++                connect(cross, BOTTOM, lock, TOP)
++            }
 +            connect(cross, START, PARENT_ID, START)
 +            connect(cross, END, PARENT_ID, END)
 +
@@ -3797,6 +3806,7 @@ index 0000000000000000000000000000000000000000..882a831b254d264d5c5cdadac569eec7
 +    }
 +
 +    private companion object {
++        const val LARGE_TEXT = 1.3f
 +        val AWAKE_VIEWS =
 +            intArrayOf(
 +                R.id.jesus_lockscreen_cross,
