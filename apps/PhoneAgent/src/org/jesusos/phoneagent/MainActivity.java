@@ -104,13 +104,13 @@ public final class MainActivity extends Activity {
                                 + " · Settings (dark theme only)");
         start.setText(
                 !ready
-                        ? "Open Agents settings"
+                        ? "Open T3 Code settings"
                         : connected ? "Start" : "Enable Phone Use in Accessibility");
         start.setEnabled(!running);
         request.setEnabled(!running);
         status.setText(
                 !ready
-                        ? "In Agents settings, turn on Phone access. Then come back here."
+                        ? "In T3 Code settings, turn on Phone access. Then come back here."
                         : !connected
                                 ? "In Accessibility, choose Phone Use and turn on the service, then"
                                         + " come back here."

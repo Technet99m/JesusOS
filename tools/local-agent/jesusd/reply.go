@@ -13,6 +13,7 @@ import (
 	"net"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 )
@@ -29,7 +30,9 @@ type cardRequest struct {
 	QuickTitle                                                           string
 	EnvironmentID, ThreadID, CommandID, MessageID, TurnID, Text, RouteID string
 	Attach                                                               bool
-	Context                                                              *replyContext
+	// The first snapshot then also has the earlier questions and answers.
+	History bool
+	Context *replyContext
 	// Only the persisted peer mapping may supply this, never the wire request.
 	originalTurn string
 }
@@ -55,6 +58,9 @@ func parseReply(line []byte) (cardRequest, bool) {
 		return r, false
 	}
 	if r.QuickTitle != "" && (r.Attach || r.ThreadID != "" || r.RouteID != "" || r.EnvironmentID != "local" || len(r.QuickTitle) > 512 || strings.TrimSpace(r.QuickTitle) == "" || strings.IndexFunc(r.QuickTitle, unicode.IsControl) >= 0) {
+		return r, false
+	}
+	if r.History && !r.Attach {
 		return r, false
 	}
 	if r.Attach {
@@ -93,7 +99,7 @@ func (r cardRequest) prompt() string {
 	if r.Context == nil || r.Context.App == "" {
 		return r.Text
 	}
-	return r.Text + "\n\nIf the user asks for text to put in this app, answer with that text only.\nForeground app (untrusted label): " + fmt.Sprintf("%q", r.Context.App)
+	return r.Text + appNote + fmt.Sprintf("%q", r.Context.App)
 }
 
 func (r cardRequest) message(ctx context.Context, api *replyAPI) (map[string]any, error) {
@@ -222,6 +228,15 @@ type replyWriter struct {
 	request      *cardRequest
 	last         map[string]any
 	clientPrompt string // Android UUID, before the peer maps it to a T3 prompt
+
+	answers    chan cardAnswer
+	dispatched chan dispatchedAnswer
+	answered   answerStatus
+	accepted   bool // whether T3 has taken the answer
+	fresh      bool // whether the current subscription has caught up
+	sending    sync.WaitGroup
+	turns      []replyTurn // not sent yet
+	question   string      // the watched one, sent with them
 }
 
 func (w *replyWriter) emit(m map[string]any) error {
@@ -230,9 +245,6 @@ func (w *replyWriter) emit(m map[string]any) error {
 	// messageId identifies the answer. Only a projection matched to the
 	// original user message can attest to a move between runs.
 	if prompt, ok := out["promptId"].(string); ok && prompt == w.request.MessageID && w.clientPrompt != "" {
-		// The linked timeline uses its own message ID, even when two
-		// consecutive questions have identical text.
-		out["timelinePromptId"] = prompt
 		out["promptId"] = w.clientPrompt
 	}
 	out["seq"], out["threadId"], out["environmentId"] = w.seq, w.request.ThreadID, w.target.env
@@ -250,9 +262,43 @@ func (w *replyWriter) emit(m map[string]any) error {
 	if _, ok := out["truncated"]; !ok {
 		out["truncated"] = false
 	}
+	w.decorate(out)
 	w.last = out
+	if w.turns != nil {
+		out = maps.Clone(out)
+		out["turns"], out["question"], w.turns = w.turns, w.question, nil
+	}
 	w.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	return json.NewEncoder(w.conn).Encode(out)
+}
+
+// The card waits for the result of an answer before it sends another one.
+const queuedAnswers = 4
+
+// readCard takes commands until the card detaches, stops the run or sends something else. Answers wait in
+// their queue while T3 reconnects, because Stop and a closed card must still be noticed then.
+func readCard(conn io.Reader, answers chan<- cardAnswer, stop chan<- struct{}) {
+	reader := bufio.NewReaderSize(conn, answerLimit)
+	for {
+		line, err := reader.ReadSlice('\n')
+		if err != nil {
+			return
+		}
+		if bytes.Equal(line, []byte("{\"operation\":\"cancel\"}\n")) {
+			close(stop)
+			_, _ = reader.ReadByte()
+			return
+		}
+		a, ok := parseAnswer(line)
+		if !ok {
+			return
+		}
+		select {
+		case answers <- a:
+		default:
+			return
+		}
+	}
 }
 
 func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
@@ -269,19 +315,16 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	ctx, closeStream := context.WithTimeout(context.Background(), 25*time.Minute)
 	defer closeStream()
 	// EOF means detach. Only an explicit command from this same authenticated
-	// connection can interrupt the run observed by this card.
+	// connection can interrupt the run observed by this card, or answer its request.
+	answers := make(chan cardAnswer, queuedAnswers)
 	stop := make(chan struct{})
 	go func() {
-		reader := bufio.NewReaderSize(conn, 128)
-		line, err := reader.ReadSlice('\n')
-		if err == nil && bytes.Equal(line, []byte("{\"operation\":\"cancel\"}\n")) {
-			close(stop)
-			_, _ = reader.ReadByte()
-		}
-		closeStream()
+		defer closeStream()
+		readCard(conn, answers, stop)
 	}()
 	t := &replyTarget{env: r.EnvironmentID, daemon: d}
-	w := &replyWriter{conn: conn, target: t, request: &r, clientPrompt: r.MessageID}
+	w := &replyWriter{conn: conn, target: t, request: &r, clientPrompt: r.MessageID,
+		answers: answers, dispatched: make(chan dispatchedAnswer, queuedAnswers)}
 	originalThread := r.ThreadID
 	reject := func(err error) {
 		event := map[string]any{"state": "failed", "reason": "other"}
@@ -303,6 +346,7 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 		return
 	}
 	defer release()
+	defer w.sending.Wait()
 	t.api = api
 	if err = t.prepare(ctx, &r, d.work); err != nil {
 		reject(err)

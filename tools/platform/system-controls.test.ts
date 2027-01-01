@@ -2,7 +2,13 @@
 // the real Android endpoint over its abstract socket, in a private namespace. Only the
 // Android framework is simulated, so this needs no device and changes no host setting.
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,7 +27,11 @@ const initial = {
   volume_min: 0,
   volume_max: 25,
   volume_fixed: 0,
+  // "Ask me before changing settings" is off, as on a new phone.
+  ask_settings: 0,
+  ask_answer: 0,
 };
+const answer = { waiting: 0, allowed: 1, refused: 2, late: 3 };
 type Name = keyof typeof initial;
 let dir: string;
 let android: Bun.Subprocess<"ignore", "pipe", "inherit">;
@@ -36,10 +46,12 @@ function state() {
 }
 function setState(change: Partial<Record<Name, number>> = {}) {
   const lines = Object.entries({ ...initial, ...change });
+  // In one step, because Android may be reading it.
   writeFileSync(
-    join(dir, "state"),
+    join(dir, "state.new"),
     lines.map(([name, value]) => `${name}=${value}\n`).join(""),
   );
+  renameSync(join(dir, "state.new"), join(dir, "state"));
 }
 function build(args: string[], cwd = root, env = {}) {
   const result = Bun.spawnSync(args, { cwd, env: { ...process.env, ...env } });
@@ -109,7 +121,7 @@ afterAll(async () => {
 });
 
 type Call = ["system_get" | "system_set", Record<string, unknown>];
-async function chat(calls: Call[], pin = "10000") {
+function open(calls: Call[], pin = "10000") {
   const guest = Bun.spawn(
     ["unshare", "--user", "--net", "--map-user=10000", "--map-group=10000"]
       .concat(process.execPath, join(fakes, "guest.ts"))
@@ -125,6 +137,10 @@ async function chat(calls: Call[], pin = "10000") {
     send(i + 1, "tools/call", { name, arguments: args }),
   );
   guest.stdin.end();
+  return guest;
+}
+async function chat(calls: Call[], pin?: string) {
+  const guest = open(calls, pin);
   const replies = (await new Response(guest.stdout).text())
     .trim()
     .split("\n")
@@ -235,4 +251,55 @@ check("accepts no other setting, field or raw command", async () => {
     expect(result.failed).toContain("Nothing was sent");
   expect(log).toBe("");
   expect(state()).toEqual(initial);
+});
+
+check("asks the user first only if they want that", async () => {
+  const louder: Call = ["system_set", { setting: "media_volume", value: 90 }];
+  await chat([louder]);
+  expect(log).not.toContain("asked");
+
+  setState({ ask_settings: 1, ask_answer: answer.allowed });
+  const [changed, same, read] = await chat([
+    louder,
+    louder,
+    ["system_get", { setting: "media_volume" }],
+  ]);
+  expect(changed).toMatchObject({ requested: 90, value: 25, clamped: true });
+  expect(same).toMatchObject({ value: 25 });
+  expect(read).toMatchObject({ value: 25 });
+  // With the value that Android would really set, and only for a change.
+  expect(log.match(/asked .*/g)).toEqual(["asked media_volume 5 25 25"]);
+});
+
+check("without the user's OK nothing changes", async () => {
+  for (const [given, reason] of [
+    [answer.refused, "said no"],
+    [answer.late, "did not answer"],
+  ] as const) {
+    const asking = { ask_settings: 1, ask_answer: given };
+    setState(asking);
+    const results = await chat([
+      ["system_set", { setting: "brightness", value: 60 }],
+      ["system_set", { setting: "media_volume", value: 12 }],
+    ]);
+    for (const result of results) {
+      expect(result.failed).toContain(reason);
+      expect(result.failed).toContain("Nothing was changed");
+    }
+    expect(state()).toEqual({ ...initial, ...asking });
+  }
+});
+
+check("a late OK for a chat that has ended changes nothing", async () => {
+  setState({ ask_settings: 1, ask_answer: answer.waiting });
+  const guest = open([["system_set", { setting: "brightness", value: 60 }]]);
+  for (let n = 0; n < 200 && !log.includes("asked"); n++) await Bun.sleep(25);
+  expect(log).toContain("asked brightness 100 60 255");
+  guest.kill("SIGKILL");
+  await guest.exited;
+  setState({ ask_settings: 1, ask_answer: answer.allowed });
+  // Android serves one request at a time, so the first one is over when this one is answered.
+  const [light] = await chat([["system_get", { setting: "brightness" }]]);
+  expect(light).toMatchObject({ value: 100 });
+  expect(state().screen_brightness).toBe(100);
 });

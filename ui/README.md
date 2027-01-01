@@ -51,6 +51,11 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
   [home](home/README.md).
 - **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md).
+- **DeskClock:** alarms as framed rows under a picture of a clock, whose hands always show three o'clock.
+  Tapping an alarm opens a page to change it, and an alarm can get louder slowly on its own. **World
+  clock** is in the menu. A ringing alarm and a finished timer have two large buttons that work with one
+  tap. A single timer stands under an hourglass, several stand in frames. The stopwatch shows its time
+  in square digits above the laps. Clock is always dark and follows the chosen palette.
 - **ExactCalculator:** a running log above a 4 by 5 keypad. Finished calculations stay above the
   prompt, and tapping an earlier result puts its exact value into the current calculation. **f(x)**
   shows the scientific keys and the overflow menu clears the log. Colours are system roles, so it
@@ -59,6 +64,14 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   the cover. Below it are the song, a seek bar of squares, shuffle, repeat and queue, and large
   previous, pause and next tiles. Speed, song details, equalizer, visualizer, favourite and lyrics
   are still there. The library, mini player and widget are not changed.
+- **DocumentsUI:** Files opens on **places**: Photos, Videos, Music, Downloads, Documents and
+  Recordings, with their size and ten squares for their share of the used storage. The sizes are
+  sums from MediaStore, read in the background. Like the lists they open, they include an SD card,
+  except Recordings, which is a folder on the phone's own storage. They overlap, because a PDF in
+  Download is both a download and a document, so they don't add up. A size that can't be read shows
+  `—`. Below are **Recents**, the files from Android's own Recents, which go by the last change, and
+  a search line. Folders use the same framed list, and the grid is still there. This is for the
+  Material 3 layout that the ROM turns on. The picker that other apps open stays stock.
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
 - **Keyboard (LatinIME):** a JesusOS theme in the system colours and JetBrains Mono, with an accent
   coloured Enter. See [Keyboard](#keyboard).

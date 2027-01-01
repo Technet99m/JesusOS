@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Touch and hold the Agents icon. -->
+<!-- Touch and hold the T3 Code icon. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:icon="@mipmap/agents_settings"

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"maps"
 	"regexp"
+	"slices"
 	"time"
 
 	"jesusos.org/t3bridge/ws"
@@ -45,6 +46,17 @@ func bindPrompt(r *cardRequest, p *replyProjection, raw json.RawMessage) error {
 			r.TurnID = run
 			return nil
 		}
+	}
+	if r.History && p.promptID == "" && r.TurnID == "" {
+		// A chat picked from the list opens at its newest question.
+		for _, m := range slices.Backward(c.Projection.Messages) {
+			began := slices.ContainsFunc(c.Projection.Runs, func(run replyRun) bool { return run.Prompt == m.ID })
+			if began && m.Role == "user" && m.ThreadID == r.ThreadID && m.RunID != "" {
+				p.promptID, r.TurnID = m.ID, m.RunID
+				return nil
+			}
+		}
+		return refused
 	}
 	var selected replyRun
 	for _, run := range c.Projection.Runs {
@@ -124,11 +136,15 @@ func (w *replyWriter) watch(ctx context.Context, stop <-chan struct{}) {
 	if r.Attach || w.target.peer && r.TurnID != "" {
 		p.full = true
 	}
+	p.history = r.History
 	var stopping bool
 	var attempts int
 	for ctx.Err() == nil {
 		err := w.subscribe(ctx, p, stop, &stopping, &attempts)
 		if err == nil || ctx.Err() != nil {
+			if w.fresh && !stopping && !closed(stop) {
+				w.flush(ctx, p)
+			}
 			return
 		}
 		if err == refused || err == unauthorized {
@@ -176,6 +192,7 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 		return err
 	}
 	defer s.Close()
+	p.synced = false
 	tag, payload := "orchestration.subscribeThread", p.payload()
 	var renew <-chan time.Time
 	if t.peer {
@@ -208,6 +225,10 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 		stop = nil
 	}
 	var interrupt <-chan error
+	// Until this subscription has caught up, the request may already be answered.
+	var answers <-chan cardAnswer
+	w.fresh = false
+	halted := stop
 	var fileToken string
 	var sent bool
 	for {
@@ -267,6 +288,19 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 		case <-stop:
 			*stopping = true
 			stop = nil
+		case a := <-answers:
+			// Stop came after it, and ends the request as well.
+			if *stopping || closed(halted) {
+				continue
+			}
+			w.answer(ctx, p, a)
+			if pending == nil {
+				pending = current(p)
+			}
+		case d := <-w.dispatched:
+			if w.settle(d) && pending == nil && p.last != nil {
+				pending = current(p)
+			}
 		case err := <-interrupt:
 			if err == unauthorized && t.fileThread {
 				// Expire only the token this Stop used, not a newer one.
@@ -282,7 +316,7 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 				renew = time.After(5 * time.Second)
 			}
 		case <-tick.C:
-			if pending != nil {
+			if pending != nil && p.synced {
 				if w.emit(pending) != nil || terminalReply(pending) {
 					return nil
 				}
@@ -329,7 +363,16 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 					if next != nil {
 						pending = next
 					}
-					if pending == nil && w.last["reason"] == "offline" && p.last != nil {
+					if p.turns != nil {
+						w.turns, w.question, p.turns = p.turns, p.question, nil
+					}
+					if p.synced && p.last != nil && answers == nil {
+						answers, w.fresh = w.answers, true
+						if w.resumed(p) && pending == nil {
+							pending = current(p)
+						}
+					}
+					if p.synced && pending == nil && w.last["reason"] == "offline" && p.last != nil {
 						pending = p.last
 					}
 				}
@@ -342,6 +385,15 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 				}
 			}
 		}
+	}
+}
+
+func closed(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
 	}
 }
 

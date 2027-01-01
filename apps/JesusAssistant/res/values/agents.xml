@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="agents_icon_base">#191724</color>
-    <string name="agents_title">Agents</string>
-    <string name="agents_summary">Account, phone access, connection</string>
+    <string name="agents_title">T3 Code</string>
+    <!-- Next to the name in Settings. Nothing is shown while the state is unknown. -->
+    <string name="agents_connected">Connected</string>
     <string name="agents_back">Back</string>
 
     <string name="agents_account">Account</string>
@@ -30,9 +31,21 @@
     <string name="agents_check_auth">sign-in server</string>
     <string name="agents_check_model">model server</string>
 
+    <string name="quick_chat">quick-chat</string>
+    <string name="quick_corner">Open with a corner swipe</string>
+    <string name="quick_screen">Attach the screen</string>
+    <string name="quick_rewrite">Rewrite in text menu</string>
+    <string name="ask_first">Ask me before</string>
+    <string name="ask_message">Sending messages</string>
+    <string name="ask_calendar">Changing the calendar</string>
+    <string name="ask_settings">Changing settings</string>
+    <string name="ask_not_saved">Not saved. Try again.</string>
+    <string name="rewrite_label">Rewrite</string>
+    <string name="rewrite_rejected">Select up to 2,000 characters to rewrite.</string>
+
     <string name="agents_advanced">Advanced</string>
     <string name="agents_web">Web client</string>
-    <string name="agents_web_note">Open the built-in web version of Agents</string>
+    <string name="agents_web_note">Open the built-in web version of T3 Code</string>
     <string name="agents_drafts">Saved drafts</string>
     <string name="agents_drafts_note">Text you shared or wrote offline</string>
     <string name="agents_machines">Linked machines</string>

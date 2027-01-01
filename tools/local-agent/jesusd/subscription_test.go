@@ -118,8 +118,13 @@ func TestReplyProjectionStreamsOneTurn(t *testing.T) {
 	p := started(t)
 	tool := itemRow("tool", "R", "command_execution", "completed", 3, obj{"input": "TOOL-IN", "output": "TOOL-OUT"})
 	thinking := itemRow("think", "R", "reasoning", "running", 2, obj{"text": "THINK", "streaming": true})
-	if out := mustApply(t, p, event(4, "turn-item.updated", thinking), delta(5, "think", 5, "MORE", false), event(6, "turn-item.updated", tool)); out != nil {
+	if out := mustApply(t, p, event(4, "turn-item.updated", thinking), delta(5, "think", 5, "MORE", false)); out != nil {
 		t.Fatalf("private work was reported: %v", out)
+	}
+	// The card names the step. What the tool returned stays in T3.
+	shown, _ := json.Marshal(mustApply(t, p, event(6, "turn-item.updated", tool)))
+	if !strings.Contains(string(shown), "TOOL-IN") || strings.Contains(string(shown), "TOOL-OUT") || strings.Contains(string(shown), "THINK") {
+		t.Fatalf("step: %s", shown)
 	}
 	note := answerRow("C", "R", "Looking", 4, false)
 	note["phase"] = "commentary"

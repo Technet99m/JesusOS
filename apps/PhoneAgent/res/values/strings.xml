@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Phone Use</string>
-    <string name="description">Open supported apps, read the screen, enter text and make changes without asking again. Manage app access in Agents. The model receives app controls and may receive window images. On this development phone agents can switch apps, edit data, download files and change ordinary settings. Touch the screen or press Stop to take over.</string>
+    <string name="description">Open supported apps, read the screen, enter text and make changes. Messages and calendar changes wait for your OK. Manage this and app access in T3 Code. The model receives app controls and may receive window images. On this development phone agents can switch apps, edit data, download files and change ordinary settings. Touch the screen or press Stop to take over.</string>
     <string name="back_to_chat">Back to chat</string>
     <string name="apps_title">App access</string>
     <string name="apps_done">Done</string>
@@ -8,4 +8,12 @@
     <string name="apps_loading">Loading apps…</string>
     <string name="apps_empty">No supported apps found.</string>
     <string name="apps_save_failed">This change may be lost after a restart. Try again.</string>
+    <string name="ask_message">Send this message?</string>
+    <string name="ask_calendar">Change your calendar?</string>
+    <string name="ask_settings">Change this setting?</string>
+    <string name="ask_send">Send</string>
+    <string name="ask_save">Save</string>
+    <string name="ask_allow">Allow</string>
+    <string name="ask_skip">Skip</string>
+    <string name="ask_cut">This is cut off. Skip it and finish on the phone yourself.</string>
 </resources>
