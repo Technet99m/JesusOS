@@ -22,6 +22,7 @@ public final class AskFirstTest {
         bodies();
         sends();
         questions();
+        titles();
         toggles();
         composer();
         articles();
@@ -280,6 +281,90 @@ public final class AskFirstTest {
                     "Send “See you at 7. Bye.” to Anna?"
                 })
             if (AskFirst.topics(text).isEmpty()) lines += text + ": no topic\n";
+        if (!lines.isEmpty()) throw new AssertionError(lines);
+    }
+
+    /** A dialog that says what it sends, without asking it as a question. */
+    private static void titles() throws JSONException {
+        String lines = "", to = "To anna@example.org";
+        for (String[] each :
+                new String[][] {
+                    // title, text, button, kind
+                    {"Send message", to, "OK", "message"}, {"Send message", to, "Confirm", "message"},
+                    {"Send message", to, "Yes", "message"}, {"Send message", to, "Continue", "message"},
+                    {"Send message", "See you at 7", "OK", "message"},
+                    {"Send message", "To: Anna", "Next", "message"},
+                    {"Send message to anna@example.org", "", "OK", "message"},
+                    {"Send this message to Anna.", "", "OK", "message"},
+                    {"Send email", "+1 555 010 0199", "Continue", "message"},
+                    {"Send the keys.pdf file to anna@example.org", "", "OK", "message"},
+                    {"Send", "anna@example.org", "OK", "message"}, {"Send", "To", "OK", "message"},
+                    {"Ready to send", "anna@example.org", "Confirm", "message"},
+                    {"You’re about to send 3 photos", "", "OK", "message"},
+                    {"Confirm sending", "", "OK", "message"}, {"Post comment", "Nice", "OK", "message"},
+                    {"Share your location with Anna", "", "OK", "message"},
+                    {"Forward email", to, "OK", "message"}, {"Publish post", "", "Confirm", "message"},
+                    {"Надіслати повідомлення", "Кому: Анна", "Підтвердити", "message"},
+                    {"Надіслати повідомлення Анні", "", "Гаразд", "message"},
+                    {"Отправить сообщение", "Кому: anna@example.org", "ОК", "message"},
+                    {"Подтверждение отправки", "", "Подтвердить", "message"},
+                    {"Nachricht senden", "An anna@example.org", "OK", "message"},
+                    {"E-Mail an anna@example.org senden", "", "Bestätigen", "message"},
+                    {"Envoyer le message", "À anna@example.org", "Confirmer", "message"},
+                    {"Enviar mensaje", "Para anna@example.org", "Confirmar", "message"},
+                    {"Enviar mensagem", "Para anna@example.org", "OK", "message"},
+                    {"Invia messaggio", "A anna@example.org", "Conferma", "message"},
+                    {"Wyślij wiadomość", "Do anna@example.org", "Potwierdź", "message"},
+                    {"Bericht verzenden", "Aan anna@example.org", "Bevestigen", "message"},
+                    // Somebody's words, and what has happened already.
+                    {"Send me the keys", "", "OK", null}, {"Send me the keys", "Anna", "Confirm", null},
+                    {"Send the keys to Anna", "", "OK", null},
+                    {"Please send message to anna@example.org", "", "OK", null},
+                    {"Send me a message. I am at home.", "", "OK", null},
+                    {"Send me the keys or write to anna@example.org", "", "OK", null},
+                    {"Send message to Anna. I am at home.", "", "OK", null},
+                    {"“Send message to Anna”", "", "OK", null}, {"Anna: Send message", "", "OK", null},
+                    {"Надішли мені ключі", "", "Гаразд", null}, {"Пришли мне ключи", "", "ОК", null},
+                    {"Message sent", to, "OK", null}, {"Nachricht gesendet", "", "OK", null},
+                    {"Send email notifications", "", "OK", null}, {"Shared with Anna", "", "OK", null},
+                    {"Share", "", "OK", null}, {"Anna", "anna@example.org", "OK", null},
+                    // The next step, a draft, or no.
+                    {"Send message", "", "Next", null}, {"Send message", "", "Done", null},
+                    {"Send message", to, "Cancel", null}, {"Send message", to, "Back", null},
+                    {"Send message", to, "Save draft", null}, {"Send message", to, "Open", null},
+                    {"New message", to, "Next", null}
+                }) {
+            JSONObject dialog =
+                    screen(
+                            node("textview", each[0], box(100, 300, 900, 340)),
+                            node("textview", each[1], box(100, 350, 900, 390)),
+                            button("Cancel", 500),
+                            button(each[2], 550));
+            String shown = String.join(" | ", each[0], each[1], each[2]);
+            AskFirst.Ask ask = AskFirst.of(dialog, SOCIAL, act("tap", 3));
+            lines += row(each[3], ask, shown);
+            if (each[3] != null && ask != null && !ask.text.contains(each[0]))
+                lines += shown + ": shows " + ask.text + "\n";
+        }
+        // The title of the window counts. A link of that name is only another control.
+        JSONObject titled = screen(node("textview", to, box(0, 300, 900, 340)), button("OK", 500));
+        titled.put("title", "Send message");
+        lines += row("message", AskFirst.of(titled, SOCIAL, act("tap", 1)), "window title");
+        JSONObject profile =
+                screen(
+                        node("textview", "Anna", box(0, 300, 900, 340)),
+                        node("textview", "Send message", box(0, 400, 900, 440), "tap"),
+                        button("OK", 500));
+        lines += row(null, AskFirst.of(profile, SOCIAL, act("tap", 2)), "link");
+        // The question shows it on a long page as well.
+        JSONObject page = screen();
+        for (int i = 0; i < 9; i++)
+            page.getJSONArray("nodes").put(node("textview", i + " terms of use".repeat(20), box(0, 200, 900, 240)));
+        page.getJSONArray("nodes").put(node("textview", "Send message to a.b@example.org", box(0, 300, 900, 340)));
+        page.getJSONArray("nodes").put(button("OK", 500));
+        AskFirst.Ask ask = AskFirst.of(page, SOCIAL, act("tap", 10));
+        lines += row("message", ask, "long page");
+        if (ask != null && !ask.text.contains("Send message to a.b@example.org")) lines += "long page shows less\n";
         if (!lines.isEmpty()) throw new AssertionError(lines);
     }
 

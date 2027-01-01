@@ -56,6 +56,7 @@ Phone Use asks only before security, privacy, account or app changes and before 
 - **Allow**, **Send** or **Save** covers this one action. **Edit** replaces a message first, and **Skip** refuses. The same action a second time is a new question with a new ID.
 - A button that confirms something, such as **Confirm purchase** or **Save**, is judged by its own words and by all that the screen says. That includes text too long for the question, and text the model never gets because an observation has only its first 300 characters. The controller reads that part once and keeps only its topics.
 - A warning such as "This can't be undone" counts for buttons that commit something. **Cancel**, **Reply**, **Open**, **Search**, **Save draft** and entries of a page don't ask because of the text around them. Vague words such as "permanently" count only in a dialog with a way out.
+- **OK** or **Confirm** under a title such as "Send message" asks, also without a question mark. **Next** and **Done** there ask once the screen says to whom. Quoted words such as "Send me the keys" don't count.
 - While a message is written, **Reply**, **Comment**, **Share** and **Forward** count as sending it, anywhere on the screen. **Cancel** and **Save draft** don't, also right next to it.
 - A bare **Turn off** or **OK** is judged by what its dialog turns off, such as two-step verification.
 - An arrow back at the top of a page doesn't make that page a dialog.

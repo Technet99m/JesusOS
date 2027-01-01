@@ -389,6 +389,66 @@ final class AskFirst {
                     "“[^”\\n]{1,500}”|«[^»\\n]{1,500}»|„[^“”\\n]{1,500}[“”]"
                             + "|(?<![\\p{L}\\p{N}])\"[^\"\\n]{1,500}\"(?![\\p{L}\\p{N}])");
 
+    // The title of a dialog that sends something, without a question. Only whole lines count, and
+    // only the names of things that are sent: "Send me the keys" is what somebody wrote.
+    private static final String VERB =
+            "(send|post|publish|submit|share|forward|надіслати|відправити|опублікувати|переслати"
+                    + "|поділитися|отправить|опубликовать|переслать|поделиться|envoyer|publier"
+                    + "|partager|transférer|enviar|publicar|compartir|compartilhar|reenviar"
+                    + "|encaminhar|inviare|invia|pubblicare|pubblica|condividi|inoltra|wyślij"
+                    + "|wysłać|opublikuj|udostępnij|prześlij)";
+    private static final String SENT_THING =
+            "(messages?|texts?|sms|mms|e-?mails?|mails?|reply|comments?|posts?|photos?|pictures?"
+                    + "|images?|videos?|files?|documents?|attachments?|invitations?|invites?|forms?"
+                    + "|links?|contacts?|location|повідомлення|лист|коментар|відповідь|фото|відео"
+                    + "|файли?|допис|запрошення|документи?|посилання|сообщение|письмо|комментарий"
+                    + "|ответ|видео|файлы?|документы?|приглашение|ссылку|courriel|réponse"
+                    + "|commentaire|fichiers?|publication|invitation|mensajes?|correo|respuesta"
+                    + "|comentario|fotos?|archivos?|mensage(m|ns)|resposta|comentário|arquivos?"
+                    + "|messaggi(o)?|risposta|commento|wiadomość|odpowiedź|komentarz|zdjęci[ea]"
+                    + "|pliki?|nachricht(en)?|antwort|kommentar|beitrag|bild(er)?|datei(en)?"
+                    + "|einladung|standort|bericht(en)?|antwoord|reactie|bestand(en)?|locatie)";
+    private static final Pattern TITLED =
+            Pattern.compile(
+                    VERB
+                            + "( (this|the|your|a|an|new|my|selected|\\d+|це|цей|это|le|la|les|ce"
+                            + "|cette|el|este|esta|o|il|lo|questo|tę|ten|to)){0,2} "
+                            + SENT_THING
+                            + "(:.*| (to|with|via|as|now|anyway|до|на|для|з|через|с|à|aux?|avec|par"
+                            + "|al?|ad|alla|para|con|com|por|do|przez) .+| (now|anyway)"
+                            + "| (?-i:[А-ЯІЇЄҐ]).*)?"
+                            + "|((\\p{L}+ ){0,2}"
+                            + SENT_THING
+                            + "( (an|mit|per|aan|naar|met|via) .+)? (senden|absenden|abschicken"
+                            + "|verschicken|versenden|veröffentlichen|teilen|weiterleiten|posten"
+                            + "|verzenden|versturen|sturen|plaatsen|publiceren|delen|doorsturen))"
+                            + "|(you.re |you are )?(ready|about) to (send|post|publish|submit|share"
+                            + "|forward)( .+)?|confirm (send|sending|post|posting|publishing)"
+                            + "|(готово до|підтвердити|підтвердження) (надсилання|відправлення)"
+                            + "|(готово к|подтвердить|подтверждение) отправк[еуи]"
+                            + "|(senden|versand) bestätigen|bereit zum senden|prêt à envoyer"
+                            + "|confirmer l.envoi|listo para enviar|pronto para enviar"
+                            + "|confirmar (el )?(envío|envio)|pronto (per l.invio|da inviare)"
+                            + "|conferma(re)? (l.)?invio|gotowe do wysłania"
+                            + "|(potwierdź|potwierdzenie) (wysłani[ea]|wysyłki)"
+                            + "|klaar om te (verzenden|versturen)|(verzenden|verzending) bevestigen",
+                    FLAGS);
+
+    /** The same without saying what, and a line that begins with it but is said to somebody. */
+    private static final Pattern VERBS =
+            Pattern.compile(VERB + "|senden|teilen|verzenden|versturen|delen", FLAGS);
+    private static final Pattern VERB_FIRST =
+            Pattern.compile(VERB + " (?!(me|us|him|her|them|it)(?!\\p{L})).+", FLAGS);
+
+    private static final Pattern ADDRESS =
+            Pattern.compile("[\\p{L}\\p{N}]@[\\p{L}\\p{N}]|^[+(]?\\d[\\d ()-]{6,}$");
+    private static final Pattern WHERE_TO =
+            Pattern.compile(
+                    "(to|recipients?|кому|до|одержувач\\p{L}*|отримувач\\p{L}*|получател\\p{L}*|an"
+                            + "|empfänger|à|destinataires?|para|destinatari\\p{L}*|a|do|odbiorc\\p{L}*"
+                            + "|aan|ontvangers?)( ?:.*| (?-i:\\p{Lu}).*)?",
+                    FLAGS);
+
     /** A button that begins with this sends, whatever follows. */
     private static final Pattern SENDS =
             Pattern.compile(
@@ -911,6 +971,11 @@ final class AskFirst {
             if (about(MESSAGE, rest, missed))
                 return send(nodes, -1, line(control, near(rest, SENT)), "", control, app);
         }
+        String title = agrees ? sending(screen, nodes, applies) : "";
+        if (!title.isEmpty()) {
+            Pattern here = Pattern.compile(Pattern.quote(title));
+            return send(nodes, -1, line(control, near(rest, here)), "", control, app);
+        }
         if (applies && about(SECRETS, rest, missed))
             return ask(ACCOUNT, control, near(rest, SECRET), app);
         // Other buttons count only in a dialog. Elsewhere the text can be about anything.
@@ -965,6 +1030,36 @@ final class AskFirst {
             for (int i = from; i < to; i++) out.setCharAt(i, '·');
         }
         return out.toString();
+    }
+
+    /**
+     * The line that says that a dialog sends something, or "". Only the short lines of an
+     * observation are looked at, so long texts cost nothing. {@code step} is for a button such as
+     * Next, which can also lead to the choice of a recipient.
+     */
+    private static String sending(JSONObject screen, JSONArray nodes, boolean step) {
+        List<String> lines = new ArrayList<>();
+        add(lines, screen.optString("title"));
+        for (int i = 0; i < nodes.length(); i++) {
+            JSONObject node = nodes.optJSONObject(i);
+            // A link or a button of that name is another choice.
+            if (editable(nodes, i) || has(node, "actions", "tap")) continue;
+            add(lines, node.optString("text"));
+            add(lines, node.optString("label"));
+        }
+        String title = "", verb = "";
+        boolean where = false;
+        for (String each : lines) {
+            String line = whole(each).replaceAll("[.…!]+$", "");
+            if (line.indexOf('.') >= 0) continue; // Sentences.
+            boolean address = ADDRESS.matcher(line).find();
+            if (address && VERB_FIRST.matcher(line).matches()) return each;
+            where |= address || WHERE_TO.matcher(line).matches();
+            if (TITLED.matcher(line).matches()) title = each;
+            else if (VERBS.matcher(line).matches()) verb = each;
+        }
+        if (!title.isEmpty()) return !step || where ? title : "";
+        return where ? verb : "";
     }
 
     private static boolean about(String topic, String text, Set<String> missed) {
