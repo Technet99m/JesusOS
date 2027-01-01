@@ -85,6 +85,11 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   prompt, and tapping an earlier result puts its exact value into the current calculation. **f(x)**
   shows the scientific keys and the overflow menu clears the log. Colours are system roles, so it
   follows the chosen palette and light mode. The package, view IDs and math are the originals.
+- **Twelve (Music):** the player shows a cassette whose reels turn while music plays, in place of
+  the cover. Below it are the song, a seek bar of squares, shuffle, repeat and queue, and large
+  previous, pause and next tiles. Speed, song details, equalizer, visualizer, favourite and lyrics
+  are still there. The library, queue and mini player keep their layout and use JetBrains Mono. The
+  home screen widget is not changed.
 - **DocumentsUI:** Files opens on **places**: Photos, Videos, Music, Downloads, Documents and
   Recordings, with their size and ten squares for their share of the used storage. The sizes are
   sums from MediaStore, read in the background. Like the lists they open, they include an SD card,
