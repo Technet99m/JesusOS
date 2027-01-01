@@ -26,7 +26,9 @@
     <string name="used">used</string>
     <string name="cache">cache</string>
     <string name="swap">swap</string>
-    <string name="load">load %s</string>
+    <string name="load">load</string>
+    <string name="net_down">down</string>
+    <string name="net_up">up</string>
     <string name="received">received</string>
     <string name="sent">sent</string>
     <string name="unknown">n/a</string>
@@ -39,5 +41,6 @@
     <string name="uptime">uptime</string>
     <string name="up">up</string>
     <string name="date">date</string>
+    <string name="free">%s free</string>
     <string name="date_format" translatable="false">EEE d MMM</string>
 </resources>

@@ -607,8 +607,8 @@ index 0000000000000000000000000000000000000000..53f60a2575918dd7d43da0ae1379ff5d
 +    private static final String PACKAGE = "org.jesusos.fetch";
 +    private static final ComponentName SERVICE = new ComponentName(PACKAGE, PACKAGE + ".Live");
 +
-+    // The clock widget needs no readings.
 +    private static final Map<String, LiveWidgets> KINDS = Map.of(
++            PACKAGE + ".FetchWidget", new LiveWidgets(PACKAGE + ".action.SHOW_SUMMARY"),
 +            PACKAGE + ".InfoWidget", new LiveWidgets(PACKAGE + ".action.SHOW_INFO"),
 +            PACKAGE + ".MonitorWidget", new LiveWidgets(PACKAGE + ".action.SHOW_MONITOR"));
 +

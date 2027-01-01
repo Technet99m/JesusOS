@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The JesusOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <declare-styleable name="FramedGroup">
+        <!-- Set into the top border -->
+        <attr name="josTitle" format="string" />
+        <!-- Bright border for the group in use -->
+        <attr name="josActive" format="boolean" />
+    </declare-styleable>
+    <declare-styleable name="JosSquares">
+        <attr name="josSteps" format="integer" />
+        <attr name="josVertical" format="boolean" />
+        <attr name="josFilledColor" format="color" />
+        <attr name="josEmptyColor" format="color" />
+    </declare-styleable>
+    <declare-styleable name="CrossView">
+        <attr name="josColor" format="color" />
+        <!-- Share of the cross that is filled, from the bottom -->
+        <attr name="josFilled" format="fraction" />
+    </declare-styleable>
+</resources>
