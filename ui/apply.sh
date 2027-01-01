@@ -16,6 +16,8 @@ try() { # DIRECTION PROJECT: would the patch go on (or come off) cleanly?
   [[ $1 == revert ]] && flag=(--reverse)
   git -C "$platform/$2" apply --check "${flag[@]}" "$here/patches/${2//\//_}.patch" 2>/dev/null
 }
+projects+=(packages/apps/Contacts)
+
 files() { # Product files, as "source<TAB>path under vendor/jesus"
   (cd "$here/vendor" && find . -type f -printf 'vendor/%P\t%P\n')
   (cd "$here/design" && find AndroidManifest.xml res src -type f -printf 'design/%p\tdesign/%p\n')
