@@ -33,7 +33,7 @@ public final class SystemEndpointTest {
         // Another process holds the name at first. The endpoint keeps trying.
         LocalServerSocket taken = new LocalServerSocket("taken");
         SystemClock.meanwhile = SystemEndpointTest::yield;
-        SystemEndpoint endpoint = 
+        SystemEndpoint endpoint =
                 new SystemEndpoint(
                         new Context(),
                         (name, from, to, max) -> {
