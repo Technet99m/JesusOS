@@ -1,5 +1,6 @@
 """Observe the OnePlus panel without grabbing input or emitting virtual keys."""
 
+import json
 import os
 import struct
 import subprocess
@@ -12,6 +13,29 @@ BTN_TOUCH = 0x14A
 SLOT, X, Y, TRACKING_ID = 0x2F, 0x35, 0x36, 0x39
 # Raw portrait pixels on the 1440-wide panel, independent of compositor scale.
 MIN_TRAVEL = 144
+# Hyprland touch transform 1 maps (dx, dy) to (-dy, dx). Omarchy
+# rotates the touchscreen and its panel together in clockwise quarter turns.
+DIRECTIONS = ("up", "right", "down", "left")
+
+
+def panel_transform():
+    try:
+        result = subprocess.run(
+            ["hyprctl", "-j", "monitors"],
+            capture_output=True,
+            timeout=0.25,
+            check=True,
+        )
+        monitors = json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if not isinstance(monitors, list):
+        return None
+    panels = [m for m in monitors if isinstance(m, dict) and m.get("name") == "DSI-1"]
+    if len(panels) != 1 or panels[0].get("disabled"):
+        return None
+    transform = panels[0].get("transform")
+    return transform if type(transform) is int and 0 <= transform <= 3 else None
 
 
 def direction(dx, dy):
@@ -83,10 +107,17 @@ class Swipe:
 
 def forward(stream):
     swipe = Swipe()
+    rotation = None
     for record in iter(lambda: stream.read(EVENT.size), b""):
         _, _, kind, code, value = EVENT.unpack(record)
+        tracking = bool(swipe.starts)
         action = swipe.feed(kind, code, value)
-        if action:
+        if not tracking and swipe.starts:
+            rotation = panel_transform()
+        # A sideways swipe can mean close in another orientation. Never
+        # guess when the panel is missing or rotated during the gesture.
+        if action and rotation is not None and panel_transform() == rotation:
+            action = DIRECTIONS[(DIRECTIONS.index(action) + rotation) % 4]
             try:
                 subprocess.run(
                     [
