@@ -27,8 +27,8 @@ public final class FetchWidget extends AppWidgetProvider {
     private static final float[] HEIGHTS = {80, 110, 140, 170, 200, 230};
     // The cross is 12 squares high and 8 wide, with gaps between them.
     private static final float TALL = 721f / 477;
-    // Outer and card padding, and the gap after the cross
-    private static final float AROUND = 16 + 32 + 18, OUTER = 16, SIDES = 16;
+    // Card padding, and the gap after the cross
+    private static final float AROUND = 32 + 18, SIDES = 16;
     private static final float PADDING = 18, TIGHT = 10, TIGHT_BELOW = 200;
     private static final float NAME_SP = 18, TEXT_SP = 14, CHAR = .6f, LINE = 1.32f;
     private static final float KEY_LINES = 3, KEY_GAP = 3, ROW_GAP = 4;
@@ -69,7 +69,7 @@ public final class FetchWidget extends AppWidgetProvider {
         // With large text the cross makes way for the words.
         cross = Math.min(cross, room - DATE * text * CHAR);
         float padding = height < TIGHT_BELOW ? TIGHT : PADDING;
-        float inside = height - OUTER - 2 * padding;
+        float inside = height - 2 * padding;
         cross = Math.min(cross, inside / TALL);
         float density = context.getResources().getDisplayMetrics().density;
         int sides = Math.round(SIDES * density), ends = Math.round(padding * density);
