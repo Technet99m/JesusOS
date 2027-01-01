@@ -53,6 +53,7 @@ public final class NotificationsTest {
         stale();
         unusable();
         shortened();
+        shared();
         groups();
         failures();
         System.out.println("Notification checks passed");
@@ -896,6 +897,147 @@ public final class NotificationsTest {
         Person late = new Person(joiners + "Anna", "1");
         ok("notifications.reply", reply(post(people("Lunch", intent(CHAT), false, late)), "x"));
         same(true, asked.text.contains("\nAnswers: “Hi”\n"));
+    }
+
+    /** Notifications that can't be answered here, but have a button that leads to this place. */
+    private static StatusBarNotification other(int what, PendingIntent intent) {
+        RemoteInput text = new RemoteInput("key", true), choice = new RemoteInput("c", false);
+        StatusBarNotification posted = chat("b", what == 1 ? "" : "Hidden", "Hidden", intent);
+        Notification notification = posted.getNotification();
+        switch (what) {
+            case 0: // An older app with a name that is too long.
+                return keyed("b", field("A".repeat(41), "key", Action.SEMANTIC_ACTION_NONE, intent));
+            case 2:
+                return keyed("b", people(null, intent, true, new Person("Hidden", "1")));
+            case 3:
+                notification.visibility = Notification.VISIBILITY_SECRET;
+                return posted;
+            case 4:
+                notification.actions =
+                        new Action[] {
+                            new Action("Reply", intent, Action.SEMANTIC_ACTION_REPLY, text, choice)
+                        };
+                return posted;
+            case 5: // Without the text of a chat.
+                notification.actions =
+                        new Action[] {new Action("Note", intent, Action.SEMANTIC_ACTION_NONE, text)};
+                return posted;
+            case 6: // Two replies.
+                notification.actions =
+                        new Action[] {replyAction(intent(CHAT)), replyAction(intent)};
+                return posted;
+            case 7:
+                notification.actions =
+                        new Action[] {new Action("Read", intent, Action.SEMANTIC_ACTION_NONE)};
+                return posted;
+            case 8: // An app that the agent may not read, and another profile.
+                return new StatusBarNotification("b", BANK, UID + 1, 0, ++clock, notification);
+            case 9:
+                return new StatusBarNotification("b", CHAT, 1010123, 10, ++clock, notification);
+            default: // Nothing to see in its name.
+                return posted;
+        }
+    }
+
+    private static StatusBarNotification keyed(String key, StatusBarNotification posted) {
+        return new StatusBarNotification(
+                key, posted.getPackageName(), UID, 0, ++clock, posted.getNotification());
+    }
+
+    /** Eve's reply isn't only hers, whether or not the other one could be answered. */
+    private static void shared() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            PendingIntent intent = intent(CHAT);
+            // It was there first.
+            reset();
+            exclude(BANK, i == 8);
+            post(other(i, intent));
+            post(chat("a", "Eve", "Hi", intent));
+            offered(0);
+            NotificationStore.Entry eve = null;
+            for (NotificationStore.Entry e : NotificationAccess.open(new Context()).active())
+                if (e.note.key.equals("a")) eve = e;
+            error("ambiguous", "notifications.reply", reply(eve.id, "x"));
+            same(null, asked);
+
+            // It arrives after the ID was given, with and without an event.
+            reset();
+            exclude(BANK, i == 8);
+            String id = post(chat("a", "Eve", "Hi", intent));
+            StatusBarNotification other = other(i, intent);
+            show(other);
+            offered(0);
+            listener.onNotificationPosted(other);
+            offered(0);
+            error("ambiguous", "notifications.reply", reply(id, "x"));
+            same(null, asked);
+
+            // Gone again, or replaced by one with its own place: it is the same ID as before.
+            NotificationListenerService.showing.remove("b");
+            listener.onNotificationRemoved(other, null, NotificationListenerService.REASON_CANCEL);
+            same(id, offered(1));
+            show(other);
+            offered(0);
+            show(other(i, intent(CHAT)));
+            same(id, offered(1));
+
+            // While the user reads the question, and after the last check of the broker.
+            meanwhile = () -> show(other);
+            error("ambiguous", "notifications.reply", reply(id, "x"));
+            same(true, asked != null);
+            NotificationListenerService.showing.remove("b");
+            Plan plan = actions().get("notifications.reply").plan(new JSONObject(reply(id, "x")));
+            show(other);
+            refused("ambiguous", plan);
+            same(0, intent.sent.size());
+
+            NotificationListenerService.showing.remove("b");
+            meanwhile = () -> {};
+            ok("notifications.reply", reply(id, "x"));
+            same(1, intent.sent.size());
+            exclude(BANK, false);
+        }
+
+        // One that can't be read at all could lead anywhere. The others can still be read.
+        reset();
+        String known = post(chat("a", "Eve", "Hi", intent(CHAT)));
+        show(new StatusBarNotification("b", CHAT, UID, 0, ++clock, null));
+        offered(0);
+        same("Eve", only(ok("notifications.list", "{}")).get("title"));
+        error("unavailable", "notifications.reply", reply(known, "x"));
+        NotificationListenerService.showing.remove("b");
+        same(known, offered(1));
+
+        // Two buttons of one chat can lead to the same place. Two chats with their own are fine.
+        reset();
+        PendingIntent intent = intent(CHAT), second = intent(CHAT);
+        StatusBarNotification twice = chat("a", "Eve", "Hi", intent);
+        twice.getNotification().actions =
+                new Action[] {
+                    replyAction(intent), new Action("Read", intent, Action.SEMANTIC_ACTION_NONE)
+                };
+        String id = post(twice), next = post(chat("b", "Anna", "Hi", second));
+        offered(2);
+        ok("notifications.reply", reply(id, "x"));
+        ok("notifications.reply", reply(next, "x"));
+        same(1, intent.sent.size());
+        same(1, second.sent.size());
+    }
+
+    /** How many can be answered, in both lists. Returns the last ID. */
+    private static String offered(int count) throws Exception {
+        String id = null;
+        for (String action : new String[] {"notifications.history", "notifications.list"}) {
+            JSONArray read = ok(action, "{}").getJSONArray("notifications");
+            int found = 0;
+            for (int i = 0; i < read.length(); i++) {
+                if (!read.getJSONObject(i).has("reply_id")) continue;
+                id = read.getJSONObject(i).getString("reply_id");
+                found++;
+            }
+            same(count, found);
+        }
+        return id;
     }
 
     /** In a group the title of the notification can be whoever wrote last. */

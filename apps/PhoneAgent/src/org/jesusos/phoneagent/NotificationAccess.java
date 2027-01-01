@@ -132,31 +132,50 @@ public final class NotificationAccess extends NotificationListenerService {
     /** What is showing now, as Android reports it. The newest first. */
     synchronized List<NotificationStore.Entry> active() throws Refusal {
         List<NotificationStore.Entry> entries = new ArrayList<>();
-        for (StatusBarNotification posted : showing()) {
+        StatusBarNotification[] showing = showing();
+        for (StatusBarNotification posted : showing) {
             NotificationStore.Entry entry = post(posted, false);
             if (entry != null) entries.add(entry);
         }
-        return store.sync(entries);
+        Map<Object, Integer> uses;
+        try {
+            uses = uses(showing);
+        } catch (RuntimeException malformed) {
+            uses = Map.of(); // They can be read but not answered.
+        }
+        return store.sync(entries, uses);
+    }
+
+    /**
+     * How many notifications lead to each place. That counts all that Android shows, also those
+     * that can't be answered or read here. Nothing else is taken from them.
+     */
+    private static Map<Object, Integer> uses(StatusBarNotification[] showing) {
+        Map<Object, Integer> uses = new HashMap<>();
+        for (StatusBarNotification posted : showing)
+            for (Object place : NotificationReader.places(posted))
+                uses.merge(place, 1, Integer::sum);
+        return uses;
     }
 
     /** The reply of exactly this version, checked against what Android shows now. */
     synchronized NotificationReader.Reply reply(NotificationStore.Entry entry) throws Refusal {
         NotificationReader.Reply reply = null;
-        Map<Object, Integer> shared = new HashMap<>();
+        Map<Object, Integer> uses;
+        StatusBarNotification[] showing = showing();
         try {
-            for (StatusBarNotification posted : showing()) {
-                NotificationReader.Reply found = NotificationReader.reply(posted);
-                if (found != null) shared.merge(found.intent, 1, Integer::sum);
+            uses = uses(showing);
+            for (StatusBarNotification posted : showing) {
                 if (!posted.getKey().equals(entry.note.key)) continue;
                 if (post(posted, false) != entry) throw new Refusal("stale");
-                reply = found;
+                reply = NotificationReader.reply(posted);
             }
         } catch (RuntimeException malformed) {
             throw new Refusal("unavailable");
         }
         if (reply == null || entry.note.redacted) throw new Refusal("stale");
         // Two conversations can't have the same reply. One of them would get the other's answer.
-        if (shared.get(reply.intent) != 1) throw new Refusal("ambiguous");
+        if (uses.get(reply.intent) != 1) throw new Refusal("ambiguous");
         return reply;
     }
 

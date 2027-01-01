@@ -132,6 +132,19 @@ final class NotificationReader {
                 : null;
     }
 
+    /**
+     * Where the buttons of a notification lead, also those that nobody can answer with. A reply
+     * that leads to one of these isn't only for the one who would be shown.
+     */
+    static Set<PendingIntent> places(StatusBarNotification posted) {
+        Set<PendingIntent> places = new HashSet<>();
+        Notification.Action[] actions = posted.getNotification().actions;
+        if (actions == null) return places;
+        for (Notification.Action action : actions)
+            if (action != null && action.actionIntent != null) places.add(action.actionIntent);
+        return places;
+    }
+
     /** It has the messages of a chat. A category says less, as reminders use it too. */
     private static boolean conversation(Notification notification) {
         Parcelable[] messages =

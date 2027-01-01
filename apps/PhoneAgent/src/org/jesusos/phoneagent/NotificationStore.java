@@ -36,6 +36,7 @@ final class NotificationStore {
         private final long seen; // Time since the phone started, whatever its clock says.
         private long sequence; // 0 if it was only seen on the screen, so it isn't history.
         private Object action; // The PendingIntent of its reply, while it is active.
+        private boolean sole; // No other notification led there when Android was last asked.
         private boolean removed;
         private boolean replied;
 
@@ -132,11 +133,15 @@ final class NotificationStore {
         notifyAll();
     }
 
-    /** Everything that is showing now. Anything else is no longer active. */
-    synchronized List<Entry> sync(Collection<Entry> showing) {
+    /**
+     * Everything that is showing now, and how many notifications lead to the place of each reply.
+     * Anything else is no longer active.
+     */
+    synchronized List<Entry> sync(Collection<Entry> showing, Map<Object, Integer> uses) {
         Set<Entry> current = new HashSet<>(showing);
         for (Iterator<Entry> all = active.values().iterator(); all.hasNext(); ) {
             Entry entry = all.next();
+            entry.sole = entry.action != null && uses.getOrDefault(entry.action, 0) == 1;
             if (current.contains(entry)) continue;
             retire(entry);
             all.remove();
@@ -163,16 +168,12 @@ final class NotificationStore {
         return null;
     }
 
-    /** With an ID only if this exact version can still be answered. */
+    /**
+     * With an ID only if this exact version can still be answered, and if it was known to be the
+     * only one with its reply at the last {@link #sync}.
+     */
     synchronized JSONObject json(Entry entry) throws JSONException {
-        return entry.note.json(open(entry) && !shared(entry) ? entry.id : null, entry.removed);
-    }
-
-    /** Another notification has the same reply, so it isn't known which one would be answered. */
-    private boolean shared(Entry entry) {
-        for (Entry other : active.values())
-            if (other != entry && entry.action.equals(other.action)) return true;
-        return false;
+        return entry.note.json(open(entry) && entry.sole ? entry.id : null, entry.removed);
     }
 
     private static boolean open(Entry entry) {

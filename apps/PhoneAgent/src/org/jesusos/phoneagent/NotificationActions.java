@@ -155,6 +155,7 @@ final class NotificationActions {
                         still(access, null);
                         store = access.store();
                     }
+                    access.active(); // What of it can still be answered.
                     NotificationStore.Page page =
                             store.read(
                                     (String) after,
