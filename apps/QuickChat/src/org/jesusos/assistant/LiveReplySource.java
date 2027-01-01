@@ -29,6 +29,11 @@ final class LiveReplySource {
             this.photo = photo;
         }
 
+        /** Whether the question still has text of the app with it. */
+        boolean hasText() {
+            return from.excerpt != null && !declined;
+        }
+
         /**
          * A dialog keeps only the picture its own prompt was opened with, and the name of that app.
          * It has no editor behind it, even when Back cleared the pending subject.

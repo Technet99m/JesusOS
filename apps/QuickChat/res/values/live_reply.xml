@@ -109,6 +109,7 @@
     <string name="live_diff_new">New: %s</string>
     <string name="live_diff_old">Old: %s</string>
     <string name="live_text_remove">Don’t send the selected text</string>
+    <string name="live_text_left_out">This can’t open over the app, so your text was left out. Nothing was sent. Copy the text in the app and paste it here.</string>
     <string name="live_text_attached">Selected text attached</string>
     <string name="live_screen_attached">Screen attached</string>
     <string name="live_hint_message">change the message</string>
