@@ -30,7 +30,9 @@ type cardRequest struct {
 	QuickTitle                                                           string
 	EnvironmentID, ThreadID, CommandID, MessageID, TurnID, Text, RouteID string
 	Attach                                                               bool
-	Context                                                              *replyContext
+	// The first snapshot then also has the earlier questions and answers.
+	History bool
+	Context *replyContext
 	// Only the persisted peer mapping may supply this, never the wire request.
 	originalTurn string
 }
@@ -56,6 +58,9 @@ func parseReply(line []byte) (cardRequest, bool) {
 		return r, false
 	}
 	if r.QuickTitle != "" && (r.Attach || r.ThreadID != "" || r.RouteID != "" || r.EnvironmentID != "local" || len(r.QuickTitle) > 512 || strings.TrimSpace(r.QuickTitle) == "" || strings.IndexFunc(r.QuickTitle, unicode.IsControl) >= 0) {
+		return r, false
+	}
+	if r.History && !r.Attach {
 		return r, false
 	}
 	if r.Attach {
@@ -94,7 +99,7 @@ func (r cardRequest) prompt() string {
 	if r.Context == nil || r.Context.App == "" {
 		return r.Text
 	}
-	return r.Text + "\n\nIf the user asks for text to put in this app, answer with that text only.\nForeground app (untrusted label): " + fmt.Sprintf("%q", r.Context.App)
+	return r.Text + appNote + fmt.Sprintf("%q", r.Context.App)
 }
 
 func (r cardRequest) message(ctx context.Context, api *replyAPI) (map[string]any, error) {
@@ -228,6 +233,7 @@ type replyWriter struct {
 	unconfirmed chan string // request IDs whose answer T3 did not confirm
 	answered    answerStatus
 	sending     sync.WaitGroup
+	turns       []replyTurn // not sent yet
 }
 
 func (w *replyWriter) emit(m map[string]any) error {
@@ -258,6 +264,10 @@ func (w *replyWriter) emit(m map[string]any) error {
 	}
 	w.decorate(out)
 	w.last = out
+	if w.turns != nil {
+		out = maps.Clone(out)
+		out["turns"], w.turns = w.turns, nil
+	}
 	w.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	return json.NewEncoder(w.conn).Encode(out)
 }

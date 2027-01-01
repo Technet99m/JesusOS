@@ -289,6 +289,39 @@ func TestCardAskRealServer(t *testing.T) {
 		}
 		thread = m.ThreadID
 	}
+
+	// A chat from the list opens at its newest question, with the earlier ones above it.
+	c := dial()
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(time.Minute))
+	if _, err := c.Write(cardLine(t, cardRequest{Attach: true, History: true, EnvironmentID: "local", ThreadID: thread})); err != nil {
+		t.Fatal(err)
+	}
+	var opened struct {
+		snapshot
+		Turns []replyTurn
+	}
+	if err := json.NewDecoder(c).Decode(&opened); err != nil {
+		t.Fatal(err)
+	}
+	if opened.State != "complete" || opened.Text != "Command: decline.\n\nColor: Amber." || len(opened.Turns) != 1 ||
+		opened.Turns[0].Question != "StudioAsk417" || opened.Turns[0].Text != "Command: accept.\n\nColor: Amber." || len(opened.Turns[0].Steps) != 2 {
+		t.Fatalf("%+v", opened)
+	}
+
+	picture := filepath.Join(d.work, "shown.jpg")
+	if err := os.WriteFile(picture, testPicture(t), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var shown struct{ Picture []byte }
+	for _, name := range []string{"shown.jpg", picture} {
+		if err := json.Unmarshal(d.quickPicture(context.Background(), thread, name), &shown); err != nil || !bytes.Equal(shown.Picture, testPicture(t)) {
+			t.Fatalf("picture %s: %d bytes, %v", name, len(shown.Picture), err)
+		}
+	}
+	if got := string(d.quickPicture(context.Background(), thread, "/etc/passwd")); got != string(failure(errThread)) {
+		t.Fatal("read a file that is not a picture")
+	}
 }
 
 func TestCardSharedFile(t *testing.T) {

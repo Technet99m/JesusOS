@@ -83,6 +83,18 @@ on the same socket:
 - `answerable` is false for a linked machine, whose requests are answered in
   its own T3.
 
+## Earlier questions and pictures
+
+An attach request with `"history":true` adds `turns` to its first snapshot: the
+questions before the watched one, oldest first, each with its answer and steps.
+They are sent once. The limits are 20 questions and 200 KiB, and the oldest go
+first. An attach without a message or turn opens the newest question.
+
+`quickPicture` with a `threadId` and a `path` returns one PNG, JPEG, WebP or GIF
+of up to 2900 KiB that an answer links to. T3 decides whether that thread may
+read the file. `quickHistory` reports each chat as `waiting`, `working` or
+`complete`.
+
 ## What the permissions cover
 
 T3 0.1.18 supports an approval-required link. The phone's service uses a

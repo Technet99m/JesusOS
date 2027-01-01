@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"maps"
 	"regexp"
+	"slices"
 	"time"
 
 	"jesusos.org/t3bridge/ws"
@@ -45,6 +46,17 @@ func bindPrompt(r *cardRequest, p *replyProjection, raw json.RawMessage) error {
 			r.TurnID = run
 			return nil
 		}
+	}
+	if r.History && p.promptID == "" && r.TurnID == "" {
+		// A chat picked from the list opens at its newest question.
+		for _, m := range slices.Backward(c.Projection.Messages) {
+			began := slices.ContainsFunc(c.Projection.Runs, func(run replyRun) bool { return run.Prompt == m.ID })
+			if began && m.Role == "user" && m.ThreadID == r.ThreadID && m.RunID != "" {
+				p.promptID, r.TurnID = m.ID, m.RunID
+				return nil
+			}
+		}
+		return refused
 	}
 	var selected replyRun
 	for _, run := range c.Projection.Runs {
@@ -124,6 +136,7 @@ func (w *replyWriter) watch(ctx context.Context, stop <-chan struct{}) {
 	if r.Attach || w.target.peer && r.TurnID != "" {
 		p.full = true
 	}
+	p.history = r.History
 	var stopping bool
 	var attempts int
 	for ctx.Err() == nil {
@@ -342,6 +355,9 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 					}
 					if next != nil {
 						pending = next
+					}
+					if p.turns != nil {
+						w.turns, p.turns = p.turns, nil
 					}
 					if p.last != nil {
 						answers = w.answers

@@ -48,6 +48,10 @@ type replyProjection struct {
 	steps      map[string]*stepRecord  // tools and plans by turn item ID
 	streaming  map[string]bool         // other turn items that can receive text deltas
 
+	// history asks for the earlier questions once. They are in turns after the first full snapshot.
+	history bool
+	turns   []replyTurn
+
 	last map[string]any
 }
 
@@ -276,6 +280,9 @@ func (p *replyProjection) applySnapshot(c *replyChunk) (map[string]any, error) {
 		return nil, p.restart("the turn is outside T3's recent history")
 	}
 	p.deleted = p.matched && !found
+	if p.history && p.matched {
+		p.history, p.turns = false, p.earlier(c)
+	}
 	p.prune()
 	return p.changed(), nil
 }

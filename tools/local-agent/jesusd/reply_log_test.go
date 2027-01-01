@@ -187,3 +187,18 @@ func TestLinkedMachineKeepsItsApprovals(t *testing.T) {
 		t.Fatalf("%v", out)
 	}
 }
+
+func TestReplyHistoryComesOnceWithTheSnapshot(t *testing.T) {
+	p := newReplyProjection("T", "M3")
+	p.full, p.history = true, true
+	note := "first" + appNote + `"Mail"`
+	snapshot := snap(3, false, []any{runRow("R1", "M1", "completed"), runRow("R2", "M2", "completed"), runRow("R3", "M3", "running")},
+		[]any{messageRow("M1", "R1", "user", note), messageRow("M2", "R2", "user", "second"), messageRow("M3", "R3", "user", "third")},
+		[]any{promptRow("M1", "R1", 1), itemRow("s", "R1", "command_execution", "completed", 2, obj{"input": "ls"}), answerRow("A1", "R1", "one", 3, false),
+			promptRow("M2", "R2", 4), answerRow("A2", "R2", "two", 5, false), promptRow("M3", "R3", 6), answerRow("A3", "R3", "thr", 7, true)})
+	out := mustApply(t, p, snapshot)
+	if out["text"] != "thr" || len(p.turns) != 2 || p.turns[0].Question != "first" || p.turns[0].Text != "one" || len(p.turns[0].Steps) != 1 ||
+		p.turns[1].Question != "second" || p.turns[1].Text != "two" || p.history {
+		t.Fatalf("%v %+v", out, p.turns)
+	}
+}
