@@ -472,7 +472,7 @@ Scope {
                     name: "Browser",
                     keywords: "Ardia web internet",
                     glyph: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M2 12H22 M12 2C6 6 6 18 12 22C18 18 18 6 12 2",
-                    open: () => Quickshell.execDetached(["env", "VK_DRIVER_FILES=/deps/share/vulkan/icd.d/lvp_icd.json", "/package/browser/jesus-browser"])
+                    open: () => Quickshell.execDetached(["env", "VK_DRIVER_FILES=/deps/share/vulkan/icd.d/lvp_icd.json", "PATH=/sim/ardia:" + Quickshell.env("PATH"), "/package/browser/jesus-browser"])
                 })
             }
             entries.push({

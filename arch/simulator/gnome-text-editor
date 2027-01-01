@@ -1,6 +1,7 @@
-#!/usr/bin/env bash
+#!/bin/bash
+# Ardia starts the guest editor with /usr/bin filtered out of PATH.
 # Load the compact layout only in this guest editor, never in its children.
 if [[ ${JESUSOS_SIMULATOR:-} == 1 && -f /run/phone/chooser.so ]]; then
-    exec ld.so --preload /run/phone/chooser.so /usr/bin/gnome-text-editor "$@"
+    exec /usr/bin/ld.so --preload /run/phone/chooser.so /usr/bin/gnome-text-editor "$@"
 fi
 exec /usr/bin/gnome-text-editor "$@"

@@ -1,0 +1,13 @@
+#!/bin/bash
+# Ardia skips /usr in the guest because its owner is unmapped. Only the
+# simulated browser sees this handler, and only for its plain-text downloads.
+set -eu
+[[ ${JESUSOS_SIMULATOR:-} == 1 && $# == 1 ]] || exit 1
+[[ ${1%/*} == "$HOME/.local/share/jesus-browser/Downloads" && $1 == *.txt ]] || exit 1
+file="$HOME/Downloads/${1##*/}"
+[[ ! -L $HOME/Downloads && ! -L $file && -f $file && ! -x $file && $1 -ef $file ]] || exit 1
+[[ $(/usr/bin/file --brief --mime-type -- "$file") == text/plain ]] || exit 1
+
+# Use a separate window and keep this handler out of the editor's PATH.
+export PATH=${PATH#/sim/ardia:} GSK_RENDERER=cairo
+exec /sim/gnome-text-editor --standalone -- "$file"
