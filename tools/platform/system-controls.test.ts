@@ -1,8 +1,14 @@
-// Cross-layer check of background media volume and brightness. The real phone-mcp talks to
+// Cross-layer check of the background phone settings. The real phone-mcp talks to
 // the real Android endpoint over its abstract socket, in a private namespace. Only the
 // Android framework is simulated, so this needs no device and changes no host setting.
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,6 +16,8 @@ const json = process.env.ANDROID_JSON_JAR;
 const check = test.skipIf(!json);
 const root = join(import.meta.dir, "../..");
 const fakes = join(import.meta.dir, "system-controls");
+// Shared with the endpoint's own test.
+const device = join(root, "apps/PhoneAgent/tests/device");
 const initial = {
   trusted_runtime: 1,
   owner_foreground: 1,
@@ -21,6 +29,27 @@ const initial = {
   volume_min: 0,
   volume_max: 25,
   volume_fixed: 0,
+  volume_2: 5,
+  volume_4: 5,
+  ringer: 2,
+  policy_access: 0,
+  vibrator: 1,
+  screen_off_timeout: 60000,
+  accelerometer: 1,
+  accelerometer_rotation: 1,
+  user_rotation: 3,
+  display_rotation: 0,
+  airplane_mode_on: 0,
+  // Android's own numbers for on: WIFI_STATE_ENABLED and STATE_ON.
+  wifi: 3,
+  bluetooth: 12,
+  bluetooth_present: 1,
+  bluetooth_connect: 1,
+  radio_polls: 3,
+  radio_refuses: 0,
+  radio_ignores: 0,
+  battery: 64,
+  charging: 0,
 };
 type Name = keyof typeof initial;
 let dir: string;
@@ -36,10 +65,12 @@ function state() {
 }
 function setState(change: Partial<Record<Name, number>> = {}) {
   const lines = Object.entries({ ...initial, ...change });
+  // In one step, because Android may be reading it.
   writeFileSync(
-    join(dir, "state"),
+    join(dir, "state.new"),
     lines.map(([name, value]) => `${name}=${value}\n`).join(""),
   );
+  renameSync(join(dir, "state.new"), join(dir, "state"));
 }
 function build(args: string[], cwd = root, env = {}) {
   const result = Bun.spawnSync(args, { cwd, env: { ...process.env, ...env } });
@@ -56,12 +87,24 @@ beforeAll(async () => {
     "PhoneAgentApp",
     "SystemEndpoint",
     "SystemControls",
+    "StoredSetting",
     "Brightness",
-    "MediaVolume",
+    "AdaptiveBrightness",
+    "ScreenTimeout",
+    "AutoRotate",
+    "ScreenRotation",
+    "Volume",
+    "RingerMode",
+    "Radio",
+    "Wifi",
+    "Bluetooth",
+    "Battery",
     "JsonLine",
   ].map((name) => join(source, name + ".java"));
-  const fake = [...new Bun.Glob("**/*.java").scanSync(fakes)].map((file) =>
-    join(fakes, file),
+  const fake = [fakes, device].flatMap((from) =>
+    [...new Bun.Glob("**/*.java").scanSync(from)].map((file) =>
+      join(from, file),
+    ),
   );
   build(
     ["javac", "--release", "17", "-Xlint:all", "-Werror", "-cp", json].concat(
@@ -109,7 +152,7 @@ afterAll(async () => {
 });
 
 type Call = ["system_get" | "system_set", Record<string, unknown>];
-async function chat(calls: Call[], pin = "10000") {
+function open(calls: Call[], pin = "10000") {
   const guest = Bun.spawn(
     ["unshare", "--user", "--net", "--map-user=10000", "--map-group=10000"]
       .concat(process.execPath, join(fakes, "guest.ts"))
@@ -124,8 +167,19 @@ async function chat(calls: Call[], pin = "10000") {
   calls.forEach(([name, args], i) =>
     send(i + 1, "tools/call", { name, arguments: args }),
   );
-  guest.stdin.end();
-  const replies = (await new Response(guest.stdout).text())
+  guest.stdin.flush();
+  return guest;
+}
+/** Closes its input only after the last answer, as a chat does. */
+async function chat(calls: Call[], pin?: string) {
+  const guest = open(calls, pin);
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const chunk of guest.stdout) {
+    text += decoder.decode(chunk, { stream: true });
+    if (text.split("\n").length > calls.length + 1) guest.stdin.end();
+  }
+  const replies = text
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));
@@ -235,4 +289,102 @@ check("accepts no other setting, field or raw command", async () => {
     expect(result.failed).toContain("Nothing was sent");
   expect(log).toBe("");
   expect(state()).toEqual(initial);
+});
+
+check("switches the radios and waits until Android is done", async () => {
+  const results = await chat([
+    ["system_set", { setting: "wifi", value: 0 }],
+    ["system_set", { setting: "bluetooth", value: 0 }],
+    ["system_set", { setting: "bluetooth", value: 1 }],
+    ["system_get", { setting: "wifi" }],
+  ]);
+  expect(results[0]).toMatchObject({ requested: 0, value: 0, mode: "off" });
+  expect(results[1]).toMatchObject({ requested: 0, value: 0, mode: "off" });
+  expect(results[2]).toMatchObject({ requested: 1, value: 1, mode: "on" });
+  expect(results[3]).toMatchObject({ setting: "wifi", value: 0, mode: "off" });
+  expect(state()).toEqual({ ...initial, wifi: 1 });
+});
+
+check("says when a radio is still switching", async () => {
+  setState({ radio_polls: 10000 });
+  const [slow] = await chat([["system_set", { setting: "wifi", value: 0 }]]);
+  expect(slow).toMatchObject({ requested: 0, value: 1, mode: "turning_off" });
+  expect(slow.note).toContain("still turning it off");
+});
+
+check("changes nothing that Android or the owner did not allow", async () => {
+  const wifi: Call = ["system_set", { setting: "wifi", value: 0 }];
+  const bluetooth: Call = ["system_set", { setting: "bluetooth", value: 0 }];
+  const silent: Call = ["system_set", { setting: "ringer_mode", value: 0 }];
+  const cases: [Partial<Record<Name, number>>, Call, string][] = [
+    [{ airplane_mode_on: 1 }, wifi, "Airplane mode is on"],
+    [{ radio_refuses: 1 }, wifi, "Android refused to switch it"],
+    [{ bluetooth_connect: 0 }, bluetooth, '{"consent":"bluetooth"}'],
+    [{}, silent, '{"consent":"do_not_disturb"}'],
+    [{ owner_foreground: 0 }, bluetooth, "unlock it"],
+  ];
+  for (const [change, call, reason] of cases) {
+    setState(change);
+    const [result] = await chat([call]);
+    expect(result.failed).toContain(reason);
+    expect(result.failed).toContain("Nothing was changed");
+    expect(state()).toEqual({ ...initial, ...change });
+  }
+});
+
+check("locks the screen's rotation where it is", async () => {
+  setState({ display_rotation: 1 });
+  const results = await chat([
+    ["system_set", { setting: "screen_rotation", value: 2 }],
+    ["system_set", { setting: "auto_rotate", value: 0 }],
+    ["system_get", { setting: "screen_rotation" }],
+    ["system_set", { setting: "screen_timeout", value: 300 }],
+    ["system_get", { setting: "battery_level" }],
+  ]);
+  expect(results[0].failed).toContain("Auto-rotate is on");
+  expect(results[1]).toMatchObject({ value: 0, mode: "off" });
+  expect(results[2]).toMatchObject({ value: 1, mode: "locked" });
+  expect(results[3]).toMatchObject({ value: 300, min: 15, max: 1800 });
+  expect(results[4]).toMatchObject({ value: 64, mode: "discharging" });
+  expect(state().screen_off_timeout).toBe(300000);
+});
+
+check("a request whose connection was lost changes nothing", async () => {
+  // Android serves one request at a time. The slow one keeps the other waiting.
+  setState({ radio_polls: 10000 });
+  const slow = open([["system_set", { setting: "wifi", value: 0 }]]);
+  for (let n = 0; n < 200 && !log.includes("request"); n++) await Bun.sleep(25);
+  const ended = open([["system_set", { setting: "brightness", value: 60 }]]);
+  await Bun.sleep(1000);
+  ended.kill("SIGKILL");
+  await ended.exited;
+  slow.stdin.end();
+  await slow.exited;
+  const [light] = await chat([["system_get", { setting: "brightness" }]]);
+  expect(log.match(/request/g)).toHaveLength(3);
+  expect(light).toMatchObject({ value: 100 });
+  expect(state().screen_brightness).toBe(100);
+});
+
+check("closing a chat drops the calls that still wait in it", async () => {
+  setState({ radio_polls: 10000 });
+  const ended = open([
+    ["system_set", { setting: "wifi", value: 0 }],
+    ["system_set", { setting: "brightness", value: 60 }],
+    ["system_set", { setting: "media_volume", value: 12 }],
+  ]);
+  for (let n = 0; n < 200 && !log.includes("request"); n++) await Bun.sleep(25);
+  ended.stdin.end();
+  expect(await ended.exited).toBe(0);
+  const [light] = await chat([["system_get", { setting: "brightness" }]]);
+  // Android saw the Wi-Fi call and this last read, and nothing in between.
+  expect(log.match(/request/g)).toHaveLength(2);
+  expect(light).toMatchObject({ value: 100 });
+  expect(state().volume).toBe(5);
+});
+
+check("reports an alarm volume that Do Not Disturb muted", async () => {
+  setState({ volume_4: 0 });
+  const [alarm] = await chat([["system_get", { setting: "alarm_volume" }]]);
+  expect(alarm).toMatchObject({ value: 0, min: 1, max: 25, mode: "muted" });
 });

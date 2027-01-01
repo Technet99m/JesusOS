@@ -1,7 +1,14 @@
 package org.jesusos.assistant;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -49,7 +56,8 @@ public final class ReplyStreamTest {
         LiveAsk ask = chat.state.ask;
         check(ask.canAllow && ask.canRefuse && ask.refusal.equals("cancel") && !ask.canExplain);
         JSONObject answer = chat.reply("accept", null, "");
-        check(answer.length() == 3 && answer.getString("id").equals("a"));
+        check(answer.length() == 4 && !answer.getString("attempt").isEmpty());
+        check(answer.getString("id").equals("a"));
         check(answer.getString("seen").equals("x"));
         check(answer.getString("decision").equals("accept"));
         // A change of the request never turns what the user writes about it into a message.
@@ -72,6 +80,21 @@ public final class ReplyStreamTest {
 
     private static final String REPLY = "Say 14:00";
 
+    /** The attempt of the last answer to each request. */
+    private static final Map<String, String> attempts = new HashMap<>();
+
+    private static void decline(LiveChat chat, String text) throws Exception {
+        String id = chat.state.ask.id;
+        JSONObject line = chat.reply("decline", null, text);
+        check(line.getString("feedback").equals(text) && chat.written.isEmpty());
+        check(!line.getString("attempt").equals(attempts.put(id, line.getString("attempt"))));
+    }
+
+    private static void pick(LiveChat chat) throws Exception {
+        JSONObject line = chat.reply("", chat.picks.complete(chat.state.ask), "");
+        attempts.put(chat.state.ask.id, line.getString("attempt"));
+    }
+
     /** A chat whose user has just told the agent what to change. */
     private static LiveChat told() throws Exception {
         LiveChat chat = new LiveChat();
@@ -79,8 +102,7 @@ public final class ReplyStreamTest {
         chat.state.attached("r1");
         check(chat.take(waiting(1, "a", "x", null, ""), false));
         chat.written = REPLY;
-        check(chat.reply("decline", null, chat.written).getString("feedback").equals(REPLY));
-        chat.tell(chat.written);
+        decline(chat, chat.written);
         chat.state.answer = "sending";
         check(chat.written.isEmpty());
         check(chat.take(waiting(2, "a", "x", "sending", ""), false) && chat.written.isEmpty());
@@ -99,8 +121,7 @@ public final class ReplyStreamTest {
                         .put("prompt", "ls")
                         .put("feedback", true)
                         .put("decisions", new org.json.JSONArray().put("accept").put("decline")));
-        if (how != null) s.put("answer", new JSONObject().put("id", "a").put("state", how));
-        return s;
+        return how == null ? s : verdict(s, "a", how);
     }
 
     private static JSONObject state(int seq, String state, String why) throws Exception {
@@ -131,7 +152,7 @@ public final class ReplyStreamTest {
         check(chat.take(waiting(3, "b", "x", "stale", ""), false) && chat.written.equals(REPLY));
         chat = told();
         JSONObject over = state(3, "working", "");
-        over.put("answer", new JSONObject().put("id", "a").put("state", "stale"));
+        verdict(over, "a", "stale");
         check(chat.take(over, false) && chat.written.equals(REPLY));
         // Nothing written since is lost or sent in its place.
         chat = told();
@@ -145,14 +166,42 @@ public final class ReplyStreamTest {
         check(chat.take(waiting(2, "a", "x", null, ""), false) && chat.written.equals(REPLY));
         chat = told();
         check(chat.take(state(3, "failed", "offline"), false) && chat.written.equals(REPLY));
-        // T3 took it, so it is part of the conversation.
+        // T3 took it, so it is part of the conversation, however the run ends.
+        for (String end : new String[] {"failed", "complete", "interrupted"}) {
+            chat = told();
+            check(chat.take(verdict(state(3, "working", ""), "a", "taken"), false));
+            check(chat.written.isEmpty() && !chat.returned);
+            check(chat.take(state(4, end, ""), false) && chat.written.isEmpty());
+            // Even if nobody saw a snapshot in between.
+            chat = told();
+            check(chat.take(verdict(state(3, end, ""), "a", "taken"), false));
+            check(chat.written.isEmpty() && !chat.returned);
+        }
+        // Until T3 closes the request, its buttons stay blocked.
         chat = told();
-        check(chat.take(state(3, "working", ""), false) && chat.written.isEmpty());
-        check(chat.take(state(4, "failed", ""), false) && chat.written.isEmpty());
+        check(chat.take(waiting(3, "a", "x", "taken", ""), false) && !chat.again);
+        check(chat.written.isEmpty() && chat.state.answer.equals("sending"));
+        // T3 has lost it over a reconnect.
+        check(chat.take(waiting(4, "a", "x", "failed", ""), false) && chat.again);
+        check(chat.written.equals(REPLY));
+        // An outcome of the first try, which was on its way already, says nothing about the second.
+        chat.again = false;
+        JSONObject old = waiting(5, "a", "x", "failed", "");
+        decline(chat, REPLY);
+        chat.state.answer = "sending";
+        check(chat.take(old, false) && !chat.again && chat.written.isEmpty());
+        check(chat.state.answer.equals("sending"));
     }
 
     private static JSONObject verdict(JSONObject s, String id, String how) throws Exception {
-        return s.put("answer", new JSONObject().put("id", id).put("state", how));
+        JSONArray all = s.optJSONArray("answers");
+        if (all == null) s.put("answers", all = new JSONArray());
+        all.put(
+                new JSONObject()
+                        .put("attempt", attempts.get(id))
+                        .put("id", id)
+                        .put("state", how));
+        return s;
     }
 
     /** The request can close before the service says that the answer came too late. */
@@ -180,18 +229,25 @@ public final class ReplyStreamTest {
         // Two answers wait for their verdicts, which come in any order.
         chat = told();
         check(chat.take(waiting(3, "b", "z", null, ""), false));
-        chat.tell("Second");
+        decline(chat, "Second");
         check(chat.take(verdict(waiting(4, "b", "z", null, ""), "a", "stale"), false));
         check(chat.written.equals(REPLY));
         chat.written = "";
         check(chat.take(verdict(waiting(5, "b", "z", null, ""), "b", "failed"), false));
         check(chat.written.equals("Second") && !chat.returned);
+        // Both come back at once, one of them from a request that is still open.
+        chat = told();
+        check(chat.take(waiting(3, "b", "z", null, ""), false));
+        decline(chat, "Second");
+        JSONObject both = verdict(waiting(4, "b", "z", null, ""), "a", "stale");
+        check(chat.take(verdict(both, "b", "failed"), false) && chat.returned);
+        check(chat.written.equals("Second\n\n" + REPLY));
         // The run ends and the service never had the answer.
         chat = new LiveChat();
         chat.state = new LiveReplyState("phone", "t1");
         chat.state.attached("r1");
         check(chat.take(waiting(1, "a", "x", null, ""), false));
-        chat.tell(REPLY);
+        decline(chat, REPLY);
         check(chat.take(state(2, "complete", ""), false) && chat.written.equals(REPLY));
     }
 
@@ -224,14 +280,14 @@ public final class ReplyStreamTest {
             LiveAsk.Question color = chat.state.ask.questions.get(0);
             if (own) chat.picks.write(color, "Teal");
             else chat.picks.toggle(color, "Amber");
-            chat.tellPicks();
+            pick(chat);
             chat.state.answer = "sending";
             check(chat.take(question(2, "x", "sending"), false) && chat.written.isEmpty());
             // While the same question is open, the answer stays where it was written.
             check(chat.take(question(3, "x", "failed"), false) && chat.again);
             check(chat.written.isEmpty() && chat.picks.complete(chat.state.ask) != null);
             chat.again = false; // As the card does after each snapshot.
-            chat.tellPicks();
+            pick(chat);
             check(chat.take(question(4, "x", "sending"), false));
             check(chat.take(state(5, "working", ""), false) && chat.written.isEmpty());
             check(chat.take(verdict(state(6, "working", ""), "a", "stale"), false));
@@ -243,9 +299,48 @@ public final class ReplyStreamTest {
         chat.state.attached("r1");
         check(chat.take(question(1, "x", null), false));
         chat.picks.write(chat.state.ask.questions.get(0), "Teal");
-        chat.tellPicks();
+        pick(chat);
         check(chat.take(question(2, "y", "stale"), false) && chat.written.equals("Teal"));
         check(chat.picks.complete(chat.state.ask) == null);
+    }
+
+    /**
+     * The same answers as in the service's own test, with what it wrote then. The card may miss any
+     * snapshot but the last.
+     */
+    private static void recorded(String file) throws Exception {
+        List<String> cases = new ArrayList<>();
+        for (String line : Files.readAllLines(Path.of(file))) {
+            JSONObject each = new JSONObject(line);
+            JSONArray snapshots = each.getJSONArray("snapshots");
+            String name = each.getString("case");
+            cases.add(name);
+            int last = snapshots.length() - 1;
+            for (int missed = 0; missed < 1 << last; missed++) {
+                LiveChat chat = new LiveChat();
+                chat.state = new LiveReplyState("phone", "T");
+                chat.state.attached("R");
+                Map<String, String> tries = new HashMap<>();
+                int returned = 0;
+                for (int i = 0; i <= last; i++) {
+                    if (i != last && (missed & 1 << i) != 0) continue;
+                    String json = snapshots.getJSONObject(i).toString();
+                    for (Map.Entry<String, String> e : tries.entrySet())
+                        json = json.replace("attempt-" + e.getKey(), e.getValue());
+                    check(chat.take(new JSONObject(json), false));
+                    if (chat.returned) returned++;
+                    if (chat.state.ask == null) continue;
+                    String id = chat.state.ask.id;
+                    String text = "No " + id;
+                    tries.put(id, chat.reply("decline", null, text).getString("attempt"));
+                    chat.state.answer = "sending";
+                }
+                // Only what the agent didn't get, and only once.
+                boolean lost = !name.equals("fast") && tries.containsKey("a");
+                check(chat.written.equals(lost ? "No a" : "") && returned == (lost ? 1 : 0));
+            }
+        }
+        check(cases.equals(List.of("late", "fast", "refused")));
     }
 
     public static void main(String[] args) throws Exception {
@@ -253,6 +348,7 @@ public final class ReplyStreamTest {
         words();
         lateVerdicts();
         ownAnswers();
+        recorded(args[0]);
         for (String environment : new String[] {"local", "peer"}) {
             JSONObject request =
                     new JSONObject()

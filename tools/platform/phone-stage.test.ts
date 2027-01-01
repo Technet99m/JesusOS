@@ -69,11 +69,23 @@ test("stage only the reviewed permissions and no other way in", () => {
     expect(result.exitCode, result.stderr.toString()).toBe(0);
     const read = (path: string) => readFileSync(join(stage, path), "utf8");
     const manifest = read("JesusPhoneAgent/AndroidManifest.xml");
-    expect(manifest.match(/<uses-permission[^>]*>/g)).toEqual([
-      '<uses-permission android:name="android.permission.WRITE_SETTINGS" />',
-      '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
-      '<uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />',
-    ]);
+    expect(manifest.match(/<uses-permission[^>]*>/g)).toEqual(
+      [
+        "WRITE_SETTINGS",
+        "ACCESS_WIFI_STATE",
+        "CHANGE_WIFI_STATE",
+        "BLUETOOTH_CONNECT",
+        "ACCESS_NOTIFICATION_POLICY",
+        "REQUEST_INSTALL_PACKAGES",
+        "REQUEST_DELETE_PACKAGES",
+      ].map(
+        (name) =>
+          `<uses-permission android:name="android.permission.${name}" />`,
+      ),
+    );
+    expect(manifest).toMatch(
+      /android:name="\.ConsentActivity" android:exported="false"/,
+    );
     expect(manifest).toContain('android:persistent="true"');
     expect(read("runtime-policy/jesus_phone.te")).toContain(
       "neverallow { domain -jesus_runtime -jesus_phone -adbd -runas_app userdebug_or_eng(`-su') } jesus_phone:unix_stream_socket connectto;",

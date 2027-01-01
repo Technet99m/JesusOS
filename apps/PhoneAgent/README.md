@@ -43,17 +43,26 @@ Phone Use asks only before security, privacy, account or app changes and before 
 | Goes ahead                                                     | Waits for you, once per action                                 |
 | -------------------------------------------------------------- | -------------------------------------------------------------- |
 | Opening apps, reading, scrolling, searching                    | Sending, posting, replying to an invitation, calling           |
-| Writing and changing a draft                                   | Buying, paying, ordering, subscribing                          |
+| Writing, changing and saving a draft                           | Buying, paying, ordering, subscribing                          |
 | Display, sound, rotation, vibration, Battery Saver             | Deleting, resetting, discarding                                |
 | Wi-Fi, Bluetooth and airplane mode, and networks already saved | Joining a new network, pairing a device                        |
 | Calendar events without guests                                 | Saving or leaving an event with guests                         |
+|                                                                | Overwriting, and what the app says can't be undone             |
 |                                                                | Installing, updating, removing or force stopping apps          |
 |                                                                | Permissions, privacy and security switches, signing in and out |
 |                                                                | Other changes in Settings, and controls nobody can read        |
 
 - The controller checks the screen right before it acts, and holds the run. The question names the app, the control and the text it found. Quick Chat shows it when its card is on the screen, otherwise a bar over the app does.
 - **Allow**, **Send** or **Save** covers this one action. **Edit** replaces a message first, and **Skip** refuses. The same action a second time is a new question with a new ID.
-- After an answer, the controller reads the screen again. If the app, the text or the control changed, nothing is tapped. A locked phone, a stopped run, a question nothing could show and no answer within its time all count as no.
+- A button that confirms something, such as **Confirm purchase** or **Save**, is judged by its own words and by all that the screen says. That includes text too long for the question, and text the model never gets because an observation has only its first 300 characters. The controller reads that part once and keeps only its topics.
+- A warning such as "This can't be undone" counts for buttons that commit something. **Cancel**, **Reply**, **Open**, **Search**, **Save draft** and entries of a page don't ask because of the text around them. Vague words such as "permanently" count only in a dialog with a way out.
+- **Share with Anna** and the like ask, because they name a recipient. A bare **Share** only opens a menu, unless the next point applies.
+- **OK** or **Confirm** under a title such as "Send message" asks, also without a question mark. **Next** and **Done** there ask once the screen says to whom. In a small dialog the same goes for a line such as "Send the keys to Anna". Quoted words such as "Send me the keys" don't count.
+- While a message is written, **Reply**, **Comment**, **Share** and **Forward** count as sending it, anywhere on the screen. So do they on a page for posting a photo, also without a caption. **Cancel** and **Save draft** don't, also right next to it.
+- A bare **Turn off** or **OK** is judged by what its dialog turns off, such as two-step verification or location sharing, also in words such as "Friends will see where you are". Its question, its heading and what it says will happen count, in the text and in the window's title. That a setting can be found under Privacy, or that privacy settings stay the same, doesn't.
+- An arrow back at the top of a page doesn't make that page a dialog.
+- **Edit** is there only if exactly one field says that it is the message. Otherwise the question shows all written fields, and none of them can be changed there.
+- After an answer, the controller reads the screen again. If the app, the text or the control changed, nothing is tapped. After **Edit**, everything else in the window has to be the same too, such as its recipients and attachments. Otherwise it asks again. A locked phone, a stopped run, **Stop** in the chat that asks, a question nothing could show and no answer within its time all count as no.
 - Text that is cut off can't be allowed here. Finish that step on the phone yourself.
 - Android's own permission dialogs, lock screen and protected windows stay out of reach, also after an **Allow**.
 - Only the built-in, same-signer assistant can read or answer a question. The local agent service, T3, a shell command and the model can't, whatever mode the chat is in.
@@ -65,7 +74,8 @@ Phone Use asks only before security, privacy, account or app changes and before 
 The rules know only what the accessibility tree says, and the words of ten languages (English, Ukrainian, Russian, German, French, Spanish, Portuguese, Italian, Polish and Dutch).
 
 - In another language, a button that the rules can't read asks. So do buttons without a name and taps on a drawn surface, such as a game or a map. Expect more questions there.
-- A readable label outside the word lists goes ahead. So does a list entry that deletes or sends without saying so, and an app that hides its text or mislabels a control.
+- A readable label outside the word lists goes ahead if the screen has no warning either. So does a list entry of more than four words, because it can quote anything, and an app that hides its text or mislabels a control.
+- Recipients shown as chips or only as a picture aren't named in the question. Check them on the screen.
 - An app can send or save by itself, for example when a draft closes.
 
 This is a check on Phone Use, not a sandbox for the app in front. Don't rely on it with accounts you can't afford to lose.
@@ -84,7 +94,7 @@ To run the action policy and cancellation tests with `check.sh`, set `ANDROID_JS
 
 ## System controls without Phone Use
 
-The same app lets a local T3 chat read and change media volume and screen brightness in the background. Phone access, the accessibility service and the screen in front do not matter. [PhoneAgentApp](src/org/jesusos/phoneagent/PhoneAgentApp.java) opens the separate abstract socket `org.jesusos.system.v1` when the owner first unlocks the phone.
+The same app lets a local T3 chat read and change ordinary phone settings in the background. Phone access, the accessibility service and the screen in front do not matter. [PhoneAgentApp](src/org/jesusos/phoneagent/PhoneAgentApp.java) opens the separate abstract socket `org.jesusos.system.v1` when the owner first unlocks the phone.
 
 Only the local agent runtime can use it: UID 5901 with the exact socket label `u:r:jesus_runtime:s0`. Unlike the Phone Use socket, it refuses the assistant. The `su` exception for a sideloaded controller on the test emulator still applies. Each connection carries one JSON line of up to 1 KiB and one reply.
 
@@ -95,20 +105,56 @@ Only the local agent runtime can use it: UID 5901 with the exact socket label `u
 {"ok":false,"error":"unverified"}
 ```
 
+These changes ask nobody, so the list in [SystemEndpoint](src/org/jesusos/phoneagent/SystemEndpoint.java) is closed and holds only ordinary, reversible settings. Anything that affects security, privacy, accounts or apps needs an approved device action instead.
+
+| Setting                                                                             | Value                                                                | Mode                                     |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------- |
+| `brightness`                                                                        | 1 to 255 on Android’s linear scale, not the percentage of the slider | `manual`, `adaptive`                     |
+| `adaptive_brightness`                                                               | 0 or 1                                                               | `off`, `on`                              |
+| `screen_timeout`                                                                    | 15 to 1800 seconds                                                   | `normal`, `custom`                       |
+| `auto_rotate`                                                                       | 0 or 1. Turning it off locks the present rotation                    | `off`, `on`                              |
+| `screen_rotation`                                                                   | 0 to 3 quarter turns. Only with auto-rotate off                      | `locked`, `automatic`                    |
+| `media_volume`, `ring_volume`, `notification_volume`, `alarm_volume`, `call_volume` | Android’s steps. Zero mutes, where Android allows it                 | `normal`, `muted`, `fixed`               |
+| `ringer_mode`                                                                       | 0 silent, 1 vibrate, 2 normal                                        | `silent`, `vibrate`, `normal`            |
+| `wifi`, `bluetooth`                                                                 | 0 or 1                                                               | `off`, `turning_on`, `on`, `turning_off` |
+| `battery_level`                                                                     | 0 to 100, read only                                                  | `charging`, `discharging`                |
+| `battery_saver`                                                                     | 0 or 1, read only                                                    | `off`, `on`                              |
+
+- `min` and `max` limit what can be set and never depend on the present value. Android can hold another value: a stream that it muted reads 0 with the mode `muted`, even if the lowest volume is 1, and a timeout set elsewhere reads as it is with the mode `custom`.
+- Android shows Do Not Disturb as the ringer mode `silent`. Setting `vibrate` or `normal` turns Do Not Disturb off, and setting `silent` turns it on. Raising `ring_volume` from silent can turn it off too. The tools tell the agent to mention that.
 - `value` is always read from Android after the change. It can differ from the request: the endpoint limits it to `min` and `max`, and Android can apply its own limit. Compare the two.
-- Brightness uses Android’s linear scale from 1 to 255, not the percentage of the slider. A panel can have a higher physical minimum than the stored value shows. The mode is `manual` or `adaptive`. A change never turns adaptive brightness off, so Android can move the value again.
-- Media volume uses Android’s steps. The mode is `normal`, `muted` or `fixed`. Zero mutes, and a higher value unmutes.
+- A change of brightness never turns adaptive brightness off, so Android can move the value again. A panel can have a higher physical minimum than the stored value shows.
+- `wifi` and `bluetooth` are switches only. Android reconnects to what the owner saved. There is no way to scan, pair, join a network or read a name or address. Android switches them in the background. The endpoint waits up to three seconds, then reports `turning_on` or `turning_off`. A radio that is turning on still has the value 0, and one that is turning off still has 1.
+- A request whose connection was closed while it waited for others changes nothing. `phone-mcp` drops its waiting calls when the chat closes its input.
+- Dark theme, airplane mode and the Battery Saver switch need permissions that Android gives only to privileged apps, so they are not offered.
 
-| Error         | Meaning                                                                          |
-| ------------- | -------------------------------------------------------------------------------- |
-| `invalid`     | Unknown, missing or extra fields, or a value that is not an integer.             |
-| `locked`      | Another user is in front. An ordinary lock screen does not block these controls. |
-| `denied`      | **Modify system settings** is off for this app, or a device policy blocks it.    |
-| `fixed`       | This device has no adjustable volume.                                            |
-| `unavailable` | Android could not report the setting. Nothing was changed.                       |
-| `unverified`  | The change was sent, but the setting did not move or could not be read back.     |
+| Error           | Meaning                                                                          |
+| --------------- | -------------------------------------------------------------------------------- |
+| `invalid`       | Unknown, missing or extra fields, or a value that is not an integer.             |
+| `locked`        | Another user is in front. An ordinary lock screen does not block these controls. |
+| `needs_consent` | The owner has not given the access below.                                        |
+| `denied`        | **Modify system settings** is off for this app, or a device policy blocks it.    |
+| `airplane`      | Android lets only its own settings switch Wi-Fi in airplane mode.                |
+| `refused`       | Android did not accept the switch, for example in satellite mode.                |
+| `automatic`     | Auto-rotate is on, so a locked rotation would have no effect.                    |
+| `ringer`        | Vibrate or silent keeps the notification volume at zero.                         |
+| `fixed`         | This device has no adjustable volume.                                            |
+| `read_only`     | The setting can only be read.                                                    |
+| `unsupported`   | The phone has no such hardware.                                                  |
+| `cancelled`     | The caller closed the connection first.                                          |
+| `unavailable`   | Android could not report the setting. Nothing was changed.                       |
+| `unverified`    | The change was sent, but the setting did not move or could not be read back.     |
 
-The app is `persistent` because Android 17 silently ignores volume changes from a process without foreground audio control. Android keeps a persistent system app running and restarts it after a crash. This also applies to the accessibility service in the same process. Its one permission, `WRITE_SETTINGS`, is granted to apps in the system image. A sideloaded copy needs **Modify system settings** and is not kept running.
+Android asks the owner for two kinds of access, and nothing in the image grants them in advance. The agent can open the page with the device action `consent.open`, but only the user can allow it there.
+
+| Consent          | Needed for                                      | Where                                                     |
+| ---------------- | ----------------------------------------------- | --------------------------------------------------------- |
+| `bluetooth`      | Changing `bluetooth`. Reading works without it. | Android’s **Nearby devices** dialog, a runtime permission |
+| `do_not_disturb` | Entering or leaving silent mode                 | **Do Not Disturb access** in Android Settings             |
+
+[permissions.txt](permissions.txt) lists every permission of the app. Android grants `WRITE_SETTINGS` and lets an app switch Wi-Fi and Bluetooth only if it is in the system image. It does not have to be privileged. A sideloaded copy needs **Modify system settings**, and its radio switches answer `refused`.
+
+The app is `persistent` because Android 17 silently ignores volume changes from a process without foreground audio control. Android keeps a persistent system app running and restarts it after a crash. This also applies to the accessibility service in the same process. A sideloaded copy is not kept running.
 
 Android refuses to update an installed persistent app, so `adb install -r` fails with “Persistent apps are not updateable”. Use a fresh guest, or build the app into the image.
 

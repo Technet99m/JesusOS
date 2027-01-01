@@ -231,6 +231,36 @@ public final class AsksTest {
         check(AgentService.bar == null);
         answer(shown, "decline", "");
         same("refused", result.get(5, TimeUnit.SECONDS));
+
+        // Phone Use disconnects while only its bar asks.
+        result = approve(ask("Remove Maps"), "call-a");
+        shown();
+        SystemClock.advance(1_501);
+        until(() -> AgentService.bar != null);
+        on(
+                () -> {
+                    Asks.barGone();
+                    return null;
+                });
+        same("hidden", result.get(5, TimeUnit.SECONDS));
+        none();
+        // A card has taken over from the bar by then, or still can.
+        for (boolean barred : new boolean[] {true, false}) {
+            result = approve(ask("Remove Maps"), "call-a");
+            Bundle card = shown();
+            if (barred) {
+                SystemClock.advance(1_501);
+                until(() -> AgentService.bar != null);
+                same("shown", on(() -> Asks.claim(card.getString("id"))));
+            }
+            on(
+                    () -> {
+                        Asks.barGone();
+                        return null;
+                    });
+            same("answered", answer(card, "accept", ""));
+            same(null, result.get(5, TimeUnit.SECONDS));
+        }
         AgentService.connected = false;
     }
 
