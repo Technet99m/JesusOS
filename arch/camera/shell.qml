@@ -10,8 +10,26 @@ ShellRoot {
         mono: "JetBrains Mono"
         Component.onDestruction: root.destroyed++
     }
+    Image {
+        id: latest
+        visible: false
+        cache: false
+        source: camera?.photos.length ? camera.address(camera.photos[0]) : ""
+    }
     IpcHandler {
         target: "test"
+        function refuseOnce(): void {
+            // Simulate an encoder that leaves bytes behind before failing.
+            const original = camera.shot
+            camera.shot = {
+                url: original.url,
+                saveToFile: file => {
+                    camera.shot = original
+                    original.saveToFile(file)
+                    return false
+                }
+            }
+        }
         function call(action: string): void {
             camera[action]()
         }
@@ -39,6 +57,7 @@ ShellRoot {
             const view = camera.contentItem.children.find(item => item.objectName === "viewfinder")
             return JSON.stringify({
                 preview: [view.width, view.height],
+                decoded: latest.status === Image.Ready ? [latest.sourceSize.width, latest.sourceSize.height] : [],
                 available,
                 mode,
                 left,

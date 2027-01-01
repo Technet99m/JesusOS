@@ -70,6 +70,7 @@ FloatingWindow {
     function keep() {
         if (mode !== "review")
             return
+        keepTaps.restart()
         error = ""
         mode = "saving"
         const name = "IMG_" + Qt.formatDateTime(new Date(), "yyyyMMdd_HHmmss_zzz") + ".png"
@@ -103,15 +104,30 @@ FloatingWindow {
         onExited: code => {
             if (code !== 0)
                 return app.saved(false)
-            app.shot.saveToFile(partial)
+            if (!app.shot.saveToFile(partial)) {
+                discard.running = true
+                return
+            }
             move.running = true
         }
     }
     Process {
         id: move
         property string target
-        command: ["timeout", "20", "sh", "-c", 'test -s "$1" && sync "$1" && mv -T -- "$1" "$2" && exit; rm "$1"; exit 1', "sh", folder.partial, target]
-        onExited: code => app.saved(code === 0)
+        // A short write can leave a nonempty file. Check the complete PNG
+        // IEND chunk (zero length, type and CRC) before publishing it.
+        command: ["timeout", "20", "sh", "-c", 'sync "$1" && test "$(tail -c 12 "$1" | od -An -tx1)" = " 00 00 00 00 49 45 4e 44 ae 42 60 82" && mv -T -- "$1" "$2"', "sh", folder.partial, target]
+        onExited: code => {
+            if (code === 0)
+                app.saved(true)
+            else
+                discard.running = true
+        }
+    }
+    Process {
+        id: discard
+        command: ["timeout", "10", "rm", "--", folder.partial]
+        onExited: app.saved(false)
     }
     Process {
         id: list
@@ -119,6 +135,12 @@ FloatingWindow {
         stdout: StdioCollector {
             onStreamFinished: app.photos = text.split("\n").filter(file => file).sort().reverse()
         }
+    }
+    Timer {
+        // The shutter and timer sit under Keep after a fast save. Don't
+        // interpret the rest of a double tap as a new camera action.
+        id: keepTaps
+        interval: Qt.styleHints.mouseDoubleClickInterval
     }
     Timer {
         interval: 1000
@@ -137,7 +159,7 @@ FloatingWindow {
 
     // Keep the same 3:4 capture through a turn. In landscape, reserve a
     // column for controls so the preview can use the full window height.
-    readonly property bool wide: width >= 560 && width > height
+    readonly property bool wide: width >= 460 && width > height
     readonly property real controlsWidth: wide ? Math.max(320, Math.min(480, width * 0.52)) : Math.min(width, 480)
     readonly property real controlX: wide ? (width - controlsWidth) : (width - controlsWidth) / 2
     readonly property bool reviewing: mode === "review" || mode === "saving"
@@ -249,10 +271,12 @@ FloatingWindow {
         }
         Column {
             visible: !app.available && app.mode !== "photos"
+            readonly property bool compact: view.height < 244
             anchors.centerIn: parent
             width: parent.width - (app.wide ? 12 : 64)
             spacing: app.wide ? 6 : 18
             Shape {
+                visible: !parent.compact
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 72
                 height: 72
@@ -272,7 +296,7 @@ FloatingWindow {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: "Camera unavailable"
-                font.pixelSize: 20
+                font.pixelSize: parent.compact ? 17 : 20
                 font.weight: Font.DemiBold
             }
             Label {
@@ -282,7 +306,7 @@ FloatingWindow {
                 text: "JesusOS can't use this phone's cameras yet."
                 color: MobileTheme.muted
                 font.pixelSize: 15
-                lineHeight: 1.3
+                lineHeight: parent.compact ? 1.1 : 1.3
             }
         }
         ListView {
@@ -312,6 +336,9 @@ FloatingWindow {
                 Label {
                     anchors.centerIn: parent
                     visible: photo.status === Image.Error
+                    width: parent.width - 16
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
                     text: "Can't open this photo"
                     color: MobileTheme.muted
                 }
@@ -536,6 +563,7 @@ FloatingWindow {
                     }
                     TapHandler {
                         id: press
+                        enabled: !keepTaps.running
                         gesturePolicy: TapHandler.ReleaseWithinBounds
                         onTapped: app.shutter()
                     }
@@ -553,7 +581,8 @@ FloatingWindow {
                     active: app.delay > 0
                     enabled: app.mode !== "counting"
                     glyph: "M4.5 13a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0 M12 13V9 M9.5 2.5H14.5"
-                    onTapped: app.delay = app.delay === 0 ? 3 : app.delay === 3 ? 10 : 0
+                    onTapped: if (!keepTaps.running)
+                        app.delay = app.delay === 0 ? 3 : app.delay === 3 ? 10 : 0
                 }
             }
         }

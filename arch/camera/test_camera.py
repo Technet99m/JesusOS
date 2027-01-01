@@ -15,7 +15,7 @@ PACKAGE = HERE.parent / "package"
 CACHE = Path(os.getenv("XDG_CACHE_HOME", Path.home() / ".cache"))
 DEPS = CACHE / "jesusos-simulator/current"
 # Every program the camera may start.
-TOOLS = ["sh", "timeout", "mkdir", "find", "sync", "mv", "rm"]
+TOOLS = ["sh", "timeout", "mkdir", "find", "sync", "tail", "od", "mv", "rm"]
 
 
 @unittest.skipUnless(
@@ -153,10 +153,11 @@ class Camera(unittest.TestCase):
 
     def test_rotation_keeps_the_preview_and_a_single_capture(self):
         self.start()
-        self.call("resize 630 260")
-        self.become(mode="live", preview=[195, 260])
+        for width, preview in ((630, [195, 260]), (558, [195, 260]), (470, [150, 200])):
+            self.call(f"resize {width} 260")
+            self.become(mode="live", preview=preview)
         self.do("shutter")
-        self.become(mode="review", preview=[195, 260])
+        self.become(mode="review", preview=[150, 200])
         self.call("resize 450 980")
         self.become(mode="review", preview=[450, 600])
         self.do("keep")
@@ -187,6 +188,34 @@ class Camera(unittest.TestCase):
         self.do("keep")
         self.become(mode="live", error="")
         self.assertEqual(len(self.files()), 1)
+
+    def test_nonempty_failed_and_partial_writes_never_reach_photos(self):
+        self.start()
+        self.call("resize 470 260")
+        self.do("shutter")
+        self.become(mode="review")
+        self.call("refuseOnce")
+        self.do("keep")
+        self.become(mode="review", error="Couldn't save. Check storage.", photos=[])
+        self.assertEqual(self.files(), [])
+
+        # Lose just the last byte of the hidden PNG despite a successful sync.
+        sync = self.root / "bin/sync"
+        sync.unlink()
+        sync.write_text('#!/bin/sh\nexec /usr/bin/truncate -s -1 "$1"\n')
+        sync.chmod(0o755)
+        self.do("keep")
+        self.become(mode="review", error="Couldn't save. Check storage.", photos=[])
+        self.assertEqual(self.files(), [])
+        sync.unlink()
+        sync.symlink_to("/usr/bin/sync")
+        self.call("resize 350 732")
+        self.do("keep")
+        self.do("keep")
+        self.become(mode="live", error="", decoded=[1080, 1440])
+        (name,) = self.files()
+        self.become(photos=[f"/home/Pictures/{name}"])
+        self.clean()
 
     def test_closing_finishes_a_save(self):
         sync = self.root / "bin/sync"
