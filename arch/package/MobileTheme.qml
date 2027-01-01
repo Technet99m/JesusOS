@@ -7,7 +7,7 @@ import "Tint.js" as Tint
 Singleton {
     id: theme
     readonly property string defaultTint: Tint.glass
-    readonly property string tint: Tint.readTint(preference.text())
+    readonly property string tint: preference.savedTint
     readonly property var tone: Tint.palette(tint)
     readonly property color accent: tone("#87d5d3")
     readonly property color accentInk: tone("#162729")
@@ -25,15 +25,29 @@ Singleton {
         return Qt.rgba(color.r, color.g, color.b, opacity)
     }
     function setTint(value) {
-        if (Tint.valid(value))
-            preference.setText(value.toLowerCase())
+        if (!Tint.valid(value))
+            return false
+        const next = value.toLowerCase()
+        if (next === tint)
+            return true
+        preference.setText(next)
+        if (next === tint)
+            return true
+        // FileView caches failed writes and would skip an identical retry.
+        preference.reload()
+        preference.waitForJob()
+        return false
     }
     FileView {
         id: preference
+        // Only broadcast a palette after the preference reaches disk.
+        property string savedTint: Tint.glass
         path: Quickshell.statePath("mobile-tint")
         blockLoading: true
+        blockWrites: true
         printErrors: false
-        onSaveFailed: console.warn("Could not save mobile tint")
+        Component.onCompleted: savedTint = Tint.readTint(text())
+        onSaved: savedTint = Tint.readTint(text())
     }
 
     // Generate transient overrides only inside the simulator. The packaged

@@ -7,6 +7,7 @@ Rectangle {
     required property string mono
     readonly property alias typing: hex.activeFocus
     readonly property alias customRow: custom
+    signal saveFailed
     readonly property var tints: [
         {
             name: "Glass Green",
@@ -45,9 +46,12 @@ Rectangle {
     // Leaving the field also closes the on-screen keyboard.
     function choose(tint) {
         hex.focus = false
-        hex.edited = false
-        MobileTheme.setTint(tint)
-        hex.text = MobileTheme.tint
+        const saved = MobileTheme.setTint(tint)
+        hex.text = tint
+        hex.edited = !saved
+        custom.saveFailed = !saved
+        if (!saved)
+            saveFailed()
     }
     height: content.height + 32
     radius: 16
@@ -185,6 +189,7 @@ Rectangle {
                 return /^[0-9a-f]{6}$/.test(digits) ? "#" + digits : ""
             }
             property bool refused: false
+            property bool saveFailed: false
             function apply() {
                 refused = !value
                 if (value)
@@ -194,10 +199,10 @@ Rectangle {
             spacing: 8
             Text {
                 width: parent.width
-                text: custom.refused ? "Use 3 or 6 hex digits" : "Custom hex color"
+                text: custom.refused ? "Use 3 or 6 hex digits" : custom.saveFailed ? "Tint not saved" : "Custom hex color"
                 font.family: appearance.mono
                 font.pixelSize: 13
-                color: custom.refused ? "#ffb4ab" : MobileTheme.muted
+                color: custom.refused || custom.saveFailed ? "#ffb4ab" : MobileTheme.muted
             }
             Row {
                 width: parent.width
@@ -223,7 +228,7 @@ Rectangle {
                     Accessible.name: "Custom hex color"
                     Component.onCompleted: text = MobileTheme.tint
                     onTextEdited: edited = text !== MobileTheme.tint
-                    onTextChanged: custom.refused = false
+                    onTextChanged: custom.refused = custom.saveFailed = false
                     onAccepted: custom.apply()
                     // Select the saved color for replacement, never a resumed draft.
                     onActiveFocusChanged: if (activeFocus && !edited)
@@ -249,8 +254,8 @@ Rectangle {
                     width: 88
                     height: 48
                     mono: appearance.mono
-                    label: "Apply"
-                    name: "Apply custom color"
+                    label: custom.saveFailed ? "Retry" : "Apply"
+                    name: custom.saveFailed ? "Retry saving tint" : "Apply custom color"
                     size: 15
                     primary: custom.value !== "" && custom.value !== MobileTheme.tint
                     onTapped: custom.apply()
@@ -266,8 +271,11 @@ Rectangle {
     Connections {
         target: MobileTheme
         function onTintChanged() {
-            if (!hex.edited)
+            if (!hex.edited || hex.text === MobileTheme.tint) {
+                hex.edited = false
+                custom.saveFailed = false
                 hex.text = MobileTheme.tint
+            }
         }
     }
 }

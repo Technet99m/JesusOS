@@ -69,6 +69,9 @@ ShellRoot {
             field.accepted()
             field.focus = false
         }
+        function retryTint(): void {
+            root.findItem(settings.contentItem, item => item instanceof SettingsAppearance).customRow.apply()
+        }
         function resumeTint(width: int, height: int): void {
             const window = settings.contentItem.Window.window
             window.width = width
@@ -84,6 +87,7 @@ ShellRoot {
                 text: field.text,
                 selected: field.selectedText,
                 refused: row.refused,
+                saveFailed: row.saveFailed,
                 visible: field.activeFocus && y >= 0 && y + row.height <= page.height,
                 height: page.height
             })

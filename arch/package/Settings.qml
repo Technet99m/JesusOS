@@ -21,8 +21,8 @@ FloatingWindow {
     Flickable {
         id: page
         // The keyboard resizes the window after the hex field takes focus.
-        function revealCustom() {
-            if (!appearance.typing)
+        function revealCustom(force) {
+            if (!force && !appearance.typing)
                 return
             const row = appearance.customRow
             // Rotation with the keyboard open can leave just 84 px for the hint and field.
@@ -67,6 +67,7 @@ FloatingWindow {
                 width: parent.width
                 mono: settings.mono
                 onTypingChanged: Qt.callLater(page.revealCustom)
+                onSaveFailed: Qt.callLater(page.revealCustom, true)
             }
             Repeater {
                 model: [

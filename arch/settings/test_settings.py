@@ -397,6 +397,33 @@ class Settings(unittest.TestCase):
         self.start(simulated=True)
         self.become(tint="#87d5d3", panelColor="#304447")
 
+    def test_failed_tint_keeps_the_palette_and_retries_the_same_color(self):
+        self.start(simulated=True)
+        self.assertEqual(self.call("tint #b3aef5"), "")
+        self.become(tint="#b3aef5")
+        (preference,) = (self.root / "home").rglob("mobile-tint")
+        panel = self.state()["panelColor"]
+        try:
+            preference.parent.chmod(0o500)
+            preference.chmod(0o400)
+            self.assertEqual(self.call("editTint abc"), "")
+            editor = json.loads(self.call("editor"))
+            self.assertTrue(editor["saveFailed"])
+            self.assertEqual(editor["text"], "#aabbcc")
+            self.assertEqual(preference.read_text(), "#b3aef5")
+            self.become(tint="#b3aef5", panelColor=panel)
+        finally:
+            preference.parent.chmod(0o700)
+            preference.chmod(0o600)
+
+        self.assertEqual(self.call("retryTint"), "")
+        self.become(tint="#aabbcc")
+        self.assertFalse(json.loads(self.call("editor"))["saveFailed"])
+        self.assertEqual(preference.read_text(), "#aabbcc")
+        self.stop()
+        self.start(simulated=True)
+        self.become(tint="#aabbcc")
+
     def test_unfinished_tint_survives_switch_and_short_rotation(self):
         self.start(simulated=True)
         self.assertEqual(self.call("editTint fa"), "")
