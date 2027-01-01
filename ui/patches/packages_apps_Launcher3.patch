@@ -1275,6 +1275,30 @@ index 0000000000000000000000000000000000000000..2027ab5cfb4522e082d9beffdfcaacc0
 +                mNotePaint);
 +    }
 +}
+diff --git a/src/com/android/launcher3/allapps/search/AllAppsSearchBarController.java b/src/com/android/launcher3/allapps/search/AllAppsSearchBarController.java
+index c99f97e66fd94c52b3c9f445d15b16ef11d85430..938e25138c6ec342b6759ea82842fcad45503273 100644
+--- a/src/com/android/launcher3/allapps/search/AllAppsSearchBarController.java
++++ b/src/com/android/launcher3/allapps/search/AllAppsSearchBarController.java
+@@ -26,6 +26,7 @@ import android.view.inputmethod.EditorInfo;
+ import android.widget.TextView;
+ import android.widget.TextView.OnEditorActionListener;
+ 
++import com.android.launcher3.BaseActivity;
+ import com.android.launcher3.ExtendedEditText;
+ import com.android.launcher3.Utilities;
+ import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
+@@ -126,6 +127,11 @@ public class AllAppsSearchBarController
+             } else {
+                 Log.i(TAG, "User tapped ime search button");
+             }
++            if (mLauncher instanceof BaseActivity activity && !activity.hasBeenResumed()) {
++                // The first Enter is opening something. A second one would wait for the next
++                // visit to the home screen and open it again.
++                return true;
++            }
+             // selectFocusedView should return SearchTargetEvent that is passed onto onClick
+             return mLauncher.getAppsView().getMainAdapterProvider().launchHighlightedItem();
+         }
 diff --git a/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java b/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
 index 404943d13f84e04b96e6e6962aeca3817c5dbf11..5b5a929d27373c8effe34b5ddc1fe82a24a3d8b4 100644
 --- a/src/com/android/launcher3/allapps/search/AppsSearchContainerLayout.java
@@ -1401,10 +1425,10 @@ index 4a8c96b3bd37a493e753d73e83a2721e723603f6..93627cf637d315c6f1c49b8d1069c903
  
 diff --git a/src/com/android/launcher3/allapps/search/MoreResults.java b/src/com/android/launcher3/allapps/search/MoreResults.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..b37124b080c3673e3ab632bbf8eb25cb398be7e5
+index 0000000000000000000000000000000000000000..11dfb1d79f0cf8bdf1e633e0234492361d174c4c
 --- /dev/null
 +++ b/src/com/android/launcher3/allapps/search/MoreResults.java
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,300 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1426,6 +1450,7 @@ index 0000000000000000000000000000000000000000..b37124b080c3673e3ab632bbf8eb25cb
 +import android.database.Cursor;
 +import android.graphics.ColorMatrix;
 +import android.graphics.ColorMatrixColorFilter;
++import android.graphics.drawable.AdaptiveIconDrawable;
 +import android.graphics.drawable.Drawable;
 +import android.net.Uri;
 +import android.os.Process;
@@ -1595,7 +1620,7 @@ index 0000000000000000000000000000000000000000..b37124b080c3673e3ab632bbf8eb25cb
 +            if (name == null) continue;
 +            Drawable icon = launcherApps.getShortcutIconDrawable(
 +                    action, context.getResources().getDisplayMetrics().densityDpi);
-+            if (icon != null) icon.mutate().setColorFilter(inAccent(context));
++            if (icon != null) icon.mutate().setColorFilter(inAccent(context, false));
 +            found.add(new Item(name, app.toString(), icon, true,
 +                    (launcher, view) -> {
 +                        try {
@@ -1617,11 +1642,18 @@ index 0000000000000000000000000000000000000000..b37124b080c3673e3ab632bbf8eb25cb
 +        return TextUtils.isEmpty(name) ? null : name.toString();
 +    }
 +
-+    /** Draws an icon in shades of the accent colour. */
-+    private static ColorMatrixColorFilter inAccent(Context context) {
++    /** Draws an icon in shades of the accent colour, with light and dark swapped if asked. */
++    private static ColorMatrixColorFilter inAccent(Context context, boolean swapped) {
 +        int accent = context.getColor(R.color.materialColorPrimary);
 +        ColorMatrix colors = new ColorMatrix();
 +        colors.setSaturation(0);
++        if (swapped) {
++            colors.postConcat(new ColorMatrix(new float[] {
++                    -1, 0, 0, 0, 255,
++                    0, -1, 0, 0, 255,
++                    0, 0, -1, 0, 255,
++                    0, 0, 0, 1, 0}));
++        }
 +        ColorMatrix tint = new ColorMatrix();
 +        tint.setScale(((accent >> 16) & 255) / 255f, ((accent >> 8) & 255) / 255f,
 +                (accent & 255) / 255f, 1);
@@ -1677,6 +1709,9 @@ index 0000000000000000000000000000000000000000..b37124b080c3673e3ab632bbf8eb25cb
 +        ImageView icon = row.findViewById(R.id.icon);
 +        title.setText(item.mTitle);
 +        note.setText(item.mNote);
++        if (item.mIsAction && item.mIcon instanceof AdaptiveIconDrawable) {
++            item.mIcon.setColorFilter(inAccent(context, picked));
++        }
 +        icon.setImageDrawable(item.mIcon);
 +        int dark = context.getColor(R.color.materialColorOnPrimary);
 +        title.setTextColor(
@@ -1684,7 +1719,8 @@ index 0000000000000000000000000000000000000000..b37124b080c3673e3ab632bbf8eb25cb
 +        note.setTextColor(
 +                picked ? dark : context.getColor(R.color.materialColorOnSurfaceVariant));
 +        // Icons of actions have a colour filter, which wins over the tint. On the filled row they
-+        // get the colour of the list behind them, because both are in the accent colour.
++        // get the colour of the list behind them, because both are in the accent colour. Those
++        // that fill their shape swap light and dark instead, as most are dark on white.
 +        icon.setBackgroundResource(
 +                picked && item.mIsAction ? R.drawable.search_action_picked : 0);
 +        icon.setImageTintList(ColorStateList.valueOf(
