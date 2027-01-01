@@ -218,15 +218,16 @@ index 627ffa617f7560394ca52c3ee05c6da2970c9f81..80e3b051573d86f69543400ade02a409
  </FrameLayout>
 diff --git a/res/layout/alarm_edit.xml b/res/layout/alarm_edit.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..8902b266fe9c5e7b657f91faa0bdc5d2f3d571ab
+index 0000000000000000000000000000000000000000..9ba89cca0a052df08376bd18edc32fc996034d6f
 --- /dev/null
 +++ b/res/layout/alarm_edit.xml
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,217 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
 +     SPDX-License-Identifier: Apache-2.0
 +-->
++<!-- Full class names keep AppCompat from swapping in Material checkboxes and buttons. -->
 +<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
 +    xmlns:app="http://schemas.android.com/apk/res-auto"
 +    android:layout_width="match_parent"
@@ -254,7 +255,7 @@ index 0000000000000000000000000000000000000000..8902b266fe9c5e7b657f91faa0bdc5d2
 +            android:layout_weight="1"
 +            android:text="@string/menu_alarm" />
 +
-+        <CheckBox
++        <android.widget.CheckBox
 +            android:id="@+id/onoff"
 +            style="@style/JosCheck.Bare"
 +            android:minWidth="@dimen/jos_touch"
@@ -284,11 +285,12 @@ index 0000000000000000000000000000000000000000..8902b266fe9c5e7b657f91faa0bdc5d2
 +                    android:id="@+id/digital_clock"
 +                    style="@style/JosText.Title"
 +                    android:accessibilityHeading="false"
++                    android:layout_height="96dp"
++                    android:autoSizeMaxTextSize="64sp"
++                    android:autoSizeTextType="uniform"
 +                    android:background="?android:attr/selectableItemBackground"
 +                    android:gravity="center"
-+                    android:paddingVertical="@dimen/jos_space_3"
-+                    android:textSize="64sp"
-+                    app:autoSizeTextType="uniform" />
++                    android:maxLines="1" />
 +            </org.jesusos.design.FramedGroup>
 +
 +            <org.jesusos.design.FramedGroup
@@ -318,31 +320,31 @@ index 0000000000000000000000000000000000000000..8902b266fe9c5e7b657f91faa0bdc5d2
 +                        android:layout_marginEnd="@dimen/jos_space_2"
 +                        android:text="@string/alarm_days" />
 +
-+                    <CheckBox
++                    <android.widget.CheckBox
 +                        android:id="@+id/day_0"
 +                        style="@style/ClockDay" />
 +
-+                    <CheckBox
++                    <android.widget.CheckBox
 +                        android:id="@+id/day_1"
 +                        style="@style/ClockDay" />
 +
-+                    <CheckBox
++                    <android.widget.CheckBox
 +                        android:id="@+id/day_2"
 +                        style="@style/ClockDay" />
 +
-+                    <CheckBox
++                    <android.widget.CheckBox
 +                        android:id="@+id/day_3"
 +                        style="@style/ClockDay" />
 +
-+                    <CheckBox
++                    <android.widget.CheckBox
 +                        android:id="@+id/day_4"
 +                        style="@style/ClockDay" />
 +
-+                    <CheckBox
++                    <android.widget.CheckBox
 +                        android:id="@+id/day_5"
 +                        style="@style/ClockDay" />
 +
-+                    <CheckBox
++                    <android.widget.CheckBox
 +                        android:id="@+id/day_6"
 +                        style="@style/ClockDay" />
 +                </LinearLayout>
@@ -360,7 +362,7 @@ index 0000000000000000000000000000000000000000..8902b266fe9c5e7b657f91faa0bdc5d2
 +                        style="@style/ClockRow.Value" />
 +                </LinearLayout>
 +
-+                <CheckBox
++                <android.widget.CheckBox
 +                    android:id="@+id/louder"
 +                    style="@style/JosCheck"
 +                    android:button="@null"
@@ -383,7 +385,7 @@ index 0000000000000000000000000000000000000000..8902b266fe9c5e7b657f91faa0bdc5d2
 +                        style="@style/ClockRow.Value" />
 +                </LinearLayout>
 +
-+                <CheckBox
++                <android.widget.CheckBox
 +                    android:id="@+id/vibrate"
 +                    style="@style/JosCheck"
 +                    android:button="@null"
@@ -416,7 +418,7 @@ index 0000000000000000000000000000000000000000..8902b266fe9c5e7b657f91faa0bdc5d2
 +        android:paddingTop="@dimen/jos_space_2"
 +        android:paddingBottom="@dimen/jos_space_4">
 +
-+        <Button
++        <android.widget.Button
 +            android:id="@+id/delete"
 +            style="@style/JosButton.Danger"
 +            android:layout_width="0dp"
@@ -427,7 +429,7 @@ index 0000000000000000000000000000000000000000..8902b266fe9c5e7b657f91faa0bdc5d2
 +            android:text="@string/delete"
 +            android:textSize="16sp" />
 +
-+        <Button
++        <android.widget.Button
 +            android:id="@+id/save"
 +            style="@style/JosButton.Primary"
 +            android:layout_width="0dp"
@@ -439,7 +441,7 @@ index 0000000000000000000000000000000000000000..8902b266fe9c5e7b657f91faa0bdc5d2
 +</LinearLayout>
 diff --git a/res/layout/alarm_item.xml b/res/layout/alarm_item.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..08e3070e39e6e9f1c1329da6db24dd8d19bc6130
+index 0000000000000000000000000000000000000000..a969212fb8c3a193fa8ca00e58d4ae41276c8727
 --- /dev/null
 +++ b/res/layout/alarm_item.xml
 @@ -0,0 +1,52 @@
@@ -484,13 +486,13 @@ index 0000000000000000000000000000000000000000..08e3070e39e6e9f1c1329da6db24dd8d
 +                android:paddingHorizontal="@dimen/jos_space_2" />
 +        </LinearLayout>
 +
-+        <CheckBox
++        <android.widget.CheckBox
 +            android:id="@+id/onoff"
 +            style="@style/JosCheck.Bare"
 +            android:minWidth="@dimen/jos_touch" />
 +    </LinearLayout>
 +
-+    <Button
++    <android.widget.Button
 +        android:id="@+id/preemptive_dismiss_button"
 +        style="@style/JosButton"
 +        android:visibility="gone" />
@@ -1444,18 +1446,25 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..56480ef228deb92ee468a3de2bde43dd
  
      /**
 diff --git a/src/com/android/deskclock/DeskClock.java b/src/com/android/deskclock/DeskClock.java
-index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..812152902b2f1aea02ec7c9567e6c1fb2dc71769 100644
+index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..e02b73be943db39b66642785a0e145cb49be144e 100644
 --- a/src/com/android/deskclock/DeskClock.java
 +++ b/src/com/android/deskclock/DeskClock.java
-@@ -46,6 +46,7 @@ import androidx.appcompat.app.ActionBar;
+@@ -44,22 +44,19 @@ import androidx.annotation.NonNull;
+ import androidx.annotation.StringRes;
+ import androidx.appcompat.app.ActionBar;
  import androidx.appcompat.widget.Toolbar;
- import androidx.fragment.app.Fragment;
+-import androidx.fragment.app.Fragment;
  
 +import com.android.deskclock.actionbarmenu.MenuItemController;
  import com.android.deskclock.actionbarmenu.OptionsMenuManager;
  import com.android.deskclock.actionbarmenu.SettingsMenuItemController;
  import com.android.deskclock.data.DataModel;
-@@ -58,8 +59,6 @@ import com.android.deskclock.timer.TimerService;
+ import com.android.deskclock.data.DataModel.SilentSetting;
+ import com.android.deskclock.data.OnSilentSettingsListener;
+ import com.android.deskclock.events.Events;
+-import com.android.deskclock.provider.Alarm;
+ import com.android.deskclock.stopwatch.StopwatchService;
+ import com.android.deskclock.timer.TimerService;
  import com.android.deskclock.uidata.TabListener;
  import com.android.deskclock.uidata.UiDataModel;
  import com.android.deskclock.widget.toast.SnackbarManager;
@@ -1464,7 +1473,7 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..812152902b2f1aea02ec7c9567e6c1fb
  import com.google.android.material.snackbar.Snackbar;
  
  import java.util.ArrayList;
-@@ -70,7 +69,7 @@ import java.util.List;
+@@ -70,7 +67,7 @@ import java.util.List;
   * clocks, timers and a stopwatch.
   */
  public class DeskClock extends BaseActivity
@@ -1473,7 +1482,7 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..812152902b2f1aea02ec7c9567e6c1fb
  
      /** Coordinates handling of context menu items. */
      private final OptionsMenuManager mOptionsMenuManager = new OptionsMenuManager();
-@@ -112,9 +111,6 @@ public class DeskClock extends BaseActivity
+@@ -112,9 +109,6 @@ public class DeskClock extends BaseActivity
      /** The view that displays the current tab's title */
      private TextView mTitleView;
  
@@ -1483,7 +1492,7 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..812152902b2f1aea02ec7c9567e6c1fb
      private FragmentUtils mFragmentUtils;
  
      /** {@code true} when a settings change necessitates recreating this activity. */
-@@ -159,7 +155,8 @@ public class DeskClock extends BaseActivity
+@@ -159,7 +153,8 @@ public class DeskClock extends BaseActivity
          }
  
          // Configure the menu item controllers add behavior to the toolbar.
@@ -1493,7 +1502,7 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..812152902b2f1aea02ec7c9567e6c1fb
  
          // Inflate the menu during creation to avoid a double layout pass. Otherwise, the menu
          // inflation occurs *after* the initial draw and a second layout pass adds in the menu.
-@@ -230,8 +227,12 @@ public class DeskClock extends BaseActivity
+@@ -230,8 +225,12 @@ public class DeskClock extends BaseActivity
  
          mFragmentUtils = new FragmentUtils(this);
          // Mirror changes made to the selected tab into UiDataModel.
@@ -1508,7 +1517,7 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..812152902b2f1aea02ec7c9567e6c1fb
  
          // Honor changes to the selected tab from outside entities.
          UiDataModel.getUiDataModel().addTabListener(mTabChangeWatcher);
-@@ -239,44 +240,46 @@ public class DeskClock extends BaseActivity
+@@ -239,44 +238,46 @@ public class DeskClock extends BaseActivity
          mTitleView = findViewById(R.id.title_view);
      }
  
@@ -1588,7 +1597,7 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..812152902b2f1aea02ec7c9567e6c1fb
  
      @Override
      protected void onStart() {
-@@ -354,17 +357,6 @@ public class DeskClock extends BaseActivity
+@@ -354,17 +355,6 @@ public class DeskClock extends BaseActivity
          return mOptionsMenuManager.onOptionsItemSelected(item) || super.onOptionsItemSelected(item);
      }
  
@@ -1606,7 +1615,7 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..812152902b2f1aea02ec7c9567e6c1fb
      /**
       * Listens for keyboard activity for the tab fragments to handle if necessary. A tab may want to
       * respond to key presses even if they are not currently focused.
-@@ -534,15 +526,23 @@ public class DeskClock extends BaseActivity
+@@ -534,15 +524,23 @@ public class DeskClock extends BaseActivity
      }
  
      /**
@@ -1993,7 +2002,7 @@ index 169b8baf573bbd9b6f876b4cb2a8bd37b70a30e9..00000000000000000000000000000000
 -}
 diff --git a/src/com/android/deskclock/alarms/AlarmEditActivity.java b/src/com/android/deskclock/alarms/AlarmEditActivity.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..83a5a155ed96fe0d0ac693e6040d3135e422cce4
+index 0000000000000000000000000000000000000000..c60d51b9ed1d78707ffa00f5b306233e27fdc087
 --- /dev/null
 +++ b/src/com/android/deskclock/alarms/AlarmEditActivity.java
 @@ -0,0 +1,237 @@
@@ -2097,7 +2106,7 @@ index 0000000000000000000000000000000000000000..83a5a155ed96fe0d0ac693e6040d3135
 +        onClick(R.id.edit_label, v -> LabelDialogFragment.show(getSupportFragmentManager(),
 +                LabelDialogFragment.newInstance(mAlarm, mAlarm.label, null)));
 +        onClick(R.id.sound, v -> mSoundPicker.launch(
-+                RingtonePickerActivity.createAlarmRingtoneResultIntent(this, mAlarm)));
++                RingtonePickerActivity.createAlarmRingtonePickerIntent(this, mAlarm)));
 +        final View.OnClickListener clockSettings =
 +                v -> startActivity(new Intent(this, SettingsActivity.class));
 +        onClick(R.id.snooze, clockSettings);
@@ -3516,40 +3525,41 @@ index a3ae8382b35192a44237820c9b8949fab4ffd8a1..00000000000000000000000000000000
 -    }
 -}
 diff --git a/src/com/android/deskclock/ringtone/RingtonePickerActivity.java b/src/com/android/deskclock/ringtone/RingtonePickerActivity.java
-index 50c0fa544520d7d366806789bc7fc987d780643d..93a8f557aaa99b066c0bda8fd1c3ef2d0b5d6f17 100644
+index 50c0fa544520d7d366806789bc7fc987d780643d..e73bb2cc70e659371ea4acbb809a6ca7c36d6c9d 100644
 --- a/src/com/android/deskclock/ringtone/RingtonePickerActivity.java
 +++ b/src/com/android/deskclock/ringtone/RingtonePickerActivity.java
-@@ -79,6 +79,9 @@ public class RingtonePickerActivity extends ToolbarBaseActivity
-     /** Key to an extra that defines resource id to the title of this activity. */
-     private static final String EXTRA_TITLE = "extra_title";
- 
-+    /** Key to an extra that leaves storing the sound to the caller. */
-+    private static final String EXTRA_RETURN_RESULT = "extra_return_result";
-+
-     /** Key to an extra that identifies the alarm to which the selected ringtone is attached. */
-     private static final String EXTRA_ALARM_ID = "extra_alarm_id";
- 
-@@ -125,6 +128,13 @@ public class RingtonePickerActivity extends ToolbarBaseActivity
-                 .putExtra(EXTRA_DEFAULT_RINGTONE_NAME, R.string.default_alarm_ringtone_title);
-     }
- 
-+    /**
-+     * @return an intent for a caller that stores the sound itself. The result's data is the sound.
-+     */
-+    public static Intent createAlarmRingtoneResultIntent(Context context, Alarm alarm) {
-+        return createAlarmRingtonePickerIntent(context, alarm).putExtra(EXTRA_RETURN_RESULT, true);
-+    }
-+
-     /**
-      * @return an intent that launches the ringtone picker to edit the ringtone of all timers
-      */
-@@ -185,8 +195,17 @@ public class RingtonePickerActivity extends ToolbarBaseActivity
+@@ -185,32 +185,18 @@ public class RingtonePickerActivity extends ToolbarBaseActivity
      }
  
      @Override
 -    protected void onPause() {
 +    public void finish() {
++        // The alarm editor stores the sound when the user saves.
          if (mSelectedRingtoneUri != null) {
+-            if (mAlarmId != -1) {
+-                final Context context = getApplicationContext();
+-                final ContentResolver cr = getContentResolver();
+-
+-                // Start a background task to fetch the alarm whose ringtone must be updated.
+-                ExecutorService executor = Executors.newSingleThreadExecutor();
+-                Handler handler = new Handler(Looper.getMainLooper());
+-                executor.execute(() -> {
+-                    final Alarm alarm = Alarm.getAlarm(cr, mAlarmId);
+-                    if (alarm != null) {
+-                        alarm.alert = mSelectedRingtoneUri;
+-
+-                        handler.post(() -> {
+-                            DataModel.getDataModel().setDefaultAlarmRingtoneUri(alarm.alert);
+-
+-                            // Start a second background task to persist the updated alarm.
+-                            new AlarmUpdateHandler(context, null, null)
+-                                    .asyncUpdateAlarm(alarm, false, true);
+-                        });
+-                    }
+-                });
+-            } else {
+-                DataModel.getDataModel().setTimerRingtoneUri(mSelectedRingtoneUri);
+-            }
 +            setResult(RESULT_OK, new Intent().setData(mSelectedRingtoneUri));
 +        }
 +        super.finish();
@@ -3557,11 +3567,11 @@ index 50c0fa544520d7d366806789bc7fc987d780643d..93a8f557aaa99b066c0bda8fd1c3ef2d
 +
 +    @Override
 +    protected void onPause() {
-+        if (mSelectedRingtoneUri != null
-+                && !getIntent().getBooleanExtra(EXTRA_RETURN_RESULT, false)) {
-             if (mAlarmId != -1) {
-                 final Context context = getApplicationContext();
-                 final ContentResolver cr = getContentResolver();
++        if (mSelectedRingtoneUri != null && mAlarmId == -1) {
++            DataModel.getDataModel().setTimerRingtoneUri(mSelectedRingtoneUri);
+         }
+ 
+         super.onPause();
 diff --git a/src/com/android/deskclock/widget/EmptyViewController.java b/src/com/android/deskclock/widget/EmptyViewController.java
 deleted file mode 100644
 index 005378e084516769653b72394dabe55c134a2d06..0000000000000000000000000000000000000000
