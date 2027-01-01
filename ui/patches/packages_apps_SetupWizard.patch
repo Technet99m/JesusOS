@@ -89,3 +89,490 @@ diff --git a/app/src/main/res/values-sq/strings.xml b/app/src/main/res/values-sq
 -    <string name="services_metrics_label">&lt;xliff:g id=\"name\" example=\"Ndihmoni në përmirësimin e LineageOS&gt;%1$s&lt;/xliff:g&gt; duke dërguar automatikisht të dhënat diagnostikuese dhe të përdorimit te &lt;xliff:g id=\"name\" example=\"LineageOS\"&gt;%2$s&lt;/xliff:g&gt;. Ky informacion nuk mund të përdoret për të të identifikuar ty dhe u jep ndihmë ekipeve që punojnë për gjëra të tilla si jetëgjatësia e baterisë, performanca e aplikacionit dhe të reja &lt;xliff:g id=\"name\" example=\"LineageOS\"&gt;%3$s&lt;/xliff:g&gt; veçoritë.</string>
 +    <string name="services_metrics_label">%1$s duke dërguar automatikisht të dhënat diagnostikuese dhe të përdorimit te %2$s. Ky informacion nuk mund të përdoret për të të identifikuar ty dhe u jep ndihmë ekipeve që punojnë për gjëra të tilla si jetëgjatësia e baterisë, performanca e aplikacionit dhe të reja %3$s veçoritë.</string>
      <string name="services_os_nav_keys_label"><b>Përdor butonat virtualë të lundrimit</b> në vend të butonave fizikë.</string>
+diff --git a/app/Android.bp b/app/Android.bp
+index 636155a..f778159 100644
+--- a/app/Android.bp
++++ b/app/Android.bp
+@@ -25,6 +25,7 @@ android_app {
+     static_libs: [
+         "androidx.activity_activity",
+         "androidx.leanback_leanback",
++        "JesusDesign",
+         "SettingsLib",
+         "setupcompat",
+         "setupdesign",
+diff --git a/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt b/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
+index 0b721aa..15bebd4 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
+@@ -125,6 +125,24 @@ class FinishActivity : BaseSetupWizardActivity() {
+     }
+ 
+     private fun applyHomeAffordance() {
++        if (revealWallpaper && !SetupWizardUtils.isManagedProfile(this)) {
++            background.holeBackgroundColor = 0xFF191724.toInt()
++            brandLogo.setColorFilter(0xFFFFFFFF.toInt())
++            swipeHintIcon.visibility = View.GONE
++            swipeHintText.visibility = View.GONE
++            findViewById<View>(R.id.first_amen).visibility = View.VISIBLE
++            findViewById<View>(R.id.first_space).visibility = View.VISIBLE
++            findViewById<View>(R.id.first_enter).apply {
++                visibility = View.VISIBLE
++                setOnClickListener {
++                    if (finishState == FinishState.NONE) {
++                        punchLogoOutOfBackground()
++                        commitReveal()
++                    }
++                }
++            }
++            return
++        }
+         if (usesGestureNavigation()) {
+             return
+         }
+@@ -312,6 +330,8 @@ class FinishActivity : BaseSetupWizardActivity() {
+         swipeHintIcon.alpha = fade
+         swipeHintText.translationY = -rise(R.dimen.swipe_hint_text_rise) * progress
+         swipeHintText.alpha = fade
++        findViewById<View>(R.id.first_amen).alpha = fade
++        findViewById<View>(R.id.first_enter).alpha = fade
+     }
+ 
+     private fun rise(@DimenRes dimen: Int) = resources.getDimensionPixelSize(dimen).toFloat()
+diff --git a/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt b/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
+index f695e0a..39bedf9 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
+@@ -6,8 +6,12 @@
+ package org.lineageos.setupwizard
+ 
+ import android.content.Intent
++import android.graphics.RenderEffect
++import android.graphics.Shader
+ import android.os.Build
+ import android.os.Bundle
++import android.text.Spanned
++import android.text.style.RelativeSizeSpan
+ import android.util.TypedValue
+ import android.view.View
+ import android.view.ViewGroup
+@@ -51,6 +55,9 @@ class WelcomeActivity : SubBaseActivity() {
+             setupEmergencyCallButton()
+             setupDeviceInfoButton()
+             setupSkipButton()
++            val blur = 14f * resources.displayMetrics.density
++            findViewById<View>(R.id.first_glow)
++                ?.setRenderEffect(RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.DECAL))
+             fitBrandLogoToViewport()
+         }
+ 
+@@ -63,6 +70,18 @@ class WelcomeActivity : SubBaseActivity() {
+         welcomeTitle.text =
+             if (SetupWizardUtils.isManagedProfile(this)) {
+                 getString(R.string.setup_managed_profile_welcome_message)
++            } else if (template is GlifTemplate) {
++                val greeting = getString(R.string.first_greeting)
++                android.text
++                    .SpannableString("$greeting\n${getString(R.string.first_device)}")
++                    .apply {
++                        setSpan(
++                            RelativeSizeSpan(0.62f),
++                            greeting.length + 1,
++                            length,
++                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
++                        )
++                    }
+             } else {
+                 getString(R.string.setup_welcome_message, getString(R.string.os_name))
+             }
+diff --git a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
+index 2c716dc..c7b8b92 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
+@@ -256,6 +256,13 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+         if (itemEntriesResId != -1) {
+             template.setItems(itemEntriesResId)
+         }
++        if (
++            template is GlifTemplate &&
++                titleResId != -1 &&
++                SetupLog.show(glifLayout, intent, titleResId)
++        ) {
++            return
++        }
+         if (titleResId != -1) {
+             template.setHeaderText(TextUtils.expandTemplate(getText(titleResId)))
+         }
+diff --git a/app/src/main/java/org/lineageos/setupwizard/base/SetupLog.kt b/app/src/main/java/org/lineageos/setupwizard/base/SetupLog.kt
+new file mode 100644
+index 0000000..ace1601
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/setupwizard/base/SetupLog.kt
+@@ -0,0 +1,104 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.setupwizard.base
++
++import android.app.Activity
++import android.content.Intent
++import android.graphics.Typeface
++import android.os.Bundle
++import android.text.SpannableStringBuilder
++import android.text.Spanned
++import android.text.TextUtils
++import android.text.style.ForegroundColorSpan
++import android.text.style.StyleSpan
++import android.view.Gravity
++import com.google.android.setupdesign.GlifLayout
++import org.lineageos.setupwizard.EXTRA_ACTION_ID
++import org.lineageos.setupwizard.EXTRA_RESULT_CODE
++import org.lineageos.setupwizard.EXTRA_SCRIPT_URI
++import org.lineageos.setupwizard.EXTRA_WIZARD_BUNDLE
++import org.lineageos.setupwizard.R
++
++/** A short transcript of the current branch of the owner wizard. No answers or credentials. */
++internal object SetupLog {
++    private const val HISTORY = "org.jesusos.setup.steps"
++    private val steps =
++        mapOf(
++            "locale" to R.string.setup_locale,
++            "network_setup" to R.string.first_network,
++            "sim_missing" to R.string.setup_sim_missing,
++            "datetime" to R.string.setup_datetime,
++            "restore" to R.string.intro_restore_title,
++            "location_settings" to R.string.setup_location,
++            "recovery_update" to R.string.update_recovery_title,
++            "lineage_settings" to R.string.setup_services,
++            "biometric_settings" to R.string.first_biometrics,
++            "lockscreen_settings" to R.string.first_lock,
++            "theme_settings" to R.string.setup_theme,
++            "navigation_settings" to R.string.setup_navigation,
++        )
++
++    // Keep history on the back stack. Revisiting a step drops anything that followed it.
++    fun advance(result: Intent, destination: Bundle) {
++        val old = result.getBundleExtra(EXTRA_WIZARD_BUNDLE) ?: return
++        val previous = old.getString(EXTRA_ACTION_ID)
++        val history = old.getStringArray(HISTORY).orEmpty().filter { it in steps }.toMutableList()
++        if (
++            previous != null &&
++                previous in steps &&
++                result.getIntExtra(EXTRA_RESULT_CODE, 0) == Activity.RESULT_OK
++        ) {
++            history.add(previous)
++        }
++        destination.putStringArray(HISTORY, history.takeLast(2).toTypedArray())
++    }
++
++    fun show(layout: GlifLayout, intent: Intent, title: Int): Boolean {
++        val context = layout.context
++        val bundle = intent.getBundleExtra(EXTRA_WIZARD_BUNDLE) ?: return false
++        if (
++            bundle.getString(EXTRA_SCRIPT_URI) !=
++                context.getString(R.string.lineage_wizard_script_uri)
++        ) {
++            return false
++        }
++        val header = layout.headerTextView ?: return false
++        val lines = SpannableStringBuilder(context.getText(R.string.first_title))
++        val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
++        lines.setSpan(StyleSpan(Typeface.BOLD), 0, lines.length, flags)
++        val history = bundle.getStringArray(HISTORY).orEmpty()
++        for (id in history.takeLast(2)) {
++            val label = steps[id] ?: continue
++            lines.append("\n:: ").append(context.getText(label))
++            if (id == "locale") {
++                val locale = context.resources.configuration.locales[0]
++                lines.append("  ").append(locale.getDisplayName(locale))
++            }
++        }
++        val start = lines.length
++        val active =
++            if (title == R.string.loading) {
++                steps[bundle.getString(EXTRA_ACTION_ID)] ?: R.string.first_ready
++            } else title
++        lines.append("\n:: ").append(TextUtils.expandTemplate(context.getText(active)))
++        lines.setSpan(
++            ForegroundColorSpan(context.getColor(R.color.jos_accent)),
++            start,
++            lines.length,
++            flags,
++        )
++        lines.setSpan(StyleSpan(Typeface.BOLD), start, lines.length, flags)
++        layout.setHeaderText(lines)
++        header.apply {
++            gravity = Gravity.START
++            textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
++            maxLines = Int.MAX_VALUE
++            textSize = 17f
++            setLineSpacing(0f, 1.35f)
++            setTextColor(context.getColor(R.color.jos_text_muted))
++        }
++        return true
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/setupwizard/wizardmanager/WizardManager.kt b/app/src/main/java/org/lineageos/setupwizard/wizardmanager/WizardManager.kt
+index 49c1e7a..a081307 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/wizardmanager/WizardManager.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/wizardmanager/WizardManager.kt
+@@ -20,6 +20,8 @@ import org.lineageos.setupwizard.EXTRA_RESULT_CODE
+ import org.lineageos.setupwizard.EXTRA_SCRIPT_URI
+ import org.lineageos.setupwizard.EXTRA_WIZARD_BUNDLE
+ import org.lineageos.setupwizard.LOGV
++import org.lineageos.setupwizard.R
++import org.lineageos.setupwizard.base.SetupLog
+ import org.lineageos.setupwizard.util.SetupWizardUtils
+ 
+ class WizardManager : Activity() {
+@@ -104,6 +106,12 @@ class WizardManager : Activity() {
+             Bundle().apply {
+                 putString(EXTRA_SCRIPT_URI, scriptUri)
+                 putString(EXTRA_ACTION_ID, action.id)
++                if (
++                    extras?.action == ACTION_NEXT &&
++                        scriptUri == getString(R.string.lineage_wizard_script_uri)
++                ) {
++                    SetupLog.advance(extras, this)
++                }
+             }
+         intent.putExtra(EXTRA_WIZARD_BUNDLE, wizardBundle)
+         intent.addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
+diff --git a/app/src/main/res/layout-w600dp/welcome_activity.xml b/app/src/main/res/layout-w600dp/welcome_activity.xml
+index 946b94d..3ad9333 100644
+--- a/app/src/main/res/layout-w600dp/welcome_activity.xml
++++ b/app/src/main/res/layout-w600dp/welcome_activity.xml
+@@ -9,6 +9,7 @@
+     android:id="@+id/setup_wizard_layout"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
++    android:background="#191724"
+     android:layout="@layout/welcome_template">
+ 
+     <LinearLayout
+@@ -34,22 +35,35 @@
+             <LinearLayout
+                 android:layout_width="0dp"
+                 android:layout_height="wrap_content"
+-                android:layout_gravity="bottom"
++                android:layout_gravity="center_vertical"
+                 android:layout_weight="1"
+                 android:orientation="vertical">
+ 
+-                <com.google.android.setupdesign.view.SudLottieAnimationView
++                <FrameLayout
+                     android:id="@+id/brand_logo"
+-                    android:layout_width="wrap_content"
+-                    android:layout_height="@dimen/welcome_wide_logo_height"
+-                    android:adjustViewBounds="true"
+-                    app:lottie_autoPlay="true"
+-                    app:lottie_loop="true"
+-                    app:lottie_rawRes="@raw/lottie_welcome" />
++                    android:layout_width="match_parent"
++                    android:layout_height="304dp"
++                    android:importantForAccessibility="noHideDescendants"
++                    android:padding="20dp">
++
++                    <org.jesusos.design.CrossView
++                        android:id="@+id/first_glow"
++                        android:layout_width="match_parent"
++                        android:layout_height="match_parent"
++                        app:josColor="#C4A7E7" />
++
++                    <org.jesusos.design.CrossView
++                        android:layout_width="match_parent"
++                        android:layout_height="match_parent"
++                        app:josColor="#FFFFFF" />
++                </FrameLayout>
+ 
+                 <TextView
+                     android:id="@+id/welcome_title"
+                     style="@style/WelcomeTitle"
++                    android:gravity="center"
++                    android:textColor="#E0DEF4"
++                    android:textSize="26sp"
+                     android:layout_width="wrap_content"
+                     android:layout_height="wrap_content"
+                     android:hyphenationFrequency="none"
+@@ -68,7 +82,7 @@
+                 android:contentDescription="@string/accessibility_settings"
+                 app:icon="@drawable/ic_accessibility"
+                 app:iconSize="@dimen/welcome_accessibility_icon_size"
+-                app:iconTint="?attr/colorOnSurface" />
++                app:iconTint="#C4A7E7" />
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/start"
+@@ -80,12 +94,12 @@
+                 android:insetBottom="0dp"
+                 android:minWidth="@dimen/welcome_wide_start_button_min_width"
+                 android:minHeight="@dimen/welcome_footer_button_size"
+-                android:text="@string/start"
+-                android:textAppearance="?attr/textAppearanceTitleLarge"
+-                app:icon="@drawable/ic_arrow_forward"
+-                app:iconGravity="textStart"
+-                app:iconPadding="@dimen/welcome_start_button_icon_padding"
+-                app:iconSize="@dimen/welcome_start_button_icon_size" />
++                android:text="@string/first_begin"
++                android:textColor="#191724"
++                android:textAllCaps="false"
++                app:backgroundTint="#C4A7E7"
++                app:cornerRadius="10dp"
++                android:textAppearance="?attr/textAppearanceTitleLarge" />
+         </LinearLayout>
+     </LinearLayout>
+ </com.google.android.setupdesign.GlifLayout>
+diff --git a/app/src/main/res/layout/finish_activity.xml b/app/src/main/res/layout/finish_activity.xml
+index 648960e..48fb82e 100644
+--- a/app/src/main/res/layout/finish_activity.xml
++++ b/app/src/main/res/layout/finish_activity.xml
+@@ -34,6 +34,24 @@
+             android:scaleType="fitCenter"
+             android:src="@drawable/logo" />
+ 
++        <TextView
++            android:id="@+id/first_amen"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:gravity="center"
++            android:text="@string/first_amen"
++            android:textColor="#E0DEF4"
++            android:textSize="56sp"
++            android:textStyle="bold"
++            android:visibility="gone" />
++
++        <Space
++            android:id="@+id/first_space"
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="0.35"
++            android:visibility="gone" />
++
+         <LinearLayout
+             android:id="@+id/swipe_hint"
+             android:layout_width="match_parent"
+@@ -44,6 +62,17 @@
+             android:orientation="vertical"
+             android:paddingBottom="@dimen/swipe_hint_padding_bottom">
+ 
++            <android.widget.Button
++                android:id="@+id/first_enter"
++                style="@style/JosButton.Primary"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginHorizontal="20dp"
++                android:minHeight="56dp"
++                android:text="@string/first_enter"
++                android:textSize="18sp"
++                android:visibility="gone" />
++
+             <ImageView
+                 android:id="@+id/swipe_hint_icon"
+                 android:layout_width="@dimen/swipe_hint_icon_size"
+diff --git a/app/src/main/res/layout/welcome_activity.xml b/app/src/main/res/layout/welcome_activity.xml
+index f5f1c11..e9fbcdc 100644
+--- a/app/src/main/res/layout/welcome_activity.xml
++++ b/app/src/main/res/layout/welcome_activity.xml
+@@ -8,7 +8,8 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:id="@+id/setup_wizard_layout"
+     android:layout_width="match_parent"
+-    android:layout_height="match_parent">
++    android:layout_height="match_parent"
++    android:background="#191724">
+ 
+     <LinearLayout
+         android:layout_width="match_parent"
+@@ -20,14 +21,24 @@
+             android:layout_height="0dp"
+             android:layout_weight="2" />
+ 
+-        <com.google.android.setupdesign.view.SudLottieAnimationView
++        <FrameLayout
+             android:id="@+id/brand_logo"
+             android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:adjustViewBounds="true"
+-            app:lottie_autoPlay="true"
+-            app:lottie_loop="true"
+-            app:lottie_rawRes="@raw/lottie_welcome" />
++            android:layout_height="304dp"
++            android:importantForAccessibility="noHideDescendants"
++            android:padding="20dp">
++
++            <org.jesusos.design.CrossView
++                android:id="@+id/first_glow"
++                android:layout_width="match_parent"
++                android:layout_height="match_parent"
++                app:josColor="#C4A7E7" />
++
++            <org.jesusos.design.CrossView
++                android:layout_width="match_parent"
++                android:layout_height="match_parent"
++                app:josColor="#FFFFFF" />
++        </FrameLayout>
+ 
+         <Space
+             android:layout_width="match_parent"
+@@ -46,6 +57,9 @@
+             <TextView
+                 android:id="@+id/welcome_title"
+                 style="@style/WelcomeTitle"
++            android:gravity="center"
++            android:textColor="#E0DEF4"
++            android:textSize="26sp"
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+                 android:hyphenationFrequency="none" />
+@@ -70,7 +84,7 @@
+                 android:contentDescription="@string/accessibility_settings"
+                 app:icon="@drawable/ic_accessibility"
+                 app:iconSize="@dimen/welcome_accessibility_icon_size"
+-                app:iconTint="?attr/colorOnSurface" />
++                app:iconTint="#C4A7E7" />
+ 
+             <Space
+                 android:layout_width="0dp"
+@@ -86,12 +100,12 @@
+                 android:insetTop="0dp"
+                 android:insetBottom="0dp"
+                 android:minHeight="@dimen/welcome_footer_button_size"
+-                android:text="@string/start"
+-                android:textAppearance="?attr/textAppearanceTitleLarge"
+-                app:icon="@drawable/ic_arrow_forward"
+-                app:iconGravity="textStart"
+-                app:iconPadding="@dimen/welcome_start_button_icon_padding"
+-                app:iconSize="@dimen/welcome_start_button_icon_size" />
++                android:text="@string/first_begin"
++                android:textColor="#191724"
++                android:textAllCaps="false"
++                app:backgroundTint="#C4A7E7"
++                app:cornerRadius="10dp"
++                android:textAppearance="?attr/textAppearanceTitleLarge" />
+         </LinearLayout>
+     </LinearLayout>
+ </com.google.android.setupdesign.GlifLayout>
+diff --git a/app/src/main/res/values/first_start.xml b/app/src/main/res/values/first_start.xml
+new file mode 100644
+index 0000000..32c58c9
+--- /dev/null
++++ b/app/src/main/res/values/first_start.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="first_greeting">Peace be with you</string>
++    <string name="first_device">this phone runs jesus os</string>
++    <string name="first_begin">Begin</string>
++    <string name="first_title">jesus os setup</string>
++    <string name="first_network">Wi-Fi</string>
++    <string name="first_lock">Screen lock</string>
++    <string name="first_biometrics">Biometrics</string>
++    <string name="first_ready">Getting ready</string>
++    <string name="first_amen">Amen</string>
++    <string name="first_enter">Enter</string>
++</resources>
