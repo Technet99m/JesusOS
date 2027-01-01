@@ -255,14 +255,7 @@ public final class LiveActivity extends ManagerActivity implements ServiceConnec
             bound = false;
         }
         super.onPause();
-        if (previous != null)
-            WORK.execute(
-                    () -> {
-                        try {
-                            previous.session().discard();
-                        } catch (StoreException | IllegalStateException ignored) {
-                        }
-                    });
+        if (previous != null) WORK.execute(previous::discardPending);
     }
 
     @Override

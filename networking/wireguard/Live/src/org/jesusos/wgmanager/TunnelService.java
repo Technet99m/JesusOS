@@ -60,6 +60,9 @@ public final class TunnelService extends VpnService implements TunnelBackend {
                 @Override
                 public void onReceive(Context context, Intent intent) {
                     if (!Intent.ACTION_SHUTDOWN.equals(intent.getAction())) return;
+                    // Android 17's ShutdownThread sets FOREGROUND for a device shutdown.
+                    // UserController also sends ACTION_SHUTDOWN when just a profile stops.
+                    if ((intent.getFlags() & Intent.FLAG_RECEIVER_FOREGROUND) == 0) return;
                     synchronized (controller) {
                         if (revoked || devices.isEmpty()) return;
                         Set<String> active = new HashSet<>();
@@ -79,6 +82,13 @@ public final class TunnelService extends VpnService implements TunnelBackend {
     @Override
     public IBinder onBind(Intent intent) {
         return SERVICE_INTERFACE.equals(intent.getAction()) ? super.onBind(intent) : binder;
+    }
+
+    // A pause can arrive before the first open. Never consume a restore while unbinding.
+    void discardPending() {
+        synchronized (controller) {
+            if (manager != null) manager.discard();
+        }
     }
 
     ManagerSession session() throws StoreException {

@@ -40,10 +40,15 @@ public final class BootReceiver extends BroadcastReceiver {
         }
     }
 
-    private static boolean pending(Context context) {
+    private static synchronized boolean pending(Context context) {
         int previous = state(context).getInt("boot", -1);
         // A locked boot may be followed by another reboot before BOOT_COMPLETED is sent.
-        return previous >= 0 && previous < boot(context);
+        if (previous < 0) return false;
+        if (previous < boot(context)) return true;
+        // A profile can restart without a reboot. Drop its old selection before slot reuse.
+        if (!context.deleteSharedPreferences(SNAPSHOT))
+            throw new IllegalStateException("Cannot discard WireGuard startup state");
+        return false;
     }
 
     /** Both the activity and boot worker come through here before any slot can be reused. */
