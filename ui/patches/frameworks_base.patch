@@ -1584,10 +1584,10 @@ index 0000000000000000000000000000000000000000..e513910818effdc6faa77c0bc4a96c6d
 +</resources>
 diff --git a/packages/SystemUI/res/values/jesus_strings.xml b/packages/SystemUI/res/values/jesus_strings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..5c32c5f2bb1315cf7a0252105b62397d373fa5e1
+index 0000000000000000000000000000000000000000..2a4511f81000173d4a18a843054ba0bdc76e76f4
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_strings.xml
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,47 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -1614,6 +1614,7 @@ index 0000000000000000000000000000000000000000..5c32c5f2bb1315cf7a0252105b62397d
 +    <string name="jesus_shade_edit">Edit</string>
 +    <string name="jesus_shade_edit_title">Edit tiles</string>
 +    <string name="jesus_shade_edit_hint">Drag tiles to move them. Drop them here to remove. Gaps stay empty.</string>
++    <string name="jesus_shade_edit_hint_hold">Hold and drag tiles to move them. Drop them here to remove. Gaps stay empty.</string>
 +    <string name="jesus_shade_not_shown">Not shown</string>
 +    <string name="jesus_shade_reset">Reset</string>
 +    <string name="jesus_shade_done">Done</string>
@@ -4340,10 +4341,10 @@ index 9f4d35f60578dafaf0661f43e58c315d3ca84537..42f1cd42feb4c76ef07b04bfa767a54d
  }
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeEditor.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeEditor.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d833d3e56
+index 0000000000000000000000000000000000000000..3748522347f33b07938f91a0e4aea8fb347d3415
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/qs/panels/shade/ShadeEditor.kt
-@@ -0,0 +1,622 @@
+@@ -0,0 +1,635 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -4410,6 +4411,7 @@ index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d
 +import androidx.compose.ui.graphics.PathEffect
 +import androidx.compose.ui.graphics.drawscope.Stroke
 +import androidx.compose.ui.graphics.drawscope.clipRect
++import androidx.compose.ui.input.pointer.PointerInputChange
 +import androidx.compose.ui.input.pointer.PointerInputScope
 +import androidx.compose.ui.input.pointer.pointerInput
 +import androidx.compose.ui.layout.LayoutCoordinates
@@ -4531,7 +4533,7 @@ index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d
 +        }
 +    }
 +
-+    val gridFrame: @Composable (Modifier) -> Unit = { gridModifier ->
++    val gridFrame: @Composable (Modifier, Boolean) -> Unit = { gridModifier, low ->
 +        // One empty row at the end to drop things on
 +        val rows = layout.rows() + 1
 +        Box(
@@ -4553,14 +4555,16 @@ index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d
 +                    onDrag = { drag -> dragged = drag?.let { it.copy(from = it.from - origin) } },
 +                    onDragBy = { by -> dragged = dragged?.let { it.copy(by = it.by + by) } },
 +                    onDrop = ::drop,
++                    holdToDrag = low,
 +                )
 +            }
 +        }
 +    }
-+    val hiddenFrame: @Composable (Modifier) -> Unit = { hiddenModifier ->
++    val hiddenFrame: @Composable (Modifier, Boolean) -> Unit = { hiddenModifier, low ->
 +        NotShown(
 +            tiles = tiles.filter { layout.get(it.tileSpec.spec) == null },
 +            liftedId = dragged?.item?.id,
++            holdToDrag = low,
 +            modifier = hiddenModifier.onGloballyPositioned { notShown = it.boundsInRoot() },
 +            onAdd = { id -> viewModel.latest.let { change(it.withTiles(it.tiles() + id)) } },
 +            onDrag = { drag -> dragged = drag?.let { it.copy(from = it.from - origin) } },
@@ -4591,12 +4595,12 @@ index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d
 +                    Modifier.weight(1f).then(scrolling),
 +                    verticalArrangement = spacedBy(16.dp),
 +                ) {
-+                    gridFrame(Modifier)
-+                    hiddenFrame(Modifier.heightIn(max = 600.dp))
++                    gridFrame(Modifier, low)
++                    hiddenFrame(Modifier.heightIn(max = 600.dp), low)
 +                }
 +            } else {
-+                gridFrame(Modifier.weight(1f, fill = false).then(scrolling))
-+                hiddenFrame(Modifier.heightIn(min = 120.dp, max = 260.dp))
++                gridFrame(Modifier.weight(1f, fill = false).then(scrolling), low)
++                hiddenFrame(Modifier.heightIn(min = 120.dp, max = 260.dp), low)
 +            }
 +            Row(Modifier.fillMaxWidth(), horizontalArrangement = SpaceBetween) {
 +                TextButton(onClick = viewModel::reset) {
@@ -4684,6 +4688,7 @@ index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d
 +    onDrag: (Dragged?) -> Unit,
 +    onDragBy: (Offset) -> Unit,
 +    onDrop: () -> Unit,
++    holdToDrag: Boolean,
 +) {
 +    var bounds by remember { mutableStateOf(Rect.Zero) }
 +    val currentItem by rememberUpdatedState(item)
@@ -4739,14 +4744,17 @@ index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d
 +                stateDescription = position
 +                customActions = actions
 +            }
-+            .pointerInput(item.id) {
-+                detectDragGestures(
-+                    onDragStart = { onDrag(Dragged(currentItem, bounds.topLeft)) },
-+                    onDragEnd = onDrop,
-+                    onDragCancel = { onDrag(null) },
-+                ) { change, by ->
++            .pointerInput(item.id, holdToDrag) {
++                val start = { _: Offset -> onDrag(Dragged(currentItem, bounds.topLeft)) }
++                val move = { change: PointerInputChange, by: Offset ->
 +                    change.consume()
 +                    onDragBy(by)
++                }
++                if (holdToDrag) {
++                    // A plain swipe scrolls to the tiles further down
++                    detectDragGesturesAfterLongPress(start, onDrop, { onDrag(null) }, move)
++                } else {
++                    detectDragGestures(start, onDrop, { onDrag(null) }, move)
 +                }
 +            }
 +    ) {
@@ -4759,8 +4767,8 @@ index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d
 +                        .toPx()
 +                }
 +            LengthHandle(
-+                Modifier.align(Alignment.BottomCenter).pointerInput(item.id, pitch) {
-+                    resizeBy(pitch, { currentItem.height }) {
++                Modifier.align(Alignment.BottomCenter).pointerInput(item.id, pitch, holdToDrag) {
++                    resizeBy(pitch, holdToDrag, { currentItem.height }) {
 +                        onChange(layout().resize(item.id, it))
 +                    }
 +                }
@@ -4772,21 +4780,23 @@ index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d
 +/** Follows the finger in whole rows. */
 +private suspend fun PointerInputScope.resizeBy(
 +    pitch: Float,
++    holdFirst: Boolean,
 +    height: () -> Int,
 +    resize: (Int) -> Unit,
 +) {
 +    var start = 0
 +    var moved = 0f
-+    detectVerticalDragGestures(
-+        onDragStart = {
-+            start = height()
-+            moved = 0f
-+        }
-+    ) { change, by ->
++    val begin = { _: Offset ->
++        start = height()
++        moved = 0f
++    }
++    val move = { change: PointerInputChange, by: Float ->
 +        change.consume()
 +        moved += by
 +        resize(start + Math.round(moved / pitch))
 +    }
++    if (holdFirst) detectDragGesturesAfterLongPress(begin) { change, by -> move(change, by.y) }
++    else detectVerticalDragGestures(begin, onVerticalDrag = move)
 +}
 +
 +@Composable
@@ -4805,6 +4815,7 @@ index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d
 +private fun NotShown(
 +    tiles: List<EditTileViewModel>,
 +    liftedId: String?,
++    holdToDrag: Boolean,
 +    modifier: Modifier,
 +    onAdd: (String) -> Unit,
 +    onDrag: (Dragged?) -> Unit,
@@ -4875,7 +4886,10 @@ index 0000000000000000000000000000000000000000..2f117d5cf132cddc301a11fb2bfc849d
 +                }
 +            }
 +            Text(
-+                stringResource(R.string.jesus_shade_edit_hint),
++                stringResource(
++                    if (holdToDrag) R.string.jesus_shade_edit_hint_hold
++                    else R.string.jesus_shade_edit_hint
++                ),
 +                color = colors.onSurfaceVariant,
 +                style = MaterialTheme.typography.bodySmall,
 +            )
@@ -6908,22 +6922,54 @@ index 311d0bfe6dd3b944b75885f80c439d36105a3ed9..71cb165372c8b5c80135f840401ce279
              layoutParams.height = newSystemIconsHeight;
              systemIconsContainer.setLayoutParams(layoutParams);
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
-index 433bccf4c0108dbf285f39b1e9b5383a60fda61a..7ab5ce66479d7dc08d85533109c990a2f65e9658 100644
+index 433bccf4c0108dbf285f39b1e9b5383a60fda61a..8b413352e32242cfcfc948e4e82828a15ceec740 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
-@@ -1699,6 +1699,10 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+@@ -86,6 +86,7 @@ import com.android.systemui.shade.ui.ShadeColors;
+ import com.android.systemui.statusbar.notification.stack.ViewState;
+ import com.android.systemui.statusbar.policy.ConfigurationController;
+ import com.android.systemui.statusbar.policy.KeyguardStateController;
++import com.android.systemui.util.Utils;
+ import com.android.systemui.util.wakelock.DelayedWakeLock;
+ import com.android.systemui.util.wakelock.WakeLock;
+ import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor;
+@@ -681,6 +682,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+         applyState();
  
+         mScrimInFront.setBlendWithMainColor(state.shouldBlendWithMainColor());
++        updateRoomForKeyguardBar(oldState);
+ 
+         // Cancel blanking transitions that were pending before we requested a new state
+         if (mPendingFrameCallback != null) {
+@@ -1697,8 +1699,26 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+         return ShadeColors.shadePanel(mContext, isBlurCurrentlySupported(), true);
+     }
+ 
++    /** The PIN page keeps the bar of the lock screen, also when it opens in front of everything. */
++    private void updateRoomForKeyguardBar(ScrimState oldState) {
++        if (oldState == ScrimState.BOUNCER_SCRIMMED
++                && (mState == ScrimState.KEYGUARD || mState == ScrimState.UNLOCKED)) {
++            // The front scrim still fades out
++            return;
++        }
++        boolean keepBar = Flags.bouncerUiRevamp() && mState == ScrimState.BOUNCER_SCRIMMED
++                && oldState == ScrimState.KEYGUARD && !mKeyguardOccluded;
++        mScrimInFront.setTranslationY(
++                keepBar ? Utils.getStatusBarHeaderHeightKeyguard(mContext) : 0);
++    }
++
      private void onThemeChanged() {
          updateThemeColors();
-+        if (mState == ScrimState.KEYGUARD) {
-+            // Its surface has the colour of the theme, and no other state may come for a while
++        if (mState == ScrimState.KEYGUARD || mState == ScrimState.BOUNCER
++                || mState == ScrimState.BOUNCER_SCRIMMED) {
++            // Their surface has the colour of the theme, and no other state may come for a while
 +            applyState();
 +        }
          scheduleUpdate();
      }
  
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimState.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimState.java
-index 6c20ebc232253d7dd882cbc1b0b9ab2d316c8e03..a8c2d14bd10a811c80fbd250e98cb58a9ab20f2a 100644
+index 6c20ebc232253d7dd882cbc1b0b9ab2d316c8e03..165f810d8dc6c7a769230f09de3c715fc565a471 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimState.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimState.java
 @@ -102,6 +102,16 @@ public enum ScrimState {
@@ -6943,6 +6989,35 @@ index 6c20ebc232253d7dd882cbc1b0b9ab2d316c8e03..a8c2d14bd10a811c80fbd250e98cb58a
          }
  
          @Override
+@@ -163,8 +173,11 @@ public enum ScrimState {
+                     mNotifAlpha = previousState.getNotifAlpha();
+                 } else {
+                     mNotifAlpha = 0f;
+-                    mBehindAlpha = 0f;
++                    // Stays behind the bar of the lock screen, which the front scrim leaves free
++                    mBehindAlpha = previousState == KEYGUARD ? previousState.getBehindAlpha() : 0f;
+                 }
++                mBehindTint =
++                        previousState == KEYGUARD ? mBouncerSurfaceColor : Color.TRANSPARENT;
+                 mFrontAlpha = ScrimState.getColorAlpha(mBouncerSurfaceColor);
+                 mFrontTint = mBouncerSurfaceColor;
+                 return;
+@@ -173,6 +186,15 @@ public enum ScrimState {
+             mFrontAlpha = mDefaultScrimAlpha;
+         }
+ 
++        @Override
++        public void setBouncerSurfaceColor(int surfaceColor) {
++            super.setBouncerSurfaceColor(surfaceColor);
++            if (Flags.bouncerUiRevamp()) {
++                mFrontTint = surfaceColor;
++                if (mBehindTint != Color.TRANSPARENT) mBehindTint = surfaceColor;
++            }
++        }
++
+         @Override
+         public boolean shouldBlendWithMainColor() {
+             return !Flags.bouncerUiRevamp();
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
 index 7366cbce90812c3cbbc3541abfebcf7265585f22..0244b6052a52ff5815b6c30a74d0eb761ca5e0e0 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
