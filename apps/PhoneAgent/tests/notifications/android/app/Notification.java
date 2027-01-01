@@ -24,6 +24,11 @@ public class Notification {
     public int flags, visibility = VISIBILITY_PRIVATE;
     public Bundle extras = new Bundle();
     public Action[] actions;
+    public String shortcut;
+
+    public String getShortcutId() {
+        return shortcut;
+    }
 
     public static class Action {
         public static final int SEMANTIC_ACTION_NONE = 0;

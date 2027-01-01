@@ -60,6 +60,12 @@ final class NotificationNote {
 
         List<Message> messages = new ArrayList<>();
 
+        /**
+         * How the app tells its chats and people apart, such as keys and addresses. They only go
+         * into the digest, so that somebody else with the same name is another version.
+         */
+        List<String> identity = new ArrayList<>();
+
         /** Its reply, or null. The button's label and position, and the key of its text. */
         String reply;
     }
@@ -193,7 +199,8 @@ final class NotificationNote {
             add(hash, draft.key, draft.app, draft.label, Integer.toString(draft.uid));
             add(hash, draft.title, draft.detail, draft.text, Boolean.toString(draft.secret));
             add(hash, draft.reply == null ? "" : "reply " + draft.reply);
-            add(hash, draft.groupChat + " " + draft.named);
+            add(hash, draft.groupChat + " " + draft.named, "" + draft.identity.size());
+            for (String id : draft.identity) add(hash, id);
             for (Message m : draft.messages)
                 add(hash, m.from, m.text, m.time + " " + m.outgoing);
             return Base64.getEncoder().encodeToString(hash.digest());

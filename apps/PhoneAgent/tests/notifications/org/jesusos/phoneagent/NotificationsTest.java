@@ -746,6 +746,40 @@ public final class NotificationsTest {
             same(0, intent.sent.size());
         }
 
+        // Somebody else with the same name, text and reply button. Only what the app uses to tell
+        // them apart is different, and it can also come or go.
+        for (String title : new String[] {null, "Family"}) {
+            String[][] before = {
+                {"private1", null, null},
+                {null, "tel:private1", null},
+                {null, null, "private1"},
+                {null, null, null}
+            };
+            String[][] after = {
+                {"private2", null, null},
+                {null, "tel:private2", null},
+                {null, null, "private2"},
+                {"private2", null, null}
+            };
+            for (int i = 0; i < before.length; i++) {
+                reset();
+                PendingIntent intent = intent(CHAT);
+                StatusBarNotification swapped = person(title, intent, after[i]);
+                String id = post(person(title, intent, before[i]));
+                String read =
+                        ok("notifications.list", "{}") + "" + ok("notifications.history", "{}");
+                same(false, read.contains("private"));
+                meanwhile = () -> show(swapped);
+                error("stale", "notifications.reply", reply(id, "x"));
+                same(false, (asked.title + asked.text + asked.app).contains("private"));
+                same(0, intent.sent.size());
+                // The new one can be answered once it was read.
+                meanwhile = () -> {};
+                ok("notifications.reply", reply(onlyId(ok("notifications.list", "{}")), "x"));
+                same(1, intent.sent.size());
+            }
+        }
+
         // Only a message without any sender is the user's own.
         for (Person sender : new Person[] {unnamed, hidden, null}) {
             reset();
@@ -772,6 +806,16 @@ public final class NotificationsTest {
         JSONObject read = only(ok("notifications.list", "{}"));
         same(true, read.get("redacted"));
         same(false, read.toString().contains("493021"));
+    }
+
+    /** Anna, with the key, address and shortcut that her app knows her by. */
+    private static StatusBarNotification person(
+            String title, PendingIntent intent, String... identity) {
+        Person anna = new Person("Anna", identity[0]);
+        anna.uri = identity[1];
+        StatusBarNotification posted = people(title, intent, false, anna);
+        posted.getNotification().shortcut = identity[2];
+        return posted;
     }
 
     /** First whether the app calls it a group, then who wrote. */

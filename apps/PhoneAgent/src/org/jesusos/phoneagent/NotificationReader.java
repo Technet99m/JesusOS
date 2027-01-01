@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.os.Parcelable;
 import android.service.notification.StatusBarNotification;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /** Takes the text and the reply out of a notification. Anything in it can be wrong or hostile. */
@@ -63,9 +62,10 @@ final class NotificationReader {
         if (draft.text.isEmpty()) draft.text = lines(extras);
         if (draft.text.isEmpty())
             draft.text = text(extras.getCharSequence(Notification.EXTRA_TEXT));
+        identify(draft, "shortcut", notification.getShortcutId());
         // Some apps show several people without calling it a group.
         draft.groupChat =
-                messages(extras, draft.messages) > 1
+                messages(extras, draft) > 1
                         || extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION);
         Reply reply = reply(posted);
         draft.reply = reply == null ? null : reply.facts();
@@ -142,7 +142,7 @@ final class NotificationReader {
     }
 
     /** Returns how many different people wrote them, without the phone's owner. */
-    private static int messages(Bundle extras, List<NotificationNote.Message> into) {
+    private static int messages(Bundle extras, NotificationNote.Draft into) {
         Parcelable[] saved =
                 extras.getParcelableArray(Notification.EXTRA_MESSAGES, Parcelable.class);
         Set<String> people = new HashSet<>();
@@ -155,13 +155,20 @@ final class NotificationReader {
             if (message.getDataUri() != null) text = (text + " [attachment]").trim();
             String name = sender == null ? "" : text(sender.getName());
             // A name can change or belong to two people. Its key can't.
-            if (sender != null)
+            if (sender != null) {
                 people.add(sender.getKey() == null ? "name " + name : "key " + sender.getKey());
-            into.add(
+                identify(into, "key", sender.getKey());
+                identify(into, "uri", sender.getUri());
+            }
+            into.messages.add(
                     new NotificationNote.Message(
                             name, text, message.getTimestamp(), sender == null));
         }
         return people.size();
+    }
+
+    private static void identify(NotificationNote.Draft into, String kind, String id) {
+        into.identity.add(id == null ? "no " + kind : kind + " " + id);
     }
 
     private static String text(CharSequence value) {
