@@ -161,9 +161,8 @@ final class NotificationReader {
             // Only that there is a picture or file, never its address.
             if (message.getDataUri() != null) text = (text + " [attachment]").trim();
             String name = sender == null ? "" : text(sender.getName());
-            // A name can change or belong to two people. Its key can't.
             if (sender != null) {
-                people.add(sender.getKey() == null ? "name " + name : "key " + sender.getKey());
+                people.add(person(sender));
                 identify(into, "key", sender.getKey());
                 identify(into, "uri", sender.getUri());
                 title |= name.equals(into.title) && !same(sender, owner);
@@ -177,11 +176,29 @@ final class NotificationReader {
         return title;
     }
 
+    /**
+     * The best that the app gives to tell people apart. A name can change or belong to two people,
+     * so it is the last choice. Somebody with a key in one message and none in another counts
+     * twice, which only means that there is no reply.
+     */
+    private static String person(Person person) {
+        if (known(person.getKey())) return "key " + person.getKey();
+        if (known(person.getUri())) return "uri " + person.getUri();
+        return "name " + text(person.getName());
+    }
+
+    /** Compares the best that both have. */
     private static boolean same(Person sender, Person owner) {
         if (owner == null) return false;
-        if (sender.getKey() != null && owner.getKey() != null)
+        if (known(sender.getKey()) && known(owner.getKey()))
             return sender.getKey().equals(owner.getKey());
+        if (known(sender.getUri()) && known(owner.getUri()))
+            return sender.getUri().equals(owner.getUri());
         return text(sender.getName()).equals(text(owner.getName()));
+    }
+
+    private static boolean known(String id) {
+        return id != null && !id.isBlank();
     }
 
     private static void identify(NotificationNote.Draft into, String kind, String id) {

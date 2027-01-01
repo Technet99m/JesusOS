@@ -112,8 +112,8 @@ final class NotificationStore {
             return old;
         }
         // An app can renew the reply of an unchanged notification. That ends the old ID but is
-        // nothing new to read.
-        Entry entry = new Entry(note, action, now, same ? old.sequence : 0);
+        // nothing new to read, and doesn't keep it any longer.
+        Entry entry = new Entry(note, action, same ? old.seen : now, same ? old.sequence : 0);
         active.put(note.key, entry);
         if (old != null) retire(old);
         if (entry.sequence != 0) replace(old, entry);

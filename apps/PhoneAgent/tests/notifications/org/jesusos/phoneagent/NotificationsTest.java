@@ -349,6 +349,26 @@ public final class NotificationsTest {
         SystemClock.elapsed++;
         same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
 
+        // A new reply button for the same text doesn't keep it longer. New text starts again.
+        reset();
+        id = post(chat("a", "Anna", "Lunch?", intent));
+        SystemClock.elapsed += NotificationStore.KEEP_MS;
+        PendingIntent latest = intent(CHAT);
+        renewed = post(chat("a", "Anna", "Lunch?", latest));
+        same(false, id.equals(renewed));
+        same(renewed, onlyId(ok("notifications.history", "{}")));
+        SystemClock.elapsed++;
+        same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+        latest = intent(CHAT);
+        renewed = post(chat("a", "Anna", "Lunch?", latest));
+        same(0, ok("notifications.history", "{}").getJSONArray("notifications").length());
+        // It is still showing, so it can still be answered.
+        ok("notifications.reply", reply(renewed, "x"));
+        same(1, latest.sent.size());
+        post(chat("a", "Anna", "Dinner?", latest));
+        SystemClock.elapsed += NotificationStore.KEEP_MS;
+        same(1, ok("notifications.history", "{}").getJSONArray("notifications").length());
+
         // Lockdown and an app the user blocked.
         reset();
         post(chat("a", "Anna", "Lunch?", intent));
@@ -719,11 +739,15 @@ public final class NotificationsTest {
         Person anna = new Person("Anna", null), eve = new Person("Eve", null);
         Person other = new Person("Anna", "2"), same = new Person("Ann", "2");
         Person unnamed = new Person(null, null), hidden = new Person("\u200b", null);
+        Person home = at("Anna", null, "tel:1"), work = at("Anna", null, "tel:2");
 
         // Without a name for the group nobody knows who gets the reply.
         Object[][] unclear = {
             {true, anna}, {true, anna, eve}, {false, anna, eve}, {false, anna, other},
             {false, anna, unnamed}, {true, (Person) null},
+            // The same name at two addresses, or only one of them known.
+            {false, home, work}, {false, home, anna}, {false, home, other},
+            {false, at("Anna", "", "tel:1"), at("Anna", " ", "tel:2")},
         };
         for (Object[] one : unclear) {
             reset();
@@ -736,7 +760,12 @@ public final class NotificationsTest {
         }
 
         // One person, also with the user's own messages or a changed name.
-        for (Object[] one : new Object[][] {{false, anna, null, anna}, {false, other, same}}) {
+        Object[][] single = {
+            {false, anna, null, anna}, {false, other, same}, {false, home, at("Ann", "", "tel:1")},
+            {false, at("Anna", "2", "tel:1"), at("Anna", "2", "tel:2")},
+            {false, at("Anna", null, " "), anna},
+        };
+        for (Object[] one : single) {
             reset();
             ok("notifications.reply", reply(post(people(null, intent(CHAT), one)), "x"));
             same(true, asked.text.startsWith("To: Anna\n"));
@@ -799,6 +828,9 @@ public final class NotificationsTest {
             {owner, unnamed}, {owner, (Person) null}, {owner, owner}, {owner, unnamed, null},
             {owner, new Person("Me", "me")}, {keyless, owner}, {keyless, keyless},
             {owner, anna, unnamed}, {owner, anna, owner},
+            // The owner under another name, but at the same address.
+            {at("Owner", null, "tel:1"), home}, {at("Owner", "me", "tel:1"), home},
+            {at("Anna", null, " "), home}, {at("Anna", "", null), other},
         };
         for (Object[] one : nobody) {
             reset();
@@ -815,7 +847,12 @@ public final class NotificationsTest {
         reset();
         StatusBarNotification odd = people(null, intent(CHAT), false, eve);
         unclear(odd);
-        for (Object[] one : new Object[][] {{owner, anna}, {owner, anna, null}, {keyless, anna}}) {
+        Object[][] known = {
+            {owner, anna}, {owner, anna, null}, {keyless, anna},
+            // Somebody who has the owner's name, but not the address or key.
+            {work, home}, {at("Anna", "me", "tel:1"), other},
+        };
+        for (Object[] one : known) {
             reset();
             ok(
                     "notifications.reply",
@@ -851,12 +888,17 @@ public final class NotificationsTest {
         same(false, read.toString().contains("493021"));
     }
 
+    private static Person at(String name, String key, String uri) {
+        Person person = new Person(name, key);
+        person.uri = uri;
+        return person;
+    }
+
     /** Anna, with the key, address and shortcut that her app knows her by. */
     private static StatusBarNotification person(
             String title, PendingIntent intent, String... identity) {
-        Person anna = new Person("Anna", identity[0]);
-        anna.uri = identity[1];
-        StatusBarNotification posted = people(title, intent, false, anna);
+        StatusBarNotification posted =
+                people(title, intent, false, at("Anna", identity[0], identity[1]));
         posted.getNotification().shortcut = identity[2];
         return posted;
     }
