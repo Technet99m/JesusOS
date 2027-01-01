@@ -35,7 +35,7 @@ public final class MonitorWidget extends AppWidgetProvider {
     private static final float CORE_SP = 17, CHAR = .6f;
     private static final float VALUE_TEXT_SP = 13, STAT_TEXT_SP = 12, SIDE_TEXT_SP = 11;
     // What a row of the smallest layout must hold: "mem 100%", and with words "down 877K".
-    private static final float SMALL_LETTERS = 8.01f, SMALL_HEAD = 7.01f;
+    private static final float SMALL_LETTERS = 8.01f, SMALL_HEAD = 7.2f;
     private static final int SMALL_WORDS = 9;
     private static final int[] SMALL_TEXTS = {
         R.id.mem_label, R.id.mem_used, R.id.rx_label, R.id.rx, R.id.tx_label, R.id.tx
