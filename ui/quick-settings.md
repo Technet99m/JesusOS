@@ -2,7 +2,7 @@
 
 Swipe down from the right half of the status bar to expand Quick Settings. Start on the left for notifications. The center line belongs to the right half. The starting side stays in effect as you drag, including across the center. The split uses the full display width in the current orientation. A cutout or right-to-left text does not move it.
 
-**Status bar → Quick pulldown** in Settings lets you pick Left, Right or Off. New profiles start on Right. Lineage stored Off as a value even for people who never changed the default. Upgrades keep that value, so select Right once if both sides still open notifications. The shortcut applies on the unlocked single shade. Keyguard, split shade, TalkBack touch exploration, two-finger expansion and pointer shortcuts keep their existing behavior.
+**Status bar → Quick pulldown** in Settings lets you pick Left, Right or Off. New profiles start on Right. Earlier builds stored Off as a value even for people who never changed the default. Upgrades keep that value, so select Right once if both sides still open notifications. The shortcut applies on the unlocked single shade. Keyguard, split shade, TalkBack touch exploration, two-finger expansion and pointer shortcuts keep their existing behavior.
 
 ## Controls
 

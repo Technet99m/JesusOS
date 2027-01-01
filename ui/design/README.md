@@ -98,7 +98,7 @@ adb install "$apk"
 adb shell am start -S -n org.jesusos.gallery/.GalleryActivity --es state review
 ```
 
-Use the layout name as the `state`. Check light and dark, and 1.5× font size. These captures use the stock LineageOS palette and font.
+Use the layout name as the `state`. Check light and dark, and 1.5× font size. These captures use the stock upstream palette and font.
 
 ![Dark theme](screenshots/dark.webp)
 

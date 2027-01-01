@@ -30,11 +30,29 @@ public final class PaletteCheck {
             pairs.add(new String[] {"on_" + accent + "_container", accent + "_container"});
         }
 
+        // The keyboard draws icons and small hints on its keys. Icons need 3:1 (WCAG 1.4.11).
+        // Hints repeat what the symbols page shows and keep the same minimum.
+        List<String[]> keys =
+                List.of(
+                        new String[] {"primary", "surface_container_highest"},
+                        new String[] {"on_surface_variant", "surface_container_highest"});
+
         int count = 0;
         int failed = 0;
         double lowest = Double.MAX_VALUE;
         for (var entry : NamedPalette.BY_SEED.entrySet()) {
             for (boolean dark : new boolean[] {true, false}) {
+                for (String[] pair : keys) {
+                    double contrast = ColorUtils.calculateContrast(
+                            entry.getValue().resolve(pair[0], dark, 0),
+                            entry.getValue().resolve(pair[1], dark, 0));
+                    count++;
+                    if (contrast < 3) {
+                        failed++;
+                        System.out.printf("%06X %s: %s on keys is %.2f%n", entry.getKey(),
+                                dark ? "dark" : "light", pair[0], contrast);
+                    }
+                }
                 for (String[] pair : pairs) {
                     double contrast = ColorUtils.calculateContrast(
                             entry.getValue().resolve(pair[0], dark, 0),

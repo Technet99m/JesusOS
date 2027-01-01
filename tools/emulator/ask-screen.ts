@@ -332,7 +332,7 @@ export async function setupAgent(
   await selected(sh);
   await requireNoAccess(sh);
   await install(dir, command);
-  // On a fresh phone drive the real LineageOS device-specific wizard step.
+  // On a fresh phone drive the real JesusOS device-specific wizard step.
   // Tests which skip that wizard exercise the existing-install fallback.
   await sh(
     wizard

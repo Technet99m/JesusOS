@@ -80,7 +80,7 @@ am instrument -w -r --user 0 -e phase theme_start org.jesusos.phoneagenttests/.T
 
 Run `theme_stop` or `theme_takeover` right after `theme_start`, in place of `theme_on`. Both need a light theme. `theme_takeover` waits up to 30 seconds for a Settings screen that has stopped moving. If it fails at `plain_text`, no safe point was found and nothing was touched. An agent action that lands between the last check and the touch also fails the phase, so hold the next decision while it runs if you can.
 
-`theme_off` and `theme_on` compare the current configuration with `UiModeManager` and don't use accessibility. A schedule or Battery Saver matches neither. LineageOS starts with the dark theme on, so a fresh guest may need `theme_restore` first.
+`theme_off` and `theme_on` compare the current configuration with `UiModeManager` and don't use accessibility. A schedule or Battery Saver matches neither. JesusOS starts with the dark theme on, so a fresh guest may need `theme_restore` first.
 
 ## Parcel fixtures
 

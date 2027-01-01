@@ -17,7 +17,7 @@
   jobs=${JOBS:-4}
   [[ $jobs =~ ^[1-9][0-9]*$ ]] || fail "JOBS must be a positive integer"
   [[ -f build/envsetup.sh && -f vendor/lineage/build/target/product/lineage_sdk_phone_x86_64.mk ]] ||
-    fail "Run from the root of the synced LineageOS platform"
+    fail "Run from the root of the synced JesusOS platform"
   # Pin the staged product across lunch, both m invocations and evidence capture.
   [[ ! -L vendor ]] || fail "Use a real vendor directory"
   exec 9<vendor || fail "Cannot open vendor directory"

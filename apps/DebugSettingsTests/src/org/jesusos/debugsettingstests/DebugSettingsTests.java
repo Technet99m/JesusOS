@@ -20,7 +20,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.concurrent.TimeoutException;
 
-/** UI-only opt-in and cleanup for one disposable LineageOS emulator. */
+/** UI-only opt-in and cleanup for one disposable JesusOS emulator. */
 public final class DebugSettingsTests extends Instrumentation {
     private static final String SETTINGS = "com.android.settings";
     private static final String HOME = "com.android.launcher3";
@@ -132,7 +132,9 @@ public final class DebugSettingsTests extends Instrumentation {
         require((self.getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0);
         require(Build.VERSION.SDK_INT == 37 && "userdebug".equals(Build.TYPE));
         require("lineage_sdk_phone_x86_64".equals(Build.PRODUCT));
-        require("LineageOS Android SDK built for x86_64".equals(Build.MODEL));
+        require(
+                "JesusOS Android SDK built for x86_64".equals(Build.MODEL)
+                        || "LineageOS Android SDK built for x86_64".equals(Build.MODEL));
         require("emu64x".equals(Build.DEVICE) && "x86_64".equals(Build.SUPPORTED_ABIS[0]));
         ApplicationInfo settings = self.getPackageManager().getApplicationInfo(SETTINGS, 0);
         require((settings.flags & ApplicationInfo.FLAG_SYSTEM) != 0);

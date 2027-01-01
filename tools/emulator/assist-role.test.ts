@@ -320,7 +320,7 @@ for (const cleanupFails of [false, true]) {
 }
 
 for (const lineage of [false, true]) {
-  test(`distinguish sideloaded and built-in panel on ${lineage ? "Lineage" : "stock"}`, async () => {
+  test(`distinguish sideloaded and built-in panel on ${lineage ? "JesusOS" : "stock"}`, async () => {
     const ok = guest(lineage, true);
     await ok.run();
     expect(ok.holder).toBe("");
@@ -335,7 +335,7 @@ for (const lineage of [false, true]) {
     await expect(other.run()).rejects.toThrow("flags");
     expect(other.keys).toHaveLength(0);
   });
-  test(`system assist and Back from three approved ${lineage ? "Lineage" : "stock"} activities`, async () => {
+  test(`system assist and Back from three approved ${lineage ? "JesusOS" : "stock"} activities`, async () => {
     const g = guest(lineage);
     await g.run();
     expect(g.keys).toEqual(

@@ -35,7 +35,7 @@ export function imageInfo(kind: string, source: string) {
     !fingerprint.includes(`/${product}/`) ||
     !fingerprint.includes(":userdebug/")
   )
-    throw Error("Expected a LineageOS phone userdebug fingerprint");
+    throw Error("Expected a JesusOS phone userdebug fingerprint");
   return { kind, dir, target: "android-37", tag: "lineage", fingerprint };
 }
 
