@@ -268,6 +268,463 @@ index 28438a8bdc394d8f8f9b3568995477596c271ae0..1e16e31a1d65677c70aeb3d5308e7900
 +    <include layout="@layout/clock_tabs" />
  
  </LinearLayout>
+diff --git a/res/layout-land/stopwatch_buttons.xml b/res/layout-land/stopwatch_buttons.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..9e60241eadf055f2611f6da24d811dae13903de2
+--- /dev/null
++++ b/res/layout-land/stopwatch_buttons.xml
+@@ -0,0 +1,29 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- All in one row, to leave room for the time -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:baselineAligned="false"
++    android:orientation="horizontal"
++    android:paddingHorizontal="@dimen/jos_space_4"
++    android:paddingVertical="@dimen/stopwatch_row_space">
++
++    <android.widget.Button
++        android:id="@+id/stopwatch_left"
++        style="@style/ClockAction"
++        android:layout_marginEnd="@dimen/jos_space_2" />
++
++    <android.widget.Button
++        android:id="@+id/stopwatch_share"
++        style="@style/ClockAction"
++        android:layout_marginEnd="@dimen/jos_space_2"
++        android:text="@string/sw_share_button" />
++
++    <android.widget.Button
++        android:id="@+id/stopwatch_right"
++        style="@style/ClockAction.Main" />
++</LinearLayout>
+diff --git a/res/layout-land/stopwatch_fragment.xml b/res/layout-land/stopwatch_fragment.xml
+index 7cc0c5d74614833ccf502d89952a40db360a87f3..26aaf9f429ce8e74f845bc570b68e7585b9713ab 100644
+--- a/res/layout-land/stopwatch_fragment.xml
++++ b/res/layout-land/stopwatch_fragment.xml
+@@ -1,61 +1,41 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (C) 2012 The Android Open Source Project
+-
+-     Licensed under the Apache License, Version 2.0 (the "License");
+-     you may not use this file except in compliance with the License.
+-     You may obtain a copy of the License at
+-
+-          http://www.apache.org/licenses/LICENSE-2.0
+-
+-     Unless required by applicable law or agreed to in writing, software
+-     distributed under the License is distributed on an "AS IS" BASIS,
+-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-     See the License for the specific language governing permissions and
+-     limitations under the License.
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
+ -->
+-
+-<LinearLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:baselineAligned="false"
+-    android:orientation="horizontal"
+-    android:layout_gravity="center_vertical">
+-
+-    <!-- Left gutter. -->
+-    <Space
+-        android:layout_width="0dp"
+-        android:layout_height="match_parent"
+-        android:layout_weight="@integer/gutter_width_percent" />
+-
+-    <!-- Guttered content. -->
+-    <com.android.deskclock.stopwatch.StopwatchLandscapeLayout
+-        android:layout_width="0dp"
+-        android:layout_height="match_parent"
+-        android:layout_weight="@integer/guttered_content_width_percent">
+-
+-        <FrameLayout
+-            android:id="@+id/stopwatch_time_wrapper"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_gravity="center">
+-
+-            <include layout="@layout/stopwatch_time" />
+-
+-        </FrameLayout>
+-
+-        <androidx.recyclerview.widget.RecyclerView
+-            android:id="@+id/laps_list"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:clipToPadding="false" />
+-
+-    </com.android.deskclock.stopwatch.StopwatchLandscapeLayout>
+-<!--
+-    &lt;!&ndash; Right gutter. &ndash;&gt;
+-    <Space
+-        android:layout_width="0dp"
+-        android:layout_height="match_parent"
+-        android:layout_weight="@integer/gutter_width_percent" />-->
+-
++    android:orientation="vertical">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="0dp"
++        android:layout_weight="1"
++        android:baselineAligned="false"
++        android:orientation="horizontal">
++
++        <ViewStub
++            android:id="@+id/stopwatch_time_stub"
++            android:layout_width="0dp"
++            android:layout_height="match_parent"
++            android:layout_weight="1" />
++
++        <org.jesusos.design.FramedGroup
++            android:id="@+id/laps"
++            android:layout_width="0dp"
++            android:layout_height="match_parent"
++            android:layout_marginEnd="@dimen/jos_space_4"
++            android:layout_weight="1"
++            app:josTitle="@string/laps">
++
++            <androidx.recyclerview.widget.RecyclerView
++                android:id="@+id/laps_list"
++                android:layout_width="match_parent"
++                android:layout_height="match_parent" />
++        </org.jesusos.design.FramedGroup>
++    </LinearLayout>
++
++    <include layout="@layout/stopwatch_buttons" />
+ </LinearLayout>
+diff --git a/res/layout-land/stopwatch_time.xml b/res/layout-land/stopwatch_time.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..6e8717ba9c4465e68425d19349c82c30b88aea7a
+--- /dev/null
++++ b/res/layout-land/stopwatch_time.xml
+@@ -0,0 +1,42 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Landscape is not tall, so the squares get what the hundredths leave. -->
++<androidx.constraintlayout.widget.ConstraintLayout
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/stopwatch_time_wrapper"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:background="?android:attr/selectableItemBackground"
++    android:focusable="true"
++    android:paddingHorizontal="@dimen/jos_space_4"
++    android:paddingVertical="@dimen/jos_space_1">
++
++    <com.android.deskclock.widget.SquareTimeView
++        android:id="@+id/stopwatch_time_text"
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        app:layout_constrainedHeight="true"
++        app:layout_constraintBottom_toTopOf="@id/stopwatch_hundredths_text"
++        app:layout_constraintEnd_toEndOf="parent"
++        app:layout_constraintStart_toStartOf="parent"
++        app:layout_constraintTop_toTopOf="parent"
++        app:layout_constraintVertical_chainStyle="packed" />
++
++    <TextView
++        android:id="@+id/stopwatch_hundredths_text"
++        style="@style/JosText.Note"
++        android:layout_width="0dp"
++        android:fontFeatureSettings="tnum"
++        android:gravity="center"
++        android:importantForAccessibility="no"
++        android:paddingTop="@dimen/jos_space_2"
++        android:textSize="28sp"
++        app:layout_constraintBottom_toBottomOf="parent"
++        app:layout_constraintEnd_toEndOf="parent"
++        app:layout_constraintStart_toStartOf="parent"
++        app:layout_constraintTop_toBottomOf="@id/stopwatch_time_text" />
++</androidx.constraintlayout.widget.ConstraintLayout>
+diff --git a/res/layout-land/stopwatch_time_beside.xml b/res/layout-land/stopwatch_time_beside.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b2591d7f69f5a48f05f4c176728c0076acd9076
+--- /dev/null
++++ b/res/layout-land/stopwatch_time_beside.xml
+@@ -0,0 +1,42 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The screen is short, so the hundredths stand beside the squares. -->
++<androidx.constraintlayout.widget.ConstraintLayout
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/stopwatch_time_wrapper"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:background="?android:attr/selectableItemBackground"
++    android:focusable="true"
++    android:layoutDirection="ltr"
++    android:paddingHorizontal="@dimen/jos_space_4"
++    android:paddingVertical="@dimen/jos_space_1">
++
++    <com.android.deskclock.widget.SquareTimeView
++        android:id="@+id/stopwatch_time_text"
++        android:layout_width="wrap_content"
++        android:layout_height="match_parent"
++        app:layout_constrainedWidth="true"
++        app:layout_constraintEnd_toStartOf="@id/stopwatch_hundredths_text"
++        app:layout_constraintHorizontal_chainStyle="packed"
++        app:layout_constraintStart_toStartOf="parent" />
++
++    <TextView
++        android:id="@+id/stopwatch_hundredths_text"
++        style="@style/JosText.Note"
++        android:layout_width="56dp"
++        android:layout_height="match_parent"
++        android:autoSizeMaxTextSize="28sp"
++        android:autoSizeMinTextSize="8sp"
++        android:autoSizeTextType="uniform"
++        android:fontFeatureSettings="tnum"
++        android:gravity="center"
++        android:importantForAccessibility="no"
++        android:maxLines="1"
++        app:layout_constraintEnd_toEndOf="parent"
++        app:layout_constraintStart_toEndOf="@id/stopwatch_time_text" />
++</androidx.constraintlayout.widget.ConstraintLayout>
+diff --git a/res/layout-land/timer_item.xml b/res/layout-land/timer_item.xml
+deleted file mode 100644
+index de5acef6af0fbdb62825dbf213f9c4173fc2f285..0000000000000000000000000000000000000000
+--- a/res/layout-land/timer_item.xml
++++ /dev/null
+@@ -1,146 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2023 The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-
+-<!-- This TimerItem excludes the circle because not enough space exists. -->
+-<com.android.deskclock.timer.TimerItem
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    xmlns:tools="http://schemas.android.com/tools"
+-    android:layout_width="wrap_content"
+-    android:layout_height="match_parent"
+-    android:layout_marginStart="8dp"
+-    android:layout_marginEnd="8dp"
+-    android:layout_marginBottom="8dp"
+-    android:background="@drawable/alarm_background"
+-    android:padding="8dp">
+-
+-    <TextView
+-        android:id="@+id/timer_label"
+-        android:layout_width="0dp"
+-        android:layout_height="wrap_content"
+-        android:gravity="start"
+-        android:ellipsize="end"
+-        android:paddingStart="8dp"
+-        android:paddingEnd="8dp"
+-        android:layout_margin="8dp"
+-        android:hint="@string/label"
+-        android:maxLines="1"
+-        android:textAlignment="viewStart"
+-        android:textAppearance="@style/TimerLabelTextAppearance"
+-        android:background="?attr/selectableItemBackground"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/close"
+-        app:layout_constraintTop_toTopOf="parent"
+-        tools:text="@string/label"/>
+-
+-    <com.google.android.material.button.MaterialButton
+-        style="?attr/materialIconButtonStyle"
+-        android:id="@+id/close"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:contentDescription="@string/timer_delete"
+-        app:icon="@drawable/ic_close_circle"
+-        app:iconTint="@null"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <androidx.constraintlayout.widget.ConstraintLayout
+-        android:id="@+id/time_container"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        android:orientation="vertical"
+-        android:gravity="center_vertical|center_horizontal"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/add_one_min"
+-        app:layout_constraintTop_toBottomOf="@id/timer_label"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintWidth_min="150dp">
+-
+-        <com.android.deskclock.widget.AutoSizingTextView
+-            android:id="@+id/timer_time_text"
+-            style="@style/display_time"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_gravity="center"
+-            android:includeFontPadding="false"
+-            android:paddingStart="16dp"
+-            android:paddingEnd="16dp"
+-            android:textSize="40sp"
+-            app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toTopOf="parent"
+-            tools:text="01:23" />
+-
+-        <com.google.android.material.button.MaterialButton
+-            style="?attr/materialIconButtonStyle"
+-            android:id="@+id/reset"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_gravity="center_horizontal"
+-            android:contentDescription="@string/timer_reset"
+-            android:minWidth="@dimen/touch_target_min_size"
+-            android:minHeight="@dimen/touch_target_min_size"
+-            app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toBottomOf="@+id/timer_time_text"
+-            app:icon="@drawable/ic_reset"
+-            app:iconTint="?attr/colorPrimary" />
+-
+-    </androidx.constraintlayout.widget.ConstraintLayout>
+-
+-    <Space
+-        android:id="@+id/space_after_close"
+-        android:layout_width="0dp"
+-        android:layout_height="8dp"
+-        app:layout_constraintTop_toBottomOf="@id/close"
+-        app:layout_constraintBottom_toTopOf="@id/add_one_min"
+-        app:layout_constraintStart_toEndOf="@id/time_container"
+-        app:layout_constraintEnd_toEndOf="@id/add_one_min"/>
+-
+-    <com.google.android.material.button.MaterialButton
+-        android:id="@+id/add_one_min"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:contentDescription="@string/timer_plus_one"
+-        android:maxLines="1"
+-        android:padding="16dp"
+-        android:text="@string/timer_add_minute"
+-        android:textSize="20sp"
+-        android:fontFamily="sans-serif-medium"
+-        app:backgroundTint="?attr/colorTertiary"
+-        app:tint="?attr/colorOnTertiaryContainer"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintBottom_toTopOf="@id/space_after_add_one_min"
+-        app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Medium"/>
+-
+-    <Space
+-        android:id="@+id/space_after_add_one_min"
+-        android:layout_width="0dp"
+-        android:layout_height="8dp"
+-        app:layout_constraintBottom_toTopOf="@id/play_pause"
+-        app:layout_constraintStart_toStartOf="@id/add_one_min"
+-        app:layout_constraintEnd_toEndOf="@id/add_one_min"/>
+-
+-    <com.google.android.material.button.MaterialButton
+-        android:id="@+id/play_pause"
+-        android:layout_width="0dp"
+-        android:layout_height="wrap_content"
+-        android:contentDescription="@string/timer_start"
+-        android:padding="16dp"
+-        app:backgroundTint="?attr/colorPrimary"
+-        app:icon="@drawable/ic_play_pause"
+-        app:iconTint="?attr/colorOnPrimary"
+-        app:iconGravity="textStart"
+-        app:iconPadding="0dp"
+-        app:iconSize="24dp"
+-        app:layout_constraintStart_toStartOf="@id/add_one_min"
+-        app:layout_constraintEnd_toEndOf="@id/add_one_min"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Medium" />
+-
+-</com.android.deskclock.timer.TimerItem>
+diff --git a/res/layout-w320dp-h320dp-land/stopwatch_fragment.xml b/res/layout-w320dp-h320dp-land/stopwatch_fragment.xml
+deleted file mode 100644
+index 5dda82f9dea37aac8ef3b8c1e60179c9c3f5c484..0000000000000000000000000000000000000000
+--- a/res/layout-w320dp-h320dp-land/stopwatch_fragment.xml
++++ /dev/null
+@@ -1,66 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (C) 2012 The Android Open Source Project
+-
+-     Licensed under the Apache License, Version 2.0 (the "License");
+-     you may not use this file except in compliance with the License.
+-     You may obtain a copy of the License at
+-
+-          http://www.apache.org/licenses/LICENSE-2.0
+-
+-     Unless required by applicable law or agreed to in writing, software
+-     distributed under the License is distributed on an "AS IS" BASIS,
+-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-     See the License for the specific language governing permissions and
+-     limitations under the License.
+--->
+-
+-<LinearLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:baselineAligned="false"
+-    android:orientation="horizontal">
+-
+-    <!-- Left gutter. -->
+-    <Space
+-        android:layout_width="0dp"
+-        android:layout_height="match_parent"
+-        android:layout_weight="@integer/gutter_width_percent" />
+-
+-    <!-- Guttered content. -->
+-    <com.android.deskclock.stopwatch.StopwatchLandscapeLayout
+-        android:layout_width="0dp"
+-        android:layout_height="match_parent"
+-        android:layout_weight="@integer/guttered_content_width_percent">
+-
+-        <com.android.deskclock.TimerCircleFrameLayout
+-            android:id="@+id/stopwatch_time_wrapper"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_gravity="center">
+-
+-            <include layout="@layout/stopwatch_time" />
+-
+-            <!-- Sufficient space exists to include the bounding stopwatch circle. -->
+-            <com.android.deskclock.stopwatch.StopwatchCircleView
+-                android:id="@+id/stopwatch_circle"
+-                android:layout_width="match_parent"
+-                android:layout_height="match_parent" />
+-
+-        </com.android.deskclock.TimerCircleFrameLayout>
+-
+-        <androidx.recyclerview.widget.RecyclerView
+-            android:id="@+id/laps_list"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:clipToPadding="false" />
+-
+-    </com.android.deskclock.stopwatch.StopwatchLandscapeLayout>
+-
+-    <!-- Right gutter. -->
+-    <Space
+-        android:layout_width="0dp"
+-        android:layout_height="match_parent"
+-        android:layout_weight="@integer/gutter_width_percent" />
+-
+-</LinearLayout>
 diff --git a/res/layout/alarm_activity.xml b/res/layout/alarm_activity.xml
 index 2a634cae7a51236120019d932fdcb6f4b35fb46a..0162112e13be7a06e8d6cea48178a9b65b18b82f 100644
 --- a/res/layout/alarm_activity.xml
@@ -1219,7 +1676,7 @@ index b2c04b1e77ab99f6c3d82327c90beaaead7e1a92..00000000000000000000000000000000
 -    tools:text="08:30" />
 diff --git a/res/layout/clock_tabs.xml b/res/layout/clock_tabs.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..fa1e34ac0755506f0d9ce6d56b1627aec5441f02
+index 0000000000000000000000000000000000000000..5563a50d526da2b54c87b123e266927ee7bd2ab1
 --- /dev/null
 +++ b/res/layout/clock_tabs.xml
 @@ -0,0 +1,33 @@
@@ -1234,8 +1691,8 @@ index 0000000000000000000000000000000000000000..fa1e34ac0755506f0d9ce6d56b1627ae
 +    android:layout_width="match_parent"
 +    android:layout_height="wrap_content"
 +    android:paddingHorizontal="@dimen/jos_space_4"
-+    android:paddingTop="@dimen/jos_space_2"
-+    android:paddingBottom="@dimen/jos_space_4">
++    android:paddingTop="@dimen/clock_tabs_top"
++    android:paddingBottom="@dimen/clock_tabs_bottom">
 +
 +    <TextView
 +        android:id="@+id/page_alarm"
@@ -1405,6 +1862,765 @@ index b7b879801ab5f6cd000607ffc355b96b071d8661..14869b1d9eb60d199626784b6dc30ead
 +        </LinearLayout>
      </ScrollView>
  </FrameLayout>
+diff --git a/res/layout/lap_view.xml b/res/layout/lap_view.xml
+index e05df2144f9b5c59cb95f29cccb2eeb83260ae24..3376d4c748d49a933a1aed6bc99d01e2f1617511 100644
+--- a/res/layout/lap_view.xml
++++ b/res/layout/lap_view.xml
+@@ -1,56 +1,57 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (C) 2012 The Android Open Source Project
+-
+-     Licensed under the Apache License, Version 2.0 (the "License");
+-     you may not use this file except in compliance with the License.
+-     You may obtain a copy of the License at
+-
+-          http://www.apache.org/licenses/LICENSE-2.0
+-
+-     Unless required by applicable law or agreed to in writing, software
+-     distributed under the License is distributed on an "AS IS" BASIS,
+-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-     See the License for the specific language governing permissions and
+-     limitations under the License.
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
+ -->
+-
+-<LinearLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
++    android:gravity="center_vertical"
+     android:layoutDirection="ltr"
+-    android:paddingTop="@dimen/body_font_padding"
+-    android:paddingBottom="@dimen/body_font_padding"
+-    android:gravity="center"
+-    android:orientation="horizontal">
++    android:orientation="horizontal"
++    android:paddingVertical="@dimen/stopwatch_row_space">
+ 
+     <TextView
+         android:id="@+id/lap_number"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:layout_marginEnd="16dp"
++        style="@style/JosText.Note"
++        android:layout_width="0dp"
++        android:layout_weight="5"
++        android:autoSizeMaxTextSize="16sp"
++        android:autoSizeMinTextSize="5sp"
++        android:autoSizeStepGranularity="0.5sp"
++        android:autoSizeTextType="uniform"
+         android:fontFeatureSettings="tnum"
+         android:gravity="start"
+-        android:textAllCaps="false"
+-        android:textAppearance="@style/SecondaryLabelTextAppearance" />
++        android:maxLines="1"
++        android:paddingEnd="@dimen/lap_gap"
++        android:textSize="16sp" />
+ 
+     <TextView
+         android:id="@+id/lap_time"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:layout_marginEnd="16dp"
++        style="@style/JosText"
++        android:layout_width="0dp"
++        android:layout_weight="8"
++        android:autoSizeMaxTextSize="16sp"
++        android:autoSizeMinTextSize="5sp"
++        android:autoSizeStepGranularity="0.5sp"
++        android:autoSizeTextType="uniform"
+         android:fontFeatureSettings="tnum"
+         android:gravity="end"
+-        android:textAllCaps="false"
+-        android:textAppearance="@style/PrimaryLabelTextAppearance" />
++        android:maxLines="1"
++        android:paddingEnd="@dimen/lap_gap"
++        android:textSize="16sp" />
+ 
+     <TextView
+         android:id="@+id/lap_total"
+-        android:layout_height="wrap_content"
+-        android:layout_width="wrap_content"
++        style="@style/JosText.Note"
++        android:layout_width="0dp"
++        android:layout_weight="9"
++        android:autoSizeMaxTextSize="16sp"
++        android:autoSizeMinTextSize="5sp"
++        android:autoSizeStepGranularity="0.5sp"
++        android:autoSizeTextType="uniform"
+         android:fontFeatureSettings="tnum"
+         android:gravity="end"
+-        android:textAllCaps="false"
+-        android:textAppearance="@style/PrimaryLabelTextAppearance" />
+-
++        android:maxLines="1"
++        android:textSize="16sp" />
+ </LinearLayout>
+diff --git a/res/layout/stopwatch_buttons.xml b/res/layout/stopwatch_buttons.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4f4f9d2c2475e32be17509be60730a6599e48b2
+--- /dev/null
++++ b/res/layout/stopwatch_buttons.xml
+@@ -0,0 +1,35 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:orientation="vertical"
++    android:paddingHorizontal="@dimen/jos_space_4"
++    android:paddingVertical="@dimen/jos_space_2">
++
++    <android.widget.Button
++        android:id="@+id/stopwatch_share"
++        style="@style/JosButton"
++        android:layout_width="match_parent"
++        android:layout_marginBottom="@dimen/jos_space_1"
++        android:text="@string/sw_share_button" />
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:baselineAligned="false"
++        android:orientation="horizontal">
++
++        <android.widget.Button
++            android:id="@+id/stopwatch_left"
++            style="@style/ClockAction"
++            android:layout_marginEnd="@dimen/jos_space_2" />
++
++        <android.widget.Button
++            android:id="@+id/stopwatch_right"
++            style="@style/ClockAction.Main" />
++    </LinearLayout>
++</LinearLayout>
+diff --git a/res/layout/stopwatch_fragment.xml b/res/layout/stopwatch_fragment.xml
+index f5d81695cec061ada320815df916ad47c7bd3783..fdd695ec9f54119df958ca3c25e57a41ee02bed9 100644
+--- a/res/layout/stopwatch_fragment.xml
++++ b/res/layout/stopwatch_fragment.xml
+@@ -1,85 +1,33 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (C) 2012 The Android Open Source Project
+-
+-     Licensed under the Apache License, Version 2.0 (the "License");
+-     you may not use this file except in compliance with the License.
+-     You may obtain a copy of the License at
+-
+-          http://www.apache.org/licenses/LICENSE-2.0
+-
+-     Unless required by applicable law or agreed to in writing, software
+-     distributed under the License is distributed on an "AS IS" BASIS,
+-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-     See the License for the specific language governing permissions and
+-     limitations under the License.
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
+ -->
+-
+-<androidx.constraintlayout.widget.ConstraintLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+-    xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:baselineAligned="false"
+-    android:gravity="center"
+     android:orientation="vertical">
+ 
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/left_guideline"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent=".1" />
+-
+-    <androidx.constraintlayout.widget.Guideline
+-        android:id="@+id/right_guideline"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        app:layout_constraintGuide_percent=".9" />
+-
+-    <androidx.constraintlayout.widget.ConstraintLayout
+-        android:id="@+id/stopwatch_time_wrapper"
+-        android:layout_width="0dp"
++    <ViewStub
++        android:id="@+id/stopwatch_time_stub"
++        android:layout_width="match_parent"
+         android:layout_height="0dp"
+-        app:layout_constraintTop_toTopOf="parent"
+-        app:layout_constraintBottom_toTopOf="@id/laps_list"
+-        app:layout_constraintStart_toStartOf="@id/left_guideline"
+-        app:layout_constraintEnd_toStartOf="@id/right_guideline"
+-        app:layout_constraintDimensionRatio="1:1"
+-        app:layout_constraintHeight_max="@dimen/max_stopwatch_circle_size">
+-
+-        <!-- Sufficient space exists to include the bounding stopwatch circle. -->
+-        <include
+-            layout="@layout/stopwatch_time"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toTopOf="parent" />
+-
+-        <com.android.deskclock.stopwatch.StopwatchCircleView
+-            android:id="@+id/stopwatch_circle"
+-            android:layout_width="0dp"
+-            android:layout_height="0dp"
+-            app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintLeft_toLeftOf="parent"
+-            app:layout_constraintRight_toRightOf="parent"
+-            app:layout_constraintTop_toTopOf="parent" />
++        android:layout_weight="1" />
+ 
+-    </androidx.constraintlayout.widget.ConstraintLayout>
+-
+-    <androidx.recyclerview.widget.RecyclerView
+-        android:id="@+id/laps_list"
+-        android:layout_width="0dp"
++    <org.jesusos.design.FramedGroup
++        android:id="@+id/laps"
++        android:layout_width="match_parent"
+         android:layout_height="0dp"
+-        android:clipToPadding="false"
+-        android:paddingBottom="@dimen/fab_container_height"
+-        app:layout_constraintTop_toBottomOf="@id/stopwatch_time_wrapper"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        tools:visibility="visible"/>
+-
+-</androidx.constraintlayout.widget.ConstraintLayout>
++        android:layout_marginHorizontal="@dimen/jos_space_4"
++        android:layout_weight="1"
++        app:josTitle="@string/laps">
++
++        <androidx.recyclerview.widget.RecyclerView
++            android:id="@+id/laps_list"
++            android:layout_width="match_parent"
++            android:layout_height="match_parent" />
++    </org.jesusos.design.FramedGroup>
++
++    <include layout="@layout/stopwatch_buttons" />
++</LinearLayout>
+diff --git a/res/layout/stopwatch_time.xml b/res/layout/stopwatch_time.xml
+index d71498b7712204d1c13ea2c1a55847e63a6bd6e3..bd9f7adf4ac900812b90deb0bdadfb16e528e8ab 100644
+--- a/res/layout/stopwatch_time.xml
++++ b/res/layout/stopwatch_time.xml
+@@ -1,52 +1,30 @@
+-<?xml version="1.0" encoding="utf-8"?><!-- Copyright (C) 2016 The Android Open Source Project
+-
+-     Licensed under the Apache License, Version 2.0 (the "License");
+-     you may not use this file except in compliance with the License.
+-     You may obtain a copy of the License at
+-
+-          http://www.apache.org/licenses/LICENSE-2.0
+-
+-     Unless required by applicable law or agreed to in writing, software
+-     distributed under the License is distributed on an "AS IS" BASIS,
+-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-     See the License for the specific language governing permissions and
+-     limitations under the License.
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
+ -->
+-
++<!-- Tapping the time starts or pauses the stopwatch -->
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:tools="http://schemas.android.com/tools"
+-    android:layout_width="wrap_content"
++    android:id="@+id/stopwatch_time_wrapper"
++    android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+-    android:layout_gravity="center"
+-    android:baselineAligned="true"
+-    android:duplicateParentState="true"
+-    android:layoutDirection="ltr"
+-    android:orientation="horizontal">
++    android:background="?android:attr/selectableItemBackground"
++    android:focusable="true"
++    android:gravity="center"
++    android:orientation="vertical"
++    android:padding="@dimen/jos_space_4">
+ 
+-    <com.android.deskclock.widget.AutoSizingTextView
++    <com.android.deskclock.widget.SquareTimeView
+         android:id="@+id/stopwatch_time_text"
+-        style="@style/display_time"
+-        android:layout_width="0dp"
+-        android:layout_height="wrap_content"
+-        android:layout_weight="1"
+-        android:duplicateParentState="true"
+-        android:includeFontPadding="false"
+-        android:paddingEnd="3dp"
+-        android:paddingStart="30dp"
+-        android:textSize="72sp"
+-        tools:text="1"/>
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content" />
+ 
+     <TextView
+         android:id="@+id/stopwatch_hundredths_text"
+-        style="@style/display_time"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:duplicateParentState="true"
+-        android:fontFamily="sans-serif"
+-        android:includeFontPadding="false"
+-        android:paddingEnd="30dp"
+-        android:paddingStart="3dp"
+-        android:textSize="42sp"
+-        tools:text="23"/>
+-
++        style="@style/JosText.Note"
++        android:fontFeatureSettings="tnum"
++        android:gravity="center"
++        android:importantForAccessibility="no"
++        android:paddingTop="@dimen/jos_space_3"
++        android:textSize="28sp" />
+ </LinearLayout>
+diff --git a/res/layout/stopwatch_time_beside.xml b/res/layout/stopwatch_time_beside.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..b72855f052b13b355c1766ae72d81fb768323a8b
+--- /dev/null
++++ b/res/layout/stopwatch_time_beside.xml
+@@ -0,0 +1,46 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The screen is short, so the hundredths stand beside the squares. -->
++<androidx.constraintlayout.widget.ConstraintLayout
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/stopwatch_time_wrapper"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:background="?android:attr/selectableItemBackground"
++    android:focusable="true"
++    android:layoutDirection="ltr"
++    android:paddingHorizontal="@dimen/jos_space_4"
++    android:paddingVertical="@dimen/jos_space_1">
++
++    <com.android.deskclock.widget.SquareTimeView
++        android:id="@+id/stopwatch_time_text"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        app:layout_constrainedWidth="true"
++        app:layout_constraintBottom_toBottomOf="parent"
++        app:layout_constraintEnd_toStartOf="@id/stopwatch_hundredths_text"
++        app:layout_constraintHorizontal_chainStyle="packed"
++        app:layout_constraintStart_toStartOf="parent"
++        app:layout_constraintTop_toTopOf="parent" />
++
++    <TextView
++        android:id="@+id/stopwatch_hundredths_text"
++        style="@style/JosText.Note"
++        android:layout_width="56dp"
++        android:layout_height="@dimen/jos_touch"
++        android:autoSizeMaxTextSize="28sp"
++        android:autoSizeMinTextSize="8sp"
++        android:autoSizeTextType="uniform"
++        android:fontFeatureSettings="tnum"
++        android:gravity="center"
++        android:importantForAccessibility="no"
++        android:maxLines="1"
++        app:layout_constraintBottom_toBottomOf="parent"
++        app:layout_constraintEnd_toEndOf="parent"
++        app:layout_constraintStart_toEndOf="@id/stopwatch_time_text"
++        app:layout_constraintTop_toTopOf="parent" />
++</androidx.constraintlayout.widget.ConstraintLayout>
+diff --git a/res/layout/timer_add.xml b/res/layout/timer_add.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..1c7412b202d75444c35439ba6ea971bf098dac20
+--- /dev/null
++++ b/res/layout/timer_add.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<TextView xmlns:android="http://schemas.android.com/apk/res/android"
++    style="@style/JosText.Note"
++    android:layout_marginHorizontal="@dimen/jos_space_4"
++    android:layout_marginBottom="@dimen/jos_space_4"
++    android:background="?android:attr/selectableItemBackground"
++    android:drawableEnd="@drawable/ic_add_24dp"
++    android:drawableTint="@color/jos_accent"
++    android:gravity="center_vertical"
++    android:minHeight="@dimen/jos_touch"
++    android:paddingHorizontal="@dimen/jos_space_4"
++    android:text="@string/timer_add_timer"
++    android:textSize="16sp" />
+diff --git a/res/layout/timer_content_below.xml b/res/layout/timer_content_below.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..f32e9010e6d25459b57219e7906b823d9c10ff85
+--- /dev/null
++++ b/res/layout/timer_content_below.xml
+@@ -0,0 +1,51 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<merge xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <TextView
++        android:id="@+id/timer_time_text"
++        style="@style/JosText.Title"
++        android:layout_height="96dp"
++        android:accessibilityHeading="false"
++        android:autoSizeMaxTextSize="72sp"
++        android:autoSizeTextType="uniform"
++        android:fontFeatureSettings="tnum"
++        android:gravity="center"
++        android:maxLines="1" />
++
++    <!-- Tapping the length and name changes the name -->
++    <TextView
++        android:id="@+id/timer_label"
++        style="@style/JosText.Note"
++        android:background="?android:attr/selectableItemBackground"
++        android:gravity="center"
++        android:minHeight="@dimen/jos_touch"
++        android:textSize="16sp" />
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="@dimen/jos_space_2"
++        android:baselineAligned="false"
++        android:orientation="horizontal">
++
++        <android.widget.Button
++            android:id="@+id/reset"
++            style="@style/ClockAction"
++            android:layout_marginEnd="@dimen/jos_space_2" />
++
++        <android.widget.Button
++            android:id="@+id/play_pause"
++            style="@style/ClockAction.Main" />
++    </LinearLayout>
++
++    <android.widget.Button
++        android:id="@+id/add_one_min"
++        style="@style/JosButton"
++        android:layout_width="match_parent"
++        android:layout_marginTop="@dimen/jos_space_1"
++        android:text="@string/timer_plus_one" />
++</merge>
+diff --git a/res/layout/timer_content_beside.xml b/res/layout/timer_content_beside.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..c28859c93424d99a6fd0c64026258c97f015716c
+--- /dev/null
++++ b/res/layout/timer_content_beside.xml
+@@ -0,0 +1,77 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<merge xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:baselineAligned="false"
++        android:orientation="horizontal">
++
++        <LinearLayout
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_marginEnd="@dimen/jos_space_2"
++            android:layout_weight="1"
++            android:orientation="vertical">
++
++            <TextView
++                android:id="@+id/timer_time_text"
++                style="@style/JosText.Title"
++                android:layout_height="64dp"
++                android:accessibilityHeading="false"
++                android:autoSizeMaxTextSize="72sp"
++                android:autoSizeTextType="uniform"
++                android:fontFeatureSettings="tnum"
++                android:gravity="center"
++                android:maxLines="1" />
++
++            <!-- Tapping the length and name changes the name -->
++            <TextView
++                android:id="@+id/timer_label"
++                style="@style/JosText.Note"
++                android:background="?android:attr/selectableItemBackground"
++                android:gravity="center"
++                android:minHeight="@dimen/jos_touch"
++                android:textSize="16sp" />
++        </LinearLayout>
++
++        <LinearLayout
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:orientation="vertical">
++
++            <LinearLayout
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:baselineAligned="false"
++                android:orientation="horizontal">
++
++                <android.widget.Button
++                    android:id="@+id/reset"
++                    style="@style/ClockAction"
++                    android:layout_marginEnd="@dimen/jos_space_2" />
++
++                <android.widget.Button
++                    android:id="@+id/play_pause"
++                    style="@style/ClockAction.Main" />
++            </LinearLayout>
++
++            <android.widget.Button
++                android:id="@+id/add_one_min"
++                style="@style/JosButton"
++                android:layout_width="match_parent"
++                android:layout_marginTop="@dimen/jos_space_1"
++                android:autoSizeMaxTextSize="14sp"
++                android:autoSizeMinTextSize="7sp"
++                android:autoSizeStepGranularity="0.5sp"
++                android:autoSizeTextType="uniform"
++                android:maxLines="1"
++                android:text="@string/timer_plus_one" />
++        </LinearLayout>
++    </LinearLayout>
++</merge>
+diff --git a/res/layout/timer_fragment.xml b/res/layout/timer_fragment.xml
+index 871e6ef13ae4c6d4933fe2f56a01488132c85086..12185ddee188685723a73bdcd7fed7cd94afad5a 100644
+--- a/res/layout/timer_fragment.xml
++++ b/res/layout/timer_fragment.xml
+@@ -27,7 +27,9 @@
+         <androidx.recyclerview.widget.RecyclerView
+             android:id="@+id/recycler_view"
+             android:layout_width="match_parent"
+-            android:layout_height="match_parent"/>
++            android:layout_height="match_parent"
++            android:clipToPadding="false"
++            android:paddingVertical="@dimen/jos_space_2" />
+ 
+     </FrameLayout>
+ 
+diff --git a/res/layout/timer_item.xml b/res/layout/timer_item.xml
+index f9c6a9fe944ecabccce90962b2400ad4090798f7..d706e977d2136142214b54db93a525a13d91f2f7 100644
+--- a/res/layout/timer_item.xml
++++ b/res/layout/timer_item.xml
+@@ -1,153 +1,20 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (C) 2015 The Android Open Source Project
+-
+-     Licensed under the Apache License, Version 2.0 (the "License");
+-     you may not use this file except in compliance with the License.
+-     You may obtain a copy of the License at
+-
+-          http://www.apache.org/licenses/LICENSE-2.0
+-
+-     Unless required by applicable law or agreed to in writing, software
+-     distributed under the License is distributed on an "AS IS" BASIS,
+-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-     See the License for the specific language governing permissions and
+-     limitations under the License.
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
+ -->
+-
+-<!-- This TimerItem includes the circle because ample space exists. -->
+-<com.android.deskclock.timer.TimerItem
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    xmlns:tools="http://schemas.android.com/tools"
+-    style="@style/MaterialCardViewStyle"
++<!-- One of several timers -->
++<com.android.deskclock.timer.TimerItem xmlns:android="http://schemas.android.com/apk/res/android"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+-    android:layout_marginBottom="8dp"
+-    android:background="@drawable/alarm_background"
+-    android:padding="16dp">
+-
+-    <include layout="@layout/centered_guidelines" />
+-
+-    <TextView
+-        android:id="@+id/timer_label"
+-        android:layout_width="0dp"
+-        android:layout_height="wrap_content"
+-        android:gravity="start|center"
+-        android:ellipsize="start"
+-        android:paddingStart="8dp"
+-        android:paddingEnd="8dp"
+-        android:layout_margin="8dp"
+-        android:hint="@string/label"
+-        android:maxLines="1"
+-        android:textAppearance="@style/TimerLabelTextAppearance"
+-        android:background="?attr/selectableItemBackground"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/close"
+-        app:layout_constraintTop_toTopOf="parent"
+-        tools:text="@string/label" />
+-
+-    <com.google.android.material.button.MaterialButton
+-        style="?attr/materialIconButtonStyle"
+-        android:id="@+id/close"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:contentDescription="@string/timer_delete"
+-        app:icon="@drawable/ic_close_circle"
+-        app:iconTint="@null"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <com.android.deskclock.CircleButtonsLayout
+-        android:id="@+id/circle_container"
+-        android:layout_width="0dp"
+-        android:layout_height="0dp"
+-        app:layout_constraintDimensionRatio="1:1"
+-        app:layout_constraintHeight_max="@dimen/max_timer_circle_size"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintEnd_toStartOf="@id/add_one_min"
+-        app:layout_constraintTop_toBottomOf="@id/timer_label"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        android:layout_marginTop="8dp"
+-        android:layout_marginEnd="16dp">
+-
+-        <com.android.deskclock.timer.TimerCircleView
+-            android:id="@+id/timer_time"
+-            android:layout_width="match_parent"
+-            android:layout_height="match_parent" />
+-
+-        <com.android.deskclock.widget.AutoSizingTextView
+-            android:id="@+id/timer_time_text"
+-            style="@style/display_time"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_gravity="center"
+-            android:gravity="center"
+-            android:includeFontPadding="false"
+-            android:paddingStart="24dp"
+-            android:paddingEnd="24dp"
+-            android:textSize="40sp"
+-            android:importantForAccessibility="no"
+-            tools:text="01:23"/>
+-
+-        <com.google.android.material.button.MaterialButton
+-            style="?attr/materialIconButtonStyle"
+-            android:id="@+id/reset"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_gravity="bottom|center_horizontal"
+-            android:contentDescription="@string/timer_reset"
+-            app:icon="@drawable/ic_reset"
+-            app:iconTint="?attr/colorPrimary" />
+-
+-    </com.android.deskclock.CircleButtonsLayout>
+-
+-    <Space
+-        android:id="@+id/space_after_close"
+-        android:layout_width="0dp"
+-        android:layout_height="8dp"
+-        android:padding="24dp"
+-        app:layout_constraintTop_toBottomOf="@id/close"
+-        app:layout_constraintBottom_toTopOf="@id/add_one_min"
+-        app:layout_constraintStart_toEndOf="@id/circle_container"
+-        app:layout_constraintEnd_toEndOf="@id/add_one_min"/>
+-
+-    <Button
+-        android:id="@+id/add_one_min"
+-        android:layout_width="0dp"
+-        android:layout_height="wrap_content"
+-        android:contentDescription="@string/timer_plus_one"
+-        android:maxLines="1"
+-        android:padding="24dp"
+-        android:text="@string/timer_add_minute"
+-        android:textSize="20sp"
+-        android:fontFamily="sans-serif-medium"
+-        app:backgroundTint="?attr/colorTertiary"
+-        app:tint="?attr/colorOnTertiaryContainer"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintBottom_toTopOf="@id/space_after_add_one_min"
+-        app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Medium"/>
+-
+-    <Space
+-        android:id="@+id/space_after_add_one_min"
+-        android:layout_width="0dp"
+-        android:layout_height="8dp"
+-        app:layout_constraintBottom_toTopOf="@id/play_pause"
+-        app:layout_constraintEnd_toEndOf="@id/add_one_min"/>
++    android:orientation="vertical"
++    android:paddingHorizontal="@dimen/jos_space_4"
++    android:paddingBottom="@dimen/jos_space_4">
+ 
+-    <com.google.android.material.button.MaterialButton
+-        android:id="@+id/play_pause"
+-        android:layout_width="0dp"
+-        android:layout_height="wrap_content"
+-        android:contentDescription="@string/timer_start"
+-        android:padding="24dp"
+-        app:backgroundTint="?attr/colorPrimary"
+-        app:icon="@drawable/ic_play_pause"
+-        app:iconTint="?colorOnPrimary"
+-        app:iconGravity="textStart"
+-        app:iconPadding="0dp"
+-        app:layout_constraintStart_toStartOf="@id/add_one_min"
+-        app:layout_constraintEnd_toEndOf="@id/add_one_min"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Medium"/>
++    <org.jesusos.design.FramedGroup
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content">
+ 
++        <include layout="@layout/timer_content" />
++    </org.jesusos.design.FramedGroup>
+ </com.android.deskclock.timer.TimerItem>
+diff --git a/res/layout/timer_single.xml b/res/layout/timer_single.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..8224d491cb117ef2ede5a552fc3c0e06663c29b9
+--- /dev/null
++++ b/res/layout/timer_single.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The only timer -->
++<com.android.deskclock.timer.TimerItem xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:orientation="vertical"
++    android:paddingHorizontal="@dimen/jos_space_4"
++    android:paddingBottom="@dimen/jos_space_2">
++
++    <com.android.deskclock.widget.PixelArtView
++        android:id="@+id/picture"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginVertical="@dimen/jos_space_3"
++        app:picture="hourglass" />
++
++    <include layout="@layout/timer_content" />
++</com.android.deskclock.timer.TimerItem>
 diff --git a/res/menu/bottom_navigation_menu.xml b/res/menu/bottom_navigation_menu.xml
 deleted file mode 100644
 index 1ad8469dee7e9936801f7fe3583f996c69a644d5..0000000000000000000000000000000000000000
@@ -1434,6 +2650,57 @@ index 1ad8469dee7e9936801f7fe3583f996c69a644d5..00000000000000000000000000000000
 -        android:icon="@drawable/ic_tab_stopwatch"
 -        android:title="@string/menu_stopwatch"/>
 -</menu>
+diff --git a/res/values-h400dp-land/jesus_clock.xml b/res/values-h400dp-land/jesus_clock.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..9d0111d8d3ad232fe3454656406e36e9df143553
+--- /dev/null
++++ b/res/values-h400dp-land/jesus_clock.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <dimen name="stopwatch_row_space">@dimen/jos_space_2</dimen>
++    <dimen name="clock_tabs_top">@dimen/jos_space_2</dimen>
++    <dimen name="clock_tabs_bottom">@dimen/jos_space_4</dimen>
++    <dimen name="clock_tab_space">18dp</dimen>
++    <dimen name="lap_gap">@dimen/jos_space_2</dimen>
++</resources>
+diff --git a/res/values-h480dp-land/jesus_clock.xml b/res/values-h480dp-land/jesus_clock.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..87c14ed53716a6bd17efa9e9dd7a71f4cebb0d40
+--- /dev/null
++++ b/res/values-h480dp-land/jesus_clock.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <item name="timer_content" type="layout">@layout/timer_content_below</item>
++</resources>
+diff --git a/res/values-land/jesus_clock.xml b/res/values-land/jesus_clock.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..7f9990b56703e11419acd6011fbb347a12b2bb54
+--- /dev/null
++++ b/res/values-land/jesus_clock.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <dimen name="stopwatch_row_space">@dimen/jos_space_1</dimen>
++    <dimen name="clock_tabs_top">@dimen/jos_space_1</dimen>
++    <dimen name="clock_tabs_bottom">@dimen/jos_space_2</dimen>
++    <dimen name="clock_tab_space">6dp</dimen>
++    <dimen name="lap_gap">@dimen/jos_space_1</dimen>
++    <item name="timer_content" type="layout">@layout/timer_content_beside</item>
++</resources>
 diff --git a/res/values-sw600dp/dimens.xml b/res/values-sw600dp/dimens.xml
 index 86bc895815bfdac596f7d91391e435ecc4aab4e8..98d070b0fc0ad83239e1eada0b0361d2a5bac8de 100644
 --- a/res/values-sw600dp/dimens.xml
@@ -1455,10 +2722,10 @@ index 86bc895815bfdac596f7d91391e435ecc4aab4e8..98d070b0fc0ad83239e1eada0b0361d2
  
      <dimen name="no_alarms_size">180dp</dimen>
 diff --git a/res/values/attrs.xml b/res/values/attrs.xml
-index 2eb1ab4c8ea5785359d727f8c84680983812f16f..ed0be2001c476a7417923c02e7dddee9e8873277 100644
+index 2eb1ab4c8ea5785359d727f8c84680983812f16f..011c850aa8525918ec55fcb3148bc7a1f947a467 100644
 --- a/res/values/attrs.xml
 +++ b/res/values/attrs.xml
-@@ -16,17 +16,12 @@
+@@ -16,17 +16,13 @@
    -->
  <resources>
  
@@ -1478,6 +2745,7 @@ index 2eb1ab4c8ea5785359d727f8c84680983812f16f..ed0be2001c476a7417923c02e7dddee9
 +            <enum name="clock" value="0" />
 +            <enum name="ringing_clock" value="1" />
 +            <enum name="bell" value="2" />
++            <enum name="hourglass" value="3" />
 +        </attr>
      </declare-styleable>
  
@@ -1515,16 +2783,26 @@ index 6c2669d63de92397197d670cc2bf66f55703dbef..26a61220a0dd89d2b0d9177f60493c40
  
 diff --git a/res/values/jesus_clock.xml b/res/values/jesus_clock.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..61054fc36d44fbe3beadd406b8098f6bbc7408dc
+index 0000000000000000000000000000000000000000..e0239810bf402190f26fde66f71e148a126dfcee
 --- /dev/null
 +++ b/res/values/jesus_clock.xml
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,141 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
 +     SPDX-License-Identifier: Apache-2.0
 +-->
 +<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++    <!-- Above and below the stopwatch buttons and each lap. Short screens have less. -->
++    <dimen name="stopwatch_row_space">@dimen/jos_space_2</dimen>
++    <!-- Around the tabs, and above and below what is in them -->
++    <dimen name="clock_tabs_top">@dimen/jos_space_2</dimen>
++    <dimen name="clock_tabs_bottom">@dimen/jos_space_4</dimen>
++    <dimen name="clock_tab_space">18dp</dimen>
++    <dimen name="lap_gap">@dimen/jos_space_2</dimen>
++
++    <!-- A phone in landscape has the time of a timer beside its buttons. -->
++    <item name="timer_content" type="layout">@layout/timer_content_below</item>
 +    <item name="page_clock" type="id" />
 +    <string name="world_clock">World clock</string>
 +    <string name="clock_back">Back</string>
@@ -1548,6 +2826,34 @@ index 0000000000000000000000000000000000000000..61054fc36d44fbe3beadd406b8098f6b
 +    <string name="alarm_name_and_day"><xliff:g id="name" example="Work">%1$s</xliff:g>, <xliff:g id="day" example="Monday">%2$s</xliff:g></string>
 +    <!-- Below "Time is up": the name of the timer and how long it was -->
 +    <string name="timer_name_and_length"><xliff:g id="name" example="pasta">%1$s</xliff:g>, <xliff:g id="length" example="10 min">%2$s</xliff:g></string>
++    <!-- Below the remaining time of a timer: how long it is, and its name -->
++    <string name="timer_of_length">of <xliff:g id="length" example="10 min">%s</xliff:g></string>
++    <string name="timer_of_length_and_name">of <xliff:g id="length" example="10 min">%1$s</xliff:g>, <xliff:g id="name" example="pasta">%2$s</xliff:g></string>
++    <string name="laps">laps</string>
++
++    <!-- One of two buttons below a timer or the stopwatch -->
++    <style name="ClockAction" parent="JosButton.Secondary">
++        <item name="android:autoSizeMaxTextSize">16sp</item>
++        <item name="android:autoSizeMinTextSize">6sp</item>
++        <item name="android:autoSizeStepGranularity">0.5sp</item>
++        <item name="android:autoSizeTextType">uniform</item>
++        <item name="android:maxLines">1</item>
++        <item name="android:paddingHorizontal">@dimen/jos_space_2</item>
++        <item name="android:layout_width">0dp</item>
++        <item name="android:layout_weight">1</item>
++        <item name="android:textSize">16sp</item>
++    </style>
++    <style name="ClockAction.Main" parent="JosButton.Primary">
++        <item name="android:autoSizeMaxTextSize">16sp</item>
++        <item name="android:autoSizeMinTextSize">6sp</item>
++        <item name="android:autoSizeStepGranularity">0.5sp</item>
++        <item name="android:autoSizeTextType">uniform</item>
++        <item name="android:maxLines">1</item>
++        <item name="android:paddingHorizontal">@dimen/jos_space_2</item>
++        <item name="android:layout_width">0dp</item>
++        <item name="android:layout_weight">1</item>
++        <item name="android:textSize">16sp</item>
++    </style>
 +
 +    <!-- The main answer to something that rings. It is easy to hit half asleep. -->
 +    <style name="ClockAnswer" parent="JosButton.Primary">
@@ -1575,10 +2881,10 @@ index 0000000000000000000000000000000000000000..61054fc36d44fbe3beadd406b8098f6b
 +        <!-- Large text shrinks until the name fits its tile -->
 +        <item name="android:autoSizeTextType">uniform</item>
 +        <item name="android:autoSizeMaxTextSize">15sp</item>
-+        <item name="android:autoSizeMinTextSize">8sp</item>
++        <item name="android:autoSizeMinTextSize">7sp</item>
 +        <item name="android:autoSizeStepGranularity">0.5sp</item>
 +        <item name="android:paddingHorizontal">@dimen/jos_space_1</item>
-+        <item name="android:paddingVertical">18dp</item>
++        <item name="android:paddingVertical">@dimen/clock_tab_space</item>
 +        <item name="android:textColor">@color/clock_tab_text</item>
 +        <item name="android:textSize">15sp</item>
 +    </style>
@@ -1693,10 +2999,10 @@ index 9c481b7e713f23a24c48ecda07119083c23a0456..54eb06bfb53d61584284587ad6a65f7d
  
      <style name="Theme.DeskClock.Settings">
 diff --git a/src/com/android/deskclock/AlarmClockFragment.java b/src/com/android/deskclock/AlarmClockFragment.java
-index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c99036dbf0 100644
+index fcb74854e4ad8d59c990a9e026938ffa6623e62b..3e3cbc14fb99b8cd7b24c90811806f55162b26e2 100644
 --- a/src/com/android/deskclock/AlarmClockFragment.java
 +++ b/src/com/android/deskclock/AlarmClockFragment.java
-@@ -22,33 +22,37 @@ import android.app.Activity;
+@@ -22,33 +22,38 @@ import android.app.Activity;
  import android.content.Context;
  import android.content.Intent;
  import android.database.Cursor;
@@ -1735,11 +3041,12 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
  import com.android.deskclock.provider.AlarmInstance;
  import com.android.deskclock.uidata.UiDataModel;
 -import com.android.deskclock.widget.EmptyViewController;
++import com.android.deskclock.widget.FixedRow;
 +import com.android.deskclock.widget.PixelArtView;
  import com.android.deskclock.widget.toast.SnackbarManager;
  import com.android.deskclock.widget.toast.ToastManager;
  import com.google.android.material.snackbar.Snackbar;
-@@ -72,8 +76,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -72,8 +77,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
      // can not be found, and toast message will pop up that the alarm has be deleted.
      public static final String SCROLL_TO_ALARM_INTENT_EXTRA = "deskclock.scroll.to.alarm";
  
@@ -1748,7 +3055,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
      // Updates "Today/Tomorrow" in the UI when midnight passes.
      private final Runnable mMidnightUpdater = new MidnightRunnable();
  
-@@ -84,15 +86,17 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -84,15 +87,17 @@ public final class AlarmClockFragment extends DeskClockFragment implements
      // Data
      private CursorLoader mCursorLoader;
      private long mScrollToAlarmId = Alarm.INVALID_ID;
@@ -1768,7 +3075,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
  
      /**
       * The public no-arg constructor required by all fragments.
-@@ -105,9 +109,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -105,9 +110,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
      public void onCreate(Bundle savedState) {
          super.onCreate(savedState);
          mCursorLoader = (CursorLoader) LoaderManager.getInstance(this).initLoader(0, null, this);
@@ -1778,7 +3085,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
      }
  
      @Override
-@@ -117,70 +118,32 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -117,70 +119,32 @@ public final class AlarmClockFragment extends DeskClockFragment implements
          final Context context = getActivity();
  
          mRecyclerView = v.findViewById(R.id.alarms_recycler_view);
@@ -1852,7 +3159,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
 -        mRecyclerView.setItemAnimator(itemAnimator);
 +        mPicture = new FixedRow(R.layout.alarm_picture, null);
 +        // On a short screen, such as a phone on its side, the picture would hide every alarm.
-+        mPicture.mShown = PixelArtView.fits(getResources().getConfiguration());
++        mPicture.setShown(PixelArtView.fits(getResources().getConfiguration()));
 +        mRecyclerView.setAdapter(new ConcatAdapter(
 +                new ConcatAdapter.Config.Builder()
 +                        .setStableIdMode(ConcatAdapter.Config.StableIdMode.SHARED_STABLE_IDS)
@@ -1866,7 +3173,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
          return v;
      }
  
-@@ -191,6 +154,8 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -191,6 +155,8 @@ public final class AlarmClockFragment extends DeskClockFragment implements
          if (!isTabSelected()) {
              TimePickerDialogFragment.removeTimeEditDialog(getParentFragmentManager());
          }
@@ -1875,7 +3182,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
      }
  
      @Override
-@@ -262,8 +227,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -262,8 +228,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
      @Override
      public void onSaveInstanceState(@NonNull Bundle outState) {
          super.onSaveInstanceState(outState);
@@ -1884,7 +3191,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
      }
  
      @Override
-@@ -272,9 +235,29 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -272,9 +236,29 @@ public final class AlarmClockFragment extends DeskClockFragment implements
          ToastManager.cancelToast();
      }
  
@@ -1917,7 +3224,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
      }
  
      @NonNull
-@@ -322,26 +305,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -322,26 +306,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
              mCurrentUpdateToken = updateToken;
              mItemAdapter.setItems(items);
  
@@ -1944,7 +3251,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
              // Scroll to the selected alarm.
              if (mScrollToAlarmId != Alarm.INVALID_ID) {
                  scrollToAlarm(mScrollToAlarmId);
-@@ -365,8 +328,8 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -365,8 +329,8 @@ public final class AlarmClockFragment extends DeskClockFragment implements
          }
  
          if (alarmPosition >= 0) {
@@ -1955,7 +3262,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
          } else {
              // Trying to display a deleted alarm should only happen from a missed notification for
              // an alarm that has been marked deleted after use.
-@@ -386,15 +349,12 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -386,15 +350,12 @@ public final class AlarmClockFragment extends DeskClockFragment implements
  
      @Override
      public void onFabClick(@NonNull ImageView fab) {
@@ -1973,7 +3280,7 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
      }
  
      @Override
-@@ -405,12 +365,10 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -405,12 +366,10 @@ public final class AlarmClockFragment extends DeskClockFragment implements
  
      @Override
      public int getFabTargetVisibility() {
@@ -1987,54 +3294,160 @@ index fcb74854e4ad8d59c990a9e026938ffa6623e62b..740990bf563c06c78a0ca6b3ec9638c9
          TimePickerDialogFragment.show(this);
      }
  
-@@ -419,8 +377,43 @@ public final class AlarmClockFragment extends DeskClockFragment implements
+@@ -419,10 +378,6 @@ public final class AlarmClockFragment extends DeskClockFragment implements
          mAlarmTimeClickHandler.onTimeSet(hourOfDay, minute);
      }
  
 -    public void removeItem(AlarmItemHolder itemHolder) {
 -        mItemAdapter.removeItem(itemHolder);
-+    /** A single row above or below the alarms. */
-+    private static final class FixedRow extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-+        private final int mLayout;
-+        private final View.OnClickListener mListener;
-+        private boolean mShown = true;
-+
-+        FixedRow(int layout, View.OnClickListener listener) {
-+            mLayout = layout;
-+            mListener = listener;
-+            setHasStableIds(true);
-+        }
-+
-+        @NonNull
-+        @Override
-+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
-+            final View view = LayoutInflater.from(parent.getContext()).inflate(mLayout, parent,
-+                    false);
-+            if (mListener != null) {
-+                view.setOnClickListener(mListener);
-+            }
-+            return new RecyclerView.ViewHolder(view) {};
-+        }
-+
-+        @Override
-+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-+        }
-+
-+        @Override
-+        public int getItemCount() {
-+            return mShown ? 1 : 0;
-+        }
-+
-+        @Override
-+        public long getItemId(int position) {
-+            // Alarms count up from 1.
-+            return -mLayout;
-+        }
-     }
- 
+-    }
+-
      /**
+      * Updates the vertical scroll state of this tab in the {@link UiDataModel} as the user scrolls
+      * the recyclerview or when the size/position of elements within the recyclerview changes.
+diff --git a/src/com/android/deskclock/CircleButtonsLayout.java b/src/com/android/deskclock/CircleButtonsLayout.java
+deleted file mode 100644
+index 1503c9ee9bee5d8c6b00ef21cc25826f71652e81..0000000000000000000000000000000000000000
+--- a/src/com/android/deskclock/CircleButtonsLayout.java
++++ /dev/null
+@@ -1,135 +0,0 @@
+-package com.android.deskclock;
+-
+-import android.content.Context;
+-import android.content.res.Resources;
+-import android.util.AttributeSet;
+-import android.view.View;
+-import android.widget.FrameLayout;
+-import android.widget.TextView;
+-
+-/**
+- * This class adjusts the locations of child buttons and text of this view group by adjusting the
+- * margins of each item. The left and right buttons are aligned with the bottom of the circle. The
+- * stop button and label text are located within the circle with the stop button near the bottom and
+- * the label text near the top. The maximum text size for the label text view is also calculated.
+- */
+-public class CircleButtonsLayout extends FrameLayout {
+-
+-    private final float mDiamOffset;
+-
+-    private View mCircleView;
+-    private View mResetAddButton;
+-    private TextView mLabel;
+-
+-    @SuppressWarnings("unused")
+-    public CircleButtonsLayout(Context context) {
+-        this(context, null);
+-    }
+-
+-    public CircleButtonsLayout(Context context, AttributeSet attrs) {
+-        super(context, attrs);
+-
+-        final Resources res = getContext().getResources();
+-        final float strokeSize = res.getDimension(R.dimen.circletimer_circle_size);
+-        mDiamOffset = strokeSize * 2;
+-    }
+-
+-    @Override
+-    public void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+-        // We must call onMeasure both before and after re-measuring our views because the circle
+-        // may not always be drawn here yet. The first onMeasure will force the circle to be drawn,
+-        // and the second will force our re-measurements to take effect.
+-        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+-        remeasureViews();
+-        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+-    }
+-
+-    protected void remeasureViews() {
+-        if (mLabel == null) {
+-            mCircleView = findViewById(R.id.timer_time);
+-            mLabel = findViewById(R.id.timer_label);
+-            mResetAddButton = findViewById(R.id.reset);
+-        }
+-
+-        final int frameWidth = mCircleView.getMeasuredWidth();
+-        final int frameHeight = mCircleView.getMeasuredHeight();
+-        final int minBound = Math.min(frameWidth, frameHeight);
+-        final int circleDiam = (int) (minBound - mDiamOffset);
+-
+-        if (mResetAddButton != null) {
+-            final MarginLayoutParams resetAddParams = (MarginLayoutParams) mResetAddButton
+-                    .getLayoutParams();
+-            resetAddParams.bottomMargin = circleDiam / 8;
+-            if (minBound == frameWidth) {
+-                resetAddParams.bottomMargin += (frameHeight - frameWidth) / 2;
+-            }
+-        }
+-
+-        if (mLabel != null) {
+-            MarginLayoutParams labelParams = (MarginLayoutParams) mLabel.getLayoutParams();
+-            labelParams.topMargin = circleDiam/6;
+-            if (minBound == frameWidth) {
+-                labelParams.topMargin += (frameHeight-frameWidth)/2;
+-            }
+-            /* The following formula has been simplified based on the following:
+-             * Our goal is to calculate the maximum width for the label frame.
+-             * We may do this with the following diagram to represent the top half of the circle:
+-             *                 ___
+-             *            .     |     .
+-             *        ._________|         .
+-             *     .       ^    |            .
+-             *   /         x    |              \
+-             *  |_______________|_______________|
+-             *
+-             *  where x represents the value we would like to calculate, and the final width of the
+-             *  label will be w = 2 * x.
+-             *
+-             *  We may find x by drawing a right triangle from the center of the circle:
+-             *                 ___
+-             *            .     |     .
+-             *        ._________|         .
+-             *     .    .       |            .
+-             *   /          .   | }y           \
+-             *  |_____________.t|_______________|
+-             *
+-             *  where t represents the angle of that triangle, and y is the height of that triangle.
+-             *
+-             *  If r = radius of the circle, we know the following trigonometric identities:
+-             *        cos(t) = y / r
+-             *  and   sin(t) = x / r
+-             *     => r * sin(t) = x
+-             *  and   sin^2(t) = 1 - cos^2(t)
+-             *     => sin(t) = +/- sqrt(1 - cos^2(t))
+-             *  (note: because we need the positive value, we may drop the +/-).
+-             *
+-             *  To calculate the final width, we may combine our formulas:
+-             *        w = 2 * x
+-             *     => w = 2 * r * sin(t)
+-             *     => w = 2 * r * sqrt(1 - cos^2(t))
+-             *     => w = 2 * r * sqrt(1 - (y / r)^2)
+-             *
+-             *  Simplifying even further, to mitigate the complexity of the final formula:
+-             *        sqrt(1 - (y / r)^2)
+-             *     => sqrt(1 - (y^2 / r^2))
+-             *     => sqrt((r^2 / r^2) - (y^2 / r^2))
+-             *     => sqrt((r^2 - y^2) / (r^2))
+-             *     => sqrt(r^2 - y^2) / sqrt(r^2)
+-             *     => sqrt(r^2 - y^2) / r
+-             *     => sqrt((r + y)*(r - y)) / r
+-             *
+-             * Placing this back in our formula, we end up with, as our final, reduced equation:
+-             *        w = 2 * r * sqrt(1 - (y / r)^2)
+-             *     => w = 2 * r * sqrt((r + y)*(r - y)) / r
+-             *     => w = 2 * sqrt((r + y)*(r - y))
+-             */
+-            // Radius of the circle.
+-            int r = circleDiam / 2;
+-            // Y value of the top of the label, calculated from the center of the circle.
+-            int y = frameHeight / 2 - labelParams.topMargin;
+-            // New maximum width of the label.
+-            double w = 2 * Math.sqrt((r + y) * (r - y));
+-
+-            mLabel.setMaxWidth((int) w);
+-        }
+-    }
+-}
 diff --git a/src/com/android/deskclock/DeskClock.java b/src/com/android/deskclock/DeskClock.java
-index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..5e61fc042e76c651bfade7e07c69e02194a3ad18 100644
+index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..d4b64c6ed794556924d54e076010c1d7a4380a15 100644
 --- a/src/com/android/deskclock/DeskClock.java
 +++ b/src/com/android/deskclock/DeskClock.java
 @@ -44,22 +44,19 @@ import androidx.annotation.NonNull;
@@ -2163,14 +3576,14 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..5e61fc042e76c651bfade7e07c69e021
 +        public int getId() {
 +            return R.id.page_clock;
 +        }
- 
--            return false;
++
 +        @Override
 +        public void onCreateOptionsItem(Menu menu) {
 +            menu.add(Menu.NONE, getId(), Menu.NONE, R.string.world_clock)
 +                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
 +        }
-+
+ 
+-            return false;
 +        @Override
 +        public void onPrepareOptionsItem(MenuItem item) {
          }
@@ -2203,8 +3616,39 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..5e61fc042e76c651bfade7e07c69e021
      /**
       * Listens for keyboard activity for the tab fragments to handle if necessary. A tab may want to
       * respond to key presses even if they are not currently focused.
-@@ -411,6 +401,8 @@ public class DeskClock extends BaseActivity
+@@ -383,6 +373,7 @@ public class DeskClock extends BaseActivity
+             mUpdateFabOnlyAnimation.start();
+         } else if (fabAnimationType == FAB_IMMEDIATE) {
+             f.onUpdateFab(mFab);
++            restoreScale(mFab);
+         } else if (fabAnimationType == FAB_MORPH) {
+             f.onMorphFab(mFab);
+         }
+@@ -393,6 +384,7 @@ public class DeskClock extends BaseActivity
+         final int buttonsAnimationType = updateType & BUTTONS_ANIMATION_MASK;
+         if (buttonsAnimationType == BUTTONS_IMMEDIATE) {
+             f.onUpdateFabButtons(mLeftButton, mRightButton);
++            restoreScale(mLeftButton, mRightButton);
+         } else if (buttonsAnimationType == BUTTONS_SHRINK_AND_EXPAND) {
+             mUpdateButtonsOnlyAnimation.start();
+         }
+@@ -409,8 +401,23 @@ public class DeskClock extends BaseActivity
+         }
+     }
  
++    /** The animation that hides the buttons leaves them at no size. */
++    private void restoreScale(View... buttons) {
++        if (mHideAnimation.isStarted() || mShowAnimation.isStarted()
++                || mUpdateFabOnlyAnimation.isStarted()
++                || mUpdateButtonsOnlyAnimation.isStarted()) {
++            return;
++        }
++        for (View button : buttons) {
++            button.setScaleX(1f);
++            button.setScaleY(1f);
++        }
++    }
++
      @Override
      protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 +        // Fragments get the answers they asked for, such as an edited alarm, through this call.
@@ -2212,7 +3656,7 @@ index d1e95ad6a5120071cf18c1d227e9e95dfab0cdb1..5e61fc042e76c651bfade7e07c69e021
          // Recreate the activity if any settings have been changed
          if (requestCode == SettingsMenuItemController.REQUEST_CHANGE_SETTINGS
                  && resultCode == RESULT_OK) {
-@@ -534,15 +526,23 @@ public class DeskClock extends BaseActivity
+@@ -534,15 +541,23 @@ public class DeskClock extends BaseActivity
      }
  
      /**
@@ -2597,6 +4041,131 @@ index 169b8baf573bbd9b6f876b4cb2a8bd37b70a30e9..00000000000000000000000000000000
 -        Animator onAnimateChange(ViewHolder oldHolder, ViewHolder newHolder, long duration);
 -    }
 -}
+diff --git a/src/com/android/deskclock/StopwatchTextController.java b/src/com/android/deskclock/StopwatchTextController.java
+index 91fa4fd97a027e8f26bdfbcfa8cf0dc0bfa724e5..c506711344a8740bf8d6830b54fcfe0e189b7837 100644
+--- a/src/com/android/deskclock/StopwatchTextController.java
++++ b/src/com/android/deskclock/StopwatchTextController.java
+@@ -20,30 +20,43 @@ import static android.text.format.DateUtils.HOUR_IN_MILLIS;
+ import static android.text.format.DateUtils.MINUTE_IN_MILLIS;
+ import static android.text.format.DateUtils.SECOND_IN_MILLIS;
+ 
+-import android.content.Context;
++import android.view.View;
+ import android.widget.TextView;
+ 
+ import com.android.deskclock.uidata.UiDataModel;
++import com.android.deskclock.widget.SquareTimeView;
++
++import java.text.DecimalFormatSymbols;
+ 
+ /**
+  * A controller which will format a provided time in millis to display as a stopwatch.
+  */
+ public final class StopwatchTextController {
+ 
+-    private final TextView mMainTextView;
++    private final SquareTimeView mMainTimeView;
++    private final View mDescribedView;
+     private final TextView mHundredthsTextView;
+ 
+     private long mLastTime = Long.MIN_VALUE;
++    private boolean mLastPaused;
+ 
+-    public StopwatchTextController(TextView mainTextView, TextView hundredthsTextView) {
+-        mMainTextView = mainTextView;
++    /**
++     * @param describedView gets the time as its description, because the squares have no text
++     */
++    public StopwatchTextController(SquareTimeView mainTimeView, TextView hundredthsTextView,
++            View describedView) {
++        mMainTimeView = mainTimeView;
++        mDescribedView = describedView;
+         mHundredthsTextView = hundredthsTextView;
+     }
+ 
+-    public void setTimeString(long accumulatedTime) {
++    /**
++     * @param paused whether the time stands still, so that its description can be exact
++     */
++    public void setTimeString(long accumulatedTime, boolean paused) {
+         // Since time is only displayed to centiseconds, if there is a change at the milliseconds
+         // level but not the centiseconds level, we can avoid unnecessary work.
+-        if ((mLastTime / 10) == (accumulatedTime / 10)) {
++        if ((mLastTime / 10) == (accumulatedTime / 10) && mLastPaused == paused) {
+             return;
+         }
+ 
+@@ -56,16 +69,24 @@ public final class StopwatchTextController {
+         final int seconds = (int) (remainder / SECOND_IN_MILLIS);
+         remainder = (int) (remainder % SECOND_IN_MILLIS);
+ 
+-        mHundredthsTextView.setText(UiDataModel.getUiDataModel().getFormattedNumber(
+-                remainder / 10, 2));
++        final String hundredths = DecimalFormatSymbols.getInstance().getDecimalSeparator()
++                + UiDataModel.getUiDataModel().getFormattedNumber(remainder / 10, 2);
++        mHundredthsTextView.setText(hundredths);
+ 
+         // Avoid unnecessary computations and garbage creation if seconds have not changed since
+         // last layout pass.
+-        if ((mLastTime / SECOND_IN_MILLIS) != (accumulatedTime / SECOND_IN_MILLIS)) {
+-            final Context context = mMainTextView.getContext();
+-            final String time = Utils.getTimeString(context, hours, minutes, seconds);
+-            mMainTextView.setText(time);
++        final boolean newSecond =
++                (mLastTime / SECOND_IN_MILLIS) != (accumulatedTime / SECOND_IN_MILLIS);
++        if (newSecond) {
++            mMainTimeView.setTime(hours, minutes, seconds);
++        }
++        // While the stopwatch runs, the hundredths change too fast to describe.
++        if (newSecond || paused || mLastPaused) {
++            final String time = Utils.getTimeString(mDescribedView.getContext(),
++                    hours, minutes, seconds);
++            mDescribedView.setContentDescription(paused ? time + hundredths : time);
+         }
+         mLastTime = accumulatedTime;
++        mLastPaused = paused;
+     }
+ }
+diff --git a/src/com/android/deskclock/TimerTextController.java b/src/com/android/deskclock/TimerTextController.java
+index 8464f54feeca38e6eacb1ea07c687c21aa19205e..22192966f03c772012d372f62115625f1c1525be 100644
+--- a/src/com/android/deskclock/TimerTextController.java
++++ b/src/com/android/deskclock/TimerTextController.java
+@@ -20,6 +20,7 @@ import static android.text.format.DateUtils.HOUR_IN_MILLIS;
+ import static android.text.format.DateUtils.MINUTE_IN_MILLIS;
+ import static android.text.format.DateUtils.SECOND_IN_MILLIS;
+ 
++import android.text.TextUtils;
+ import android.widget.TextView;
+ 
+ /**
+@@ -67,6 +68,9 @@ public final class TimerTextController {
+             time = "\u2212" + time;
+         }
+ 
+-        mTextView.setText(time);
++        // This runs many times a second.
++        if (!TextUtils.equals(time, mTextView.getText())) {
++            mTextView.setText(time);
++        }
+     }
+ }
+diff --git a/src/com/android/deskclock/Utils.java b/src/com/android/deskclock/Utils.java
+index 27109a9d2551e0492ff6a060b45e937a7f318fbc..caf5ee32eff73e471c0b8a19211751018752a9ee 100644
+--- a/src/com/android/deskclock/Utils.java
++++ b/src/com/android/deskclock/Utils.java
+@@ -598,10 +598,8 @@ public class Utils {
+         if (hours != 0) {
+             return context.getString(R.string.hours_minutes_seconds, hours, minutes, seconds);
+         }
+-        if (minutes != 0) {
+-            return context.getString(R.string.minutes_seconds, minutes, seconds);
+-        }
+-        return context.getString(R.string.seconds, seconds);
++        final UiDataModel model = UiDataModel.getUiDataModel();
++        return model.getFormattedNumber(minutes, 2) + ":" + model.getFormattedNumber(seconds, 2);
+     }
+ 
+     public static final class ClickAccessibilityDelegate extends AccessibilityDelegateCompat {
 diff --git a/src/com/android/deskclock/alarms/AlarmActivity.java b/src/com/android/deskclock/alarms/AlarmActivity.java
 index 00091abb42da77460de9dc64348013ec8084ed78..11e10bf9f88edae605702817a56c5ef59de58173 100644
 --- a/src/com/android/deskclock/alarms/AlarmActivity.java
@@ -4794,6 +6363,85 @@ index a3ae8382b35192a44237820c9b8949fab4ffd8a1..00000000000000000000000000000000
 -        }
 -    }
 -}
+diff --git a/src/com/android/deskclock/data/Timer.java b/src/com/android/deskclock/data/Timer.java
+index 0cb304d81d87b958f65c207199863ae29cc44694..14f58bcd02d4865956cf4825bf6a2d214c4cf91a 100644
+--- a/src/com/android/deskclock/data/Timer.java
++++ b/src/com/android/deskclock/data/Timer.java
+@@ -161,6 +161,8 @@ public final class Timer {
+         return getTotalLength() - getRemainingTime();
+     }
+ 
++    /** The time that remained at {@link #getLastStartTime()}; these two are stored together. */
++    long getRemainingTimeAtStart() { return mRemainingTime; }
+     long getLastStartTime() { return mLastStartTime; }
+     long getLastWallClockTime() { return mLastStartWallClockTime; }
+ 
+@@ -291,18 +293,19 @@ public final class Timer {
+             return this;
+         }
+ 
+-        final long delta = remainingTime - mRemainingTime;
+-        final long totalLength = mTotalLength + delta;
+-
++        final long totalLength;
+         final long lastStartTime;
+         final long lastWallClockTime;
+         final State state;
+         if (remainingTime > 0 && (mState == EXPIRED || mState == MISSED)) {
++            // The timer starts again, so the time since it ended doesn't count.
+             state = RUNNING;
++            totalLength = remainingTime;
+             lastStartTime = now();
+             lastWallClockTime = wallClock();
+         } else {
+             state = mState;
++            totalLength = mTotalLength + remainingTime - mRemainingTime;
+             lastStartTime = mLastStartTime;
+             lastWallClockTime = mLastStartWallClockTime;
+         }
+diff --git a/src/com/android/deskclock/data/TimerDAO.java b/src/com/android/deskclock/data/TimerDAO.java
+index 4011636114218615a99c7f71125092036c2fa9d3..08531bf290ae75619fadbc402d353766590443ac 100644
+--- a/src/com/android/deskclock/data/TimerDAO.java
++++ b/src/com/android/deskclock/data/TimerDAO.java
+@@ -120,7 +120,7 @@ final class TimerDAO {
+         editor.putLong(TOTAL_LENGTH + id, timer.getTotalLength());
+         editor.putLong(LAST_START_TIME + id, timer.getLastStartTime());
+         editor.putLong(LAST_WALL_CLOCK_TIME + id, timer.getLastWallClockTime());
+-        editor.putLong(REMAINING_TIME + id, timer.getRemainingTime());
++        editor.putLong(REMAINING_TIME + id, timer.getRemainingTimeAtStart());
+         editor.putString(LABEL + id, timer.getLabel());
+         editor.putBoolean(DELETE_AFTER_USE + id, timer.getDeleteAfterUse());
+ 
+@@ -128,8 +128,8 @@ final class TimerDAO {
+ 
+         // Return a new timer with the generated timer id present.
+         return new Timer(id, timer.getState(), timer.getLength(), timer.getTotalLength(),
+-                timer.getLastStartTime(), timer.getLastWallClockTime(), timer.getRemainingTime(),
+-                timer.getLabel(), timer.getDeleteAfterUse());
++                timer.getLastStartTime(), timer.getLastWallClockTime(),
++                timer.getRemainingTimeAtStart(), timer.getLabel(), timer.getDeleteAfterUse());
+     }
+ 
+     /**
+@@ -145,7 +145,7 @@ final class TimerDAO {
+         editor.putLong(TOTAL_LENGTH + id, timer.getTotalLength());
+         editor.putLong(LAST_START_TIME + id, timer.getLastStartTime());
+         editor.putLong(LAST_WALL_CLOCK_TIME + id, timer.getLastWallClockTime());
+-        editor.putLong(REMAINING_TIME + id, timer.getRemainingTime());
++        editor.putLong(REMAINING_TIME + id, timer.getRemainingTimeAtStart());
+         editor.putString(LABEL + id, timer.getLabel());
+         editor.putBoolean(DELETE_AFTER_USE + id, timer.getDeleteAfterUse());
+ 
+@@ -164,8 +164,8 @@ final class TimerDAO {
+         final Set<String> timerIds = new HashSet<>(getTimerIds(prefs));
+         timerIds.remove(String.valueOf(id));
+         if (timerIds.isEmpty()) {
++            // Keep the next id, because an open name dialog may still know the removed timer by its id.
+             editor.remove(TIMER_IDS);
+-            editor.remove(NEXT_TIMER_ID);
+         } else {
+             editor.putStringSet(TIMER_IDS, timerIds);
+         }
 diff --git a/src/com/android/deskclock/provider/Alarm.java b/src/com/android/deskclock/provider/Alarm.java
 index dd57e7f6b4fdc8ba8a9955b737ff350201436f9c..b11d32935f2f187564c834f151f5b3c366ece9fc 100644
 --- a/src/com/android/deskclock/provider/Alarm.java
@@ -4942,18 +6590,976 @@ index 50c0fa544520d7d366806789bc7fc987d780643d..e73bb2cc70e659371ea4acbb809a6ca7
          }
  
          super.onPause();
+diff --git a/src/com/android/deskclock/stopwatch/StopwatchCircleView.java b/src/com/android/deskclock/stopwatch/StopwatchCircleView.java
+deleted file mode 100644
+index 0a3e39c6623344bc753d5216c02cfd4b3120acd4..0000000000000000000000000000000000000000
+--- a/src/com/android/deskclock/stopwatch/StopwatchCircleView.java
++++ /dev/null
+@@ -1,170 +0,0 @@
+-/*
+- * Copyright (C) 2015 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-package com.android.deskclock.stopwatch;
+-
+-import android.content.Context;
+-import android.content.res.Resources;
+-import android.graphics.Canvas;
+-import android.graphics.Color;
+-import android.graphics.Paint;
+-import android.graphics.RectF;
+-import android.util.AttributeSet;
+-import android.view.View;
+-
+-import com.android.deskclock.R;
+-import com.android.deskclock.ThemeUtils;
+-import com.android.deskclock.data.DataModel;
+-import com.android.deskclock.data.Lap;
+-import com.android.deskclock.data.Stopwatch;
+-
+-import java.util.List;
+-
+-/**
+- * Custom view that draws a reference lap as a circle when one exists.
+- */
+-public final class StopwatchCircleView extends View {
+-
+-    /** The size of the dot indicating the user's position within the reference lap. */
+-    private final float mDotRadius;
+-
+-    /** Used to scale the width of the marker to make it similarly visible on all screens. */
+-    private final float mScreenDensity;
+-
+-    private final int mCircleColor;
+-
+-    /** The color indicating the remaining portion of the current lap. */
+-    private final int mMarkerColor;
+-
+-    /** The color indicating the completed portion of the lap. */
+-    private final int mCompletedColor;
+-
+-    /** The size of the stroke that paints the lap circle. */
+-    private final float mStrokeSize;
+-
+-    private final Paint mPaint = new Paint();
+-    private final Paint mFill = new Paint();
+-    private final RectF mArcRect = new RectF();
+-
+-    @SuppressWarnings("unused")
+-    public StopwatchCircleView(Context context) {
+-        this(context, null);
+-    }
+-
+-    public StopwatchCircleView(Context context, AttributeSet attrs) {
+-        super(context, attrs);
+-
+-        final Resources resources = context.getResources();
+-
+-        mScreenDensity = resources.getDisplayMetrics().density;
+-        mStrokeSize = resources.getDimension(R.dimen.stopwatch_circle_size);
+-        mDotRadius = mStrokeSize / 2;
+-
+-        mCompletedColor = ThemeUtils.resolveColor(context, R.attr.colorPrimary);
+-        mCircleColor = ThemeUtils.resolveColor(context, R.attr.colorSurfaceVariant);
+-        mMarkerColor = Color.WHITE;
+-
+-        mPaint.setAntiAlias(true);
+-        mPaint.setStyle(Paint.Style.STROKE);
+-
+-        mFill.setAntiAlias(true);
+-        mFill.setColor(mCompletedColor);
+-        mFill.setStyle(Paint.Style.FILL);
+-    }
+-
+-    /**
+-     * Start the animation if it is not currently running.
+-     */
+-    void update() {
+-        postInvalidateOnAnimation();
+-    }
+-
+-    @Override
+-    public void onDraw(Canvas canvas) {
+-        // Compute the size and location of the circle to be drawn.
+-        final int xCenter = getWidth() / 2;
+-        final int yCenter = getHeight() / 2;
+-        final float radius = Math.min(xCenter, yCenter) - mStrokeSize;
+-
+-        // Reset old painting state.
+-        mPaint.setColor(mCircleColor);
+-        mPaint.setStrokeWidth(mStrokeSize);
+-
+-        final List<Lap> laps = getLaps();
+-
+-        // If a reference lap does not exist or should not be drawn, draw a simple white circle.
+-        if (laps.isEmpty() || !DataModel.getDataModel().canAddMoreLaps()) {
+-            // Draw a complete white circle; no red arc required.
+-            canvas.drawCircle(xCenter, yCenter, radius, mPaint);
+-
+-            // No need to continue animating the plain white circle.
+-            return;
+-        }
+-
+-        // The first lap is the reference lap to which all future laps are compared.
+-        final Stopwatch stopwatch = getStopwatch();
+-        final int lapCount = laps.size();
+-        final Lap firstLap = laps.get(lapCount - 1);
+-        final Lap priorLap = laps.get(0);
+-        final long firstLapTime = firstLap.getLapTime();
+-        final long currentLapTime = stopwatch.getTotalTime() - priorLap.getAccumulatedTime();
+-
+-        // Draw a combination of red and white arcs to create a circle.
+-        mArcRect.top = yCenter - radius;
+-        mArcRect.bottom = yCenter + radius;
+-        mArcRect.left =  xCenter - radius;
+-        mArcRect.right = xCenter + radius;
+-        final float redPercent = (float) currentLapTime / (float) firstLapTime;
+-        final float whitePercent = 1 - (redPercent > 1 ? 1 : redPercent);
+-        // Draw a white arc to indicate the amount of reference lap that remains.
+-        canvas.drawArc(mArcRect, 270 + (1 - whitePercent) * 360, whitePercent * 360, false, mPaint);
+-        // Draw a red arc to indicate the amount of reference lap completed.
+-
+-        // Draw an arc to indicate the amount of reference lap completed.
+-        mPaint.setColor(mCompletedColor);
+-        canvas.drawArc(mArcRect, 270, redPercent * 360 , false, mPaint);
+-
+-        // Starting on lap 2, a marker can be drawn indicating where the prior lap ended.
+-        if (lapCount > 1) {
+-            mPaint.setColor(mMarkerColor);
+-            mPaint.setStrokeWidth(mStrokeSize);
+-            final float markerAngle = (float) priorLap.getLapTime() / (float) firstLapTime * 360;
+-            final float startAngle = 270 + markerAngle;
+-            final float sweepAngle = mScreenDensity * (float) (360 / (radius * Math.PI));
+-            canvas.drawArc(mArcRect, startAngle, sweepAngle, false, mPaint);
+-        }
+-
+-        // Draw a red dot to indicate current position relative to reference lap.
+-        final float dotAngleDegrees = 270 + redPercent * 360;
+-        final double dotAngleRadians = Math.toRadians(dotAngleDegrees);
+-        final float dotX = xCenter + (float) (radius * Math.cos(dotAngleRadians));
+-        final float dotY = yCenter + (float) (radius * Math.sin(dotAngleRadians));
+-        canvas.drawCircle(dotX, dotY, mDotRadius, mFill);
+-
+-        // If the stopwatch is not running it does not require continuous updates.
+-        if (stopwatch.isRunning()) {
+-            postInvalidateOnAnimation();
+-        }
+-    }
+-
+-    private Stopwatch getStopwatch() {
+-        return DataModel.getDataModel().getStopwatch();
+-    }
+-
+-    private List<Lap> getLaps() {
+-        return DataModel.getDataModel().getLaps();
+-    }
+-}
+diff --git a/src/com/android/deskclock/stopwatch/StopwatchFragment.java b/src/com/android/deskclock/stopwatch/StopwatchFragment.java
+index 8de47f226e8b9ccb554ea9712097ee8a0fba4116..5653a1e7718a53621da70bc6d279dbf6382c0dd6 100644
+--- a/src/com/android/deskclock/stopwatch/StopwatchFragment.java
++++ b/src/com/android/deskclock/stopwatch/StopwatchFragment.java
+@@ -16,9 +16,6 @@
+ 
+ package com.android.deskclock.stopwatch;
+ 
+-import static android.R.attr.state_activated;
+-import static android.R.attr.state_pressed;
+-import static android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM;
+ import static android.view.View.GONE;
+ import static android.view.View.INVISIBLE;
+ import static android.view.View.VISIBLE;
+@@ -29,34 +26,32 @@ import android.app.Activity;
+ import android.content.ActivityNotFoundException;
+ import android.content.Context;
+ import android.content.Intent;
+-import android.content.res.ColorStateList;
+-import android.content.res.Resources;
+-import android.graphics.Canvas;
+-import android.graphics.drawable.Drawable;
+-import android.graphics.drawable.GradientDrawable;
++import android.content.res.Configuration;
+ import android.os.Bundle;
++import android.text.SpannableString;
++import android.text.style.AbsoluteSizeSpan;
++import android.transition.AutoTransition;
++import android.transition.Transition;
+ import android.transition.TransitionManager;
+ import android.view.LayoutInflater;
+-import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewGroup;
++import android.view.ViewStub;
+ import android.view.WindowManager;
++import android.widget.Button;
+ import android.widget.ImageView;
++import android.widget.LinearLayout;
+ import android.widget.TextView;
+ 
+-import androidx.annotation.ColorInt;
+ import androidx.annotation.NonNull;
+-import androidx.core.graphics.ColorUtils;
+ import androidx.recyclerview.widget.LinearLayoutManager;
+ import androidx.recyclerview.widget.RecyclerView;
+ import androidx.recyclerview.widget.SimpleItemAnimator;
+ 
+-import com.android.deskclock.AnimatorUtils;
+ import com.android.deskclock.DeskClockFragment;
+ import com.android.deskclock.LogUtils;
+ import com.android.deskclock.R;
+ import com.android.deskclock.StopwatchTextController;
+-import com.android.deskclock.ThemeUtils;
+ import com.android.deskclock.Utils;
+ import com.android.deskclock.data.DataModel;
+ import com.android.deskclock.data.Lap;
+@@ -66,6 +61,9 @@ import com.android.deskclock.events.Events;
+ import com.android.deskclock.uidata.TabListener;
+ import com.android.deskclock.uidata.UiDataModel;
+ import com.android.deskclock.uidata.UiDataModel.Tab;
++import com.android.deskclock.widget.SquareTimeView;
++
++import org.jesusos.design.FramedGroup;
+ 
+ /**
+  * Fragment that shows the stopwatch and recorded laps.
+@@ -78,6 +76,9 @@ public final class StopwatchFragment extends DeskClockFragment {
+     /** Milliseconds between redraws while paused. */
+     private static final int REDRAW_PERIOD_PAUSED = 500;
+ 
++    /** The size of the title of the laps on a short screen. */
++    private static final int SHORT_TITLE_DP = 12;
++
+     /** Keep the screen on when this tab is selected. */
+     private final TabListener mTabWatcher = new TabWatcher();
+ 
+@@ -87,26 +88,25 @@ public final class StopwatchFragment extends DeskClockFragment {
+     /** Updates the user interface in response to stopwatch changes. */
+     private final StopwatchListener mStopwatchWatcher = new StopwatchWatcher();
+ 
+-    /** Draws a gradient over the bottom of the {@link #mLapsList} to reduce clash with the fab. */
+-    private GradientItemDecoration mGradientItemDecoration;
+-
+     /** The data source for {@link #mLapsList}. */
+     private LapsAdapter mLapsAdapter;
+ 
+     /** The layout manager for the {@link #mLapsAdapter}. */
+     private LinearLayoutManager mLapsLayoutManager;
+ 
+-    /** Draws the reference lap while the stopwatch is running. */
+-    private StopwatchCircleView mTime;
+-
+-    /** The View containing both TextViews of the stopwatch. */
++    /** The View containing the time. Tapping it starts or pauses the stopwatch. */
+     private View mStopwatchWrapper;
+ 
+     /** Displays the recorded lap times. */
+     private RecyclerView mLapsList;
++    private FramedGroup mLaps;
++
++    private Button mLeftButton;
++    private Button mRightButton;
++    private View mShareButton;
+ 
+     /** Displays the current stopwatch time (seconds and above only). */
+-    private TextView mMainTimeText;
++    private SquareTimeView mMainTimeText;
+ 
+     /** Displays the current stopwatch time (hundredths only). */
+     private TextView mHundredthsTimeText;
+@@ -123,51 +123,61 @@ public final class StopwatchFragment extends DeskClockFragment {
+     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle state) {
+         mLapsAdapter = new LapsAdapter(getActivity());
+         mLapsLayoutManager = new LinearLayoutManager(getActivity());
+-        mGradientItemDecoration = new GradientItemDecoration(getActivity());
+ 
+         final View v = inflater.inflate(R.layout.stopwatch_fragment, container, false);
+-        mTime = v.findViewById(R.id.stopwatch_circle);
++        mLaps = v.findViewById(R.id.laps);
++        final ViewStub time = v.findViewById(R.id.stopwatch_time_stub);
++        if (isShort(getResources().getConfiguration())) {
++            // Leave room for the laps, also when the text is large.
++            time.setLayoutResource(R.layout.stopwatch_time_beside);
++            final SpannableString title = new SpannableString(getString(R.string.laps));
++            title.setSpan(new AbsoluteSizeSpan(SHORT_TITLE_DP, true), 0, title.length(), 0);
++            mLaps.setTitle(title);
++        } else {
++            time.setLayoutResource(R.layout.stopwatch_time);
++        }
++        time.inflate();
+         mLapsList = v.findViewById(R.id.laps_list);
+         ((SimpleItemAnimator) mLapsList.getItemAnimator()).setSupportsChangeAnimations(false);
+         mLapsList.setLayoutManager(mLapsLayoutManager);
+ 
+-        // In landscape layouts, the laps list can reach the top of the screen and thus can cause
+-        // a drop shadow to appear. The same is not true for portrait landscapes.
+-        if (Utils.isLandscape(getActivity())) {
+-            final ScrollPositionWatcher scrollPositionWatcher = new ScrollPositionWatcher();
+-            mLapsList.addOnLayoutChangeListener(scrollPositionWatcher);
+-            mLapsList.addOnScrollListener(scrollPositionWatcher);
+-        } else {
+-            mLapsList.addItemDecoration(mGradientItemDecoration);
+-            setTabScrolledToTop(true);
+-        }
++        // The laps never reach the top of the screen.
++        setTabScrolledToTop(true);
+         mLapsList.setAdapter(mLapsAdapter);
+ 
+         // Timer text serves as a virtual start/stop button.
+         mMainTimeText = v.findViewById(R.id.stopwatch_time_text);
+         mHundredthsTimeText = v.findViewById(R.id.stopwatch_hundredths_text);
+-        mStopwatchTextController = new StopwatchTextController(mMainTimeText, mHundredthsTimeText);
+         mStopwatchWrapper = v.findViewById(R.id.stopwatch_time_wrapper);
++        mStopwatchTextController = new StopwatchTextController(mMainTimeText,
++                mHundredthsTimeText, mStopwatchWrapper);
++        mLeftButton = v.findViewById(R.id.stopwatch_left);
++        mLeftButton.setOnClickListener(view -> {
++            if (getStopwatch().isRunning()) {
++                doAddLap();
++            } else {
++                doReset();
++            }
++        });
++        mRightButton = v.findViewById(R.id.stopwatch_right);
++        mRightButton.setOnClickListener(view -> toggleStopwatchState());
++        mShareButton = v.findViewById(R.id.stopwatch_share);
++        mShareButton.setOnClickListener(view -> doShare());
+ 
+         DataModel.getDataModel().addStopwatchListener(mStopwatchWatcher);
+ 
+         mStopwatchWrapper.setOnClickListener(new TimeClickListener());
+-        if (mTime != null) {
+-            mStopwatchWrapper.setOnTouchListener(new CircleTouchListener());
+-        }
+-
+-        final Context c = mMainTimeText.getContext();
+-        final int colorAccent = ThemeUtils.resolveColor(c, R.attr.colorAccent);
+-        final int textColorPrimary = ThemeUtils.resolveColor(c, android.R.attr.textColorPrimary);
+-        final ColorStateList timeTextColor = new ColorStateList(
+-                new int[][] { { -state_activated, -state_pressed }, {} },
+-                new int[] { textColorPrimary, colorAccent });
+-        mMainTimeText.setTextColor(timeTextColor);
+-        mHundredthsTimeText.setTextColor(timeTextColor);
+-
+         return v;
+     }
+ 
++    /** Whether the hundredths have to stand beside the squares instead of below them. */
++    private static boolean isShort(Configuration configuration) {
++        final float needed = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
++                ? 320 + 80 * configuration.fontScale
++                : 480 + 120 * configuration.fontScale;
++        return configuration.screenHeightDp < needed;
++    }
++
+     @Override
+     public void onStart() {
+         super.onStart();
+@@ -197,6 +207,13 @@ public final class StopwatchFragment extends DeskClockFragment {
+         UiDataModel.getUiDataModel().addTabListener(mTabWatcher);
+     }
+ 
++    @Override
++    public void onResume() {
++        super.onResume();
++        // The list of apps to share with only covered this page.
++        mShareButton.setEnabled(true);
++    }
++
+     @Override
+     public void onStop() {
+         super.onStop();
+@@ -218,91 +235,37 @@ public final class StopwatchFragment extends DeskClockFragment {
+         DataModel.getDataModel().removeStopwatchListener(mStopwatchWatcher);
+     }
+ 
+-    @Override
+-    public void onFabClick(@NonNull ImageView fab) {
+-        toggleStopwatchState();
+-    }
+-
+-    @Override
+-    public void onLeftButtonClick(@NonNull ImageView left) {
+-        doReset();
++    /** The stopwatch has its own buttons instead of the floating ones. */
++    private void updateButtons() {
++        final Stopwatch stopwatch = getStopwatch();
++        mLeftButton.setVisibility(stopwatch.isReset() ? GONE : VISIBLE);
++        mLeftButton.setText(stopwatch.isRunning()
++                ? R.string.sw_lap_button : R.string.sw_reset_button);
++        mLeftButton.setEnabled(!stopwatch.isRunning() || canRecordMoreLaps());
++        mRightButton.setText(stopwatch.isRunning() ? R.string.timer_stop
++                : stopwatch.isPaused() ? R.string.sw_resume_button : R.string.sw_start_button);
++        mShareButton.setVisibility(stopwatch.isPaused() ? VISIBLE : GONE);
++        mShareButton.setEnabled(true);
+     }
+ 
+     @Override
+-    public void onRightButtonClick(@NonNull ImageView right) {
+-        switch (getStopwatch().getState()) {
+-            case RUNNING:
+-                doAddLap();
+-                break;
+-            case PAUSED:
+-                doShare();
+-                break;
+-        }
+-    }
+-
+-    private void updateFab(@NonNull ImageView fab) {
+-        if (getStopwatch().isRunning()) {
+-            fab.setImageResource(R.drawable.ic_play_pause);
+-            fab.setContentDescription(fab.getResources().getString(R.string.sw_pause_button));
+-        } else {
+-            fab.setImageResource(R.drawable.ic_pause_play);
+-            fab.setContentDescription(fab.getResources().getString(R.string.sw_start_button));
+-        }
+-        fab.setVisibility(VISIBLE);
++    public void onFabClick(@NonNull ImageView fab) {
+     }
+ 
+     @Override
+     public void onUpdateFab(@NonNull ImageView fab) {
+-        updateFab(fab);
+-    }
+-
+-    @Override
+-    public void onMorphFab(@NonNull ImageView fab) {
+-        // Update the fab's drawable to match the current timer state.
+-        updateFab(fab);
+-        // Animate the drawable.
+-        AnimatorUtils.startDrawableAnimation(fab);
++        fab.setVisibility(INVISIBLE);
+     }
+ 
+     @Override
+     public void onUpdateFabButtons(@NonNull ImageView left, @NonNull ImageView right) {
+-        final Resources resources = getResources();
+-        final Context context = left.getContext();
+-        final Drawable icReset = Utils.getVectorDrawable(context, R.drawable.ic_delete);
+-        left.setClickable(true);
+-        left.setImageDrawable(icReset);
+-        left.setContentDescription(resources.getString(R.string.sw_reset_button));
+-
+-        switch (getStopwatch().getState()) {
+-            case RESET:
+-                left.setVisibility(INVISIBLE);
+-                right.setClickable(true);
+-                right.setVisibility(INVISIBLE);
+-                break;
+-            case RUNNING:
+-                left.setVisibility(VISIBLE);
+-                final boolean canRecordLaps = canRecordMoreLaps();
+-                final Drawable icLap = Utils.getVectorDrawable(context,
+-                        R.drawable.ic_stopwatch_black);
+-                right.setImageDrawable(icLap);
+-                right.setContentDescription(resources.getString(R.string.sw_lap_button));
+-                right.setClickable(canRecordLaps);
+-                right.setVisibility(canRecordLaps ? VISIBLE : INVISIBLE);
+-                break;
+-            case PAUSED:
+-                left.setVisibility(VISIBLE);
+-                right.setClickable(true);
+-                right.setVisibility(VISIBLE);
+-                final Drawable icShare = Utils.getVectorDrawable(context, R.drawable.ic_share);
+-                right.setImageDrawable(icShare);
+-                right.setContentDescription(resources.getString(R.string.sw_share_button));
+-                break;
+-        }
++        left.setVisibility(INVISIBLE);
++        right.setVisibility(INVISIBLE);
+     }
+ 
+     @Override
+     public int getFabTargetVisibility() {
+-        return View.VISIBLE;
++        return INVISIBLE;
+     }
+ 
+     /**
+@@ -325,22 +288,16 @@ public final class StopwatchFragment extends DeskClockFragment {
+      * Reset the stopwatch.
+      */
+     private void doReset() {
+-        final Stopwatch.State priorState = getStopwatch().getState();
+         Events.sendStopwatchEvent(R.string.action_reset, R.string.label_deskclock);
+         DataModel.getDataModel().resetStopwatch();
+-        mMainTimeText.setAlpha(1f);
+-        mHundredthsTimeText.setAlpha(1f);
+-        if (priorState == Stopwatch.State.RUNNING) {
+-            updateFab(FAB_MORPH);
+-        }
+     }
+ 
+     /**
+      * Send stopwatch time and lap times to an external sharing application.
+      */
+     private void doShare() {
+-        // Disable the fab buttons to avoid double-taps on the share button.
+-        updateFab(BUTTONS_DISABLE);
++        // Avoid double-taps. onResume enables it again.
++        mShareButton.setEnabled(false);
+ 
+         final String[] subjects = getResources().getStringArray(R.array.sw_share_strings);
+         final String subject = subjects[(int) (Math.random() * subjects.length)];
+@@ -360,7 +317,7 @@ public final class StopwatchFragment extends DeskClockFragment {
+             context.startActivity(shareChooserIntent);
+         } catch (ActivityNotFoundException anfe) {
+             LogUtils.e("Cannot share lap data because no suitable receiving Activity exists");
+-            updateFab(BUTTONS_IMMEDIATE);
++            mShareButton.setEnabled(true);
+         }
+     }
+ 
+@@ -377,7 +334,7 @@ public final class StopwatchFragment extends DeskClockFragment {
+         }
+ 
+         // Update button states.
+-        updateFab(BUTTONS_IMMEDIATE);
++        updateButtons();
+ 
+         if (lap.getLapNumber() == 1) {
+             // Child views from prior lap sets hang around and blit to the screen when adding the
+@@ -385,11 +342,6 @@ public final class StopwatchFragment extends DeskClockFragment {
+             // to ensure they aren't seen as the first lap is drawn.
+             mLapsList.removeAllViewsInLayout();
+ 
+-            if (mTime != null) {
+-                // Start animating the reference lap.
+-                mTime.update();
+-            }
+-
+             // Recording the first lap transitions the UI to display the laps list.
+             showOrHideLaps(false);
+         }
+@@ -407,25 +359,24 @@ public final class StopwatchFragment extends DeskClockFragment {
+             return;
+         }
+ 
+-        TransitionManager.beginDelayedTransition(sceneRoot);
++        // Text that shrinks to fit ends up shifted when the width of its button is animated.
++        final Transition transition = new AutoTransition();
++        transition.excludeTarget(Button.class, true);
++        TransitionManager.beginDelayedTransition(sceneRoot, transition);
+ 
+         if (clearLaps) {
+             mLapsAdapter.clearLaps();
+         }
+ 
+         final boolean lapsVisible = mLapsAdapter.getItemCount() > 0;
+-        mLapsList.setVisibility(lapsVisible ? VISIBLE : GONE);
+-
+-        if (Utils.isPortrait(getActivity())) {
+-            // When the lap list is visible, it includes the bottom padding. When it is absent the
+-            // appropriate bottom padding must be applied to the container.
+-            final Resources res = getResources();
+-            final int bottom = lapsVisible ? 0 : res.getDimensionPixelSize(
+-                    R.dimen.fab_container_height);
+-            final int top = sceneRoot.getPaddingTop();
+-            final int left = sceneRoot.getPaddingLeft();
+-            final int right = sceneRoot.getPaddingRight();
+-            sceneRoot.setPadding(left, top, right, bottom);
++        mLaps.setVisibility(lapsVisible ? VISIBLE : GONE);
++        if (!Utils.isLandscape(getActivity())) {
++            // The time stands in the middle, and moves up for the laps.
++            final LinearLayout.LayoutParams params =
++                    (LinearLayout.LayoutParams) mStopwatchWrapper.getLayoutParams();
++            params.height = lapsVisible ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
++            params.weight = lapsVisible ? 0 : 1;
++            mStopwatchWrapper.setLayoutParams(params);
+         }
+     }
+ 
+@@ -479,14 +430,14 @@ public final class StopwatchFragment extends DeskClockFragment {
+ 
+     /**
+      * Update all time displays based on a single snapshot of the stopwatch progress. This includes
+-     * the stopwatch time drawn in the circle, the current lap time and the total elapsed time in
++     * the stopwatch time, the current lap time and the total elapsed time in
+      * the list of laps.
+      */
+     private void updateTime() {
+         // Compute the total time of the stopwatch.
+         final Stopwatch stopwatch = getStopwatch();
+         final long totalTime = stopwatch.getTotalTime();
+-        mStopwatchTextController.setTimeString(totalTime);
++        mStopwatchTextController.setTimeString(totalTime, stopwatch.isPaused());
+ 
+         // Update the current lap.
+         final boolean currentLapIsVisible = mLapsLayoutManager.findFirstVisibleItemPosition() == 0;
+@@ -504,19 +455,20 @@ public final class StopwatchFragment extends DeskClockFragment {
+         // Draw the latest stopwatch and current lap times.
+         updateTime();
+ 
+-        if (mTime != null) {
+-            mTime.update();
+-        }
+-
+         final Stopwatch stopwatch = getStopwatch();
+         if (!stopwatch.isReset()) {
+             startUpdatingTime();
++        } else {
++            // The time may have been blinked away when the stopwatch was reset.
++            mMainTimeText.setAlpha(1f);
++            mHundredthsTimeText.setAlpha(1f);
+         }
+ 
+         // Adjust the visibility of the list of laps.
+         showOrHideLaps(stopwatch.isReset());
+ 
+         // Update button states.
++        updateButtons();
+         updateFab(updateTypes);
+     }
+ 
+@@ -532,11 +484,10 @@ public final class StopwatchFragment extends DeskClockFragment {
+             updateTime();
+ 
+             // Blink text iff the stopwatch is paused and not pressed.
+-            final View touchTarget = mTime != null ? mTime : mStopwatchWrapper;
+             final Stopwatch stopwatch = getStopwatch();
+             final boolean blink = stopwatch.isPaused()
+                     && startTime % 1000 < 500
+-                    && !touchTarget.isPressed();
++                    && !mStopwatchWrapper.isPressed();
+ 
+             if (blink) {
+                 mMainTimeText.setAlpha(0f);
+@@ -574,15 +525,13 @@ public final class StopwatchFragment extends DeskClockFragment {
+         @Override
+         public void stopwatchUpdated(Stopwatch before, Stopwatch after) {
+             if (after.isReset()) {
+-                // Ensure the drop shadow is hidden when the stopwatch is reset.
+-                setTabScrolledToTop(true);
+                 if (DataModel.getDataModel().isApplicationInForeground()) {
+                     updateUI(BUTTONS_IMMEDIATE);
+                 }
+                 return;
+             }
+             if (DataModel.getDataModel().isApplicationInForeground()) {
+-                updateUI(FAB_MORPH | BUTTONS_IMMEDIATE);
++                updateUI(FAB_AND_BUTTONS_IMMEDIATE);
+             }
+         }
+     }
+@@ -600,127 +549,4 @@ public final class StopwatchFragment extends DeskClockFragment {
+             }
+         }
+     }
+-
+-    /**
+-     * Checks if the user is pressing inside of the stopwatch circle.
+-     */
+-    private static final class CircleTouchListener implements View.OnTouchListener {
+-        @Override
+-        public boolean onTouch(View view, MotionEvent event) {
+-            final int actionMasked = event.getActionMasked();
+-            if (actionMasked != MotionEvent.ACTION_DOWN) {
+-                return false;
+-            }
+-            final float rX = view.getWidth() / 2f;
+-            final float rY = (view.getHeight() - view.getPaddingBottom()) / 2f;
+-            final float r = Math.min(rX, rY);
+-
+-            final float x = event.getX() - rX;
+-            final float y = event.getY() - rY;
+-
+-            final boolean inCircle = Math.pow(x / r, 2.0) + Math.pow(y / r, 2.0) <= 1.0;
+-
+-            // Consume the event if it is outside the circle
+-            return !inCircle;
+-        }
+-    }
+-
+-    /**
+-     * Updates the vertical scroll state of this tab in the {@link UiDataModel} as the user scrolls
+-     * the recyclerview or when the size/position of elements within the recyclerview changes.
+-     */
+-    private final class ScrollPositionWatcher extends RecyclerView.OnScrollListener
+-            implements View.OnLayoutChangeListener {
+-        @Override
+-        public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+-            setTabScrolledToTop(Utils.isScrolledToTop(mLapsList));
+-        }
+-
+-        @Override
+-        public void onLayoutChange(View v, int left, int top, int right, int bottom,
+-                int oldLeft, int oldTop, int oldRight, int oldBottom) {
+-            setTabScrolledToTop(Utils.isScrolledToTop(mLapsList));
+-        }
+-    }
+-
+-    /**
+-     * Draws a tinting gradient over the bottom of the stopwatch laps list. This reduces the
+-     * contrast between floating buttons and the laps list content.
+-     */
+-    private static final class GradientItemDecoration extends RecyclerView.ItemDecoration {
+-
+-        //  0% -  25% of gradient length -> opacity changes from 0% to 50%
+-        // 25% -  90% of gradient length -> opacity changes from 50% to 100%
+-        // 90% - 100% of gradient length -> opacity remains at 100%
+-        private static final int[] ALPHAS = {
+-                0x00, // 0%
+-                0x1A, // 10%
+-                0x33, // 20%
+-                0x4D, // 30%
+-                0x66, // 40%
+-                0x80, // 50%
+-                0x89, // 53.8%
+-                0x93, // 57.6%
+-                0x9D, // 61.5%
+-                0xA7, // 65.3%
+-                0xB1, // 69.2%
+-                0xBA, // 73.0%
+-                0xC4, // 76.9%
+-                0xCE, // 80.7%
+-                0xD8, // 84.6%
+-                0xE2, // 88.4%
+-                0xEB, // 92.3%
+-                0xF5, // 96.1%
+-                0xFF, // 100%
+-                0xFF, // 100%
+-                0xFF, // 100%
+-        };
+-
+-        /**
+-         * A reusable array of control point colors that define the gradient. It is based on the
+-         * background color of the window and thus recomputed each time that color is changed.
+-         */
+-        private final int[] mGradientColors = new int[ALPHAS.length];
+-
+-        /** The drawable that produces the tinting gradient effect of this decoration. */
+-        private final GradientDrawable mGradient = new GradientDrawable();
+-
+-        /** The height of the gradient; sized relative to the fab height. */
+-        private final int mGradientHeight;
+-
+-        GradientItemDecoration(Context context) {
+-            mGradient.setOrientation(TOP_BOTTOM);
+-            updateGradientColors(ThemeUtils.resolveColor(context, android.R.attr.windowBackground));
+-
+-            final Resources resources = context.getResources();
+-            mGradientHeight = resources.getDimensionPixelSize(R.dimen.fab_container_height);
+-        }
+-
+-        @Override
+-        public void onDrawOver(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+-            super.onDrawOver(c, parent, state);
+-
+-            final int w = parent.getWidth();
+-            final int h = parent.getHeight();
+-
+-            mGradient.setBounds(0, h - mGradientHeight, w, h);
+-            mGradient.draw(c);
+-        }
+-
+-        /**
+-         * Given a {@code baseColor}, compute a gradient of tinted colors that define the fade
+-         * effect to apply to the bottom of the lap list.
+-         *
+-         * @param baseColor a base color to which the gradient tint should be applied
+-         */
+-        void updateGradientColors(@ColorInt int baseColor) {
+-            // Compute the tinted colors that form the gradient.
+-            for (int i = 0; i < mGradientColors.length; i++) {
+-                mGradientColors[i] = ColorUtils.setAlphaComponent(baseColor, ALPHAS[i]);
+-            }
+-
+-            // Set the gradient colors into the drawable.
+-            mGradient.setColors(mGradientColors);
+-        }
+-    }
+ }
+diff --git a/src/com/android/deskclock/stopwatch/StopwatchLandscapeLayout.java b/src/com/android/deskclock/stopwatch/StopwatchLandscapeLayout.java
+deleted file mode 100644
+index 78362d5181b5ab92e510776fc7fdb51a229628e2..0000000000000000000000000000000000000000
+--- a/src/com/android/deskclock/stopwatch/StopwatchLandscapeLayout.java
++++ /dev/null
+@@ -1,167 +0,0 @@
+-/*
+- * Copyright (C) 2016 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-package com.android.deskclock.stopwatch;
+-
+-import static android.view.View.MeasureSpec.AT_MOST;
+-import static android.view.View.MeasureSpec.EXACTLY;
+-import static android.view.View.MeasureSpec.UNSPECIFIED;
+-
+-import android.content.Context;
+-import android.util.AttributeSet;
+-import android.view.View;
+-import android.view.ViewGroup;
+-
+-import com.android.deskclock.R;
+-
+-/**
+- * Dynamically apportions size the stopwatch circle depending on the preferred width of the laps
+- * list and the container size. Layouts fall into two different buckets:
+- *
+- * When the width of the laps list is less than half the container width, the laps list and
+- * stopwatch display are each centered within half the container.
+- * <pre>
+- *     ---------------------------------------------------------------------------
+- *     |                                    |               Lap 5                |
+- *     |                                    |               Lap 4                |
+- *     |             21:45.67               |               Lap 3                |
+- *     |                                    |               Lap 2                |
+- *     |                                    |               Lap 1                |
+- *     ---------------------------------------------------------------------------
+- * </pre>
+- *
+- * When the width of the laps list is greater than half the container width, the laps list is
+- * granted all of the space it requires and the stopwatch display is centered within the remaining
+- * container width.
+- * <pre>
+- *     ---------------------------------------------------------------------------
+- *     |               |                          Lap 5                          |
+- *     |               |                          Lap 4                          |
+- *     |   21:45.67    |                          Lap 3                          |
+- *     |               |                          Lap 2                          |
+- *     |               |                          Lap 1                          |
+- *     ---------------------------------------------------------------------------
+- * </pre>
+- */
+-public class StopwatchLandscapeLayout extends ViewGroup {
+-
+-    private View mLapsListView;
+-    private View mStopwatchView;
+-
+-    public StopwatchLandscapeLayout(Context context) {
+-        super(context);
+-    }
+-
+-    public StopwatchLandscapeLayout(Context context, AttributeSet attrs) {
+-        super(context, attrs);
+-    }
+-
+-    public StopwatchLandscapeLayout(Context context, AttributeSet attrs, int defStyleAttr) {
+-        super(context, attrs, defStyleAttr);
+-    }
+-
+-    @Override
+-    protected void onFinishInflate() {
+-        super.onFinishInflate();
+-
+-        mLapsListView = findViewById(R.id.laps_list);
+-        mStopwatchView = findViewById(R.id.stopwatch_time_wrapper);
+-    }
+-
+-    @Override
+-    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+-        final int height = MeasureSpec.getSize(heightMeasureSpec);
+-        final int width = MeasureSpec.getSize(widthMeasureSpec);
+-        final int halfWidth = width / 2;
+-
+-        final int minWidthSpec = MeasureSpec.makeMeasureSpec(width, UNSPECIFIED);
+-        final int maxHeightSpec = MeasureSpec.makeMeasureSpec(height, AT_MOST);
+-
+-        // First determine the width of the laps list.
+-        final int lapsListWidth;
+-        if (mLapsListView != null && mLapsListView.getVisibility() != GONE) {
+-            // Measure the intrinsic size of the laps list.
+-            mLapsListView.measure(minWidthSpec, maxHeightSpec);
+-
+-            // Actual laps list width is the larger of half the container and its intrinsic width.
+-            lapsListWidth = Math.max(mLapsListView.getMeasuredWidth(), halfWidth);
+-            final int lapsListWidthSpec = MeasureSpec.makeMeasureSpec(lapsListWidth, EXACTLY);
+-            mLapsListView.measure(lapsListWidthSpec, maxHeightSpec);
+-        } else {
+-            lapsListWidth = 0;
+-        }
+-
+-        // Stopwatch timer consumes the remaining width of container not granted to laps list.
+-        final int stopwatchWidth = width - lapsListWidth;
+-        final int stopwatchWidthSpec = MeasureSpec.makeMeasureSpec(stopwatchWidth, EXACTLY);
+-        mStopwatchView.measure(stopwatchWidthSpec, maxHeightSpec);
+-
+-        // Record the measured size of this container.
+-        setMeasuredDimension(widthMeasureSpec, heightMeasureSpec);
+-    }
+-
+-    @Override
+-    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+-        // Compute the space available for layout.
+-        final int left = getPaddingLeft();
+-        final int top = getPaddingTop();
+-        final int right = getWidth() - getPaddingRight();
+-        final int bottom = getHeight() - getPaddingBottom();
+-        final int width = right - left;
+-        final int height = bottom - top;
+-        final int halfHeight = height / 2;
+-        final boolean isLTR = getLayoutDirection() == LAYOUT_DIRECTION_LTR;
+-
+-        final int lapsListWidth;
+-        if (mLapsListView != null && mLapsListView.getVisibility() != GONE) {
+-            // Layout the laps list, centering it vertically.
+-            lapsListWidth = mLapsListView.getMeasuredWidth();
+-            final int lapsListHeight = mLapsListView.getMeasuredHeight();
+-            final int lapsListTop = top + halfHeight - (lapsListHeight / 2);
+-            final int lapsListBottom = lapsListTop + lapsListHeight;
+-            final int lapsListLeft;
+-            final int lapsListRight;
+-            if (isLTR) {
+-                lapsListLeft = right - lapsListWidth;
+-                lapsListRight = right;
+-            } else {
+-                lapsListLeft = left;
+-                lapsListRight = left + lapsListWidth;
+-            }
+-
+-            mLapsListView.layout(lapsListLeft, lapsListTop, lapsListRight, lapsListBottom);
+-        } else {
+-            lapsListWidth = 0;
+-        }
+-
+-        // Layout the stopwatch, centering it horizontally and vertically.
+-        final int stopwatchWidth = mStopwatchView.getMeasuredWidth();
+-        final int stopwatchHeight = mStopwatchView.getMeasuredHeight();
+-        final int stopwatchTop = top + halfHeight - (stopwatchHeight / 2);
+-        final int stopwatchBottom = stopwatchTop + stopwatchHeight;
+-        final int stopwatchLeft;
+-        final int stopwatchRight;
+-        if (isLTR) {
+-            stopwatchLeft = left + ((width - lapsListWidth - stopwatchWidth) / 2);
+-            stopwatchRight = stopwatchLeft + stopwatchWidth;
+-        } else {
+-            stopwatchRight = right - ((width - lapsListWidth - stopwatchWidth) / 2);
+-            stopwatchLeft = stopwatchRight - stopwatchWidth;
+-        }
+-
+-        mStopwatchView.layout(stopwatchLeft, stopwatchTop, stopwatchRight, stopwatchBottom);
+-    }
+-}
 diff --git a/src/com/android/deskclock/timer/ExpiredTimersActivity.java b/src/com/android/deskclock/timer/ExpiredTimersActivity.java
-index 0f7c5a69614a3d84b89390993d2f4a00fb13a027..1724180ef11a6e92844fbfbfe4e3be1c0e76a636 100644
+index 0f7c5a69614a3d84b89390993d2f4a00fb13a027..e986f8b7cc74e8dfb4c523844761609c66fac1e0 100644
 --- a/src/com/android/deskclock/timer/ExpiredTimersActivity.java
 +++ b/src/com/android/deskclock/timer/ExpiredTimersActivity.java
-@@ -16,17 +16,18 @@ package com.android.deskclock.timer;
- 
+@@ -17,16 +17,13 @@ package com.android.deskclock.timer;
  import android.app.KeyguardManager;
  import android.content.pm.ActivityInfo;
-+import android.icu.text.MeasureFormat;
-+import android.icu.text.MeasureFormat.FormatWidth;
-+import android.icu.util.Measure;
-+import android.icu.util.MeasureUnit;
  import android.os.Bundle;
 -import android.os.SystemClock;
  import android.text.TextUtils;
@@ -4968,19 +7574,15 @@ index 0f7c5a69614a3d84b89390993d2f4a00fb13a027..1724180ef11a6e92844fbfbfe4e3be1c
  import android.widget.TextView;
  
  import androidx.annotation.NonNull;
-@@ -37,8 +38,11 @@ import com.android.deskclock.R;
+@@ -37,6 +34,7 @@ import com.android.deskclock.R;
  import com.android.deskclock.data.DataModel;
  import com.android.deskclock.data.Timer;
  import com.android.deskclock.data.TimerListener;
 +import com.android.deskclock.widget.PixelArtView;
  
-+import java.util.ArrayList;
  import java.util.List;
-+import java.util.Locale;
  
- /**
-  * This activity is designed to be shown over the lock screen. As such, it displays the expired
-@@ -47,9 +51,6 @@ import java.util.List;
+@@ -47,9 +45,6 @@ import java.util.List;
   */
  public class ExpiredTimersActivity extends BaseActivity {
  
@@ -4990,7 +7592,7 @@ index 0f7c5a69614a3d84b89390993d2f4a00fb13a027..1724180ef11a6e92844fbfbfe4e3be1c
      /** Updates the timers displayed in this activity as the backing data changes. */
      private final TimerListener mTimerChangeWatcher = new TimerChangeWatcher();
  
-@@ -76,6 +77,9 @@ public class ExpiredTimersActivity extends BaseActivity {
+@@ -76,6 +71,9 @@ public class ExpiredTimersActivity extends BaseActivity {
  
          mExpiredTimersView = findViewById(R.id.expired_timers_list);
          mExpiredTimersScrollView = findViewById(R.id.expired_timers_scroll);
@@ -5000,7 +7602,7 @@ index 0f7c5a69614a3d84b89390993d2f4a00fb13a027..1724180ef11a6e92844fbfbfe4e3be1c
  
          final View view = findViewById(R.id.expired_timers_activity);
          view.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LOW_PROFILE);
-@@ -102,18 +106,6 @@ public class ExpiredTimersActivity extends BaseActivity {
+@@ -102,18 +100,6 @@ public class ExpiredTimersActivity extends BaseActivity {
          DataModel.getDataModel().addTimerListener(mTimerChangeWatcher);
      }
  
@@ -5019,7 +7621,7 @@ index 0f7c5a69614a3d84b89390993d2f4a00fb13a027..1724180ef11a6e92844fbfbfe4e3be1c
      @Override
      public void onDestroy() {
          super.onDestroy();
-@@ -137,22 +129,6 @@ public class ExpiredTimersActivity extends BaseActivity {
+@@ -137,22 +123,6 @@ public class ExpiredTimersActivity extends BaseActivity {
          return super.dispatchKeyEvent(event);
      }
  
@@ -5042,7 +7644,7 @@ index 0f7c5a69614a3d84b89390993d2f4a00fb13a027..1724180ef11a6e92844fbfbfe4e3be1c
      /**
       * Create and add a new view that corresponds with the given {@code timer}.
       */
-@@ -160,45 +136,44 @@ public class ExpiredTimersActivity extends BaseActivity {
+@@ -160,45 +130,27 @@ public class ExpiredTimersActivity extends BaseActivity {
          TransitionManager.beginDelayedTransition(mExpiredTimersScrollView, new AutoTransition());
  
          final int timerId = timer.getId();
@@ -5060,7 +7662,7 @@ index 0f7c5a69614a3d84b89390993d2f4a00fb13a027..1724180ef11a6e92844fbfbfe4e3be1c
 -        final TextView labelView = timerItem.findViewById(R.id.timer_label);
 -        labelView.setHint(null);
 -        labelView.setVisibility(TextUtils.isEmpty(timer.getLabel()) ? View.GONE : View.VISIBLE);
-+        final String length = formatLength(timer.getLength());
++        final String length = TimerItem.formatLength(timer.getLength());
 +        final TextView labelView = timerView.findViewById(R.id.timer_label);
 +        labelView.setText(TextUtils.isEmpty(timer.getLabel()) ? length
 +                : getString(R.string.timer_name_and_length, timer.getLabel(), length));
@@ -5087,33 +7689,18 @@ index 0f7c5a69614a3d84b89390993d2f4a00fb13a027..1724180ef11a6e92844fbfbfe4e3be1c
              DataModel.getDataModel().resetOrDeleteTimer(timer1, R.string.label_deskclock);
              removeTimer(timer1);
          });
-+    }
- 
+-
 -        // If the first timer was just added, center it.
 -        final List<Timer> expiredTimers = getExpiredTimers();
 -        if (expiredTimers.size() == 1) {
 -            centerFirstTimer();
 -        } else if (expiredTimers.size() == 2) {
 -            uncenterFirstTimer();
-+    /** Returns a length such as "10 min" or "1 hr, 5 min". */
-+    private static String formatLength(long millis) {
-+        final long seconds = millis / 1000;
-+        final List<Measure> parts = new ArrayList<>();
-+        if (seconds >= 3600) {
-+            parts.add(new Measure(seconds / 3600, MeasureUnit.HOUR));
-+        }
-+        if (seconds / 60 % 60 > 0) {
-+            parts.add(new Measure(seconds / 60 % 60, MeasureUnit.MINUTE));
-         }
-+        if (seconds % 60 > 0 || parts.isEmpty()) {
-+            parts.add(new Measure(seconds % 60, MeasureUnit.SECOND));
-+        }
-+        return MeasureFormat.getInstance(Locale.getDefault(), FormatWidth.SHORT)
-+                .formatMeasures(parts.toArray(new Measure[0]));
+-        }
      }
  
      /**
-@@ -217,64 +192,15 @@ public class ExpiredTimersActivity extends BaseActivity {
+@@ -217,64 +169,15 @@ public class ExpiredTimersActivity extends BaseActivity {
              }
          }
  
@@ -5179,6 +7766,695 @@ index 0f7c5a69614a3d84b89390993d2f4a00fb13a027..1724180ef11a6e92844fbfbfe4e3be1c
      /**
       * Adds and removes expired timers from this activity based on their state changes.
       */
+diff --git a/src/com/android/deskclock/timer/TimerAdapter.java b/src/com/android/deskclock/timer/TimerAdapter.java
+index d14a841a0ec0ee025d8014d8b033d56bf1d60355..ee5c34630b175f1fc7beac92d8a55d664cac272c 100644
+--- a/src/com/android/deskclock/timer/TimerAdapter.java
++++ b/src/com/android/deskclock/timer/TimerAdapter.java
+@@ -17,6 +17,8 @@
+ package com.android.deskclock.timer;
+ 
+ import android.content.Context;
++import android.content.res.Configuration;
++import android.os.SystemClock;
+ import android.util.ArrayMap;
+ import android.view.LayoutInflater;
+ import android.view.View;
+@@ -40,9 +42,15 @@ class TimerAdapter extends RecyclerView.Adapter implements TimerListener {
+ 
+     /** Maps each timer id to the corresponding {@link TimerViewHolder} that draws it. */
+     private final Map<Integer, TimerViewHolder> mHolders = new ArrayMap<>();
++    /** Maps each timer id to the uptime until which it can't be deleted or started. */
++    private final Map<Integer, Long> mDeleteLocks = new ArrayMap<>();
++    private final Map<Integer, Long> mStartLocks = new ArrayMap<>();
+     private final TimerClickHandler mTimerClickHandler;
+     private final TimerBindHandler mTimerBindHandler;
+ 
++    /** How long a button ignores taps after it took the place of another one. */
++    private static final long LOCK_MS = 500;
++
+     public TimerAdapter(TimerClickHandler timerClickHandler, TimerBindHandler timerBindHandler) {
+         mTimerClickHandler = timerClickHandler;
+         mTimerBindHandler = timerBindHandler;
+@@ -53,23 +61,48 @@ class TimerAdapter extends RecyclerView.Adapter implements TimerListener {
+         return getTimers().size();
+     }
+ 
++    /** Whether the picture leaves the buttons above the tabs. */
++    private static boolean hasRoomForPicture(Configuration configuration) {
++        return configuration.screenHeightDp >= 520 + 80 * configuration.fontScale;
++    }
++
++    /** A single timer has a picture, several have frames. */
++    @Override
++    public int getItemViewType(int position) {
++        return getItemCount() == 1 ? R.layout.timer_single : R.layout.timer_item;
++    }
++
+     @NonNull
+     @Override
+     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+         Context context = parent.getContext();
+         LayoutInflater inflater = LayoutInflater.from(context);
+-        final View view = inflater.inflate(R.layout.timer_item, parent, false);
+-        return new TimerViewHolder(view, mTimerClickHandler);
++        final View view = inflater.inflate(viewType, parent, false);
++        // On a short screen the picture would push the buttons away.
++        if (viewType == R.layout.timer_single
++                && !hasRoomForPicture(context.getResources().getConfiguration())) {
++            view.findViewById(R.id.picture).setVisibility(View.GONE);
++        }
++        return new TimerViewHolder(view, mTimerClickHandler,
++                timerId -> isFree(mDeleteLocks, timerId), timerId -> isFree(mStartLocks, timerId));
+     }
+ 
+     @Override
+     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder itemViewHolder, int position) {
+         TimerViewHolder holder = (TimerViewHolder) itemViewHolder;
++        // The holder may have shown another timer before.
++        mHolders.values().remove(holder);
+         mHolders.put(getTimer(position).getId(), holder);
+         holder.onBind(getTimer(position).getId());
++        holder.updateTime();
+         mTimerBindHandler.onBindTimer();
+     }
+ 
++    @Override
++    public void onViewRecycled(@NonNull RecyclerView.ViewHolder itemViewHolder) {
++        mHolders.values().remove(itemViewHolder);
++    }
++
+     @Override
+     public void timerAdded(Timer timer) {
+         notifyDataSetChanged();
+@@ -78,14 +111,39 @@ class TimerAdapter extends RecyclerView.Adapter implements TimerListener {
+     @Override
+     public void timerRemoved(Timer timer) {
+         mHolders.remove(timer.getId());
++        mDeleteLocks.remove(timer.getId());
++        mStartLocks.remove(timer.getId());
+         notifyDataSetChanged();
+     }
+ 
+     @Override
+     public void timerUpdated(Timer before, Timer after) {
++        if (after.isReset() && !before.isReset()) {
++            lock(mDeleteLocks, after.getId());
++            if (before.isExpired() || before.isMissed()) {
++                lock(mStartLocks, after.getId());
++            }
++        }
+         notifyDataSetChanged();
+     }
+ 
++    private static void lock(Map<Integer, Long> locks, int timerId) {
++        locks.put(timerId, SystemClock.uptimeMillis() + LOCK_MS);
++    }
++
++    /**
++     * Cancel turns into Delete under the finger, and Stop into Delete and Start, so further taps
++     * must not delete or start the timer. Each of them starts the wait again.
++     */
++    private static boolean isFree(Map<Integer, Long> locks, int timerId) {
++        final Long locked = locks.get(timerId);
++        if (locked == null || SystemClock.uptimeMillis() >= locked) {
++            return true;
++        }
++        lock(locks, timerId);
++        return false;
++    }
++
+     /**
+      * @return {@code true} if at least one timer is in a state requiring continuous updates
+      */
+diff --git a/src/com/android/deskclock/timer/TimerCircleView.java b/src/com/android/deskclock/timer/TimerCircleView.java
+deleted file mode 100644
+index 34c8cca95328627a93edf0161c67199562b88264..0000000000000000000000000000000000000000
+--- a/src/com/android/deskclock/timer/TimerCircleView.java
++++ /dev/null
+@@ -1,143 +0,0 @@
+-/*
+- * Copyright (C) 2015 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-package com.android.deskclock.timer;
+-
+-import android.content.Context;
+-import android.content.res.Resources;
+-import android.graphics.Canvas;
+-import android.graphics.Paint;
+-import android.graphics.RectF;
+-import android.util.AttributeSet;
+-import android.view.View;
+-
+-import com.android.deskclock.R;
+-import com.android.deskclock.ThemeUtils;
+-import com.android.deskclock.data.Timer;
+-
+-/**
+- * Custom view that draws timer progress as a circle.
+- */
+-public final class TimerCircleView extends View {
+-
+-    /** The size of the dot indicating the progress through the timer. */
+-    private final float mDotRadius;
+-
+-    /** The color indicating the remaining portion of the timer. */
+-    private final int mRemainderColor;
+-
+-    /** The color indicating the completed portion of the timer. */
+-    private final int mCompletedColor;
+-
+-    /** The size of the stroke that paints the timer circle. */
+-    private final float mStrokeSize;
+-
+-    private final Paint mPaint = new Paint();
+-    private final Paint mFill = new Paint();
+-    private final RectF mArcRect = new RectF();
+-
+-    private Timer mTimer;
+-
+-    @SuppressWarnings("unused")
+-    public TimerCircleView(Context context) {
+-        this(context, null);
+-    }
+-
+-    public TimerCircleView(Context context, AttributeSet attrs) {
+-        super(context, attrs);
+-
+-        final Resources resources = context.getResources();
+-        mStrokeSize = resources.getDimension(R.dimen.circletimer_circle_size);
+-        mDotRadius = mStrokeSize / 2;
+-
+-        mRemainderColor = ThemeUtils.resolveColor(context, R.attr.colorPrimary);
+-        mCompletedColor = ThemeUtils.resolveColor(context, android.R.attr.colorBackground);
+-
+-        mPaint.setAntiAlias(true);
+-        mPaint.setStyle(Paint.Style.STROKE);
+-
+-        mFill.setAntiAlias(true);
+-        mFill.setColor(mRemainderColor);
+-        mFill.setStyle(Paint.Style.FILL);
+-    }
+-
+-    void update(Timer timer) {
+-        if (mTimer != timer) {
+-            mTimer = timer;
+-            postInvalidateOnAnimation();
+-        }
+-    }
+-
+-    @Override
+-    public void onDraw(Canvas canvas) {
+-        if (mTimer == null) {
+-            return;
+-        }
+-
+-        // Compute the size and location of the circle to be drawn.
+-        final int xCenter = getWidth() / 2;
+-        final int yCenter = getHeight() / 2;
+-        final float radius = Math.min(xCenter, yCenter) - mStrokeSize;
+-
+-        // Reset old painting state.
+-        mPaint.setColor(mRemainderColor);
+-        mPaint.setStrokeWidth(mStrokeSize);
+-
+-        // If the timer is reset, draw a simple white circle.
+-        final float redPercent;
+-        if (mTimer.isReset()) {
+-            // Draw a complete white circle; no red arc required.
+-            canvas.drawCircle(xCenter, yCenter, radius, mPaint);
+-
+-            // Red percent is 0 since no timer progress has been made.
+-            redPercent = 0;
+-        } else if (mTimer.isExpired()) {
+-            mPaint.setColor(mCompletedColor);
+-
+-            // Draw a complete circle; no arc required.
+-            canvas.drawCircle(xCenter, yCenter, radius, mPaint);
+-
+-            // Red percent is 1 since the timer has expired.
+-            redPercent = 1;
+-        } else {
+-            // Draw a combination of red and white arcs to create a circle.
+-            mArcRect.top = yCenter - radius;
+-            mArcRect.bottom = yCenter + radius;
+-            mArcRect.left = xCenter - radius;
+-            mArcRect.right = xCenter + radius;
+-            redPercent = Math.min(1, (float) mTimer.getElapsedTime() / (float) mTimer.getTotalLength());
+-            final float whitePercent = 1 - redPercent;
+-
+-            // Draw a white arc to indicate the amount of timer that remains.
+-            canvas.drawArc(mArcRect, 270, whitePercent * 360, false, mPaint);
+-
+-            // Draw a red arc to indicate the amount of timer completed.
+-            mPaint.setColor(mCompletedColor);
+-            canvas.drawArc(mArcRect, 270, -redPercent * 360 , false, mPaint);
+-        }
+-
+-        // Draw a dot to indicate current progress through the timer.
+-        final float dotAngleDegrees = 270 - redPercent * 360;
+-        final double dotAngleRadians = Math.toRadians(dotAngleDegrees);
+-        final float dotX = xCenter + (float) (radius * Math.cos(dotAngleRadians));
+-        final float dotY = yCenter + (float) (radius * Math.sin(dotAngleRadians));
+-        canvas.drawCircle(dotX, dotY, mDotRadius, mFill);
+-
+-        if (mTimer.isRunning()) {
+-            postInvalidateOnAnimation();
+-        }
+-    }
+-}
+diff --git a/src/com/android/deskclock/timer/TimerFragment.java b/src/com/android/deskclock/timer/TimerFragment.java
+index d3e8a9c2399b60d7c34d9ec027e7fc06c045b9c6..3544405860552bd605b4fc5eac973eb980aacbba 100644
+--- a/src/com/android/deskclock/timer/TimerFragment.java
++++ b/src/com/android/deskclock/timer/TimerFragment.java
+@@ -29,7 +29,6 @@ import android.animation.AnimatorSet;
+ import android.animation.ObjectAnimator;
+ import android.content.Context;
+ import android.content.Intent;
+-import android.content.res.Configuration;
+ import android.content.res.Resources;
+ import android.graphics.drawable.Drawable;
+ import android.os.Bundle;
+@@ -42,6 +41,7 @@ import android.view.ViewTreeObserver;
+ import android.widget.ImageView;
+ 
+ import androidx.annotation.NonNull;
++import androidx.recyclerview.widget.ConcatAdapter;
+ import androidx.recyclerview.widget.GridLayoutManager;
+ import androidx.recyclerview.widget.LinearLayoutManager;
+ import androidx.recyclerview.widget.RecyclerView;
+@@ -56,6 +56,7 @@ import com.android.deskclock.data.Timer;
+ import com.android.deskclock.data.TimerListener;
+ import com.android.deskclock.events.Events;
+ import com.android.deskclock.uidata.UiDataModel;
++import com.android.deskclock.widget.FixedRow;
+ 
+ import java.io.Serializable;
+ 
+@@ -108,7 +109,8 @@ public final class TimerFragment extends DeskClockFragment {
+         mTimerBindHandler = new TimerBindHandler(this);
+         mAdapter = new TimerAdapter(mTimerClickHandler, mTimerBindHandler);
+         mRecyclerView = view.findViewById(R.id.recycler_view);
+-        mRecyclerView.setAdapter(mAdapter);
++        mRecyclerView.setAdapter(new ConcatAdapter(mAdapter, new FixedRow(R.layout.timer_add,
++                v -> animateToView(mCreateTimerView, null, true))));
+         mRecyclerView.setLayoutManager(getLayoutManager(view.getContext()));
+ 
+         mTimersView = view.findViewById(R.id.timer_view);
+@@ -193,9 +195,8 @@ public final class TimerFragment extends DeskClockFragment {
+     @Override
+     public int getFabTargetVisibility() {
+         final Timer timer = getTimer();
+-        if (mCurrentView == mTimersView) {
+-            return VISIBLE;
+-        } else if (mCurrentView == mCreateTimerView) {
++        // The tabs ask before this page has any views.
++        if (mCurrentView != null && mCurrentView == mCreateTimerView) {
+             if (mCreateTimerView.hasValidInput() || timer != null) {
+                 return VISIBLE;
+             } else {
+@@ -208,9 +209,9 @@ public final class TimerFragment extends DeskClockFragment {
+ 
+     private void updateFab(@NonNull ImageView fab) {
+         if (mCurrentView == mTimersView) {
+-            fab.setImageResource(R.drawable.ic_add_24dp);
+-            fab.setContentDescription(fab.getResources().getString(R.string.timer_add_timer));
+-            fab.setVisibility(VISIBLE);
++            // The timers have their own buttons, and a row that adds a timer.
++            fab.setContentDescription(null);
++            fab.setVisibility(INVISIBLE);
+         } else if (mCurrentView == mCreateTimerView) {
+             if (mCreateTimerView.hasValidInput()) {
+                 fab.setImageResource(R.drawable.ic_pause_play);
+@@ -394,7 +395,7 @@ public final class TimerFragment extends DeskClockFragment {
+                     viewTreeObserver.removeOnPreDrawListener(this);
+                 }
+ 
+-                final View view = mTimersView.findViewById(R.id.timer_time);
++                final View view = mTimersView.findViewById(R.id.timer_time_text);
+                 final float distanceY = view != null ? view.getHeight() + view.getY() : 0;
+                 final float translationDistance = animateDown ? distanceY : -distanceY;
+ 
+@@ -500,13 +501,18 @@ public final class TimerFragment extends DeskClockFragment {
+         boolean isTablet = res.getBoolean(R.bool.rotateAlarmAlert);
+         if (isTablet) {
+             int columnCount = res.getInteger(R.integer.timers_column_count);
+-            return new GridLayoutManager(context, columnCount);
++            final GridLayoutManager manager = new GridLayoutManager(context, columnCount);
++            manager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
++                @Override
++                public int getSpanSize(int position) {
++                    // A single timer, and the row that adds one, take the whole width.
++                    final int timers = mAdapter.getItemCount();
++                    return timers == 1 || position == timers ? columnCount : 1;
++                }
++            });
++            return manager;
+         }
+-
+-        int orientation = res.getConfiguration().orientation;
+-        boolean isLandscape = orientation == Configuration.ORIENTATION_LANDSCAPE;
+-        return new LinearLayoutManager(context, isLandscape
+-                ? LinearLayoutManager.HORIZONTAL : LinearLayoutManager.VERTICAL, false);
++        return new LinearLayoutManager(context);
+     }
+ 
+     /**
+diff --git a/src/com/android/deskclock/timer/TimerItem.java b/src/com/android/deskclock/timer/TimerItem.java
+index e53e683734a70fa9c1fccae208c49feda55b6e58..701f8070ca37bdff1b45d66391882a17a0c5bbaf 100644
+--- a/src/com/android/deskclock/timer/TimerItem.java
++++ b/src/com/android/deskclock/timer/TimerItem.java
+@@ -16,31 +16,30 @@
+ 
+ package com.android.deskclock.timer;
+ 
+-import static android.R.attr.state_activated;
+-import static android.R.attr.state_pressed;
+-
+ import android.content.Context;
+-import android.content.res.ColorStateList;
++import android.icu.text.MeasureFormat;
++import android.icu.text.MeasureFormat.FormatWidth;
++import android.icu.util.Measure;
++import android.icu.util.MeasureUnit;
+ import android.os.SystemClock;
+ import android.text.TextUtils;
+ import android.util.AttributeSet;
+-import android.view.View;
+ import android.widget.Button;
++import android.widget.LinearLayout;
+ import android.widget.TextView;
+ 
+-import androidx.constraintlayout.widget.ConstraintLayout;
+-
+ import com.android.deskclock.R;
+-import com.android.deskclock.ThemeUtils;
+ import com.android.deskclock.TimerTextController;
+ import com.android.deskclock.data.Timer;
+ 
+-import com.google.android.material.button.MaterialButton;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Locale;
+ 
+ /**
+  * This view is a visual representation of a {@link Timer}.
+  */
+-public class TimerItem extends ConstraintLayout {
++public class TimerItem extends LinearLayout {
+ 
+     /** Displays the remaining time or time since expiration. */
+     private TextView mTimerText;
+@@ -48,23 +47,22 @@ public class TimerItem extends ConstraintLayout {
+     /** Formats and displays the text in the timer. */
+     private TimerTextController mTimerTextController;
+ 
+-    /** Displays timer progress as a color circle that changes from white to red. */
+-    private TimerCircleView mCircleView;
+-
+-    /** A button that resets the timer. */
+-    private MaterialButton mResetButton;
++    /** Cancels the timer, or deletes it when it isn't in use. */
++    private Button mResetButton;
+ 
+     /** A button that adds a minute to the timer. */
+     private Button mAddButton;
+ 
+-    /** Displays the label associated with the timer. Tapping it presents an edit dialog. */
++    /** Displays the length and the name of the timer. Tapping it presents an edit dialog. */
+     private TextView mLabelView;
+ 
+     /** A button to start / stop the timer */
+-    private MaterialButton mPlayPauseButton;
++    private Button mPlayPauseButton;
+ 
+-    /** The last state of the timer that was rendered; used to avoid expensive operations. */
++    /** The last state, length and name that were rendered; used to avoid expensive operations. */
+     private Timer.State mLastState;
++    private long mLastLength = -1;
++    private String mLastLabel;
+ 
+     public TimerItem(Context context) {
+         this(context, null);
+@@ -80,17 +78,9 @@ public class TimerItem extends ConstraintLayout {
+         mLabelView = findViewById(R.id.timer_label);
+         mResetButton = findViewById(R.id.reset);
+         mAddButton = findViewById(R.id.add_one_min);
+-        mCircleView = findViewById(R.id.timer_time);
+         mTimerText = findViewById(R.id.timer_time_text);
+         mPlayPauseButton = findViewById(R.id.play_pause);
+         mTimerTextController = new TimerTextController(mTimerText);
+-
+-        final Context c = mTimerText.getContext();
+-        final int colorAccent = ThemeUtils.resolveColor(c, R.attr.colorAccent);
+-        final int textColorPrimary = ThemeUtils.resolveColor(c, android.R.attr.textColorPrimary);
+-        mTimerText.setTextColor(new ColorStateList(
+-                new int[][] { { -state_activated, -state_pressed }, {} },
+-                new int[] { textColorPrimary, colorAccent }));
+     }
+ 
+     /**
+@@ -100,54 +90,62 @@ public class TimerItem extends ConstraintLayout {
+         // Update the time.
+         mTimerTextController.setTimeString(timer.getRemainingTime());
+ 
+-        // Update the label if it changed.
+-        final String label = timer.getLabel();
+-        if (!TextUtils.equals(label, mLabelView.getText())) {
+-            mLabelView.setText(label);
+-        }
+-
+-        // Update visibility of things that may blink.
+-        final boolean blinkOff = SystemClock.elapsedRealtime() % 1000 < 500;
+-        if (mCircleView != null) {
+-            final boolean hideCircle = (timer.isExpired() || timer.isMissed()) && blinkOff;
+-            mCircleView.setVisibility(hideCircle ? INVISIBLE : VISIBLE);
++        // The time of a timer that ended blinks. It never gets fully transparent, because
++        // accessibility services skip such views.
++        final boolean ended = timer.isExpired() || timer.isMissed();
++        mTimerText.setAlpha(ended && SystemClock.elapsedRealtime() % 1000 < 500 ? 0.01f : 1f);
+ 
+-            if (!hideCircle) {
+-                // Update the progress of the circle.
+-                mCircleView.update(timer);
+-            }
++        // Update the length and the label if they changed.
++        final String label = timer.getLabel();
++        // A timer that ended counts up from zero, so it has no total length.
++        final long length = ended ? timer.getLength() : timer.getTotalLength();
++        if (length != mLastLength || !TextUtils.equals(label, mLastLabel)) {
++            mLastLength = length;
++            mLastLabel = label;
++            final String text = formatLength(length);
++            mLabelView.setText(TextUtils.isEmpty(label)
++                    ? getContext().getString(R.string.timer_of_length, text)
++                    : getContext().getString(R.string.timer_of_length_and_name, text, label));
+         }
+ 
+         // Update some potentially expensive areas of the user interface only on state changes.
+         if (timer.getState() != mLastState) {
+-            final Context context = getContext();
+-            final String resetDesc = context.getString(R.string.timer_reset);
+-            mResetButton.setVisibility(View.VISIBLE);
+-            mResetButton.setContentDescription(resetDesc);
+-            mAddButton.setVisibility(View.VISIBLE);
+             mLastState = timer.getState();
++            mResetButton.setVisibility(ended ? GONE : VISIBLE);
++            mResetButton.setText(timer.isReset() ? R.string.timer_delete : R.string.timer_cancel);
++            mAddButton.setVisibility(timer.isReset() ? GONE : VISIBLE);
+             switch (mLastState) {
+                 case RESET:
+-                    mResetButton.setVisibility(View.GONE);
+-                    mResetButton.setContentDescription(null);
+-                    mAddButton.setVisibility(View.INVISIBLE);
+-                    mPlayPauseButton.setIconResource(R.drawable.ic_pause_play);
++                    mPlayPauseButton.setText(R.string.timer_start);
+                     break;
+-                case PAUSED: {
+-                    mPlayPauseButton.setIconResource(R.drawable.ic_pause_play);
++                case PAUSED:
++                    mPlayPauseButton.setText(R.string.sw_resume_button);
+                     break;
+-                }
+-                case RUNNING: {
+-                    mPlayPauseButton.setIconResource(R.drawable.ic_play_pause);
++                case RUNNING:
++                    mPlayPauseButton.setText(R.string.timer_pause);
+                     break;
+-                }
+                 case EXPIRED:
+-                case MISSED: {
+-                    mResetButton.setVisibility(View.GONE);
+-                    mPlayPauseButton.setIconResource(R.drawable.ic_stop_play);
++                case MISSED:
++                    mPlayPauseButton.setText(R.string.timer_stop);
+                     break;
+-                }
+             }
+         }
+     }
++
++    /** Returns a length such as "10 min" or "1 hr, 5 min". */
++    static String formatLength(long millis) {
++        final long seconds = millis / 1000;
++        final List<Measure> parts = new ArrayList<>();
++        if (seconds >= 3600) {
++            parts.add(new Measure(seconds / 3600, MeasureUnit.HOUR));
++        }
++        if (seconds / 60 % 60 > 0) {
++            parts.add(new Measure(seconds / 60 % 60, MeasureUnit.MINUTE));
++        }
++        if (seconds % 60 > 0 || parts.isEmpty()) {
++            parts.add(new Measure(seconds % 60, MeasureUnit.SECOND));
++        }
++        return MeasureFormat.getInstance(Locale.getDefault(), FormatWidth.SHORT)
++                .formatMeasures(parts.toArray(new Measure[0]));
++    }
+ }
+diff --git a/src/com/android/deskclock/timer/TimerViewHolder.java b/src/com/android/deskclock/timer/TimerViewHolder.java
+index 790fde6b4f055dbec193e773c92e9da4fcef9f1c..fe563221297ccca03e32e915aa9f8b1c6766ca0f 100644
+--- a/src/com/android/deskclock/timer/TimerViewHolder.java
++++ b/src/com/android/deskclock/timer/TimerViewHolder.java
+@@ -17,10 +17,7 @@
+ package com.android.deskclock.timer;
+ 
+ import android.content.Context;
+-import android.content.res.Configuration;
+-import android.content.res.Resources;
+ import android.view.View;
+-import android.view.ViewGroup;
+ 
+ import androidx.recyclerview.widget.RecyclerView;
+ 
+@@ -30,46 +27,39 @@ import com.android.deskclock.data.Timer;
+ import com.android.deskclock.data.TimerStringFormatter;
+ import com.android.deskclock.events.Events;
+ 
++import java.util.function.IntPredicate;
++
+ public class TimerViewHolder extends RecyclerView.ViewHolder {
+ 
+     private int mTimerId;
+     private final TimerItem mTimerItem;
+     private final TimerClickHandler mTimerClickHandler;
++    private final IntPredicate mCanDelete;
++    private final IntPredicate mCanStart;
+ 
+-    public TimerViewHolder(View view, TimerClickHandler timerClickHandler) {
++    public TimerViewHolder(View view, TimerClickHandler timerClickHandler,
++            IntPredicate canDelete, IntPredicate canStart) {
+         super(view);
+         mTimerItem = (TimerItem) view;
+         mTimerClickHandler = timerClickHandler;
++        mCanDelete = canDelete;
++        mCanStart = canStart;
+ 
+-        setLayoutParams(view);
+-
+-        view.findViewById(R.id.reset).setOnClickListener(v ->
+-                DataModel.getDataModel().resetOrDeleteTimer(getTimer(), R.string.label_deskclock)
+-        );
++        view.findViewById(R.id.reset).setOnClickListener(this::onCancelOrDelete);
+         view.findViewById(R.id.add_one_min).setOnClickListener(mAddListener);
+-        view.findViewById(R.id.timer_label).setOnClickListener(v ->
+-                mTimerClickHandler.onEditLabelClicked(getTimer()));
+-        view.findViewById(R.id.play_pause).setOnClickListener(mPlayPauseListener);
+-        view.findViewById(R.id.close).setOnClickListener(v ->
+-                DataModel.getDataModel().removeTimer(getTimer()));
++        view.findViewById(R.id.timer_label).setOnClickListener(v -> {
++            final Timer timer = getTimer();
++            if (timer != null) {
++                mTimerClickHandler.onEditLabelClicked(timer);
++            }
++        });
++        view.findViewById(R.id.play_pause).setOnClickListener(this::onPlayPause);
+     }
+ 
+     public void onBind(int timerId) {
+         mTimerId = timerId;
+     }
+ 
+-    private void setLayoutParams(View view) {
+-        Resources res = view.getContext().getResources();
+-        boolean isTablet = res.getBoolean(R.bool.rotateAlarmAlert);
+-        int orientation = res.getConfiguration().orientation;
+-        if (isTablet && orientation == Configuration.ORIENTATION_LANDSCAPE) {
+-            ViewGroup.LayoutParams lp = view.getLayoutParams();
+-            lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+-            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+-            view.setLayoutParams(lp);
+-        }
+-    }
+-
+     /**
+      * @return {@code true} if the timer is in a state that requires continuous updates
+      */
+@@ -94,15 +84,28 @@ public class TimerViewHolder extends RecyclerView.ViewHolder {
+         return DataModel.getDataModel().getTimer(getTimerId());
+     }
+ 
+-    private final class ResetListener implements View.OnClickListener {
+-        @Override
+-        public void onClick(View v) {
+-            DataModel.getDataModel().resetOrDeleteTimer(getTimer(), R.string.label_deskclock);
++    private void onCancelOrDelete(View view) {
++        final Timer timer = getTimer();
++        if (timer == null) {
++            return;
++        }
++        if (!timer.isReset()) {
++            DataModel.getDataModel().resetOrDeleteTimer(timer, R.string.label_deskclock);
++            return;
+         }
++        if (!mCanDelete.test(timer.getId())) {
++            return;
++        }
++        DataModel.getDataModel().removeTimer(timer);
++        Events.sendTimerEvent(R.string.action_delete, R.string.label_deskclock);
++        view.announceForAccessibility(view.getContext().getString(R.string.timer_deleted));
+     }
+ 
+     private final View.OnClickListener mAddListener = v -> {
+         final Timer timer = getTimer();
++        if (timer == null) {
++            return;
++        }
+         DataModel.getDataModel().addTimerMinute(timer);
+         Events.sendTimerEvent(R.string.action_add_minute, R.string.label_deskclock);
+ 
+@@ -116,8 +119,12 @@ public class TimerViewHolder extends RecyclerView.ViewHolder {
+         }
+     };
+ 
+-    private final View.OnClickListener mPlayPauseListener = v -> {
++    private void onPlayPause(View view) {
+         final Timer clickedTimer = getTimer();
++        if (clickedTimer == null
++                || clickedTimer.isReset() && !mCanStart.test(clickedTimer.getId())) {
++            return;
++        }
+         if (clickedTimer.isPaused() || clickedTimer.isReset()) {
+             DataModel.getDataModel().startTimer(clickedTimer);
+         } else if (clickedTimer.isRunning()) {
+@@ -125,5 +132,5 @@ public class TimerViewHolder extends RecyclerView.ViewHolder {
+         } else if (clickedTimer.isExpired() || clickedTimer.isMissed()) {
+             DataModel.getDataModel().resetOrDeleteTimer(clickedTimer, R.string.label_deskclock);
+         }
+-    };
++    }
+ }
 diff --git a/src/com/android/deskclock/uidata/TabDAO.java b/src/com/android/deskclock/uidata/TabDAO.java
 index 16f1e299a2ad824f8944a405f9523cef20b58a23..8b6f576f9a36d7c07b55ed06b7d94caa815fa227 100644
 --- a/src/com/android/deskclock/uidata/TabDAO.java
@@ -5588,12 +8864,74 @@ index 005378e084516769653b72394dabe55c134a2d06..00000000000000000000000000000000
 -        mContentView.setVisibility(mIsEmpty ? View.GONE : View.VISIBLE);
 -    }
 -}
+diff --git a/src/com/android/deskclock/widget/FixedRow.java b/src/com/android/deskclock/widget/FixedRow.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..edf6737c428195c0e54dbec75ec514ef5c725388
+--- /dev/null
++++ b/src/com/android/deskclock/widget/FixedRow.java
+@@ -0,0 +1,56 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.deskclock.widget;
++
++import android.view.LayoutInflater;
++import android.view.View;
++import android.view.ViewGroup;
++
++import androidx.annotation.NonNull;
++import androidx.recyclerview.widget.RecyclerView;
++
++/** A single row above or below the alarms or timers. */
++public final class FixedRow extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
++    private final int mLayout;
++    private final View.OnClickListener mListener;
++    private boolean mShown = true;
++
++    public FixedRow(int layout, View.OnClickListener listener) {
++        mLayout = layout;
++        mListener = listener;
++        setHasStableIds(true);
++    }
++
++    /** Call this before the list shows the row. */
++    public void setShown(boolean shown) {
++        mShown = shown;
++    }
++
++    @NonNull
++    @Override
++    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
++        final View view = LayoutInflater.from(parent.getContext()).inflate(mLayout, parent, false);
++        if (mListener != null) {
++            view.setOnClickListener(mListener);
++        }
++        return new RecyclerView.ViewHolder(view) {};
++    }
++
++    @Override
++    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
++    }
++
++    @Override
++    public int getItemCount() {
++        return mShown ? 1 : 0;
++    }
++
++    @Override
++    public long getItemId(int position) {
++        // Alarms count up from 1.
++        return -mLayout;
++    }
++}
 diff --git a/src/com/android/deskclock/widget/PixelArtView.java b/src/com/android/deskclock/widget/PixelArtView.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..aaab58ae18cbd2b6382bbfe87b6fba24a568e13b
+index 0000000000000000000000000000000000000000..70125bfe7d9752d8f067d2f499a3ccdfd5c2310c
 --- /dev/null
 +++ b/src/com/android/deskclock/widget/PixelArtView.java
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,210 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5682,6 +9020,23 @@ index 0000000000000000000000000000000000000000..aaab58ae18cbd2b6382bbfe87b6fba24
 +            "............###............",
 +    };
 +
++    /** The hourglass of a timer. {@code x} is the sand. */
++    public static final String[] HOURGLASS = {
++            "#############",
++            ".#.........#.",
++            ".#.xxxxxxx.#.",
++            "..#.xxxxx.#..",
++            "...#.xxx.#...",
++            "....#.x.#....",
++            ".....#x#.....",
++            "....#.x.#....",
++            "...#..x..#...",
++            "..#...x...#..",
++            ".#...xxx...#.",
++            ".#.xxxxxxx.#.",
++            "#############",
++    };
++
 +    /** The shortest screen, in dp at the normal text size, with room for a picture. */
 +    private static final int MIN_SCREEN_HEIGHT_DP = 440;
 +
@@ -5712,7 +9067,8 @@ index 0000000000000000000000000000000000000000..aaab58ae18cbd2b6382bbfe87b6fba24
 +        final TypedArray a = context.obtainStyledAttributes(attrs, R.styleable.PixelArtView);
 +        final int picture = a.getInt(R.styleable.PixelArtView_picture, 0);
 +        a.recycle();
-+        mRows = picture == 1 ? RINGING_CLOCK : picture == 2 ? BELL : CLOCK;
++        mRows = picture == 1 ? RINGING_CLOCK : picture == 2 ? BELL
++                : picture == 3 ? HOURGLASS : CLOCK;
 +    }
 +
 +    /** Whether a picture leaves enough room for the text that belongs to it. */
@@ -5741,7 +9097,12 @@ index 0000000000000000000000000000000000000000..aaab58ae18cbd2b6382bbfe87b6fba24
 +    }
 +
 +    private int step(int width) {
-+        return Math.min(mStep, (width + mStep - mSquare) / mRows[0].length());
++        final int columns = mRows[0].length();
++        int step = mStep;
++        while (step > 1 && columns * step - (step - square(step)) > width) {
++            step--;
++        }
++        return step;
 +    }
 +
 +    private int square(int step) {
@@ -5768,6 +9129,7 @@ index 0000000000000000000000000000000000000000..aaab58ae18cbd2b6382bbfe87b6fba24
 +    private int color(char kind) {
 +        switch (kind) {
 +            case 'o':
++            case 'x':
 +                return R.color.jos_text;
 +            case '+':
 +                return R.color.jos_border;
@@ -5777,6 +9139,141 @@ index 0000000000000000000000000000000000000000..aaab58ae18cbd2b6382bbfe87b6fba24
 +                return mWaves >= 2 ? R.color.jos_accent : R.color.jos_border;
 +            default:
 +                return R.color.jos_accent;
++        }
++    }
++}
+diff --git a/src/com/android/deskclock/widget/SquareTimeView.java b/src/com/android/deskclock/widget/SquareTimeView.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..736267eed43595ce7b579786b1ae18e71b8fda25
+--- /dev/null
++++ b/src/com/android/deskclock/widget/SquareTimeView.java
+@@ -0,0 +1,129 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.deskclock.widget;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.util.AttributeSet;
++import android.view.View;
++
++import com.android.deskclock.R;
++
++import java.util.Locale;
++
++/**
++ * Draws a time in digits made of squares. Screen readers skip it: the view around it has to
++ * describe the time.
++ */
++public final class SquareTimeView extends View {
++
++    private static final String[][] DIGITS = {
++            {".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."},
++            {"..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."},
++            {".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"},
++            {".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."},
++            {"...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."},
++            {"#####", "#....", "####.", "....#", "....#", "#...#", ".###."},
++            {".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."},
++            {"#####", "....#", "...#.", "...#.", "..#..", "..#..", "..#.."},
++            {".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."},
++            {".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."},
++    };
++    private static final String[] COLON = {".", ".", "#", ".", "#", ".", "."};
++    private static final int ROWS = COLON.length;
++
++    private final Paint mPaint = new Paint();
++    private final int mSquare;
++    private final int mStep;
++    private String mTime = "00:00";
++
++    public SquareTimeView(Context context, AttributeSet attrs) {
++        super(context, attrs);
++        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
++        mSquare = getResources().getDimensionPixelSize(R.dimen.jos_square);
++        mStep = mSquare + getResources().getDimensionPixelSize(R.dimen.jos_square_gap);
++        mPaint.setColor(context.getColor(R.color.jos_accent));
++    }
++
++    public void setTime(int hours, int minutes, int seconds) {
++        final String time = hours > 0
++                ? String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
++                : String.format(Locale.ROOT, "%02d:%02d", minutes, seconds);
++        if (time.equals(mTime)) {
++            return;
++        }
++        final boolean resize = columns(time) != columns(mTime);
++        mTime = time;
++        if (resize) {
++            requestLayout();
++        }
++        invalidate();
++    }
++
++    private static String[] glyph(char c) {
++        return c == ':' ? COLON : DIGITS[c - '0'];
++    }
++
++    /** The width in squares, with one free column between two characters. */
++    private static int columns(String time) {
++        int columns = time.length() - 1;
++        for (int i = 0; i < time.length(); i++) {
++            columns += glyph(time.charAt(i))[0].length();
++        }
++        return columns;
++    }
++
++    /** A long time, or a small screen, gets smaller squares. */
++    private int step(int width, int height) {
++        int step = mStep;
++        while (step > 1 && (size(columns(mTime), step) > width || size(ROWS, step) > height)) {
++            step--;
++        }
++        return step;
++    }
++
++    /** The size of some squares in a row, without a gap after the last one. */
++    private int size(int squares, int step) {
++        return squares * step - (step - square(step));
++    }
++
++    private int square(int step) {
++        return Math.round((float) mSquare * step / mStep);
++    }
++
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        // A given height also limits the width, so that a text beside the squares stays close.
++        final int height = MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY
++                ? MeasureSpec.getSize(heightMeasureSpec) : Integer.MAX_VALUE;
++        final int width = resolveSize(size(columns(mTime), step(Integer.MAX_VALUE, height)),
++                widthMeasureSpec);
++        setMeasuredDimension(width,
++                resolveSize(size(ROWS, step(width, height)), heightMeasureSpec));
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        final int step = step(getWidth(), getHeight());
++        final int square = square(step);
++        final int top = (getHeight() - size(ROWS, step)) / 2;
++        int left = (getWidth() - size(columns(mTime), step)) / 2;
++        for (int i = 0; i < mTime.length(); i++) {
++            final String[] glyph = glyph(mTime.charAt(i));
++            for (int row = 0; row < ROWS; row++) {
++                for (int column = 0; column < glyph[row].length(); column++) {
++                    if (glyph[row].charAt(column) == '#') {
++                        final int x = left + column * step;
++                        final int y = top + row * step;
++                        canvas.drawRect(x, y, x + square, y + square, mPaint);
++                    }
++                }
++            }
++            left += (glyph[0].length() + 1) * step;
 +        }
 +    }
 +}
