@@ -26,8 +26,11 @@ for apk in "$1" "${2:-}"; do
     grep -Fq 'org.jesusos.phoneagent' <<<"$manifest"
     grep -Fq 'org.jesusos.phoneagent.tasks' <<<"$manifest"
     grep -Fq 'android.permission.BIND_ACCESSIBILITY_SERVICE' <<<"$manifest"
-    if grep -q 'uses-permission' <<<"$manifest"; then
-        echo 'Phone Use must not request network or privileged permissions' >&2
+    grep -Eq 'android:persistent\(0x[0-9a-f]+\)=true' <<<"$manifest"
+    permissions=$("$tools/aapt2" dump permissions "$apk")
+    if [[ $permissions != "package: org.jesusos.phoneagent
+uses-permission: name='android.permission.WRITE_SETTINGS'" ]]; then
+        echo 'Phone Use may request only WRITE_SETTINGS, for brightness' >&2
         exit 1
     fi
     if [[ $apk == "$1" ]]; then
@@ -97,7 +100,12 @@ if [[ -n ${ANDROID_JSON_JAR:-} ]]; then
     mkdir "$work/endpoint"
     mapfile -d '' endpoint < <(find "$here/tests/endpoint" -name '*.java' -print0)
     javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/endpoint" \
-        "${endpoint[@]}" "$src/GuestEndpoint.java" "$src/Decisions.java"
+        "${endpoint[@]}" "$src/GuestEndpoint.java" "$src/JsonLine.java" "$src/Decisions.java"
     java -cp "$work/endpoint:$ANDROID_JSON_JAR" org.jesusos.phoneagent.GuestEndpointTest
+    mkdir "$work/system"
+    mapfile -d '' system < <(find "$here/tests/system" "$here/tests/endpoint/android/net" -name '*.java' -print0)
+    javac --release 11 -Xlint:all -Werror -cp "$ANDROID_JSON_JAR" -d "$work/system" "${system[@]}" \
+        "$src"/{SystemEndpoint,SystemControls,Brightness,MediaVolume,JsonLine}.java
+    java -cp "$work/system:$ANDROID_JSON_JAR" org.jesusos.phoneagent.SystemEndpointTest
 fi
 echo 'Phone Use package and socket checks passed'
