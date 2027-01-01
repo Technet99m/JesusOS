@@ -1050,18 +1050,20 @@ index bd4502c48d162b82c269beca79eacaf4f0ac7c4c..3283ba629e09b754e55c36e1cca6a8bb
              return;
          }
 diff --git a/java/src/com/android/inputmethod/latin/RichInputMethodManager.java b/java/src/com/android/inputmethod/latin/RichInputMethodManager.java
-index 3beb51d68d4ef71c5f3af9bb1b44e48721c0a8fa..7da4b51de44d898c0f7f0eba431651bef02d5934 100644
+index 3beb51d68d4ef71c5f3af9bb1b44e48721c0a8fa..ac26f7f5facc4f61bcaf9631174dbbde6dd046bd 100644
 --- a/java/src/com/android/inputmethod/latin/RichInputMethodManager.java
 +++ b/java/src/com/android/inputmethod/latin/RichInputMethodManager.java
-@@ -25,6 +25,7 @@ import android.os.AsyncTask;
+@@ -24,7 +24,9 @@ import android.inputmethodservice.InputMethodService;
+ import android.os.AsyncTask;
  import android.os.Build;
  import android.os.IBinder;
++import android.os.UserManager;
  import android.preference.PreferenceManager;
 +import android.provider.Settings.Global;
  import android.util.Log;
  import android.view.inputmethod.InputMethodInfo;
  import android.view.inputmethod.InputMethodManager;
-@@ -38,6 +39,7 @@ import com.android.inputmethod.latin.utils.AdditionalSubtypeUtils;
+@@ -38,6 +40,7 @@ import com.android.inputmethod.latin.utils.AdditionalSubtypeUtils;
  import com.android.inputmethod.latin.utils.LanguageOnSpacebarUtils;
  import com.android.inputmethod.latin.utils.SubtypeLocaleUtils;
  
@@ -1069,7 +1071,7 @@ index 3beb51d68d4ef71c5f3af9bb1b44e48721c0a8fa..7da4b51de44d898c0f7f0eba431651be
  import java.util.Collections;
  import java.util.HashMap;
  import java.util.HashSet;
-@@ -72,6 +74,9 @@ public class RichInputMethodManager {
+@@ -72,6 +75,9 @@ public class RichInputMethodManager {
  
      private static final int INDEX_NOT_FOUND = -1;
  
@@ -1079,17 +1081,20 @@ index 3beb51d68d4ef71c5f3af9bb1b44e48721c0a8fa..7da4b51de44d898c0f7f0eba431651be
      public static RichInputMethodManager getInstance() {
          sInstance.checkInitialized();
          return sInstance;
-@@ -494,6 +499,47 @@ public class RichInputMethodManager {
+@@ -494,6 +500,50 @@ public class RichInputMethodManager {
          updateShortcutIme();
      }
  
 +    /**
 +     * Adds Ukrainian to English, once. Languages the user chose, and other keyboards, stay as
-+     * they are. This waits for the end of the setup wizard, where the system language is chosen.
++     * they are. This waits for the end of the setup wizard, where the system language is chosen,
++     * and for the first unlock, because the system forgets a change made before it.
 +     */
 +    public void enableDefaultLanguagesOnce() {
-+        if (mDefaultLanguagesDone || Global.getInt(
-+                mContext.getContentResolver(), Global.DEVICE_PROVISIONED, 0) == 0) {
++        if (mDefaultLanguagesDone
++                || !mContext.getSystemService(UserManager.class).isUserUnlocked()
++                || Global.getInt(
++                        mContext.getContentResolver(), Global.DEVICE_PROVISIONED, 0) == 0) {
 +            return;
 +        }
 +        mDefaultLanguagesDone = true;
