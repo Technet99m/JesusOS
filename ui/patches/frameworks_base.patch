@@ -3401,10 +3401,10 @@ index 0000000000000000000000000000000000000000..a796d5961812c539eedcd05e5fd24ebc
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..2aa95ab3bd04457cbce42f8ae592e5a52e254f7d
+index 0000000000000000000000000000000000000000..6605ce0d29d7328bd77480d5a8fea8d79a0a3471
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
-@@ -0,0 +1,384 @@
+@@ -0,0 +1,376 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -3503,14 +3503,8 @@ index 0000000000000000000000000000000000000000..2aa95ab3bd04457cbce42f8ae592e5a5
 +    private val _notifications = MutableStateFlow(Notifications())
 +    val notifications: StateFlow<Notifications> = _notifications.asStateFlow()
 +
-+    /** A notification, or a group with its summary as [parent]. */
-+    private class Rendered(
-+        val parent: NotificationEntry,
-+        val children: List<NotificationEntry> = emptyList(),
-+    )
-+
-+    private var rendered = emptyList<Rendered>()
-+    private var bundled = emptyList<NotificationEntry>()
++    private var rendered = emptyList<LockscreenGroup<NotificationEntry>>()
++    private var bundled = emptyList<LockscreenGroup<NotificationEntry>>()
 +    private var entries = emptyMap<String, NotificationEntry>()
 +
 +    init {
@@ -3539,20 +3533,16 @@ index 0000000000000000000000000000000000000000..2aa95ab3bd04457cbce42f8ae592e5a5
 +    }
 +
 +    private fun onListRendered(list: List<PipelineEntry>) {
-+        rendered =
-+            list.mapNotNull {
-+                // Copied, because Android reuses the lists
-+                when (it) {
-+                    is GroupEntry -> it.summary?.let { top -> Rendered(top, it.children.toList()) }
-+                    is ListEntry -> it.representativeEntry?.let(::Rendered)
-+                    else -> null
-+                }
-+            }
++        rendered = list.filterIsInstance<ListEntry>().mapNotNull { it.toGroup() }
 +        bundled =
-+            list.filterIsInstance<BundleEntry>().flatMap { it.children }.mapNotNull {
-+                it.representativeEntry
-+            }
++            list.filterIsInstance<BundleEntry>().flatMap { it.children }.mapNotNull { it.toGroup() }
 +        updateNotifications()
++    }
++
++    private fun ListEntry.toGroup(): LockscreenGroup<NotificationEntry>? {
++        val top = representativeEntry ?: return null
++        return if (this is GroupEntry) LockscreenGroup.group(top, children)
++        else LockscreenGroup.single(top)
 +    }
 +
 +    private fun updateNotifications() {
@@ -3563,19 +3553,17 @@ index 0000000000000000000000000000000000000000..2aa95ab3bd04457cbce42f8ae592e5a5
 +            _notifications.value = Notifications()
 +            return
 +        }
-+        val all =
-+            rendered
-+                .filter { it.parent.mayBeOnLockscreen() }
-+                .map { Rendered(it.parent, it.children.filter { child -> child.mayBeOnLockscreen() }) }
++        val all = LockscreenGroup.filter(rendered) { it.mayBeOnLockscreen() }
++        val inBundles = LockscreenGroup.filter(bundled) { it.mayBeOnLockscreen() }
 +        val lines = all.take(MAX_LINES).map { it to it.textSource() }
-+        entries = lines.associate { (group, source) -> group.parent.key to group.target(source) }
++        entries = lines.associate { (group, source) -> group.parent().key to group.target(source) }
 +        _notifications.value =
 +            Notifications(
 +                lines =
 +                    lines.map { (group, source) ->
-+                        Line(group.parent.key, group.parent.appName(), group.lineText(source))
++                        Line(group.parent().key, group.parent().appName(), group.lineText(source))
 +                    },
-+                more = all.size - lines.size + bundled.count { it.mayBeOnLockscreen() },
++                more = all.size - lines.size + inBundles.size,
 +            )
 +    }
 +
@@ -3611,31 +3599,35 @@ index 0000000000000000000000000000000000000000..2aa95ab3bd04457cbce42f8ae592e5a5
 +     * The entry whose text stands for this group: the summary, or the first child if the summary
 +     * has no text. Null if there is none that may be shown.
 +     */
-+    private fun Rendered.textSource(): NotificationEntry? {
-+        if (!parent.mayShowContent()) return null
-+        return (listOf(parent) + children).firstOrNull {
++    private fun LockscreenGroup<NotificationEntry>.textSource(): NotificationEntry? {
++        if (!parent().mayShowContent()) return null
++        return (listOf(parent()) + children()).firstOrNull {
 +            it.mayShowContent() && it.sbn.notification.oneLine().isNotEmpty()
 +        }
 +    }
 +
-+    private fun Rendered.lineText(source: NotificationEntry?): String =
++    private fun LockscreenGroup<NotificationEntry>.lineText(source: NotificationEntry?): String =
 +        when {
 +            source != null -> source.sbn.notification.oneLine()
 +            // Not the app's public version: it may hold the very code that Android hides
-+            !parent.mayShowContent() || children.any { !it.mayShowContent() } ->
++            !parent().mayShowContent() || children().any { !it.mayShowContent() } ->
 +                context.getString(com.android.internal.R.string.notification_hidden_text)
 +            else -> ""
 +        }
 +
 +    /** What a tap opens: the entry with the text, or else the first one that opens anything. */
-+    private fun Rendered.target(source: NotificationEntry?): NotificationEntry =
-+        (listOfNotNull(source, parent) + children).firstOrNull { it.canOpen() } ?: parent
++    private fun LockscreenGroup<NotificationEntry>.target(
++        source: NotificationEntry?
++    ): NotificationEntry =
++        (listOfNotNull(source, parent()) + children()).firstOrNull { it.canOpen() } ?: parent()
 +
 +    private fun NotificationEntry.canOpen() =
 +        sbn.notification.contentIntent != null || sbn.notification.fullScreenIntent != null
 +
 +    /** Opens the notification as a tap in the shade does, with the PIN first where needed. */
 +    fun onNotificationClicked(key: String) {
++        // The line may be older than the last change of what may be shown
++        updateNotifications()
 +        val entry = entries[key] ?: return
 +        if (!entry.canOpen() || !entry.mayBeOnLockscreen()) return
 +        val row = entry.row ?: return
@@ -3787,6 +3779,63 @@ index 0000000000000000000000000000000000000000..2aa95ab3bd04457cbce42f8ae592e5a5
 +
 +    private companion object {
 +        const val MAX_LINES = 3
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenGroup.java b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenGroup.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..6503cd60bf3ac477a584448fd9a62e85f380c93a
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenGroup.java
+@@ -0,0 +1,51 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.keyguard.ui.viewmodel;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.function.Predicate;
++
++/**
++ * A notification, or a group with its summary as the parent. A group stays one after all its
++ * children are gone, so that it is not mistaken for a notification of its own.
++ */
++public record LockscreenGroup<T>(T parent, List<T> children, boolean isGroup) {
++    public LockscreenGroup {
++        // Android reuses its lists
++        children = List.copyOf(children);
++    }
++
++    public static <T> LockscreenGroup<T> single(T entry) {
++        return new LockscreenGroup<>(entry, List.of(), false);
++    }
++
++    public static <T> LockscreenGroup<T> group(T summary, List<T> children) {
++        return new LockscreenGroup<>(summary, children, true);
++    }
++
++    /**
++     * Leaves out what may not be shown, the way Android does it: a group without children goes
++     * away with its summary, and children without their summary stand on their own.
++     */
++    public static <T> List<LockscreenGroup<T>> filter(
++            List<LockscreenGroup<T>> all, Predicate<T> allowed) {
++        List<LockscreenGroup<T>> shown = new ArrayList<>();
++        for (LockscreenGroup<T> g : all) {
++            if (!g.isGroup) {
++                if (allowed.test(g.parent)) shown.add(g);
++                continue;
++            }
++            List<T> children = g.children.stream().filter(allowed).toList();
++            if (children.isEmpty()) continue;
++            if (allowed.test(g.parent)) {
++                shown.add(group(g.parent, children));
++            } else {
++                for (T child : children) shown.add(single(child));
++            }
++        }
++        return shown;
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
