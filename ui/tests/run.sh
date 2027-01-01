@@ -30,6 +30,7 @@ if (($#)); then
       packages_overlays_Lineage) project=packages/overlays/Lineage ;;
       packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
+      packages_apps_Messaging) project=packages/apps/Messaging ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
       packages_apps_LineageParts) project=packages/apps/LineageParts ;;
       lineage-sdk) project=lineage-sdk ;;

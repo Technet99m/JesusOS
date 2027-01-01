@@ -22,6 +22,7 @@ files() { # Product files, as "source<TAB>path under vendor/jesus"
 
 # Look at every project before touching any, so a conflict never leaves half a theme.
 failed=0
+projects+=(packages/apps/Messaging)
 for project in "${projects[@]}"; do
   if try apply "$project"; then
     state=absent
