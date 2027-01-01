@@ -71,21 +71,27 @@ questions. `seen` is a digest of everything in `ask`. To respond, write one line
 on the same socket:
 
 ```json
-{"operation":"answer","id":"…","seen":"…","decision":"accept"}
-{"operation":"answer","id":"…","seen":"…","decision":"decline","feedback":"…"}
-{"operation":"answer","id":"…","seen":"…","answers":{"color":["Amber"]}}
+{"operation":"answer","attempt":"…","id":"…","seen":"…","decision":"accept"}
+{"operation":"answer","attempt":"…","id":"…","seen":"…","decision":"decline","feedback":"…"}
+{"operation":"answer","attempt":"…","id":"…","seen":"…","answers":{"color":["Amber"]}}
 ```
 
+- `attempt` is new for each tap, at most 64 bytes. It names this one answer and is
+  not part of the command.
+- Every snapshot has `answers`, the `attempt`, `id` and `state` of the last 16
+  answers on this connection. They are also there when no request is open and in
+  the last snapshot, so a client may miss any other one.
+- An answer is `sending` until T3 has it, then `taken` or `failed`. Before its last
+  snapshot, the service waits up to 5 seconds for those still on their way.
 - An answer whose `id` or `seen` does not match the request that is open now is
-  refused and reported as `{"answer":{"state":"stale"}}`, also when no request is
-  open any more. It is never applied to another request. The card keeps what the
-  user typed until the verdict for that `id` arrives, also if the request leaves the
-  snapshot first, and gives it back after `stale` or `failed`.
+  refused as `stale`, also when no request is open any more. It is never applied to
+  another request. The card keeps what the user typed until the outcome of that
+  `attempt`, and gives it back unless it was `taken`.
 - `accept`, `decline` and `cancel` are possible when `decisions` lists them.
   Agreeing for a whole session or for good is possible only in T3. So is
   agreeing to text that is too long for the card, which `truncated` marks.
 - Control and invisible characters are written out, such as `<U+202E>`.
-- While an answer is `sending`, further taps on the same request do nothing.
+- While an answer is `sending`, another one to the same request is `stale`.
   `failed` means T3 did not confirm it, or still reports the request as open
   after a reconnect, once it has sent everything that happened meanwhile.
   Repeating the same answer repeats the same command, which T3 runs at most

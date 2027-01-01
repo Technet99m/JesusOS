@@ -109,6 +109,7 @@
     <string name="live_ask_call">Make this call?</string>
     <string name="live_ask_buy">Pay for this?</string>
     <string name="live_ask_delete">Delete this for good?</string>
+    <string name="live_ask_final">Do this? It can’t be undone.</string>
     <string name="live_ask_app">Change this app?</string>
     <string name="live_ask_access">Change access or privacy?</string>
     <string name="live_ask_account">Change an account?</string>
@@ -136,7 +137,7 @@
     <string name="live_close">Close</string>
     <string name="live_replace">Replace</string>
     <string name="live_answer_stale">This request changed. Check it again.</string>
-    <string name="live_answer_returned">This request closed before your answer arrived. What you wrote is still here.</string>
+    <string name="live_answer_returned">Your answer may not have reached the agent. What you wrote is still here.</string>
     <string name="live_answer_failed">Your answer didn’t arrive. Try again.</string>
     <string name="live_cut">The rest of this answer is in T3 Code.</string>
     <string name="live_shorter">shorter</string>

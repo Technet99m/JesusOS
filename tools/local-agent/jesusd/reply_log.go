@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -388,6 +390,8 @@ func oneLine(text string, limit int) string {
 
 // cardAnswer is one tap on the card. It names what the user saw.
 type cardAnswer struct {
+	// Attempt names this one submission, so that its outcome can't be taken for that of another tap.
+	Attempt  string              `json:"attempt,omitempty"`
 	ID       string              `json:"id"`
 	Seen     string              `json:"seen"`
 	Decision string              `json:"decision"`
@@ -409,7 +413,7 @@ func parseAnswer(line []byte) (cardAnswer, bool) {
 		return cardAnswer{}, false
 	}
 	a := m.cardAnswer
-	return a, a.ID != "" && a.Seen != "" && (a.Decision != "") != (len(a.Answers) > 0)
+	return a, a.Attempt != "" && len(a.Attempt) <= 64 && a.ID != "" && a.Seen != "" && (a.Decision != "") != (len(a.Answers) > 0)
 }
 
 // command turns an answer into T3's command, or returns nil if it doesn't fit what the card showed.
@@ -417,8 +421,10 @@ func (a cardAnswer) command(ask *replyAsk, thread string) map[string]any {
 	if ask == nil || a.ID != ask.ID || a.Seen != ask.Seen {
 		return nil
 	}
-	content, _ := json.Marshal(a)
 	// Repeating the same tap repeats the same command, which T3 runs once.
+	same := a
+	same.Attempt = ""
+	content, _ := json.Marshal(same)
 	out := map[string]any{"type": "runtime-request.respond", "commandId": relatedID(string(content), "answer"),
 		"threadId": thread, "requestId": a.ID, "createdBy": "user", "creationSource": "mobile"}
 	if ask.Kind != "question" {
@@ -460,65 +466,121 @@ func (a cardAnswer) command(ask *replyAsk, thread string) map[string]any {
 }
 
 type answerStatus struct {
-	ID string `json:"id"`
-	// "sending" until T3 closes the request, "stale" if it wasn't what the card showed, and "failed" if
-	// T3 did not confirm it. Only the last may be repeated.
+	Attempt string `json:"attempt"`
+	ID      string `json:"id"` // of the request
+	// "sending" until T3 says more, "taken" once it has the answer, "stale" if it wasn't what the card showed or
+	// came too late, and "failed" if T3 did not confirm it. Only the last may be repeated.
 	State string `json:"state"`
 }
 
-// answer sends one answer, and never a second one while the first may still arrive.
+// Every snapshot carries all of them, so that the card may miss any snapshot but the last.
+const keptAnswers = 16
+
+// answerLog has the outcome of each answer on this connection, oldest first. Dispatches report to it on their own.
+type answerLog struct {
+	mu      sync.Mutex
+	list    []answerStatus
+	changed chan struct{} // holds one
+}
+
+func (l *answerLog) add(a cardAnswer, state string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.list) >= keptAnswers {
+		// One that is still on its way is needed longer.
+		if i := slices.IndexFunc(l.list, func(s answerStatus) bool { return s.State != "sending" }); i >= 0 {
+			l.list = slices.Delete(l.list, i, i+1)
+		}
+	}
+	l.list = append(l.list, answerStatus{a.Attempt, a.ID, state})
+}
+
+// settle notes the end of one dispatch, whatever was answered since.
+func (l *answerLog) settle(attempt, state string) {
+	l.mu.Lock()
+	for i := range l.list {
+		if l.list[i].Attempt == attempt && l.list[i].State == "sending" {
+			l.list[i].State = state
+		}
+	}
+	l.mu.Unlock()
+	select {
+	case l.changed <- struct{}{}:
+	default:
+	}
+}
+
+func (l *answerLog) all() []answerStatus {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.list)
+}
+
+func (l *answerLog) sending(match func(answerStatus) bool) bool {
+	return slices.ContainsFunc(l.all(), func(s answerStatus) bool { return s.State == "sending" && match(s) })
+}
+
+// answer sends one answer, and never a second one to the same request while the first may still arrive.
 func (w *replyWriter) answer(ctx context.Context, p *replyProjection, a cardAnswer) {
-	if w.answered.ID == a.ID && w.answered.State == "sending" {
+	if slices.ContainsFunc(w.answered.all(), func(s answerStatus) bool { return s.Attempt == a.Attempt }) {
 		return
 	}
 	command := a.command(p.ask(), w.request.ThreadID)
-	if command == nil || w.target.peer {
-		w.answered = answerStatus{a.ID, "stale"}
+	if command == nil || w.target.peer || w.answered.sending(func(s answerStatus) bool { return s.ID == a.ID }) {
+		w.answered.add(a, "stale")
 		return
 	}
-	w.answered, w.accepted = answerStatus{a.ID, "sending"}, false
+	w.answered.add(a, "sending")
 	w.sending.Add(1)
 	go func() {
 		defer w.sending.Done()
 		// Closing the card right after the tap must not take the answer back.
-		err := w.target.api.dispatch(context.WithoutCancel(ctx), command)
-		select {
-		case w.dispatched <- dispatchedAnswer{a.ID, err == nil}:
-		default:
+		if w.target.api.dispatch(context.WithoutCancel(ctx), command) == nil {
+			w.answered.settle(a.Attempt, "taken")
+		} else {
+			w.answered.settle(a.Attempt, "failed")
 		}
 	}()
 }
 
-type dispatchedAnswer struct {
-	id       string
-	accepted bool // by T3, which still has to close the request
-}
-
-// settle notes the end of one dispatch. It reports whether the card has to hear about it.
-func (w *replyWriter) settle(d dispatchedAnswer) bool {
-	if w.answered != (answerStatus{d.id, "sending"}) {
-		return false
-	}
-	w.accepted = d.accepted
-	if !d.accepted {
-		w.answered.State = "failed"
-	}
-	return !d.accepted
-}
-
-// resumed compares an accepted answer with the first report of a new subscription. If the request is still
+// resumed compares the answers T3 has taken with the first report of a new subscription. If the request is still
 // open there, T3 has lost the answer, and waiting for it any longer would block the card for good. A dispatch
 // that is still on its way is left alone. Repeating the same tap repeats the same command.
 func (w *replyWriter) resumed(p *replyProjection) bool {
-	for len(w.dispatched) > 0 {
-		w.settle(<-w.dispatched)
-	}
 	ask := p.ask()
-	if !w.accepted || ask == nil || w.answered != (answerStatus{ask.ID, "sending"}) {
+	if ask == nil {
 		return false
 	}
-	w.answered.State = "failed"
-	return true
+	w.answered.mu.Lock()
+	defer w.answered.mu.Unlock()
+	lost := false
+	for i := range w.answered.list {
+		if s := &w.answered.list[i]; s.ID == ask.ID && s.State == "taken" {
+			s.State, lost = "failed", true
+		}
+	}
+	return lost
+}
+
+// A dispatch over loopback that takes longer than this has failed.
+const lastAnswers = 5 * time.Second
+
+// finish gives every answer an outcome before the last snapshot, as nothing can correct it after that.
+func (w *replyWriter) finish() {
+	// Nobody has looked at these, and there is nothing left to answer.
+	for len(w.answers) > 0 {
+		w.answered.add(<-w.answers, "stale")
+	}
+	limit := time.After(lastAnswers)
+	for w.answered.sending(func(answerStatus) bool { return true }) {
+		select {
+		case <-w.answered.changed:
+		case <-limit:
+			for _, s := range w.answered.all() {
+				w.answered.settle(s.Attempt, "failed")
+			}
+		}
+	}
 }
 
 // flush passes on what was tapped just before the card was closed.
@@ -530,19 +592,14 @@ func (w *replyWriter) flush(ctx context.Context, p *replyProjection) {
 
 // decorate adds what belongs to this connection and not to the thread.
 func (w *replyWriter) decorate(out map[string]any) {
-	ask, _ := out["ask"].(*replyAsk)
-	delete(out, "answer")
-	// The card gives the user's words back even if the request has gone.
-	if w.answered.State == "stale" || w.answered.State == "failed" {
-		out["answer"] = w.answered
+	delete(out, "answers")
+	// Also if the request has gone. The card still has to learn what became of the user's words.
+	if all := w.answered.all(); len(all) > 0 {
+		out["answers"] = all
 	}
-	if ask == nil {
-		return
-	}
-	// A linked machine accepts approvals only in its own T3.
-	out["answerable"] = !w.target.peer
-	if w.answered.ID == ask.ID {
-		out["answer"] = w.answered
+	if ask, _ := out["ask"].(*replyAsk); ask != nil {
+		// A linked machine accepts approvals only in its own T3.
+		out["answerable"] = !w.target.peer
 	}
 }
 

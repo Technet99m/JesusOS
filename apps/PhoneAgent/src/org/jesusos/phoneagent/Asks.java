@@ -143,6 +143,11 @@ final class Asks {
             mine.barred = AgentService.showAsk(mine.ask, how -> tapped(mine, how));
     }
 
+    /** The bar can't ask any longer. A question that is on a card stays. */
+    static void barGone() {
+        if (open != null && open.barred && !open.claimed) finish(open, HIDDEN, "");
+    }
+
     static boolean waiting() {
         return open != null;
     }

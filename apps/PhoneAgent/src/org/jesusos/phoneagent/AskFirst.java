@@ -24,6 +24,9 @@ final class AskFirst {
     static final String CALL = "call", BUY = "buy", DELETE = "delete", APP = "app";
     static final String ACCESS = "access", ACCOUNT = "account", PAIR = "pair";
 
+    /** Overwrites something, or the app says that there is no way back. */
+    static final String FINAL = "final";
+
     /** Nobody can tell what this control does. */
     static final String UNCLEAR = "unclear";
 
@@ -135,14 +138,17 @@ final class AskFirst {
                         + "|bestellen|abonnieren|überweisen|acheter|payer|commander|s.abonner|virer"
                         + "|comprar|pagar|pedir|suscribirse|transferir|assinar|compra|acquista|paga"
                         + "|ordina|abbonati|trasferisci|kup|zapłać|zamów|subskrybuj|przelej|kopen"
-                        + "|betalen|nu bestellen|abonneren|overmaken",
-                "buy|purchas|pay(ment|ing)?\\b|charged|subscri|total|купі|купу|оплат|сплат|замовл"
+                        + "|betalen|nu bestellen|abonneren|overmaken"
+                        + "|(\\p{L}+ ){1,3}(kaufen|bezahlen|bestellen|überweisen|kopen|betalen)",
+                "buy|purchas|pay(ment|ing)?\\b|charged|subscri|total|\\border\\b|checkout|donat"
+                        + "|\\btransfer|купі|купу|оплат|сплат|замовл"
                         + "|покуп|заказ|kauf|zahl|bestell|achat|paie|commande|compra|pago|pagam"
-                        + "|acquist|ordine|zakup|płatno|zamówien|aankoop|betal|[$€£₴₽]\\s?\\d"
-                        + "|\\d\\s?([$€£₴₽]|usd|eur|uah|zł)");
+                        + "|acquist|ordine|zakup|płatno|zamówien|aankoop|betal|\\p{Sc}\\s?\\d"
+                        + "|\\d\\s?(\\p{Sc}|usd|eur|uah|zł)");
         words(
                 DELETE,
                 "delete|erase|remove|unsend|wipe|empty|discard|reset|format|factory reset"
+                        + "|don.t (save|keep)|leave without saving"
                         + "|permanently delete|move to (trash|bin)|clear (all|data|history|storage"
                         + "|cache|chat|browsing|conversation|log).*|видалити|очистити|стерти|скинути"
                         + "|вилучити|прибрати|удалить|очистить|стереть|сбросить|убрать|löschen"
@@ -150,17 +156,36 @@ final class AskFirst {
                         + "|réinitialiser|retirer|eliminar|borrar|quitar|vaciar|restablecer"
                         + "|descartar|excluir|apagar|remover|limpar|redefinir|elimina|cancella"
                         + "|rimuovi|svuota|ripristina|usuń|wyczyść|opróżnij|zresetuj|odrzuć"
-                        + "|verwijderen|wissen|legen|resetten",
-                "delet|eras|remov|permanent|undone|factory|reset|discard|видал|очист|стер|скин"
-                        + "|незворотн|удал|сброс|необратим|lösch|entfern|endgültig|zurücksetz"
-                        + "|supprim|effac|définitiv|réinitialis|elimin|borr|permanen|exclu|apag"
-                        + "|cancell|rimuov|definitiv|usun|usuń|trwale|verwijder|wis(t|sen)");
+                        + "|verwijderen|wissen|legen|resetten|не (зберігати|сохранять)|nicht speichern"
+                        + "|ne pas enregistrer|no guardar|não salvar|non salvare|nie zapisuj"
+                        + "|niet opslaan|(\\p{L}+ ){1,3}(löschen|entfernen|zurücksetzen|verwerfen"
+                        + "|leeren|verwijderen|wissen)",
+                "delet|eras|remov|factory|reset|discard|видал|очист|стер|скин"
+                        + "|удал|сброс|lösch|entfern|zurücksetz"
+                        + "|supprim|effac|réinitialis|elimin|borr|exclu|apag"
+                        + "|cancell|rimuov|usun|usuń|verwijder|wis(t|sen)");
+        words(
+                FINAL,
+                "overwrite|replace|save over|write over|revert|перезаписати|замінити"
+                        + "|перезаписать|заменить|überschreiben|ersetzen|écraser|remplacer"
+                        + "|sobrescribir|sobreescribir|reemplazar|sustituir|sobrescrever"
+                        + "|substituir|sovrascrivi|sostituisci|nadpisz|zastąp|overschrijven"
+                        + "|vervangen|(\\p{L}+ ){1,3}(überschreiben|ersetzen|overschrijven"
+                        + "|vervangen)",
+                "undone|permanen|irreversib|overwrit|replac|already exists|will be lost"
+                        + "|незворотн|перезапис|замін|буд(е|уть) втрачен|необратим|безвозвратн"
+                        + "|замен|перезапис|будут? (потерян|утерян)|endgültig|unwiderruflich"
+                        + "|überschr|ersetz|verloren|définitiv|irréversib|écras|remplac|perdu"
+                        + "|definitiv|sobr?escri|sobreescri|reemplaz|substitu|perder|perdid"
+                        + "|sovrascri|sostitu|trwale|nieodwracaln|nadpis|zastąp|utracon"
+                        + "|onomkeerbaar|overschr|vervang");
         words(
                 APP,
                 "install|reinstall|uninstall|force stop|встановити|видалити застосунок"
                         + "|установить|installieren|deinstallieren|installer|désinstaller"
                         + "|instalar|desinstalar|installa|disinstalla|zainstaluj|odinstaluj"
-                        + "|installeren|de-installeren",
+                        + "|installeren|de-installeren"
+                        + "|(\\p{L}+ ){1,3}(installieren|deinstallieren|installeren)",
                 "(un|re)?install|встанов|установ|deinstall|désinstall|(des)?instal|disinstall"
                         + "|odinstal|zainstal");
         words(
@@ -185,7 +210,8 @@ final class AskFirst {
                         + "|iniciar sesión|cerrar sesión|registrarse|(agregar|añadir) cuenta"
                         + "|entrar|sair|fazer login|cadastrar|adicionar conta|accedi|esci|registrati"
                         + "|aggiungi account|zaloguj|wyloguj|zarejestruj|dodaj konto|inloggen"
-                        + "|uitloggen|aanmelden|afmelden|registreren|account toevoegen",
+                        + "|uitloggen|aanmelden|afmelden|registreren|account toevoegen"
+                        + "|(konto|account) (anlegen|erstellen|aanmaken)",
                 "sign(ed)? (in|out)|log(ged)? (in|out)|password|account|парол|обліков|аккаунт"
                         + "|учетн|учётн|passwor|konto|mot de passe|compte|contraseña|cuenta|senha"
                         + "|conta\\b|hasł|wachtwoord");
@@ -226,6 +252,109 @@ final class AskFirst {
                             + "|volgende|klaar",
                     FLAGS);
 
+    // The first words of a control that confirms something and also says what. The first ones agree
+    // to all that the screen says, the others only to what they name themselves.
+    private static final Pattern AGREES =
+            Pattern.compile(
+                    "(confirm|complete|yes|ok|okay|(i )?(agree|accept|confirm)|approve"
+                    + "|finish|finali[sz]e|process|підтвер\\p{L}*|так|завершити|погодити\\p{L}*"
+                    + "|погоджуюся?|прийняти|подтвер\\p{L}*|да|завершить|принять|согла\\p{L}*"
+                    + "|bestätigen|ja|abschließen|akzeptieren|zustimmen|confirmer|oui"
+                    + "|accepter|terminer|finaliser|valider|confirmar|sí|si|aceptar|completar"
+                    + "|finalizar|sim|aceitar|concluir|conferma\\p{L}*|sì|accetta|completa"
+                    + "|potwier\\p{L}*|tak|akceptuj|zakończ|bevestig\\p{L}*|accepteren"
+                    + "|voltooi\\p{L}*|afronden|(\\p{L}+ ){1,3}(bestätigen|abschließen"
+                    + "|akzeptieren|bevestigen|accepteren|afronden))(?![\\p{L}\\p{N}]).*",
+                    FLAGS);
+    private static final Pattern APPLIES =
+            Pattern.compile(
+                    "(save|change|update|continue|proceed|apply|submit|set|next|go to|done"
+                    + "|use|зберегти|змінити|оновити|продовжити|застосувати|далі|перейти"
+                    + "|сохранить|изменить|обновить|продолжить|применить|далее|перейти"
+                    + "|speichern|ändern|aktualisieren|weiter|fortfahren|anwenden|enregistrer"
+                    + "|modifier|changer|continuer|appliquer|guardar|cambiar|actualizar"
+                    + "|continuar|aplicar|salvar|alterar|atualizar|avançar|salva|cambia"
+                    + "|modifica|aggiorna|continua|applica|zapisz|zmień|zaktualizuj|kontynuuj"
+                    + "|dalej|zastosuj|opslaan|wijzigen|bijwerken|doorgaan|toepassen"
+                    + "|(\\p{L}+ ){1,3}(speichern|ändern|aktualisieren|opslaan|wijzigen))(?![\\p{L}\\p{N}]).*",
+                    FLAGS);
+    private static final Pattern SECRET =
+            Pattern.compile(
+                    "password|passcode|passphrase|passkey|\\bpins?\\b|security (code"
+                    + "|question)|two-?(factor|step)|2fa|recovery (email|phone|code)|парол"
+                    + "|код безпеки|двоетапн|двофактор|код безопасности|двухэтап|двухфактор"
+                    + "|passwor|kennwort|mot de passe|contraseña|senha\\b|hasł|wachtwoord",
+                    FLAGS);
+
+    /** The app itself says that there is no way back. */
+    private static final Pattern WARNS =
+            Pattern.compile(
+                    "can.?t be (undone|reversed|restored|recovered|changed back)"
+                            + "|can ?not be (undone|reversed|restored|recovered|changed back)|(can.?t"
+                            + "|can ?not|won.t be able to|no way to) (undo|reverse|restore|recover"
+                            + "|get (it|them|this) back)|no undo|irreversib|irrevocab|permanently"
+                            + "|already exists|will (also )?(overwrite|replace|erase|delete|remove"
+                            + "|wipe)|will be (\\p{L}+ )?(lost|deleted|erased|removed|overwritten"
+                            + "|replaced|wiped|discarded)|(overwrite|replace)[^.\\n]{0,80}\\?"
+                            + "|не(можливо| можна)( буде)? (скасувати|відмінити|повернути|відновити)"
+                            + "|незворотн|безповоротн|назавжди|остаточно|(вже|уже) існує|буд(е"
+                            + "|уть) (\\p{L}+ )?(втрачен|видален|стерт|замінен|перезаписан)"
+                            + "|(перезаписати|замінити)[^.\\n]{0,80}\\?"
+                            + "|не(возможно|льзя)( будет)? (отменить|восстановить|вернуть)|необратим"
+                            + "|безвозвратн|навсегда|уже существует|буд(ет|ут) (\\p{L}+ )?(потерян"
+                            + "|утерян|удал[её]н|ст[её]рт|замен[её]н|перезаписан)|(перезаписать"
+                            + "|заменить)[^.\\n]{0,80}\\?"
+                            + "|nicht (mehr )?(rückgängig|wiederherge|widerruf)|unwiderruflich"
+                            + "|endgültig|dauerhaft|(existiert|vorhanden|gibt es) bereits"
+                            + "|bereits (vorhanden|existiert)|(wird|werden|gehen"
+                            + "|geht) [^.\\n]{0,40}(gelöscht|überschrieben|ersetzt|verloren|entfernt)"
+                            + "|(überschreiben|ersetzen)[^.\\n]{0,80}\\?"
+                            + "|irréversib|irrévocab|définitivement|ne (peut|pourra|pourrez|pouvez"
+                            + "|peuvent)[^.\\n]{0,40}(annul|récupér|restaur)|existe déjà|(sera"
+                            + "|seront) [^.\\n]{0,30}(perdu|supprimé|effacé|écrasé|remplacé)|(écraser"
+                            + "|remplacer)[^.\\n]{0,80}\\?"
+                            + "|permanentemente|definitivamente|para siempre|no se (puede|podrá"
+                            + "|pueden|podrán) (deshacer|revertir|recuperar)|ya existe|se (perder"
+                            + "|eliminar|borrar|sobrescribir|sobreescribir|reemplazar)(á|án)"
+                            + "|(sobrescribir|reemplazar|sustituir)[^.\\n]{0,80}\\?"
+                            + "|irreversív|irrevogáv|para sempre|não (pode|poderá|podem"
+                            + "|é possível)[^.\\n]{0,30}(desf|revert|recuper)|já existe|(será"
+                            + "|serão) [^.\\n]{0,30}(perdid|excluíd|apagad|substituíd|sobrescrit)"
+                            + "|(sobrescrever|substituir)[^.\\n]{0,80}\\?"
+                            + "|per sempre|non (può|possono|potrà|potranno"
+                            + "|è possibile)[^.\\n]{0,30}(annull|ripristin|recuper)|esiste già|(verrà"
+                            + "|verranno|sarà|saranno) [^.\\n]{0,30}(pers[oaie]|eliminat|cancellat"
+                            + "|sovrascritt|sostituit)|(sovrascrivere|sostituire)[^.\\n]{0,80}\\?"
+                            + "|nieodwracaln|nieodwołaln|trwale|na zawsze|nie (można|będzie można"
+                            + "|da się)[^.\\n]{0,30}(cofn|odzysk|przywr)|już istnieje|zostan(ie"
+                            + "|ą) [^.\\n]{0,30}(utracon|usunięt|nadpisan|zastąpion)|(nadpisać"
+                            + "|zastąpić)[^.\\n]{0,80}\\?"
+                            + "|onomkeerbaar|onherroepelijk|definitief|niet (meer )?(ongedaan|herstel"
+                            + "|terug)|bestaat al|(wordt|worden|gaat|gaan) [^.\\n]{0,30}(verwijderd"
+                            + "|overschreven|vervangen|gewist|verloren)|(overschrijven"
+                            + "|vervangen)[^.\\n]{0,80}\\?",
+                    FLAGS);
+
+    /** What saving prevents. */
+    private static final Pattern UNSAVED =
+            Pattern.compile(
+                    "(changes|edits|draft|зміни|чернетк\\p{L}*|изменения|черновик\\p{L}*"
+                    + "|änderungen|entwurf|modifications|brouillon|cambios|borrador"
+                    + "|alterações|rascunho|modifiche|bozza|zmiany|wersja robocza|wijzigingen"
+                    + "|concept)[^.\\n]{0,60}(lost|discarded|deleted|втрачен|потерян|утерян"
+                    + "|verloren|verworfen|perdu\\w*|perder\\w*|perdid\\w*|pers[oaie]"
+                    + "|utracon\\w*)",
+                    FLAGS);
+    private static final Pattern DISMISS =
+            Pattern.compile(
+                    "cancel|back|go back|navigate up|not now|dismiss|keep editing|скасувати"
+                            + "|відмінити|назад|отмена|отменить|abbrechen|zurück|annuler|retour"
+                            + "|cancelar|atrás|voltar|annulla|indietro|anuluj|wstecz|annuleren"
+                            + "|terug",
+                    FLAGS);
+    private static final Pattern PRICE =
+            Pattern.compile("\\p{Sc}\\s?\\d|\\d\\s?(\\p{Sc}|usd|eur|uah|zł)", FLAGS);
+
     /** What an app's own switch or page is about if it concerns security or privacy. */
     private static final Pattern PRIVATE =
             Pattern.compile(
@@ -253,7 +382,12 @@ final class AskFirst {
                             + "|bold text|screen (timeout|saver|resolution)|sleep\\b|auto-?rotate"
                             + "|wallpaper|colou?r|refresh rate|volume|ring(tone|er|ing)?\\b|vibrat"
                             + "|haptic|sounds?\\b|do not disturb|\\bmedia\\b|alarm|dial pad tones"
-                            + "|battery (saver|percentage)|24-hour|airplane mode|wi-?fi|bluetooth"
+                            + "|battery (saver|percentage)|adaptive|24-hour|airplane mode|wi-?fi|bluetooth"
+                            + "|time zone|(automatic|set) (date|time)|date (and|&) time|charging|touch"
+                            + "|gesture|one-handed|(tap|lift|double-tap) to|magnif|animation|captions?"
+                            + "|data saver|notification (dot|history)|bubbles|status bar|live caption"
+                            + "|часовий пояс|дата й час|часовой пояс|дата и время|zeitzone|fuseau"
+                            + "|zona horaria|fuso|strefa czasowa|tijdzone"
                             + "|темн|нічн|яскрав|шрифт|гучн|вібр|звук|не турбувати|автоповорот"
                             + "|шпалер|мелоді|ночн|яркост|громк|вибр|не беспокоить|автоповорот|обои"
                             + "|рингтон|dunkles design|helligkeit|schrift|lautstärke|klingelton"
@@ -374,9 +508,15 @@ final class AskFirst {
         if (sends) {
             String text = field < 0 ? "" : nodes.optJSONObject(field).optString("text");
             boolean cut = field >= 0 && nodes.optJSONObject(field).optBoolean("textTruncated");
+            // Such as its recipients and its subject.
+            List<String> to = field < 0 ? List.of() : fields(nodes, field);
+            for (int i = 0; field >= 0 && i < nodes.length(); i++)
+                cut |= i != field && to.size() > 0 && editable(nodes, i)
+                        && nodes.optJSONObject(i).optBoolean("textTruncated");
+            String whom = to.isEmpty() ? about : String.join(" · ", to);
             return new Ask(
                     MESSAGE,
-                    about.isEmpty() ? "" : "Message " + about + "?",
+                    whom.isEmpty() ? "" : "Message " + whom + "?",
                     text,
                     app.label,
                     control,
@@ -384,16 +524,14 @@ final class AskFirst {
                     cut);
         }
         if (app.calendar && any(labels, REPLY)) return ask(CALENDAR, control, about, app);
+        // An entry of a list can quote anything. Only a few words of it are the name of an action.
+        List<String> names = button(nodes, node) ? labels : few(labels);
         for (Map.Entry<String, Pattern> each : STARTS.entrySet())
-            if (any(labels, each.getValue()) && !(app.settings && any(labels, PAIRING)))
+            if (any(names, each.getValue()) && !(app.settings && any(labels, PAIRING)))
                 return ask(each.getKey(), control, about, app);
         if (app.store && any(labels, STORE)) return ask(APP, control, about, app);
-        if (any(labels, CONFIRM)) {
-            String rest = rest(screen, nodes);
-            for (Map.Entry<String, Pattern> each : ABOUT.entrySet())
-                if (each.getValue().matcher(rest).find())
-                    return ask(each.getKey(), control, rest, app);
-        }
+        Ask commits = commits(screen, nodes, node, labels, names, control, enter, app);
+        if (commits != null) return commits;
         boolean changes = switches(nodes, node);
         if (changes && (any(labels, PRIVATE, true) || PRIVATE.matcher(about).find()))
             return ask(ACCESS, change(nodes, node, control), about, app);
@@ -407,9 +545,58 @@ final class AskFirst {
         if (any(labels, PLAIN)) return null;
         if (x >= 0 && !(node >= 0 && has(nodes.optJSONObject(node), "actions", "tap"))
                 || !named(labels) && !holdsField(nodes, node)
-                || button(nodes, node) && !(app.read && readable(labels)))
+                || (button(nodes, node) || any(labels, PRICE, true))
+                        && !(app.read && readable(labels)))
             return ask(UNCLEAR, control.isEmpty() ? place(nodes, node, x, y) : control, about, app);
         return null;
+    }
+
+    /** A control that agrees to something, which the rest of the screen or its own name explains. */
+    private static Ask commits(
+            JSONObject screen,
+            JSONArray nodes,
+            int node,
+            List<String> labels,
+            List<String> names,
+            String control,
+            boolean enter,
+            App app) {
+        if (any(labels, DISMISS) || enter && node >= 0 && search(nodes.optJSONObject(node)))
+            return null;
+        // All of it counts, however long it is. Only what the question shows is cut.
+        String rest = rest(screen, nodes), own = String.join("\n", names);
+        boolean agrees = any(labels, CONFIRM) || any(names, AGREES);
+        boolean applies = any(names, APPLIES);
+        if (agrees || applies)
+            for (Map.Entry<String, Pattern> each : ABOUT.entrySet()) {
+                if (each.getValue().matcher(own).find())
+                    return ask(each.getKey(), control, near(rest, each.getValue()), app);
+            }
+        if (agrees)
+            for (Map.Entry<String, Pattern> each : ABOUT.entrySet())
+                if (each.getValue().matcher(rest).find())
+                    return ask(each.getKey(), control, near(rest, each.getValue()), app);
+        if (applies && SECRET.matcher(rest).find())
+            return ask(ACCOUNT, control, near(rest, SECRET), app);
+        // Saving a draft is what keeps the changes.
+        String warning = applies && !agrees ? UNSAVED.matcher(rest).replaceAll("") : rest;
+        if (WARNS.matcher(warning).find())
+            return ask(
+                    FINAL,
+                    control.isEmpty() ? "A control without a name" : control,
+                    near(rest, WARNS),
+                    app);
+        // Nobody can say what this agrees to if a part of it is missing here.
+        return agrees && screen.optBoolean("truncated")
+                ? ask(UNCLEAR, control, near(rest, null), app)
+                : null;
+    }
+
+    private static List<String> few(List<String> labels) {
+        List<String> out = new ArrayList<>();
+        for (String label : labels)
+            if (label.split(" ").length <= 4 || PRICE.matcher(label).find()) out.add(label);
+        return out;
     }
 
     private static Ask ask(String kind, String control, String about, App app) {
@@ -500,19 +687,17 @@ final class AskFirst {
         return false;
     }
 
-    /** Whether some words are in a script that the languages in {@link #reads} use. */
+    /** Whether all words are in a script that the languages in {@link #reads} use. Numbers are. */
     private static boolean readable(List<String> labels) {
-        for (String label : labels) {
-            if (label.codePoints().noneMatch(Character::isLetter)) return true;
-            if (label.codePoints()
+        for (String label : labels)
+            if (!label.codePoints()
                     .filter(Character::isLetter)
                     .mapToObj(Character.UnicodeScript::of)
                     .allMatch(
                             s ->
                                     s == Character.UnicodeScript.LATIN
-                                            || s == Character.UnicodeScript.CYRILLIC)) return true;
-        }
-        return false;
+                                            || s == Character.UnicodeScript.CYRILLIC)) return false;
+        return true;
     }
 
     private static String place(JSONArray nodes, int node, int x, int y) {
@@ -535,18 +720,36 @@ final class AskFirst {
         return false;
     }
 
-    /** What a dialog says, without its fields and controls. */
+    /** All that a dialog says, without what is written in its fields and the names of its controls. */
     private static String rest(JSONObject screen, JSONArray nodes) {
         Set<String> out = new LinkedHashSet<>();
-        if (!screen.optString("title").isBlank()) out.add(shorter(screen.optString("title")));
+        add(out, screen.optString("title"));
         for (int i = 0; i < nodes.length(); i++) {
             JSONObject node = nodes.optJSONObject(i);
-            if (editable(nodes, i) || has(node, "actions", "tap")) continue;
-            String text = node.optString("text").replaceAll("[\\p{Cc}\\p{Cf}\\s]+", " ").strip();
-            if (!text.isEmpty()) out.add(text);
+            add(out, node.optString("error"));
+            if (editable(nodes, i)) {
+                add(out, node.optString("hint"));
+                add(out, node.optString("label"));
+            } else if (!has(node, "actions", "tap") || role(node, "textview")) {
+                add(out, node.optString("text"));
+                add(out, node.optString("label"));
+            }
         }
-        String all = String.join("\n", out);
-        return all.length() <= MAX_REST ? all : all.substring(0, MAX_REST - 1) + "…";
+        return String.join("\n", out);
+    }
+
+    private static void add(Set<String> out, String text) {
+        String line = text.replaceAll("[\\p{Cc}\\p{Cf}\\s]+", " ").strip();
+        if (!line.isEmpty()) out.add(line);
+    }
+
+    /** As much of a long text as a question can show, with what it is about. */
+    private static String near(String all, Pattern about) {
+        if (all.length() <= MAX_REST) return all;
+        java.util.regex.Matcher found = about == null ? null : about.matcher(all);
+        int from = found != null && found.find() ? Math.max(0, found.start() - MAX_REST / 2) : 0;
+        int to = Math.min(all.length(), from + MAX_REST - 2);
+        return (from > 0 ? "…" : "") + all.substring(from, to) + (to < all.length() ? "…" : "");
     }
 
     private static boolean control(JSONObject node) {
@@ -596,6 +799,17 @@ final class AskFirst {
             }
         }
         return best;
+    }
+
+    /** What was entered besides the message. */
+    private static List<String> fields(JSONArray nodes, int message) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < nodes.length(); i++) {
+            JSONObject node = nodes.optJSONObject(i);
+            String text = node.optString("text").replaceAll("[\\p{Cc}\\p{Cf}\\s]+", " ").strip();
+            if (i != message && editable(nodes, i) && !text.isEmpty() && !search(node)) out.add(text);
+        }
+        return out;
     }
 
     private static boolean search(JSONObject node) {
@@ -716,7 +930,8 @@ final class AskFirst {
     private static boolean any(List<String> labels, Pattern words, boolean within) {
         for (String label : labels) {
             java.util.regex.Matcher found =
-                    words.matcher(label.replaceAll("[.…!]+$", "").strip());
+                    words.matcher(
+                            label.replaceAll("^[^\\p{L}\\p{N}\\p{Sc}]+|[.…!]+$", "").strip());
             if (within ? found.find() : found.matches()) return true;
         }
         return false;
