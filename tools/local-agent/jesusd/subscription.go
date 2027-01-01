@@ -44,7 +44,8 @@ type replyProjection struct {
 	items      map[string]*replyRecord // assistant turn items by turn item ID
 	order      int64                   // arrival order of messages, which have no position of their own
 	waits      map[string]replyWait    // open requests by turn item ID
-	requests   map[string]string       // status by runtime request ID
+	requests   map[string]replyRequest // by runtime request ID
+	steps      map[string]*stepRecord  // tools and plans by turn item ID
 	streaming  map[string]bool         // other turn items that can receive text deltas
 
 	last map[string]any
@@ -64,7 +65,11 @@ type replyRecord struct {
 	text             replyText
 }
 
-type replyWait struct{ runID, requestID, kind string }
+type replyWait struct {
+	runID, requestID, kind string
+	position               int64
+	detail                 *replyDetail
+}
 
 type replyMessage struct {
 	ID        string          `json:"id"`
@@ -75,7 +80,7 @@ type replyMessage struct {
 	Streaming bool            `json:"streaming"`
 }
 
-// replyItem names only what the projection uses, so tool input and output are never kept.
+// replyItem names only what the projection uses, so tool output is never kept. See detailFields for the rest.
 type replyItem struct {
 	ID          string          `json:"id"`
 	ThreadID    string          `json:"threadId"`
@@ -90,11 +95,16 @@ type replyItem struct {
 	TextOmitted bool            `json:"textOmitted"`
 	Streaming   bool            `json:"streaming"`
 	RequestID   string          `json:"requestId"`
+	detail      *replyDetail
 }
 
 type replyRequest struct {
-	ID     string `json:"id"`
-	Status string `json:"status"`
+	ID                 string `json:"id"`
+	Status             string `json:"status"`
+	ResponseCapability struct {
+		Type             string `json:"type"`
+		SupportsFeedback bool   `json:"supportsFeedback"`
+	} `json:"responseCapability"`
 }
 
 type replyChunk struct {
@@ -146,7 +156,8 @@ func (p *replyProjection) reset() {
 	p.messages = map[string]*replyRecord{}
 	p.items = map[string]*replyRecord{}
 	p.waits = map[string]replyWait{}
-	p.requests = map[string]string{}
+	p.requests = map[string]replyRequest{}
+	p.steps = map[string]*stepRecord{}
 	p.streaming = map[string]bool{}
 }
 
@@ -236,7 +247,7 @@ func (p *replyProjection) applySnapshot(c *replyChunk) (map[string]any, error) {
 		}
 	}
 	for _, r := range s.Requests {
-		p.requests[r.ID] = r.Status
+		p.requests[r.ID] = r
 	}
 	for i := range s.Messages {
 		if err := p.putMessage(&s.Messages[i]); err != nil {
@@ -301,7 +312,7 @@ func (p *replyProjection) applyEvent(c *replyChunk) error {
 		if err := read(&r); err != nil {
 			return err
 		}
-		p.requests[r.ID] = r.Status
+		p.requests[r.ID] = r
 	case "message.updated":
 		var m replyMessage
 		if err := read(&m); err != nil {
@@ -382,6 +393,7 @@ func (p *replyProjection) putItem(i *replyItem) error {
 	case "user_input_request", "secret_request", "link_request", "handoff_request", "feedback_request":
 		p.putWait(i, "user_step")
 	default:
+		p.putSteps(i)
 		if i.Streaming {
 			p.streaming[i.ID] = true
 		}
@@ -392,7 +404,7 @@ func (p *replyProjection) putItem(i *replyItem) error {
 func (p *replyProjection) putWait(i *replyItem, kind string) {
 	switch i.Status {
 	case "pending", "running", "waiting":
-		p.waits[i.ID] = replyWait{i.RunID, i.RequestID, kind}
+		p.waits[i.ID] = replyWait{i.RunID, i.RequestID, kind, i.Ordinal, i.detail}
 	default:
 		delete(p.waits, i.ID)
 	}
@@ -450,10 +462,15 @@ func (p *replyProjection) applyDelta(c *replyChunk) error {
 // prune forgets what can no longer be part of the answer, so a long subscription stays small.
 func (p *replyProjection) prune() {
 	if p.promptRun == "" {
-		if len(p.messages)+len(p.items)+len(p.runs)+len(p.waits)+len(p.requests) <= replyUnmatchedLimit {
+		if len(p.messages)+len(p.items)+len(p.runs)+len(p.waits)+len(p.requests)+len(p.steps) <= replyUnmatchedLimit {
 			return
 		}
-		p.requests = map[string]string{}
+		p.requests = map[string]replyRequest{}
+	}
+	for id, r := range p.steps {
+		if r.runID != p.promptRun {
+			delete(p.steps, id)
+		}
 	}
 	for _, records := range []map[string]*replyRecord{p.messages, p.items} {
 		for id, r := range records {
@@ -476,8 +493,8 @@ func (p *replyProjection) prune() {
 			delete(p.runs, id)
 		}
 	}
-	for id, status := range p.requests {
-		if status != "pending" && !p.waitsFor(id) {
+	for id, r := range p.requests {
+		if r.Status != "pending" && !p.waitsFor(id) {
 			delete(p.requests, id)
 		}
 	}
@@ -540,6 +557,7 @@ func (p *replyProjection) changed() map[string]any {
 			out[k] = v
 		}
 		delete(out, "kind")
+		delete(out, "ask")
 		out["state"] = "interrupted"
 	} else {
 		run, ok := p.runs[p.promptRun]
@@ -567,9 +585,15 @@ func (p *replyProjection) changed() map[string]any {
 			if kind := p.waitKind(); kind != "" {
 				state = "waiting"
 				out["kind"] = kind
+				if ask := p.ask(); ask != nil {
+					out["ask"] = ask
+				}
 			}
 		}
 		out["state"] = state
+		if steps := p.progress(); len(steps) > 0 {
+			out["steps"] = steps
+		}
 		out["messageId"], out["text"], out["truncated"] = "", "", false
 		if r := p.reply(state == "complete" || state == "interrupted" || state == "failed"); r != nil {
 			out["messageId"] = r.messageID
@@ -591,14 +615,17 @@ func (p *replyProjection) changed() map[string]any {
 	return result
 }
 
+// waiting reports whether a request of this turn still needs an answer.
+func (p *replyProjection) waiting(w replyWait) bool {
+	status := p.requests[w.requestID].Status
+	return w.runID == p.promptRun && (w.requestID == "" || status == "" || status == "pending")
+}
+
 // waitKind reports an open request of this turn. An approval comes first, because it blocks a tool.
 func (p *replyProjection) waitKind() string {
 	kind := ""
 	for _, w := range p.waits {
-		if w.runID != p.promptRun {
-			continue
-		}
-		if status := p.requests[w.requestID]; w.requestID != "" && status != "" && status != "pending" {
+		if !p.waiting(w) {
 			continue
 		}
 		if w.kind == "approval" {

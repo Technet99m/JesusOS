@@ -13,6 +13,7 @@ import (
 	"net"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 )
@@ -222,6 +223,11 @@ type replyWriter struct {
 	request      *cardRequest
 	last         map[string]any
 	clientPrompt string // Android UUID, before the peer maps it to a T3 prompt
+
+	answers     chan cardAnswer
+	unconfirmed chan string // request IDs whose answer T3 did not confirm
+	answered    answerStatus
+	sending     sync.WaitGroup
 }
 
 func (w *replyWriter) emit(m map[string]any) error {
@@ -250,6 +256,7 @@ func (w *replyWriter) emit(m map[string]any) error {
 	if _, ok := out["truncated"]; !ok {
 		out["truncated"] = false
 	}
+	w.decorate(out)
 	w.last = out
 	w.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	return json.NewEncoder(w.conn).Encode(out)
@@ -269,19 +276,36 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 	ctx, closeStream := context.WithTimeout(context.Background(), 25*time.Minute)
 	defer closeStream()
 	// EOF means detach. Only an explicit command from this same authenticated
-	// connection can interrupt the run observed by this card.
+	// connection can interrupt the run observed by this card, or answer its request.
+	answers := make(chan cardAnswer)
 	stop := make(chan struct{})
 	go func() {
-		reader := bufio.NewReaderSize(conn, 128)
-		line, err := reader.ReadSlice('\n')
-		if err == nil && bytes.Equal(line, []byte("{\"operation\":\"cancel\"}\n")) {
-			close(stop)
-			_, _ = reader.ReadByte()
+		defer closeStream()
+		reader := bufio.NewReaderSize(conn, answerLimit)
+		for {
+			line, err := reader.ReadSlice('\n')
+			if err != nil {
+				return
+			}
+			if bytes.Equal(line, []byte("{\"operation\":\"cancel\"}\n")) {
+				close(stop)
+				_, _ = reader.ReadByte()
+				return
+			}
+			a, ok := parseAnswer(line)
+			if !ok {
+				return
+			}
+			select {
+			case answers <- a:
+			case <-ctx.Done():
+				return
+			}
 		}
-		closeStream()
 	}()
 	t := &replyTarget{env: r.EnvironmentID, daemon: d}
-	w := &replyWriter{conn: conn, target: t, request: &r, clientPrompt: r.MessageID}
+	w := &replyWriter{conn: conn, target: t, request: &r, clientPrompt: r.MessageID,
+		answers: answers, unconfirmed: make(chan string, 1)}
 	originalThread := r.ThreadID
 	reject := func(err error) {
 		event := map[string]any{"state": "failed", "reason": "other"}
@@ -303,6 +327,7 @@ func (d *daemon) streamReply(conn *net.UnixConn, line []byte) {
 		return
 	}
 	defer release()
+	defer w.sending.Wait()
 	t.api = api
 	if err = t.prepare(ctx, &r, d.work); err != nil {
 		reject(err)

@@ -208,6 +208,8 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 		stop = nil
 	}
 	var interrupt <-chan error
+	// Until this subscription has reported, the request may already be answered.
+	var answers <-chan cardAnswer
 	var fileToken string
 	var sent bool
 	for {
@@ -267,6 +269,18 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 		case <-stop:
 			*stopping = true
 			stop = nil
+		case a := <-answers:
+			w.answer(ctx, p, a)
+			if pending == nil {
+				pending = current(p)
+			}
+		case id := <-w.unconfirmed:
+			if w.answered.ID == id {
+				w.answered.State = "failed"
+				if pending == nil && p.last != nil {
+					pending = current(p)
+				}
+			}
 		case err := <-interrupt:
 			if err == unauthorized && t.fileThread {
 				// Expire only the token this Stop used, not a newer one.
@@ -328,6 +342,9 @@ func (w *replyWriter) subscribe(ctx context.Context, p *replyProjection, stop <-
 					}
 					if next != nil {
 						pending = next
+					}
+					if p.last != nil {
+						answers = w.answers
 					}
 					if pending == nil && w.last["reason"] == "offline" && p.last != nil {
 						pending = p.last
