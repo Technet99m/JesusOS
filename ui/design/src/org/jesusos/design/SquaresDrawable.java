@@ -13,14 +13,14 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
-import android.view.View;
 
 import org.xmlpull.v1.XmlPullParser;
 
 /**
  * A row or column of squares, filled up to the drawable level (0 to 10,000). As the progress
  * drawable of a {@code SeekBar} it makes a slider that keeps Android's touch, keyboard and
- * screen reader support.
+ * screen reader support. It always fills from the left or the bottom. {@code SeekBar} mirrors it
+ * in right-to-left layouts, other owners have to do that themselves.
  */
 public final class SquaresDrawable extends Drawable {
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -75,10 +75,9 @@ public final class SquaresDrawable extends Drawable {
         // Spread over the whole length, so a touch on a square means that square.
         float pitch = length / mSteps;
         float side = Math.min(Math.min(mSquare, across), pitch * mSquare / (mSquare + mGap));
-        boolean fromEnd = mVertical || getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
         int filled = Squares.filled(getLevel() / 10_000f, mSteps);
         for (int i = 0; i < mSteps; i++) {
-            float centre = (fromEnd ? mSteps - 1 - i : i) * pitch + pitch / 2;
+            float centre = (mVertical ? mSteps - 1 - i : i) * pitch + pitch / 2;
             float x = mVertical ? bounds.exactCenterX() : bounds.left + centre;
             float y = mVertical ? bounds.top + centre : bounds.exactCenterY();
             drawSquare(canvas, mPaint, x - side / 2, y - side / 2, side, i < filled,
@@ -104,11 +103,6 @@ public final class SquaresDrawable extends Drawable {
     protected boolean onLevelChange(int level) {
         invalidateSelf();
         return true;
-    }
-
-    @Override
-    public boolean onLayoutDirectionChanged(int direction) {
-        return !mVertical;
     }
 
     @Override

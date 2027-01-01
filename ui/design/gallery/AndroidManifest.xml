@@ -4,6 +4,7 @@
     package="org.jesusos.gallery">
     <application
         android:label="@string/app_name"
+        android:supportsRtl="true"
         android:theme="@style/JosTheme">
         <activity
             android:name=".GalleryActivity"

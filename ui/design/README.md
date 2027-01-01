@@ -45,14 +45,16 @@ Spacing is 4, 8, 12, 16 and 24dp (`jos_space_1` to `jos_space_6`). Corners are 1
 
 ## Square controls
 
-| Control      | Use                                              | Notes                                                                                                     |
-| ------------ | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Checkbox     | `JosCheck` on a `CheckBox`                       | `[■]` or `[ ]`. Give it a text or a content description.                                                  |
-| Slider       | `JosSlider` on a `SeekBar`                       | Ten squares. Any value above zero fills at least one. Android still handles touch, keys and TalkBack.     |
-| Framed group | `org.jesusos.design.FramedGroup`, `app:josTitle` | The title sits in the border and is a heading. `app:josActive` makes the border bright for one group.     |
-| Cross        | `org.jesusos.design.CrossView`, `app:josFilled`  | Fills from the bottom. TalkBack skips it, so put the meaning in text beside it.                           |
+| Control      | Use                                              | Notes                                                                                                 |
+| ------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Checkbox     | `JosCheck` on a `CheckBox`                       | `[■]` or `[ ]`. At the end of a row use `JosCheck.Bare` with a content description.                   |
+| Slider       | `JosSlider` on a `SeekBar`                       | Ten squares. Any value above zero fills at least one. Android still handles touch, keys and TalkBack. |
+| Framed group | `org.jesusos.design.FramedGroup`, `app:josTitle` | The title sits in the border and is a heading. `app:josActive` makes the border bright for one group. |
+| Cross        | `org.jesusos.design.CrossView`, `app:josFilled`  | Fills from the bottom. TalkBack skips it, so put the meaning in text beside it.                       |
 
 `SquaresDrawable` also draws other counts and upright bars, for example the battery. Layout `controls.xml` shows all of them.
+
+![Square controls and the same kit on an Ask screen](screenshots/controls.webp)
 
 ## Patterns
 

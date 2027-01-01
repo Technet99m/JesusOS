@@ -8,17 +8,17 @@
             </LinearLayout>
             <LinearLayout style="@style/Row">
                 <TextView style="@style/JosText" android:layout_width="0dp" android:layout_weight="1" android:text="Adaptive" />
-                <CheckBox style="@style/JosCheck" android:layout_width="wrap_content" android:contentDescription="Adaptive" android:checked="true" />
+                <CheckBox style="@style/JosCheck.Bare" android:contentDescription="Adaptive" android:checked="true" />
             </LinearLayout>
         </org.jesusos.design.FramedGroup>
         <org.jesusos.design.FramedGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="@dimen/jos_space_3" app:josTitle="Colour">
             <LinearLayout style="@style/Row">
                 <TextView style="@style/JosText" android:layout_width="0dp" android:layout_weight="1" android:text="Dark theme" />
-                <CheckBox style="@style/JosCheck" android:layout_width="wrap_content" android:contentDescription="Dark theme" android:checked="true" />
+                <CheckBox style="@style/JosCheck.Bare" android:contentDescription="Dark theme" android:checked="true" />
             </LinearLayout>
             <LinearLayout style="@style/Row">
                 <TextView style="@style/JosText" android:layout_width="0dp" android:layout_weight="1" android:text="Night light" />
-                <CheckBox style="@style/JosCheck" android:layout_width="wrap_content" android:contentDescription="Night light" android:checked="false" />
+                <CheckBox style="@style/JosCheck.Bare" android:contentDescription="Night light" android:checked="false" />
             </LinearLayout>
         </org.jesusos.design.FramedGroup>
         <org.jesusos.design.FramedGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="@dimen/jos_space_3" app:josTitle="Text">

@@ -107,6 +107,13 @@
         <item name="android:textSize">14sp</item>
     </style>
 
+    <!-- At the end of a row that already names it. Needs a content description. -->
+    <style name="JosCheck.Bare">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">0dp</item>
+    </style>
+
     <!-- SeekBar drawn as ten squares. Touch, keys and screen readers work as in any SeekBar. -->
     <style name="JosSlider" parent="@android:style/Widget.Material.SeekBar">
         <item name="android:layout_width">140dp</item>
@@ -115,6 +122,8 @@
         <item name="android:max">10</item>
         <item name="android:maxHeight">@dimen/jos_square</item>
         <item name="android:minHeight">@dimen/jos_square</item>
+        <!-- Right to left: mirrors the squares and the touch position together -->
+        <item name="android:mirrorForRtl">true</item>
         <item name="android:paddingStart">0dp</item>
         <item name="android:paddingEnd">0dp</item>
         <item name="android:progressDrawable">@drawable/jos_slider</item>
