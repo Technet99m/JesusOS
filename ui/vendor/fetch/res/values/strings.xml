@@ -29,6 +29,9 @@
     <string name="load">load</string>
     <string name="net_down">down</string>
     <string name="net_up">up</string>
+    <!-- The same in one letter, for a narrow widget with large text -->
+    <string name="net_down_short" translatable="false">↓</string>
+    <string name="net_up_short" translatable="false">↑</string>
     <string name="received">received</string>
     <string name="sent">sent</string>
     <string name="unknown">n/a</string>
