@@ -229,10 +229,12 @@ public final class ActionBrokerTest {
         reset();
         user = (ask, call, gone) -> "";
         error("unavailable", request("hi"));
-        // Nobody saw this one, so what was prepared for it stays.
-        user = (ask, call, gone) -> "busy";
+        // Nobody saw these, so what was prepared for them stays.
         send.dropped.clear();
-        error("busy", request("hi"));
+        for (String unseen : List.of("busy", "hidden")) {
+            user = (ask, call, gone) -> unseen;
+            error(unseen, request("hi"));
+        }
         same(List.of(), send.dropped);
         same(0, send.sent.size());
 

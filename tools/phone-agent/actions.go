@@ -30,6 +30,7 @@ var actionErrors = map[string]string{
 	"busy":              "Another question is open on the phone, or a Phone Use task is running. End your own phone task first, then try again once.",
 	"refused":           "The user was asked and said no. Do not ask again or look for another way unless they bring it up.",
 	"unanswered":        "The user was asked on the phone but did not answer in time.",
+	"hidden":            "The phone had nowhere to show the question. Ask the user to open this chat in Quick Chat, or to turn on Phone access, and then try again.",
 	"cancelled":         "The request was cancelled.",
 	"changed":           "The target changed while the user was deciding, so their approval no longer fits. Read its current state before you ask again.",
 	"too_long":          "The phone cannot show all of this to the user, so it was not offered. Make it shorter or split it.",
