@@ -45,8 +45,14 @@ ShellRoot {
                 return found
         }
     }
+    function wifi(view) {
+        return findItem(view, item => item instanceof SettingsToggle && item.key === "wifi")
+    }
     IpcHandler {
         target: "test"
+        function toggleWifi(drawer: bool): void {
+            root.wifi(drawer ? small.panel : settings.contentItem).trigger()
+        }
         function change(key: string, value: string): void {
             phone.change(key, JSON.parse(value))
         }
@@ -91,7 +97,9 @@ ShellRoot {
                 landscapeHeight: landscape.panel.height,
                 landscapeWidth: landscape.panel.width,
                 error: phone.error,
-                busy: phone.busy,
+                drawerWifi: root.wifi(small.panel).status,
+                settingsWifi: root.wifi(settings.contentItem).status,
+                busy: Object.keys(phone.readers).filter(key => phone.readers[key].writing || phone.switching(key)).join(","),
                 network: phone.network,
                 battery: phone.battery,
                 charging: phone.charging,

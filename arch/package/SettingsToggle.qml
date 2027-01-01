@@ -9,9 +9,9 @@ Rectangle {
     property string title: device.names[key] ?? ""
     property bool row: false
     readonly property bool checked: device[key] === true || device[key] === 1
-    readonly property string status: !enabled ? "Unavailable" : device.busy === key ? "Changing…" : !checked ? "Off" : key === "wifi" && device.network ? device.network : "On"
+    readonly property string status: !enabled ? "Unavailable" : device.switching(key) ? "Changing…" : !checked ? "Off" : key === "wifi" && device.network ? device.network : "On"
     function trigger() {
-        if (enabled && device.busy !== key)
+        if (enabled)
             device.change(key, typeof device[key] === "boolean" ? !checked : checked ? 0 : 1)
     }
     enabled: device.available(key)

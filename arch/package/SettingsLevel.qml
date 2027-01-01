@@ -9,6 +9,7 @@ Rectangle {
     required property string key
     readonly property string title: device.names[key]
     readonly property int percent: device[key]
+    readonly property bool switching: key === "volume" && device.switching("muted")
     readonly property bool muted: key === "volume" && device.muted
     height: 88
     color: MobileTheme.panel
@@ -33,7 +34,7 @@ Rectangle {
             rightMargin: 18
         }
         y: 13
-        text: level.percent < 0 ? "Unavailable" : level.muted ? "Muted" : level.percent + "%"
+        text: level.percent < 0 ? "Unavailable" : level.switching ? "Changing…" : level.muted ? "Muted" : level.percent + "%"
         font.family: level.mono
         font.pixelSize: 16
         color: level.percent < 0 ? MobileTheme.muted : MobileTheme.accent
@@ -129,7 +130,7 @@ Rectangle {
     Item {
         id: mute
         visible: level.key === "volume"
-        enabled: level.percent >= 0
+        enabled: level.percent >= 0 && !level.switching
         opacity: enabled ? 1 : 0.4
         anchors {
             right: parent.right

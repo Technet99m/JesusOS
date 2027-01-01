@@ -7,25 +7,33 @@ import Quickshell.Io
 Process {
     required property var tool
     required property var apply
-    // A write since this read started makes its answer stale.
+    // Routine refreshes share the in-flight read. Only a write to this
+    // control invalidates its answer, even if the write finishes first.
+    property bool writing: false
+    property string pendingSwitch: ""
     property bool stale: false
-    property bool again: false
     command: ["timeout", "5"].concat(tool)
-    function poll() {
-        if (running)
-            again = true
+    onWritingChanged: {
+        if (writing)
+            stale = running
         else
-            running = true
+            poll()
+    }
+    function poll() {
+        if (running || writing)
+            return
+        stale = false
+        running = true
     }
     stdout: StdioCollector {
         id: out
     }
     onExited: code => {
-        if (!again && !stale)
-            apply(code === 0 ? out.text : "")
-    }
-    onRunningChanged: if (!running && again) {
-        again = false
-        Qt.callLater(poll)
+        if (stale) {
+            Qt.callLater(poll)
+            return
+        }
+        apply(code === 0 ? out.text : "")
+        pendingSwitch = ""
     }
 }

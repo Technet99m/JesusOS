@@ -21,8 +21,21 @@ Scope {
     property string network: ""
     property bool hour24: true
     property string error: ""
-    // The switch being written. It keeps its old state until a read confirms.
-    readonly property string busy: write.running ? write.key : ""
+    // Mute and volume share a read. A drag can still enqueue a mute while
+    // the volume command is outstanding.
+    readonly property var readers: ({
+            brightness: light,
+            volume: sound,
+            muted: sound,
+            microphone: mic,
+            wifi: radio,
+            bluetooth: blue,
+            torch: lamp,
+            saver: profile
+        })
+    function switching(key) {
+        return readers[key]?.pendingSwitch === key
+    }
 
     readonly property var names: ({
             brightness: "Brightness",
@@ -98,19 +111,16 @@ Scope {
     }
     SettingsRead {
         id: light
-        stale: write.running
         tool: ["brightnessctl", "-c", "backlight", "-m", "info"]
         apply: text => state.brightness = state.percent(text)
     }
     SettingsRead {
         id: lamp
-        stale: write.running
         tool: ["brightnessctl", "-d", "white:torch", "-m", "info"]
         apply: text => state.torch = Math.min(1, state.percent(text))
     }
     SettingsRead {
         id: sound
-        stale: write.running
         tool: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
         apply: text => {
             const level = text.match(/Volume:\s+([\d.]+)/)
@@ -120,13 +130,11 @@ Scope {
     }
     SettingsRead {
         id: mic
-        stale: write.running
         tool: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"]
         apply: text => state.microphone = !text.includes("Volume:") ? -1 : text.includes("[MUTED]") ? 0 : 1
     }
     SettingsRead {
         id: radio
-        stale: write.running
         tool: ["nmcli", "-t", "-f", "WIFI-HW,WIFI", "radio"]
         apply: text => {
             const [hardware, on] = text.trim().split(":")
@@ -135,7 +143,7 @@ Scope {
     }
     SettingsRead {
         id: link
-        stale: write.running
+        writing: radio.writing
         tool: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"]
         apply: text => {
             const line = text.split("\n").find(line => line.startsWith("wifi:connected:"))
@@ -144,7 +152,6 @@ Scope {
     }
     SettingsRead {
         id: blue
-        stale: write.running
         tool: ["rfkill", "-rn", "-o", "TYPE,SOFT,HARD"]
         apply: text => {
             const radios = text.split("\n").map(line => line.split(" ")).filter(r => r[0] === "bluetooth" && r[2] === "unblocked")
@@ -153,13 +160,11 @@ Scope {
     }
     SettingsRead {
         id: profile
-        stale: write.running
         tool: ["powerprofilesctl", "get"]
         apply: text => state.saver = !text.trim() ? -1 : text.trim() === "power-saver" ? 1 : 0
     }
     SettingsRead {
         id: inhibit
-        stale: write.running
         tool: ["systemd-inhibit", "--list", "--no-legend", "--no-pager"]
         // Success prints nothing when no program holds a lock.
         apply: () => {}
@@ -167,7 +172,6 @@ Scope {
     }
     SettingsRead {
         id: power
-        stale: write.running
         tool: ["sh", "-c", 'for d in /sys/class/power_supply/*; do [ "$(cat "$d/type" 2>/dev/null)" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] && cat "$d/capacity" "$d/status" 2>/dev/null && exit; done; exit 1']
         apply: text => {
             const [level, status] = text.split("\n")
@@ -181,7 +185,7 @@ Scope {
     // slider can follow the finger without a backlog.
     property var queue: []
     function change(key, value) {
-        if (!available(key))
+        if (!available(key) || switching(key))
             return
         if (key === "hour24") {
             hour24 = value
@@ -204,6 +208,9 @@ Scope {
         // Follow the finger. The read after the write corrects a refused level.
         if (key === "brightness" || key === "volume")
             state[key] = value
+        else
+            readers[key].pendingSwitch = key
+        readers[key].writing = true
         queue = queue.filter(item => item[0] !== key).concat([[key, value]])
         next()
     }
@@ -229,16 +236,16 @@ Scope {
         id: write
         property string key: ""
         onExited: code => {
-            if (code !== 0)
+            const read = state.readers[key]
+            if (code !== 0 && !state.queue.some(item => item[0] === key)) {
                 state.error = state.names[key] + " could not be changed"
+                if (read.pendingSwitch === key)
+                    read.pendingSwitch = ""
+            }
+            if (!state.queue.some(item => state.readers[item[0]] === read))
+                read.writing = false
+            Qt.callLater(state.next)
         }
-        onRunningChanged: if (!running)
-            Qt.callLater(() => {
-                if (state.queue.length)
-                    state.next()
-                else
-                    state.refresh()
-            })
     }
 
     // The lock lasts exactly as long as this process, so a crashed or closed

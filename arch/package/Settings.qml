@@ -32,6 +32,9 @@ FloatingWindow {
         }
         onHeightChanged: Qt.callLater(revealCustom)
         anchors.fill: parent
+        // Never let taps on a refusal reach controls hidden underneath.
+        anchors.bottomMargin: notice.visible ? notice.height + 32 : 0
+        clip: true
         contentHeight: sections.height + 64
         boundsBehavior: Flickable.StopAtBounds
         Column {
@@ -143,6 +146,7 @@ FloatingWindow {
     }
     // An error from a control far down the page stays in view.
     Rectangle {
+        id: notice
         visible: !!settings.device.error && page.contentY > 60
         anchors {
             left: parent.left

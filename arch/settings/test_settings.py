@@ -245,6 +245,56 @@ class Settings(unittest.TestCase):
         self.change("muted", True)
         self.become(**missing, muted=False, error="")
 
+    def test_slow_read_is_shared_until_a_write_invalidates_it(self):
+        self.install(*TOOLS)
+        self.start()
+        self.become(volume=30, muted=False)
+        fake = self.root / "fake"
+        hold = fake / "hold-sound"
+        captured = fake / "captured"
+        hold.touch()
+        (fake / "volume").write_text("0.52\n")
+        self.call("refresh")
+        self.wait(captured.exists, "read volume")
+        for _ in range(3):
+            self.call("refresh")
+        (fake / "volume").write_text("0.63\n")
+        hold.unlink()
+        self.become(volume=52)
+
+        captured.unlink()
+        hold.touch()
+        self.call("refresh")
+        self.wait(captured.exists, "read before drag")
+        self.change("volume", 77)
+        self.change("muted", True)
+        self.wait(lambda: "MUTED" in (fake / "muted").read_text(), "mute")
+        for _ in range(6):
+            self.change("muted", True)
+        self.assertEqual(self.state()["volume"], 77)
+        self.assertFalse(self.state()["muted"])
+        hold.unlink()
+        self.become(volume=77, muted=True, error="")
+        self.assertEqual(self.calls().count("wpctl set-mute @DEFAULT_AUDIO_SINK@ 1"), 1)
+
+    def test_refused_switch_remains_available_for_retry(self):
+        self.install(*TOOLS)
+        self.start()
+        self.become(wifi=1)
+        refuse = self.root / "fake/refuse-wifi"
+        refuse.touch()
+        self.assertEqual(self.call("toggleWifi true"), "")
+        self.become(
+            wifi=1,
+            drawerWifi="Test:Net",
+            settingsWifi="Test:Net",
+            error="Wi-Fi could not be changed",
+        )
+        refuse.unlink()
+        self.assertEqual(self.call("toggleWifi false"), "")
+        self.become(wifi=0, drawerWifi="Off", settingsWifi="Off", error="")
+        self.assertEqual(self.calls().count("nmcli radio wifi off"), 2)
+
     def test_a_refused_change_shows_the_real_value(self):
         self.install(*TOOLS)
         self.start()
