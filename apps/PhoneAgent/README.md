@@ -222,6 +222,24 @@ Apps without an icon are hidden from Phone Use, because it does not ask for `QUE
 
 Android can drop a screen that is opened from the background without an error. Phone Use therefore opens its own empty window first and continues only once that is in front. Otherwise the state is `unavailable` and nothing is installed. Only one install or removal can wait for the user at a time. Opening an app or its settings still works meanwhile.
 
+## Notifications
+
+An agent can read notifications when the user asks about them, and answer one after the user approves it on the phone. Turn on **Phone Use** under Android's **Notification access** first. It is off by default, and neither the image nor an agent can turn it on. Ongoing notifications, such as music, are not included unless you add that type on the same page.
+
+| Action                  | Asks   | What it does                                                                                             |
+| ----------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| `notifications.list`    | no     | Lists what is showing now.                                                                               |
+| `notifications.history` | no     | Reads what arrived since access was given, for a summary. It can wait up to 8 seconds for something new. |
+| `notifications.reply`   | always | Fills in the reply field of one notification. The user sees the recipient and the complete text first.   |
+
+- The [listener](src/org/jesusos/phoneagent/NotificationAccess.java) never sends anything by itself. A notification leaves the app only as the result of a call, and then goes to the model of that chat.
+- The history is in memory only: up to 200 entries, 10 versions of one notification and 24 hours. A new reply button, or another change that leaves the content the same, does not keep an entry longer. Turning off access, a restart of the app and Android's lockdown mode erase it. Blocking an app's notifications, clearing its data or excluding it under **Manage app access** erases that app's entries.
+- The phone must be unlocked. Work profiles, private spaces, the Assistant and T3 Code are left out. Android hides the sign-in codes it recognizes. English code messages and notifications that an app marks as secret also come without their text. That check looks at all messages of a notification together, because a code is often sent on its own. It can hide harmless text, such as “I’ll pass on dinner” followed by “Lands at 1830”.
+- A reply ID belongs to one version of a notification. If its text, recipient or reply button changes before the reply is sent, nothing is sent and the result is `stale`. That includes another person or chat with the same name, if the app gives them their own keys. Those keys stay on the phone. Each version can be answered once.
+- A reply needs a button that the app marks as one, made by the app that posted the notification, and a complete recipient name that can be seen. Invisible characters alone are no name. A group chat is shown as one, and can only be answered if the app names the group. Without a chat name, exactly one named person other than the owner must have written. People with the same name but different keys or addresses count as different people. For older apps without that mark it must be the only text field of a chat notification. The button must have a visible name of at most 40 characters. The question shows the name of the button, shortened if needed, and a change in any part of it also makes the reply `stale`. The result `handed_over` means the app received the text. Android does not say whether it was delivered.
+- A notification cannot be answered while a button of any other notification leads to the same place, because the reply could reach the wrong chat. That counts everything Android shows, also excluded apps and other profiles, but only compares where the buttons lead. The result is `ambiguous`.
+- An app can change where its own reply button leads without changing the notification. Android's notification shade has the same limit.
+
 ## Product staging
 
 In the private product staging run, call [build-mcp.sh](../../tools/phone-agent/build-mcp.sh) with the helper output directory and include `phone-mcp` in the runtime binaries. After staging the runtime policy, call [stage.sh](../../tools/phone-agent/stage.sh) with the fresh staging tree. This adds the controller, native library and socket policy for the userdebug target. Installing the app does not turn on its accessibility service.

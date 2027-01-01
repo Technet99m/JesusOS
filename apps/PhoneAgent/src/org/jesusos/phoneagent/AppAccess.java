@@ -41,8 +41,10 @@ final class AppAccess implements DeviceAction {
                         allow ? "Let Phone Use open this app?" : "Exclude this app from Phone Use?",
                         allow
                                 ? "Agents can then open it, read its screen and act in it during a"
-                                        + " Phone Use task."
-                                : "Agents can no longer open it with Phone Use.",
+                                        + " Phone Use task. With notification access they can also"
+                                        + " read its notifications."
+                                : "Agents can no longer open it with Phone Use or read its"
+                                        + " notifications. Those kept so far are erased.",
                         label + " · " + app,
                         gone -> {
                             if (!AppExclusions.setDenied(context, app, !allow))

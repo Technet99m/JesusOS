@@ -12,9 +12,11 @@ final class ActionPolicy {
     private static final Set<String> FREE =
             Set.of(
                     "consent.open",
-                    "packages.list",
+                    "notifications.history",
+                    "notifications.list",
                     "packages.info",
                     "packages.launch",
+                    "packages.list",
                     "packages.settings",
                     "packages.stage",
                     "packages.status");

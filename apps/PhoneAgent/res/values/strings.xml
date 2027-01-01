@@ -4,7 +4,7 @@
     <string name="back_to_chat">Back to chat</string>
     <string name="apps_title">App access</string>
     <string name="apps_done">Done</string>
-    <string name="apps_note">Phone Use can open these apps when enabled. Turn off any app you want to exclude. New supported apps are allowed by default. Screen access is separate.</string>
+    <string name="apps_note">Phone Use can open these apps when enabled, and read their notifications if you allow notification access. Turn off any app you want to exclude. New supported apps are allowed by default. Screen access is separate.</string>
     <string name="apps_loading">Loading apps…</string>
     <string name="apps_empty">No supported apps found.</string>
     <string name="apps_save_failed">This change may be lost after a restart. Try again.</string>
