@@ -281,7 +281,7 @@ func TestCardAskRealServer(t *testing.T) {
 				answer["decision"] = decision
 			}
 			mine := slices.DeleteFunc(slices.Clone(m.Answers), func(s answerStatus) bool { return s.ID != m.Ask.ID })
-			answer["attempt"] = m.Ask.ID[:20] + fmt.Sprint(len(mine))
+			answer["attempt"] = fmt.Sprintf("%d-%d", len(answered), len(mine))
 			if len(mine) == 0 { // An answer to other content is refused.
 				if err := json.NewEncoder(c).Encode(answer); err != nil {
 					t.Fatal(err)
