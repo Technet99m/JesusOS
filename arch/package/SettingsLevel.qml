@@ -11,8 +11,8 @@ Rectangle {
     readonly property int percent: device[key]
     readonly property bool muted: key === "volume" && device.muted
     height: 88
-    color: "#304447"
-    border.color: "#2487d5d3"
+    color: MobileTheme.panel
+    border.color: MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
     radius: 16
     function set(value) {
         device.change(key, value)
@@ -25,7 +25,7 @@ Rectangle {
         text: level.title
         font.family: level.mono
         font.pixelSize: 16
-        color: "#e2f4f1"
+        color: MobileTheme.ink
     }
     Text {
         anchors {
@@ -36,7 +36,7 @@ Rectangle {
         text: level.percent < 0 ? "Unavailable" : level.muted ? "Muted" : level.percent + "%"
         font.family: level.mono
         font.pixelSize: 16
-        color: level.percent < 0 ? "#a8c6c4" : "#87d5d3"
+        color: level.percent < 0 ? MobileTheme.muted : MobileTheme.accent
     }
     Slider {
         id: slider
@@ -69,12 +69,12 @@ Rectangle {
             width: slider.availableWidth
             height: 12
             radius: 6
-            color: "#162729"
+            color: MobileTheme.field
             Rectangle {
                 height: parent.height
                 radius: 6
                 width: slider.visualPosition * parent.width
-                color: level.muted ? "#497576" : "#87d5d3"
+                color: level.muted ? MobileTheme.line : MobileTheme.accent
             }
         }
         handle: Rectangle {
@@ -83,7 +83,7 @@ Rectangle {
             width: 28
             height: 28
             radius: 14
-            color: track.adjusting || slider.pressed || slider.visualFocus ? "#febc01" : "#e2f4f1"
+            color: track.adjusting || slider.pressed || slider.visualFocus ? "#febc01" : MobileTheme.ink
         }
         // A Slider normally jumps on press, even when the finger intends
         // to scroll the surrounding Flickable. Wait for a tap or horizontal
@@ -155,15 +155,15 @@ Rectangle {
             width: parent.width
             height: 38
             radius: 12
-            color: level.muted ? "#87d5d3" : "#1f3033"
+            color: level.muted ? MobileTheme.accent : MobileTheme.surface
             border.width: mute.activeFocus ? 2 : 1
-            border.color: mute.activeFocus ? "#febc01" : "#2487d5d3"
+            border.color: mute.activeFocus ? "#febc01" : MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
             Text {
                 anchors.centerIn: parent
                 text: level.muted ? "Unmute" : "Mute"
                 font.family: level.mono
                 font.pixelSize: 14
-                color: level.muted ? "#162729" : "#e2f4f1"
+                color: level.muted ? MobileTheme.accentInk : MobileTheme.ink
             }
         }
         TapHandler {

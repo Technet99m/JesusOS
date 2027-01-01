@@ -27,10 +27,9 @@ Scope {
         interval: 180
         onTriggered: Hyprland.refreshToplevels()
     }
-    readonly property color ink: "#e2f4f1"
-    readonly property color teal: "#87d5d3"
+    readonly property color ink: MobileTheme.ink
     readonly property color amber: "#febc01"
-    readonly property color surface: "#232e30"
+    readonly property color surface: MobileTheme.surface
     property string mono: "JetBrains Mono"
     Connections {
         target: Quickshell
@@ -136,21 +135,21 @@ Scope {
             gradient: Gradient {
                 GradientStop {
                     position: 0
-                    color: "#a331474a"
+                    color: MobileTheme.alpha(MobileTheme.tone("#31474a"), 0xa3 / 255)
                 }
                 GradientStop {
                     position: 1
-                    color: "#c419282b"
+                    color: MobileTheme.alpha(MobileTheme.tone("#19282b"), 0xc4 / 255)
                 }
             }
-            border.color: "#3887d5d3"
+            border.color: MobileTheme.alpha(MobileTheme.accent, 0x38 / 255)
             Column {
                 id: terminal
                 anchors.centerIn: parent
                 spacing: 18
                 Label {
                     text: "jesus@arch  ~  $  fetch"
-                    color: mobile.teal
+                    color: MobileTheme.accent
                     font.weight: Font.DemiBold
                     font.pixelSize: backdrop.small ? 14 : 16
                 }
@@ -177,7 +176,7 @@ Scope {
                             spacing: 5
                             topPadding: 5
                             Repeater {
-                                model: ["#497576", "#87d5d3", "#bce6d8", "#ffda94", "#febc01", "#ffb4ab"]
+                                model: [MobileTheme.line.toString(), MobileTheme.accent.toString(), MobileTheme.highlight.toString(), "#ffda94", "#febc01", "#ffb4ab"]
                                 Rectangle {
                                     required property string modelData
                                     width: backdrop.small ? 16 : 21
@@ -191,7 +190,7 @@ Scope {
                 }
                 Label {
                     text: "$ ▏"
-                    color: mobile.teal
+                    color: MobileTheme.accent
                 }
             }
         }
@@ -273,8 +272,8 @@ Scope {
                         width: bar.width < 410 ? 40 : 44
                         height: 38
                         radius: 9
-                        color: focused ? "#3387d5d3" : "#1087d5d3"
-                        border.color: focused ? "#6687d5d3" : "#2487d5d3"
+                        color: focused ? MobileTheme.alpha(MobileTheme.accent, 0x33 / 255) : MobileTheme.alpha(MobileTheme.accent, 0x10 / 255)
+                        border.color: focused ? MobileTheme.alpha(MobileTheme.accent, 0x66 / 255) : MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
                         Behavior on color {
                             ColorAnimation {
                                 duration: 150
@@ -283,7 +282,7 @@ Scope {
                         Label {
                             anchors.centerIn: parent
                             text: number + 1
-                            color: mobile.teal
+                            color: MobileTheme.accent
                         }
                         function trigger() {
                             app?.activate()
@@ -296,7 +295,7 @@ Scope {
                 Label {
                     visible: !mobile.apps.length
                     text: "~"
-                    color: mobile.teal
+                    color: MobileTheme.accent
                     font.pixelSize: 23
                 }
             }
@@ -333,8 +332,8 @@ Scope {
                         width: 46
                         height: 40
                         radius: 10
-                        color: "#1087d5d3"
-                        border.color: "#2487d5d3"
+                        color: MobileTheme.alpha(MobileTheme.accent, 0x10 / 255)
+                        border.color: MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
                         Accessible.role: Accessible.Button
                         Accessible.name: modelData === "lock" ? "Lock screen" : "Open app"
                         Label {
@@ -342,7 +341,7 @@ Scope {
                             visible: parent.modelData === "new"
                             text: "+"
                             font.pixelSize: 24
-                            color: mobile.teal
+                            color: MobileTheme.accent
                         }
                         Item {
                             anchors.centerIn: parent
@@ -356,16 +355,16 @@ Scope {
                                 radius: 5
                                 color: "transparent"
                                 border.width: 2
-                                border.color: mobile.teal
+                                border.color: MobileTheme.accent
                             }
                             Rectangle {
                                 y: 7
                                 width: 16
                                 height: 12
                                 radius: 3
-                                color: "#304043"
+                                color: MobileTheme.tone("#304043")
                                 border.width: 2
-                                border.color: mobile.teal
+                                border.color: MobileTheme.accent
                             }
                         }
                         Accessible.onPressAction: trigger()
@@ -516,7 +515,7 @@ Scope {
         signal tapped
         height: 60
         radius: 14
-        color: tap.pressed ? "#3c6666" : "#304447"
+        color: tap.pressed ? MobileTheme.pressed : MobileTheme.panel
         Accessible.name: label
         Accessible.role: Accessible.Button
         Accessible.onPressAction: tapped()
@@ -538,7 +537,7 @@ Scope {
                 verticalCenter: parent.verticalCenter
             }
             text: "↗"
-            color: mobile.teal
+            color: MobileTheme.accent
             font.pixelSize: 21
         }
         TapHandler {
@@ -559,7 +558,7 @@ Scope {
         WlrLayershell.namespace: "jesus-drawer"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-        color: "#80071111"
+        color: MobileTheme.alpha(MobileTheme.tone("#071111"), 0x80 / 255)
         MouseArea {
             anchors.fill: parent
             onClicked: mobile.sheet = ""
@@ -569,8 +568,8 @@ Scope {
             width: parent.width - 20
             y: mobile.sheet === "launcher" ? parent.height - height - (drawer.compact ? 0 : 12) : 54
             height: contents.height + (drawer.compact || drawer.wide ? 2 * drawer.padding : 40)
-            color: "#fa232e30"
-            border.color: "#4487d5d3"
+            color: MobileTheme.alpha(MobileTheme.surface, 0xfa / 255)
+            border.color: MobileTheme.alpha(MobileTheme.accent, 0x44 / 255)
             radius: 22
             MouseArea {
                 anchors.fill: parent
@@ -584,7 +583,7 @@ Scope {
                 width: drawer.compact ? 88 : 48
                 height: drawer.compact ? launcher.fieldHeight : 48
                 radius: 14
-                color: "#304447"
+                color: MobileTheme.panel
                 Accessible.name: "Dismiss"
                 Accessible.role: Accessible.Button
                 Label {
@@ -678,7 +677,7 @@ Scope {
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: notifications.active ? "No notifications" : "Another service handles notifications"
-                    color: mobile.teal
+                    color: MobileTheme.accent
                     visible: mobile.sheet === "notifications" && !notices.count
                 }
                 NotificationList {
@@ -730,7 +729,7 @@ Scope {
                             required property int index
                             width: 9
                             height: 9
-                            color: index % 8 === 3 || index % 8 === 4 || (index >= 16 && index < 32) ? mobile.teal : "transparent"
+                            color: index % 8 === 3 || index % 8 === 4 || (index >= 16 && index < 32) ? MobileTheme.accent : "transparent"
                         }
                     }
                 }
@@ -758,7 +757,7 @@ Scope {
                     width: 60
                     height: 4
                     radius: 2
-                    color: mobile.teal
+                    color: MobileTheme.accent
                 }
             }
         }

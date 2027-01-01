@@ -4,12 +4,11 @@ import QtQuick
 Rectangle {
     id: button
     required property Keyboard keyboard
-    readonly property color teal: "#87d5d3"
     width: 46
     height: 40
     radius: 10
-    color: keyboard.open ? "#3387d5d3" : "#1087d5d3"
-    border.color: keyboard.open ? "#6687d5d3" : "#2487d5d3"
+    color: keyboard.open ? MobileTheme.alpha(MobileTheme.accent, 0x33 / 255) : MobileTheme.alpha(MobileTheme.accent, 0x10 / 255)
+    border.color: keyboard.open ? MobileTheme.alpha(MobileTheme.accent, 0x66 / 255) : MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
     opacity: keyboard.available ? 1 : 0.4
     Accessible.role: Accessible.Button
     Accessible.name: keyboard.open ? "Hide keyboard" : "Show keyboard"
@@ -24,7 +23,7 @@ Rectangle {
         radius: 4
         color: "transparent"
         border.width: 2
-        border.color: button.teal
+        border.color: MobileTheme.accent
         Repeater {
             model: 6
             Rectangle {
@@ -33,7 +32,7 @@ Rectangle {
                 y: index < 3 ? 4 : 8
                 width: 2
                 height: 2
-                color: button.teal
+                color: MobileTheme.accent
             }
         }
         Rectangle {
@@ -41,7 +40,7 @@ Rectangle {
             y: 12
             width: 10
             height: 2
-            color: button.teal
+            color: MobileTheme.accent
         }
     }
 }

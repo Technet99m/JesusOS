@@ -43,4 +43,7 @@ scale-in-horizontal-screen-orientation=$landscape
 [org/gnome/desktop/input-sources]
 sources=[('xkb', 'us')]
 SETTINGS
+if [[ ${JESUSOS_SIMULATOR:-} == 1 && -f $XDG_RUNTIME_DIR/keys.so ]]; then
+    exec ld.so --preload "$XDG_RUNTIME_DIR/keys.so" "$squeekboard"
+fi
 exec "$squeekboard"

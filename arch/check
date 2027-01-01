@@ -10,7 +10,11 @@ bash -n arch/assemble
 bash -n arch/package/PKGBUILD
 if command -v cc >/dev/null && flags=$(pkg-config --cflags gtk4); then
   read -r -a gtk <<< "$flags"
-  cc -Wall -Wextra -Werror -fsyntax-only "${gtk[@]}" arch/simulator/chooser.c
+  cc -Wall -Wextra -Werror -fsyntax-only "${gtk[@]}" arch/simulator/{chooser,style}.c
+fi
+if command -v cc >/dev/null && flags=$(pkg-config --cflags gtk+-3.0); then
+  read -r -a gtk <<< "$flags"
+  cc -Wall -Wextra -Werror -fsyntax-only "${gtk[@]}" arch/simulator/style.c
 fi
 node --check arch/package/desktop.cjs
 desktop-file-validate arch/package/*.desktop
@@ -24,5 +28,6 @@ PYTHONDONTWRITEBYTECODE=1 python arch/settings/test_settings.py
 PYTHONDONTWRITEBYTECODE=1 python arch/camera/test_camera.py
 arch/touch/check "${1:-}"
 if command -v bun >/dev/null; then
-  bun test ./arch/simulator/gestures.test.ts ./arch/clock/clock.test.ts ./arch/package/browser/browser.test.ts
+  bun test ./arch/simulator/gestures.test.ts ./arch/clock/clock.test.ts ./arch/package/browser/browser.test.ts \
+    ./arch/settings/tint.test.ts
 fi

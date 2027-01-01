@@ -31,9 +31,9 @@ ShellRoot {
     property var current: fresh("corner")
     property var menu: []
     property string heading: ""
-    readonly property color ink: (root.mobileMode ? "#e2f4f1" : "#f4f1ff")
-    readonly property color muted: (root.mobileMode ? "#a8c6c4" : "#b8b3c8")
-    readonly property color accent: (root.mobileMode ? "#87d5d3" : "#cdb4ff")
+    readonly property color ink: (root.mobileMode ? MobileTheme.ink : "#f4f1ff")
+    readonly property color muted: (root.mobileMode ? MobileTheme.muted : "#b8b3c8")
+    readonly property color accent: (root.mobileMode ? MobileTheme.accent : "#cdb4ff")
 
     function fresh(shortcut) {
         return {shortcut, title: "", draft: "", answer: "", state: "", thread: "", app: "",
@@ -334,7 +334,7 @@ ShellRoot {
         signal tapped()
         implicitHeight: Math.min(44, card.rowHeight)
         radius: 13
-        color: touch.pressed ? (root.mobileMode ? "#3c6666" : "#584972") : (root.mobileMode ? "#304447" : "#393546")
+        color: touch.pressed ? (root.mobileMode ? MobileTheme.pressed : "#584972") : (root.mobileMode ? MobileTheme.panel : "#393546")
         Accessible.role: Accessible.Button
         Accessible.name: title
         Accessible.onPressAction: tapped()
@@ -368,7 +368,7 @@ ShellRoot {
         visible: root.showing || waiting
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Normal
-        color: waiting ? "transparent" : (root.mobileMode ? "#48071111" : "#48070611")
+        color: waiting ? "transparent" : (root.mobileMode ? MobileTheme.alpha(MobileTheme.tone("#071111"), 0x48 / 255) : "#48070611")
         WlrLayershell.namespace: "jesus-prompt"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: root.mobileMode ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
@@ -397,8 +397,8 @@ ShellRoot {
             y: Math.max(compact ? 0 : 8, (parent.height - height) * 0.40)
             height: layout.implicitHeight + inset * 2
             radius: 24
-            color: (root.mobileMode ? "#fa232e30" : "#fa24212f")
-            border.color: (root.mobileMode ? "#507476" : "#5e566f")
+            color: (root.mobileMode ? MobileTheme.alpha(MobileTheme.surface, 0xfa / 255) : "#fa24212f")
+            border.color: (root.mobileMode ? MobileTheme.tone("#507476") : "#5e566f")
             Behavior on height { enabled: !card.compact; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             MouseArea { anchors.fill: parent }
             GridLayout {
@@ -496,7 +496,7 @@ ShellRoot {
                         Layout.preferredHeight: card.compact ? card.rowHeight : 64
                         Layout.preferredWidth: 78
                         radius: 10
-                        color: (root.mobileMode ? "#142021" : "#14121c")
+                        color: (root.mobileMode ? MobileTheme.tone("#142021") : "#14121c")
                         Image {
                             anchors.fill: parent
                             anchors.margins: 3
@@ -559,7 +559,7 @@ ShellRoot {
                         Layout.preferredHeight: card.rowHeight
                         enabled: !root.current.busy && !root.current.dispatching
                         placeholderText: root.current.thread ? "Follow up…" : "Ask anything…"
-                        background: Rectangle { radius: 14; color: (root.mobileMode ? "#162224" : "#181620") }
+                        background: Rectangle { radius: 14; color: (root.mobileMode ? MobileTheme.field : "#181620") }
                         leftPadding: 14
                         font.pixelSize: 17
                         color: root.ink

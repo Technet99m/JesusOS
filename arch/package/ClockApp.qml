@@ -9,7 +9,7 @@ FloatingWindow {
     readonly property bool wide: width >= 560 && width > height
     property string page: "Clock"
     title: "Clock"
-    color: "#1a282b"
+    color: MobileTheme.background
     implicitWidth: 440
     implicitHeight: 860
     onClosed: destroy()
@@ -31,20 +31,20 @@ FloatingWindow {
     component Label: Text {
         font.family: app.mono
         font.pixelSize: 16
-        color: "#e2f4f1"
+        color: MobileTheme.ink
         textFormat: Text.PlainText
     }
     component Card: Rectangle {
         radius: 18
-        border.color: "#3887d5d3"
+        border.color: MobileTheme.alpha(MobileTheme.accent, 0x38 / 255)
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: "#a3385054"
+                color: MobileTheme.alpha(MobileTheme.tone("#385054"), 0xa3 / 255)
             }
             GradientStop {
                 position: 1
-                color: "#c4223235"
+                color: MobileTheme.alpha(MobileTheme.tone("#223235"), 0xc4 / 255)
             }
         }
     }
@@ -54,15 +54,15 @@ FloatingWindow {
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: "#20383c"
+                color: MobileTheme.tone("#20383c")
             }
             GradientStop {
                 position: 0.45
-                color: "#1a282b"
+                color: MobileTheme.background
             }
             GradientStop {
                 position: 1
-                color: "#142124"
+                color: MobileTheme.tone("#142124")
             }
         }
     }
@@ -88,13 +88,13 @@ FloatingWindow {
                     text: tab.modelData
                     font.pixelSize: tabs.width < 350 ? 12 : tabs.width < 400 ? 13 : 15
                     font.weight: tab.current ? Font.DemiBold : Font.Normal
-                    color: tab.current ? "#87d5d3" : "#a8c6c4"
+                    color: tab.current ? MobileTheme.accent : MobileTheme.muted
                 }
                 Rectangle {
                     anchors.bottom: parent.bottom
                     width: parent.width
                     height: tab.current ? 3 : 1
-                    color: tab.current ? "#87d5d3" : "#2487d5d3"
+                    color: tab.current ? MobileTheme.accent : MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
                 }
                 TapHandler {
                     onTapped: app.page = tab.modelData
@@ -128,7 +128,7 @@ FloatingWindow {
                         width: now ? 5 : index % 5 ? 2 : 3
                         height: now ? 22 : index % 5 ? 9 : 15
                         radius: width / 2
-                        color: now ? "#febc01" : index < dial.second ? "#87d5d3" : "#4a6669"
+                        color: now ? "#febc01" : index < dial.second ? MobileTheme.accent : MobileTheme.tone("#4a6669")
                         transform: Rotation {
                             origin.x: width / 2
                             origin.y: dial.height / 2
@@ -148,7 +148,7 @@ FloatingWindow {
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: Qt.formatDateTime(clock.date, app.clockState.hour24 ? "ddd d MMM" : "ap · ddd d MMM")
-                        color: "#87d5d3"
+                        color: MobileTheme.accent
                         font.pixelSize: Math.min(17, dial.width / 12)
                     }
                 }
@@ -174,7 +174,7 @@ FloatingWindow {
                     spacing: 4
                     Label {
                         text: "Next alarm"
-                        color: "#a8c6c4"
+                        color: MobileTheme.muted
                         font.pixelSize: 13
                     }
                     Label {
@@ -237,7 +237,7 @@ FloatingWindow {
                     anchors.baseline: seconds.baseline
                     text: Time.hundredths(stopwatch.elapsed)
                     font.pixelSize: seconds.font.pixelSize / 2
-                    color: "#87d5d3"
+                    color: MobileTheme.accent
                 }
             }
             ListView {
@@ -263,7 +263,7 @@ FloatingWindow {
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "#" + (app.clockState.laps.length - lap.index)
-                        color: "#a8c6c4"
+                        color: MobileTheme.muted
                         font.pixelSize: 14
                     }
                     Label {
@@ -277,14 +277,14 @@ FloatingWindow {
                             verticalCenter: parent.verticalCenter
                         }
                         text: Time.duration(lap.modelData) + Time.hundredths(lap.modelData)
-                        color: "#87d5d3"
+                        color: MobileTheme.accent
                         font.pixelSize: 14
                     }
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width
                         height: 1
-                        color: "#2487d5d3"
+                        color: MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
                     }
                 }
             }

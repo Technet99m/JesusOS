@@ -20,7 +20,7 @@ FloatingWindow {
     property var photos: []
     readonly property string pictures: decodeURIComponent(StandardPaths.writableLocation(StandardPaths.PicturesLocation).toString().replace(/^file:\/\//, ""))
     title: "Camera"
-    color: "#142124"
+    color: MobileTheme.tone("#142124")
     implicitWidth: 440
     implicitHeight: 860
     // Finish a save that has already started.
@@ -131,7 +131,7 @@ FloatingWindow {
     component Label: Text {
         font.family: app.mono
         font.pixelSize: 16
-        color: "#e2f4f1"
+        color: MobileTheme.ink
         textFormat: Text.PlainText
     }
 
@@ -188,7 +188,7 @@ FloatingWindow {
                 verticalCenter: parent.verticalCenter
             }
             text: (album.currentIndex + 1) + " of " + album.count
-            color: "#a8c6c4"
+            color: MobileTheme.muted
             font.pixelSize: 15
         }
         CameraButton {
@@ -214,7 +214,7 @@ FloatingWindow {
         height: Math.round(width / 0.75)
         x: Math.round((areaWidth - width) / 2)
         y: app.wide ? Math.round((areaHeight - height) / 2) : top.height + Math.max(0, Math.round((parent.height - top.height - height - 236) / 3))
-        color: "#0d1719"
+        color: MobileTheme.tone("#0d1719")
 
         Loader {
             id: scene
@@ -257,7 +257,7 @@ FloatingWindow {
                 width: 72
                 height: 72
                 ShapePath {
-                    strokeColor: "#87d5d3"
+                    strokeColor: MobileTheme.accent
                     fillColor: "transparent"
                     strokeWidth: 3.5
                     capStyle: ShapePath.RoundCap
@@ -280,7 +280,7 @@ FloatingWindow {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: "JesusOS can't use this phone's cameras yet."
-                color: "#a8c6c4"
+                color: MobileTheme.muted
                 font.pixelSize: 15
                 lineHeight: 1.3
             }
@@ -313,7 +313,7 @@ FloatingWindow {
                     anchors.centerIn: parent
                     visible: photo.status === Image.Error
                     text: "Can't open this photo"
-                    color: "#a8c6c4"
+                    color: MobileTheme.muted
                 }
             }
         }
@@ -366,8 +366,8 @@ FloatingWindow {
             width: Math.min(parent.width - 32, message.implicitWidth + 36)
             height: message.height + 24
             radius: 18
-            color: "#e6142124"
-            border.color: "#4487d5d3"
+            color: MobileTheme.alpha(MobileTheme.tone("#142124"), 0xe6 / 255)
+            border.color: MobileTheme.alpha(MobileTheme.accent, 0x44 / 255)
             Accessible.role: Accessible.AlertMessage
             Accessible.name: message.text
             function show(text) {
@@ -422,7 +422,7 @@ FloatingWindow {
                 width: lenses.width
                 height: 48
                 radius: 24
-                color: "#1d2e31"
+                color: MobileTheme.tone("#1d2e31")
                 Row {
                     id: lenses
                     Repeater {
@@ -434,7 +434,7 @@ FloatingWindow {
                             label: modelData + "×"
                             name: "Zoom " + modelData + "×"
                             active: app.zoom === modelData
-                            color: active ? "#2f5254" : "transparent"
+                            color: active ? MobileTheme.tone("#2f5254") : "transparent"
                             border.width: active ? 1 : 0
                             enabled: app.mode === "live"
                             opacity: 1
@@ -453,8 +453,8 @@ FloatingWindow {
                     width: 60
                     height: 60
                     radius: 18
-                    color: "#263a3d"
-                    border.color: "#2487d5d3"
+                    color: MobileTheme.tone("#263a3d")
+                    border.color: MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
                     enabled: app.photos.length > 0 && app.mode === "live"
                     opacity: app.photos.length ? 1 : 0.35
                     Accessible.role: Accessible.Button
@@ -473,7 +473,7 @@ FloatingWindow {
                         width: 24
                         height: 24
                         ShapePath {
-                            strokeColor: "#e2f4f1"
+                            strokeColor: MobileTheme.ink
                             fillColor: "transparent"
                             strokeWidth: 1.8
                             capStyle: ShapePath.RoundCap
@@ -515,7 +515,7 @@ FloatingWindow {
                     radius: 42
                     color: "transparent"
                     border.width: 4
-                    border.color: "#e2f4f1"
+                    border.color: MobileTheme.ink
                     opacity: app.available ? 1 : 0.35
                     enabled: app.available
                     Accessible.role: Accessible.Button
@@ -527,7 +527,7 @@ FloatingWindow {
                         width: stop ? 32 : press.pressed ? 58 : 66
                         height: width
                         radius: stop ? 8 : width / 2
-                        color: stop ? "#febc01" : press.pressed ? "#87d5d3" : "#e2f4f1"
+                        color: stop ? "#febc01" : press.pressed ? MobileTheme.accent : MobileTheme.ink
                         Behavior on width {
                             NumberAnimation {
                                 duration: 90
@@ -568,7 +568,7 @@ FloatingWindow {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: app.error || (app.mode === "saving" ? "Saving…" : "Keep saves it to Pictures")
-                color: app.error ? "#ffb4ab" : "#a8c6c4"
+                color: app.error ? "#ffb4ab" : MobileTheme.muted
                 font.pixelSize: 15
             }
             Row {
@@ -602,7 +602,7 @@ FloatingWindow {
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideMiddle
             text: (app.photos[album.currentIndex] ?? "").split("/").pop()
-            color: "#a8c6c4"
+            color: MobileTheme.muted
             font.pixelSize: 14
         }
     }

@@ -6,7 +6,7 @@ FloatingWindow {
     required property DeviceControls device
     required property string mono
     title: "JesusOS Settings"
-    color: "#1a282b"
+    color: MobileTheme.background
     implicitWidth: 440
     implicitHeight: 860
     onClosed: destroy()
@@ -20,6 +20,15 @@ FloatingWindow {
     }
     Flickable {
         id: page
+        // The keyboard resizes the window after the hex field takes focus.
+        function revealCustom() {
+            if (!appearance.typing)
+                return
+            const row = appearance.customRow
+            const bottom = row.mapToItem(contentItem, 0, row.height).y + 20
+            contentY = Math.max(0, Math.min(bottom - height, contentHeight - height))
+        }
+        onHeightChanged: Qt.callLater(revealCustom)
         anchors.fill: parent
         contentHeight: sections.height + 64
         boundsBehavior: Flickable.StopAtBounds
@@ -34,12 +43,25 @@ FloatingWindow {
                 font.family: settings.mono
                 font.pixelSize: 30
                 font.weight: Font.DemiBold
-                color: "#e2f4f1"
+                color: MobileTheme.ink
             }
             SettingsStatus {
                 width: parent.width
                 device: settings.device
                 mono: settings.mono
+            }
+            Text {
+                topPadding: 12
+                text: "Appearance"
+                font.family: settings.mono
+                font.pixelSize: 18
+                color: MobileTheme.accent
+            }
+            SettingsAppearance {
+                id: appearance
+                width: parent.width
+                mono: settings.mono
+                onTypingChanged: Qt.callLater(page.revealCustom)
             }
             Repeater {
                 model: [
@@ -74,7 +96,7 @@ FloatingWindow {
                         text: section.modelData.title
                         font.family: settings.mono
                         font.pixelSize: 18
-                        color: "#87d5d3"
+                        color: MobileTheme.accent
                     }
                     Repeater {
                         model: section.modelData.levels
@@ -104,7 +126,7 @@ FloatingWindow {
                 text: "Window gestures"
                 font.family: settings.mono
                 font.pixelSize: 18
-                color: "#87d5d3"
+                color: MobileTheme.accent
             }
             Text {
                 width: parent.width
@@ -113,7 +135,7 @@ FloatingWindow {
                 font.pixelSize: 15
                 lineHeight: 1.5
                 wrapMode: Text.Wrap
-                color: "#e2f4f1"
+                color: MobileTheme.ink
             }
         }
     }
@@ -128,7 +150,7 @@ FloatingWindow {
         }
         height: refused.height + 28
         radius: 14
-        color: "#304447"
+        color: MobileTheme.panel
         border.color: "#ffb4ab"
         SettingsStatus {
             id: refused

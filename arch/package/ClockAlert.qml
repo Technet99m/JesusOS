@@ -22,7 +22,7 @@ PanelWindow {
         bottom: true
     }
     exclusionMode: ExclusionMode.Ignore
-    color: "#101d20"
+    color: MobileTheme.tone("#101d20")
     WlrLayershell.namespace: "jesus-clock"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
@@ -31,7 +31,7 @@ PanelWindow {
         width: parent.width
         font.family: alert.mono
         font.pixelSize: 18
-        color: "#e2f4f1"
+        color: MobileTheme.ink
         textFormat: Text.PlainText
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
@@ -50,7 +50,7 @@ PanelWindow {
         spacing: alert.wide ? 8 : 18
         Label {
             text: alert.title
-            color: "#87d5d3"
+            color: MobileTheme.accent
             font.pixelSize: 22
         }
         Label {

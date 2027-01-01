@@ -17,10 +17,10 @@ Rectangle {
     enabled: device.available(key)
     height: row ? 68 : 62
     radius: 16
-    color: checked && enabled && !row ? "#87d5d3" : tap.pressed ? "#3c6666" : "#304447"
+    color: checked && enabled && !row ? MobileTheme.accent : tap.pressed ? MobileTheme.pressed : MobileTheme.panel
     border.width: activeFocus ? 2 : 1
-    border.color: activeFocus ? "#febc01" : "#2487d5d3"
-    readonly property color ink: checked && enabled && !row ? "#162729" : "#e2f4f1"
+    border.color: activeFocus ? "#febc01" : MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
+    readonly property color ink: checked && enabled && !row ? MobileTheme.accentInk : MobileTheme.ink
     activeFocusOnTab: true
     Keys.onSpacePressed: trigger()
     Keys.onReturnPressed: trigger()
@@ -53,7 +53,7 @@ Rectangle {
             elide: Text.ElideRight
             font.family: toggle.mono
             font.pixelSize: 13
-            color: toggle.row || !toggle.checked || !toggle.enabled ? "#a8c6c4" : toggle.ink
+            color: toggle.row || !toggle.checked || !toggle.enabled ? MobileTheme.muted : toggle.ink
         }
     }
     Rectangle {
@@ -67,14 +67,14 @@ Rectangle {
         height: 30
         radius: 15
         opacity: toggle.enabled ? 1 : 0.4
-        color: toggle.checked ? "#87d5d3" : "#162729"
+        color: toggle.checked ? MobileTheme.accent : MobileTheme.field
         Rectangle {
             x: toggle.checked ? 26 : 4
             y: 4
             width: 22
             height: 22
             radius: 11
-            color: toggle.checked ? "#162729" : "#a8c6c4"
+            color: toggle.checked ? MobileTheme.accentInk : MobileTheme.muted
             Behavior on x {
                 NumberAnimation {
                     duration: 120

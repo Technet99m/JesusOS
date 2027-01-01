@@ -30,14 +30,14 @@ Column {
         leftPadding: 38
         rightPadding: 48
         placeholderText: "Find an app"
-        placeholderTextColor: "#a8c6c4"
-        color: "#e2f4f1"
-        selectionColor: "#87d5d3"
-        selectedTextColor: "#162224"
+        placeholderTextColor: MobileTheme.muted
+        color: MobileTheme.ink
+        selectionColor: MobileTheme.accent
+        selectedTextColor: MobileTheme.field
         background: Rectangle {
             radius: 12
-            color: "#162224"
-            border.color: search.activeFocus ? "#87d5d3" : "#507476"
+            color: MobileTheme.field
+            border.color: search.activeFocus ? MobileTheme.accent : MobileTheme.tone("#507476")
             border.width: search.activeFocus ? 2 : 1
         }
         Text {
@@ -45,7 +45,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             text: ">"
             font: search.font
-            color: "#87d5d3"
+            color: MobileTheme.accent
         }
         Text {
             anchors.right: parent.right
@@ -57,7 +57,7 @@ Column {
             text: "×"
             font.family: launcher.mono
             font.pixelSize: 22
-            color: "#87d5d3"
+            color: MobileTheme.accent
             Accessible.name: "Clear search"
             Accessible.role: Accessible.Button
             Accessible.onPressAction: search.clear()
@@ -86,7 +86,7 @@ Column {
             visible: !list.count
             font.family: launcher.mono
             font.pixelSize: 16
-            color: "#a8c6c4"
+            color: MobileTheme.muted
             text: "No matching apps"
         }
         delegate: Rectangle {
@@ -95,8 +95,8 @@ Column {
             width: launcher.compact ? Math.min(288, ListView.view.width * 0.45) : ListView.view.width
             height: launcher.compact ? ListView.view.height : 60
             radius: 12
-            color: tap.pressed ? "#3c6666" : "#304447"
-            border.color: "#2487d5d3"
+            color: tap.pressed ? MobileTheme.pressed : MobileTheme.panel
+            border.color: MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
             Accessible.name: modelData.name
             Accessible.role: Accessible.Button
             Accessible.onPressAction: launcher.launch(modelData)
@@ -106,7 +106,7 @@ Column {
                 width: 24
                 height: 24
                 ShapePath {
-                    strokeColor: "#87d5d3"
+                    strokeColor: MobileTheme.accent
                     fillColor: "transparent"
                     strokeWidth: 1.8
                     capStyle: ShapePath.RoundCap
@@ -129,7 +129,7 @@ Column {
                 elide: Text.ElideRight
                 font.family: launcher.mono
                 font.pixelSize: 17
-                color: "#e2f4f1"
+                color: MobileTheme.ink
             }
             Text {
                 anchors {
@@ -138,7 +138,7 @@ Column {
                     verticalCenter: parent.verticalCenter
                 }
                 text: row.modelData.detail ?? ""
-                color: "#a8c6c4"
+                color: MobileTheme.muted
                 font.family: launcher.mono
                 font.pixelSize: 14
             }
@@ -149,7 +149,7 @@ Column {
                     verticalCenter: parent.verticalCenter
                 }
                 text: "↗"
-                color: "#87d5d3"
+                color: MobileTheme.accent
                 font.family: launcher.mono
                 font.pixelSize: 20
             }

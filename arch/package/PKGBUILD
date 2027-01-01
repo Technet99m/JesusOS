@@ -1,7 +1,7 @@
 # The host stages the pinned ARM64 releases.
 pkgname=jesusos-t3
 pkgver=0.1.18
-pkgrel=6
+pkgrel=7
 pkgdesc="T3 Code and the local provider CLI for OnePlus 8 Pro"
 arch=(aarch64)
 license=(MIT Apache-2.0)
@@ -29,7 +29,7 @@ package() {
   for name in jesus-t3 codex t3; do
     ln -s "../lib/jesusos/$name" "$pkgdir/usr/bin/$name"
   done
-  install -m644 ./*.py ./*.qml ClockTime.js mobile.lua "$lib/"
+  install -m644 ./*.py ./*.qml ClockTime.js Tint.js mobile.lua "$lib/"
   ./keyboard/install-layouts "$lib/keyboard"
   install -m644 keyboard/style.css "$lib/keyboard/"
   install -Dm644 -t "$lib/keyboard/icons" keyboard/icons/*.svg

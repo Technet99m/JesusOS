@@ -33,6 +33,8 @@ class Camera(unittest.TestCase):
             (self.root / "bin" / name).symlink_to(f"/usr/bin/{name}")
         for file in PACKAGE.glob("Camera*.qml"):
             shutil.copy(file, self.root / "shell")
+        for name in ("MobileTheme.qml", "Tint.js"):
+            shutil.copy(PACKAGE / name, self.root / "shell")
         shutil.copy(HERE / "shell.qml", self.root / "shell")
         self.pictures = self.root / "home/Pictures"
         self.shell = None

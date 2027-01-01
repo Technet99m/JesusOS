@@ -16,9 +16,9 @@ ListView {
         required property Notification modelData
         width: ListView.view.width
         height: textColumn.height + 28
-        color: "#304447"
+        color: MobileTheme.panel
         radius: 14
-        border.color: "#3887d5d3"
+        border.color: MobileTheme.alpha(MobileTheme.accent, 0x38 / 255)
         Accessible.name: (modelData?.summary || "")
         DragHandler {
             id: swipe
@@ -47,7 +47,7 @@ ListView {
                 width: parent.width
                 font.family: list.mono
                 font.pixelSize: 13
-                color: "#87d5d3"
+                color: MobileTheme.accent
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 text: notice.modelData?.appName || ""
@@ -57,7 +57,7 @@ ListView {
                 width: parent.width
                 text: (notice.modelData?.summary || "")
                 textFormat: Text.PlainText
-                color: "#e2f4f1"
+                color: MobileTheme.ink
                 font.family: list.mono
                 font.pixelSize: 16
                 font.weight: Font.DemiBold
@@ -68,7 +68,7 @@ ListView {
                 width: parent.width
                 text: notice.modelData?.body || ""
                 textFormat: Text.PlainText
-                color: "#c4dbd8"
+                color: MobileTheme.tone("#c4dbd8")
                 font.family: list.mono
                 font.pixelSize: 15
                 wrapMode: Text.Wrap
@@ -81,7 +81,7 @@ ListView {
                     width: textColumn.width
                     height: 48
                     radius: 10
-                    color: tap.pressed ? "#3c6666" : "#232e30"
+                    color: tap.pressed ? MobileTheme.pressed : MobileTheme.surface
                     Accessible.name: caption.text
                     Accessible.role: Accessible.Button
                     Accessible.onPressAction: trigger()
@@ -96,7 +96,7 @@ ListView {
                         horizontalAlignment: Text.AlignHCenter
                         font.family: list.mono
                         font.pixelSize: 15
-                        color: "#87d5d3"
+                        color: MobileTheme.accent
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         text: action.modelData?.text || "Open"
@@ -116,7 +116,7 @@ ListView {
             verticalAlignment: Text.AlignVCenter
             font.family: list.mono
             font.pixelSize: 22
-            color: "#e2f4f1"
+            color: MobileTheme.ink
             text: "×"
             Accessible.name: "Dismiss " + (notice.modelData?.summary || "")
             Accessible.role: Accessible.Button

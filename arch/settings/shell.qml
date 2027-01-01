@@ -43,8 +43,13 @@ ShellRoot {
         function refresh(): void {
             phone.refresh()
         }
+        function tint(value: string): void {
+            MobileTheme.setTint(value)
+        }
         function state(): string {
             const all = {
+                tint: MobileTheme.tint,
+                panelColor: MobileTheme.panel.toString(),
                 panel: small.panel.height,
                 width: small.panel.width,
                 landscapeHeight: landscape.panel.height,

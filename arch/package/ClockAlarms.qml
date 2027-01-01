@@ -15,7 +15,7 @@ Item {
     component Label: Text {
         font.family: page.mono
         font.pixelSize: 16
-        color: "#e2f4f1"
+        color: MobileTheme.ink
         textFormat: Text.PlainText
     }
     component Wheel: Column {
@@ -69,7 +69,7 @@ Item {
         anchors.centerIn: parent
         visible: !page.draft && !page.clockState.alarms.length
         text: "No alarms"
-        color: "#a8c6c4"
+        color: MobileTheme.muted
     }
     ListView {
         visible: !page.draft
@@ -102,8 +102,8 @@ Item {
             width: ListView.view.width
             height: details.height + 32
             radius: 18
-            color: "#263a3d"
-            border.color: modelData.enabled || snoozed ? "#8887d5d3" : "#2487d5d3"
+            color: MobileTheme.tone("#263a3d")
+            border.color: modelData.enabled || snoozed ? MobileTheme.alpha(MobileTheme.accent, 0x88 / 255) : MobileTheme.alpha(MobileTheme.accent, 0x24 / 255)
             Accessible.role: Accessible.Button
             Accessible.name: "Edit alarm " + time.text
             Accessible.onPressAction: page.draft = modelData
@@ -121,7 +121,7 @@ Item {
                     text: Time.clock(card.modelData.hour, card.modelData.minute, page.clockState.hour24)
                     font.pixelSize: page.clockState.hour24 ? 42 : 32
                     font.weight: Font.Light
-                    color: card.modelData.enabled || card.snoozed ? "#e2f4f1" : "#7f9b9a"
+                    color: card.modelData.enabled || card.snoozed ? MobileTheme.ink : MobileTheme.tone("#7f9b9a")
                 }
                 Label {
                     visible: !!text
@@ -132,7 +132,7 @@ Item {
                 Label {
                     width: parent.width
                     text: card.status
-                    color: card.snoozed ? "#ffda94" : card.modelData.enabled ? "#87d5d3" : "#7f9b9a"
+                    color: card.snoozed ? "#ffda94" : card.modelData.enabled ? MobileTheme.accent : MobileTheme.tone("#7f9b9a")
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
                 }
@@ -156,15 +156,15 @@ Item {
                     width: 54
                     height: 30
                     radius: 15
-                    color: toggle.checked ? "#87d5d3" : "#162729"
-                    border.color: "#5587d5d3"
+                    color: toggle.checked ? MobileTheme.accent : MobileTheme.tone("#162729")
+                    border.color: MobileTheme.alpha(MobileTheme.accent, 0x55 / 255)
                     Rectangle {
                         x: toggle.checked ? 27 : 3
                         y: 3
                         width: 24
                         height: 24
                         radius: 12
-                        color: toggle.checked ? "#162729" : "#7f9b9a"
+                        color: toggle.checked ? MobileTheme.accentInk : MobileTheme.tone("#7f9b9a")
                     }
                 }
                 TapHandler {
@@ -287,7 +287,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: !editor.typing
                         text: Time.dayNames(editor.days)
-                        color: "#87d5d3"
+                        color: MobileTheme.accent
                         font.pixelSize: 14
                     }
                     TextField {
@@ -298,15 +298,15 @@ Item {
                         leftPadding: 18
                         text: page.draft.label
                         placeholderText: "Label"
-                        placeholderTextColor: "#7f9b9a"
+                        placeholderTextColor: MobileTheme.tone("#7f9b9a")
                         maximumLength: 60
                         font.family: page.mono
                         font.pixelSize: 16
-                        color: "#e2f4f1"
+                        color: MobileTheme.ink
                         background: Rectangle {
                             radius: 16
-                            color: "#162729"
-                            border.color: label.activeFocus ? "#87d5d3" : "#3887d5d3"
+                            color: MobileTheme.tone("#162729")
+                            border.color: label.activeFocus ? MobileTheme.accent : MobileTheme.alpha(MobileTheme.accent, 0x38 / 255)
                         }
                     }
                     ClockButton {

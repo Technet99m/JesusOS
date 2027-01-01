@@ -30,8 +30,14 @@ if command -v g++ >/dev/null && flags=$(pkg-config --cflags hyprland aquamarine)
 fi
 if [[ -x /usr/bin/gnome-text-editor ]] && command -v cc >/dev/null && flags=$(pkg-config --cflags --libs gtk4); then
     read -r -a gtk <<< "$flags"
-    if cc -shared -fPIC chooser.c -o "$runtime/editor.so" "${gtk[@]}"; then
+    if cc -shared -fPIC chooser.c style.c -o "$runtime/editor.so" "${gtk[@]}"; then
         mv "$runtime/editor.so" "$runtime/chooser.so"
+    fi
+fi
+if command -v cc >/dev/null && flags=$(pkg-config --cflags --libs gtk+-3.0); then
+    read -r -a gtk <<< "$flags"
+    if cc -shared -fPIC style.c -o "$runtime/gtk3.so" "${gtk[@]}"; then
+        mv "$runtime/gtk3.so" "$runtime/keys.so"
     fi
 fi
 ./session "$runtime" &

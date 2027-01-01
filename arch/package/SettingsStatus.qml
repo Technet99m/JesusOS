@@ -9,5 +9,5 @@ Text {
     wrapMode: Text.Wrap
     font.family: mono
     font.pixelSize: 13
-    color: device.error ? "#ffb4ab" : "#a8c6c4"
+    color: device.error ? "#ffb4ab" : MobileTheme.muted
 }

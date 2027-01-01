@@ -57,6 +57,8 @@ class Settings(unittest.TestCase):
         for file in PACKAGE.glob("*.qml"):
             if file.name.startswith(("Settings", "ControlPanel", "DeviceControls")):
                 shutil.copy(file, self.root / "shell")
+        for name in ("ClockButton.qml", "MobileTheme.qml", "Tint.js"):
+            shutil.copy(PACKAGE / name, self.root / "shell")
         shutil.copy(HERE / "shell.qml", self.root / "shell")
         self.shell = None
         self.addCleanup(self.stop)
@@ -268,6 +270,28 @@ class Settings(unittest.TestCase):
         (self.root / "fake/fail-systemd-inhibit").touch()
         self.change("awake", 1)
         self.become(awake=0, error="Keep awake could not be changed")
+
+    def test_global_tint_survives_reload_and_rejects_invalid_preferences(self):
+        self.start(simulated=True)
+        self.become(tint="#87d5d3", panelColor="#304447")
+        self.assertEqual(self.call("tint #B3AEF5"), "")
+        self.become(tint="#b3aef5")
+        self.assertNotEqual(self.state()["panelColor"], "#304447")
+        self.wait(
+            lambda: any(
+                file.read_text() == "#b3aef5"
+                for file in (self.root / "home").rglob("mobile-tint")
+            ),
+            "save tint",
+        )
+        self.stop()
+        self.start(simulated=True)
+        self.become(tint="#b3aef5")
+        self.stop()
+        (preference,) = (self.root / "home").rglob("mobile-tint")
+        preference.write_text("invalid")
+        self.start(simulated=True)
+        self.become(tint="#87d5d3", panelColor="#304447")
 
     def test_only_the_clock_is_saved_on_the_phone(self):
         self.install(*TOOLS)

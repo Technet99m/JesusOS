@@ -14,7 +14,7 @@ Item {
     component Label: Text {
         font.family: page.mono
         font.pixelSize: 16
-        color: "#e2f4f1"
+        color: MobileTheme.ink
         textFormat: Text.PlainText
     }
 
@@ -39,12 +39,12 @@ Item {
                         text: page.digits.padStart(6, "0").slice(unit.index * 2, unit.index * 2 + 2)
                         font.pixelSize: page.width < 360 ? 44 : 54
                         font.weight: Font.Light
-                        color: page.digits.length > (2 - unit.index) * 2 ? "#87d5d3" : "#7f9b9a"
+                        color: page.digits.length > (2 - unit.index) * 2 ? MobileTheme.accent : MobileTheme.tone("#7f9b9a")
                     }
                     Label {
                         anchors.baseline: value.baseline
                         text: unit.modelData
-                        color: "#a8c6c4"
+                        color: MobileTheme.muted
                     }
                 }
             }
@@ -104,13 +104,13 @@ Item {
             width: ListView.view.width
             height: 196
             radius: 18
-            color: "#263a3d"
-            border.color: timer.endsAt ? "#8887d5d3" : "#3887d5d3"
+            color: MobileTheme.tone("#263a3d")
+            border.color: timer.endsAt ? MobileTheme.alpha(MobileTheme.accent, 0x88 / 255) : MobileTheme.alpha(MobileTheme.accent, 0x38 / 255)
             Label {
                 x: 18
                 y: 18
                 text: "Timer " + Time.duration(card.timer.duration)
-                color: "#a8c6c4"
+                color: MobileTheme.muted
                 font.pixelSize: 14
             }
             ClockButton {
@@ -133,7 +133,7 @@ Item {
                 text: Time.countdown(card.rest)
                 font.pixelSize: 50
                 font.weight: Font.Light
-                color: card.timer.endsAt ? "#87d5d3" : "#e2f4f1"
+                color: card.timer.endsAt ? MobileTheme.accent : MobileTheme.ink
             }
             Rectangle {
                 x: 18
@@ -141,12 +141,12 @@ Item {
                 width: parent.width - 36
                 height: 4
                 radius: 2
-                color: "#162729"
+                color: MobileTheme.tone("#162729")
                 Rectangle {
                     width: parent.width * Math.min(1, card.rest / card.timer.duration)
                     height: 4
                     radius: 2
-                    color: "#87d5d3"
+                    color: MobileTheme.accent
                 }
             }
             Row {

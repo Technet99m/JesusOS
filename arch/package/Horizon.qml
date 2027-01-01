@@ -2,14 +2,21 @@ import QtQuick
 
 // The layered hills and the low sun of JesusOS L, drawn at the panel's resolution.
 Canvas {
+    id: horizon
+    Connections {
+        target: MobileTheme
+        function onToneChanged() {
+            horizon.requestPaint()
+        }
+    }
     onPaint: {
         const ctx = getContext("2d")
         const w = width, h = height
         const sky = ctx.createLinearGradient(0, 0, 0, h)
-        sky.addColorStop(0, "#101d20")
-        sky.addColorStop(0.49, "#20383c")
-        sky.addColorStop(0.75, "#47817e")
-        sky.addColorStop(1, "#112126")
+        sky.addColorStop(0, MobileTheme.tone("#101d20"))
+        sky.addColorStop(0.49, MobileTheme.tone("#20383c"))
+        sky.addColorStop(0.75, MobileTheme.tone("#47817e"))
+        sky.addColorStop(1, MobileTheme.tone("#112126"))
         ctx.fillStyle = sky
         ctx.fillRect(0, 0, w, h)
         // Keep the bright disk clear of the centered wordmark on short screens.
@@ -27,7 +34,7 @@ Canvas {
             seed = (seed * 16807) % 2147483647
             return seed / 2147483647
         }
-        const colors = ["#407676", "#315c60", "#24494e", "#18373d", "#10282d", "#0a1b20"]
+        const colors = [MobileTheme.tone("#407676"), MobileTheme.tone("#315c60"), MobileTheme.tone("#24494e"), MobileTheme.tone("#18373d"), MobileTheme.tone("#10282d"), MobileTheme.tone("#0a1b20")]
         colors.forEach((color, i) => {
             const ridge = x => h * (0.704 + i * 0.05 + 0.021 * Math.sin(x / w * 4 + 1.9 * i) + 0.007 * Math.sin(x / w * 8 + i))
             ctx.fillStyle = color
