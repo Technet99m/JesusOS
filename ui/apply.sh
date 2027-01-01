@@ -21,6 +21,7 @@ files() { # Product files, as "source<TAB>path under vendor/jesus"
 }
 
 # Look at every project before touching any, so a conflict never leaves half a theme.
+projects+=(packages/apps/Twelve)
 failed=0
 for project in "${projects[@]}"; do
   if try apply "$project"; then

@@ -14,10 +14,11 @@ git -C "$work/base" apply --include='*/theme/NamedPalette.java' --include='*/sha
 find "$work/base/packages" "$ui/tests" -name '*.java' -print0 |
   xargs -0 javac -encoding UTF-8 -d "$work/classes" \
     "$ui"/vendor/fetch/src/org/jesusos/fetch/{ProcStat,History,Units,Sampler,Live}.java \
-    "$ui/design/src/org/jesusos/design/Squares.java" \
+    "$ui"/design/src/org/jesusos/design/{Squares,Cassette}.java \
     "$work/src/com/android/launcher3/widget/LiveWidgets.java"
 java -cp "$work/classes" com.android.systemui.theme.PaletteCheck
 java -cp "$work/classes" org.jesusos.design.SquaresTest
+java -cp "$work/classes" org.jesusos.design.CassetteTest
 java -cp "$work/classes" org.jesusos.fetch.ReadingsTest
 java -cp "$work/classes" org.jesusos.fetch.LiveTest
 java -cp "$work/classes" com.android.systemui.shade.QuickPulldownCheck
@@ -31,6 +32,7 @@ if (($#)); then
       packages_apps_ThemePicker) project=packages/apps/ThemePicker ;;
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
+      packages_apps_Twelve) project=packages/apps/Twelve ;;
       packages_apps_LineageParts) project=packages/apps/LineageParts ;;
       lineage-sdk) project=lineage-sdk ;;
       vendor_lineage) project=vendor/lineage ;;

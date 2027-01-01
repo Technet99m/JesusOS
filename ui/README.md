@@ -39,6 +39,10 @@ After changing the art, run `java ui/tools/Art.java ui/vendor`.
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
   [home](home/README.md).
 - **ThemePicker:** the six presets. **Settings:** a squarer search bar in the theme's colours and [WireGuard controls in VPN](../networking/wireguard/Settings/README.md).
+- **Twelve (Music):** the player shows a cassette whose reels turn while music plays, in place of
+  the cover. Below it are the song, a seek bar of squares, shuffle, repeat and queue, and large
+  previous, pause and next tiles. Speed, song details, equalizer, visualizer, favourite and lyrics
+  are still there. The library, mini player and widget are not changed.
 - **Fonts:** JetBrains Mono for every system text role. Apps that ask for `sans-serif` keep it.
 
 ## Home screen widgets

@@ -1,0 +1,987 @@
+diff --git a/app/Android.bp b/app/Android.bp
+index 846422835a514fd12ba823f48a62111f40741177..002cd60c62cd494e238968e50056882738bc69c8 100644
+--- a/app/Android.bp
++++ b/app/Android.bp
+@@ -88,6 +88,7 @@ android_app {
+         "Twelve_io.coil-kt.coil3_coil-core-android",
+         "Twelve_io.coil-kt.coil3_coil-network-core-android",
+         "Twelve_io.coil-kt.coil3_coil-network-okhttp",
++        "JesusDesign",
+         "kotlin-stdlib",
+         "kotlinx_coroutines_guava",
+         "kotlinx_serialization_json",
+diff --git a/app/proguard-rules.pro b/app/proguard-rules.pro
+index 5c11114d7c925ca138ee5d62df43ede1a2fdc1db..41dc312effcf0216e3798114d028dd1de932d15e 100644
+--- a/app/proguard-rules.pro
++++ b/app/proguard-rules.pro
+@@ -22,3 +22,6 @@
+ # If you keep the line number information, uncomment this to
+ # hide the original source file name.
+ #-renamesourcefileattribute SourceFile
++
++# Named only in the class attribute of a drawable, which the resource compiler does not keep.
++-keep class org.jesusos.design.SquaresDrawable { <init>(); }
+diff --git a/app/src/main/java/org/lineageos/twelve/fragments/NowPlayingFragment.kt b/app/src/main/java/org/lineageos/twelve/fragments/NowPlayingFragment.kt
+index e76e402d53bed80e66b532a05459ca4a55fa25e8..34c2d1f243b62add1c652105756dd678f81b7c4b 100644
+--- a/app/src/main/java/org/lineageos/twelve/fragments/NowPlayingFragment.kt
++++ b/app/src/main/java/org/lineageos/twelve/fragments/NowPlayingFragment.kt
+@@ -14,7 +14,10 @@ import android.os.Bundle
+ import android.util.Log
+ import android.view.SurfaceView
+ import android.view.View
++import android.view.accessibility.AccessibilityNodeInfo
++import android.widget.ImageButton
+ import android.widget.ImageView
++import android.widget.SeekBar
+ import android.widget.TextView
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.constraintlayout.widget.ConstraintLayout
+@@ -28,35 +31,32 @@ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.lifecycleScope
+ import androidx.lifecycle.repeatOnLifecycle
+ import androidx.media3.common.Player
++import androidx.media3.ui.R as Media3R
+ import androidx.navigation.fragment.findNavController
+ import com.google.android.material.appbar.MaterialToolbar
+ import com.google.android.material.button.MaterialButton
+ import com.google.android.material.card.MaterialCardView
+ import com.google.android.material.progressindicator.LinearProgressIndicator
+-import com.google.android.material.slider.Slider
+ import kotlinx.coroutines.flow.collect
+ import kotlinx.coroutines.flow.collectLatest
+ import kotlinx.coroutines.launch
+ import me.bogerchan.niervisualizer.NierVisualizerManager
++import org.jesusos.design.CassetteView
+ import org.lineageos.twelve.R
+ import org.lineageos.twelve.ext.getViewProperty
+-import org.lineageos.twelve.ext.loadThumbnail
+ import org.lineageos.twelve.ext.navigateSafe
+ import org.lineageos.twelve.ext.updatePadding
+-import org.lineageos.twelve.ext.updateValueAndRange
+ import org.lineageos.twelve.models.FlowResult
+ import org.lineageos.twelve.models.FlowResult.Companion.getOrNull
+ import org.lineageos.twelve.models.OutputConfiguration
+ import org.lineageos.twelve.models.PlaybackState
+ import org.lineageos.twelve.models.RepeatMode
+-import org.lineageos.twelve.models.Result
+ import org.lineageos.twelve.ui.visualizer.VisualizerNVDataSource
+ import org.lineageos.twelve.utils.PermissionsChecker
+ import org.lineageos.twelve.utils.PermissionsUtils
+ import org.lineageos.twelve.utils.TimestampFormatter
+ import org.lineageos.twelve.viewmodels.NowPlayingViewModel
+ import java.util.Locale
+-import kotlin.math.roundToLong
+ 
+ /**
+  * Now playing fragment.
+@@ -67,11 +67,10 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
+ 
+     // Views
+     private val albumArtConstraintLayout by getViewProperty<ConstraintLayout?>(R.id.albumArtConstraintLayout)
+-    private val albumArtImageView by getViewProperty<ImageView>(R.id.albumArtImageView)
+-    private val albumTitleTextView by getViewProperty<TextView>(R.id.albumTitleTextView)
+     private val audioInformationMaterialButton by getViewProperty<MaterialButton>(R.id.audioInformationMaterialButton)
+     private val audioTitleTextView by getViewProperty<TextView>(R.id.audioTitleTextView)
+     private val artistNameTextView by getViewProperty<TextView>(R.id.artistNameTextView)
++    private val cassetteView by getViewProperty<CassetteView>(R.id.cassetteView)
+     private val currentLyricsTextView by getViewProperty<TextView>(R.id.currentLyricsTextView)
+     private val currentTimestampTextView by getViewProperty<TextView>(R.id.currentTimestampTextView)
+     private val durationTimestampTextView by getViewProperty<TextView>(R.id.durationTimestampTextView)
+@@ -83,20 +82,20 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
+     private val lyricsMaterialCardView by getViewProperty<MaterialCardView>(R.id.lyricsMaterialCardView)
+     private val nestedScrollView by getViewProperty<NestedScrollView>(R.id.nestedScrollView)
+     private val nextLyricsTextView by getViewProperty<TextView>(R.id.nextLyricsTextView)
+-    private val nextTrackMaterialButton by getViewProperty<MaterialButton>(R.id.nextTrackMaterialButton)
++    private val nextTrackMaterialButton by getViewProperty<ImageButton>(R.id.nextTrackMaterialButton)
+     private val outputDeviceImageView by getViewProperty<ImageView>(R.id.outputDeviceImageView)
+-    private val playPauseMaterialButton by getViewProperty<MaterialButton>(R.id.playPauseMaterialButton)
++    private val playPauseMaterialButton by getViewProperty<ImageButton>(R.id.playPauseMaterialButton)
+     private val playbackSpeedMaterialButton by getViewProperty<MaterialButton>(R.id.playbackSpeedMaterialButton)
+     private val potentialIssuesImageView by getViewProperty<ImageView>(R.id.potentialIssuesImageView)
+     private val previousLyricsTextView by getViewProperty<TextView>(R.id.previousLyricsTextView)
+-    private val previousTrackMaterialButton by getViewProperty<MaterialButton>(R.id.previousTrackMaterialButton)
+-    private val progressSlider by getViewProperty<Slider>(R.id.progressSlider)
+-    private val queueMaterialButton by getViewProperty<MaterialButton>(R.id.queueMaterialButton)
+-    private val repeatMarkerImageView by getViewProperty<ImageView>(R.id.repeatMarkerImageView)
+-    private val repeatMaterialButton by getViewProperty<MaterialButton>(R.id.repeatMaterialButton)
++    private val previousTrackMaterialButton by getViewProperty<ImageButton>(R.id.previousTrackMaterialButton)
++    private val progressSlider by getViewProperty<SeekBar>(R.id.progressSlider)
++    private val queueMaterialButton by getViewProperty<ImageButton>(R.id.queueMaterialButton)
++    private val repeatMarkerImageView by getViewProperty<View>(R.id.repeatMarkerImageView)
++    private val repeatMaterialButton by getViewProperty<ImageButton>(R.id.repeatMaterialButton)
+     private val showLyricsMaterialButton by getViewProperty<MaterialButton>(R.id.showLyricsMaterialButton)
+-    private val shuffleMarkerImageView by getViewProperty<ImageView>(R.id.shuffleMarkerImageView)
+-    private val shuffleMaterialButton by getViewProperty<MaterialButton>(R.id.shuffleMaterialButton)
++    private val shuffleMarkerImageView by getViewProperty<View>(R.id.shuffleMarkerImageView)
++    private val shuffleMaterialButton by getViewProperty<ImageButton>(R.id.shuffleMaterialButton)
+     private val statsMaterialCardView by getViewProperty<MaterialCardView>(R.id.statsMaterialCardView)
+     private val toolbar by getViewProperty<MaterialToolbar>(R.id.toolbar)
+     private val visualizerMaterialButton by getViewProperty<MaterialButton>(R.id.visualizerMaterialButton)
+@@ -188,21 +187,43 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
+         // Audio information
+         audioTitleTextView.isSelected = true
+         artistNameTextView.isSelected = true
+-        albumTitleTextView.isSelected = true
+ 
+         // Media controls
+-        progressSlider.setLabelFormatter {
+-            TimestampFormatter.formatTimestampMillis(it)
++        progressSlider.accessibilityDelegate = object : View.AccessibilityDelegate() {
++            override fun onInitializeAccessibilityNodeInfo(
++                host: View,
++                info: AccessibilityNodeInfo
++            ) {
++                super.onInitializeAccessibilityNodeInfo(host, info)
++
++                // The time instead of a percentage
++                info.stateDescription =
++                    "${currentTimestampTextView.text} / ${durationTimestampTextView.text}"
++            }
+         }
+-        progressSlider.addOnSliderTouchListener(
+-            object : Slider.OnSliderTouchListener {
+-                override fun onStartTrackingTouch(slider: Slider) {
++        progressSlider.setOnSeekBarChangeListener(
++            object : SeekBar.OnSeekBarChangeListener {
++                override fun onProgressChanged(
++                    seekBar: SeekBar,
++                    progress: Int,
++                    fromUser: Boolean
++                ) {
++                    when {
++                        !fromUser -> return
++                        isProgressSliderDragging -> currentTimestampTextView.text =
++                            TimestampFormatter.formatTimestampMillis(progress)
++                        // Keys and screen readers move it without a drag
++                        else -> viewModel.seekToPosition(progress.toLong())
++                    }
++                }
++
++                override fun onStartTrackingTouch(seekBar: SeekBar) {
+                     isProgressSliderDragging = true
+                 }
+ 
+-                override fun onStopTrackingTouch(slider: Slider) {
++                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                     isProgressSliderDragging = false
+-                    viewModel.seekToPosition(slider.value.roundToLong())
++                    viewModel.seekToPosition(seekBar.progress.toLong())
+                 }
+             }
+         )
+@@ -285,12 +306,19 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
+             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                 launch {
+                     viewModel.isPlaying.collectLatest { isPlaying ->
+-                        playPauseMaterialButton.setIconResource(
++                        playPauseMaterialButton.setImageResource(
+                             when (isPlaying) {
+                                 true -> R.drawable.ic_pause
+                                 false -> R.drawable.ic_play_arrow
+                             }
+                         )
++                        playPauseMaterialButton.contentDescription = getString(
++                            when (isPlaying) {
++                                true -> Media3R.string.exo_controls_pause_description
++                                false -> Media3R.string.exo_controls_play_description
++                            }
++                        )
++                        cassetteView.setPlaying(isPlaying)
+                     }
+                 }
+ 
+@@ -352,37 +380,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
+                         if (artistNameTextView.text != artistName) {
+                             artistNameTextView.text = artistName
+                         }
+-
+-                        val albumTitle = mediaMetadata.albumTitle
+-                            ?: getString(R.string.album_unknown)
+-                        if (albumTitleTextView.text != albumTitle) {
+-                            albumTitleTextView.text = albumTitle
+-                        }
+-                    }
+-                }
+-
+-                launch {
+-                    viewModel.mediaArtwork.collectLatest {
+-                        when (it) {
+-                            null -> {
+-                                // Do nothing
+-                            }
+-
+-                            is Result.Success -> {
+-                                albumArtImageView.loadThumbnail(
+-                                    it.data,
+-                                    placeholder = R.drawable.ic_music_note,
+-                                )
+-                            }
+-
+-                            is Result.Failure -> {
+-                                Log.e(
+-                                    LOG_TAG,
+-                                    "Error while getting media artwork: ${it.error}",
+-                                    it.throwable
+-                                )
+-                            }
+-                        }
+                     }
+                 }
+ 
+@@ -446,7 +443,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
+ 
+                 launch {
+                     viewModel.repeatMode.collectLatest {
+-                        repeatMaterialButton.setIconResource(
++                        repeatMaterialButton.setImageResource(
+                             when (it) {
+                                 RepeatMode.NONE,
+                                 RepeatMode.ALL -> R.drawable.ic_repeat
+@@ -454,32 +451,59 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
+                                 RepeatMode.ONE -> R.drawable.ic_repeat_one
+                             }
+                         )
++                        val label = getString(
++                            when (it) {
++                                RepeatMode.NONE -> R.string.repeat_off
++                                RepeatMode.ALL -> R.string.repeat_all
++                                RepeatMode.ONE -> R.string.repeat_one
++                            }
++                        )
++                        repeatMaterialButton.contentDescription = label
++                        repeatMaterialButton.tooltipText = label
++                        repeatMaterialButton.isSelected = it != RepeatMode.NONE
+                         repeatMarkerImageView.isVisible = it != RepeatMode.NONE
+                     }
+                 }
+ 
+                 launch {
+                     viewModel.shuffleMode.collectLatest { shuffleModeEnabled ->
++                        val label = getString(
++                            when (shuffleModeEnabled) {
++                                true -> R.string.shuffle_on
++                                false -> R.string.shuffle_off
++                            }
++                        )
++                        shuffleMaterialButton.contentDescription = label
++                        shuffleMaterialButton.tooltipText = label
++                        shuffleMaterialButton.isSelected = shuffleModeEnabled
+                         shuffleMarkerImageView.isVisible = shuffleModeEnabled
+                     }
+                 }
+ 
+                 launch {
+                     viewModel.durationCurrentPositionMs.collectLatest {
+-                        val durationMs = it.first ?: 0L
++                        val durationMs = it.first?.takeIf { ms -> ms > 0 }
+                         val currentPositionMs = it.second ?: 0L
+ 
+-                        val newValueTo = durationMs.toFloat().takeIf { it > 0 } ?: 1f
+-                        val newValue = currentPositionMs.toFloat()
+-
+-                        progressSlider.updateValueAndRange(
+-                            value = newValue,
+-                            valueTo = newValueTo,
+-                            isDragging = isProgressSliderDragging,
+-                        )
++                        // Radio streams have no length, so there is nowhere to seek to
++                        progressSlider.isEnabled = durationMs != null
++                        val duration = durationMs?.let {
++                            TimestampFormatter.formatTimestampMillis(it)
++                        } ?: "--:--"
++                        if (durationTimestampTextView.text != duration) {
++                            durationTimestampTextView.text = duration
++                        }
+ 
+-                        currentTimestampTextView.text =
+-                            TimestampFormatter.formatTimestampMillis(currentPositionMs)
++                        if (!isProgressSliderDragging) {
++                            val max = (durationMs ?: 1L).toInt()
++                            if (progressSlider.max != max) {
++                                progressSlider.max = max
++                                progressSlider.keyProgressIncrement = (max / 20).coerceAtLeast(1)
++                            }
++                            progressSlider.progress = currentPositionMs.toInt()
++                            currentTimestampTextView.text =
++                                TimestampFormatter.formatTimestampMillis(currentPositionMs)
++                        }
+                     }
+                 }
+ 
+diff --git a/app/src/main/res/color/jesus_player_mode.xml b/app/src/main/res/color/jesus_player_mode.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..4367e190de60671cce1ee4caafd37a2e927a96b5
+--- /dev/null
++++ b/app/src/main/res/color/jesus_player_mode.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Shuffle and repeat: bright while on. The label and the marker say the same. -->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:alpha="0.38" android:color="@color/jos_text" android:state_enabled="false" />
++    <item android:color="@color/jos_accent" android:state_selected="true" />
++    <item android:color="@color/jos_text_muted" />
++</selector>
+diff --git a/app/src/main/res/color/jesus_player_tile.xml b/app/src/main/res/color/jesus_player_tile.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef11ba6971ab493634e797e4f934916eeabb3a8d
+--- /dev/null
++++ b/app/src/main/res/color/jesus_player_tile.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:alpha="0.38" android:color="@color/jos_text" android:state_enabled="false" />
++    <item android:color="@color/jos_accent" />
++</selector>
+diff --git a/app/src/main/res/drawable/jesus_player_progress.xml b/app/src/main/res/drawable/jesus_player_progress.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd6a4b3f4b3940bddd2d59ee73693d6ccfa721ee
+--- /dev/null
++++ b/app/src/main/res/drawable/jesus_player_progress.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- As many squares as the cassette is wide -->
++<drawable xmlns:app="http://schemas.android.com/apk/res-auto"
++    class="org.jesusos.design.SquaresDrawable"
++    app:josSteps="25" />
+diff --git a/app/src/main/res/layout-land/fragment_now_playing.xml b/app/src/main/res/layout-land/fragment_now_playing.xml
+index d234ffea30ea72fd2b40799924be3b4091308124..f3356499c168a19589dedd4a857c1e19b21f4e21 100644
+--- a/app/src/main/res/layout-land/fragment_now_playing.xml
++++ b/app/src/main/res/layout-land/fragment_now_playing.xml
+@@ -7,12 +7,15 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+-    android:layout_height="match_parent">
++    android:layout_height="match_parent"
++    android:background="@color/jos_surface">
+ 
+     <com.google.android.material.appbar.AppBarLayout
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
++        android:background="@color/jos_surface"
+         android:fitsSystemWindows="true"
++        app:liftOnScroll="false"
+         app:liftOnScrollTargetViewId="@+id/nestedScrollView">
+ 
+         <com.google.android.material.appbar.MaterialToolbar
+@@ -50,24 +53,20 @@
+             android:layout_margin="24dp"
+             android:layout_weight="1">
+ 
+-            <com.google.android.material.card.MaterialCardView
+-                android:id="@+id/albumArtMaterialCardView"
+-                style="?attr/materialCardViewFilledStyle"
++            <FrameLayout
++                android:id="@+id/cassetteFrameLayout"
+                 android:layout_width="0dp"
+                 android:layout_height="0dp"
+-                android:layout_gravity="center"
+-                app:cardCornerRadius="16dp"
+                 app:layout_constraintBottom_toBottomOf="parent"
+-                app:layout_constraintDimensionRatio="1:1"
++                app:layout_constraintDimensionRatio="25:15"
+                 app:layout_constraintEnd_toEndOf="parent"
+                 app:layout_constraintStart_toStartOf="parent"
+                 app:layout_constraintTop_toTopOf="parent">
+ 
+-                <ImageView
+-                    android:id="@+id/albumArtImageView"
++                <org.jesusos.design.CassetteView
++                    android:id="@+id/cassetteView"
+                     android:layout_width="match_parent"
+-                    android:layout_height="match_parent"
+-                    android:contentDescription="@string/content_description_thumbnail" />
++                    android:layout_height="match_parent" />
+ 
+                 <SurfaceView
+                     android:id="@+id/visualizerSurfaceView"
+@@ -75,7 +74,7 @@
+                     android:layout_height="match_parent"
+                     android:background="#55000000" />
+ 
+-            </com.google.android.material.card.MaterialCardView>
++            </FrameLayout>
+ 
+         </androidx.constraintlayout.widget.ConstraintLayout>
+ 
+@@ -110,7 +109,7 @@
+                     layout="@layout/now_playing_media_controls"
+                     android:layout_width="match_parent"
+                     android:layout_height="wrap_content"
+-                    android:layout_marginHorizontal="22dp"
++                    android:layout_marginHorizontal="24dp"
+                     android:layout_marginBottom="24dp" />
+ 
+                 <include
+diff --git a/app/src/main/res/layout/fragment_now_playing.xml b/app/src/main/res/layout/fragment_now_playing.xml
+index 783893126a575a33e8b990890b724966b9344cd1..813d33184b20b0d2fe29b2d4a24862a2fdc0cea8 100644
+--- a/app/src/main/res/layout/fragment_now_playing.xml
++++ b/app/src/main/res/layout/fragment_now_playing.xml
+@@ -7,12 +7,15 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+-    android:layout_height="match_parent">
++    android:layout_height="match_parent"
++    android:background="@color/jos_surface">
+ 
+     <com.google.android.material.appbar.AppBarLayout
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:fitsSystemWindows="true">
++        android:background="@color/jos_surface"
++        android:fitsSystemWindows="true"
++        app:liftOnScroll="false">
+ 
+         <com.google.android.material.appbar.MaterialToolbar
+             android:id="@+id/toolbar"
+@@ -59,48 +62,31 @@
+                 app:layout_constraintStart_toStartOf="parent"
+                 app:layout_constraintTop_toTopOf="parent" />
+ 
+-            <com.google.android.material.card.MaterialCardView
+-                android:id="@+id/albumArtMaterialCardView"
+-                style="?attr/materialCardViewFilledStyle"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:layout_marginHorizontal="40dp"
+-                android:layout_marginBottom="16dp"
+-                app:cardCornerRadius="16dp"
++            <FrameLayout
++                android:id="@+id/cassetteFrameLayout"
++                android:layout_width="0dp"
++                android:layout_height="0dp"
++                android:layout_marginHorizontal="24dp"
++                android:layout_marginVertical="16dp"
+                 app:layout_constraintBottom_toTopOf="@+id/labelsLinearLayout"
++                app:layout_constraintDimensionRatio="H,25:15"
+                 app:layout_constraintEnd_toEndOf="parent"
+                 app:layout_constraintStart_toStartOf="parent"
+                 app:layout_constraintTop_toTopOf="parent"
+-                app:layout_constraintVertical_bias="0.5">
++                app:layout_constraintWidth_max="480dp">
+ 
+-                <androidx.constraintlayout.widget.ConstraintLayout
++                <org.jesusos.design.CassetteView
++                    android:id="@+id/cassetteView"
+                     android:layout_width="match_parent"
+-                    android:layout_height="wrap_content">
+-
+-                    <ImageView
+-                        android:id="@+id/albumArtImageView"
+-                        android:layout_width="match_parent"
+-                        android:layout_height="0dp"
+-                        android:contentDescription="@string/content_description_thumbnail"
+-                        app:layout_constraintDimensionRatio="H,1:1"
+-                        app:layout_constraintEnd_toEndOf="parent"
+-                        app:layout_constraintStart_toStartOf="parent"
+-                        app:layout_constraintTop_toTopOf="parent" />
+-
+-                    <SurfaceView
+-                        android:id="@+id/visualizerSurfaceView"
+-                        android:layout_width="0dp"
+-                        android:layout_height="0dp"
+-                        android:background="#55000000"
+-                        android:visibility="visible"
+-                        app:layout_constraintBottom_toBottomOf="@+id/albumArtImageView"
+-                        app:layout_constraintEnd_toEndOf="parent"
+-                        app:layout_constraintStart_toStartOf="parent"
+-                        app:layout_constraintTop_toTopOf="parent" />
+-
+-                </androidx.constraintlayout.widget.ConstraintLayout>
+-
+-            </com.google.android.material.card.MaterialCardView>
++                    android:layout_height="match_parent" />
++
++                <SurfaceView
++                    android:id="@+id/visualizerSurfaceView"
++                    android:layout_width="match_parent"
++                    android:layout_height="match_parent"
++                    android:background="#55000000" />
++
++            </FrameLayout>
+ 
+             <include
+                 android:id="@+id/labelsLinearLayout"
+@@ -112,7 +98,7 @@
+                 app:layout_constraintBottom_toTopOf="@+id/progressSliderLinearLayout"
+                 app:layout_constraintEnd_toEndOf="parent"
+                 app:layout_constraintStart_toStartOf="parent"
+-                app:layout_constraintTop_toBottomOf="@+id/albumArtMaterialCardView"
++                app:layout_constraintTop_toBottomOf="@+id/cassetteFrameLayout"
+                 app:layout_constraintVertical_bias="0.5" />
+ 
+             <include
+@@ -131,7 +117,7 @@
+                 layout="@layout/now_playing_media_controls"
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+-                android:layout_marginHorizontal="22dp"
++                android:layout_marginHorizontal="24dp"
+                 android:layout_marginBottom="24dp"
+                 app:layout_constraintBottom_toTopOf="@+id/bottomBarMaterialCardView"
+                 app:layout_constraintEnd_toEndOf="parent"
+diff --git a/app/src/main/res/layout/now_playing_bottom_bar.xml b/app/src/main/res/layout/now_playing_bottom_bar.xml
+index 7f5062ad24b67fc59804328a469f83d47715e7bd..c0bb848ebaa8a4b5c5102d21cac70b1fb3ecc571 100644
+--- a/app/src/main/res/layout/now_playing_bottom_bar.xml
++++ b/app/src/main/res/layout/now_playing_bottom_bar.xml
+@@ -6,11 +6,9 @@
+ <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+-    style="?attr/materialCardViewFilledStyle"
++    style="@style/JesusPlayer.Frame"
+     android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    app:cardBackgroundColor="?attr/colorSecondaryContainer"
+-    app:cardCornerRadius="12dp">
++    android:layout_height="match_parent">
+ 
+     <LinearLayout
+         android:layout_width="wrap_content"
+@@ -40,12 +38,6 @@
+             android:tooltipText="@string/visualizer"
+             app:icon="@drawable/ic_graphic_eq" />
+ 
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/queueMaterialButton"
+-            style="@style/Theme.Twelve.NowPlayingFragment.BottomBarButton"
+-            android:tooltipText="@string/queue"
+-            app:icon="@drawable/ic_queue_play_next" />
+-
+         <com.google.android.material.button.MaterialButton
+             android:id="@+id/isFavoriteMaterialButton"
+             style="@style/Theme.Twelve.NowPlayingFragment.BottomBarButton"
+diff --git a/app/src/main/res/layout/now_playing_labels.xml b/app/src/main/res/layout/now_playing_labels.xml
+index 676675169ae19e19e15ff3f5a9fe32a739adf588..eae0f77f7959edb0d4964c45d3dc0350c71537e4 100644
+--- a/app/src/main/res/layout/now_playing_labels.xml
++++ b/app/src/main/res/layout/now_playing_labels.xml
+@@ -12,38 +12,16 @@
+ 
+     <TextView
+         android:id="@+id/audioTitleTextView"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:ellipsize="marquee"
+-        android:marqueeRepeatLimit="marquee_forever"
+-        android:maxLines="1"
+-        android:singleLine="true"
+-        android:textAppearance="?attr/textAppearanceHeadlineSmall"
+-        android:textColor="?attr/colorOnSurface"
++        style="@style/JesusPlayer.Line"
++        android:fontFamily="variable-title-large-emphasized"
++        android:textSize="20sp"
+         tools:text="Tokyo Story" />
+ 
+     <TextView
+         android:id="@+id/artistNameTextView"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:ellipsize="marquee"
+-        android:marqueeRepeatLimit="marquee_forever"
+-        android:maxLines="1"
+-        android:singleLine="true"
+-        android:textAppearance="?attr/textAppearanceLabelLarge"
+-        android:textColor="?attr/colorOnSurface"
++        style="@style/JesusPlayer.Line"
++        android:layout_marginTop="@dimen/jos_space_1"
++        android:textColor="@color/jos_text_muted"
+         tools:text="Ryuichi Sakamoto" />
+ 
+-    <TextView
+-        android:id="@+id/albumTitleTextView"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:ellipsize="marquee"
+-        android:marqueeRepeatLimit="marquee_forever"
+-        android:maxLines="1"
+-        android:singleLine="true"
+-        android:textAppearance="?attr/textAppearanceLabelLarge"
+-        android:textColor="?attr/colorOnSurface"
+-        tools:text="Sweet Revenge" />
+-
+ </LinearLayout>
+diff --git a/app/src/main/res/layout/now_playing_lyrics.xml b/app/src/main/res/layout/now_playing_lyrics.xml
+index a887b39bfe64629d2518a6707e5995c77964eda0..47fa460e7036cb9360b046af32214e9eef611123 100644
+--- a/app/src/main/res/layout/now_playing_lyrics.xml
++++ b/app/src/main/res/layout/now_playing_lyrics.xml
+@@ -7,11 +7,10 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:id="@+id/lyricsMaterialCardView"
+-    style="?attr/materialCardViewFilledStyle"
++    style="@style/JesusPlayer.Frame"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+     android:visibility="gone"
+-    app:cardBackgroundColor="?attr/colorSecondaryContainer"
+     tools:visibility="visible">
+ 
+     <LinearLayout
+@@ -32,7 +31,7 @@
+                 android:padding="16dp"
+                 android:text="@string/lyrics"
+                 android:textAppearance="?attr/textAppearanceTitleMedium"
+-                android:textColor="?attr/colorOnSecondaryContainer" />
++                android:textColor="@color/jos_text" />
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/showLyricsMaterialButton"
+@@ -40,7 +39,7 @@
+                 android:layout_width="wrap_content"
+                 android:layout_height="wrap_content"
+                 app:icon="@drawable/ic_expand_content"
+-                app:iconTint="?attr/colorOnSecondaryContainer" />
++                app:iconTint="@color/jos_text" />
+ 
+         </LinearLayout>
+ 
+@@ -59,7 +58,7 @@
+                 android:ellipsize="end"
+                 android:lines="1"
+                 android:textAppearance="?attr/textAppearanceTitleMedium"
+-                android:textColor="?attr/colorOnSecondaryContainer" />
++                android:textColor="@color/jos_text" />
+ 
+             <TextView
+                 android:id="@+id/currentLyricsTextView"
+@@ -69,7 +68,7 @@
+                 android:ellipsize="end"
+                 android:lines="1"
+                 android:textAppearance="?attr/textAppearanceTitleLarge"
+-                android:textColor="?attr/colorOnSecondaryContainer" />
++                android:textColor="@color/jos_text" />
+ 
+             <TextView
+                 android:id="@+id/nextLyricsTextView"
+@@ -78,7 +77,7 @@
+                 android:ellipsize="end"
+                 android:lines="1"
+                 android:textAppearance="?attr/textAppearanceTitleMedium"
+-                android:textColor="?attr/colorOnSecondaryContainer" />
++                android:textColor="@color/jos_text" />
+ 
+         </LinearLayout>
+ 
+diff --git a/app/src/main/res/layout/now_playing_media_controls.xml b/app/src/main/res/layout/now_playing_media_controls.xml
+index 33708b9d9904c27cea52ab17bce938a0de0d9f5c..36cdf0ffc7794cce48cdd1fadb326c99bf6db454 100644
+--- a/app/src/main/res/layout/now_playing_media_controls.xml
++++ b/app/src/main/res/layout/now_playing_media_controls.xml
+@@ -3,84 +3,85 @@
+      SPDX-FileCopyrightText: The LineageOS Project
+      SPDX-License-Identifier: Apache-2.0
+ -->
+-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:gravity="center"
+-    android:orientation="horizontal">
+-
+-    <FrameLayout
+-        style="@style/Theme.Twelve.NowPlayingFragment.MediaButton.Tertiary.Container"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent">
+-
+-        <ImageView
+-            android:id="@+id/shuffleMarkerImageView"
+-            style="@style/Theme.Twelve.NowPlayingFragment.MediaButton.Tertiary.Marker"
+-            android:importantForAccessibility="no" />
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/shuffleMaterialButton"
+-            style="@style/Theme.Twelve.NowPlayingFragment.MediaButton.Standard"
+-            app:icon="@drawable/ic_shuffle" />
+-
+-    </FrameLayout>
+-
+-    <com.google.android.material.button.MaterialButtonGroup
+-        android:id="@+id/primaryMaterialButtonGroup"
+-        android:layout_width="wrap_content"
++    android:layout_height="wrap_content"
++    android:orientation="vertical">
++
++    <LinearLayout
++        android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:gravity="center_horizontal"
+-        android:spacing="4dp"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent">
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/previousTrackMaterialButton"
+-            style="?attr/materialIconButtonFilledTonalStyle"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            app:icon="@drawable/ic_skip_previous"
+-            app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large.Narrow" />
++        android:gravity="center"
++        android:orientation="horizontal">
+ 
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/playPauseMaterialButton"
+-            style="?attr/materialIconButtonFilledStyle"
++        <FrameLayout
+             android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            app:icon="@drawable/ic_play_arrow"
+-            app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large.Wide.Square" />
++            android:layout_height="wrap_content">
+ 
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/nextTrackMaterialButton"
+-            style="?attr/materialIconButtonFilledTonalStyle"
++            <ImageButton
++                android:id="@+id/shuffleMaterialButton"
++                style="@style/JesusPlayer.Mode"
++                android:contentDescription="@string/shuffle_off"
++                app:srcCompat="@drawable/ic_shuffle" />
++
++            <View
++                android:id="@+id/shuffleMarkerImageView"
++                style="@style/JesusPlayer.Marker" />
++
++        </FrameLayout>
++
++        <FrameLayout
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+-            app:icon="@drawable/ic_skip_next"
+-            app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large.Narrow" />
++            android:layout_marginHorizontal="36dp">
+ 
+-    </com.google.android.material.button.MaterialButtonGroup>
++            <ImageButton
++                android:id="@+id/repeatMaterialButton"
++                style="@style/JesusPlayer.Mode"
++                android:contentDescription="@string/repeat_off"
++                app:srcCompat="@drawable/ic_repeat" />
+ 
+-    <FrameLayout
+-        style="@style/Theme.Twelve.NowPlayingFragment.MediaButton.Tertiary.Container"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintTop_toTopOf="parent">
++            <View
++                android:id="@+id/repeatMarkerImageView"
++                style="@style/JesusPlayer.Marker" />
+ 
+-        <ImageView
+-            android:id="@+id/repeatMarkerImageView"
+-            style="@style/Theme.Twelve.NowPlayingFragment.MediaButton.Tertiary.Marker"
+-            android:importantForAccessibility="no" />
++        </FrameLayout>
+ 
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/repeatMaterialButton"
+-            style="@style/Theme.Twelve.NowPlayingFragment.MediaButton.Standard"
+-            app:icon="@drawable/ic_repeat" />
++        <ImageButton
++            android:id="@+id/queueMaterialButton"
++            style="@style/JesusPlayer.Mode"
++            android:contentDescription="@string/queue"
++            android:tooltipText="@string/queue"
++            app:srcCompat="@drawable/ic_queue_play_next" />
++
++    </LinearLayout>
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="@dimen/jos_space_3"
++        android:orientation="horizontal">
++
++        <ImageButton
++            android:id="@+id/previousTrackMaterialButton"
++            style="@style/JesusPlayer.Tile"
++            android:contentDescription="@string/exo_controls_previous_description"
++            app:srcCompat="@drawable/ic_skip_previous" />
++
++        <ImageButton
++            android:id="@+id/playPauseMaterialButton"
++            style="@style/JesusPlayer.Tile"
++            android:layout_marginHorizontal="@dimen/jos_space_3"
++            android:contentDescription="@string/exo_controls_play_description"
++            app:srcCompat="@drawable/ic_play_arrow" />
++
++        <ImageButton
++            android:id="@+id/nextTrackMaterialButton"
++            style="@style/JesusPlayer.Tile"
++            android:contentDescription="@string/exo_controls_next_description"
++            app:srcCompat="@drawable/ic_skip_next" />
+ 
+-    </FrameLayout>
++    </LinearLayout>
+ 
+-</androidx.constraintlayout.widget.ConstraintLayout>
++</LinearLayout>
+diff --git a/app/src/main/res/layout/now_playing_progress_slider.xml b/app/src/main/res/layout/now_playing_progress_slider.xml
+index 36b12146a811e2eb4e329b8e33202e2714c74085..57301470c001aca0247484e55122ea7801a8ec3c 100644
+--- a/app/src/main/res/layout/now_playing_progress_slider.xml
++++ b/app/src/main/res/layout/now_playing_progress_slider.xml
+@@ -9,26 +9,23 @@
+     android:layout_height="match_parent"
+     android:orientation="vertical">
+ 
+-    <com.google.android.material.slider.Slider
++    <SeekBar
+         android:id="@+id/progressSlider"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
++        style="@style/JesusPlayer.Progress"
+         android:layout_marginHorizontal="24dp"
+-        android:valueFrom="0.0" />
++        android:contentDescription="@string/exo_controls_seek_bar_description" />
+ 
+     <LinearLayout
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:layout_marginHorizontal="40dp"
++        android:layout_marginHorizontal="24dp"
+         android:gravity="center"
+         android:orientation="horizontal">
+ 
+         <TextView
+             android:id="@+id/currentTimestampTextView"
++            style="@style/JosText.Label"
+             android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:textAppearance="?attr/textAppearanceLabelMedium"
+-            android:textColor="?attr/colorOnSurface"
+             tools:text="0:13" />
+ 
+         <Space
+@@ -38,10 +35,8 @@
+ 
+         <TextView
+             android:id="@+id/durationTimestampTextView"
++            style="@style/JosText.Label"
+             android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:textAppearance="?attr/textAppearanceLabelMedium"
+-            android:textColor="?attr/colorOnSurface"
+             tools:text="1:16" />
+ 
+     </LinearLayout>
+diff --git a/app/src/main/res/layout/now_playing_stats_button.xml b/app/src/main/res/layout/now_playing_stats_button.xml
+index b1946668f2125c11da1cbbb31c3ef341ce7d9c14..955971cb1477388a13477f410d19eb69d55f9e9c 100644
+--- a/app/src/main/res/layout/now_playing_stats_button.xml
++++ b/app/src/main/res/layout/now_playing_stats_button.xml
+@@ -6,11 +6,9 @@
+ <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+-    style="?attr/materialCardViewFilledStyle"
++    style="@style/JesusPlayer.Frame"
+     android:layout_width="wrap_content"
+-    android:layout_height="wrap_content"
+-    app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
+-    app:cardCornerRadius="8dp">
++    android:layout_height="wrap_content">
+ 
+     <LinearLayout
+         android:layout_width="wrap_content"
+diff --git a/app/src/main/res/values/jesus_player.xml b/app/src/main/res/values/jesus_player.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..fcc33ba67dbd55866785e5ac6e8ffe96b14f9ea7
+--- /dev/null
++++ b/app/src/main/res/values/jesus_player.xml
+@@ -0,0 +1,57 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <style name="JesusPlayer" />
++
++    <!-- Title and artist -->
++    <style name="JesusPlayer.Line" parent="JosText">
++        <item name="android:ellipsize">marquee</item>
++        <item name="android:gravity">center_horizontal</item>
++        <item name="android:marqueeRepeatLimit">marquee_forever</item>
++        <item name="android:singleLine">true</item>
++    </style>
++
++    <style name="JesusPlayer.Progress" parent="JosSlider">
++        <item name="android:layout_width">match_parent</item>
++        <item name="android:progressDrawable">@drawable/jesus_player_progress</item>
++    </style>
++
++    <!-- Shuffle, repeat and queue -->
++    <style name="JesusPlayer.Mode" parent="JosIconButton">
++        <item name="android:tint">@color/jesus_player_mode</item>
++        <item name="android:tintMode">src_in</item>
++    </style>
++
++    <!-- Small square under a mode that is on -->
++    <style name="JesusPlayer.Marker" parent="">
++        <item name="android:layout_width">6dp</item>
++        <item name="android:layout_height">6dp</item>
++        <item name="android:layout_gravity">bottom|center_horizontal</item>
++        <item name="android:background">@color/jos_accent</item>
++        <item name="android:importantForAccessibility">no</item>
++        <item name="android:visibility">gone</item>
++    </style>
++
++    <!-- Previous, pause and next -->
++    <style name="JesusPlayer.Tile" parent="JosIconButton">
++        <item name="android:layout_width">0dp</item>
++        <item name="android:layout_height">76dp</item>
++        <item name="android:layout_weight">1</item>
++        <item name="android:background">@drawable/jos_button_secondary</item>
++        <item name="android:padding">18dp</item>
++        <item name="android:scaleType">fitCenter</item>
++        <item name="android:tint">@color/jesus_player_tile</item>
++        <item name="android:tintMode">src_in</item>
++    </style>
++
++    <!-- Thin frame without a fill -->
++    <style name="JesusPlayer.Frame" parent="Widget.Material3.CardView.Outlined">
++        <item name="cardBackgroundColor">@android:color/transparent</item>
++        <item name="cardCornerRadius">@dimen/jos_radius</item>
++        <item name="strokeColor">@color/jos_border</item>
++        <item name="strokeWidth">@dimen/jos_border</item>
++    </style>
++</resources>
+diff --git a/app/src/main/res/values/themes.xml b/app/src/main/res/values/themes.xml
+index 6b75fdccd0a6bf0aeb57027ac8b3ba2ef27d8d78..fd59a2aba28f9fde6968877a4c5d350318fcacf5 100644
+--- a/app/src/main/res/values/themes.xml
++++ b/app/src/main/res/values/themes.xml
+@@ -98,15 +98,18 @@
+         <item name="tint">?attr/colorPrimary</item>
+     </style>
+ 
+-    <style name="Theme.Twelve.NowPlayingFragment.BottomBarButton" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
++    <style name="Theme.Twelve.NowPlayingFragment.BottomBarButton" parent="Widget.Material3Expressive.Button.IconButton.Standard">
+         <item name="android:layout_width">48dp</item>
+         <item name="android:layout_height">48dp</item>
+         <item name="android:layout_gravity">center</item>
+         <item name="android:padding">0dp</item>
+         <item name="android:insetLeft">0dp</item>
+         <item name="android:insetRight">0dp</item>
++        <item name="android:fontFamily">variable-label-large-emphasized</item>
+         <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
++        <item name="android:textColor">@color/jos_text_muted</item>
+         <item name="iconGravity">textStart</item>
++        <item name="iconTint">@color/jos_text_muted</item>
+     </style>
+ 
+     <!-- App widget -->
