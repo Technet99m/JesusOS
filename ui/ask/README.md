@@ -163,6 +163,8 @@ every other shortcut.
   ID `ask_agent`, slot `bottom_start`. For UI tests: view `com.android.systemui:id/start_button`,
   description "Ask the agent".
 - It is only the default. A shortcut the user already picked for that corner is kept.
+- With the JesusOS theme the lock screen has no default shortcuts, so pick this one in Settings. It
+  stands above Emergency.
 
 ## Camera
 

@@ -267,10 +267,10 @@ index a7d76755bb77da667bb35f03eb8fa110cb01f85c..788764990e653c903e7e3c92c3f3dfd5
              }
  
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt
-index ab4e20498ca4580557386769f6541352294e2116..ea391c94fab8fbda657cd7eaeed20b0e50a0a9d0 100644
+index ab4e20498ca4580557386769f6541352294e2116..e6a67a186cc582e1e4deac04e5d2082a5053bd62 100644
 --- a/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt
-@@ -35,10 +35,10 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultDeviceEntryS
+@@ -35,10 +35,11 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultDeviceEntryS
  import com.android.systemui.keyguard.ui.view.layout.sections.DefaultIndicationAreaSection
  import com.android.systemui.keyguard.ui.view.layout.sections.DefaultNotificationStackScrollLayoutSection
  import com.android.systemui.keyguard.ui.view.layout.sections.DefaultSettingsPopupMenuSection
@@ -278,11 +278,12 @@ index ab4e20498ca4580557386769f6541352294e2116..ea391c94fab8fbda657cd7eaeed20b0e
  import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
  import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessibilityOverlaySection
  import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
++import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSection
 +import com.android.systemui.keyguard.ui.view.layout.sections.LockscreenCrossSection
  import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
  import com.android.systemui.util.mockito.whenever
  import java.util.Optional
-@@ -60,7 +60,6 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
+@@ -60,7 +61,6 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
      @Mock private lateinit var accessibilityActionsSection: AccessibilityActionsSection
      @Mock private lateinit var defaultIndicationAreaSection: DefaultIndicationAreaSection
      @Mock private lateinit var mDefaultDeviceEntrySection: DefaultDeviceEntrySection
@@ -290,15 +291,16 @@ index ab4e20498ca4580557386769f6541352294e2116..ea391c94fab8fbda657cd7eaeed20b0e
      @Mock private lateinit var defaultAmbientIndicationAreaSection: Optional<KeyguardSection>
      @Mock private lateinit var defaultSettingsPopupMenuSection: DefaultSettingsPopupMenuSection
      @Mock private lateinit var batteryChargingPopupMenuSection: Optional<KeyguardSection>
-@@ -72,6 +71,7 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
+@@ -72,6 +72,8 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
      @Mock private lateinit var clockSection: ClockSection
      @Mock private lateinit var smartspaceSection: SmartspaceSection
      @Mock private lateinit var keyguardSliceViewSection: KeyguardSliceViewSection
++    @Mock private lateinit var defaultShortcutsSection: DefaultShortcutsSection
 +    @Mock private lateinit var lockscreenCrossSection: LockscreenCrossSection
      @Mock
      private lateinit var udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection
  
-@@ -84,7 +84,6 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
+@@ -84,7 +86,6 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
                  accessibilityActionsSection,
                  defaultIndicationAreaSection,
                  mDefaultDeviceEntrySection,
@@ -306,7 +308,7 @@ index ab4e20498ca4580557386769f6541352294e2116..ea391c94fab8fbda657cd7eaeed20b0e
                  defaultAmbientIndicationAreaSection,
                  defaultSettingsPopupMenuSection,
                  batteryChargingPopupMenuSection,
-@@ -96,6 +95,7 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
+@@ -96,6 +97,7 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
                  clockSection,
                  smartspaceSection,
                  keyguardSliceViewSection,
@@ -314,6 +316,20 @@ index ab4e20498ca4580557386769f6541352294e2116..ea391c94fab8fbda657cd7eaeed20b0e
                  udfpsAccessibilityOverlaySection,
              )
      }
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModelTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModelTest.kt
+index c63869169ee3e72d017c84dbb89e8f6969c40141..1a0596ea51ec7f69ac1d5fc3aa24f7f86430fc8b 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModelTest.kt
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/notification/stack/ui/viewmodel/SharedNotificationContainerViewModelTest.kt
+@@ -1309,7 +1309,8 @@ class SharedNotificationContainerViewModelTest(flags: FlagsParameterization) : S
+                 collectLastValue(underTest.keyguardAlpha(viewState, testScope.backgroundScope))
+ 
+             showLockscreen()
+-            assertThat(alpha).isEqualTo(1f)
++            // The lock screen of a phone lists notifications as lines instead of cards
++            assertThat(alpha).isEqualTo(0f)
+ 
+             // GONE transition gets to 90% complete
+             keyguardTransitionRepository.sendTransitionStep(
 diff --git a/packages/SystemUI/res-keyguard/drawable/bouncer_text_button_background.xml b/packages/SystemUI/res-keyguard/drawable/bouncer_text_button_background.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..44e61ca7fdcb95c75805c6ab208f8c84f54c6da6
@@ -1439,7 +1455,7 @@ index 140bb805af522ea0a29cbc1ff4e754227d67f5fc..373897ad4db023881bf3722885fdba25
      <!--
      Certain devices may not ever want to show lockscreen content, and should be directed
 diff --git a/packages/SystemUI/res/values/dimens.xml b/packages/SystemUI/res/values/dimens.xml
-index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..82ae542786dd165663de5cec9cbe76e5c4e01a54 100644
+index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..8209719e2b36e868047e336ee269840699518cfd 100644
 --- a/packages/SystemUI/res/values/dimens.xml
 +++ b/packages/SystemUI/res/values/dimens.xml
 @@ -352,7 +352,7 @@
@@ -1451,6 +1467,15 @@ index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..82ae542786dd165663de5cec9cbe76e5
  
      <!-- Stroke width for notifications focus state overlay, see id/notification_focus_outline -->
      <dimen name="notification_focus_stroke_width">3dp</dimen>
+@@ -964,7 +964,7 @@
+     <dimen name="keyguard_affordance_shake_amplitude">8dp</dimen>
+ 
+     <dimen name="keyguard_affordance_horizontal_offset">16dp</dimen>
+-    <dimen name="keyguard_affordance_vertical_offset">32dp</dimen>
++    <dimen name="keyguard_affordance_vertical_offset">68dp</dimen>
+     <!-- Value should be at least sum of 'keyguard_affordance_width' +
+          'keyguard_affordance_horizontal_offset' -->
+     <dimen name="keyguard_indication_area_padding">82dp</dimen>
 @@ -994,7 +994,7 @@
  
      <dimen name="keyguard_translate_distance_on_swipe_up">-180dp</dimen>
@@ -2452,7 +2477,7 @@ index 0c36d0af7027734c2864c0122c5db12965e068ce..db242dc7495b190d6423a31e19e943e0
              if (allowTruncation) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MARQUEE
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
-index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed09e058a7 100644
+index 47fba255346749aa8d29239a52faf824ac779a61..d99469a93b32a2b8e147a9c2ce40b08c9baf4bdb 100644
 --- a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
 +++ b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
 @@ -50,7 +50,6 @@ import android.content.IntentFilter;
@@ -2481,7 +2506,17 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
      @VisibleForTesting
      final ArrayList<Action> mPowerItems = new ArrayList<>();
      @VisibleForTesting
-@@ -598,11 +601,20 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -337,7 +340,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+     private MyPowerOptionsAdapter mPowerAdapter;
+     private MyRestartOptionsAdapter mRestartAdapter;
+     private MyUsersAdapter mUsersAdapter;
+-    private String[] mActions;
++    @VisibleForTesting
++    String[] mActions;
+ 
+     private final ContentObserver mPowerMenuActionsObserver = new ContentObserver(null) {
+         @Override
+@@ -598,11 +602,20 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
          }
      }
  
@@ -2503,7 +2538,17 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
              }
          } catch (RuntimeException e) {
              Log.w(TAG, "Unable to load Lineage power menu actions", e);
-@@ -761,6 +773,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -739,7 +752,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+         }
+     }
+ 
+-    private boolean shouldShowRestartSubmenu() {
++    @VisibleForTesting
++    boolean shouldShowRestartSubmenu() {
+         return PowerMenuUtils.isAdvancedRestartPossible(mContext);
+     }
+ 
+@@ -761,6 +775,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
          onAirplaneModeChanged();
          onGlobalActionsTimeoutChanged();
  
@@ -2511,7 +2556,7 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
          mItems.clear();
          mOverflowItems.clear();
          mPowerItems.clear();
-@@ -1067,6 +1080,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -1067,6 +1082,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
          @Override
          public void onPress() {
              if (mDelegate != null) {
@@ -2519,7 +2564,7 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
                  mDelegate.showPowerOptionsMenu();
              }
          }
-@@ -1124,23 +1138,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -1124,23 +1140,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
              super(iconResId, messageResId);
          }
  
@@ -2543,7 +2588,7 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
          @Override
          public boolean showDuringKeyguard() {
              return true;
-@@ -1152,22 +1149,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -1152,22 +1151,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
          }
      }
  
@@ -2566,7 +2611,7 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
      private class EmergencyAffordanceAction extends EmergencyAction {
          EmergencyAffordanceAction() {
              super(R.drawable.emergency_icon,
-@@ -1928,7 +1909,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -1928,7 +1911,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                  }
              });
  
@@ -2582,7 +2627,7 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
              if (action instanceof LongPressAction) {
                  view.setOnLongClickListener(v -> onLongClickItem(position));
              }
-@@ -2011,7 +1999,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -2011,7 +2001,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
              ImageView icon = view.findViewById(R.id.icon);
              // On TV the icon takes the D-pad focus, like in the main menu
              View clickView = isTv() ? icon : view;
@@ -2595,7 +2640,7 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
              if (action instanceof LongPressAction) {
                  clickView.setOnLongClickListener(v -> onLongClickItem(position));
              }
-@@ -2036,6 +2028,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -2036,6 +2030,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
              } else {
                  messageView.setText(action.getMessageResId());
              }
@@ -2606,7 +2651,7 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
              return view;
          }
  
-@@ -2147,6 +2143,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -2147,6 +2145,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
              }
              textView.setTypeface(
                      Typeface.create(FontStyles.GSF_LABEL_LARGE_EMPHASIZED, Typeface.NORMAL));
@@ -2617,7 +2662,7 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
  
              return textView;
          }
-@@ -2167,6 +2167,13 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -2167,6 +2169,13 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
              return false;
          }
  
@@ -2631,7 +2676,7 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
          void onClickItem(int position) {
              Action item = getItem(position);
              if (!(item instanceof SilentModeTriStateAction)) {
-@@ -2381,6 +2388,49 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -2381,6 +2390,49 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
          }
      }
  
@@ -2681,7 +2726,7 @@ index 47fba255346749aa8d29239a52faf824ac779a61..b0e6482a15f1fdcd90f0d8951d39d0ed
      private int getGridItemLayoutResource() {
          return com.android.systemui.res.R.layout.global_actions_grid_item_lite;
      }
-@@ -3103,7 +3153,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -3103,7 +3155,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                              com.android.systemui.res.R.style.Control_ListPopupWindow
                      ), false /* isDropDownMode */);
              popup.setOnItemClickListener(
@@ -3153,16 +3198,10 @@ index 0000000000000000000000000000000000000000..5bbe055410f50a6373f2edb56890b9e5
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
-index 0feca9f66846b1f8d91309acf6d11ce0889b66f8..f4d95ba0ce4f2647a0d007e9015beda08c7b6e95 100644
+index 0feca9f66846b1f8d91309acf6d11ce0889b66f8..a5187783f9123947a10e789256936e699fd9f185 100644
 --- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
-@@ -29,12 +29,12 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultDeviceEntryS
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultIndicationAreaSection
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultNotificationStackScrollLayoutSection
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultSettingsPopupMenuSection
--import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSection
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessibilityOverlaySection
+@@ -35,6 +35,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessi
  import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_AMBIENT_INDICATION_AREA_SECTION
  import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_BATTERY_CHARGING_SECTION
  import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
@@ -3170,15 +3209,7 @@ index 0feca9f66846b1f8d91309acf6d11ce0889b66f8..f4d95ba0ce4f2647a0d007e9015beda0
  import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
  import java.util.Optional
  import javax.inject.Inject
-@@ -54,7 +54,6 @@ constructor(
-     accessibilityActionsSection: AccessibilityActionsSection,
-     defaultIndicationAreaSection: DefaultIndicationAreaSection,
-     defaultDeviceEntrySection: DefaultDeviceEntrySection,
--    defaultShortcutsSection: DefaultShortcutsSection,
-     @Named(KEYGUARD_AMBIENT_INDICATION_AREA_SECTION)
-     defaultAmbientIndicationAreaSection: Optional<KeyguardSection>,
-     defaultSettingsPopupMenuSection: DefaultSettingsPopupMenuSection,
-@@ -68,6 +67,7 @@ constructor(
+@@ -68,6 +69,7 @@ constructor(
      clockSection: ClockSection,
      smartspaceSection: SmartspaceSection,
      keyguardSliceViewSection: KeyguardSliceViewSection,
@@ -3186,15 +3217,7 @@ index 0feca9f66846b1f8d91309acf6d11ce0889b66f8..f4d95ba0ce4f2647a0d007e9015beda0
      udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection,
  ) : KeyguardBlueprint {
      override val id: String = DEFAULT
-@@ -76,7 +76,6 @@ constructor(
-         listOfNotNull(
-             accessibilityActionsSection,
-             defaultIndicationAreaSection,
--            defaultShortcutsSection,
-             defaultAmbientIndicationAreaSection.getOrNull(),
-             defaultSettingsPopupMenuSection,
-             batteryChargingPopupMenuSection.getOrNull(),
-@@ -88,6 +87,7 @@ constructor(
+@@ -88,6 +90,7 @@ constructor(
              aodBurnInSection,
              clockSection,
              keyguardSliceViewSection,
@@ -3204,10 +3227,10 @@ index 0feca9f66846b1f8d91309acf6d11ce0889b66f8..f4d95ba0ce4f2647a0d007e9015beda0
          )
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..77cfa1bda9e2a3a7b9eb46a48f901134e1aaf4e9
+index 0000000000000000000000000000000000000000..a796d5961812c539eedcd05e5fd24ebc682268ff
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/LockscreenCrossSection.kt
-@@ -0,0 +1,174 @@
+@@ -0,0 +1,176 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -3280,9 +3303,11 @@ index 0000000000000000000000000000000000000000..77cfa1bda9e2a3a7b9eb46a48f901134
 +        emergency.init()
 +
 +        cross.onThemeChanged = {
-+            hint.setTextColor(
-+                context.getColor(com.android.internal.R.color.materialColorOnSurfaceVariant)
-+            )
++            val muted = context.getColor(com.android.internal.R.color.materialColorOnSurfaceVariant)
++            hint.setTextColor(muted)
++            constraintLayout
++                .requireViewById<TextView>(R.id.jesus_lockscreen_emergency)
++                .setTextColor(muted)
 +        }
 +
 +        // The clock and its neighbours are added and replaced at any time
@@ -3384,10 +3409,10 @@ index 0000000000000000000000000000000000000000..77cfa1bda9e2a3a7b9eb46a48f901134
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..6ef4e8300d0c495aad5fe932a0c7af9ba4a18b8a
+index 0000000000000000000000000000000000000000..2aa95ab3bd04457cbce42f8ae592e5a52e254f7d
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
-@@ -0,0 +1,382 @@
+@@ -0,0 +1,384 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -3421,6 +3446,7 @@ index 0000000000000000000000000000000000000000..6ef4e8300d0c495aad5fe932a0c7af9b
 +import com.android.systemui.statusbar.notification.collection.NotificationEntry
 +import com.android.systemui.statusbar.notification.collection.PipelineEntry
 +import com.android.systemui.statusbar.pipeline.battery.domain.interactor.BatteryInteractor
++import com.android.systemui.statusbar.notification.interruption.KeyguardNotificationVisibilityProvider
 +import com.android.systemui.statusbar.notification.row.CornerWindow.oneLine
 +import com.android.systemui.statusbar.policy.KeyguardStateController
 +import com.android.systemui.user.domain.interactor.SelectedUserInteractor
@@ -3467,6 +3493,7 @@ index 0000000000000000000000000000000000000000..6ef4e8300d0c495aad5fe932a0c7af9b
 +    private val selectedUserInteractor: SelectedUserInteractor,
 +    private val lockscreenUserManager: NotificationLockscreenUserManager,
 +    private val keyguardUpdateMonitor: KeyguardUpdateMonitor,
++    private val visibilityProvider: KeyguardNotificationVisibilityProvider,
 +    keyguardInteractor: KeyguardInteractor,
 +    @Application applicationScope: CoroutineScope,
 +) {
@@ -3507,11 +3534,8 @@ index 0000000000000000000000000000000000000000..6ef4e8300d0c495aad5fe932a0c7af9b
 +                override fun onKeyguardShowingChanged() = updateNotifications()
 +            }
 +        )
-+        keyguardUpdateMonitor.registerCallback(
-+            object : KeyguardUpdateMonitorCallback() {
-+                override fun onStrongAuthStateChanged(userId: Int) = updateNotifications()
-+            }
-+        )
++        // Also tells about lockdown and the settings for notifications on the lock screen
++        visibilityProvider.addOnStateChangedListener { updateNotifications() }
 +        lockscreenUserManager.addUserChangedListener(
 +            object : NotificationLockscreenUserManager.UserChangedListener {
 +                override fun onUserChanged(userId: Int) = updateNotifications()
@@ -3540,12 +3564,17 @@ index 0000000000000000000000000000000000000000..6ef4e8300d0c495aad5fe932a0c7af9b
 +    }
 +
 +    private fun updateNotifications() {
-+        if (isInLockdown()) {
++        // The list of an open phone holds more than the lock screen may show, so none of it is kept
++        // until there is a lock screen to check it for
++        if (!keyguardStateController.isShowing) {
 +            entries = emptyMap()
 +            _notifications.value = Notifications()
 +            return
 +        }
-+        val all = rendered.filter { it.parent.isForCurrentUser() }
++        val all =
++            rendered
++                .filter { it.parent.mayBeOnLockscreen() }
++                .map { Rendered(it.parent, it.children.filter { child -> child.mayBeOnLockscreen() }) }
 +        val lines = all.take(MAX_LINES).map { it to it.textSource() }
 +        entries = lines.associate { (group, source) -> group.parent.key to group.target(source) }
 +        _notifications.value =
@@ -3554,15 +3583,14 @@ index 0000000000000000000000000000000000000000..6ef4e8300d0c495aad5fe932a0c7af9b
 +                    lines.map { (group, source) ->
 +                        Line(group.parent.key, group.parent.appName(), group.lineText(source))
 +                    },
-+                more = all.size - lines.size + bundled.count { it.isForCurrentUser() },
++                more = all.size - lines.size + bundled.count { it.mayBeOnLockscreen() },
 +            )
 +    }
 +
-+    private fun isInLockdown() =
-+        keyguardUpdateMonitor.isUserInLockdown(selectedUserInteractor.getSelectedUserId())
-+
-+    private fun NotificationEntry.isForCurrentUser() =
-+        lockscreenUserManager.isCurrentProfile(sbn.user.identifier)
++    /** Android's own filter, asked again because its list may be from before the phone locked. */
++    private fun NotificationEntry.mayBeOnLockscreen() =
++        lockscreenUserManager.isCurrentProfile(sbn.user.identifier) &&
++            !visibilityProvider.shouldHideNotification(this)
 +
 +    private fun NotificationEntry.appName(): String =
 +        sbn.notification.loadHeaderAppName(context).orEmpty()
@@ -3580,8 +3608,7 @@ index 0000000000000000000000000000000000000000..6ef4e8300d0c495aad5fe932a0c7af9b
 +        ) {
 +            return true
 +        }
-+        return keyguardStateController.isShowing &&
-+            keyguardStateController.canDismissLockScreen() &&
++        return keyguardStateController.canDismissLockScreen() &&
 +            (!keyguardStateController.isMethodSecure ||
 +                keyguardUpdateMonitor.getUserCanSkipBouncer(
 +                    selectedUserInteractor.getSelectedUserId()
@@ -3618,7 +3645,7 @@ index 0000000000000000000000000000000000000000..6ef4e8300d0c495aad5fe932a0c7af9b
 +    /** Opens the notification as a tap in the shade does, with the PIN first where needed. */
 +    fun onNotificationClicked(key: String) {
 +        val entry = entries[key] ?: return
-+        if (!entry.canOpen()) return
++        if (!entry.canOpen() || !entry.mayBeOnLockscreen()) return
 +        val row = entry.row ?: return
 +        notificationActivityStarter.get().onNotificationClicked(entry, row)
 +    }
@@ -7980,7 +8007,7 @@ index 7322fd8b5597f17e69ee5d4a5dc54f964cc8a6ca..947b5e0f43db0360ffba177d52511dcf
  
      private fun CoroutineScope.bindSlider(
 diff --git a/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java b/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java
-index 1966369ae25ee040fbf6c22bf5ed8883b504e26e..4daf34b544468a6862adb725a091ada648ae7391 100644
+index 1966369ae25ee040fbf6c22bf5ed8883b504e26e..78ddf96978dcdb30051f94b5905d1d062beadff2 100644
 --- a/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java
 +++ b/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsDialogLiteTest.java
 @@ -24,6 +24,7 @@ import static com.google.common.truth.Truth.assertThat;
@@ -7991,18 +8018,25 @@ index 1966369ae25ee040fbf6c22bf5ed8883b504e26e..4daf34b544468a6862adb725a091ada6
  import static org.mockito.ArgumentMatchers.anyInt;
  import static org.mockito.ArgumentMatchers.eq;
  import static org.mockito.Mockito.doReturn;
-@@ -1558,6 +1559,87 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
+@@ -184,6 +185,9 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
+                 getContext().getResources().getConfiguration());
+         when(mResources.getStringArray(R.array.config_globalActionsList))
+                 .thenReturn(new String[]{});
++        when(mResources.getStringArray(
++                org.lineageos.platform.internal.R.array.config_restartActionsList))
++                .thenReturn(new String[]{});
+         when(mStatusBarWindowControllerStore.getDefaultDisplay())
+                 .thenReturn(mStatusBarWindowController);
+         when(mStatusBarWindowControllerStore.forDisplay(anyInt()))
+@@ -1558,6 +1562,78 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
          verify(mLockPatternUtils, never()).requireStrongAuth(anyInt(), anyInt());
      }
  
 +    @Test
 +    public void testMyAdapter_powerOffRunsOnSecondTap() {
 +        setMaxShownPowerItems(2);
-+        mRepository.setPossibleGlobalActions(List.of(
-+                GlobalActionType.POWER,
-+                GlobalActionType.RESTART
-+        ));
-+        GlobalActionsDialogLite globalActionsDialogLite = createGlobalActionsDialogLite();
++        GlobalActionsDialogLite globalActionsDialogLite =
++                createGlobalActionsDialogLite("power", "restart");
 +        globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
 +        GlobalActionsDialogLite.MyAdapter adapter = globalActionsDialogLite.new MyAdapter();
 +        ViewGroup parent = new LinearLayout(mContext);
@@ -8027,11 +8061,8 @@ index 1966369ae25ee040fbf6c22bf5ed8883b504e26e..4daf34b544468a6862adb725a091ada6
 +    @Test
 +    public void testMyPowerOptionsAdapter_powerOffRunsOnSecondTap() {
 +        setMaxShownPowerItems(1);
-+        mRepository.setPossibleGlobalActions(List.of(
-+                GlobalActionType.POWER,
-+                GlobalActionType.RESTART
-+        ));
-+        GlobalActionsDialogLite globalActionsDialogLite = createGlobalActionsDialogLite();
++        GlobalActionsDialogLite globalActionsDialogLite =
++                createGlobalActionsDialogLite("power", "restart");
 +        globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
 +        assertThat(globalActionsDialogLite.mPowerItems).hasSize(2);
 +        GlobalActionsDialogLite.MyPowerOptionsAdapter adapter =
@@ -8056,11 +8087,8 @@ index 1966369ae25ee040fbf6c22bf5ed8883b504e26e..4daf34b544468a6862adb725a091ada6
 +    public void testMyOverflowAdapter_powerOffRunsOnSecondTap() {
 +        // Without restart there is no menu of its own for power off
 +        setMaxShownPowerItems(1);
-+        mRepository.setPossibleGlobalActions(List.of(
-+                GlobalActionType.STANDBY,
-+                GlobalActionType.POWER
-+        ));
-+        GlobalActionsDialogLite globalActionsDialogLite = createGlobalActionsDialogLite();
++        GlobalActionsDialogLite globalActionsDialogLite =
++                createGlobalActionsDialogLite("standby", "power");
 +        globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
 +        assertThat(globalActionsDialogLite.mOverflowItems).hasSize(1);
 +        GlobalActionsDialogLite.MyOverflowAdapter adapter =
@@ -8079,6 +8107,22 @@ index 1966369ae25ee040fbf6c22bf5ed8883b504e26e..4daf34b544468a6862adb725a091ada6
      @Test
      @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INSET_FOCUS_RINGS)
      public void testMyAdapter_getView_insetFocusRing_setsFocusListener() {
+@@ -1746,6 +1822,15 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
+         when(mLockPatternUtils.getStrongAuthForUser(anyInt())).thenReturn(state);
+     }
+ 
++    /** With these actions, whatever the settings of the device under test are. */
++    private GlobalActionsDialogLite createGlobalActionsDialogLite(String... actions) {
++        GlobalActionsDialogLite globalActionsDialogLite = createGlobalActionsDialogLite();
++        spyOn(globalActionsDialogLite);
++        globalActionsDialogLite.mActions = actions;
++        doReturn(false).when(globalActionsDialogLite).shouldShowRestartSubmenu();
++        return globalActionsDialogLite;
++    }
++
+     private GlobalActionsDialogLite createGlobalActionsDialogLite() {
+         GlobalActionsDialogLite globalActionsDialogLite = new GlobalActionsDialogLite(
+                 mContext,
 diff --git a/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsLayoutLiteTest.kt b/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsLayoutLiteTest.kt
 index 896746db0d69051496ab1428d9cec3e2a4ec654d..28fb3668130ed906c005cb2dea61677a28e59516 100644
 --- a/packages/SystemUI/tests/src/com/android/systemui/globalactions/GlobalActionsLayoutLiteTest.kt
@@ -8235,8 +8279,101 @@ index 9c0591e7cbc2c07b26f774cb7fea7247af442b76..b44d7ea918da507ad50aa80143ceab28
  
          @Composable
          fun Tiles(height: Dp) {
+diff --git a/packages/SystemUI/tests/src/com/android/systemui/statusbar/phone/ScrimControllerTest.java b/packages/SystemUI/tests/src/com/android/systemui/statusbar/phone/ScrimControllerTest.java
+index 114e75aac7fd9fb59925fbeb145e2265d109711e..9c97363234b14223f8b1432047db0ff9093e472a 100644
+--- a/packages/SystemUI/tests/src/com/android/systemui/statusbar/phone/ScrimControllerTest.java
++++ b/packages/SystemUI/tests/src/com/android/systemui/statusbar/phone/ScrimControllerTest.java
+@@ -330,12 +330,13 @@ public class ScrimControllerTest extends SysuiTestCase {
+ 
+     @Test
+     public void transitionToKeyguard() {
++        useOpaqueSurface();
+         mScrimController.legacyTransitionTo(ScrimState.KEYGUARD);
+         finishAnimationsImmediately();
+ 
+         assertScrimAlpha(Map.of(
+                 mScrimInFront, TRANSPARENT,
+-                mScrimBehind, SEMI_TRANSPARENT));
++                mScrimBehind, OPAQUE));
+ 
+         assertScrimTinted(Map.of(
+                 mScrimInFront, true,
+@@ -411,13 +412,14 @@ public class ScrimControllerTest extends SysuiTestCase {
+     @Test
+     public void transitionToAod_withFrontAlphaUpdates() {
+         // Assert that setting the AOD front scrim alpha doesn't take effect in a non-AOD state.
++        useOpaqueSurface();
+         mScrimController.legacyTransitionTo(ScrimState.KEYGUARD);
+         mScrimController.setAodFrontScrimAlpha(0.5f);
+         finishAnimationsImmediately();
+ 
+         assertScrimAlpha(Map.of(
+                 mScrimInFront, TRANSPARENT,
+-                mScrimBehind, SEMI_TRANSPARENT));
++                mScrimBehind, OPAQUE));
+ 
+         // ... but that it does take effect once we enter the AOD state.
+         mScrimController.legacyTransitionTo(ScrimState.AOD);
+@@ -455,13 +457,14 @@ public class ScrimControllerTest extends SysuiTestCase {
+     @Test
+     public void transitionToAod_afterDocked_ignoresAlwaysOnAndUpdatesFrontAlpha() {
+         // Assert that setting the AOD front scrim alpha doesn't take effect in a non-AOD state.
++        useOpaqueSurface();
+         mScrimController.legacyTransitionTo(ScrimState.KEYGUARD);
+         mScrimController.setAodFrontScrimAlpha(0.5f);
+         finishAnimationsImmediately();
+ 
+         assertScrimAlpha(Map.of(
+                 mScrimInFront, TRANSPARENT,
+-                mScrimBehind, SEMI_TRANSPARENT));
++                mScrimBehind, OPAQUE));
+ 
+         // ... and doesn't take effect when disabled always_on
+         mAlwaysOnEnabled = false;
+@@ -1449,24 +1452,26 @@ public class ScrimControllerTest extends SysuiTestCase {
+ 
+     @Test
+     public void testScrimsVisible_whenShadeVisibleOnLockscreen() {
++        useOpaqueSurface();
+         mScrimController.legacyTransitionTo(ScrimState.KEYGUARD);
+         mScrimController.setQsPosition(0.25f, 300);
+ 
+         assertScrimAlpha(Map.of(
+-                mScrimBehind, SEMI_TRANSPARENT,
++                mScrimBehind, OPAQUE,
+                 mNotificationsScrim, SEMI_TRANSPARENT,
+                 mScrimInFront, TRANSPARENT));
+     }
+ 
+     @Test
+     public void testNotificationScrimTransparent_whenOnLockscreen() {
++        useOpaqueSurface();
+         mScrimController.legacyTransitionTo(ScrimState.KEYGUARD);
+         // even if shade is not pulled down, panel has expansion of 1 on the lockscreen
+         mScrimController.setRawPanelExpansionFraction(1);
+         mScrimController.setQsPosition(0f, /*qs panel bottom*/ 0);
+ 
+         assertScrimAlpha(Map.of(
+-                mScrimBehind, SEMI_TRANSPARENT,
++                mScrimBehind, OPAQUE,
+                 mNotificationsScrim, TRANSPARENT));
+     }
+ 
+@@ -1939,6 +1944,12 @@ public class ScrimControllerTest extends SysuiTestCase {
+      * If {@link #mNotificationsScrim} is not passed in the map
+      * we assume it must be transparent
+      */
++    /** As in the real themes. The lock screen has this colour behind it, not the wallpaper. */
++    private void useOpaqueSurface() {
++        mSurfaceColor = 0xff112233;
++        mConfigurationController.notifyThemeChanged();
++    }
++
+     private void assertScrimAlpha(Map<ScrimView, Integer> scrimToAlpha) {
+         // Check single scrim visibility.
+         if (!scrimToAlpha.containsKey(mNotificationsScrim)) {
 diff --git a/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/data/repository/KeyguardBlueprintRepositoryKosmos.kt b/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/data/repository/KeyguardBlueprintRepositoryKosmos.kt
-index bedaa32d4a5d7cb2e209e158d723ad0a2525cc9a..6dade86983207d62078774e4200739725626e5ae 100644
+index bedaa32d4a5d7cb2e209e158d723ad0a2525cc9a..cf15122f655d6aa7da0ceb4a09d9e291a4900e22 100644
 --- a/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/data/repository/KeyguardBlueprintRepositoryKosmos.kt
 +++ b/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/data/repository/KeyguardBlueprintRepositoryKosmos.kt
 @@ -69,7 +69,6 @@ val Kosmos.defaultKeyguardBlueprint by
@@ -8247,10 +8384,11 @@ index bedaa32d4a5d7cb2e209e158d723ad0a2525cc9a..6dade86983207d62078774e420073972
              defaultAmbientIndicationAreaSection = Optional.of(mock()),
              defaultSettingsPopupMenuSection = mock(),
              defaultStatusBarSection = mock(),
-@@ -80,6 +79,7 @@ val Kosmos.defaultKeyguardBlueprint by
+@@ -80,6 +79,8 @@ val Kosmos.defaultKeyguardBlueprint by
              clockSection = keyguardClockSection,
              smartspaceSection = keyguardSmartspaceSection,
              keyguardSliceViewSection = mock(),
++            defaultShortcutsSection = mock(),
 +            lockscreenCrossSection = mock(),
              udfpsAccessibilityOverlaySection = mock(),
              accessibilityActionsSection = mock(),
