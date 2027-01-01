@@ -749,12 +749,12 @@ index 0000000..dacaef0
 +        Resources resources = context.getResources();
 +        mState = state;
 +        mEnabled = resources.getBoolean(R.bool.places_framed_lists);
-+        mRadius = resources.getDimension(R.dimen.jos_radius);
++        mRadius = resources.getDimension(org.jesusos.design.R.dimen.jos_radius);
 +        mMargin = resources.getDimensionPixelSize(R.dimen.places_list_margin);
 +        mInset = resources.getDimensionPixelSize(R.dimen.places_inset);
 +        mLine.setStyle(Paint.Style.STROKE);
-+        mLine.setStrokeWidth(resources.getDimension(R.dimen.jos_border));
-+        mLine.setColor(context.getColor(R.color.jos_border));
++        mLine.setStrokeWidth(resources.getDimension(org.jesusos.design.R.dimen.jos_border));
++        mLine.setColor(context.getColor(org.jesusos.design.R.color.jos_border));
 +    }
 +
 +    private boolean isActive() {
@@ -1670,9 +1670,9 @@ index 0000000..9b794b6
 +        mSquaresWidth = Math.round(steps * (side + gap));
 +        mSquaresHeight = Math.round(side);
 +        mDrawable = new SquaresDrawable(steps, false, side, gap,
-+                getResources().getDimension(R.dimen.jos_border));
-+        mDrawable.setColors(context.getColor(R.color.jos_accent),
-+                context.getColor(R.color.jos_border));
++                getResources().getDimension(org.jesusos.design.R.dimen.jos_border));
++        mDrawable.setColors(context.getColor(org.jesusos.design.R.color.jos_accent),
++                context.getColor(org.jesusos.design.R.color.jos_border));
 +        mSquares.setBackground(mDrawable);
 +    }
 +
@@ -1859,7 +1859,7 @@ index 0000000..619288e
 +    static Drawable tintTypeIcon(Context context, Drawable icon) {
 +        if (icon == null || !isEnabled(context)) return icon;
 +        Drawable tinted = icon.mutate();
-+        tinted.setTint(context.getColor(R.color.jos_accent));
++        tinted.setTint(context.getColor(org.jesusos.design.R.color.jos_accent));
 +        return tinted;
 +    }
 +}
