@@ -199,7 +199,7 @@ uses the phone's own palette and font.
 - **Picture.** A thin frame exactly around the picture, 4:3 or 16:9. Double tap to switch cameras;
   TalkBack has an action for it. Dragging after the second tap still zooms.
 - **More settings.** Tap the title in the frame for aspect ratio, effects, grid, video options and
-  the camera's settings page.
+  the camera's settings page. The lens buttons go while these are open.
 - **Photo and video.** One line with what the camera uses now. Tap flash or timer to change it, and
   touch and hold flash for the torch. Ask is a tile beside the shutter.
 - **Pro.** Tiles for sensitivity, exposure time, exposure compensation, flash and timer. Each opens
