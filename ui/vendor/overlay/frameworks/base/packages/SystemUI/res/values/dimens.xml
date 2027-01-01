@@ -8,9 +8,9 @@
     <dimen name="status_bar_icon_container_height">22sp</dimen>
     <dimen name="status_bar_clock_size">13sp</dimen>
     <dimen name="status_bar_padding_start">8dp</dimen>
-    <dimen name="status_bar_padding_end">8dp</dimen>
+    <dimen name="status_bar_padding_end">0dp</dimen>
     <dimen name="status_bar_icons_padding_start">8dp</dimen>
-    <dimen name="status_bar_icons_padding_end">8dp</dimen>
+    <dimen name="status_bar_icons_padding_end">0dp</dimen>
     <!-- Quick Settings -->
     <dimen name="common_tile_default_active_icon_corner_radius">8dp</dimen>
     <dimen name="common_tile_default_active_tile_corner_radius">12dp</dimen>

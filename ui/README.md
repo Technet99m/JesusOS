@@ -39,7 +39,10 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
 
 - **SystemUI:** six exact palettes (Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest),
   chosen in Wallpaper & style. Any other colour, or raised contrast, keeps stock Material You.
-  Bordered modules behind the clock and system icons, and borders on tiles and notifications.
+  Borders on tiles and notifications.
+- **Status bar:** framed modules with their own background: the time in lilac, one notification
+  count, the connection icons and the battery as five squares. The battery turns pink from 20%
+  and shows a bolt while charging. The lock screen and the shade keep a plain bar.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
