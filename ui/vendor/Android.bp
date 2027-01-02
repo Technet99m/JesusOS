@@ -48,3 +48,15 @@ android_app {
         enabled: false,
     },
 }
+
+// The look of permission requests. It changes styles only, and only those that
+// PermissionController offers to overlays. Android ignores an overlay's value if the app has one for
+// a newer version, so the styles are marked for this one. A lower minimum keeps that mark.
+runtime_resource_overlay {
+    name: "JesusPermissionControllerOverlay",
+    manifest: "permission/AndroidManifest.xml",
+    resource_dirs: ["permission/res"],
+    sdk_version: "current",
+    min_sdk_version: "30",
+    product_specific: true,
+}

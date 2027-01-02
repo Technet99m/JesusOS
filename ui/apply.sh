@@ -47,6 +47,7 @@ projects+=(packages/apps/Dialer)
 projects+=(packages/apps/DeskClock)
 
 # Look at every project before touching any, so a conflict never leaves half a theme.
+projects+=(packages/apps/Twelve)
 failed=0
 projects+=(packages/apps/Messaging)
 for project in "${projects[@]}"; do

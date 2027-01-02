@@ -6,7 +6,7 @@ Requires API 34 for the system colour roles.
 
 ## Use it
 
-In the platform, add the `JesusDesign` library to `static_libs`. An app that is also built outside the platform can copy `res/` and use the styles alone. The square slider, framed group and cross need the library.
+In the platform, add the `JesusDesign` library to `static_libs`. An app that is also built outside the platform can copy `res/` and use the styles alone. The square slider, framed group, cross and cassette need the library.
 
 ```sh
 cp -r ui/design/res/. apps/JesusAssistant/res/
@@ -51,8 +51,9 @@ Spacing is 4, 8, 12, 16 and 24dp (`jos_space_1` to `jos_space_6`). Corners are 1
 | Slider       | `JosSlider` on a `SeekBar`                       | Ten squares. Any value above zero fills at least one. Android still handles touch, keys and TalkBack. |
 | Framed group | `org.jesusos.design.FramedGroup`, `app:josTitle` | The title sits in the border and is a heading. `app:josActive` makes the border bright for one group. |
 | Cross        | `org.jesusos.design.CrossView`, `app:josFilled`  | Fills from the bottom. TalkBack skips it, so put the meaning in text beside it.                       |
+| Cassette     | `org.jesusos.design.CassetteView`, `setPlaying`  | 25 by 15 squares. The reels turn only while playing and visible. TalkBack skips it.                   |
 
-`SquaresDrawable` also draws other counts and upright bars, for example the battery. Layout `controls.xml` shows all of them.
+`SquaresDrawable` also draws other counts and upright bars, for example the battery. R8 does not see a class that only a drawable names, so an app that shrinks its code needs `-keep class org.jesusos.design.SquaresDrawable { <init>(); }`. Layout `controls.xml` shows all of them.
 
 ![Square controls and the same kit on an Ask screen](screenshots/controls.webp)
 
