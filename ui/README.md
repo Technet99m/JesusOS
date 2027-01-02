@@ -41,7 +41,7 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   chosen in Wallpaper & style. Any other colour, or raised contrast, keeps stock Material You.
   Borders on tiles and pop-up notifications.
 - **Status bar:** framed modules with their own background: the time in lilac, one notification
-  count, the connection icons and the battery as five squares. The battery turns pink from 20%
+  count, the connection icons and the battery as five squares. The battery turns pink from 15%
   and shows a bolt while charging. The lock screen and the shade keep a plain bar.
 - Lock screen PIN, pattern and password: framed tiles under a small cross, one square per digit, and
   a pattern that joins into one shape. A wrong try is pink and says so in words. During a lockout the
@@ -66,6 +66,15 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   icon opens Android's volume settings, which also have the ringer.
 - **New notifications:** a small window in the top right corner with the app's name in its border. Calls,
   alarms and notifications with their own view keep Android's pop-up and its buttons.
+- **Low battery:** a small pink window in the same corner at 15% and at 5%. Tapping it turns on
+  Battery Saver, and it goes away by itself.
+- **Screenshot:** a framed bar at the bottom with the picture and Share, Edit, Ask and Delete. Ask
+  hands the picture to quick-chat, which shows it before anything is sent. Capture more gets its own
+  row where Android offers it. The bar goes away by itself.
+- **Text menu:** one row with Cut, Copy, Paste and Rewrite. Everything else that Android or an app
+  offers is behind the button at its end. Menus without Cut, Copy or Paste keep Android's order.
+- **Permission requests:** a framed list at the bottom, every choice in the same plain row. This is an
+  overlay with styles only (`vendor/permission`); Android still asks, enforces and blocks covered taps.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
@@ -86,6 +95,11 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   prompt, and tapping an earlier result puts its exact value into the current calculation. **f(x)**
   shows the scientific keys and the overflow menu clears the log. Colours are system roles, so it
   follows the chosen palette and light mode. The package, view IDs and math are the originals.
+- **Twelve (Music):** the player shows a cassette whose reels turn while music plays, in place of
+  the cover. Below it are the song, a seek bar of squares, shuffle, repeat and queue, and large
+  previous, pause and next tiles. Speed, song details, equalizer, visualizer, favourite and lyrics
+  are still there. The library, queue and mini player keep their layout and use JetBrains Mono. The
+  home screen widget is not changed.
 - **DocumentsUI:** Files opens on **places**: Photos, Videos, Music, Downloads, Documents and
   Recordings, with their size and ten squares for their share of the used storage. The sizes are
   sums from MediaStore, read in the background. Like the lists they open, they include an SD card,
