@@ -235,6 +235,21 @@ index 0000000000000000000000000000000000000000..94896fb9d4ff5df2429c9185215cd5fa
 +        android:fillColor="?attr/keyIconTint"
 +        android:pathData="M4,10h2v4h12v-4h2v6H4z" />
 +</vector>
+diff --git a/java/res/layout/suggestions_strip.xml b/java/res/layout/suggestions_strip.xml
+index cd9184a4f8c326ae652d75aa92ad3dbe51080cbc..d95ee853299a52275492e6624a0bbaebfc2e754c 100644
+--- a/java/res/layout/suggestions_strip.xml
++++ b/java/res/layout/suggestions_strip.xml
+@@ -48,8 +48,8 @@
+             android:id="@+id/important_notice_title"
+             android:layout_width="match_parent"
+             android:layout_height="match_parent"
+-            android:padding="6sp"
+-            android:textSize="16sp"
++            android:padding="6dp"
++            android:textSize="16dp"
+             style="?attr/suggestionWordStyle" />
+     </LinearLayout>
+     <com.android.inputmethod.latin.suggestions.InlineSuggestionsStrip
 diff --git a/java/res/values-land/themes-jesusos.xml b/java/res/values-land/themes-jesusos.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..0a1ec2eae16519352341996cb84ddfc56f7e1b3e
