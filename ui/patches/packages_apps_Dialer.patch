@@ -31,7 +31,7 @@ index b672ad9..2982ef4 100644
              return WindowInsetsCompat.CONSUMED;
          });
 diff --git a/java/com/android/dialer/app/calllog/CallLogFragment.java b/java/com/android/dialer/app/calllog/CallLogFragment.java
-index cd2371f..9729e34 100644
+index cd2371f..536cfb7 100644
 --- a/java/com/android/dialer/app/calllog/CallLogFragment.java
 +++ b/java/com/android/dialer/app/calllog/CallLogFragment.java
 @@ -37,6 +37,7 @@ import android.view.View;
@@ -67,7 +67,7 @@ index cd2371f..9729e34 100644
              new FilteredNumberAsyncQueryHandler(requireActivity()),
              activityType);
      recyclerView.setAdapter(adapter);
-+    if (!isCallLogActivity && callTypeFilter == CallLogQueryHandler.CALL_TYPE_ALL) {
++    if (isMainRecents()) {
 +      android.widget.EditText search = requireView().findViewById(R.id.phone_history_search);
 +      search.setVisibility(View.VISIBLE);
 +      // Focus can move while the IME stays open, without a new inset from the system.
@@ -104,12 +104,22 @@ index cd2371f..9729e34 100644
      if (adapter.getOnScrollListener() != null) {
        recyclerView.addOnScrollListener(adapter.getOnScrollListener());
      }
-@@ -486,6 +524,16 @@ public class CallLogFragment extends Fragment
+@@ -486,6 +524,26 @@ public class CallLogFragment extends Fragment
      }
    }
  
-+  /** An empty list must not take half of the height from the message. */
++  private boolean isMainRecents() {
++    return !isCallLogActivity && callTypeFilter == CallLogQueryHandler.CALL_TYPE_ALL;
++  }
++
++  /**
++   * An empty list must not take half of the height from the message in Recents. Voicemail keeps both
++   * parts, as its list can show an error without any calls.
++   */
 +  private void setListWeight(float weight) {
++    if (!isMainRecents()) {
++      return;
++    }
 +    LinearLayout.LayoutParams params =
 +        (LinearLayout.LayoutParams) recyclerView.getLayoutParams();
 +    if (params.weight != weight) {
