@@ -138,15 +138,16 @@ index 0b721aa..15bebd4 100644
  
      private fun rise(@DimenRes dimen: Int) = resources.getDimensionPixelSize(dimen).toFloat()
 diff --git a/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt b/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
-index f695e0a..39bedf9 100644
+index f695e0a..862409c 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
-@@ -6,8 +6,12 @@
+@@ -6,8 +6,13 @@
  package org.lineageos.setupwizard
  
  import android.content.Intent
 +import android.graphics.RenderEffect
 +import android.graphics.Shader
++import android.graphics.Typeface
  import android.os.Build
  import android.os.Bundle
 +import android.text.Spanned
@@ -154,7 +155,7 @@ index f695e0a..39bedf9 100644
  import android.util.TypedValue
  import android.view.View
  import android.view.ViewGroup
-@@ -51,6 +55,9 @@ class WelcomeActivity : SubBaseActivity() {
+@@ -51,6 +56,9 @@ class WelcomeActivity : SubBaseActivity() {
              setupEmergencyCallButton()
              setupDeviceInfoButton()
              setupSkipButton()
@@ -164,7 +165,7 @@ index f695e0a..39bedf9 100644
              fitBrandLogoToViewport()
          }
  
-@@ -63,6 +70,18 @@ class WelcomeActivity : SubBaseActivity() {
+@@ -63,6 +71,18 @@ class WelcomeActivity : SubBaseActivity() {
          welcomeTitle.text =
              if (SetupWizardUtils.isManagedProfile(this)) {
                  getString(R.string.setup_managed_profile_welcome_message)
@@ -183,6 +184,14 @@ index f695e0a..39bedf9 100644
              } else {
                  getString(R.string.setup_welcome_message, getString(R.string.os_name))
              }
+@@ -94,6 +114,7 @@ class WelcomeActivity : SubBaseActivity() {
+     private fun MaterialButton.applyChipStyle(label: CharSequence) {
+         text = label
+         contentDescription = null
++        typeface = Typeface.create("variable-label-large-emphasized", Typeface.NORMAL)
+         setTextSize(
+             TypedValue.COMPLEX_UNIT_PX,
+             resources.getDimension(R.dimen.welcome_chip_text_size),
 diff --git a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
 index 2c716dc..c7b8b92 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
@@ -203,10 +212,10 @@ index 2c716dc..c7b8b92 100644
          }
 diff --git a/app/src/main/java/org/lineageos/setupwizard/base/SetupLog.kt b/app/src/main/java/org/lineageos/setupwizard/base/SetupLog.kt
 new file mode 100644
-index 0000000..ace1601
+index 0000000..a1603ff
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/setupwizard/base/SetupLog.kt
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,128 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -223,7 +232,11 @@ index 0000000..ace1601
 +import android.text.style.ForegroundColorSpan
 +import android.text.style.StyleSpan
 +import android.view.Gravity
++import android.view.View
++import android.view.ViewGroup.MarginLayoutParams
++import androidx.core.view.updateLayoutParams
 +import com.google.android.setupdesign.GlifLayout
++import com.google.android.setupdesign.R as SudR
 +import org.lineageos.setupwizard.EXTRA_ACTION_ID
 +import org.lineageos.setupwizard.EXTRA_RESULT_CODE
 +import org.lineageos.setupwizard.EXTRA_SCRIPT_URI
@@ -302,13 +315,33 @@ index 0000000..ace1601
 +        layout.setHeaderText(lines)
 +        header.apply {
 +            gravity = Gravity.START
-+            textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
++            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
 +            maxLines = Int.MAX_VALUE
 +            textSize = 17f
 +            setLineSpacing(0f, 1.35f)
 +            setTextColor(context.getColor(R.color.jos_text_muted))
++            updateLayoutParams<MarginLayoutParams> {
++                topMargin = maxOf(topMargin, backButtonBottom(layout))
++            }
 +        }
 +        return true
++    }
++
++    // The button floats over the page. Other setup pages have an icon there, these have only text.
++    private fun backButtonBottom(layout: GlifLayout): Int {
++        val button =
++            layout.findManagedViewById<View>(SudR.id.sud_layout_floating_back_button_container)
++        if (button == null || button.visibility != View.VISIBLE) return 0
++        val resources = layout.resources
++        val size =
++            resources.getDimensionPixelSize(SudR.dimen.sud_glif_expressive_back_button_height)
++        val gap =
++            resources.getDimensionPixelSize(SudR.dimen.sud_glif_expressive_back_button_margin_top)
++        // The empty label grows with the font size and would stretch the circle.
++        layout.findManagedViewById<View>(SudR.id.sud_floating_back_button)?.updateLayoutParams {
++            height = size
++        }
++        return (button.layoutParams as MarginLayoutParams).topMargin + size + gap
 +    }
 +}
 diff --git a/app/src/main/java/org/lineageos/setupwizard/wizardmanager/WizardManager.kt b/app/src/main/java/org/lineageos/setupwizard/wizardmanager/WizardManager.kt
@@ -338,7 +371,7 @@ index 49c1e7a..a081307 100644
          intent.putExtra(EXTRA_WIZARD_BUNDLE, wizardBundle)
          intent.addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
 diff --git a/app/src/main/res/layout-w600dp/welcome_activity.xml b/app/src/main/res/layout-w600dp/welcome_activity.xml
-index 946b94d..48e12bd 100644
+index 946b94d..83abf7b 100644
 --- a/app/src/main/res/layout-w600dp/welcome_activity.xml
 +++ b/app/src/main/res/layout-w600dp/welcome_activity.xml
 @@ -9,6 +9,7 @@
@@ -404,7 +437,7 @@ index 946b94d..48e12bd 100644
  
              <com.google.android.material.button.MaterialButton
                  android:id="@+id/start"
-@@ -80,12 +96,12 @@
+@@ -80,12 +96,13 @@
                  android:insetBottom="0dp"
                  android:minWidth="@dimen/welcome_wide_start_button_min_width"
                  android:minHeight="@dimen/welcome_footer_button_size"
@@ -414,6 +447,7 @@ index 946b94d..48e12bd 100644
 -                app:iconGravity="textStart"
 -                app:iconPadding="@dimen/welcome_start_button_icon_padding"
 -                app:iconSize="@dimen/welcome_start_button_icon_size" />
++                android:fontFamily="variable-label-large-emphasized"
 +                android:text="@string/first_begin"
 +                android:textColor="#191724"
 +                android:textAllCaps="false"
@@ -470,8 +504,62 @@ index 648960e..48fb82e 100644
              <ImageView
                  android:id="@+id/swipe_hint_icon"
                  android:layout_width="@dimen/swipe_hint_icon_size"
+diff --git a/app/src/main/res/layout/setup_navigation.xml b/app/src/main/res/layout/setup_navigation.xml
+index 65b148b..88be5e3 100644
+--- a/app/src/main/res/layout/setup_navigation.xml
++++ b/app/src/main/res/layout/setup_navigation.xml
+@@ -50,18 +50,20 @@
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/mode_gesture"
+-                style="@style/Widget.Material3Expressive.Button.TonalButton"
++                style="@style/SetupModeButton"
+                 android:layout_width="0dp"
+                 android:layout_height="@dimen/connected_button_height"
+                 android:layout_weight="1"
++                android:fontFamily="variable-label-large-emphasized"
+                 android:text="@string/gesture_navigation_short" />
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/mode_sw_keys"
+-                style="@style/Widget.Material3Expressive.Button.TonalButton"
++                style="@style/SetupModeButton"
+                 android:layout_width="0dp"
+                 android:layout_height="@dimen/connected_button_height"
+                 android:layout_weight="1"
++                android:fontFamily="variable-label-large-emphasized"
+                 android:text="@string/navbar_navigation_short" />
+ 
+         </com.google.android.material.button.MaterialButtonToggleGroup>
+diff --git a/app/src/main/res/layout/setup_theme.xml b/app/src/main/res/layout/setup_theme.xml
+index 979241c..02e506f 100644
+--- a/app/src/main/res/layout/setup_theme.xml
++++ b/app/src/main/res/layout/setup_theme.xml
+@@ -58,18 +58,20 @@
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/mode_dark"
+-                style="@style/Widget.Material3Expressive.Button.TonalButton"
++                style="@style/SetupModeButton"
+                 android:layout_width="0dp"
+                 android:layout_height="@dimen/connected_button_height"
+                 android:layout_weight="1"
++                android:fontFamily="variable-label-large-emphasized"
+                 android:text="@string/dark" />
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/mode_light"
+-                style="@style/Widget.Material3Expressive.Button.TonalButton"
++                style="@style/SetupModeButton"
+                 android:layout_width="0dp"
+                 android:layout_height="@dimen/connected_button_height"
+                 android:layout_weight="1"
++                android:fontFamily="variable-label-large-emphasized"
+                 android:text="@string/light" />
+ 
+         </com.google.android.material.button.MaterialButtonToggleGroup>
 diff --git a/app/src/main/res/layout/welcome_activity.xml b/app/src/main/res/layout/welcome_activity.xml
-index f5f1c11..2eac266 100644
+index f5f1c11..8043b79 100644
 --- a/app/src/main/res/layout/welcome_activity.xml
 +++ b/app/src/main/res/layout/welcome_activity.xml
 @@ -8,7 +8,8 @@
@@ -536,7 +624,7 @@ index f5f1c11..2eac266 100644
  
              <Space
                  android:layout_width="0dp"
-@@ -86,12 +102,12 @@
+@@ -86,12 +102,13 @@
                  android:insetTop="0dp"
                  android:insetBottom="0dp"
                  android:minHeight="@dimen/welcome_footer_button_size"
@@ -546,6 +634,7 @@ index f5f1c11..2eac266 100644
 -                app:iconGravity="textStart"
 -                app:iconPadding="@dimen/welcome_start_button_icon_padding"
 -                app:iconSize="@dimen/welcome_start_button_icon_size" />
++                android:fontFamily="variable-label-large-emphasized"
 +                android:text="@string/first_begin"
 +                android:textColor="#191724"
 +                android:textAllCaps="false"
@@ -557,10 +646,10 @@ index f5f1c11..2eac266 100644
  </com.google.android.setupdesign.GlifLayout>
 diff --git a/app/src/main/res/values/first_start.xml b/app/src/main/res/values/first_start.xml
 new file mode 100644
-index 0000000..32c58c9
+index 0000000..e0f2733
 --- /dev/null
 +++ b/app/src/main/res/values/first_start.xml
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,31 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -577,4 +666,18 @@ index 0000000..32c58c9
 +    <string name="first_ready">Getting ready</string>
 +    <string name="first_amen">Amen</string>
 +    <string name="first_enter">Enter</string>
++
++    <!-- Setup's library looks this up for the buttons at the bottom, such as Next. -->
++    <string name="setup_compat_footer_button_font_family" translatable="false">variable-label-large-emphasized</string>
++    <!-- Fits large text and long names. The label is centered, so small ones look the same. -->
++    <style name="SetupModeButton" parent="Widget.Material3Expressive.Button.TonalButton">
++        <item name="android:paddingStart">12dp</item>
++        <item name="android:paddingTop">4dp</item>
++        <item name="android:paddingEnd">12dp</item>
++        <item name="android:paddingBottom">4dp</item>
++        <item name="android:autoSizeTextType">uniform</item>
++        <item name="android:autoSizeMinTextSize">8dp</item>
++        <item name="android:autoSizeMaxTextSize">14sp</item>
++        <item name="android:autoSizeStepGranularity">0.25dp</item>
++    </style>
 +</resources>
