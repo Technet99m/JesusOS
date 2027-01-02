@@ -1085,18 +1085,22 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                                 + " "
                                 + problem(state);
         boolean fresh = !key.equals(drawn), atEnd = !scroll.canScrollVertically(1);
+        boolean arrived = LiveAsk.arrived(askShown, ask);
+        int place = -1;
         if (fresh) {
             // Only another view of the chat starts over. Its end must not move the text away from
             // someone who reads it.
             boolean same = drawn.startsWith(full + " ") && !empty;
-            int place = full && same && !atEnd ? scroll.getScrollY() : -1;
+            boolean reading = !atEnd || ask != null && !arrived;
+            if (full && same && reading) place = scroll.getScrollY();
             drawn = key;
             growing = null;
             growingSteps = null;
             shownSteps = shownAsk = "";
             body.removeAllViews();
             if (!empty) build(body, chat, state, full, diff);
-            if (place >= 0) scroll.post(() -> scroll.scrollTo(0, place));
+            int kept = place;
+            if (kept >= 0) scroll.post(() -> scroll.scrollTo(0, kept));
         }
         scroll.setVerticalScrollBarEnabled(full);
         scroll.setVisibility(empty ? View.GONE : View.VISIBLE);
@@ -1118,10 +1122,10 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         }
         // A request is read from its start. After that the user scrolls. Picking an answer or
         // drawing the same request again moves nothing.
-        boolean arrived = LiveAsk.arrived(askShown, ask);
         askShown = ask;
         if (full && ask != null) {
-            if (fresh || arrived && atEnd) scroll.post(() -> start(scroll, body));
+            if (arrived ? fresh || atEnd : fresh && place < 0)
+                scroll.post(() -> start(scroll, body));
         } else if (full && (fresh || atEnd) && (state.live() || fresh))
             follow(scroll, state, body, fresh);
         else if (!full && state.live() && ask == null) follow(scroll, state, body, false);
