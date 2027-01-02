@@ -15,7 +15,8 @@ mkdir "$work/platform" "$work/classes"
 # Take the palette and gesture policy out of the patch, so the test covers what is really applied.
 git init -q "$work/base"
 git -C "$work/base" apply --include='*/theme/NamedPalette.java' --include='*/shade/QuickPulldown.java' --include='*/shade/ShadeLayout.java' --include='*/viewmodel/LockscreenGroup.java' "$ui/patches/frameworks_base.patch"
-find "$work/base/packages" "$ui/tests" -name '*.java' -print0 |
+git -C "$work/base" apply --include='*/homepage/Accent.java' "$ui/patches/packages_apps_Settings.patch"
+find "$work/base/packages" "$work/base/src" "$ui/tests" -name '*.java' -print0 |
   xargs -0 javac -encoding UTF-8 -d "$work/classes" \
     "$ui"/vendor/fetch/src/org/jesusos/fetch/{ProcStat,History,Units,Sampler,Live}.java \
     "$ui"/design/src/org/jesusos/design/{Squares,Cassette}.java \
@@ -90,6 +91,7 @@ if (($#)); then
   python3 -IB "$ui/tests/branding.py" "$work/platform"
   python3 -IB "$ui/tests/dialer_icons.py" "$work/platform/packages/apps/Dialer" "$work/dialer-icons"
   java -cp "$work/classes" com.android.settings.vpn2.WireGuardScreenCheck "$work/platform"
+  java -cp "$work/classes" com.android.settings.homepage.HomeScreenCheck "$work/platform"
   if "$ui/apply.sh" apply "$work/platform" >/dev/null 2>&1; then
     echo "applied twice" >&2
     exit 1

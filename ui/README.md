@@ -74,6 +74,9 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
   offers is behind the button at its end. Menus without Cut, Copy or Paste keep Android's order.
 - **Permission requests:** a framed list at the bottom, every choice in the same plain row. This is an
   overlay with styles only (`vendor/permission`); Android still asks, enforces and blocks covered taps.
+- **Settings main screen:** four framed groups with the current value at the end of each row. Modes
+  moved to the Notifications page. About phone, Accessibility, Accounts and Safety & emergency moved
+  to the System page.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
