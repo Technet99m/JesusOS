@@ -24,6 +24,14 @@ enum LivePlace {
     }
 
     /**
+     * Where the line goes from here. While a tap on Undo is {@code pending}, it stays, so that it
+     * takes a second tap. Moving would also leave a guard, and Phone Use would refuse the edit.
+     */
+    LivePlace next(boolean keyboard, boolean undo, boolean pending) {
+        return pending ? this : of(keyboard, undo);
+    }
+
+    /**
      * Whether the line lets go of a part of the app by going there. A tap meant for Undo may be on
      * its way.
      */

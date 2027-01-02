@@ -44,7 +44,7 @@ final class LiveLine {
     private LinearLayout line;
     private WindowManager.LayoutParams params;
     private LivePlace place;
-    private boolean keyboard, undo;
+    private boolean keyboard, undo, pending;
 
     LiveLine(Context app, Listener listener) {
         this.app = app;
@@ -127,9 +127,11 @@ final class LiveLine {
                 : status(app, state, false);
     }
 
-    void show(List<LiveChat> chats, LiveChat replaced) {
+    /** With {@code pending}, Undo was tapped and the line waits where it is for the edit. */
+    void show(List<LiveChat> chats, LiveChat replaced, boolean pending) {
         if (line == null && !add()) return;
         undo = replaced != null;
+        this.pending = pending;
         place();
         List<LiveChat> order = sorted(chats);
         List<String[]> parts = new ArrayList<>();
@@ -296,7 +298,7 @@ final class LiveLine {
      * the keyboard is gone. So does the room that apps leave for it.
      */
     private void place() {
-        LivePlace next = LivePlace.of(keyboard, undo);
+        LivePlace next = place.next(keyboard, undo, pending);
         if (next == place) return;
         Runnable shield = place.uncovers(next) ? shield() : () -> {};
         place = next;

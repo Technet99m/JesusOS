@@ -6,7 +6,7 @@ package org.jesusos.assistant;
  */
 final class LiveUndo<C> {
     private C held;
-    private boolean tapped;
+    private boolean tapped, interrupted;
 
     /** The chat that Undo belongs to, or null. */
     C held() {
@@ -17,7 +17,7 @@ final class LiveUndo<C> {
     C offer(C next) {
         C old = held == next ? null : held;
         held = next;
-        tapped = false;
+        tapped = interrupted = false;
         return old;
     }
 
@@ -28,7 +28,17 @@ final class LiveUndo<C> {
         return true;
     }
 
-    /** Whether the Undo on offer was tapped. */
+    /** Something else took the line's place. A tap that still waits must not edit behind it. */
+    void interrupt() {
+        interrupted = tapped;
+    }
+
+    /** Whether the tap may still start the edit. {@code free} says that nothing is in its way. */
+    boolean starts(boolean free) {
+        return tapped && !interrupted && free;
+    }
+
+    /** Whether the Undo on offer was tapped. The line does nothing else then. */
     boolean tapped() {
         return tapped;
     }
@@ -37,7 +47,7 @@ final class LiveUndo<C> {
     C end() {
         C old = held;
         held = null;
-        tapped = false;
+        tapped = interrupted = false;
         return old;
     }
 

@@ -179,6 +179,28 @@ public final class LiveReplyStateTest {
         check(undo.tap() && "c".equals(undo.offer("d")) && !undo.tapped() && undo.tap());
     }
 
+    /** What may happen between the tap on Undo and the edit. */
+    private static void pendingUndo() {
+        LiveUndo<String> undo = new LiveUndo<>();
+        check(!undo.starts(true));
+        undo.offer("a");
+        // Hiding the line before the tap, as for a rotation, doesn't spoil the next tap.
+        undo.interrupt();
+        check(!undo.starts(true) && undo.tap() && undo.starts(true));
+        check(!undo.starts(false));
+        // The keyboard may close meanwhile. The line stays, without a guard in Phone Use's way.
+        LivePlace held = LivePlace.TOP.next(false, true, undo.tapped());
+        check(held == LivePlace.TOP && !LivePlace.TOP.uncovers(held));
+        // Another window came and went. The line is back, but the tap no longer counts.
+        undo.interrupt();
+        check(undo.tapped() && !undo.starts(true));
+        undo.end();
+        check(LivePlace.TOP.next(false, false, undo.tapped()) == LivePlace.BOTTOM);
+        check(LivePlace.TOP.next(true, false, undo.tapped()) == LivePlace.AWAY);
+        undo.offer("b");
+        check(undo.tap() && undo.starts(true));
+    }
+
     /** A tap on Undo that comes too late must not reach the app, also if the line is gone. */
     private static void expire() {
         check(expired(List.of("a"), true).equals("hidden, guard"));
@@ -480,6 +502,7 @@ public final class LiveReplyStateTest {
         touch();
         place();
         undoPlace();
+        pendingUndo();
         expire();
         System.out.println("Live reply state checks passed");
     }

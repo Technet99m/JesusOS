@@ -996,6 +996,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         // tap guard can't do that here: Phone Use refuses an app with another window over it.
         main.removeCallbacks(undoing);
         main.postDelayed(undoing, ViewConfiguration.getDoubleTapTimeout());
+        render();
     }
 
     private void undoOver() {
@@ -1011,7 +1012,14 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     private void takeBack() {
         if (!undo.tapped()) return;
         LiveChat c = undo.held();
-        if (!canUndo(c)) {
+        boolean free =
+                line.shown()
+                        && !list.shown()
+                        && !steps.pendingSheet()
+                        && !wanted()
+                        && clear()
+                        && !locked();
+        if (!undo.starts(free && canUndo(c))) {
             undoOver();
             return;
         }
@@ -1168,6 +1176,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     /** The line was tapped. One chat opens, and several are listed first. */
     @Override
     public void onLineTap() {
+        if (undo.tapped()) return;
         Runnable shield = line.shield();
         moved(
                 () -> {
@@ -1182,6 +1191,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     @Override
     public void onLineUp() {
+        if (undo.tapped()) return;
         list.all(chats);
         render();
     }
@@ -1613,8 +1623,8 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         list.refresh(chats);
         boolean wanted = wanted();
         if (!wanted && !list.shown() && clear() && !chats.isEmpty())
-            line.show(chats, undo.held());
-        else line.hide();
+            line.show(chats, undo.held(), undo.tapped());
+        else hideLine();
         if (!wanted) {
             card.remove();
             return;
@@ -1688,8 +1698,13 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         if (sheet == activity) fold();
     }
 
-    private void rebuild() {
+    private void hideLine() {
+        undo.interrupt();
         line.hide();
+    }
+
+    private void rebuild() {
+        hideLine();
         // Someone who is typing goes on typing after the rotation.
         if (card.typing() && steps.writing()) opening = true;
         card.remove();
