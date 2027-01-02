@@ -77,6 +77,9 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
     private String shownSteps = "", shownAsk = "", shownActs = "";
     private LiveChat shownChat;
 
+    /** The request in the body, or null. */
+    private LiveAsk askShown;
+
     /** Whether the small card hides a part of the open approval. */
     private boolean clipped;
 
@@ -235,6 +238,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         ((ImageView) old.findViewById(R.id.live_picture)).setImageBitmap(null);
         panel = null;
         drawn = shownSteps = shownAsk = shownActs = "";
+        askShown = null;
         clipped = false;
         growing = null;
         growingSteps = null;
@@ -1094,7 +1098,6 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             if (!empty) build(body, chat, state, full, diff);
             if (place >= 0) scroll.post(() -> scroll.scrollTo(0, place));
         }
-        String askedBefore = shownAsk;
         scroll.setVerticalScrollBarEnabled(full);
         scroll.setVisibility(empty ? View.GONE : View.VISIBLE);
         visible(R.id.live_more, false);
@@ -1113,16 +1116,17 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             growing.view.setVisibility(answer.isEmpty() ? View.GONE : View.VISIBLE);
             asked(body.findViewById(R.id.live_ask), chat, ask, acts, full, compose);
         }
-        // Picking an answer isn't a new request.
-        boolean asked =
-                ask != null && (askedBefore.isEmpty() || !askedBefore.startsWith(ask.seen));
-        // A request is read from its start. After that the user scrolls.
+        // A request is read from its start. After that the user scrolls. Picking an answer or
+        // drawing the same request again moves nothing.
+        boolean arrived = LiveAsk.arrived(askShown, ask);
+        askShown = ask;
         if (full && ask != null) {
-            if (asked && (fresh || atEnd)) scroll.post(() -> start(scroll, body));
+            if (fresh || arrived && atEnd) scroll.post(() -> start(scroll, body));
         } else if (full && (fresh || atEnd) && (state.live() || fresh))
             follow(scroll, state, body, fresh);
         else if (!full && state.live() && ask == null) follow(scroll, state, body, false);
-        else if (!full && fresh) scroll.post(() -> scroll.scrollTo(0, 0));
+        // The card may still be at the end of the steps it followed.
+        else if (!full && (fresh || arrived)) scroll.post(() -> scroll.scrollTo(0, 0));
         if (!full && !compose && ask == null && !state.live()) panel.post(this::more);
     }
 

@@ -119,6 +119,11 @@ final class LiveAsk {
         return other != null && id.equals(other.id) && seen.equals(other.seen);
     }
 
+    /** Whether {@code now} is another request than the one shown before. */
+    static boolean arrived(LiveAsk before, LiveAsk now) {
+        return now != null && !now.same(before);
+    }
+
     /**
      * The touch that a click comes from. Clicks of a keyboard or a screen reader have none. A click
      * runs some time after its touch, when the next one may have begun already. Clicks and ends both

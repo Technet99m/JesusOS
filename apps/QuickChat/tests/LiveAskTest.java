@@ -105,6 +105,21 @@ public final class LiveAskTest {
         check(!g.takes(ask, touch.obscured(), touch.began(3100)));
     }
 
+    /** Only a new request moves the text to its start. */
+    private static void arrivals() {
+        Question color =
+                new Question("c", "Which?", List.of(new Choice("Red", "", "red")), false, true);
+        LiveAsk first = ask("a", "1", List.of(color)), again = ask("a", "1", List.of(color));
+        // After a run of steps, and after another request or a change of this one.
+        check(LiveAsk.arrived(null, first));
+        check(LiveAsk.arrived(first, ask("b", "1", List.of())));
+        check(LiveAsk.arrived(first, ask("a", "12", List.of(color))));
+        check(LiveAsk.arrived(ask("a", "12", List.of(color)), first));
+        // Not when it is drawn again, as after a tap on a choice, or when it is gone.
+        check(!LiveAsk.arrived(first, first) && !LiveAsk.arrived(first, again));
+        check(!LiveAsk.arrived(first, null) && !LiveAsk.arrived(null, null));
+    }
+
     /** Android may deliver the next touch before the click of the last one has run. */
     private static void queuedTouches() {
         LiveAsk ask = approval("access", "Exclude this app from Phone Use?", true);
@@ -193,6 +208,7 @@ public final class LiveAskTest {
     public static void main(String[] args) {
         guard();
         approvals();
+        arrivals();
         queuedTouches();
         touches();
         draft();
