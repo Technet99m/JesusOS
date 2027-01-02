@@ -40,9 +40,10 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
 - **SystemUI:** six exact palettes (Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest),
   chosen in Wallpaper & style. Any other colour, or raised contrast, keeps stock Material You.
   Borders on tiles and pop-up notifications.
-- **Status bar:** framed modules with their own background: the time in lilac, one notification
-  count, the connection icons and the battery as five squares. The battery turns pink from 15%
-  and shows a bolt while charging. The lock screen and the shade keep a plain bar.
+- **Status bar:** the unlocked phone and lock screen share framed modules for the time in lilac,
+  a notification count, the connection icons and the battery as five squares. The lock screen
+  counts only notifications Android allows there, including those beyond the first three lines.
+  The battery turns pink at 15% and shows a bolt while charging. The shade keeps a plain bar.
 - Lock screen PIN, pattern and password: framed tiles under a small cross, one square per digit, and
   a pattern that joins into one shape. A wrong try is pink and says so in words. During a lockout the
   cross takes the keypad's place, empties and fills from the bottom. Android still checks the

@@ -1446,6 +1446,105 @@ index c63869169ee3e72d017c84dbb89e8f6969c40141..1a0596ea51ec7f69ac1d5fc3aa24f7f8
  
              // GONE transition gets to 90% complete
              keyguardTransitionRepository.sendTransitionStep(
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewControllerTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewControllerTest.kt
+index 705de89674c6e0a32c64d9d6da9b54a7a4a7eb3d..aace8a32e479ec4233a1b98233bf5939ba601111 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewControllerTest.kt
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewControllerTest.kt
+@@ -17,6 +17,7 @@ package com.android.systemui.statusbar.phone
+ 
+ import android.app.StatusBarManager
+ import android.graphics.Insets
++import android.graphics.Rect
+ import android.os.UserHandle
+ import android.os.UserManager
+ import android.platform.test.annotations.DisableFlags
+@@ -24,8 +25,10 @@ import android.platform.test.annotations.EnableFlags
+ import android.provider.Settings
+ import android.testing.TestableLooper
+ import android.testing.TestableLooper.RunWithLooper
++import android.view.DisplayCutout
+ import android.view.LayoutInflater
+ import android.view.View
++import android.view.ViewGroup
+ import androidx.test.ext.junit.runners.AndroidJUnit4
+ import androidx.test.filters.SmallTest
+ import com.android.keyguard.CarrierTextController
+@@ -50,6 +53,7 @@ import com.android.systemui.keyguard.shared.model.TransitionState.FINISHED
+ import com.android.systemui.keyguard.shared.model.TransitionState.RUNNING
+ import com.android.systemui.keyguard.shared.model.TransitionState.STARTED
+ import com.android.systemui.keyguard.shared.model.TransitionStep
++import com.android.systemui.keyguard.ui.viewmodel.LockscreenCrossViewModel
+ import com.android.systemui.keyguard.ui.viewmodel.glanceableHubToLockscreenTransitionViewModel
+ import com.android.systemui.keyguard.ui.viewmodel.goneToGlanceableHubTransitionViewModel
+ import com.android.systemui.keyguard.ui.viewmodel.lockscreenToGlanceableHubTransitionViewModel
+@@ -68,7 +72,7 @@ import com.android.systemui.statusbar.events.systemStatusAnimationScheduler
+ import com.android.systemui.statusbar.layout.mockStatusBarContentInsetsProvider
+ import com.android.systemui.statusbar.phone.ui.StatusBarIconController
+ import com.android.systemui.statusbar.phone.ui.TintedIconManager
+-import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.batteryViewModelShowWhenChargingOrSettingFactory
++import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.batteryViewModelBasedOnSettingFactory
+ import com.android.systemui.statusbar.policy.ConfigurationController
+ import com.android.systemui.statusbar.policy.KeyguardStateController
+ import com.android.systemui.statusbar.policy.UserInfoController
+@@ -82,6 +86,7 @@ import com.android.systemui.util.time.FakeSystemClock
+ import com.google.common.collect.Range
+ import com.google.common.truth.Truth.assertThat
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
++import kotlinx.coroutines.flow.flowOf
+ import kotlinx.coroutines.test.TestScope
+ import kotlinx.coroutines.test.runCurrent
+ import kotlinx.coroutines.test.runTest
+@@ -120,6 +125,8 @@ class KeyguardStatusBarViewControllerTest : SysuiTestCase() {
+ 
+     @Mock private lateinit var iconManager: TintedIconManager
+ 
++    @Mock private lateinit var lockscreenCrossViewModel: LockscreenCrossViewModel
++
+     @Mock private lateinit var keyguardStateController: KeyguardStateController
+ 
+     @Mock private lateinit var keyguardBypassController: KeyguardBypassController
+@@ -182,6 +189,7 @@ class KeyguardStatusBarViewControllerTest : SysuiTestCase() {
+             whenever(keyguardStatusBarView.isAttachedToWindow).thenReturn(true)
+         }
+ 
++        whenever(lockscreenCrossViewModel.notificationCount).thenReturn(flowOf(0))
+         controller = createController()
+     }
+ 
+@@ -195,7 +203,8 @@ class KeyguardStatusBarViewControllerTest : SysuiTestCase() {
+             userInfoController,
+             statusBarIconController,
+             iconManagerFactory,
+-            kosmos.batteryViewModelShowWhenChargingOrSettingFactory,
++            kosmos.batteryViewModelBasedOnSettingFactory,
++            lockscreenCrossViewModel,
+             shadeViewStateProvider,
+             keyguardStateController,
+             keyguardBypassController,
+@@ -301,6 +310,23 @@ class KeyguardStatusBarViewControllerTest : SysuiTestCase() {
+         controller.onViewAttached()
+ 
+         Mockito.verify(statusBarIconController).addIconGroup(ArgumentMatchers.any())
++        // The existing ComposeView resumes its collection when the shade closes.
++        Mockito.verify(lockscreenCrossViewModel).notificationCount
++    }
++
++    @Test
++    fun centerCutoutRemoved_keepsTheTwoSidesSeparated() {
++        keyguardStatusBarView.layoutParams = ViewGroup.LayoutParams(1080, 84)
++        val spacer = keyguardStatusBarView.requireViewById<View>(R.id.cutout_space_view)
++        val insets = kosmos.mockStatusBarContentInsetsProvider
++        val cutout = DisplayCutout.Builder().setBoundingRectTop(Rect(440, 0, 640, 80)).build()
++
++        keyguardStatusBarView.setDisplayCutout(cutout, insets)
++        assertThat(spacer.layoutParams.width).isGreaterThan(0)
++
++        keyguardStatusBarView.setDisplayCutout(null, insets)
++        assertThat(spacer.layoutParams.width).isEqualTo(0)
++        assertThat(spacer.visibility).isNotEqualTo(View.GONE)
+     }
+ 
+     @Test
 diff --git a/packages/SystemUI/res-keyguard/drawable/bouncer_text_button_background.xml b/packages/SystemUI/res-keyguard/drawable/bouncer_text_button_background.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..44e61ca7fdcb95c75805c6ab208f8c84f54c6da6
@@ -2406,9 +2505,38 @@ index 0000000000000000000000000000000000000000..a8ac2d1f134105dc607909fe5b820dc0
 +        android:textSize="15sp" />
 +</LinearLayout>
 diff --git a/packages/SystemUI/res/layout/keyguard_status_bar.xml b/packages/SystemUI/res/layout/keyguard_status_bar.xml
-index e9cf524b826f5be27c3964c9cea2f10539656331..22c61be5d7b497669895b6270e17b41b0fd59553 100644
+index e9cf524b826f5be27c3964c9cea2f10539656331..870b26212fc4d402e3d980cb0866973fdfd281aa 100644
 --- a/packages/SystemUI/res/layout/keyguard_status_bar.xml
 +++ b/packages/SystemUI/res/layout/keyguard_status_bar.xml
+@@ -27,9 +27,9 @@
+ 
+     <LinearLayout
+         android:id="@+id/status_icon_area"
+-        android:layout_width="wrap_content"
++        android:layout_width="match_parent"
+         android:layout_height="match_parent"
+-        android:layout_marginStart="@dimen/system_icons_super_container_margin_start"
++        android:layout_toEndOf="@+id/cutout_space_view"
+         android:paddingTop="@dimen/status_bar_padding_top"
+         android:layout_alignParentEnd="true"
+         android:gravity="center_vertical|end" >
+@@ -66,12 +66,12 @@
+             android:scaleType="centerInside"/>
+     </LinearLayout>
+ 
++    <!-- As on Home, reserve half the bar for each side even without a centre cutout. -->
+     <Space
+-        android:id="@+id/cutout_space_view"
++        android:id="@id/cutout_space_view"
+         android:layout_width="0dp"
+-        android:layout_height="match_parent"
+-        android:gravity="center"
+-        android:visibility="gone" />
++        android:layout_height="0dp"
++        android:layout_centerInParent="true" />
+ 
+     <com.android.keyguard.CarrierText
+         android:id="@+id/keyguard_carrier_text"
 @@ -80,6 +80,7 @@
          android:paddingTop="@dimen/status_bar_padding_top"
          android:layout_marginStart="@dimen/keyguard_carrier_text_margin"
@@ -2417,21 +2545,33 @@ index e9cf524b826f5be27c3964c9cea2f10539656331..22c61be5d7b497669895b6270e17b41b
          android:gravity="center_vertical"
          android:ellipsize="marquee"
          android:textDirection="locale"
-@@ -90,4 +91,16 @@
+@@ -90,4 +91,28 @@
          systemui:showAirplaneMode="true"
          systemui:debugLocation="Keyguard" />
  
-+    <com.android.systemui.statusbar.policy.Clock
-+        android:id="@+id/jesus_keyguard_clock"
++    <LinearLayout
++        android:id="@+id/jesus_keyguard_start"
 +        android:layout_width="match_parent"
 +        android:layout_height="match_parent"
++        android:layout_toStartOf="@id/cutout_space_view"
++        android:paddingStart="@dimen/status_bar_padding_start"
 +        android:paddingTop="@dimen/status_bar_padding_top"
-+        android:layout_marginStart="@dimen/keyguard_carrier_text_margin"
-+        android:layout_toStartOf="@id/system_icons_container"
-+        android:gravity="center_vertical"
-+        android:textAppearance="@style/TextAppearance.StatusBar.Default"
-+        android:textColor="@color/materialColorOnSurface"
-+        android:singleLine="true" />
++        android:gravity="center_vertical|start"
++        android:baselineAligned="false">
++
++        <com.android.systemui.statusbar.policy.Clock
++            android:id="@+id/jesus_keyguard_clock"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:gravity="center_vertical"
++            android:textAppearance="@style/TextAppearance.StatusBar.Default"
++            android:singleLine="true" />
++
++        <androidx.compose.ui.platform.ComposeView
++            android:id="@+id/jesus_keyguard_count"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content" />
++    </LinearLayout>
 +
  </com.android.systemui.statusbar.phone.KeyguardStatusBarView>
 diff --git a/packages/SystemUI/res/layout/notification_2025_footer.xml b/packages/SystemUI/res/layout/notification_2025_footer.xml
@@ -5146,10 +5286,10 @@ index 5121b2ec822d5dfbd931f2eeca66f4d8e303d885..6a7981ea18c8105d2af8c92d16908415
  
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..18f27ddb05519edd243807441902ecc228edff24
+index 0000000000000000000000000000000000000000..ca9ff595d86da0fbcd6870c2f8a9683e70f9805e
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/viewmodel/LockscreenCrossViewModel.kt
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,292 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5236,6 +5376,10 @@ index 0000000000000000000000000000000000000000..18f27ddb05519edd243807441902ecc2
 +
 +    private val _notifications = MutableStateFlow(Notifications())
 +    val notifications: StateFlow<Notifications> = _notifications.asStateFlow()
++
++    // Count the same filtered members as the lock screen, including those without a line.
++    val notificationCount: Flow<Int> =
++        notifications.map { it.lines.size + it.more }.distinctUntilChanged()
 +
 +    private var rendered = emptyList<LockscreenGroup<NotificationEntry>>()
 +    private var bundled = emptyList<LockscreenGroup<NotificationEntry>>()
@@ -9600,45 +9744,346 @@ index d72a4b83d7bd5e3b4b7f06c8847ad0dffbed31a2..44c342eb09402b813c090dba1d035dbd
              }
              .distinctUntilChanged()
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
-index 6c727b4faf5a87f31ca4ffd06eeca7a28cb8d956..98eac2faf0e7a21d43a909deefa75b9abdb6df6f 100644
+index 6c727b4faf5a87f31ca4ffd06eeca7a28cb8d956..6367df5100e97243f35674b7a76cd4058ca2f6ca 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
-@@ -124,7 +124,8 @@ public class KeyguardStatusBarView extends RelativeLayout {
+@@ -29,7 +29,6 @@ import android.graphics.Rect;
+ import android.graphics.drawable.Drawable;
+ import android.os.Trace;
+ import android.util.AttributeSet;
+-import android.util.TypedValue;
+ import android.view.DisplayCutout;
+ import android.view.Gravity;
+ import android.view.View;
+@@ -44,11 +43,9 @@ import androidx.annotation.Nullable;
+ import androidx.annotation.VisibleForTesting;
+ 
+ import com.android.settingslib.Utils;
+-import com.android.systemui.plugins.DarkIconDispatcher.DarkReceiver;
+ import com.android.systemui.res.R;
+ import com.android.systemui.statusbar.layout.StatusBarContentInsetsProvider;
+ import com.android.systemui.statusbar.phone.SysuiDarkIconDispatcher.DarkChange;
+-import com.android.systemui.statusbar.phone.ui.TintedIconManager;
+ import com.android.systemui.statusbar.phone.userswitcher.StatusBarUserSwitcherContainer;
+ import com.android.systemui.user.ui.binder.StatusBarUserChipViewBinder;
+ import com.android.systemui.user.ui.viewmodel.StatusBarUserChipViewModel;
+@@ -67,15 +64,10 @@ import java.util.Objects;
+  */
+ public class KeyguardStatusBarView extends RelativeLayout {
+ 
+-    private static final int LAYOUT_NONE = 0;
+-    private static final int LAYOUT_CUTOUT = 1;
+-    private static final int LAYOUT_NO_CUTOUT = 2;
+-
+     private final ArrayList<Rect> mEmptyTintRect = new ArrayList<>();
+ 
+-    private TextView mCarrierLabel;
++    private View mStartSide;
+     private ImageView mMultiUserAvatar;
+-    private StatusIconContainer mStatusIconContainer;
+     private StatusBarUserSwitcherContainer mUserSwitcherContainer;
+ 
+     private boolean mKeyguardUserSwitcherEnabled;
+@@ -92,7 +84,6 @@ public class KeyguardStatusBarView extends RelativeLayout {
+ 
+     private View mCutoutSpace;
+     private ViewGroup mStatusIconArea;
+-    private int mLayoutState = LAYOUT_NONE;
+ 
+     /**
+      * Draw this many pixels into the left/right side of the cutout to optimally use the space
+@@ -124,10 +115,9 @@ public class KeyguardStatusBarView extends RelativeLayout {
          mSystemIconsContainer = findViewById(R.id.system_icons_container);
          mSystemIcons = findViewById(R.id.system_icons);
          mMultiUserAvatar = findViewById(R.id.multi_user_avatar);
 -        mCarrierLabel = findViewById(R.id.keyguard_carrier_text);
-+        // The time takes the place of the carrier
-+        mCarrierLabel = findViewById(R.id.jesus_keyguard_clock);
++        mStartSide = findViewById(R.id.jesus_keyguard_start);
          mCutoutSpace = findViewById(R.id.cutout_space_view);
          mStatusIconArea = findViewById(R.id.status_icon_area);
-         mStatusIconContainer = findViewById(R.id.statusIcons);
-@@ -446,8 +447,9 @@ public class KeyguardStatusBarView extends RelativeLayout {
+-        mStatusIconContainer = findViewById(R.id.statusIcons);
+         mUserSwitcherContainer = findViewById(R.id.user_switcher_container);
+         mIsPrivacyDotEnabled = mContext.getResources().getBoolean(R.bool.config_enablePrivacyDot);
+         loadDimens();
+@@ -162,21 +152,9 @@ public class KeyguardStatusBarView extends RelativeLayout {
+                 mStatusIconArea.getPaddingBottom()
+         );
+ 
+-        // mCarrierLabel
+-        mCarrierLabel.setPaddingRelative(
+-                mCarrierLabel.getPaddingStart(),
+-                getResources().getDimensionPixelSize(R.dimen.status_bar_padding_top),
+-                mCarrierLabel.getPaddingEnd(),
+-                mCarrierLabel.getPaddingBottom()
+-        );
+-
+-        // mStatusIconContainer
+-        mStatusIconContainer.setPaddingRelative(
+-                mStatusIconContainer.getPaddingStart(),
+-                mStatusIconContainer.getPaddingTop(),
+-                getResources().getDimensionPixelSize(R.dimen.signal_cluster_battery_padding),
+-                mStatusIconContainer.getPaddingBottom()
+-        );
++        mStartSide.setPaddingRelative(
++                getResources().getDimensionPixelSize(R.dimen.status_bar_padding_start),
++                getResources().getDimensionPixelSize(R.dimen.status_bar_padding_top), 0, 0);
+ 
+         mSystemIcons.setPaddingRelative(
+                 getResources().getDimensionPixelSize(R.dimen.status_bar_icons_padding_start),
+@@ -185,12 +163,6 @@ public class KeyguardStatusBarView extends RelativeLayout {
+                 getResources().getDimensionPixelSize(R.dimen.status_bar_icons_padding_bottom)
+         );
+ 
+-        // Respect font size setting.
+-        mCarrierLabel.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+-                getResources().getDimensionPixelSize(
+-                        com.android.internal.R.dimen.text_size_small_material));
+-        updateCarrierLabelMargin();
+-
+         updateKeyguardStatusBarHeight();
      }
  
-     private void updateIconsAndTextColors(TintedIconManager iconManager) {
+@@ -204,15 +176,6 @@ public class KeyguardStatusBarView extends RelativeLayout {
+         setLayoutParams(lp);
+     }
+ 
+-    private void updateCarrierLabelMargin() {
+-        MarginLayoutParams lp = (MarginLayoutParams) mCarrierLabel.getLayoutParams();
+-        int marginStart = calculateMargin(
+-                getResources().getDimensionPixelSize(R.dimen.keyguard_carrier_text_margin),
+-                mPadding.left);
+-        lp.setMarginStart(marginStart);
+-        mCarrierLabel.setLayoutParams(lp);
+-    }
+-
+     void loadDimens() {
+         Resources res = getResources();
+         mSystemIconsSwitcherHiddenExpandedMargin = res.getDimensionPixelSize(
+@@ -288,7 +251,6 @@ public class KeyguardStatusBarView extends RelativeLayout {
+             WindowInsets insets,
+             StatusBarContentInsetsProvider insetsProvider) {
+         if (!Objects.equals(mPreviousInsets, insets)) {
+-            mLayoutState = LAYOUT_NONE;
+             if (updateLayoutConsideringCutout(insetsProvider)) {
+                 requestLayout();
+             }
+@@ -310,11 +272,20 @@ public class KeyguardStatusBarView extends RelativeLayout {
+         mDisplayCutout = displayCutout;
+         updateKeyguardStatusBarHeight();
+         updatePadding(insetsProvider);
+-        if (mDisplayCutout == null || insetsProvider.currentRotationHasCornerCutout()) {
+-            return updateLayoutParamsNoCutout();
+-        } else {
+-            return updateLayoutParamsForCutout();
++        // The two halves meet at the centre unless the camera needs space between them.
++        Rect bounds = new Rect();
++        if (displayCutout != null && !insetsProvider.currentRotationHasCornerCutout()) {
++            boundsFromDirection(displayCutout, Gravity.TOP, bounds);
++        }
++        int width = Math.max(0, bounds.width() - 2 * mCutoutSideNudge);
++        ViewGroup.LayoutParams lp = mCutoutSpace.getLayoutParams();
++        if (lp.width == width && lp.height == bounds.height()) {
++            return false;
+         }
++        lp.width = width;
++        lp.height = bounds.height();
++        mCutoutSpace.setLayoutParams(lp);
++        return true;
+     }
+ 
+     private void updatePadding(StatusBarContentInsetsProvider insetsProvider) {
+@@ -332,60 +303,6 @@ public class KeyguardStatusBarView extends RelativeLayout {
+         setPadding(minLeft, top, minRight, 0);
+     }
+ 
+-    private boolean updateLayoutParamsNoCutout() {
+-        if (mLayoutState == LAYOUT_NO_CUTOUT) {
+-            return false;
+-        }
+-        mLayoutState = LAYOUT_NO_CUTOUT;
+-
+-        if (mCutoutSpace != null) {
+-            mCutoutSpace.setVisibility(View.GONE);
+-        }
+-
+-        RelativeLayout.LayoutParams lp = (LayoutParams) mCarrierLabel.getLayoutParams();
+-        lp.addRule(RelativeLayout.START_OF, R.id.status_icon_area);
+-        updateCarrierLabelMargin();
+-
+-        lp = (LayoutParams) mStatusIconArea.getLayoutParams();
+-        lp.removeRule(RelativeLayout.RIGHT_OF);
+-        lp.width = LayoutParams.WRAP_CONTENT;
+-        lp.setMarginStart(getResources().getDimensionPixelSize(
+-                R.dimen.system_icons_super_container_margin_start));
+-        return true;
+-    }
+-
+-    private boolean updateLayoutParamsForCutout() {
+-        if (mLayoutState == LAYOUT_CUTOUT) {
+-            return false;
+-        }
+-        mLayoutState = LAYOUT_CUTOUT;
+-
+-        if (mCutoutSpace == null) {
+-            updateLayoutParamsNoCutout();
+-        }
+-
+-        Rect bounds = new Rect();
+-        boundsFromDirection(mDisplayCutout, Gravity.TOP, bounds);
+-
+-        mCutoutSpace.setVisibility(View.VISIBLE);
+-        RelativeLayout.LayoutParams lp = (LayoutParams) mCutoutSpace.getLayoutParams();
+-        bounds.left = bounds.left + mCutoutSideNudge;
+-        bounds.right = bounds.right - mCutoutSideNudge;
+-        lp.width = bounds.width();
+-        lp.height = bounds.height();
+-        lp.addRule(RelativeLayout.CENTER_IN_PARENT);
+-
+-        lp = (LayoutParams) mCarrierLabel.getLayoutParams();
+-        lp.addRule(RelativeLayout.START_OF, R.id.cutout_space_view);
+-        updateCarrierLabelMargin();
+-
+-        lp = (LayoutParams) mStatusIconArea.getLayoutParams();
+-        lp.addRule(RelativeLayout.RIGHT_OF, R.id.cutout_space_view);
+-        lp.width = LayoutParams.MATCH_PARENT;
+-        lp.setMarginStart(0);
+-        return true;
+-    }
+-
+     /** Should only be called from {@link KeyguardStatusBarViewController}. */
+     void onUserInfoChanged(Drawable picture) {
+         mMultiUserAvatar.setImageDrawable(picture);
+@@ -429,35 +346,12 @@ public class KeyguardStatusBarView extends RelativeLayout {
+     }
+ 
+     /** Should only be called from {@link KeyguardStatusBarViewController}. */
+-    void onThemeChanged(TintedIconManager iconManager) {
+-        updateIconsAndTextColors(iconManager);
+-    }
+-
+-    /** Should only be called from {@link KeyguardStatusBarViewController}. */
+-    void onOverlayChanged() {
+-        final int carrierTheme = R.style.TextAppearance_StatusBar_Default;
+-        mCarrierLabel.setTextAppearance(carrierTheme);
+-
+-        final int userSwitcherTheme = R.style.TextAppearance_StatusBar_UserChip;
+-        TextView userSwitcherName = mUserSwitcherContainer.findViewById(R.id.current_user_name);
+-        if (userSwitcherName != null) {
+-            userSwitcherName.setTextAppearance(userSwitcherTheme);
+-        }
+-    }
+-
+-    private void updateIconsAndTextColors(TintedIconManager iconManager) {
 -        @ColorInt int textColor = Utils.getColorAttrDefaultColor(mContext,
 -                R.attr.wallpaperTextColor);
-+        // The lock screen has a plain surface, whatever the wallpaper behind it is
+-        float luminance = Color.luminance(textColor);
+-        @ColorInt int iconColor = Utils.getColorStateListDefaultColor(mContext,
+-                    luminance < 0.5
+-                        ? com.android.settingslib.R.color.dark_mode_icon_color_single_tone
+-                        : com.android.settingslib.R.color.light_mode_icon_color_single_tone);
+-        @ColorInt int contrastColor = luminance < 0.5
+-                ? DarkIconDispatcherImpl.DEFAULT_ICON_TINT
+-                : DarkIconDispatcherImpl.DEFAULT_INVERSE_ICON_TINT;
+-        float intensity = textColor == Color.WHITE ? 0 : 1;
+-        mCarrierLabel.setTextColor(iconColor);
++    void onThemeChanged() {
++        // The framed modules follow PlatformTheme. Keep the hover overlay and user chip separate.
 +        @ColorInt int textColor = mContext.getColor(
 +                com.android.internal.R.color.materialColorOnSurface);
-         float luminance = Color.luminance(textColor);
-         @ColorInt int iconColor = Utils.getColorStateListDefaultColor(mContext,
-                     luminance < 0.5
-@@ -456,7 +458,7 @@ public class KeyguardStatusBarView extends RelativeLayout {
-         @ColorInt int contrastColor = luminance < 0.5
-                 ? DarkIconDispatcherImpl.DEFAULT_ICON_TINT
-                 : DarkIconDispatcherImpl.DEFAULT_INVERSE_ICON_TINT;
--        float intensity = textColor == Color.WHITE ? 0 : 1;
-+        float intensity = luminance < 0.5 ? 1 : 0;
-         mCarrierLabel.setTextColor(iconColor);
++        float intensity = Color.luminance(textColor) < 0.5 ? 1 : 0;
++        mDarkChange.setValue(new DarkChange(mEmptyTintRect, intensity, textColor));
  
          TextView userSwitcherName = mUserSwitcherContainer.findViewById(R.id.current_user_name);
+         if (userSwitcherName != null) {
+@@ -465,37 +359,21 @@ public class KeyguardStatusBarView extends RelativeLayout {
+                     mContext,
+                     com.android.settingslib.R.color.light_mode_icon_color_single_tone));
+         }
+-
+-        if (iconManager != null) {
+-            iconManager.setTint(iconColor, contrastColor);
+-        }
+-
+-        mDarkChange.setValue(new DarkChange(mEmptyTintRect, intensity, iconColor));
+-        applyDarkness(R.id.clock, mEmptyTintRect, intensity, iconColor);
+-    }
+-
+-    private void applyDarkness(int id, ArrayList<Rect> tintAreas, float intensity, int color) {
+-        View v = findViewById(id);
+-        if (v instanceof DarkReceiver) {
+-            ((DarkReceiver) v).onDarkChanged(tintAreas, intensity, color);
+-        }
+     }
+ 
+-    /**
+-     * Calculates the margin that isn't already accounted for in the view's padding.
+-     */
+-    private int calculateMargin(int margin, int padding) {
+-        if (padding >= margin) {
+-            return 0;
+-        } else {
+-            return margin - padding;
++    /** Should only be called from {@link KeyguardStatusBarViewController}. */
++    void onOverlayChanged() {
++        final int userSwitcherTheme = R.style.TextAppearance_StatusBar_UserChip;
++        TextView userSwitcherName = mUserSwitcherContainer.findViewById(R.id.current_user_name);
++        if (userSwitcherName != null) {
++            userSwitcherName.setTextAppearance(userSwitcherTheme);
+         }
+     }
+ 
+     /** Should only be called from {@link KeyguardStatusBarViewController}. */
+     void dump(PrintWriter pw, String[] args) {
+         pw.println("KeyguardStatusBarView:");
+-        pw.println("  mLayoutState: " + mLayoutState);
++        pw.println("  cutout width: " + mCutoutSpace.getLayoutParams().width);
+         pw.println("  mKeyguardUserSwitcherEnabled: " + mKeyguardUserSwitcherEnabled);
+     }
+ 
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
-index bbe51fca66658af87863782be75d58e351377e05..b7e91783eb0f5b1175ce279dd7655eba7cee3ded 100644
+index bbe51fca66658af87863782be75d58e351377e05..bd7fc81ea11b935d2ed2abe849a4f93887bf127b 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
-@@ -180,6 +180,12 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+@@ -47,7 +47,6 @@ import androidx.core.animation.ValueAnimator;
+ 
+ import com.android.app.animation.InterpolatorsAndroidX;
+ import com.android.app.displaylib.PerDisplayRepository;
+-import com.android.keyguard.AlphaOptimizedLinearLayout;
+ import com.android.keyguard.CarrierTextController;
+ import com.android.keyguard.KeyguardUpdateMonitor;
+ import com.android.keyguard.KeyguardUpdateMonitorCallback;
+@@ -61,6 +60,7 @@ import com.android.systemui.dreams.ui.viewmodel.DreamViewModel;
+ import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor;
+ import com.android.systemui.keyguard.ui.viewmodel.GlanceableHubToLockscreenTransitionViewModel;
+ import com.android.systemui.keyguard.ui.viewmodel.GoneToGlanceableHubTransitionViewModel;
++import com.android.systemui.keyguard.ui.viewmodel.LockscreenCrossViewModel;
+ import com.android.systemui.keyguard.ui.viewmodel.LockscreenToGlanceableHubTransitionViewModel;
+ import com.android.systemui.keyguard.ui.viewmodel.OccludedToLockscreenTransitionViewModel;
+ import com.android.systemui.log.core.LogLevel;
+@@ -80,14 +80,12 @@ import com.android.systemui.statusbar.layout.StatusBarContentInsetsProvider;
+ import com.android.systemui.statusbar.notification.AnimatableProperty;
+ import com.android.systemui.statusbar.notification.stack.AnimationProperties;
+ import com.android.systemui.statusbar.notification.stack.StackStateAnimator;
+-import com.android.systemui.statusbar.phone.domain.interactor.DarkIconInteractor;
+ import com.android.systemui.statusbar.phone.fragment.StatusBarIconBlocklistKt;
+ import com.android.systemui.statusbar.phone.fragment.StatusBarSystemEventDefaultAnimator;
+ import com.android.systemui.statusbar.phone.ui.StatusBarIconController;
+ import com.android.systemui.statusbar.phone.ui.TintedIconManager;
+-import com.android.systemui.statusbar.pipeline.battery.ui.binder.UnifiedBatteryViewBinder;
+ import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel;
+-import com.android.systemui.statusbar.pipeline.shared.ui.view.SystemStatusIconsLayoutHelper;
++import com.android.systemui.statusbar.pipeline.shared.ui.composable.StatusBarModulesKt;
+ import com.android.systemui.statusbar.policy.ConfigurationController;
+ import com.android.systemui.statusbar.policy.KeyguardStateController;
+ import com.android.systemui.statusbar.policy.UserInfoController;
+@@ -137,6 +135,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+     private final StatusBarIconController mStatusBarIconController;
+     private final TintedIconManager.Factory mTintedIconManagerFactory;
+     private final BatteryViewModel.BasedOnUserSetting.Factory mBatteryViewModel;
++    private final LockscreenCrossViewModel mLockscreenCrossViewModel;
+     private final ShadeViewStateProvider mShadeViewStateProvider;
+     private final KeyguardStateController mKeyguardStateController;
+     private final KeyguardBypassController mKeyguardBypassController;
+@@ -180,6 +179,12 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
                      KeyguardStatusBarViewController.this.onThemeChanged();
                  }
  
@@ -9651,7 +10096,32 @@ index bbe51fca66658af87863782be75d58e351377e05..b7e91783eb0f5b1175ce279dd7655eba
                  @Override
                  public void onConfigChanged(Configuration newConfig) {
                      updateUserSwitcher();
-@@ -516,9 +522,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+@@ -355,6 +360,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+             StatusBarIconController statusBarIconController,
+             TintedIconManager.Factory tintedIconManagerFactory,
+             BatteryViewModel.BasedOnUserSetting.Factory batteryViewModel,
++            LockscreenCrossViewModel lockscreenCrossViewModel,
+             ShadeViewStateProvider shadeViewStateProvider,
+             KeyguardStateController keyguardStateController,
+             KeyguardBypassController bypassController,
+@@ -388,6 +394,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+         mStatusBarIconController = statusBarIconController;
+         mTintedIconManagerFactory = tintedIconManagerFactory;
+         mBatteryViewModel = batteryViewModel;
++        mLockscreenCrossViewModel = lockscreenCrossViewModel;
+         mShadeViewStateProvider = shadeViewStateProvider;
+         mKeyguardStateController = keyguardStateController;
+         mKeyguardBypassController = bypassController;
+@@ -475,6 +482,8 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+             mTintedIconManager = mTintedIconManagerFactory.create(
+                     mView.findViewById(R.id.statusIcons), StatusBarLocation.KEYGUARD);
+             mTintedIconManager.setBlockList(getBlockedIcons());
++            StatusBarModulesKt.bindKeyguardModules(
++                    mView, mTintedIconManager, mLockscreenCrossViewModel.getNotificationCount());
+             mStatusBarIconController.addIconGroup(mTintedIconManager);
+         } else {
+             // In the old implementation, the keyguard status bar view is never detached and
+@@ -516,18 +525,12 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
                  this::setAlpha, mCoroutineDispatcher);
          collectFlow(mView, mOccludedToLockscreenTransitionViewModel.getStatusBarAlpha(),
                      (alpha) -> setAlpha(alpha), mCoroutineDispatcher);
@@ -9662,7 +10132,40 @@ index bbe51fca66658af87863782be75d58e351377e05..b7e91783eb0f5b1175ce279dd7655eba
          if (NewStatusBarIcons.isEnabled() && !SystemStatusIconsInCompose.isEnabled()) {
              if (!SceneContainerFlag.isEnabled()) {
                  mBatteryComposeView = createAndBindComposeBattery();
-@@ -672,6 +676,9 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+             }
+             mSystemIconsContainer.addView(mBatteryComposeView, -1);
+-            // Set the margins for the system icons appropriately
+-            AlphaOptimizedLinearLayout systemIcons =
+-                    mSystemIconsContainer.findViewById(R.id.statusIcons);
+-            SystemStatusIconsLayoutHelper.configurePaddingForNewStatusBarIcons(systemIcons);
+             mSecureSettings.registerContentObserverForUserSync(
+                     StatusBarIconController.ICON_HIDE_LIST,
+                     false, mIconHideListObserver, UserHandle.USER_ALL);
+@@ -536,13 +539,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+     }
+ 
+     private ComposeView createAndBindComposeBattery() {
+-        ComposeView batteryComposeView = new ComposeView(mContext);
+-        UnifiedBatteryViewBinder.bind(
+-                batteryComposeView,
+-                mBatteryViewModel,
+-                DarkIconInteractor.toIsAreaDark(mView.darkChangeFlow()));
+-
+-        return batteryComposeView;
++        return StatusBarModulesKt.createBatteryModule(mContext, mBatteryViewModel);
+     }
+ 
+     @Override
+@@ -571,7 +568,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+ 
+     /** Should be called when the theme changes. */
+     public void onThemeChanged() {
+-        mView.onThemeChanged(mTintedIconManager);
++        mView.onThemeChanged();
+     }
+ 
+     /** Sets whether user switcher is enabled. */
+@@ -672,6 +669,9 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
              newAlpha = mExplicitAlphaByCommunal;
          } else if (mExplicitAlpha != -1) {
              newAlpha = mExplicitAlpha;
@@ -9672,7 +10175,7 @@ index bbe51fca66658af87863782be75d58e351377e05..b7e91783eb0f5b1175ce279dd7655eba
          } else {
              newAlpha = Math.min(getKeyguardContentsAlpha(), alphaQsExpansion)
                      * mKeyguardStatusBarAnimateAlpha
-@@ -684,10 +691,6 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+@@ -684,10 +684,6 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
              mView.setTranslationX(0);
          }
  
@@ -9884,10 +10387,10 @@ index dc70408bf5b68b7596253407a61bbb024ed01562..71f295b18f5f5b26d25844a7e71c8a91
          // GONE because this shouldn't take space in the layout
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarModules.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarModules.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..de5e0d9c5454c42660f8408202b33ce6918356b7
+index 0000000000000000000000000000000000000000..71dfb7754a189aded81d9d6cbee42976bbb8e9bd
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarModules.kt
-@@ -0,0 +1,230 @@
+@@ -0,0 +1,282 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -9914,6 +10417,7 @@ index 0000000000000000000000000000000000000000..de5e0d9c5454c42660f8408202b33ce6
 +import androidx.compose.material3.MaterialTheme
 +import androidx.compose.material3.Text
 +import androidx.compose.runtime.Composable
++import androidx.compose.runtime.SideEffect
 +import androidx.compose.runtime.getValue
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
@@ -9922,6 +10426,7 @@ index 0000000000000000000000000000000000000000..de5e0d9c5454c42660f8408202b33ce6
 +import androidx.compose.ui.graphics.drawscope.Fill
 +import androidx.compose.ui.graphics.drawscope.Stroke
 +import androidx.compose.ui.graphics.toArgb
++import androidx.compose.ui.platform.ComposeView
 +import androidx.compose.ui.platform.LocalContext
 +import androidx.compose.ui.platform.LocalDensity
 +import androidx.compose.ui.res.dimensionResource
@@ -9933,9 +10438,13 @@ index 0000000000000000000000000000000000000000..de5e0d9c5454c42660f8408202b33ce6
 +import androidx.compose.ui.unit.dp
 +import androidx.core.view.updateLayoutParams
 +import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import com.android.compose.theme.PlatformTheme
 +import com.android.internal.policy.SystemBarUtils
 +import com.android.systemui.common.ui.compose.load
++import com.android.systemui.compose.modifiers.sysUiResTagContainer
++import com.android.systemui.lifecycle.rememberViewModel
 +import com.android.systemui.res.R
++import com.android.systemui.statusbar.phone.ui.TintedIconManager
 +import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
 +import com.android.systemui.statusbar.policy.Clock
 +import kotlinx.coroutines.flow.Flow
@@ -9996,14 +10505,39 @@ index 0000000000000000000000000000000000000000..de5e0d9c5454c42660f8408202b33ce6
 +    )
 +}
 +
++/** Keep both sides inside keyguard's inset, visibility and animation boundaries. */
++fun bindKeyguardModules(bar: View, icons: TintedIconManager, count: Flow<Int>) {
++    val clock = bar.requireViewById<Clock>(R.id.jesus_keyguard_clock)
++    val connections = bar.requireViewById<View>(R.id.statusIcons)
++    val systemIcons = bar.requireViewById<View>(R.id.system_icons)
++    bar.requireViewById<ComposeView>(R.id.jesus_keyguard_count).setContent {
++        PlatformTheme {
++            val style = StatusBarModuleStyle.current()
++            val height = moduleHeight(LocalContext.current)
++            SideEffect {
++                if (systemIcons.layoutParams.height != height) {
++                    systemIcons.updateLayoutParams { this.height = height }
++                }
++                style.clock(clock)
++                style.module(connections)
++                style.tint(icons)
++            }
++            NotificationCountModule(count)
++        }
++    }
++}
++
 +/** One count for all notifications. Shows nothing when there are none. */
 +@Composable
-+fun NotificationCountModule(count: Flow<Int>, modifier: Modifier = Modifier) {
++fun NotificationCountModule(count: Flow<Int>) {
 +    val notifications by count.collectAsStateWithLifecycle(initialValue = 0)
 +    if (notifications == 0) return
 +    val description =
 +        pluralStringResource(R.plurals.jesus_status_bar_notifications, notifications, notifications)
-+    StatusBarModule(modifier.clearAndSetSemantics { contentDescription = description }) {
++    StatusBarModule(
++        Modifier.padding(start = dimensionResource(R.dimen.status_bar_module_gap))
++            .clearAndSetSemantics { contentDescription = description }
++    ) {
 +        Icon(
 +            painterResource(R.drawable.ic_status_bar_messages),
 +            contentDescription = null,
@@ -10018,6 +10552,23 @@ index 0000000000000000000000000000000000000000..de5e0d9c5454c42660f8408202b33ce6
 +        )
 +    }
 +}
++
++/** A separate composition so the icon hide list can remove the whole battery, gap included. */
++fun createBatteryModule(context: Context, factory: BatteryViewModel.Factory) =
++    ComposeView(context).apply {
++        id = R.id.battery_composable_view
++        setContent {
++            PlatformTheme {
++                val viewModel = rememberViewModel(traceName = "UnifiedBattery") { factory.create() }
++                BatteryModule(
++                    viewModel = viewModel,
++                    modifier =
++                        Modifier.sysUiResTagContainer()
++                            .padding(start = dimensionResource(R.dimen.status_bar_module_gap)),
++                )
++            }
++        }
++    }
 +
 +/** The battery as five squares, with a bolt while it charges. Pink when it is low. */
 +@Composable
@@ -10087,7 +10638,11 @@ index 0000000000000000000000000000000000000000..de5e0d9c5454c42660f8408202b33ce6
 +        view.setModuleColor(clockText)
 +    }
 +
-+    /** Only for the bar's own copy of the icons. The lock screen uses the same layout unframed. */
++    fun tint(icons: TintedIconManager) {
++        icons.setTint(clockFill, clockText)
++    }
++
++    /** Frame the connection icons without changing the layout shared with the shade. */
 +    fun module(view: View) {
 +        view.setPaddingRelative(padding, 0, padding, 0)
 +        if (view.layoutParams.height != ViewGroup.LayoutParams.MATCH_PARENT) {
@@ -10119,34 +10674,10 @@ index 0000000000000000000000000000000000000000..de5e0d9c5454c42660f8408202b33ce6
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
-index ee62df9d3cf1b0ceaba55c58c8d5c62e63ed8f91..8c13f6aa448990871ecbab03ab3b138816b5bfae 100644
+index ee62df9d3cf1b0ceaba55c58c8d5c62e63ed8f91..55133a42fb209ab237a43b7fc88deff09be399b6 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
-@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.padding
- import androidx.compose.foundation.layout.widthIn
- import androidx.compose.foundation.layout.wrapContentSize
- import androidx.compose.foundation.layout.wrapContentWidth
-+import androidx.compose.material3.MaterialTheme
- import androidx.compose.runtime.Composable
- import androidx.compose.runtime.DisposableEffect
- import androidx.compose.runtime.MutableIntState
-@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
- import androidx.compose.ui.Modifier
- import androidx.compose.ui.geometry.Offset
- import androidx.compose.ui.graphics.Color
-+import androidx.compose.ui.graphics.toArgb
- import androidx.compose.ui.input.pointer.PointerEvent
- import androidx.compose.ui.input.pointer.PointerEventPass
- import androidx.compose.ui.input.pointer.pointerInput
-@@ -59,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
- import androidx.compose.ui.platform.LocalDensity
- import androidx.compose.ui.platform.LocalLayoutDirection
- import androidx.compose.ui.platform.LocalViewConfiguration
-+import androidx.compose.ui.res.dimensionResource
- import androidx.compose.ui.unit.Dp
- import androidx.compose.ui.unit.IntSize
- import androidx.compose.ui.unit.LayoutDirection
-@@ -115,7 +118,6 @@ import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewM
+@@ -115,7 +115,6 @@ import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewM
  import com.android.systemui.statusbar.pipeline.shared.ui.binder.HomeStatusBarIconBlockListBinder
  import com.android.systemui.statusbar.pipeline.shared.ui.binder.HomeStatusBarTouchExclusionRegionBinder
  import com.android.systemui.statusbar.pipeline.shared.ui.binder.HomeStatusBarViewBinder
@@ -10154,7 +10685,7 @@ index ee62df9d3cf1b0ceaba55c58c8d5c62e63ed8f91..8c13f6aa448990871ecbab03ab3b1388
  import com.android.systemui.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBarViewModel
  import com.android.systemui.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBarViewModel.HomeStatusBarViewModelFactory
  import com.android.systemui.statusbar.policy.Clock
-@@ -129,6 +131,7 @@ import javax.inject.Inject
+@@ -129,6 +128,7 @@ import javax.inject.Inject
  import kotlin.math.abs
  import kotlinx.coroutines.DisposableHandle
  import kotlinx.coroutines.awaitCancellation
@@ -10162,19 +10693,17 @@ index ee62df9d3cf1b0ceaba55c58c8d5c62e63ed8f91..8c13f6aa448990871ecbab03ab3b1388
  
  /** Factory to simplify the dependency management for [StatusBarRoot] */
  @PerDisplaySingleton
-@@ -255,6 +258,11 @@ fun StatusBarRoot(
+@@ -255,6 +255,9 @@ fun StatusBarRoot(
          return
      }
  
 +    val moduleStyle = StatusBarModuleStyle.current()
-+    val iconTint = MaterialTheme.colorScheme.primary.toArgb()
-+    val iconContrastTint = MaterialTheme.colorScheme.onPrimary.toArgb()
 +    var moduleIcons by remember { mutableStateOf<TintedIconManager?>(null) }
 +
      Box {
          AndroidView(
              factory = { context ->
-@@ -281,11 +289,14 @@ fun StatusBarRoot(
+@@ -281,11 +284,14 @@ fun StatusBarRoot(
                  val notificationIconArea =
                      phoneStatusBarView.requireViewById<ViewGroup>(R.id.notification_icon_area)
                  inflater.inflate(R.layout.notification_icon_area, notificationIconArea, true)
@@ -10189,7 +10718,7 @@ index ee62df9d3cf1b0ceaba55c58c8d5c62e63ed8f91..8c13f6aa448990871ecbab03ab3b1388
  
                  // If the flag is enabled, create and add a compose section to the end
                  // of the system_icons container
-@@ -296,26 +307,21 @@ fun StatusBarRoot(
+@@ -296,26 +302,21 @@ fun StatusBarRoot(
                  } else {
                      val statusIconContainer =
                          phoneStatusBarView.requireViewById<StatusIconContainer>(R.id.statusIcons)
@@ -10202,7 +10731,7 @@ index ee62df9d3cf1b0ceaba55c58c8d5c62e63ed8f91..8c13f6aa448990871ecbab03ab3b1388
 +                    // The icons sit in their own module, so their colour is fixed
 +                    val iconManager =
 +                        tintedIconManagerFactory.create(statusIconContainer, StatusBarLocation.HOME)
-+                    iconManager.setTint(iconTint, iconContrastTint)
++                    moduleStyle.tint(iconManager)
 +                    moduleIcons = iconManager
  
                      HomeStatusBarIconBlockListBinder.bind(
@@ -10222,7 +10751,7 @@ index ee62df9d3cf1b0ceaba55c58c8d5c62e63ed8f91..8c13f6aa448990871ecbab03ab3b1388
                      }
                  }
  
-@@ -378,6 +384,13 @@ fun StatusBarRoot(
+@@ -378,6 +379,13 @@ fun StatusBarRoot(
                      .thenIf(headlineViewModel != null) {
                          Modifier.drawWithHeadlineScrim(headlineViewModel!!)
                      },
@@ -10231,12 +10760,12 @@ index ee62df9d3cf1b0ceaba55c58c8d5c62e63ed8f91..8c13f6aa448990871ecbab03ab3b1388
 +                    view.findViewById<Clock>(id)?.let(moduleStyle::clock)
 +                }
 +                view.findViewById<View>(R.id.statusIcons)?.let(moduleStyle::module)
-+                moduleIcons?.setTint(iconTint, iconContrastTint)
++                moduleIcons?.let(moduleStyle::tint)
 +            },
              onRelease = { touchableExclusionRegionDisposableHandle?.dispose() },
          )
  
-@@ -583,7 +596,27 @@ fun chipsMaxWidth(
+@@ -583,27 +591,27 @@ fun chipsMaxWidth(
      return (widthInPx / density).dp
  }
  
@@ -10245,13 +10774,7 @@ index ee62df9d3cf1b0ceaba55c58c8d5c62e63ed8f91..8c13f6aa448990871ecbab03ab3b1388
 +private fun addNotificationCount(area: ViewGroup, count: Flow<Int>) {
 +    area.addView(
 +        ComposeView(area.context).apply {
-+            setContent {
-+                NotificationCountModule(
-+                    count = count,
-+                    modifier =
-+                        Modifier.padding(start = dimensionResource(R.dimen.status_bar_module_gap)),
-+                )
-+            }
++            setContent { NotificationCountModule(count) }
 +        },
 +        FrameLayout.LayoutParams(
 +            FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -10265,22 +10788,27 @@ index ee62df9d3cf1b0ceaba55c58c8d5c62e63ed8f91..8c13f6aa448990871ecbab03ab3b1388
  private fun addBatteryComposable(
      phoneStatusBarView: PhoneStatusBarView,
      statusBarViewModel: HomeStatusBarViewModel,
-@@ -595,11 +628,11 @@ private fun addBatteryComposable(
-                     rememberViewModel(traceName = "UnifiedBattery") {
-                         statusBarViewModel.unifiedBatteryViewModel.create()
-                     }
+ ) {
+     val batteryComposeView =
+-        ComposeView(phoneStatusBarView.context).apply {
+-            setContent {
+-                val viewModel =
+-                    rememberViewModel(traceName = "UnifiedBattery") {
+-                        statusBarViewModel.unifiedBatteryViewModel.create()
+-                    }
 -                BatteryWithPercent(
 -                    modifier = Modifier.sysUiResTagContainer().wrapContentSize(),
-+                BatteryModule(
-                     viewModel = viewModel,
+-                    viewModel = viewModel,
 -                    isDarkProvider = { statusBarViewModel.areaDark },
 -                    showPercent = viewModel.isBatteryPercentSettingEnabled,
-+                    modifier =
-+                        Modifier.sysUiResTagContainer()
-+                            .padding(start = dimensionResource(R.dimen.status_bar_module_gap)),
-                 )
-             }
-             setId(R.id.battery_composable_view)
+-                )
+-            }
+-            setId(R.id.battery_composable_view)
+-        }
++        createBatteryModule(phoneStatusBarView.context, statusBarViewModel.unifiedBatteryViewModel)
+     phoneStatusBarView.findViewById<ViewGroup>(R.id.system_icons).apply {
+         addView(batteryComposeView, getChildCount() - 1)
+     }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
 index 0922292e6fe5894946d4d08bfc1bf1cdf5777b9a..789d7f0a6386bc47ccff704d4087782fded10318 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
