@@ -26,7 +26,7 @@ final class QuickChatCard {
             boolean card = card(window);
             if (card && found >= 0) return -1;
             if (card) found = window.getId();
-            // The notification shade or another app's overlay may hide the card.
+            // The notification shade or another overlay that has the focus may hide the card.
             if (window.isFocused())
                 free = card || window.getType() == AccessibilityWindowInfo.TYPE_APPLICATION;
         }
@@ -41,6 +41,27 @@ final class QuickChatCard {
                         ? window.getId()
                         : -1;
         return -1;
+    }
+
+    /** Whether the chat in this window is the card. {@link #window} has already checked it. */
+    static boolean floats(List<AccessibilityWindowInfo> windows, int chat) {
+        for (AccessibilityWindowInfo window : windows)
+            if (window.getId() == chat)
+                return window.getType() == AccessibilityWindowInfo.TYPE_SYSTEM;
+        return false;
+    }
+
+    /** The app under the card, or -1 if the card has the focus and it isn't clear which it is. */
+    static int under(List<AccessibilityWindowInfo> windows) {
+        int app = app(windows);
+        if (app >= 0) return app;
+        for (AccessibilityWindowInfo window : windows) {
+            if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION
+                    || window.isInPictureInPictureMode()) continue;
+            if (app >= 0) return -1;
+            app = window.getId();
+        }
+        return app;
     }
 
     private static boolean card(AccessibilityWindowInfo window) {

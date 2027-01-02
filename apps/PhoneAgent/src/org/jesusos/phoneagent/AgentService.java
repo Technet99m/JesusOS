@@ -579,8 +579,8 @@ public final class AgentService extends AccessibilityService {
             chat =
                     new ChatHold(
                             chatWindow,
-                            interactive && QuickChatCard.window(windows) == chatWindow,
-                            QuickChatCard.app(windows));
+                            QuickChatCard.floats(windows, chatWindow),
+                            QuickChatCard.under(windows));
             general = interactive ? null : new GeneralTask(task);
             desired = ThemeScope.ENABLE.equals(task);
             boolean lab = (getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0;

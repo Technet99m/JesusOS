@@ -99,8 +99,24 @@ final class QuickChatCardTest {
         shade.focused = true;
         check(QuickChatCard.window(List.of(shade, card(CARD), app)) == -1);
         check(QuickChatCard.app(List.of(shade, card(CARD), app)) == -1);
-        shade.root.owner = "com.example.overlay";
         check(QuickChatCard.window(List.of(card(CARD), shade, app)) == -1);
+    }
+
+    private static void under() {
+        AccessibilityWindowInfo card = card(CARD), app = app(), other = app(), pip = app();
+        check(QuickChatCard.floats(List.of(app, card), CARD));
+        check(!QuickChatCard.floats(List.of(app, card), APP));
+        check(!QuickChatCard.floats(List.of(app), CARD));
+        // A small card can have the focus too. The app still shows around it.
+        card.focused = true;
+        pip.pip = true;
+        check(QuickChatCard.under(List.of(bar(), card, pip, app)) == APP);
+        check(QuickChatCard.under(List.of(bar(), card, pip)) == -1);
+        // On a split screen, either app may get the focus.
+        check(QuickChatCard.under(List.of(card, app, other)) == -1);
+        card.focused = false;
+        app.focused = true;
+        check(QuickChatCard.under(List.of(card, other, app)) == APP);
     }
 
     private static void holds() {
@@ -124,6 +140,7 @@ final class QuickChatCardTest {
         finds();
         refuses();
         covered();
+        under();
         holds();
         System.out.println("Quick Chat card checks passed");
     }

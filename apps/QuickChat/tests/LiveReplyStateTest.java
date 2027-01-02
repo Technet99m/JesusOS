@@ -141,6 +141,16 @@ public final class LiveReplyStateTest {
         check(s.mayUsePhone());
         s.stop();
         check(s.live() && !s.mayUsePhone());
+        // Nobody confirmed Stop, and the run still goes on.
+        s.stopLost();
+        check(s.checkStatus() && snap(s, 1, "working", "", ""));
+        check(s.live() && !s.mayUsePhone());
+        // An opened or restored chat may have ended long ago.
+        s = new LiveReplyState(LiveReplyState.LOCAL, "t1");
+        s.attached("");
+        check(s.live() && !s.mayUsePhone());
+        check(snap(s, 1, "working", "", "offline") && !s.mayUsePhone());
+        check(snap(s, 2, "working", "", "") && s.mayUsePhone());
         for (String state : new String[] {"complete", "interrupted", "failed"}) {
             s = using(true);
             check(snap(s, 1, state, "", "other") && !s.mayUsePhone());

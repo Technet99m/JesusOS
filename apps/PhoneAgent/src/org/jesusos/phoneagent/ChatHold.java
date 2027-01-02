@@ -9,7 +9,7 @@ final class ChatHold {
     private final int chat;
     final boolean card;
 
-    /** The app under the card, or -1 while the card still hides it or has the focus. */
+    /** The app under the card, or -1 while the card hides it. Then the first to show counts. */
     private int app;
 
     ChatHold(int chat, boolean card, int app) {

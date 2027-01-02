@@ -47,7 +47,7 @@ var refusals = []string{"busy", "stale", "disabled", "unavailable"}
 const accessHelp = `If Android returns only {state}, tell the user why and wait for them to ask again.
 - busy means another phone task is running.
 - disabled means the phone is locked or Phone Use is off. Ask the user to unlock the phone and check Phone access in Settings → T3 Code.
-- stale means this chat was not on the screen, or something else came in front of it. Nothing was started. Ask the user to open this chat on the phone, in T3 Code or as the Quick Chat card but not minimized, and to ask again.
+- stale means this chat was not on the screen, or something else came in front of it, before phone_apps or phone_start could do anything. Ask the user to open this chat on the phone, in T3 Code or as the Quick Chat card over an ordinary app but not minimized, and to ask again.
 - unavailable means the phone could not be reached. The user can check Settings → T3 Code → Phone access and the Phone Use service in Android Accessibility settings.
 Never change access or permissions yourself.`
 

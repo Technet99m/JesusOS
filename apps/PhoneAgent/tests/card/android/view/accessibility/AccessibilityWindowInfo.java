@@ -8,7 +8,7 @@ public final class AccessibilityWindowInfo {
     public static final int TYPE_ACCESSIBILITY_OVERLAY = 4;
 
     public int type, display;
-    public boolean focused;
+    public boolean focused, pip;
     public AccessibilityNodeInfo root;
     private final int id;
 
@@ -28,6 +28,10 @@ public final class AccessibilityWindowInfo {
 
     public int getDisplayId() {
         return display;
+    }
+
+    public boolean isInPictureInPictureMode() {
+        return pip;
     }
 
     public boolean isFocused() {
