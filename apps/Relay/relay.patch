@@ -247,21 +247,21 @@ index 4bbb3f7..bb25603 100644
          final String value = getStringV2(key, res, fallback);
          if (value == null) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java b/TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java
-index bedea85..0197478 100644
+index bedea85..cf1b607 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java
 @@ -333,5 +333,5 @@ public class SharedConfig {
      public static int fontSize = 16;
      public static boolean fontSizeIsDefault;
 -    public static int bubbleRadius = 17;
-+    public static int bubbleRadius = 6;
++    public static int bubbleRadius = 0;
      public static int ivFontSize = 16;
      public static boolean proxyRotationEnabled;
 @@ -626,9 +626,9 @@ public class SharedConfig {
              fontSize = preferences.getInt("fons_size", AndroidUtilities.isTablet() && !AndroidUtilities.isFold() ? 18 : 16);
              fontSizeIsDefault = !preferences.contains("fons_size");
 -            bubbleRadius = preferences.getInt("bubbleRadius", 17);
-+            bubbleRadius = preferences.getInt("bubbleRadius", 6);
++            bubbleRadius = preferences.getInt("bubbleRadius", 0);
              ivFontSize = preferences.getInt("iv_font_size", fontSize);
              allowBigEmoji = preferences.getBoolean("allowBigEmoji", true);
              useSystemEmoji = preferences.getBoolean("useSystemEmoji", false);
@@ -269,20 +269,69 @@ index bedea85..0197478 100644
 +            useSystemBoldFont = preferences.getBoolean("useSystemBoldFont", true);
              forceForumTabs = preferences.getBoolean("forceForumTabs", false);
              frameMetricsEnabled = preferences.getBoolean("frameMetricsEnabled", false);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
+index c4580d2..99bd416 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
+@@ -36,4 +36,12 @@ public class MessageDrawable extends Drawable {
+     public Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+     private Paint selectedPaint;
++    private final Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
++
++    // Keep the user’s custom themes, gradients and animated transitions on the original path.
++    private boolean useMessageFrame() {
++        return Theme.usesRelayPalette(Theme.getCurrentTheme()) && !isCompact()
++                && gradientShader == null && overrideColor == null && overrideRoundRadius == 0
++                && overrideRounding <= 0 && currentType != TYPE_PREVIEW;
++    }
+     private int currentColor;
+     private int currentGradientColor1;
+@@ -592,5 +600,5 @@ public class MessageDrawable extends Drawable {
+         }
+         Rect bounds = getBounds();
+-        if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
++        if (!useMessageFrame() && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+             Drawable background = getBackgroundDrawable();
+             if (background != null) {
+@@ -651,4 +659,12 @@ public class MessageDrawable extends Drawable {
+
+         canvas.drawPath(path, p);
++        if (paintToUse == null && useMessageFrame() && (!isOut || isSelected)) {
++            outline.setStyle(Paint.Style.STROKE);
++            outline.setStrokeWidth(dp(isSelected ? 2 : 1));
++            outline.setColor(getColor(isSelected ? (isOut ? Theme.key_chat_messageTextOut
++                    : Theme.key_chat_outBubble) : Theme.key_divider));
++            outline.setAlpha(outline.getAlpha() * alpha / 255);
++            canvas.drawPath(path, outline);
++        }
+         if (gradientShader != null && isSelected && paintToUse == null) {
+             int color = getColor(Theme.key_chat_outBubbleGradientSelectedOverlay);
+@@ -707,4 +723,12 @@ public class MessageDrawable extends Drawable {
+     private void generatePath(Path path, Rect bounds, int padding, int rad, int smallRad, int nearRad, int top, boolean drawFullBottom, boolean drawFullTop, boolean customPaint) {
+         path.rewind();
++        if (useMessageFrame()) {
++            // Keep Telegram's text insets while removing the tail from the shared clip and fill.
++            int inset = currentType == TYPE_TEXT ? dp(6) : 0;
++            path.addRoundRect(bounds.left + padding + (isOut ? 0 : inset), bounds.top + padding,
++                    bounds.right - padding - (isOut ? inset : 0), bounds.bottom - padding,
++                    rad, rad, Path.Direction.CW);
++            return;
++        }
+         int heightHalf = (bounds.height() - padding) >> 1;
+         if (rad > heightHalf) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/RelayPalette.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/RelayPalette.java
 new file mode 100644
-index 0000000..b9e98d9
+index 0000000..a517577
 --- /dev/null
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/RelayPalette.java
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,100 @@
 +package org.telegram.ui.ActionBar;
 +
 +import static org.telegram.ui.ActionBar.Theme.*;
 +
-+import android.content.Context;
 +import android.util.SparseIntArray;
 +
-+/** JesusOS surface and foreground pairs, resolved for the selected in-app mode. */
++/** Relay uses the same dark surface pairs on every device. */
 +final class RelayPalette {
 +    private RelayPalette() {}
 +
@@ -290,80 +339,82 @@ index 0000000..b9e98d9
 +        for (int key : keys) colors.put(key, value);
 +    }
 +
-+    static void apply(Context c, SparseIntArray colors, boolean dark) {
-+        int canvas = c.getColor(dark ? android.R.color.system_surface_dark : android.R.color.system_surface_light);
-+        int card = c.getColor(dark ? android.R.color.system_surface_container_dark : android.R.color.system_surface_container_light);
-+        int field = c.getColor(dark ? android.R.color.system_surface_container_high_dark : android.R.color.system_surface_container_high_light);
-+        int line = c.getColor(dark ? android.R.color.system_outline_variant_dark : android.R.color.system_outline_variant_light);
-+        int ink = c.getColor(dark ? android.R.color.system_on_surface_dark : android.R.color.system_on_surface_light);
-+        int muted = c.getColor(dark ? android.R.color.system_on_surface_variant_dark : android.R.color.system_on_surface_variant_light);
-+        int accent = c.getColor(dark ? android.R.color.system_primary_dark : android.R.color.system_primary_light);
-+        int onAccent = c.getColor(dark ? android.R.color.system_on_primary_dark : android.R.color.system_on_primary_light);
-+        int sent = c.getColor(dark ? android.R.color.system_primary_container_dark : android.R.color.system_primary_container_light);
-+        int onSent = c.getColor(dark ? android.R.color.system_on_primary_container_dark : android.R.color.system_on_primary_container_light);
-+
++    static void apply(SparseIntArray colors) {
++        int canvas = 0xff191724;
++        int card = 0xff211e2f;
++        int field = 0xff26233a;
++        int line = 0xff3b344f;
++        int ink = 0xffe0def4;
++        int muted = 0xffaaa5c4;
++        int accent = 0xffc4a7e7;
++        int onAccent = 0xff191724;
++        paint(colors, accent, key_glass_tabSelected, key_glass_tabSelectedText);
++        paint(colors, muted, key_glass_tabUnselected);
++        paint(colors, 0xff9ccfd8, key_chats_onlineCircle);
 +        paint(colors, canvas, key_windowBackgroundWhite, key_actionBarDefault, key_chats_menuBackground,
-+                key_chat_inBubble, key_chat_messagePanelBackground, key_actionBarDefaultSubmenuBackground);
-+        paint(colors, card, key_dialogBackground, key_windowBackgroundGray, key_chat_wallpaper);
++                key_chat_wallpaper, key_chat_inBubble, key_chat_messagePanelBackground, key_actionBarDefaultSubmenuBackground);
++        paint(colors, card, key_dialogBackground, key_windowBackgroundGray, key_chats_pinnedOverlay);
 +        paint(colors, field, key_chat_inBubbleSelected, key_chats_menuTopBackground);
 +        paint(colors, line, key_divider, key_chat_messagePanelShadow, key_windowBackgroundWhiteInputField, key_dialogInputField);
 +        paint(colors, ink, key_windowBackgroundWhiteBlackText, key_dialogTextBlack,
-+                key_actionBarDefaultTitle, key_actionBarDefaultSearch, key_actionBarDefaultSubmenuItem,
++                key_actionBarDefaultIcon, key_actionBarDefaultTitle, key_actionBarDefaultSearch, key_actionBarDefaultSubmenuItem,
 +                key_chats_menuName, key_chats_menuItemText, key_chats_name, key_chat_messageTextIn,
 +                key_chat_messagePanelText);
 +        paint(colors, muted, key_windowBackgroundWhiteHintText, key_actionBarDefaultSubtitle, key_actionBarDefaultSearchPlaceholder,
 +                key_actionBarDefaultSubmenuItemIcon, key_chats_menuItemIcon, key_chats_menuPhone,
++                key_windowBackgroundWhiteGrayText, key_windowBackgroundWhiteGrayText2, key_windowBackgroundWhiteGrayText3,
++                key_windowBackgroundWhiteGrayText4, key_windowBackgroundWhiteGrayText5, key_windowBackgroundWhiteGrayText6,
++                key_windowBackgroundWhiteGrayText7, key_windowBackgroundWhiteGrayText8, key_windowBackgroundWhiteGrayIcon,
 +                key_chats_date, key_chats_message, key_chats_message_threeLines, key_chat_inTimeText,
-+                key_chat_messagePanelHint, key_chat_messagePanelIcons, key_chats_unreadCounterMuted);
++                key_chat_messagePanelHint, key_chat_messagePanelIcons, key_chats_unreadCounterMuted, key_chats_pinnedIcon);
 +        paint(colors, accent, key_dialogButton, key_dialogTextBlue, key_dialogTextBlue2, key_dialogTextBlue4,
 +                key_dialogInputFieldActivated, key_windowBackgroundWhiteBlueText2, key_windowBackgroundWhiteBlueText3,
 +                key_windowBackgroundWhiteBlueText5, key_windowBackgroundWhiteBlueText6, key_windowBackgroundWhiteBlueText7,
 +                key_windowBackgroundWhiteInputFieldActivated, key_windowBackgroundWhiteValueText,
-+                key_windowBackgroundWhiteBlueButton, key_actionBarDefaultIcon, key_windowBackgroundWhiteBlueText,
++                key_windowBackgroundWhiteBlueButton, key_windowBackgroundWhiteBlueText,
 +                key_windowBackgroundWhiteBlueText4, key_windowBackgroundWhiteLinkText,
 +                key_windowBackgroundWhiteBlueHeader, key_chats_unreadCounter, key_chats_actionBackground,
 +                key_profile_actionBackground, key_chat_messageLinkIn, key_chat_messagePanelCursor,
-+                key_chat_messagePanelSend, key_featuredStickers_addButton, key_featuredStickers_addButton2);
++                key_chat_fieldOverlayText, key_chat_messagePanelSend, key_featuredStickers_addButton, key_featuredStickers_addButton2);
 +        paint(colors, onAccent, key_chats_actionIcon, key_profile_actionIcon,
 +                key_chats_unreadCounterText, key_featuredStickers_buttonText);
-+        // Permission illustrations are white in both modes.
-+        paint(colors, c.getColor(android.R.color.system_primary_light), key_dialogTopBackground);
-+        paint(colors, sent, key_chat_outBubble);
-+        paint(colors, onSent, key_chat_messageTextOut, key_chat_outTimeText,
-+                key_chat_outSentCheck, key_chat_outSentCheckRead, key_chat_outReplyMessageText);
-+        paint(colors, accent, key_chat_messageLinkOut, key_chat_outReplyNameText, key_chat_outReplyLine,
-+                key_chat_outReactionButtonBackground, key_chat_inReactionButtonBackground,
-+                key_chat_outPreviewInstantText, key_chat_inPreviewInstantText);
-+        paint(colors, c.getColor(dark ? android.R.color.system_tertiary_dark : android.R.color.system_tertiary_light),
-+                key_chats_secretName, key_chats_secretIcon);
-+
-+        // Pair control glyphs, waveform bars and metadata with their actual bubble.
-+        paint(colors, onSent, key_chat_outAudioTitleText, key_chat_outAudioPerformerText,
-+                key_chat_outAudioDurationText, key_chat_outFileInfoText, key_chat_outFileNameText,
-+                key_chat_outMenu, key_chat_outTimeSelectedText, key_chat_outViews, key_chat_outVoiceSeekbarFill,
-+                key_chat_outAudioSeekbarFill, key_chat_outSiteNameText, key_chat_outForwardedNameText);
-+        paint(colors, ink, key_chat_inAudioTitleText, key_chat_inAudioPerformerText, key_chat_inFileNameText);
++        paint(colors, 0xff6e5a8c, key_dialogTopBackground);
++        // Match the system Messaging app. A sent bubble is a primary surface.
++        paint(colors, accent, key_chat_outBubble, key_chat_outBubbleSelected,
++                key_chat_inReplyNameText, key_chat_inReplyLine, key_chat_inReactionButtonBackground,
++                key_chat_inPreviewInstantText, key_chats_secretName, key_chats_secretIcon,
++                key_chat_inLoader, key_chat_inLoaderSelected, key_chat_inVoiceSeekbarFill,
++                key_chat_inAudioSeekbarFill, key_chats_date_bold, key_chats_actionMessage,
++                key_chats_attachMessage, key_chats_sentCheck, key_chats_sentReadCheck, key_chats_verifiedBackground,
++                key_chat_outMediaIcon, key_chat_outMediaIconSelected, key_chat_outAudioProgress,
++                key_chat_outAudioSelectedProgress);
++        paint(colors, onAccent, key_chat_messageTextOut, key_chat_outTimeText, key_chat_messageLinkOut,
++                key_chat_outSentCheck, key_chat_outSentCheckRead, key_chat_outReplyMessageText,
++                key_chat_outReplyNameText, key_chat_outReplyLine, key_chat_outReplyLine2,
++                key_chat_outReplyMediaMessageText, key_chat_outReplyMediaMessageSelectedText,
++                key_chat_outReactionButtonBackground, key_chat_outPreviewInstantText,
++                key_chat_outAudioTitleText, key_chat_outAudioPerformerText, key_chat_outAudioPerformerSelectedText,
++                key_chat_outAudioDurationText, key_chat_outAudioDurationSelectedText, key_chat_outFileInfoText,
++                key_chat_outFileNameText, key_chat_outMenu, key_chat_outTimeSelectedText, key_chat_outViews,
++                key_chat_outVoiceSeekbarFill, key_chat_outAudioSeekbarFill, key_chat_outSiteNameText,
++                key_chat_outForwardedNameText, key_chat_outLoader, key_chat_outLoaderSelected,
++                key_chat_inMediaIcon, key_chat_inMediaIconSelected, key_chat_inAudioProgress,
++                key_chat_inAudioSelectedProgress, key_chats_verifiedCheck);
++        paint(colors, multAlpha(onAccent, .4f), key_chat_outVoiceSeekbar, key_chat_outAudioSeekbar,
++                key_chat_outVoiceSeekbarSelected, key_chat_outAudioSeekbarSelected, key_chat_outAudioCacheSeekbar);
++        paint(colors, ink, key_chat_inAudioTitleText, key_chat_inAudioPerformerText, key_chat_inFileNameText,
++                key_chat_inReplyMessageText);
 +        paint(colors, muted, key_chat_inAudioDurationText, key_chat_inFileInfoText, key_chat_inMenu,
 +                key_chat_inVoiceSeekbar, key_chat_inAudioSeekbar, key_chat_inTimeSelectedText);
-+        paint(colors, accent, key_chat_outLoader, key_chat_inLoader, key_chat_inVoiceSeekbarFill,
-+                key_chat_inAudioSeekbarFill, key_chat_outVoiceSeekbar, key_chat_outAudioSeekbar,
-+                key_chats_date_bold, key_chats_actionMessage, key_chats_attachMessage,
-+                key_chats_sentCheck, key_chats_sentReadCheck, key_chats_verifiedBackground);
-+        paint(colors, onAccent, key_chat_inMediaIcon, key_chat_outMediaIcon, key_chats_verifiedCheck,
-+                key_chat_outAudioProgress, key_chat_inAudioProgress);
 +        paint(colors, android.graphics.Color.TRANSPARENT, key_chat_inBubbleShadow, key_chat_outBubbleShadow);
++        paint(colors, androidx.core.graphics.ColorUtils.blendARGB(accent, onAccent, .12f), key_featuredStickers_addButtonPressed,
++                key_chats_actionPressedBackground);
 +
-+        // Keep initials distinct without introducing another set of bright gradients.
-+        int[] tiles = {
-+                c.getColor(android.R.color.system_primary_light),
-+                c.getColor(android.R.color.system_secondary_light),
-+                c.getColor(android.R.color.system_tertiary_light),
-+                c.getColor(android.R.color.system_on_surface_variant_light)
-+        };
-+        paint(colors, android.graphics.Color.WHITE, key_avatar_text);
-+        for (int i = 0; i < keys_avatar_background.length; i++) {
-+            paint(colors, tiles[i % tiles.length], keys_avatar_background[i], keys_avatar_background2[i]);
-+        }
++        // Initials share one tonal tile. Photo avatars retain their original content.
++        paint(colors, accent, key_avatar_text, key_chat_inForwardedNameText);
++        paint(colors, accent, keys_avatar_nameInMessage);
++        paint(colors, field, keys_avatar_background);
++        paint(colors, field, keys_avatar_background2);
 +
 +        // A solid backing keeps message contrast independent of the stock animated gradients.
 +        colors.delete(key_chat_outBubbleGradient1);
@@ -374,44 +425,166 @@ index 0000000..b9e98d9
 +        colors.delete(key_chat_wallpaper_gradient_to3);
 +    }
 +}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
+index e5f2f96..ba865de 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
+@@ -148,4 +148,5 @@ public class SimpleTextView extends View implements Drawable.Callback {
+         super(context);
+         textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++        textPaint.setTypeface(Typeface.MONOSPACE);
+         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+     }
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
-index 4f999e0..de3cda6 100644
+index 4f999e0..753db0c 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
-@@ -5868,4 +5868,9 @@ public class Theme {
+@@ -4039,5 +4039,5 @@ public class Theme {
+             }
+
+-            selectedAutoNightType = preferences.getInt("selectedAutoNightType", Build.VERSION.SDK_INT >= 29 ? AUTO_NIGHT_TYPE_SYSTEM : AUTO_NIGHT_TYPE_NONE);
++            selectedAutoNightType = AUTO_NIGHT_TYPE_NONE;
+             autoNightScheduleByLocation = preferences.getBoolean("autoNightScheduleByLocation", false);
+             autoNightBrighnessThreshold = preferences.getFloat("autoNightBrighnessThreshold", 0.25f);
+@@ -4100,10 +4100,8 @@ public class Theme {
+         }
+
+-        int switchToTheme = needSwitchToTheme();
+-        if (switchToTheme == 2) {
+-            applyingTheme = currentNightTheme;
+-        }
+-        applyTheme(applyingTheme, false, false, switchToTheme == 2);
+-        AndroidUtilities.runOnUIThread(Theme::checkAutoNightThemeConditions);
++        // Start in Relay's dark palette even on a device using day mode.
++        currentDayTheme = currentNightTheme = themesDict.get("Night");
++        currentNightTheme.currentAccentId = 0;
++        applyTheme(currentNightTheme, false, false, true);
+     }
+
+@@ -5410,5 +5408,5 @@ public class Theme {
+
+     private static void applyTheme(ThemeInfo themeInfo, boolean save, boolean removeWallpaperOverride, final boolean nightTheme) {
+-        if (themeInfo == null) {
++        if (themeInfo == null || !themeInfo.isDark()) {
+             return;
+         }
+@@ -5535,5 +5533,5 @@ public class Theme {
+
+     private static void applyThemeInBackground(ThemeInfo themeInfo, boolean save, boolean removeWallpaperOverride, final boolean nightTheme, Runnable onDone) {
+-        if (themeInfo == null) {
++        if (themeInfo == null || !themeInfo.isDark()) {
+             if (onDone != null) {
+                 onDone.run();
+@@ -5868,4 +5866,9 @@ public class Theme {
          applyCalculatedTableColors(currentColorsNoAccent, colors, currentTheme.isDark());
          applyCalculatedArticleCodeColors(currentColorsNoAccent, colors, currentTheme.isDark());
 +        // Resolve the built-in palettes before publishing the immutable color table.
-+        // Imported themes, custom accents and chat-specific providers keep their own colors.
++        // Apply Relay after computing accents so updates keep the same contrast pairs.
 +        if (usesRelayPalette(currentTheme)) {
-+            RelayPalette.apply(ApplicationLoader.applicationContext, colors, currentTheme.isDark());
++            RelayPalette.apply(colors);
 +        }
          shouldDrawGradientIcons = gradientIcons;
          currentColors = colors;
+@@ -7534,5 +7537,7 @@ public class Theme {
+                 dialogs_nameEncryptedPaint[a].setTypeface(AndroidUtilities.bold());
+                 dialogs_messagePaint[a] = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++                dialogs_messagePaint[a].setTypeface(android.graphics.Typeface.MONOSPACE);
+                 dialogs_messagePrintingPaint[a] = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++                dialogs_messagePrintingPaint[a].setTypeface(android.graphics.Typeface.MONOSPACE);
+             }
+             dialogs_searchNamePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
 @@ -7543,4 +7548,5 @@ public class Theme {
              dialogs_messageNamePaint.setTypeface(AndroidUtilities.bold());
              dialogs_timePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
 +            dialogs_timePaint.setTypeface(android.graphics.Typeface.MONOSPACE);
              dialogs_timePaintBold = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
              dialogs_timePaintBoldAccent = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
-@@ -8735,5 +8741,5 @@ public class Theme {
+@@ -7717,5 +7723,7 @@ public class Theme {
+             if (chat_msgTextPaint == null) {
+                 chat_msgTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++                chat_msgTextPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+                 chat_msgGameTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++                chat_msgGameTextPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+                 chat_msgTextPaintEmoji = new TextPaint[6];
+                 chat_msgTextPaintOneEmoji = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+@@ -7729,5 +7737,7 @@ public class Theme {
+                 chat_replyNamePaint.setTypeface(AndroidUtilities.bold());
+                 chat_replyTextPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++                chat_replyTextPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+                 chat_quoteTextPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++                chat_quoteTextPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+                 chat_explanationTextPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+                 chat_titleLabelTextPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+@@ -7736,5 +7746,7 @@ public class Theme {
+                 chat_forwardNamePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+                 chat_adminPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++                chat_adminPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+                 chat_timePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++                chat_timePaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+                 chat_msgTextCodePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+                 chat_msgTextCodePaint.setTypeface(Typeface.MONOSPACE);
+@@ -7780,4 +7792,5 @@ public class Theme {
+         if (chat_infoPaint == null) {
+             chat_infoPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++            chat_infoPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+             chat_infoBoldPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+             chat_infoBoldPaint.setTypeface(AndroidUtilities.bold());
+@@ -7807,4 +7820,5 @@ public class Theme {
+             chat_radialProgress2Paint.setStyle(Paint.Style.STROKE);
+             chat_audioTimePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++            chat_audioTimePaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+             chat_livePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+             chat_livePaint.setTypeface(Typeface.DEFAULT_BOLD);
+@@ -7812,4 +7826,5 @@ public class Theme {
+             chat_audioTitlePaint.setTypeface(AndroidUtilities.bold());
+             chat_audioPerformerPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++            chat_audioPerformerPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+             chat_botButtonPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+             chat_botButtonPaint.setTypeface(AndroidUtilities.bold());
+@@ -7817,10 +7832,14 @@ public class Theme {
+             chat_contactNamePaint.setTypeface(AndroidUtilities.bold());
+             chat_contactPhonePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++            chat_contactPhonePaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+             chat_durationPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++            chat_durationPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+             chat_gamePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+             chat_gamePaint.setTypeface(AndroidUtilities.bold());
+             chat_shipmentPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+             chat_timePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++            chat_timePaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+             chat_adminPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++            chat_adminPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+             chat_ephemeralPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+             chat_namePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+@@ -7830,4 +7849,5 @@ public class Theme {
+             chat_replyNamePaint.setTypeface(AndroidUtilities.bold());
+             chat_replyTextPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++            chat_replyTextPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+             chat_topicTextPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+             chat_topicTextPaint.setTypeface(AndroidUtilities.bold());
+@@ -7859,4 +7879,5 @@ public class Theme {
+             chat_contextResult_titleTextPaint.setTypeface(AndroidUtilities.bold());
+             chat_contextResult_descriptionTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++            chat_contextResult_descriptionTextPaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+             chat_composeBackgroundPaint = new Paint();
+             chat_radialProgressPausedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+@@ -8735,5 +8756,5 @@ public class Theme {
              return 0xffffffff;
          }
 -        if (currentTheme == defaultTheme) {
 +        if (currentTheme == defaultTheme && (currentTheme.currentAccentId != DEFALT_THEME_ACCENT_ID || currentColors.indexOfKey(key) < 0)) {
              boolean useDefault;
              if (isMyMessagesBubbles(key)) {
-@@ -9099,4 +9105,9 @@ public class Theme {
+@@ -9099,4 +9120,8 @@ public class Theme {
      }
 
-+    private static boolean usesRelayPalette(ThemeInfo theme) {
-+        return (theme == defaultTheme && theme.currentAccentId == DEFALT_THEME_ACCENT_ID)
-+                || (theme.currentAccentId == 0 && (theme == themesDict.get("Dark Blue") || theme == themesDict.get("Night")));
++    public static boolean usesRelayPalette(ThemeInfo theme) {
++        return theme != null && theme.isDark();
 +    }
 +
      public static void loadWallpaper(boolean async) {
          if (wallpaper != null) {
-@@ -9231,5 +9242,12 @@ public class Theme {
+@@ -9231,5 +9256,12 @@ public class Theme {
          }
          if (!overrideTheme) {
 -            int backgroundColor = defaultTheme ? 0 : currentColors.get(key_chat_wallpaper);
@@ -425,60 +598,1164 @@ index 4f999e0..de3cda6 100644
 +            int backgroundColor = defaultTheme && !relay ? 0 : currentColors.get(key_chat_wallpaper);
              int gradientToColor3 = currentColors.get(key_chat_wallpaper_gradient_to3);
              int gradientToColor2 = currentColors.get(key_chat_wallpaper_gradient_to2);
+@@ -9788,4 +9820,5 @@ public class Theme {
+      */
+     public static void switchThemeWithReveal(ThemeInfo theme, boolean nightTheme, int accentId, View from) {
++        if (theme == null || !theme.isDark()) return;
+         final int[] pos = new int[2];
+         if (from != null && from.isAttachedToWindow()) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+index 600299c..a344d8a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+@@ -451,4 +451,11 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+     }
+
++    public int relaySection(int position) {
++        if (position < 0 || position >= itemInternals.size()) return 0;
++        ItemInternal item = itemInternals.get(position);
++        if (item.viewType != VIEW_TYPE_DIALOG || item.dialog == null || item.isFolder) return 0;
++        return item.pinned ? R.string.AccDescrStoryPinned : R.string.Chats;
++    }
++
+     public Object getItem(int i) {
+         if (i < 0 || i >= itemInternals.size()) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index a614ddb..718b8ca 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -1679,4 +1679,5 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+     StaticLayout nameLayout;
+     private int nameLayoutWidth;
++    private final Paint senderRule = new Paint();
+     boolean adminLayoutIsAdmin, adminLayoutIsOwner, adminLayoutIsTag;
+
+@@ -1947,5 +1948,5 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+         };
+         avatarImage.setAllowLoadingOnAttachedOnly(true);
+-        avatarImage.setRoundRadius(dp(21));
++        avatarImage.setRoundRadius(dp(3));
+         avatarDrawable = new AvatarDrawable();
+         replyImageReceiver = new ImageReceiver(this);
+@@ -2067,5 +2068,5 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+         for (int a = 0; a < commentAvatarImages.length; a++) {
+             commentAvatarImages[a] = new ImageReceiver(this);
+-            commentAvatarImages[a].setRoundRadius(dp(12));
++            commentAvatarImages[a].setRoundRadius(dp(2));
+             commentAvatarDrawables[a] = new AvatarDrawable();
+             commentAvatarDrawables[a].setTextSize(dp(18));
+@@ -20489,4 +20490,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+             }
+
++            // Keep the native sender, reply and status hit targets. Only span unused header space.
++            if (!currentMessageObject.isOutOwner() && !currentMessageObject.shouldDrawWithoutBackground()
++                    && !mediaBackground && !isCompactLayout() && !LocaleController.isRTL
++                    && currentNameStatus == null && currentNameEmojiStatusDrawable == null
++                    && viaWidth == 0 && !drawTopic && adminLayout == null && currentMessagesGroup == null) {
++                float start = nx + nameOffsetX + nameLayoutWidth + dp(7);
++                float endX = backgroundDrawableLeft + backgroundDrawableRight - dp(12);
++                float mid = ny + nameLayout.getHeight() / 2f;
++                if (endX - start > dp(12)) {
++                    senderRule.setColor(Theme.multAlpha(getThemedColor(Theme.key_chat_inReplyLine), .55f * nameAlpha));
++                    canvas.drawRect(start, mid, endX, mid + 1, senderRule);
++                }
++            }
+             canvas.translate(nx, ny);
+             oldAlpha = Theme.chat_namePaint.getAlpha();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
-index 7947ff7..07dcde2 100644
+index 7947ff7..4fac444 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
 @@ -761,5 +761,5 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
          drawMonoforumAvatar = false;
          drawCommunityAvatar = false;
 -        avatarImage.setRoundRadius(dp(26));
-+        avatarImage.setRoundRadius(dp(9));
++        avatarImage.setRoundRadius(dp(2));
          for (int i = 0; i < thumbImage.length; ++i) {
              thumbImage[i] = new ImageReceiver(this);
+@@ -1315,11 +1315,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+             Theme.dialogs_namePaint[0].setTextSize(dp(17));
+             Theme.dialogs_nameEncryptedPaint[0].setTextSize(dp(17));
+-            Theme.dialogs_messagePaint[0].setTextSize(dp(16));
+-            Theme.dialogs_messagePrintingPaint[0].setTextSize(dp(16));
++            Theme.dialogs_messagePaint[0].setTextSize(dp(14));
++            Theme.dialogs_messagePrintingPaint[0].setTextSize(dp(14));
+
+             Theme.dialogs_namePaint[1].setTextSize(dp(16));
+             Theme.dialogs_nameEncryptedPaint[1].setTextSize(dp(16));
+-            Theme.dialogs_messagePaint[1].setTextSize(dp(15));
+-            Theme.dialogs_messagePrintingPaint[1].setTextSize(dp(15));
++            Theme.dialogs_messagePaint[1].setTextSize(dp(14));
++            Theme.dialogs_messagePrintingPaint[1].setTextSize(dp(14));
+
+             Theme.dialogs_messagePaint[1].setColor(Theme.dialogs_messagePaint[1].linkColor = Theme.getColor(Theme.key_chats_message_threeLines, resourcesProvider));
+@@ -1329,6 +1329,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+             Theme.dialogs_namePaint[0].setTextSize(dp(17));
+             Theme.dialogs_nameEncryptedPaint[0].setTextSize(dp(17));
+-            Theme.dialogs_messagePaint[0].setTextSize(dp(16));
+-            Theme.dialogs_messagePrintingPaint[0].setTextSize(dp(16));
++            Theme.dialogs_messagePaint[0].setTextSize(dp(14));
++            Theme.dialogs_messagePrintingPaint[0].setTextSize(dp(14));
+
+             Theme.dialogs_messagePaint[0].setColor(Theme.dialogs_messagePaint[0].linkColor = Theme.getColor(Theme.key_chats_message, resourcesProvider));
 @@ -3337,5 +3337,5 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
              drawMonoforumAvatar = false;
              drawCommunityAvatar = false;
 -            avatarImage.setRoundRadius(dp(26));
-+            avatarImage.setRoundRadius(dp(9));
++            avatarImage.setRoundRadius(dp(2));
              drawUnmute = false;
          } else {
 @@ -3789,5 +3789,5 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                  avatarRadius = dp(16);
              } else {
 -                avatarRadius = dp(28);
-+                avatarRadius = dp(9);
++                avatarRadius = dp(2);
              }
 
-@@ -4908,5 +4908,5 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
-                 left = 0;
-             } else {
+@@ -4262,5 +4262,5 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                     int a = timeTextPaint.getAlpha();
+                     timeTextPaint.setAlpha(27);
+-                    canvas.drawRoundRect(l, y, r, y + dp(17), dp(17 / 2f), dp(17 / 2f), timeTextPaint);
++                    canvas.drawRect(l, y, r, y + dp(17), timeTextPaint);
+                     timeTextPaint.setAlpha(a);
+
+@@ -4904,11 +4904,4 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+
+         if (useSeparator) {
+-            int left;
+-            if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
+-                left = 0;
+-            } else {
 -                left = dp(messagePaddingStart);
-+                left = dp(12);
+-            }
+-
+             if (rightFragmentOpenedProgress != 1) {
+                 int alpha = Theme.dividerPaint.getAlpha();
+@@ -4916,10 +4909,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                     Theme.dividerPaint.setAlpha((int) (alpha * (1f - rightFragmentOpenedProgress)));
+                 }
+-                float y = getMeasuredHeight() - 1 - rightFragmentOffset * rightFragmentOpenedProgress;
+-                if (LocaleController.isRTL) {
+-                    canvas.drawLine(0, y, getMeasuredWidth() - left, y, Theme.dividerPaint);
+-                } else {
+-                    canvas.drawLine(left, y, getMeasuredWidth(), y, Theme.dividerPaint);
+-                }
++                float bottom = getMeasuredHeight() - rightFragmentOffset * rightFragmentOpenedProgress;
++                canvas.drawRect(dp(7), bottom - dp(1), getMeasuredWidth() - dp(7), bottom, Theme.dividerPaint);
+                 if (rightFragmentOpenedProgress != 0) {
+                     Theme.dividerPaint.setAlpha(alpha);
+@@ -5387,5 +5376,24 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
              }
 
-@@ -5420,7 +5420,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+-            if (countOldLayout == null || unreadCount == 0) {
++            if (!drawBubble && !isTopic && unreadCount > 0 && unreadCount <= 4) {
++                // Keep the measured badge hit area and accessibility count unchanged.
++                float cx = countLeftLocal + (countWidth + dp(BADGE_TEXT_PADDING * 2)) / 2f;
++                float cy = countTop + dp(BADGE_SIZE) / 2f;
++                int side = dp(7), step = side + dp(3);
++                int left = Math.round(cx - (side + (unreadCount > 1 ? step : 0)) / 2f);
++                int top = Math.round(cy - (side + (unreadCount > 2 ? step : 0)) / 2f);
++                int oldAlpha = paint.getAlpha();
++                paint.setAlpha(Math.round(oldAlpha * (1f - reorderIconProgress)));
++                canvas.save();
++                canvas.scale(globalScale, globalScale, cx, cy);
++                for (int i = 0; i < unreadCount; i++) {
++                    int x = left + (i % 2) * step;
++                    int y = top + (i / 2) * step;
++                    canvas.drawRect(x, y, x + side, y + side, paint);
++                    if (outline) canvas.drawRect(x, y, x + side, y + side, counterPaintOutline);
++                }
++                canvas.restore();
++                paint.setAlpha(oldAlpha);
++            } else if (countOldLayout == null || unreadCount == 0) {
+                 StaticLayout drawLayout = unreadCount == 0 ? countOldLayout : countLayout;
+                 paint.setAlpha((int) ((1.0f - reorderIconProgress) * fillPaintAlpha));
+@@ -5420,7 +5428,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                      }
                  } else {
 -                    canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
-+                    canvas.drawRoundRect(rect, dp(5), dp(5), paint);
++                    canvas.drawRect(rect, paint);
                      if (outline) {
 -                        canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), counterPaintOutline);
-+                        canvas.drawRoundRect(rect, dp(5), dp(5), counterPaintOutline);
++                        canvas.drawRect(rect, counterPaintOutline);
                      }
                  }
-@@ -5472,7 +5472,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+@@ -5472,7 +5480,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                      }
                  } else {
 -                    canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
-+                    canvas.drawRoundRect(rect, dp(5), dp(5), paint);
++                    canvas.drawRect(rect, paint);
                      if (outline) {
 -                        canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), counterPaintOutline);
-+                        canvas.drawRoundRect(rect, dp(5), dp(5), counterPaintOutline);
++                        canvas.drawRect(rect, counterPaintOutline);
                      }
                  }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ProfileSearchCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ProfileSearchCell.java
+index 7fa5853..e20eb65 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ProfileSearchCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ProfileSearchCell.java
+@@ -162,5 +162,5 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
+
+         avatarImage = new ImageReceiver(this);
+-        avatarImage.setRoundRadius(dp(23));
++        avatarImage.setRoundRadius(dp(3));
+         avatarDrawable = new AvatarDrawable();
+
+@@ -890,5 +890,5 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
+         }
+
+-        avatarImage.setRoundRadius(ChatObject.isCommunity(chat) ? DrawableUtils.getCommunityCardDrawableRadius(dp(46)) : chat != null && chat.monoforum ? 0 : rectangularAvatar ? dp(10) : chat != null && chat.forum ? dp(16) : dp(23));
++        avatarImage.setRoundRadius(dp(3));
+         if (mask != 0) {
+             boolean continueUpdate = false;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/UserCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/UserCell.java
+index b319fc6..0a9233e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/UserCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/UserCell.java
+@@ -184,5 +184,5 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
+             }
+         };
+-        avatarImageView.setRoundRadius(dp(24));
++        avatarImageView.setRoundRadius(dp(3));
+         addView(avatarImageView, LayoutHelper.createFrame(46, 46, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 0 : 7 + padding, 6, LocaleController.isRTL ? 7 + padding : 0, 0));
+         setClipChildren(false);
+@@ -488,5 +488,5 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
+         statusTextView.setTextSize(13);
+         statusTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 30 : (66 + padding), 32, LocaleController.isRTL ? (66 + padding) : 30, 0));
+-        avatarImageView.setRoundRadius(dp(22));
++        avatarImageView.setRoundRadius(dp(3));
+         avatarImageView.setLayoutParams(LayoutHelper.createFrame(44, 44, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 0 : 8 + padding, 6, LocaleController.isRTL ? 8 + padding : 0, 0));
+         if (checkBox != null) {
+@@ -754,6 +754,5 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
+         }
+
+-        avatarImageView.setRoundRadius(isCommunity ? dp(46 * 20 / 72f) :
+-                (currentChat != null && currentChat.forum ? dp(14) : dp(24)));
++        avatarImageView.setRoundRadius(dp(3));
+
+         ThemeBind.textColor(nameTextView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomPagesView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomPagesView.java
+index 0315350..f1b3b5a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomPagesView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomPagesView.java
+@@ -67,5 +67,5 @@ public class BottomPagesView extends View {
+             x = a * AndroidUtilities.dp(11);
+             rect.set(x, 0, x + AndroidUtilities.dp(5), AndroidUtilities.dp(5));
+-            canvas.drawRoundRect(rect, AndroidUtilities.dp(2.5f), AndroidUtilities.dp(2.5f), paint);
++            canvas.drawRect(rect, paint);
+         }
+         if (selectedColorKey >= 0) {
+@@ -84,5 +84,5 @@ public class BottomPagesView extends View {
+             rect.set(x, 0, x + AndroidUtilities.dp(5), AndroidUtilities.dp(5));
+         }
+-        canvas.drawRoundRect(rect, AndroidUtilities.dp(2.5f), AndroidUtilities.dp(2.5f), paint);
++        canvas.drawRect(rect, paint);
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index 5b8f23c..275b15d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -8811,5 +8811,6 @@ public class ChatActivityEnterView extends FrameLayout implements
+         messageEditText.setSingleLine(false);
+         messageEditText.setMaxLines(6);
+-        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
++        messageEditText.setTypeface(android.graphics.Typeface.MONOSPACE);
++        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+         messageEditText.setGravity(Gravity.BOTTOM);
+         messageEditText.setPadding(0, dp(9), 0, dp(10));
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
+index 67ca0f1..a3186e5 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
+@@ -1604,5 +1604,5 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
+         public void setTextAndIcon(int id, CharSequence text, GlassTabView.TabAnimation tabAnimation) {
+             glassTabView.setText(text);
+-            glassTabView.setTabAnimation(tabAnimation);
++            glassTabView.setSquareMarker();
+             currentId = id;
+         }
+@@ -2707,5 +2707,8 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
+                         showLayout(restrictedLayout = new ChatAttachRestrictedLayout(1, this, getContext(), resourcesProvider));
+                     }
+-                    showLayout(photoLayout);
++                    if (photosEnabled || videosEnabled) {
++                        showLayout(photoLayout);
++                        photoLayout.post(photoLayout::showAllPhotos);
++                    }
+                 } else if (num == LAYOUT_TYPE_MONEY) {
+                     if (gramLayout == null && baseFragment instanceof ChatActivity) {
+@@ -8365,5 +8368,5 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
+                 return user != null ? org.telegram.messenger.ContactsController.formatName(user.first_name, user.last_name) : "";
+             }
+-            if (position == galleryButton) return getString(R.string.ChatGallery);
++            if (position == galleryButton) return getString(R.string.RelayViewAll);
+             if (position == moneyButton) return getString(R.string.WalletAttachMoney);
+             if (position == documentButton) return getString(R.string.ChatDocument);
+@@ -8448,5 +8451,5 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
+                     boolean needPremium = false;
+                     if (position == galleryButton) {
+-                        attachButton.setTextAndIcon(1, getString(R.string.ChatGallery), GlassTabView.TabAnimation.GALLERY);
++                        attachButton.setTextAndIcon(1, getString(R.string.RelayViewAll), GlassTabView.TabAnimation.GALLERY);
+                         attachButton.setTag(1);
+                         err = !checkPhotoAndCameraPermission(mContext);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java
+index 8a2abee..6fe8bb5 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java
+@@ -3854,4 +3854,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
+     }
+
++    void showAllPhotos() {
++        if (isAttachedToWindow() && !isZooming()) {
++            layoutManager.scrollToPositionWithOffset(0, getTopScrollOffset() - gridView.getPaddingTop());
++        }
++    }
++
+     private int getTopScrollOffset() {
+         return parentAlert.getGalleryRestTop() + listAdditionalH;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
+index c22bb2b..95f71a8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
+@@ -266,5 +266,5 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+         }
+         avatarImageView.setContentDescription(getString(R.string.AccDescrProfilePicture));
+-        avatarImageView.setRoundRadius(dp(21));
++        avatarImageView.setRoundRadius(dp(3));
+         addView(avatarImageView);
+         if (avatarClickable) {
+@@ -1396,5 +1396,5 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+         if (avatarImageView != null) {
+             avatarImageView.setForUserOrChat(chat, avatarDrawable);
+-            avatarImageView.setRoundRadius(ChatObject.isForum(chat) ? dp(ChatObject.hasStories(chat) ? 11 : 16) : dp(21));
++            avatarImageView.setRoundRadius(dp(3));
+         }
+     }
+@@ -1504,5 +1504,5 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+                 ForumUtilities.setMonoForumAvatar(currentAccount, chat, avatarDrawable, avatarImageView);
+             }
+-            avatarImageView.setRoundRadius(dp(21));
++            avatarImageView.setRoundRadius(dp(3));
+         } else if (chat != null) {
+             avatarDrawable.setScaleSize(1f);
+@@ -1512,5 +1512,5 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+                 avatarImageView.setAnimatedEmojiDrawable(null);
+                 avatarImageView.setForUserOrChat(chat, avatarDrawable);
+-                avatarImageView.setRoundRadius(chat.forum ? dp(ChatObject.hasStories(chat) ? 11 : 16) : dp(21));
++                avatarImageView.setRoundRadius(dp(3));
+             }
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentFloatingButton.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentFloatingButton.java
+index 1310a9f..83945eb 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentFloatingButton.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentFloatingButton.java
+@@ -21,5 +21,4 @@ import androidx.annotation.RawRes;
+
+ import org.telegram.messenger.LocaleController;
+-import org.telegram.messenger.utils.ViewOutlineProviderImpl;
+ import org.telegram.ui.ActionBar.Theme;
+ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+@@ -72,6 +71,5 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
+         ScaleStateListAnimator.apply(this);
+         if (!isSubButton) {
+-            setOutlineProvider(ViewOutlineProviderImpl.BOUNDS_OVAL);
+-            setTranslationZ(dpf2(0.5f));
++            setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+         }
+
+@@ -97,5 +95,5 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
+             iBlur3Background.setColorProvider(iBlur3ColorProviderTabs);
+             iBlur3Background.setStrokeWidth(dpf2(0.4f), dpf2(0.4f));
+-            iBlur3Background.setRadius(dp(18));
++            iBlur3Background.setRadius(dp(10));
+             iBlur3Background.setPadding(dp(5.66f));
+         }
+@@ -180,5 +178,5 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
+             invalidate();
+
+-            int rad = dp(18);
++            int rad = dp(10);
+             int pressedColor = Theme.getColor(Theme.key_listSelector, resourcesProvider);
+             if (recolorBackground) {
+@@ -211,5 +209,5 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
+                 themedBackgroundColor = color;
+                 themedBackgroundPressedColor = pressedColor;
+-                setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
++                setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(dp(10), color, pressedColor));
+             }
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/RelayFrame.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/RelayFrame.java
+new file mode 100644
+index 0000000..b9c5a7a
+--- /dev/null
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/RelayFrame.java
+@@ -0,0 +1,94 @@
++package org.telegram.ui.Components;
++
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Rect;
++import android.graphics.Typeface;
++import android.text.TextPaint;
++import android.text.TextUtils;
++import android.view.View;
++
++import androidx.recyclerview.widget.RecyclerView;
++
++import org.telegram.messenger.LocaleController;
++import org.telegram.ui.Cells.DialogCell;
++import org.telegram.ui.Cells.ProfileSearchCell;
++import org.telegram.ui.Cells.TextCell;
++import org.telegram.ui.Cells.TextCheckCell;
++import org.telegram.ui.Cells.TextDetailCell;
++import org.telegram.ui.Cells.UserCell;
++import org.telegram.ui.SettingsActivity;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++/** Borders follow the attached rows, including translations during list animations. */
++public final class RelayFrame extends RecyclerView.ItemDecoration {
++    public interface Sections {
++        int label(int position);
++    }
++
++    private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++    private final Sections sections;
++
++    public RelayFrame(Sections sections) {
++        this.sections = sections;
++        line.setColor(0xff6e5a8c);
++        line.setStrokeWidth(Math.max(1, dp(1) / 2f));
++        text.setTypeface(Typeface.MONOSPACE);
++        text.setTextSize(dp(13));
++        text.setColor(0xffc4a7e7);
++    }
++
++    @Override
++    public void getItemOffsets(Rect out, View child, RecyclerView parent, RecyclerView.State state) {
++        out.setEmpty();
++        if (sections == null) return;
++        int position = parent.getChildAdapterPosition(child);
++        int label = sections.label(position);
++        if (label == 0) return;
++        if (sections.label(position - 1) != label) out.top = dp(24);
++        if (sections.label(position + 1) != label) out.bottom = dp(6);
++    }
++
++    private boolean row(View v) {
++        return v instanceof SettingsActivity.SettingCell || v instanceof SettingsActivity.AccountCell
++                || v instanceof TextCell || v instanceof TextCheckCell || v instanceof TextDetailCell
++                || v instanceof UserCell || v instanceof ProfileSearchCell || v instanceof DialogCell;
++    }
++
++    @Override
++    public void onDrawOver(Canvas canvas, RecyclerView parent, RecyclerView.State state) {
++        float left = dp(6), right = parent.getWidth() - left;
++        if (right - left < dp(60)) return;
++        for (int i = 0; i < parent.getChildCount(); i++) {
++            View child = parent.getChildAt(i);
++            int pos = parent.getChildAdapterPosition(child);
++            if (pos == RecyclerView.NO_POSITION || child.getVisibility() != View.VISIBLE) continue;
++            int label = sections == null ? 0 : sections.label(pos);
++            if (sections == null ? !row(child) : label == 0) continue;
++            boolean first = sections == null ? pos == 0 || (i > 0 && !row(parent.getChildAt(i - 1)))
++                    : sections.label(pos - 1) != label;
++            boolean last = sections == null ? pos == state.getItemCount() - 1 ||
++                    (i + 1 < parent.getChildCount() && !row(parent.getChildAt(i + 1)))
++                    : sections.label(pos + 1) != label;
++            float top = child.getY() - (first && label != 0 ? dp(4) : 0);
++            float bottom = child.getY() + child.getHeight();
++            canvas.drawLine(left, top, left, bottom, line);
++            canvas.drawLine(right, top, right, bottom, line);
++            if (last) canvas.drawLine(left, bottom, right, bottom, line);
++            if (!first) continue;
++            if (label == 0) {
++                canvas.drawLine(left, top, right, top, line);
++                continue;
++            }
++            String title = TextUtils.ellipsize(LocaleController.getString(label), text,
++                    right - left - dp(44), TextUtils.TruncateAt.END).toString();
++            float width = text.measureText(title);
++            float x = LocaleController.isRTL ? right - dp(18) - width : left + dp(18);
++            canvas.drawLine(left, top, x - dp(6), top, line);
++            canvas.drawLine(x + width + dp(6), top, right, top, line);
++            canvas.drawText(title, x, top - (text.ascent() + text.descent()) / 2, text);
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/SearchViewPager.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/SearchViewPager.java
+index 52bf0bb..6776766 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/SearchViewPager.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/SearchViewPager.java
+@@ -308,4 +308,5 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
+         searchListView.setClipToPadding(false);
+         searchListView.setAdapter(dialogsSearchAdapter);
++        searchListView.addItemDecoration(new org.telegram.ui.Components.RelayFrame(null));
+         searchListView.setVerticalScrollBarEnabled(true);
+         searchListView.setInstantClick(true);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java
+index a4e8036..5826cd1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java
+@@ -690,4 +690,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
+     }
+
++    public void setSquareMarker() {
++        imageView.setLayoutParams(LayoutHelper.createFrame(10, 10, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 11, 0, 0));
++        imageView.setImageDrawable(new android.graphics.drawable.ColorDrawable(Color.WHITE));
++        applyColors();
++    }
++
+     public void setTabAnimation(TabAnimation animation) {
+         tabAnimation = animation;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/RelaySquares.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/RelaySquares.java
+new file mode 100644
+index 0000000..b5d3ee8
+--- /dev/null
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/RelaySquares.java
+@@ -0,0 +1,49 @@
++package org.telegram.ui.Components.spoilers;
++
++import android.graphics.Bitmap;
++import android.graphics.BitmapShader;
++import android.graphics.Canvas;
++import android.graphics.ColorFilter;
++import android.graphics.Paint;
++import android.graphics.Shader;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++/** Repeating tiles stay aligned across spans. The caller owns the reveal clip. */
++final class RelaySquares {
++    private static final ThreadLocal<RelaySquares> text = ThreadLocal.withInitial(RelaySquares::new);
++    private static final ThreadLocal<RelaySquares> media = ThreadLocal.withInitial(RelaySquares::new);
++    private final Paint paint = new Paint();
++    private int pitch;
++
++    static Paint paint(boolean large, ColorFilter tint, int alpha) {
++        RelaySquares tiles = (large ? media : text).get();
++        int size = dp(large ? 14 : 7);
++        if (tiles.pitch != size) tiles.makeTile(size, large);
++        tiles.paint.setColorFilter(tint);
++        tiles.paint.setAlpha(Math.max(0, Math.min(255, alpha)));
++        return tiles.paint;
++    }
++
++    private void makeTile(int size, boolean large) {
++        pitch = size;
++        Bitmap tile = Bitmap.createBitmap(4 * size, 4 * size, Bitmap.Config.ARGB_8888);
++        Canvas canvas = new Canvas(tile);
++        if (large) canvas.drawColor(0xff26233a);
++        Paint edge = new Paint();
++        int gap = dp(2);
++        int stroke = Math.max(1, Math.round(size / (large ? 12f : 7f)));
++        edge.setStrokeWidth(stroke);
++        edge.setColor(large ? 0xff6e5a8c : 0xffffffff);
++        for (int row = 0; row < 4; row++) {
++            for (int col = 0; col < 4; col++) {
++                boolean solid = (col == 1 && row == 0) || (col == 3 && row == 2);
++                edge.setStyle(solid ? Paint.Style.FILL : Paint.Style.STROKE);
++                float inset = solid ? 0 : stroke / 2f;
++                canvas.drawRect(col * size + inset, row * size + inset,
++                        (col + 1) * size - gap - inset, (row + 1) * size - gap - inset, edge);
++            }
++        }
++        paint.setShader(new BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect.java
+index 6987aa0..9121ab6 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect.java
+@@ -309,12 +309,5 @@ public class SpoilerEffect extends Drawable {
+         }
+
+-        final Paint shaderPaint = SpoilerEffectBitmapFactory.getInstance().getPaint();
+-        shaderPaint.setColorFilter(colorFilter);
+-
+-        canvas.drawRect(bounds, shaderPaint);
+-        if (LiteMode.isEnabled(LiteMode.FLAG_CHAT_SPOILER)) {
+-            Choreographer60FpsContent.getInstance().postInvalidateDrawable(this);
+-            SpoilerEffectBitmapFactory.getInstance().checkUpdate();
+-        }
++        canvas.drawRect(bounds, RelaySquares.paint(false, colorFilter, mAlpha));
+     }
+
+@@ -707,4 +700,5 @@ public class SpoilerEffect extends Drawable {
+         }
+         spoilerEffect.setRippleProgress(-1);
++        spoilerEffect.setAlpha(255); // Pooled spans may have just finished a reveal.
+         spoilerEffect.setBounds((int) Math.max(left, mostleft), (int) top, (int) Math.min(right, mostright <= 0 ? Integer.MAX_VALUE : mostright), (int) bottom);
+         spoilerEffect.setColor(textLayout.getPaint().getColor());
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect2.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect2.java
+index 78cee89..2d65dbc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect2.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect2.java
+@@ -1,42 +1,14 @@
+ package org.telegram.ui.Components.spoilers;
+
+-import android.app.Activity;
+-import android.graphics.Bitmap;
+ import android.graphics.Canvas;
+-import android.graphics.Color;
+-import android.graphics.Paint;
+-import android.graphics.SurfaceTexture;
+-import android.opengl.EGL14;
+-import android.opengl.EGLExt;
+-import android.opengl.GLES20;
+-import android.opengl.GLES31;
+-import android.view.TextureView;
+ import android.view.View;
+ import android.view.ViewGroup;
+-import android.widget.FrameLayout;
+-
+-import androidx.annotation.NonNull;
+
+ import org.telegram.messenger.AndroidUtilities;
+-import org.telegram.messenger.FileLog;
+-import org.telegram.messenger.R;
+-import org.telegram.messenger.SharedConfig;
+-import org.telegram.messenger.Utilities;
+
+ import java.util.ArrayList;
+ import java.util.HashMap;
+
+-import javax.microedition.khronos.egl.EGL10;
+-import javax.microedition.khronos.egl.EGLConfig;
+-import javax.microedition.khronos.egl.EGLContext;
+-import javax.microedition.khronos.egl.EGLDisplay;
+-import javax.microedition.khronos.egl.EGLSurface;
+-
+ public class SpoilerEffect2 {
+-
+-    public final int MAX_FPS;
+-    private final double MIN_DELTA;
+-    private final double MAX_DELTA;
+-
+     public static final int TYPE_DEFAULT = 0;
+     public static final int TYPE_PREVIEW = 1;
+@@ -54,5 +26,5 @@ public class SpoilerEffect2 {
+
+     public static SpoilerEffect2 getInstance(int type, View view) {
+-        return getInstance(type, view, getRootView(view));
++        return getInstance(type, view, null);
+     }
+
+@@ -66,9 +38,5 @@ public class SpoilerEffect2 {
+         SpoilerEffect2 e = instance.get(type);
+         if (e == null) {
+-            final int sz = getSize();
+-            if (rootView == null) {
+-                return null;
+-            }
+-            instance.put(type, e = new SpoilerEffect2(type, makeTextureViewContainer(rootView), sz, sz));
++            instance.put(type, e = new SpoilerEffect2(type));
+         }
+         e.attach(view);
+@@ -76,58 +44,12 @@ public class SpoilerEffect2 {
+     }
+
+-    private static ViewGroup getRootView(View view) {
+-        Activity activity = AndroidUtilities.findActivity(view.getContext());
+-        if (activity == null) {
+-            return null;
+-        }
+-        View rootView = activity.findViewById(android.R.id.content).getRootView();
+-        if (!(rootView instanceof ViewGroup)) {
+-            return null;
+-        }
+-        return (ViewGroup) rootView;
+-    }
+-
+-    public static void pause(boolean pause) {
+-        if (instance == null) return;
+-        for (SpoilerEffect2 s : instance.values()) {
+-            if (s.thread != null) s.thread.pause(pause);
+-        }
+-    }
+-
+-    public static void pause(int type, boolean pause) {
+-        if (instance == null) return;
+-        for (SpoilerEffect2 s : instance.values()) {
+-            if (s.type == type && s.thread != null) s.thread.pause(pause);
+-        }
+-    }
+-
+-    private static int getSize() {
+-        switch (SharedConfig.getDevicePerformanceClass()) {
+-            case SharedConfig.PERFORMANCE_CLASS_HIGH:
+-                return Math.min(1280, (int) ((AndroidUtilities.displaySize.x + AndroidUtilities.displaySize.y) / 2f * 1.0f));
+-            case SharedConfig.PERFORMANCE_CLASS_AVERAGE:
+-                return Math.min(900, (int) ((AndroidUtilities.displaySize.x + AndroidUtilities.displaySize.y) / 2f * .8f));
+-            case SharedConfig.PERFORMANCE_CLASS_LOW:
+-            default:
+-                return Math.min(720, (int) ((AndroidUtilities.displaySize.x + AndroidUtilities.displaySize.y) / 2f * .7f));
+-        }
++    private SpoilerEffect2(int type) {
++        this.type = type;
+     }
+
++    // Static tiles do not own a texture or a rendering thread.
++    public static void pause(boolean pause) {}
++    public static void pause(int type, boolean pause) {}
+
+-    private static FrameLayout makeTextureViewContainer(ViewGroup rootView) {
+-        FrameLayout container = new FrameLayout(rootView.getContext()) {
+-            @Override
+-            protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
+-                return false;
+-            }
+-        };
+-        rootView.addView(container);
+-        return container;
+-    }
+-
+-    private final ViewGroup textureViewContainer;
+-    private final TextureView textureView;
+-    private SpoilerThread thread;
+-    private int width, height;
+     public boolean destroyed;
+
+@@ -192,432 +114,11 @@ public class SpoilerEffect2 {
+
+     public void draw(Canvas canvas, View view, int w, int h, float alpha, boolean toBitmap) {
+-        if (canvas == null || view == null) {
+-            return;
+-        }
+-        canvas.save();
+-        int ow = width, oh = height;
+-        Integer index = holdersToIndex.get(view);
+-        if (index == null) {
+-            index = 0;
+-        }
+-        if (w > ow || h > oh) {
+-            final float scale = Math.max(w / (float) ow, h / (float) oh);
+-            canvas.scale(scale, scale);
+-        }
+-        if ((index % 4) == 1) {
+-            canvas.rotate(180, ow / 2f, oh / 2f);
+-        }
+-        if ((index % 4) == 2) {
+-            canvas.scale(-1, 1, ow / 2f, oh / 2f);
+-        }
+-        if ((index % 4) == 3) {
+-            canvas.scale(1, -1, ow / 2f, oh / 2f);
+-        }
+-        if (toBitmap) {
+-            Bitmap bitmap = textureView.getBitmap();
+-            if (bitmap != null) {
+-                Paint paint = new Paint(Paint.DITHER_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+-                paint.setColor(Color.WHITE);
+-                canvas.drawBitmap(bitmap, 0, 0, paint);
+-                bitmap.recycle();
+-            }
+-        } else {
+-            textureView.setAlpha(alpha);
+-            textureView.draw(canvas);
+-        }
+-        canvas.restore();
++        if (canvas == null || view == null || w <= 0 || h <= 0) return;
++        canvas.drawRect(0, 0, w, h, RelaySquares.paint(true, null, Math.round(255 * alpha)));
+     }
+
+     private void destroy() {
+         destroyed = true;
+-        instance = null;
+-        if (thread != null) {
+-            thread.halt();
+-            thread = null;
+-        }
+-        textureViewContainer.removeView(textureView);
+-        if (textureViewContainer.getParent() instanceof ViewGroup) {
+-            ViewGroup rootView = (ViewGroup) textureViewContainer.getParent();
+-            rootView.removeView(textureViewContainer);
+-        }
+-    }
+-
+-    private SpoilerEffect2(int type, ViewGroup container, int width, int height) {
+-        MAX_FPS = (int) AndroidUtilities.screenRefreshRate;
+-        MIN_DELTA = 1.0 / MAX_FPS;
+-        MAX_DELTA = MIN_DELTA * 4;
+-
+-        this.type = type;
+-        this.width = width;
+-        this.height = height;
+-
+-        textureViewContainer = container;
+-        textureView = new TextureView(textureViewContainer.getContext()) {
+-            @Override
+-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+-                setMeasuredDimension(SpoilerEffect2.this.width, SpoilerEffect2.this.height);
+-            }
+-        };
+-        textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+-            @Override
+-            public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width, int height) {
+-                if (thread == null) {
+-                    thread = new SpoilerThread(surface, width, height, SpoilerEffect2.this::invalidate);
+-                    thread.start();
+-                }
+-            }
+-
+-            @Override
+-            public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surface, int width, int height) {
+-                if (thread != null) {
+-                    thread.updateSize(width, height);
+-                }
+-            }
+-
+-            @Override
+-            public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture surface) {
+-                if (thread != null) {
+-                    thread.halt();
+-                    thread = null;
+-                }
+-                return true;
+-            }
+-
+-            @Override
+-            public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
+-
+-            }
+-        });
+-        textureView.setOpaque(false);
+-        textureViewContainer.addView(textureView);
+-    }
+-
+-    private void resize(int w, int h) {
+-        if (this.width == w && this.height == h) {
+-            return;
+-        }
+-        this.width = w;
+-        this.height = h;
+-        textureView.requestLayout();
+-    }
+-
+-    private class SpoilerThread extends Thread {
+-        private volatile boolean running = true;
+-        private volatile boolean paused = false;
+-
+-        private final Runnable invalidate;
+-        private final SurfaceTexture surfaceTexture;
+-        private final Object resizeLock = new Object();
+-        private boolean resize;
+-        private int width, height;
+-        private int particlesCount;
+-        private final float radius = AndroidUtilities.dpf2(1.2f);
+-
+-        public SpoilerThread(SurfaceTexture surfaceTexture, int width, int height, Runnable invalidate) {
+-            this.invalidate = invalidate;
+-            this.surfaceTexture = surfaceTexture;
+-            this.width = width;
+-            this.height = height;
+-            this.particlesCount = particlesCount();
+-        }
+-
+-        private int particlesCount() {
+-            return (int) Utilities.clamp(width * height / (500f * 500f) * 1000, 10000, 500);
+-        }
+-
+-        public void updateSize(int width, int height) {
+-            synchronized (resizeLock) {
+-                resize = true;
+-                this.width = width;
+-                this.height = height;
+-            }
+-        }
+-
+-        public void halt() {
+-            running = false;
+-        }
+-
+-        public void pause(boolean paused) {
+-            this.paused = paused;
+-        }
+-
+-        @Override
+-        public void run() {
+-            init();
+-            long lastTime = System.nanoTime();
+-            while (running) {
+-                final long now = System.nanoTime();
+-                double dt = (now - lastTime) / 1_000_000_000.;
+-                lastTime = now;
+-
+-                if (dt < MIN_DELTA) {
+-                    double wait = MIN_DELTA - dt;
+-                    try {
+-                        long milli = (long) (wait * 1000L);
+-                        int nano = (int) ((wait - milli / 1000.) * 1_000_000_000);
+-                        sleep(milli, nano);
+-                    } catch (Exception ignore) {}
+-                    dt = MIN_DELTA;
+-                } else if (dt > MAX_DELTA) {
+-                    dt = MAX_DELTA;
+-                }
+-
+-                while (paused) {
+-                    try {
+-                        sleep(1000);
+-                    } catch (Exception ignore) {}
+-                }
+-
+-                checkResize();
+-                drawFrame((float) dt);
+-
+-                AndroidUtilities.cancelRunOnUIThread(this.invalidate);
+-                AndroidUtilities.runOnUIThread(this.invalidate);
+-            }
+-            die();
+-        }
+-
+-        private EGL10 egl;
+-        private EGLDisplay eglDisplay;
+-        private EGLConfig eglConfig;
+-        private EGLSurface eglSurface;
+-        private EGLContext eglContext;
+-
+-        private int drawProgram;
+-        private int resetHandle;
+-        private int timeHandle;
+-        private int deltaTimeHandle;
+-        private int sizeHandle;
+-        private int radiusHandle;
+-        private int seedHandle;
+-
+-        private boolean reset = true;
+-
+-        private int currentBuffer = 0;
+-        private int[] particlesData;
+-
+-        private void init() {
+-            egl = (EGL10) javax.microedition.khronos.egl.EGLContext.getEGL();
+-
+-            eglDisplay = egl.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+-            if (eglDisplay == EGL10.EGL_NO_DISPLAY) {
+-                running = false;
+-                return;
+-            }
+-            int[] version = new int[2];
+-            if (!egl.eglInitialize(eglDisplay, version)) {
+-                running = false;
+-                return;
+-            }
+-
+-            int[] configAttributes = {
+-                EGL14.EGL_RED_SIZE, 8,
+-                EGL14.EGL_GREEN_SIZE, 8,
+-                EGL14.EGL_BLUE_SIZE, 8,
+-                EGL14.EGL_ALPHA_SIZE, 8,
+-                EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR,
+-                EGL14.EGL_NONE
+-            };
+-            EGLConfig[] eglConfigs = new EGLConfig[1];
+-            int[] numConfigs = new int[1];
+-            if (!egl.eglChooseConfig(eglDisplay, configAttributes, eglConfigs, 1, numConfigs)) {
+-                running = false;
+-                return;
+-            }
+-            eglConfig = eglConfigs[0];
+-
+-            int[] contextAttributes = {
+-                EGL14.EGL_CONTEXT_CLIENT_VERSION, 3,
+-                EGL14.EGL_NONE
+-            };
+-            eglContext = egl.eglCreateContext(eglDisplay, eglConfig, EGL10.EGL_NO_CONTEXT, contextAttributes);
+-            if (eglContext == null) {
+-                running = false;
+-                return;
+-            }
+-
+-            eglSurface = egl.eglCreateWindowSurface(eglDisplay, eglConfig, surfaceTexture, null);
+-            if (eglSurface == null) {
+-                running = false;
+-                return;
+-            }
+-
+-            if (!egl.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) {
+-                running = false;
+-                return;
+-            }
+-
+-            genParticlesData();
+-
+-            // draw program (vertex and fragment shaders)
+-            int vertexShader = GLES31.glCreateShader(GLES31.GL_VERTEX_SHADER);
+-            int fragmentShader = GLES31.glCreateShader(GLES31.GL_FRAGMENT_SHADER);
+-            if (vertexShader == 0 || fragmentShader == 0) {
+-                running = false;
+-                return;
+-            }
+-            GLES31.glShaderSource(vertexShader, AndroidUtilities.readRes(R.raw.spoiler_vertex));
+-            GLES31.glCompileShader(vertexShader);
+-            int[] status = new int[1];
+-            GLES31.glGetShaderiv(vertexShader, GLES31.GL_COMPILE_STATUS, status, 0);
+-            if (status[0] == 0) {
+-                FileLog.e("SpoilerEffect2, compile vertex shader error: " + GLES31.glGetShaderInfoLog(vertexShader));
+-                GLES31.glDeleteShader(vertexShader);
+-                running = false;
+-                return;
+-            }
+-            GLES31.glShaderSource(fragmentShader, AndroidUtilities.readRes(R.raw.spoiler_fragment));
+-            GLES31.glCompileShader(fragmentShader);
+-            GLES31.glGetShaderiv(fragmentShader, GLES31.GL_COMPILE_STATUS, status, 0);
+-            if (status[0] == 0) {
+-                FileLog.e("SpoilerEffect2, compile fragment shader error: " + GLES31.glGetShaderInfoLog(fragmentShader));
+-                GLES31.glDeleteShader(fragmentShader);
+-                running = false;
+-                return;
+-            }
+-            drawProgram = GLES31.glCreateProgram();
+-            if (drawProgram == 0) {
+-                running = false;
+-                return;
+-            }
+-            GLES31.glAttachShader(drawProgram, vertexShader);
+-            GLES31.glAttachShader(drawProgram, fragmentShader);
+-            String[] feedbackVaryings = {"outPosition", "outVelocity", "outTime", "outDuration"};
+-            GLES31.glTransformFeedbackVaryings(drawProgram, feedbackVaryings, GLES31.GL_INTERLEAVED_ATTRIBS);
+-
+-            GLES31.glLinkProgram(drawProgram);
+-            GLES31.glGetProgramiv(drawProgram, GLES31.GL_LINK_STATUS, status, 0);
+-            if (status[0] == 0) {
+-                FileLog.e("SpoilerEffect2, link draw program error: " + GLES31.glGetProgramInfoLog(drawProgram));
+-                running = false;
+-                return;
+-            }
+-
+-            resetHandle = GLES31.glGetUniformLocation(drawProgram, "reset");
+-            timeHandle = GLES31.glGetUniformLocation(drawProgram, "time");
+-            deltaTimeHandle = GLES31.glGetUniformLocation(drawProgram, "deltaTime");
+-            sizeHandle = GLES31.glGetUniformLocation(drawProgram, "size");
+-            radiusHandle = GLES31.glGetUniformLocation(drawProgram, "r");
+-            seedHandle = GLES31.glGetUniformLocation(drawProgram, "seed");
+-
+-            GLES31.glViewport(0, 0, width, height);
+-            GLES31.glEnable(GLES31.GL_BLEND);
+-            GLES31.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+-            GLES31.glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+-
+-            GLES31.glUseProgram(drawProgram);
+-            GLES31.glUniform2f(sizeHandle, width, height);
+-            GLES31.glUniform1f(resetHandle, reset ? 1 : 0);
+-            GLES31.glUniform1f(radiusHandle, radius);
+-            GLES31.glUniform1f(seedHandle, Utilities.fastRandom.nextInt(256) / 256f);
+-        }
+-
+-        private float t;
+-        private final float timeScale = .65f;
+-
+-        private void drawFrame(float dt) {
+-            if (!egl.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) {
+-                running = false;
+-                return;
+-            }
+-
+-            t += dt * timeScale;
+-            if (t > 1000.f) {
+-                t = 0;
+-            }
+-
+-            GLES31.glClear(GLES31.GL_COLOR_BUFFER_BIT);
+-            GLES31.glBindBuffer(GLES31.GL_ARRAY_BUFFER, particlesData[currentBuffer]);
+-            GLES31.glVertexAttribPointer(0, 2, GLES31.GL_FLOAT, false, 24, 0); // Position (vec2)
+-            GLES31.glEnableVertexAttribArray(0);
+-            GLES31.glVertexAttribPointer(1, 2, GLES31.GL_FLOAT, false, 24, 8); // Velocity (vec2)
+-            GLES31.glEnableVertexAttribArray(1);
+-            GLES31.glVertexAttribPointer(2, 1, GLES31.GL_FLOAT, false, 24, 16); // Time (float)
+-            GLES31.glEnableVertexAttribArray(2);
+-            GLES31.glVertexAttribPointer(3, 1, GLES31.GL_FLOAT, false, 24, 20); // Duration (float)
+-            GLES31.glEnableVertexAttribArray(3);
+-            GLES31.glBindBufferBase(GLES31.GL_TRANSFORM_FEEDBACK_BUFFER, 0, particlesData[1 - currentBuffer]);
+-            GLES31.glVertexAttribPointer(0, 2, GLES31.GL_FLOAT, false, 24, 0); // Position (vec2)
+-            GLES31.glEnableVertexAttribArray(0);
+-            GLES31.glVertexAttribPointer(1, 2, GLES31.GL_FLOAT, false, 24, 8); // Velocity (vec2)
+-            GLES31.glEnableVertexAttribArray(1);
+-            GLES31.glVertexAttribPointer(2, 1, GLES31.GL_FLOAT, false, 24, 16); // Time (float)
+-            GLES31.glEnableVertexAttribArray(2);
+-            GLES31.glVertexAttribPointer(3, 1, GLES31.GL_FLOAT, false, 24, 20); // Duration (float)
+-            GLES31.glEnableVertexAttribArray(3);
+-            GLES31.glUniform1f(timeHandle, t);
+-            GLES31.glUniform1f(deltaTimeHandle, dt * timeScale);
+-            GLES31.glBeginTransformFeedback(GLES31.GL_POINTS);
+-            GLES31.glDrawArrays(GLES31.GL_POINTS, 0, particlesCount);
+-            GLES31.glEndTransformFeedback();
+-
+-            if (reset) {
+-                reset = false;
+-                GLES31.glUniform1f(resetHandle, 0f);
+-            }
+-            currentBuffer = 1 - currentBuffer;
+-
+-            egl.eglSwapBuffers(eglDisplay, eglSurface);
+-
+-            checkGlErrors();
+-        }
+-
+-        private void die() {
+-            if (particlesData != null) {
+-                try { GLES31.glDeleteBuffers(2, particlesData, 0); } catch (Exception e) { FileLog.e(e); }
+-                particlesData = null;
+-            }
+-            if (drawProgram != 0) {
+-                try { GLES31.glDeleteProgram(drawProgram); } catch (Exception e) { FileLog.e(e); }
+-                drawProgram = 0;
+-            }
+-            if (egl != null) {
+-                try { egl.eglMakeCurrent(eglDisplay, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT); } catch (Exception e) { FileLog.e(e); }
+-                try { egl.eglDestroySurface(eglDisplay, eglSurface); } catch (Exception e) { FileLog.e(e); }
+-                try { egl.eglDestroyContext(eglDisplay, eglContext); } catch (Exception e) { FileLog.e(e); }
+-            }
+-            try { surfaceTexture.release(); } catch (Exception e) { FileLog.e(e); }
+-
+-            checkGlErrors();
+-        }
+-
+-        private void checkResize() {
+-            synchronized (resizeLock) {
+-                if (resize) {
+-                    GLES31.glUniform2f(sizeHandle, width, height);
+-                    GLES31.glViewport(0, 0, width, height);
+-                    int newParticlesCount = particlesCount();
+-                    if (newParticlesCount > this.particlesCount) {
+-                        reset = true;
+-                        genParticlesData();
+-                    }
+-                    this.particlesCount = newParticlesCount;
+-                    resize = false;
+-                }
+-            }
+-        }
+-
+-        private void genParticlesData() {
+-            if (particlesData != null) {
+-                GLES31.glDeleteBuffers(2, particlesData, 0);
+-            }
+-
+-            particlesData = new int[2];
+-            GLES31.glGenBuffers(2, particlesData, 0);
+-
+-            for (int i = 0; i < 2; ++i) {
+-                GLES31.glBindBuffer(GLES31.GL_ARRAY_BUFFER, particlesData[i]);
+-                GLES31.glBufferData(GLES31.GL_ARRAY_BUFFER, this.particlesCount * 6 * 4, null, GLES31.GL_DYNAMIC_DRAW);
+-            }
+-
+-            checkGlErrors();
+-        }
+-
+-        private void checkGlErrors() {
+-            int err;
+-            while ((err = GLES31.glGetError()) != GLES31.GL_NO_ERROR) {
+-                FileLog.e("spoiler gles error " + err);
+-            }
+-        }
++        if (instance != null && instance.get(type) == this) instance.remove(type);
+     }
+ }
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
-index 558399b..4d8e7bc 100644
+index 558399b..ed5ae78 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
 @@ -758,5 +758,4 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
@@ -501,13 +1778,66 @@ index 558399b..4d8e7bc 100644
 +                actionBar.setTitle(context.getString(R.string.AppName), statusDrawable);
                  updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
              }
-@@ -14427,5 +14419,4 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+@@ -4621,4 +4613,5 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+             viewPage.dialogsAdapter.setArchivedPullDrawable(viewPage.pullForegroundDrawable);
+             viewPage.listView.setAdapter(viewPage.dialogsAdapter);
++            viewPage.listView.addItemDecoration(new org.telegram.ui.Components.RelayFrame(viewPage.dialogsAdapter::relaySection));
+
+             viewPage.listView.setEmptyView(folderId == 0 && communityId == 0 ? viewPage.progressView : null);
+@@ -13599,46 +13592,4 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+         }
+
+-        final boolean isCurrentThemeDark;
+-        if (resourceProvider != null) {
+-            isCurrentThemeDark = resourceProvider.isDark();
+-        } else {
+-            isCurrentThemeDark = Theme.isCurrentThemeDark();
+-        }
+-        io.add(isCurrentThemeDark ? R.drawable.menu_day_mode_24 : R.drawable.menu_night_mode_24,
+-                getString(isCurrentThemeDark ? R.string.SwitchThemeToDay : R.string.SwitchThemeToNight), () -> {
+-            if (switchingTheme) {
+-                return;
+-            }
+-            switchingTheme = true;
+-            SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+-            String dayThemeName = preferences.getString("lastDayTheme", "Blue");
+-            if (Theme.getTheme(dayThemeName) == null || Theme.getTheme(dayThemeName).isDark()) {
+-                dayThemeName = "Blue";
+-            }
+-            String nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue");
+-            if (Theme.getTheme(nightThemeName) == null || !Theme.getTheme(nightThemeName).isDark()) {
+-                nightThemeName = "Dark Blue";
+-            }
+-            Theme.ThemeInfo themeInfo = Theme.getActiveTheme();
+-            if (dayThemeName.equals(nightThemeName)) {
+-                if (themeInfo.isDark() || dayThemeName.equals("Dark Blue") || dayThemeName.equals("Night")) {
+-                    dayThemeName = "Blue";
+-                } else {
+-                    nightThemeName = "Dark Blue";
+-                }
+-            }
+-
+-            boolean toDark;
+-            if (toDark = dayThemeName.equals(themeInfo.getKey())) {
+-                themeInfo = Theme.getTheme(nightThemeName);
+-            } else {
+-                themeInfo = Theme.getTheme(dayThemeName);
+-            }
+-            switchTheme(themeInfo, toDark);
+-            Theme.turnOffAutoNight(BulletinFactory.of(this), () -> {
+-                presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT));
+-            });
+-        });
+-        io.addGap();
+         io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {
+             presentFragment(new ContactsActivity(null));
+@@ -14427,5 +14378,4 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
      }
 
 -    private int lastLogoDrawableColor;
      private int lastPremiumStarColor;
 
-@@ -14551,11 +14542,4 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+@@ -14551,11 +14501,4 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                          dialogStoriesCell.updateColors();
                      }
 -                    if (logoDrawable != null) {
@@ -520,35 +1850,42 @@ index 558399b..4d8e7bc 100644
                      // actionModeCloseView: colors are kept by its ThemeBind bindings
                      if (fragmentSearchField != null) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java
-index 4dd8e04..463aa65 100644
+index 4dd8e04..8e8b2b4 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java
-@@ -74,5 +74,4 @@ import org.telegram.ui.ActionBar.BaseFragment;
+@@ -74,10 +74,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
  import org.telegram.ui.ActionBar.Theme;
  import org.telegram.ui.ActionBar.ThemeBind;
 -import org.telegram.ui.ActionBar.ThemeColors;
  import org.telegram.ui.ActionBar.ThemeDescription;
  import org.telegram.ui.Components.BottomPagesView;
-@@ -107,4 +106,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+ import org.telegram.ui.Components.LayoutHelper;
+-import org.telegram.ui.Components.RLottieDrawable;
+-import org.telegram.ui.Components.RLottieImageView;
+ import org.telegram.ui.Components.ScaleStateListAnimator;
+ import org.telegram.ui.Components.SimpleThemeDescription;
+@@ -107,12 +104,11 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
      private TextView startMessagingButton;
      private FrameLayout frameLayout2;
 +    private android.widget.ImageView mark;
      private FrameLayout frameContainerView;
 
-@@ -114,5 +114,4 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+-    private RLottieDrawable darkThemeDrawable;
+
+     private int lastPage = 0;
      private boolean justCreated = false;
      private boolean startPressed = false;
 -    private Drawable logoDrawable;
      private CharSequence[] titles;
      private String[] messages;
-@@ -143,5 +142,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+@@ -143,5 +139,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
          };
          messages = new String[]{
 -                LocaleController.getString(R.string.Page1Message),
 +                LocaleController.getString(R.string.RelayIntro),
                  LocaleController.getString(R.string.Page2Message),
                  LocaleController.getString(R.string.Page3Message),
-@@ -155,10 +154,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+@@ -155,10 +151,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
      @Override
      public View createView(Context context) {
 -        logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo).mutate();
@@ -560,7 +1897,71 @@ index 4dd8e04..463aa65 100644
 +        titles[0] = context.getString(R.string.AppName);
 
          actionBar.setAddToContainer(false);
-@@ -249,5 +243,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+@@ -167,9 +158,4 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+         scrollView.setFillViewport(true);
+
+-        RLottieImageView themeIconView = new RLottieImageView(context);
+-        FrameLayout themeFrameLayout = new FrameLayout(context);
+-        themeFrameLayout.addView(themeIconView, LayoutHelper.createFrame(28, 28, Gravity.CENTER));
+-
+-        int themeMargin = 4;
+         frameContainerView = new FrameLayout(context) {
+
+@@ -195,59 +181,17 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+                 switchLanguageTextView.layout(x, y - switchLanguageTextView.getMeasuredHeight(), x + switchLanguageTextView.getMeasuredWidth(), y);
+
+-                MarginLayoutParams marginLayoutParams = (MarginLayoutParams) themeFrameLayout.getLayoutParams();
+-                int newTopMargin = dp(themeMargin) + (AndroidUtilities.isTablet() ? 0 : AndroidUtilities.statusBarHeight);
+-                if (marginLayoutParams.topMargin != newTopMargin) {
+-                    marginLayoutParams.topMargin = newTopMargin;
+-                    themeFrameLayout.requestLayout();
+-                }
+             }
+         };
+         scrollView.addView(frameContainerView, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
+
+-        darkThemeDrawable = new RLottieDrawable(R.raw.sun, dp(28), dp(28), true, null);
+-        darkThemeDrawable.setPlayInDirectionOfCustomEndFrame(true);
+-        darkThemeDrawable.beginApplyLayerColors();
+-        darkThemeDrawable.commitApplyLayerColors();
+-
+-        darkThemeDrawable.setCustomEndFrame(Theme.getCurrentTheme().isDark() ? darkThemeDrawable.getFramesCount() - 1 : 0);
+-        darkThemeDrawable.setCurrentFrame(Theme.getCurrentTheme().isDark() ? darkThemeDrawable.getFramesCount() - 1 : 0, false);
+-        themeIconView.setContentDescription(LocaleController.getString(Theme.getCurrentTheme().isDark() ? R.string.AccDescrSwitchToDayTheme : R.string.AccDescrSwitchToNightTheme));
+-
+-        themeIconView.setAnimation(darkThemeDrawable);
+-        themeFrameLayout.setOnClickListener(v -> {
+-            if (DialogsActivity.switchingTheme) return;
+-            DialogsActivity.switchingTheme = true;
+-
+-            // TODO: Generify this part, currently it's a clone of another theme switch toggle
+-            String dayThemeName = "Blue";
+-            String nightThemeName = "Night";
+-
+-            Theme.ThemeInfo themeInfo;
+-            boolean toDark;
+-            if (toDark = !Theme.isCurrentThemeDark()) {
+-                themeInfo = Theme.getTheme(nightThemeName);
+-            } else {
+-                themeInfo = Theme.getTheme(dayThemeName);
+-            }
+-
+-            Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
+-            Theme.saveAutoNightThemeConfig();
+-            Theme.cancelAutoNightThemeCallbacks();
+-
+-            darkThemeDrawable.setCustomEndFrame(toDark ? darkThemeDrawable.getFramesCount() - 1 : 0);
+-            themeIconView.playAnimation();
+-
+-            int[] pos = new int[2];
+-            themeIconView.getLocationInWindow(pos);
+-            pos[0] += themeIconView.getMeasuredWidth() / 2;
+-            pos[1] += themeIconView.getMeasuredHeight() / 2;
+-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, themeInfo, false, pos, -1, toDark, themeIconView);
+-            themeIconView.setContentDescription(LocaleController.getString(toDark ? R.string.AccDescrSwitchToDayTheme : R.string.AccDescrSwitchToNightTheme));
+-        });
+-
+         frameLayout2 = new FrameLayout(context);
          frameContainerView.addView(frameLayout2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 78, 0, 0));
 
 +        mark = new android.widget.ImageView(context);
@@ -571,7 +1972,7 @@ index 4dd8e04..463aa65 100644
 +        textureView.setAlpha(0f);
          frameLayout2.addView(textureView, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
          textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-@@ -303,4 +302,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+@@ -303,4 +247,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
              public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
                  bottomPages.setPageOffset(position, positionOffset);
 +                float progress = position == 0 ? positionOffset : 1f;
@@ -579,34 +1980,59 @@ index 4dd8e04..463aa65 100644
 +                textureView.setAlpha(progress);
 
                  float width = viewPager.getMeasuredWidth();
-@@ -345,5 +347,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+@@ -336,15 +283,9 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+         startMessagingButtonBackground = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, null);
+         startMessagingButton = new TextView(context) {
+-            private final CellFlickerDrawable cellFlickerDrawable = new CellFlickerDrawable(); {
+-                cellFlickerDrawable.drawFrame = false;
+-                cellFlickerDrawable.repeatProgress = 2f;
+-            }
+-
+             @Override
+             protected void onSizeChanged(int w, int h, int oldw, int oldh) {
                  super.onSizeChanged(w, h, oldw, oldh);
                  startMessagingButtonBackground.setBounds(0, 0, w, h);
 -                startMessagingButtonBackground.setCornerRadius(Math.min(w, h) / 2f);
-+                startMessagingButtonBackground.setCornerRadius(dp(5));
-                 cellFlickerDrawable.setParentWidth(w);
+-                cellFlickerDrawable.setParentWidth(w);
++                startMessagingButtonBackground.setCornerRadius(dp(10));
              }
-@@ -359,5 +361,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
-                 super.onDraw(canvas);
-                 AndroidUtilities.rectTmp.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
+
+@@ -355,12 +296,4 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+             }
+
+-            @Override
+-            protected void onDraw(Canvas canvas) {
+-                super.onDraw(canvas);
+-                AndroidUtilities.rectTmp.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
 -                cellFlickerDrawable.draw(canvas, AndroidUtilities.rectTmp, getMeasuredHeight() / 2f, null);
-+                cellFlickerDrawable.draw(canvas, AndroidUtilities.rectTmp, dp(5), null);
-                 invalidate();
-             }
-@@ -391,4 +393,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+-                invalidate();
+-            }
+-
+             @Override
+             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+@@ -391,4 +324,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
          bottomPages = new BottomPagesView(context, viewPager, 6);
 +        bottomPages.setColor(Theme.key_windowBackgroundWhiteHintText, Theme.key_featuredStickers_addButton);
          frameContainerView.addView(bottomPages, LayoutHelper.createFrame(66, 5, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, ICON_HEIGHT_DP + 200, 0, 0));
 
-@@ -599,5 +602,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+@@ -424,5 +358,4 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+         });
+
+-        frameContainerView.addView(themeFrameLayout, LayoutHelper.createFrame(64, 64, Gravity.TOP | Gravity.RIGHT, 0, themeMargin, themeMargin, 0));
+
+         fragmentView = scrollView;
+@@ -598,6 +531,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+
              ThemeBind.textColor(messageTextView, Theme.key_windowBackgroundWhiteBlackText);
-             messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+-            messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
 -            messageTextView.setLineSpacing(dpf2(2.33f), 1f);
++            messageTextView.setTypeface(android.graphics.Typeface.MONOSPACE);
++            messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
 +            messageTextView.setLineSpacing(dpf2(3), 1f);
              messageTextView.setGravity(Gravity.CENTER);
              frameLayout.addView(messageTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 16, 286, 16, 0));
-@@ -794,8 +797,16 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+@@ -794,8 +728,16 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
              loadTexture(R.drawable.intro_private_door, 19);
              loadTexture(R.drawable.intro_private_screw, 20);
 -            loadTexture(R.drawable.intro_tg_plane, 21);
@@ -625,7 +2051,7 @@ index 4dd8e04..463aa65 100644
 +                paint.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
                  int size = dp(ICON_HEIGHT_DP);
                  Bitmap bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-@@ -966,9 +977,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+@@ -966,10 +908,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
      private void updateColors(boolean fromTheme) {
          startMessagingButtonBackground.setColors(new int[]{getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButton2)});
 -        logoDrawable.setColorFilter(Theme.multAlpha(getThemedColor(Theme.key_actionBarDefaultTitle), 0.9f), PorterDuff.Mode.MULTIPLY);
@@ -633,17 +2059,18 @@ index 4dd8e04..463aa65 100644
          switchLanguageTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
          startMessagingButton.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
 -        startMessagingButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(24), Color.TRANSPARENT, Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
-+        startMessagingButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(5), Color.TRANSPARENT, Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
-         darkThemeDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_featuredStickers_addButton), PorterDuff.Mode.SRC_IN));
+-        darkThemeDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_featuredStickers_addButton), PorterDuff.Mode.SRC_IN));
++        startMessagingButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(10), Color.TRANSPARENT, Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
          bottomPages.invalidate();
-@@ -1005,5 +1015,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+         glTexturesColor = Theme.getColor(Theme.key_windowBackgroundWhite);
+@@ -1005,5 +945,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
      // last colors applied by onThemeColorsChanged(): avoids per-frame allocations
 -    private int lastButtonColor1, lastButtonColor2, lastLogoColor, lastDarkThemeColor;
-+    private int lastButtonColor1, lastButtonColor2, lastDarkThemeColor;
++    private int lastButtonColor1, lastButtonColor2;
 
      @Override
-@@ -1020,8 +1030,6 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+@@ -1020,8 +960,6 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                  startMessagingButtonBackground.setColors(new int[]{buttonColor1, buttonColor2});
              }
 -            final int logoColor = Theme.multAlpha(getThemedColor(Theme.key_actionBarDefaultTitle), 0.9f);
@@ -654,8 +2081,18 @@ index 4dd8e04..463aa65 100644
 +                mark.setColorFilter(buttonColor1);
              }
              fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+@@ -1033,9 +971,4 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+                 Theme.setSelectorDrawableColor(startMessagingButton.getBackground(), Theme.getColor(Theme.key_featuredStickers_addButtonPressed), true);
+             }
+-            final int darkThemeColor = Theme.getColor(Theme.key_featuredStickers_addButton);
+-            if (darkThemeDrawable != null && darkThemeColor != lastDarkThemeColor) {
+-                lastDarkThemeColor = darkThemeColor;
+-                darkThemeDrawable.setColorFilter(new PorterDuffColorFilter(darkThemeColor, PorterDuff.Mode.SRC_IN));
+-            }
+             if (bottomPages != null) {
+                 bottomPages.invalidate();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-index 27edf08..840b981 100644
+index 27edf08..0c3610d 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
 @@ -3046,7 +3046,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
@@ -668,6 +2105,15 @@ index 27edf08..840b981 100644
 +                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.jesusos.relay.android.call.video")) {
                                                  videoCallUser = true;
                                              }
+@@ -7766,4 +7766,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+             checkSystemBarColors(args.length > 2 && (boolean) args[2], true, checkNavigationBarColor && !isNavigationBarColorFrozen && !actionBarLayout.isTransitionAnimationInProgress());
+         } else if (id == NotificationCenter.needSetDayNightTheme) {
++            if (args[0] instanceof Theme.ThemeInfo && !((Theme.ThemeInfo) args[0]).isDark()) {
++                DialogsActivity.switchingTheme = false;
++                return;
++            }
+             debugInstantThemeSwitch = false;
+             // theme colors never fade: a switch either plays the reveal from a point or recolors everything in one frame
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java b/TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java
 index 49bf821..1697f2b 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java
@@ -689,6 +2135,210 @@ index 49bf821..1697f2b 100644
 +        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.drawable.relay_foreground, R.string.AppIconNox, true);
 
          public final String key;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
+index a31ccd5..639b6cf 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
+@@ -2148,4 +2148,5 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
+             subtitleView = new LinkSpanDrawable.LinksTextView(context);
+             subtitleView.setText(getString(activityMode == MODE_CHANGE_PHONE_NUMBER ? R.string.ChangePhoneHelp : R.string.StartText));
++            subtitleView.setTypeface(android.graphics.Typeface.MONOSPACE);
+             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+             subtitleView.setGravity(Gravity.CENTER);
+@@ -2157,4 +2158,5 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
+                 TextView tv = new TextView(context);
+                 tv.setPadding(dp(16), dp(12), dp(16), dp(12));
++                tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+                 tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+                 ThemeBind.textColor(tv, Theme.key_windowBackgroundWhiteBlackText);
+@@ -2209,4 +2211,5 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
+             plusTextView = new TextView(context);
+             plusTextView.setText("+");
++            plusTextView.setTypeface(android.graphics.Typeface.MONOSPACE);
+             plusTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+             plusTextView.setFocusable(false);
+@@ -2228,4 +2231,5 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
+             codeField.setCursorWidth(1.5f);
+             codeField.setPadding(AndroidUtilities.dp(10), 0, 0, 0);
++            codeField.setTypeface(android.graphics.Typeface.MONOSPACE);
+             codeField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+             codeField.setMaxLines(1);
+@@ -2421,4 +2425,5 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
+             phoneField.setCursorSize(AndroidUtilities.dp(20));
+             phoneField.setCursorWidth(1.5f);
++            phoneField.setTypeface(android.graphics.Typeface.MONOSPACE);
+             phoneField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+             phoneField.setMaxLines(1);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index a39aab9..5dd0a38 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -4419,4 +4419,5 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+         listView.setGlowColor(0);
+         listView.setAdapter(listAdapter);
++        listView.addItemDecoration(new org.telegram.ui.Components.RelayFrame(null));
+         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
+         listView.setOnItemClickListener((view, position, x, y) -> {
+@@ -6754,14 +6755,5 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+
+     private int getSmallAvatarRoundRadius() {
+-        if (isTopic) {
+-            return 0;
+-        }
+-        if (chatId != 0) {
+-            TLGen_Chat chatLocal = getMessagesController().getChat(chatId);
+-            if (ChatObject.isForum(chatLocal)) {
+-                return dp(needInsetForStories() ? 24 : 38);
+-            }
+-        }
+-        return dp(50);
++        return isTopic ? 0 : dp(3);
+     }
+
+@@ -15315,12 +15307,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                     new SearchResult(303, getString(R.string.SetColor), null, getString(R.string.ChatSettings), getString(R.string.ChatBackground), R.drawable.msg2_discussion, () -> f.presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_COLOR))),
+                     new SearchResult(304, getString(R.string.ResetChatBackgrounds), "resetRow", getString(R.string.ChatSettings), getString(R.string.ChatBackground), R.drawable.msg2_discussion, () -> f.presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL))),
+-                    new SearchResult(306, getString(R.string.ColorTheme), "themeHeaderRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))),
+-                    new SearchResult(319, getString(R.string.BrowseThemes), null, getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_THEMES_BROWSER))),
+-                    new SearchResult(320, getString(R.string.CreateNewTheme), "createNewThemeRow", getString(R.string.ChatSettings), getString(R.string.BrowseThemes), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_THEMES_BROWSER))).withLink("tg://settings/appearance/themes/create"),
+                     new SearchResult(321, getString(R.string.BubbleRadius), "bubbleRadiusHeaderRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))).withLink("tg://settings/appearance/message-corners"),
+                     new SearchResult(322, getString(R.string.ChatList), "chatListHeaderRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))),
+                     new SearchResult(323, getString(R.string.ChatListSwipeGesture), "swipeGestureHeaderRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))),
+                     new SearchResult(324, getString(R.string.AppIcon), "appIconHeaderRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))).withLink("tg://settings/appearance/app-icon"),
+-                    new SearchResult(305, getString(R.string.AutoNightTheme), getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT))),
+                     new SearchResult(328, getString(R.string.NextMediaTap), "nextMediaTapRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))).withLink("tg://settings/appearance/tap-for-next-media"),
+                     new SearchResult(327, getString(R.string.RaiseToListen), "raiseToListenRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))).withLink("tg://settings/data/raise-to-listen"),
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index 9bd4995..6d963a3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -330,4 +330,5 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+         listView.adapter.setApplyBackground(false);
+         listView.setSections();
++        listView.addItemDecoration(new org.telegram.ui.Components.RelayFrame(null));
+         listView.setSectionsDrawBackground(true);
+         BaseFragmentSimpleGlass.setListViewParams(listView, 0, 0, dp(12), additionNavigationBarHeight);
+@@ -1281,7 +1282,5 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+
+         private final Theme.ResourcesProvider resourcesProvider;
+-        private final Background iconBackground;
+         private final FrameLayout iconLayout;
+-        private final ImageView iconView;
+         private final LinearLayout textLayout;
+         private final TextView titleView;
+@@ -1289,5 +1288,4 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+         private final TextView valueView;
+         private final boolean mini;
+-        private boolean hasBackground = true;
+
+         public SettingCell(Context context, Theme.ResourcesProvider resourcesProvider) {
+@@ -1303,29 +1301,27 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+
+             iconLayout = new FrameLayout(context);
+-            iconLayout.setBackground(iconBackground = new Background());
+-
+-            iconView = new ImageView(context);
+-            iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+-            iconLayout.addView(iconView, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+-
+             textLayout = new LinearLayout(context);
+             textLayout.setOrientation(VERTICAL);
+
+             titleView = new TextView(context);
++            titleView.setTypeface(android.graphics.Typeface.MONOSPACE);
+             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+             textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
+
+             subtitleView = new TextView(context);
++            subtitleView.setTypeface(android.graphics.Typeface.MONOSPACE);
++            titleView.setTypeface(android.graphics.Typeface.MONOSPACE);
+             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+             textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
+
+             valueView = new TextView(context);
++            valueView.setTypeface(android.graphics.Typeface.MONOSPACE);
+             valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+             if (LocaleController.isRTL) {
+                 addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 20, 0, 0, 0));
+                 addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, 20, 0, mini ? 12 : 18, 0));
+-                addView(iconLayout, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, mini ? 9 : 18, 0));
++                addView(iconLayout, LayoutHelper.createLinear(9, 9, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, mini ? 9 : 18, 0));
+             } else {
+-                addView(iconLayout, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.LEFT, mini ? 9 : 18, 0, 0, 0));
++                addView(iconLayout, LayoutHelper.createLinear(9, 9, Gravity.CENTER_VERTICAL | Gravity.LEFT, mini ? 9 : 18, 0, 0, 0));
+                 addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL,  mini ? 12 : 18, 0, 20, 0));
+                 addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 20, 0));
+@@ -1339,5 +1335,5 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+             valueView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
+-            iconBackground.setDrawBorder(hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
++            iconLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
+         }
+         @Override
+@@ -1356,11 +1352,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             CharSequence value
+         ) {
+-            hasBackground = iconColorTop != 0 || iconColorBottom != 0;
+             iconLayout.setVisibility(icon != 0 ? View.VISIBLE : View.GONE);
+             titleView.setTranslationX(icon == 0 ? dp(2) : 0);
+             subtitleView.setTranslationX(icon == 0 ? dp(2) : 0);
+
+-            iconBackground.setColor(iconColorTop, iconColorBottom);
+-            iconView.setImageResource(icon);
+             titleView.setText(title);
+             subtitleView.setVisibility((twoLines = !TextUtils.isEmpty(subtitle)) ? View.VISIBLE : View.GONE);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
+index 5abcc1d..1a3ad2a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
+@@ -757,5 +757,6 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+     public ThemeActivity(int type) {
+         super();
+-        currentType = type;
++        // Old appearance deep links still open the remaining chat preferences.
++        currentType = type == THEME_TYPE_THEMES_BROWSER || type == THEME_TYPE_NIGHT ? THEME_TYPE_BASIC : type;
+         updateRows(true);
+     }
+@@ -1087,8 +1088,5 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+             messageStyleRow = rowCount++;
+             messageStyleInfoRow = rowCount++;
+-            themeHeaderRow = rowCount++;
+-
+-            themeListRow2 = rowCount++;
+-            themeInfoRow = rowCount++;
++            themeHeaderRow = themeListRow2 = themeInfoRow = -1;
+
+             bubbleRadiusHeaderRow = rowCount++;
+@@ -1108,5 +1106,5 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+             swipeGestureInfoRow = rowCount++;
+
+-            nightThemeRow = rowCount++;
++            nightThemeRow = -1;
+             browserRow = rowCount++;
+             liteModeRow = rowCount++;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java
+index 0cc5523..eff3925 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java
+@@ -738,4 +738,8 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
+         dialogsAdapter = new DialogsAdapter(context);
+         listView.setAdapter(dialogsAdapter);
++        listView.addItemDecoration(new org.telegram.ui.Components.RelayFrame(position -> {
++            if (position < 0 || position >= dialogsAdapter.dialogs.size()) return 0;
++            return dialogsAdapter.dialogs.get(position).pinned ? R.string.AccDescrStoryPinned : R.string.Chats;
++        }));
+
+         page2 = new FrameLayout(context) {
+@@ -4433,5 +4437,8 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
+
+     private void setCurrentImage(boolean setThumb) {
+-        if (screenType == SCREEN_TYPE_PREVIEW && accent == null) {
++        if (screenType == SCREEN_TYPE_PREVIEW && applyingTheme == Theme.getCurrentTheme()
++                && Theme.usesRelayPalette(applyingTheme) && applyingTheme.overrideWallpaper == null) {
++            backgroundImage.setBackground(new android.graphics.drawable.ColorDrawable(Theme.getColor(Theme.key_chat_wallpaper)));
++        } else if (screenType == SCREEN_TYPE_PREVIEW && accent == null) {
+             backgroundImage.setBackground(Theme.getCachedWallpaper());
+         } else if (screenType == SCREEN_TYPE_CHANGE_BACKGROUND) {
 diff --git a/TMessagesProj/src/main/res/drawable/relay_foreground.xml b/TMessagesProj/src/main/res/drawable/relay_foreground.xml
 new file mode 100644
 index 0000000..d9eb979
@@ -765,14 +2415,14 @@ index 0000000..03dff70
 +</adaptive-icon>
 diff --git a/TMessagesProj/src/main/res/drawable/relay_mark.xml b/TMessagesProj/src/main/res/drawable/relay_mark.xml
 new file mode 100644
-index 0000000..c4d74f0
+index 0000000..d4a3762
 --- /dev/null
 +++ b/TMessagesProj/src/main/res/drawable/relay_mark.xml
 @@ -0,0 +1,6 @@
 +<vector xmlns:android="http://schemas.android.com/apk/res/android"
 +    android:width="64dp" android:height="64dp"
 +    android:viewportWidth="64" android:viewportHeight="64">
-+    <path android:fillColor="#FFEAFFB0" android:fillType="evenOdd"
++    <path android:fillColor="#FFC4A7E7" android:fillType="evenOdd"
 +        android:pathData="M5,7H48V37H25L12,47V37H5ZM10,12V32H17V37L23,32H43V12ZM53,21H59V50H52V59L39,50H26V45H41L47,49V45H54V26H53ZM16,20H21V25H16ZM24,20H29V25H24ZM32,20H37V25H32Z" />
 +</vector>
 diff --git a/TMessagesProj/src/main/res/values-night/styles.xml b/TMessagesProj/src/main/res/values-night/styles.xml
@@ -805,16 +2455,16 @@ index acec6de..6a7b6be 100644
 
 diff --git a/TMessagesProj/src/main/res/values/relay.xml b/TMessagesProj/src/main/res/values/relay.xml
 new file mode 100644
-index 0000000..f4eab94
+index 0000000..59966de
 --- /dev/null
 +++ b/TMessagesProj/src/main/res/values/relay.xml
 @@ -0,0 +1,4 @@
 +<resources>
-+    <color name="relay_ink">#172119</color>
++    <color name="relay_ink">#191724</color>
 +    <drawable name="relay_background">@color/relay_ink</drawable>
 +</resources>
 diff --git a/TMessagesProj/src/main/res/values/strings.xml b/TMessagesProj/src/main/res/values/strings.xml
-index bd7cad0..ce398de 100644
+index bd7cad0..f0271e8 100644
 --- a/TMessagesProj/src/main/res/values/strings.xml
 +++ b/TMessagesProj/src/main/res/values/strings.xml
 @@ -1,6 +1,7 @@
@@ -827,7 +2477,13 @@ index bd7cad0..ce398de 100644
 +    <string name="RelayIntro">An unofficial Telegram client for JesusOS.\nConnect using the Telegram API.</string>
      <string name="LanguageName">English</string>
      <string name="English">English</string>
-@@ -4092,8 +4093,8 @@
+@@ -1280,4 +1281,5 @@
+     <string name="GotAQuestion">Got a question\nabout Telegram?</string>
+     <string name="ChatGallery">Gallery</string>
++    <string name="RelayViewAll">View all</string>
+     <string name="ChatLocation">Location</string>
+     <string name="ChatSticker">Sticker</string>
+@@ -4092,8 +4094,8 @@
      <string name="SecretChatContextBotAlert">Please note that inline bots are provided by third-party developers. For the bot to work, the symbols you type after the bot\'s username are sent to the respective developer.</string>
      <string name="EditMessageError">Sorry, you can\'t edit this message.</string>
 -    <string name="AllowReadCall">Please allow Telegram to receive calls so that we can automatically enter your code for you.</string>
@@ -840,7 +2496,7 @@ index bd7cad0..ce398de 100644
 +    <string name="AllowFillNumber">Please allow Relay to receive calls so that we can automatically confirm your phone number.</string>
      <string name="UserRestricted">Sorry, you are not allowed to do this.</string>
      <string name="YouBlockedUser">Sorry, you can\'t add this user or bot to groups because you\'ve blocked them. Please unblock to proceed.</string>
-@@ -4132,24 +4133,24 @@
+@@ -4132,24 +4134,24 @@
      <string name="TosDeclineDeleteAccount">Warning, this will irreversibly delete your Telegram account along with all the data you store in the Telegram cloud.\n\nImportant: You can Cancel now and export your data before deleting your account instead of losing it all. (To do this, open the latest version of Telegram Desktop and go to Settings &gt; Export Telegram Data.)</string>
      <!--permissions-->
 -    <string name="PermissionStorageWithHint">**Telegram** needs storage access so you can send and save photos, videos, music and other media. Tap Settings -> Permissions, and turn **Files and media** on.</string>
@@ -884,7 +2540,7 @@ index bd7cad0..ce398de 100644
 +    <string name="PermissionBackgroundLocation">To share your live location in this chat, Relay needs access to your location all the time, including while the app is in the background.\n\nWe will access your location only for the duration you choose, and you can stop sharing it any time. We won\'t use your location for any purpose other than sharing it in this chat.</string>
      <string name="PermissionDrawAboveOtherAppsTitle">Picture-in-Picture</string>
      <string name="PermissionDrawAboveOtherAppsGroupCallTitle">Voice Chat Overlay</string>
-@@ -5542,7 +5543,7 @@
+@@ -5542,7 +5544,7 @@
 
      <string name="AllowBackgroundActivity">Allow background activity</string>
 -    <string name="AllowBackgroundActivityInfo">This will improve reliability for incoming notifications and Telegram calls.</string>
