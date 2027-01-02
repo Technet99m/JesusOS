@@ -122,6 +122,192 @@ index df055218a3b3bbf0c703a62235df4ae0b98c095d..cdb3672846b5cb8d1d1d9bae724a41b4
      /**
       * @param partOfPattern Whether this circle is part of the pattern.
       */
+diff --git a/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java b/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java
+index f6671b55cc422a11e0ec1defc84a6ee70dbe56fc..587be23fb050e185c29d08e6afd144ab751e92fc 100644
+--- a/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java
++++ b/core/java/com/android/internal/widget/floatingtoolbar/LocalFloatingToolbarPopup.java
+@@ -29,6 +29,7 @@ import android.graphics.Point;
+ import android.graphics.Rect;
+ import android.graphics.Region;
+ import android.graphics.drawable.AnimatedVectorDrawable;
++import android.graphics.Typeface;
+ import android.graphics.drawable.ColorDrawable;
+ import android.graphics.drawable.Drawable;
+ import android.text.TextUtils;
+@@ -982,6 +983,7 @@ public final class LocalFloatingToolbarPopup implements FloatingToolbarPopup {
+             }
+         }
+         remainingMenuItems.addAll(overflowMenuItems);
++        final int rowSize = TextMenuRow.arrange(remainingMenuItems);
+ 
+         mMainPanel.removeAllViews();
+         mMainPanel.setPaddingRelative(0, 0, 0, 0);
+@@ -994,7 +996,9 @@ public final class LocalFloatingToolbarPopup implements FloatingToolbarPopup {
+             // if this is the first item, regardless of requiresOverflow(), it should be
+             // displayed on the main panel. Otherwise all items including this one will be
+             // overflow items, and should be displayed in overflow panel.
+-            if (!isFirstItem && menuItem.requiresOverflow()) {
++            if (rowSize > 0) {
++                if (mMainPanel.getChildCount() == rowSize) break;
++            } else if (!isFirstItem && menuItem.requiresOverflow()) {
+                 break;
+             }
+ 
+@@ -1005,6 +1009,13 @@ public final class LocalFloatingToolbarPopup implements FloatingToolbarPopup {
+                 ((LinearLayout) menuItemButton).setGravity(Gravity.CENTER);
+             }
+ 
++            if (TextMenuRow.isRewrite(menuItem)) {
++                menuItemButton.setActivated(true);
++                final TextView text =
++                        menuItemButton.findViewById(R.id.floating_toolbar_menu_item_text);
++                text.setTypeface(Typeface.create(text.getTypeface(), 700, false));
++            }
++
+             // Adding additional start padding for the first button to even out button spacing.
+             if (isFirstItem) {
+                 menuItemButton.setPaddingRelative(
+diff --git a/core/java/com/android/internal/widget/floatingtoolbar/TextMenuRow.java b/core/java/com/android/internal/widget/floatingtoolbar/TextMenuRow.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7df54e2453c6ef7b82dd49cfb687f5bb50580248
+--- /dev/null
++++ b/core/java/com/android/internal/widget/floatingtoolbar/TextMenuRow.java
+@@ -0,0 +1,58 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.internal.widget.floatingtoolbar;
++
++import android.content.ComponentName;
++import android.content.Intent;
++import android.view.MenuItem;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * The row of the text menu: Cut, Copy, Paste and Rewrite. Everything else that Android or an app
++ * offers waits behind the overflow button, in Android's order.
++ */
++final class TextMenuRow {
++    private static final ComponentName REWRITE = new ComponentName(
++            "org.jesusos.assistant", "org.jesusos.assistant.RewriteActivity");
++
++    private TextMenuRow() {}
++
++    /**
++     * Moves the items of the row to the front and returns how many there are. Without any of
++     * Android's own three this isn't a text menu, and 0 leaves it to Android.
++     */
++    static int arrange(List<MenuItem> items) {
++        final List<MenuItem> row = new ArrayList<>();
++        for (int id : new int[] {android.R.id.cut, android.R.id.copy, android.R.id.paste}) {
++            for (MenuItem item : items) {
++                if (item.getItemId() == id) {
++                    row.add(item);
++                    break;
++                }
++            }
++        }
++        if (row.isEmpty()) return 0;
++        for (MenuItem item : items) {
++            if (isRewrite(item)) {
++                row.add(item);
++                break;
++            }
++        }
++        items.removeAll(row);
++        items.addAll(0, row);
++        return row.size();
++    }
++
++    /** Whether this is Rewrite for text that can be replaced. */
++    static boolean isRewrite(MenuItem item) {
++        final Intent intent = item.getIntent();
++        return intent != null
++                && Intent.ACTION_PROCESS_TEXT.equals(intent.getAction())
++                && REWRITE.equals(intent.getComponent())
++                && !intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false);
++    }
++}
+diff --git a/core/res/res/color/floating_popup_menu_button_text.xml b/core/res/res/color/floating_popup_menu_button_text.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..49b2a0c0fbdf07a7e9cdbb60664c6ecc50588fc4
+--- /dev/null
++++ b/core/res/res/color/floating_popup_menu_button_text.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:color="@color/materialColorOnPrimary" android:state_activated="true" />
++    <item android:color="@color/materialColorOnSurface" />
++</selector>
+diff --git a/core/res/res/drawable/floating_popup_background.xml b/core/res/res/drawable/floating_popup_background.xml
+index 6ac8faa3771d1d9197e821c0d7b81a2ba72d96a0..ccdb18da7a693335e840655bcf0b98f86faba97f 100644
+--- a/core/res/res/drawable/floating_popup_background.xml
++++ b/core/res/res/drawable/floating_popup_background.xml
+@@ -18,7 +18,8 @@
+ <shape xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:androidprv="http://schemas.android.com/apk/prv/res/android"
+     android:shape="rectangle">
+-    <solid android:color="@color/materialColorSurfaceContainerHighest"/>
+-    <corners android:radius="?android:attr/dialogCornerRadius" />
++    <solid android:color="@color/materialColorSurfaceContainer"/>
++    <stroke android:width="1dp" android:color="@color/materialColorOutlineVariant"/>
++    <corners android:radius="10dp" />
+ </shape>
+ 
+diff --git a/core/res/res/drawable/floating_popup_menu_button_background.xml b/core/res/res/drawable/floating_popup_menu_button_background.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..92f35611f0e7e22ec1074d18e0d112089c7dd829
+--- /dev/null
++++ b/core/res/res/drawable/floating_popup_menu_button_background.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- The one filled choice of the text menu is activated. -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="?attr/colorControlHighlight">
++    <item>
++        <selector>
++            <item android:state_activated="true">
++                <color android:color="@color/materialColorPrimary" />
++            </item>
++        </selector>
++    </item>
++    <item android:id="@id/mask">
++        <color android:color="@color/white" />
++    </item>
++</ripple>
+diff --git a/core/res/res/layout/floating_popup_menu_button.xml b/core/res/res/layout/floating_popup_menu_button.xml
+index e4fc3481fd0c45646fe21295953ed4cc7dc35420..04d843bb9c4b58ed313323b2897e02b86c792b33 100644
+--- a/core/res/res/layout/floating_popup_menu_button.xml
++++ b/core/res/res/layout/floating_popup_menu_button.xml
+@@ -26,7 +26,7 @@
+     android:paddingEnd="@dimen/floating_toolbar_menu_button_side_padding"
+     android:paddingTop="0dp"
+     android:paddingBottom="0dp"
+-    android:background="?attr/floatingToolbarItemBackgroundDrawable">
++    android:background="@drawable/floating_popup_menu_button_background">
+     <ImageView
+         android:id="@+id/floating_toolbar_menu_item_image"
+         android:layout_width="@dimen/floating_toolbar_menu_image_width"
+@@ -54,7 +54,7 @@
+         android:ellipsize="end"
+         android:fontFamily="@*android:string/config_bodyFontFamily"
+         android:textSize="@dimen/floating_toolbar_text_size"
+-        android:textColor="@color/materialColorOnSurface"
++        android:textColor="@color/floating_popup_menu_button_text"
+         android:background="@null"
+         android:focusable="false"
+         android:focusableInTouchMode="false"
 diff --git a/packages/SystemUI/Android.bp b/packages/SystemUI/Android.bp
 index 9382f88c38efb5b8360e5622363814c33ac1d363..adec1e0bcebf4b0b81b414a95491ff23da7919dc 100644
 --- a/packages/SystemUI/Android.bp
@@ -834,6 +1020,36 @@ index 0000000000000000000000000000000000000000..eeddd80385af5904ea91da2cfbba41cf
 +    <item android:state_activated="true" android:color="@color/materialColorOnError" />
 +    <item android:color="@color/materialColorOnSurface" />
 +</selector>
+diff --git a/packages/SystemUI/res/color/jesus_screenshot_tile_icon.xml b/packages/SystemUI/res/color/jesus_screenshot_tile_icon.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..96b6f8c840b72d1dc72bb90c42e030918b8a731f
+--- /dev/null
++++ b/packages/SystemUI/res/color/jesus_screenshot_tile_icon.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:color="@color/materialColorError" android:state_activated="true" />
++    <item android:color="@color/materialColorPrimary" />
++</selector>
+diff --git a/packages/SystemUI/res/color/jesus_screenshot_tile_text.xml b/packages/SystemUI/res/color/jesus_screenshot_tile_text.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..1aeb273fad9e31e36626e2b4a2b0edc56a7d91a5
+--- /dev/null
++++ b/packages/SystemUI/res/color/jesus_screenshot_tile_text.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:color="@color/materialColorError" android:state_activated="true" />
++    <item android:color="@color/materialColorOnSurface" />
++</selector>
 diff --git a/packages/SystemUI/res/drawable/global_actions_lite_background.xml b/packages/SystemUI/res/drawable/global_actions_lite_background.xml
 index 07253cbb540dbad7c7e537f99a6924553661ff3e..eed77517e0663922610378082e83625429a3a5b3 100644
 --- a/packages/SystemUI/res/drawable/global_actions_lite_background.xml
@@ -908,6 +1124,44 @@ index 0000000000000000000000000000000000000000..217f18da6fb7bfbcb228431a4d1a1d6c
 +        android:width="@dimen/jesus_border_width"
 +        android:color="@color/materialColorPrimary" />
 +</shape>
+diff --git a/packages/SystemUI/res/drawable/jesus_corner_window_alert.xml b/packages/SystemUI/res/drawable/jesus_corner_window_alert.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..194cf10ab0d453cfafb694ab71da1b55aed1430f
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/jesus_corner_window_alert.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <corners android:radius="@dimen/notification_corner_radius" />
++    <solid android:color="@color/materialColorSurface" />
++    <stroke
++        android:width="@dimen/jesus_border_width"
++        android:color="@color/materialColorError" />
++</shape>
+diff --git a/packages/SystemUI/res/drawable/jesus_ic_ask.xml b/packages/SystemUI/res/drawable/jesus_ic_ask.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..0d1d90c68d100ba890df1c069e8eab2f6472d398
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/jesus_ic_ask.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FF000000"
++        android:pathData="M20,9V7c0,-1.1 -0.9,-2 -2,-2h-3c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5H6C4.9,5 4,5.9 4,7v2c-1.66,0 -3,1.34 -3,3s1.34,3 3,3v4c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2v-4c1.66,0 3,-1.34 3,-3S21.66,9 20,9zM7.5,11.5C7.5,10.67 8.17,10 9,10s1.5,0.67 1.5,1.5S9.83,13 9,13S7.5,12.33 7.5,11.5zM16,17H8v-2h8V17zM15,13c-0.83,0 -1.5,-0.67 -1.5,-1.5S14.17,10 15,10s1.5,0.67 1.5,1.5S15.83,13 15,13z" />
++</vector>
 diff --git a/packages/SystemUI/res/drawable/jesus_menu_row.xml b/packages/SystemUI/res/drawable/jesus_menu_row.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..0b5cd7f424885435827338788ffb9e8b89427d5e
@@ -936,6 +1190,81 @@ index 0000000000000000000000000000000000000000..0b5cd7f424885435827338788ffb9e8b
 +        <shape>
 +            <solid android:color="@android:color/white" />
 +            <corners android:radius="@dimen/jesus_menu_row_radius" />
++        </shape>
++    </item>
++</ripple>
+diff --git a/packages/SystemUI/res/drawable/jesus_screenshot_preview.xml b/packages/SystemUI/res/drawable/jesus_screenshot_preview.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a33d5d1af1f67ea26e8b394b5139b02aeb469f64
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/jesus_screenshot_preview.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <corners android:radius="@dimen/jesus_screenshot_tile_radius" />
++    <solid android:color="@color/materialColorSurface" />
++</shape>
+diff --git a/packages/SystemUI/res/drawable/jesus_screenshot_preview_border.xml b/packages/SystemUI/res/drawable/jesus_screenshot_preview_border.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a718204af0f983853420f6734f313a89ea888f00
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/jesus_screenshot_preview_border.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <corners android:radius="@dimen/jesus_screenshot_tile_radius" />
++    <stroke
++        android:width="@dimen/jesus_border_width"
++        android:color="@color/materialColorOutlineVariant" />
++</shape>
+diff --git a/packages/SystemUI/res/drawable/jesus_screenshot_tile.xml b/packages/SystemUI/res/drawable/jesus_screenshot_tile.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..e49bb462e5d171abeacf941078c094079918d9ec
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/jesus_screenshot_tile.xml
+@@ -0,0 +1,37 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- A tile is activated while it deletes something. -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="?android:attr/colorControlHighlight">
++    <item android:id="@android:id/background">
++        <selector>
++            <item android:state_activated="true">
++                <shape>
++                    <corners android:radius="@dimen/jesus_screenshot_tile_radius" />
++                    <solid android:color="@color/materialColorSurfaceContainer" />
++                    <stroke
++                        android:width="@dimen/jesus_border_width"
++                        android:color="@color/materialColorError" />
++                </shape>
++            </item>
++            <item>
++                <shape>
++                    <corners android:radius="@dimen/jesus_screenshot_tile_radius" />
++                    <solid android:color="@color/materialColorSurfaceContainer" />
++                    <stroke
++                        android:width="@dimen/jesus_border_width"
++                        android:color="@color/materialColorOutlineVariant" />
++                </shape>
++            </item>
++        </selector>
++    </item>
++    <item android:id="@android:id/mask">
++        <shape>
++            <corners android:radius="@dimen/jesus_screenshot_tile_radius" />
++            <solid android:color="@android:color/white" />
 +        </shape>
 +    </item>
 +</ripple>
@@ -1244,6 +1573,45 @@ index 0000000000000000000000000000000000000000..ac22f73941450a805692f3144cc26a70
 +        android:textColor="@androidprv:color/materialColorOnSurfaceVariant"
 +        android:textSize="@dimen/jesus_lockscreen_text_size" />
 +</merge>
+diff --git a/packages/SystemUI/res/layout/jesus_screenshot_tile.xml b/packages/SystemUI/res/layout/jesus_screenshot_tile.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a8ac2d1f134105dc607909fe5b820dc06aa9f06b
+--- /dev/null
++++ b/packages/SystemUI/res/layout/jesus_screenshot_tile.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:background="@drawable/jesus_screenshot_tile"
++    android:gravity="center"
++    android:minHeight="@dimen/jesus_screenshot_tile_height"
++    android:orientation="vertical"
++    android:paddingHorizontal="4dp"
++    android:paddingVertical="8dp">
++
++    <ImageView
++        android:id="@+id/overlay_action_chip_icon"
++        android:layout_width="24dp"
++        android:layout_height="24dp"
++        android:tint="@color/jesus_screenshot_tile_icon"
++        android:tintMode="src_in" />
++
++    <TextView
++        android:id="@+id/overlay_action_chip_text"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="6dp"
++        android:ellipsize="end"
++        android:fontFamily="variable-body-medium"
++        android:maxLines="1"
++        android:textColor="@color/jesus_screenshot_tile_text"
++        android:textSize="15sp" />
++</LinearLayout>
 diff --git a/packages/SystemUI/res/layout/keyguard_status_bar.xml b/packages/SystemUI/res/layout/keyguard_status_bar.xml
 index e9cf524b826f5be27c3964c9cea2f10539656331..22c61be5d7b497669895b6270e17b41b0fd59553 100644
 --- a/packages/SystemUI/res/layout/keyguard_status_bar.xml
@@ -1322,6 +1690,164 @@ index c8561a302b503e28d329117bb097b9f9f5348c4c..9bc3aff1520cf7d7b84df34d17c43214
  
              <com.android.systemui.statusbar.notification.row.FooterViewButton
                  android:id="@+id/settings_button"
+diff --git a/packages/SystemUI/res/layout/screenshot_shelf.xml b/packages/SystemUI/res/layout/screenshot_shelf.xml
+index 1331bea70b3cc4fc8cb9490ad1ac7291b3bde0df..ca4adf0d5fccec0e8e4a09192dc7a157a1d57452 100644
+--- a/packages/SystemUI/res/layout/screenshot_shelf.xml
++++ b/packages/SystemUI/res/layout/screenshot_shelf.xml
+@@ -36,85 +36,95 @@
+             android:accessibilityLiveRegion="polite"
+             app:layout_constraintBottom_toBottomOf="parent"
+             app:layout_constraintStart_toStartOf="parent"/>
+-        <View
+-            android:id="@+id/screenshot_preview_border"
++        <!-- One frame for the picture and the tiles. The binder keeps the tiles clear of the
++             picture and at least as tall. -->
++        <FrameLayout
++            android:id="@+id/actions_container_background"
++            android:visibility="gone"
++            android:layout_height="wrap_content"
+             android:layout_width="0dp"
+-            android:layout_height="0dp"
+-            android:layout_marginStart="@dimen/overlay_action_container_minimum_edge_spacing"
+-            android:layout_marginTop="@dimen/overlay_border_width_neg"
+-            android:layout_marginEnd="@dimen/overlay_border_width_neg"
+-            android:layout_marginBottom="@dimen/screenshot_shelf_vertical_margin"
++            android:layout_marginHorizontal="@dimen/jesus_menu_margin_side"
+             android:elevation="4dp"
+-            android:background="@drawable/overlay_border"
++            app:layout_constraintWidth_max="@dimen/jesus_menu_max_width"
+             app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toTopOf="@id/screenshot_preview"
+-            app:layout_constraintEnd_toEndOf="@id/screenshot_preview"
+-            app:layout_constraintBottom_toTopOf="@id/actions_container_background"/>
++            app:layout_constraintEnd_toEndOf="parent"
++            app:layout_constraintBottom_toTopOf="@id/guideline"
++            >
++            <FrameLayout
++                android:id="@+id/actions_container"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginTop="@dimen/jesus_screenshot_title_overlap"
++                android:background="@drawable/jesus_corner_window"
++                android:paddingHorizontal="@dimen/jesus_screenshot_padding"
++                android:paddingTop="16dp"
++                android:paddingBottom="@dimen/jesus_screenshot_padding">
++                <com.android.systemui.screenshot.ui.ScreenshotTiles
++                    android:id="@+id/screenshot_actions"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content" />
++            </FrameLayout>
++            <!-- Covers the border, as the titles of the other frames do -->
++            <TextView
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:layout_marginHorizontal="12dp"
++                android:background="@color/materialColorSurface"
++                android:ellipsize="end"
++                android:fontFamily="variable-label-medium-emphasized"
++                android:maxLines="1"
++                android:paddingHorizontal="@dimen/jesus_frame_title_gap"
++                android:text="@string/jesus_screenshot_saved"
++                android:textColor="@color/materialColorPrimary"
++                android:textSize="@dimen/jesus_frame_title_size" />
++        </FrameLayout>
+         <ImageView
+             android:id="@+id/screenshot_preview"
+-            android:layout_width="@dimen/overlay_x_scale"
++            android:layout_width="@dimen/jesus_screenshot_preview_size"
+             android:layout_height="wrap_content"
+-            android:layout_marginStart="@dimen/overlay_border_width"
+-            android:layout_marginBottom="@dimen/overlay_border_width"
+-            android:layout_gravity="center"
+-            android:elevation="4dp"
++            android:layout_marginStart="@dimen/jesus_screenshot_padding"
++            android:layout_marginBottom="@dimen/jesus_screenshot_padding"
++            android:elevation="5dp"
+             android:scaleType="fitEnd"
+-            android:background="@drawable/overlay_preview_background"
++            android:background="@drawable/jesus_screenshot_preview"
+             android:adjustViewBounds="true"
+             android:clickable="true"
+-            app:layout_constraintStart_toStartOf="@id/screenshot_preview_border"
+-            app:layout_constraintBottom_toBottomOf="@id/screenshot_preview_border"/>
++            android:layout_marginTop="25dp"
++            app:layout_constraintStart_toStartOf="@id/actions_container_background"
++            app:layout_constraintTop_toTopOf="@id/actions_container_background"
++            app:layout_constraintBottom_toBottomOf="@id/actions_container_background"/>
+         <!--  Keep the same dimension with screenshot_preview.  -->
+         <ImageView
+             android:id="@+id/screenshot_preview_blur"
+-            android:layout_width="@dimen/overlay_x_scale"
++            android:layout_width="@dimen/jesus_screenshot_preview_size"
+             android:layout_height="wrap_content"
+-            android:layout_marginStart="@dimen/overlay_border_width"
+-            android:layout_marginBottom="@dimen/overlay_border_width"
+-            android:layout_gravity="center"
+-            android:elevation="4dp"
++            android:layout_marginStart="@dimen/jesus_screenshot_padding"
++            android:layout_marginBottom="@dimen/jesus_screenshot_padding"
++            android:elevation="5dp"
+             android:scaleType="fitEnd"
+-            android:background="@drawable/overlay_preview_background"
++            android:background="@drawable/jesus_screenshot_preview"
+             android:adjustViewBounds="true"
+             android:visibility="invisible"
+-            app:layout_constraintStart_toStartOf="@id/screenshot_preview_border"
+-            app:layout_constraintBottom_toBottomOf="@id/screenshot_preview_border"/>
+-        <!-- Action bar should be drawn on top of the thumbnail -->
+-        <FrameLayout
+-            android:id="@+id/actions_container_background"
+-            android:visibility="gone"
+-            android:layout_height="wrap_content"
+-            android:layout_width="wrap_content"
+-            android:elevation="4dp"
+-            android:background="@drawable/shelf_action_chip_container_background"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintBottom_toTopOf="@id/guideline"
+-            >
+-            <HorizontalScrollView
+-                android:id="@+id/actions_container"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:layout_marginVertical="@dimen/overlay_action_container_padding_vertical"
+-                android:layout_marginHorizontal="@dimen/overlay_action_chip_margin_start"
+-                android:background="@drawable/shelf_action_container_clipping_shape"
+-                android:clipToOutline="true"
+-                android:scrollbars="none">
+-                <LinearLayout
+-                    android:id="@+id/screenshot_actions"
+-                    android:layout_width="wrap_content"
+-                    android:layout_height="wrap_content"
+-                    android:showDividers="middle"
+-                    android:divider="@drawable/shelf_action_chip_divider"
+-                    android:animateLayoutChanges="true"
+-                    android:orientation="horizontal" />
+-            </HorizontalScrollView>
+-        </FrameLayout>
++            android:layout_marginTop="25dp"
++            app:layout_constraintStart_toStartOf="@id/actions_container_background"
++            app:layout_constraintTop_toTopOf="@id/actions_container_background"
++            app:layout_constraintBottom_toBottomOf="@id/actions_container_background"/>
++        <View
++            android:id="@+id/screenshot_preview_border"
++            android:layout_width="0dp"
++            android:layout_height="0dp"
++            android:elevation="6dp"
++            android:background="@drawable/jesus_screenshot_preview_border"
++            app:layout_constraintStart_toStartOf="@id/screenshot_preview"
++            app:layout_constraintTop_toTopOf="@id/screenshot_preview"
++            app:layout_constraintEnd_toEndOf="@id/screenshot_preview"
++            app:layout_constraintBottom_toBottomOf="@id/screenshot_preview"/>
+         <ImageView
+             android:id="@+id/screenshot_badge"
+             android:layout_width="56dp"
+             android:layout_height="56dp"
+             android:visibility="gone"
+-            android:elevation="5dp"
++            android:elevation="7dp"
+             app:layout_constraintBottom_toBottomOf="@id/screenshot_preview_border"
+             app:layout_constraintEnd_toEndOf="@id/screenshot_preview_border"/>
+         <ImageView
 diff --git a/packages/SystemUI/res/layout/volume_dialog.xml b/packages/SystemUI/res/layout/volume_dialog.xml
 index 9eb372e7c3b3df62a98107d75ebf7b658be56669..f777afe9aeb1ab9104c4e1d553cdc8e0c6ab81b7 100644
 --- a/packages/SystemUI/res/layout/volume_dialog.xml
@@ -1665,10 +2191,10 @@ index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..8209719e2b36e868047e336ee2698406
      <dimen name="volume_dialog_half_opened_offset">-128dp</dimen>
 diff --git a/packages/SystemUI/res/values/jesus_dimens.xml b/packages/SystemUI/res/values/jesus_dimens.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..e513910818effdc6faa77c0bc4a96c6de1cd1080
+index 0000000000000000000000000000000000000000..273f2f99507230effa900268aa680e868eed9a57
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_dimens.xml
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,67 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -1726,13 +2252,22 @@ index 0000000000000000000000000000000000000000..e513910818effdc6faa77c0bc4a96c6d
 +    <dimen name="jesus_corner_window_width">236dp</dimen>
 +    <!-- Half the height of the app's name, which lies on the border -->
 +    <dimen name="jesus_corner_window_title_overlap">9sp</dimen>
++
++    <!-- Bar after a screenshot: the picture and its tiles in one frame -->
++    <dimen name="jesus_screenshot_preview_size">70dp</dimen>
++    <dimen name="jesus_screenshot_padding">10dp</dimen>
++    <dimen name="jesus_screenshot_gap">8dp</dimen>
++    <dimen name="jesus_screenshot_tile_height">74dp</dimen>
++    <dimen name="jesus_screenshot_tile_radius">7dp</dimen>
++    <!-- Half the height of the title, which lies on the border -->
++    <dimen name="jesus_screenshot_title_overlap">9sp</dimen>
 +</resources>
 diff --git a/packages/SystemUI/res/values/jesus_strings.xml b/packages/SystemUI/res/values/jesus_strings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..2a4511f81000173d4a18a843054ba0bdc76e76f4
+index 0000000000000000000000000000000000000000..83e104f4bea89f10cded293e7b21210d7884fb3f
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_strings.xml
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,56 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -1779,6 +2314,15 @@ index 0000000000000000000000000000000000000000..2a4511f81000173d4a18a843054ba0bd
 +    <!-- Power menu, shown in the row after the first tap -->
 +    <string name="jesus_power_off_again">tap again to power off</string>
 +    <string name="jesus_restart_again">tap again to restart</string>
++    <!-- Small window at 15 and 5 percent -->
++    <string name="jesus_battery">Battery</string>
++    <string name="jesus_battery_left">%s left</string>
++
++    <!-- Bar after a screenshot -->
++    <string name="jesus_screenshot_saved">screenshot saved</string>
++    <string name="jesus_screenshot_ask">Ask</string>
++    <string name="jesus_screenshot_ask_description">Ask quick-chat about the screenshot</string>
++    <string name="jesus_screenshot_delete">Delete</string>
 +</resources>
 diff --git a/packages/SystemUI/res/values/shade_dimens.xml b/packages/SystemUI/res/values/shade_dimens.xml
 index 01ba1d035c2a9f236ba8692161faa893da81dd8f..41a71ef4c9ae446d68e5b2dacaf544cffc36a7b4 100644
@@ -4280,6 +4824,34 @@ index 0000000000000000000000000000000000000000..785636b67f0678f380adb8f100b84ebe
 +        return shown;
 +    }
 +}
+diff --git a/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java b/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java
+index 378e4f1a80ecb81d86fd381d37654e8f2cefe170..b4b7e0a75411a2bf404c4bbb5d16d20103c076b7 100644
+--- a/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java
++++ b/packages/SystemUI/src/com/android/systemui/power/PowerNotificationWarnings.java
+@@ -76,6 +76,7 @@ import com.android.systemui.plugins.ActivityStarter;
+ import com.android.systemui.res.R;
+ import com.android.systemui.settings.UserTracker;
+ import com.android.systemui.statusbar.notification.NotificationUtils;
++import com.android.systemui.statusbar.notification.row.CornerWindow;
+ import com.android.systemui.statusbar.phone.SystemUIDialog;
+ import com.android.systemui.statusbar.policy.BatteryController;
+ import com.android.systemui.util.NotificationChannels;
+@@ -333,9 +334,14 @@ public class PowerNotificationWarnings implements PowerUI.WarningsUI {
+                         .setDeleteIntent(pendingBroadcast(ACTION_DISMISSED_WARNING))
+                         .setStyle(new Notification.BigTextStyle().bigText(contentText))
+                         .setVisibility(Notification.VISIBILITY_PUBLIC)
++                        .addExtras(CornerWindow.alert(
++                                mContext.getString(R.string.jesus_battery),
++                                mContext.getString(R.string.jesus_battery_left, percentage)))
+                         .extend(new Notification.TvExtender()
+                                 .setChannelId(BATTERY_NOTIF_CHANNEL_ID_TV));
+-        if (hasBatterySettings()) {
++        if (!mPowerMan.isPowerSaveMode()) {
++            nb.setContentIntent(pendingBroadcast(ACTION_START_SAVER));
++        } else if (hasBatterySettings()) {
+             nb.setContentIntent(pendingBroadcast(ACTION_SHOW_BATTERY_SAVER_SETTINGS));
+         }
+         // Make the notification red if the percentage goes below a certain amount or the time
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 index 7e5adc5b30bf6d1292705bc25047c53f9810eb40..05b54502dc5990f4d4d26205113944233a01606e 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
@@ -6446,6 +7018,327 @@ index 2d6145d17d761cb163bc8ddf90ad6ab350da2a3e..9f3ddce19a1802cd4b0da169a7911e6b
          )
  
      @Composable
+diff --git a/packages/SystemUI/src/com/android/systemui/screenshot/ActionIntentCreator.kt b/packages/SystemUI/src/com/android/systemui/screenshot/ActionIntentCreator.kt
+index 83ac9b48e99a0ebfefba1784da7b25d2080cba87..93c9ad406e492f4d6198acbb818e97bb5f6b76b2 100644
+--- a/packages/SystemUI/src/com/android/systemui/screenshot/ActionIntentCreator.kt
++++ b/packages/SystemUI/src/com/android/systemui/screenshot/ActionIntentCreator.kt
+@@ -128,6 +128,18 @@ constructor(
+             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+     }
+ 
++    /** @return an intent for quick-chat's page that shows the picture and asks what to do. */
++    fun createAsk(rawUri: Uri): Intent {
++        val uri = uriWithoutUserId(rawUri)
++        return Intent(Intent.ACTION_SEND)
++            .setComponent(ASK)
++            .setType("image/png")
++            .putExtra(Intent.EXTRA_STREAM, uri)
++            .apply { clipData = ClipData.newRawUri(null, uri) }
++            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
++            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++    }
++
+     fun createDelete(rawUri: Uri): PendingIntent {
+         val intent = Intent(context, DeleteScreenshotReceiver::class.java).apply {
+             data = rawUri
+@@ -200,6 +212,10 @@ constructor(
+             .getOrNull()
+ 
+     companion object {
++        @JvmField
++        val ASK =
++            ComponentName("org.jesusos.assistant", "org.jesusos.assistant.SendToAgentActivity")
++
+         private const val EXTRA_EDIT_SOURCE = "edit_source"
+         private const val EDIT_SOURCE_SCREENSHOT = "screenshot"
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/screenshot/ScreenshotActionsProvider.kt b/packages/SystemUI/src/com/android/systemui/screenshot/ScreenshotActionsProvider.kt
+index c0ffac1529a7f21d854687c9f6c70ab6935cfe2b..513c0ce448c8dbb3315fd8101e70a4b61f5a00bd 100644
+--- a/packages/SystemUI/src/com/android/systemui/screenshot/ScreenshotActionsProvider.kt
++++ b/packages/SystemUI/src/com/android/systemui/screenshot/ScreenshotActionsProvider.kt
+@@ -21,6 +21,7 @@ import android.content.Context
+ import android.content.Intent
+ import android.content.pm.PackageManager
+ import android.net.Uri
++import android.os.UserHandle
+ import android.provider.DocumentsContract
+ import android.util.Log
+ import androidx.appcompat.content.res.AppCompatResources
+@@ -112,7 +113,7 @@ constructor(
+         actionsCallback.provideActionButton(
+             ActionButtonAppearance(
+                 AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_share),
+-                null,
++                context.resources.getString(R.string.screenshot_share_label),
+                 context.resources.getString(R.string.screenshot_share_description),
+             ),
+             showDuringEntrance = true,
+@@ -156,7 +157,7 @@ constructor(
+             actionsCallback.provideActionButton(
+                 ActionButtonAppearance(
+                     AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_edit),
+-                    null,
++                    context.resources.getString(R.string.screenshot_edit_label),
+                     context.resources.getString(R.string.screenshot_edit_description),
+                 ),
+                 showDuringEntrance = true,
+@@ -200,11 +201,32 @@ constructor(
+             }
+         }
+ 
++        if (canAsk()) {
++            actionsCallback.provideActionButton(
++                ActionButtonAppearance(
++                    AppCompatResources.getDrawable(context, R.drawable.jesus_ic_ask),
++                    context.resources.getString(R.string.jesus_screenshot_ask),
++                    context.resources.getString(R.string.jesus_screenshot_ask_description),
++                ),
++                showDuringEntrance = true,
++            ) {
++                debugLog(LogConfig.DEBUG_ACTIONS) { "Ask tapped" }
++                onDeferrableActionTapped { result ->
++                    actionExecutor.startSharedTransition(
++                        actionIntentCreator.createAsk(result.uri),
++                        result.user,
++                        true,
++                    )
++                }
++            }
++        }
++
+         actionsCallback.provideActionButton(
+             ActionButtonAppearance(
+                 AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_delete),
+-                null,
++                context.resources.getString(R.string.jesus_screenshot_delete),
+                 context.resources.getString(R.string.screenshot_delete_description),
++                destructive = true,
+             ),
+             showDuringEntrance = true,
+         ) {
+@@ -261,6 +283,14 @@ constructor(
+             ?: run { pendingAction = onResult }
+     }
+ 
++    /** quick-chat works for the owner of the phone only. */
++    private fun canAsk(): Boolean =
++        request.userHandle == UserHandle.SYSTEM &&
++            packageManager.resolveActivity(
++                Intent().setComponent(ActionIntentCreator.ASK),
++                PackageManager.MATCH_SYSTEM_ONLY,
++            ) != null
++
+     private fun shouldShowOpenButton(): Boolean {
+         val filesIntent = Intent(Intent.ACTION_VIEW)
+         filesIntent.setType(DocumentsContract.Document.MIME_TYPE_DIR)
+diff --git a/packages/SystemUI/src/com/android/systemui/screenshot/ui/ScreenshotTiles.kt b/packages/SystemUI/src/com/android/systemui/screenshot/ui/ScreenshotTiles.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..4d942dcc647bd625b42a352d6e750efcb9aa64b2
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/screenshot/ui/ScreenshotTiles.kt
+@@ -0,0 +1,56 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.screenshot.ui
++
++import android.content.Context
++import android.util.AttributeSet
++import android.view.View
++import android.view.ViewGroup
++import com.android.systemui.res.R
++import com.android.systemui.util.children
++
++/**
++ * Equal tiles in two columns. A last tile without a neighbour takes the whole row. The rows share
++ * the minimum height, which is the height of the picture beside them.
++ */
++class ScreenshotTiles(context: Context, attrs: AttributeSet? = null) : ViewGroup(context, attrs) {
++    private val gap = resources.getDimensionPixelSize(R.dimen.jesus_screenshot_gap)
++    private var rowHeight = 0
++
++    private val tiles: List<View>
++        get() = children.filter { it.visibility != GONE }.toList()
++
++    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
++        val width = MeasureSpec.getSize(widthMeasureSpec)
++        val tiles = tiles
++        val rows = (tiles.size + 1) / 2
++        if (rows == 0) {
++            setMeasuredDimension(width, minimumHeight)
++            return
++        }
++        val widths = List(tiles.size) { tileWidth(it, tiles.size, width) }
++        val any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
++        tiles.forEachIndexed { i, tile -> tile.measure(exactly(widths[i]), any) }
++        val gaps = gap * (rows - 1)
++        rowHeight =
++            maxOf(tiles.maxOf { it.measuredHeight }, (minimumHeight - gaps + rows - 1) / rows)
++        tiles.forEachIndexed { i, tile -> tile.measure(exactly(widths[i]), exactly(rowHeight)) }
++        setMeasuredDimension(width, rowHeight * rows + gaps)
++    }
++
++    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
++        tiles.forEachIndexed { i, tile ->
++            val second = (i % 2 == 1) != (layoutDirection == LAYOUT_DIRECTION_RTL)
++            val left = if (second) width - tile.measuredWidth else 0
++            val top = i / 2 * (rowHeight + gap)
++            tile.layout(left, top, left + tile.measuredWidth, top + rowHeight)
++        }
++    }
++
++    private fun tileWidth(index: Int, count: Int, width: Int) =
++        if (index == count - 1 && count % 2 == 1) width else maxOf(0, (width - gap) / 2)
++
++    private fun exactly(size: Int) = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ActionButtonViewBinder.kt b/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ActionButtonViewBinder.kt
+index 36aa39fa9fe4e1ad19ee188d368d36ab4c64ac7e..0e5aef40bd17f1aecca7e7a3415e9ecc85d28f7a 100644
+--- a/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ActionButtonViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ActionButtonViewBinder.kt
+@@ -18,7 +18,6 @@ package com.android.systemui.screenshot.ui.binder
+ 
+ import android.view.View
+ import android.widget.ImageView
+-import android.widget.LinearLayout
+ import android.widget.TextView
+ import com.android.systemui.res.R
+ import com.android.systemui.screenshot.ui.TransitioningIconDrawable
+@@ -50,7 +49,7 @@ class ActionButtonViewBinder @Inject constructor() {
+             view.background = it
+         }
+ 
+-        setMargins(iconView, textView, viewModel.appearance.label?.isNotEmpty() ?: false)
++        view.isActivated = viewModel.appearance.destructive
+         if (viewModel.onClicked != null) {
+             view.setOnClickListener { viewModel.onClicked.invoke() }
+         } else {
+@@ -61,26 +60,4 @@ class ActionButtonViewBinder @Inject constructor() {
+         view.visibility = View.VISIBLE
+         view.alpha = 1f
+     }
+-
+-    private fun setMargins(iconView: View, textView: View, hasText: Boolean) {
+-        val iconParams = iconView.layoutParams as LinearLayout.LayoutParams
+-        val textParams = textView.layoutParams as LinearLayout.LayoutParams
+-        if (hasText) {
+-            iconParams.marginStart = iconView.dpToPx(R.dimen.overlay_action_chip_padding_start)
+-            iconParams.marginEnd = iconView.dpToPx(R.dimen.overlay_action_chip_spacing)
+-            textParams.marginStart = 0
+-            textParams.marginEnd = textView.dpToPx(R.dimen.overlay_action_chip_padding_end)
+-        } else {
+-            val paddingHorizontal =
+-                iconView.dpToPx(R.dimen.overlay_action_chip_icon_only_padding_horizontal)
+-            iconParams.marginStart = paddingHorizontal
+-            iconParams.marginEnd = paddingHorizontal
+-        }
+-        iconView.layoutParams = iconParams
+-        textView.layoutParams = textParams
+-    }
+-
+-    private fun View.dpToPx(dimenId: Int): Int {
+-        return this.resources.getDimensionPixelSize(dimenId)
+-    }
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt b/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt
+index 8499653bf93e5448807b5b00f4d90deb15ce3ccf..6405fd0e09e13f14c5812b9317d502731aa4ec51 100644
+--- a/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/screenshot/ui/binder/ScreenshotShelfViewBinder.kt
+@@ -26,7 +26,6 @@ import android.view.View
+ import android.view.ViewGroup
+ import android.widget.FrameLayout
+ import android.widget.ImageView
+-import android.widget.LinearLayout
+ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.lifecycleScope
+ import androidx.lifecycle.repeatOnLifecycle
+@@ -71,7 +70,7 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
+         val previewBorder = view.requireViewById<View>(R.id.screenshot_preview_border)
+         previewView.clipToOutline = true
+         previewViewBlur.clipToOutline = true
+-        val actionsContainer: LinearLayout = view.requireViewById(R.id.screenshot_actions)
++        val actionsContainer: ViewGroup = view.requireViewById(R.id.screenshot_actions)
+         val scrollingScrim: ImageView = view.requireViewById(R.id.screenshot_scrolling_scrim)
+         val scrollablePreview: ImageView = view.requireViewById(R.id.screenshot_scrollable_preview)
+         val badgeView = view.requireViewById<ImageView>(R.id.screenshot_badge)
+@@ -84,6 +83,7 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
+                         viewModel.preview.collect { bitmap ->
+                             if (bitmap != null) {
+                                 setScreenshotBitmap(previewView, bitmap)
++                                makeRoomForPreview(actionsContainer, bitmap)
+                                 setScreenshotBitmap(previewViewBlur, bitmap)
+                                 previewView.visibility = View.VISIBLE
+                                 previewBorder.visibility = View.VISIBLE
+@@ -167,7 +167,7 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
+         view: ScreenshotShelfView,
+         layoutInflater: LayoutInflater,
+     ) {
+-        val actionsContainer: LinearLayout = view.requireViewById(R.id.screenshot_actions)
++        val actionsContainer: ViewGroup = view.requireViewById(R.id.screenshot_actions)
+         val visibleActions =
+             actions.filter {
+                 it.visible &&
+@@ -201,7 +201,7 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
+                 // Different ID. Removals have already happened so this must
+                 // mean that the new action must be inserted here.
+                 val actionButton =
+-                    layoutInflater.inflate(R.layout.shelf_action_chip, actionsContainer, false)
++                    layoutInflater.inflate(R.layout.jesus_screenshot_tile, actionsContainer, false)
+                 actionsContainer.addView(actionButton, index)
+                 buttonViewBinder.bind(actionButton, action)
+             }
+@@ -211,7 +211,8 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
+     private fun setScreenshotBitmap(screenshotPreview: ImageView, bitmap: Bitmap) {
+         screenshotPreview.setImageBitmap(bitmap)
+         val hasPortraitAspectRatio = bitmap.width < bitmap.height
+-        val fixedSize = screenshotPreview.resources.getDimensionPixelSize(R.dimen.overlay_x_scale)
++        val fixedSize =
++            screenshotPreview.resources.getDimensionPixelSize(R.dimen.jesus_screenshot_preview_size)
+         val params: ViewGroup.LayoutParams = screenshotPreview.layoutParams
+         if (hasPortraitAspectRatio) {
+             params.width = fixedSize
+@@ -227,6 +228,19 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
+         screenshotPreview.requestLayout()
+     }
+ 
++    /** The tiles start after the picture and are at least as tall. */
++    private fun makeRoomForPreview(tiles: View, bitmap: Bitmap) {
++        val res = tiles.resources
++        val size = res.getDimensionPixelSize(R.dimen.jesus_screenshot_preview_size)
++        val portrait = bitmap.width < bitmap.height
++        val params = tiles.layoutParams as ViewGroup.MarginLayoutParams
++        params.marginStart =
++            res.getDimensionPixelSize(R.dimen.jesus_screenshot_gap) +
++                if (portrait) size else size * bitmap.width / bitmap.height
++        tiles.layoutParams = params
++        tiles.minimumHeight = if (portrait) size * bitmap.height / bitmap.width else size
++    }
++
+     private fun setScrollablePreview(
+         scrollablePreview: ImageView,
+         bitmap: Bitmap?,
+@@ -235,7 +249,8 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
+         if (bitmap == null) {
+             return
+         }
+-        val fixedSize = scrollablePreview.resources.getDimensionPixelSize(R.dimen.overlay_x_scale)
++        val fixedSize =
++            scrollablePreview.resources.getDimensionPixelSize(R.dimen.jesus_screenshot_preview_size)
+         val inPortrait =
+             scrollablePreview.resources.configuration.orientation ==
+                 Configuration.ORIENTATION_PORTRAIT
+diff --git a/packages/SystemUI/src/com/android/systemui/screenshot/ui/viewmodel/ActionButtonAppearance.kt b/packages/SystemUI/src/com/android/systemui/screenshot/ui/viewmodel/ActionButtonAppearance.kt
+index 42ad326c6b45e49edf7853151d79f51ceb43bda5..27dd607ddd2825ca065d371c439ec29ff27a4d2c 100644
+--- a/packages/SystemUI/src/com/android/systemui/screenshot/ui/viewmodel/ActionButtonAppearance.kt
++++ b/packages/SystemUI/src/com/android/systemui/screenshot/ui/viewmodel/ActionButtonAppearance.kt
+@@ -27,4 +27,6 @@ constructor(
+     val description: CharSequence,
+     val tint: Boolean = true,
+     val customBackground: Drawable? = null,
++    /** Shown in the warning colour. */
++    val destructive: Boolean = false,
+ )
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/QuickPulldown.java b/packages/SystemUI/src/com/android/systemui/shade/QuickPulldown.java
 new file mode 100644
 index 0000000000000000000000000000000000000000..432d637e2651a375c3bfb060d11bcc3c2453350c
@@ -6616,10 +7509,10 @@ index 857a8916f2cea877c725b026e5b0b31aa57d87f6..89212ffb5bb14b5501f73ed6a5e8b2ab
              view.repeatWhenAttached {
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/CornerWindow.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/CornerWindow.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..ec39fbcdecc17c7e03f59dd5d9477fefd6a94cd5
+index 0000000000000000000000000000000000000000..f29b1a96b6ed0d80480f366b20987062778cacdf
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/CornerWindow.kt
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,103 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -6628,7 +7521,10 @@ index 0000000000000000000000000000000000000000..ec39fbcdecc17c7e03f59dd5d9477fef
 +
 +import android.app.Notification
 +import android.content.Context
++import android.os.Bundle
++import android.service.notification.StatusBarNotification
 +import android.widget.RemoteViews
++import com.android.internal.R as InternalR
 +import com.android.systemui.res.R
 +
 +/**
@@ -6639,6 +7535,16 @@ index 0000000000000000000000000000000000000000..ec39fbcdecc17c7e03f59dd5d9477fef
 +    /** More than fits, without copying a whole mail. */
 +    private const val MAX_CHARS = 200
 +    private val WHITESPACE = Regex("\\s+")
++    private const val EXTRA_ALERT_NAME = "jesus.alertName"
++    private const val EXTRA_ALERT_TEXT = "jesus.alertText"
++
++    /** Makes the window of a system warning pink, with its own short words. */
++    @JvmStatic
++    fun alert(name: String, text: String) =
++        Bundle().apply {
++            putString(EXTRA_ALERT_NAME, name)
++            putString(EXTRA_ALERT_TEXT, text)
++        }
 +
 +    /**
 +     * Null if Android's own view has to be shown, because its buttons or its look matter.
@@ -6649,9 +7555,10 @@ index 0000000000000000000000000000000000000000..ec39fbcdecc17c7e03f59dd5d9477fef
 +    @JvmStatic
 +    fun create(
 +        context: Context,
-+        notification: Notification,
++        sbn: StatusBarNotification,
 +        hasExpandedView: () -> Boolean,
 +    ): RemoteViews? {
++        val notification = sbn.notification
 +        @Suppress("DEPRECATION")
 +        val hasOwnView =
 +            notification.contentView != null ||
@@ -6668,11 +7575,30 @@ index 0000000000000000000000000000000000000000..ec39fbcdecc17c7e03f59dd5d9477fef
 +        ) {
 +            return null
 +        }
-+        val text = notification.oneLine()
++        val extras = notification.extras
++        // Apps can set any extra, so only the system's own warnings count
++        val alert =
++            extras.getString(EXTRA_ALERT_TEXT)?.takeIf { sbn.packageName == context.packageName }
++        val text = alert ?: notification.oneLine()
 +        if (text.isEmpty()) return null
 +        if (!notification.actions.isNullOrEmpty() && !hasExpandedView()) return null
 +        return RemoteViews(context.packageName, R.layout.jesus_corner_window).apply {
-+            setTextViewText(R.id.jesus_corner_window_app, notification.loadHeaderAppName(context))
++            setTextViewText(
++                R.id.jesus_corner_window_app,
++                if (alert != null) extras.getString(EXTRA_ALERT_NAME)
++                else notification.loadHeaderAppName(context),
++            )
++            if (alert != null) {
++                setTextColor(
++                    R.id.jesus_corner_window_app,
++                    context.getColor(InternalR.color.materialColorError),
++                )
++                setInt(
++                    R.id.jesus_corner_window_text,
++                    "setBackgroundResource",
++                    R.drawable.jesus_corner_window_alert,
++                )
++            }
 +            setTextViewText(R.id.jesus_corner_window_text, text)
 +        }
 +    }
@@ -6874,7 +7800,7 @@ index 3c4032f156efef1d3eb049f764e053f99dd82be0..8d851f68777993125f90d128f3259794
              if (viewHeight <= getViewHeight(VISIBLE_TYPE_HEADSUP) || noExpandedChild) {
                  return VISIBLE_TYPE_HEADSUP;
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt
-index 3e6e38ac6e2556f9e6537facb2a763feebc74d4a..4647cd091851ba18f28d29b3ce7b8661c2102496 100644
+index 3e6e38ac6e2556f9e6537facb2a763feebc74d4a..3f5bc6e03c55c333bfa6d9434a05c17c3e990e5c 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationRowContentBinderImpl.kt
 @@ -859,7 +859,12 @@ constructor(
@@ -6883,7 +7809,7 @@ index 3e6e38ac6e2556f9e6537facb2a763feebc74d4a..4647cd091851ba18f28d29b3ce7b8661
                          } else {
 -                            @Suppress("DEPRECATION") builder.createHeadsUpContentView()
 +                            @Suppress("DEPRECATION")
-+                            CornerWindow.create(systemUiContext, entry.sbn.notification) {
++                            CornerWindow.create(systemUiContext, entry.sbn) {
 +                                expanded != null ||
 +                                    createExpandedView(builder, bindParams.isMinimized) != null
 +                            }
@@ -7448,6 +8374,19 @@ index 6c20ebc232253d7dd882cbc1b0b9ab2d316c8e03..165f810d8dc6c7a769230f09de3c715f
          @Override
          public boolean shouldBlendWithMainColor() {
              return !Flags.bouncerUiRevamp();
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt
+index 2391244829ee0ee4a2063c53ce694434d9ab63c1..12d434125aa6417a447194c40f6f95c0943b9d86 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt
+@@ -128,7 +128,7 @@ class BatteryInteractor @Inject constructor(
+ 
+     companion object {
+         /** Level below which we consider to be critically low */
+-        private const val CRITICAL_LEVEL = 20
++        private const val CRITICAL_LEVEL = 15
+ 
+         fun isBatteryFull(level: Int?) = level != null && level >= 100
+     }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
 index 7366cbce90812c3cbbc3541abfebcf7265585f22..0244b6052a52ff5815b6c30a74d0eb761ca5e0e0 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/viewmodel/BatteryViewModel.kt
