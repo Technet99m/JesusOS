@@ -88,6 +88,26 @@ final class AskFirst {
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     private static final int MAX_TITLE = 60, MAX_REST = 600;
     private static final String CALCULATOR = "com.android.calculator2";
+
+    /** Local view identities, never supplied by the model or sent in the observation. */
+    static final class Calculator {
+        private static final Pattern KEY = Pattern.compile(
+                "com\\.android\\.calculator2:id/(del|clr|eq|paren|dec_point|digit_[0-9]"
+                        + "|op_(add|sub|mul|div|pct|sqrt|sqr|pow|fact)|const_(pi|e)"
+                        + "|fun_(arcsin|arccos|arctan|sin|cos|tan|ln|exp|log|10pow)|toggle_(inv|mode))");
+        private final Set<Integer> keys = new LinkedHashSet<>();
+        private int dismiss = -1;
+        private boolean clearing;
+
+        void observe(int index, String id, boolean timeout) {
+            // A positive button can still receive coordinates if the node list is full.
+            if ("android:id/button1".equals(id) && !timeout) clearing = true;
+            if (index < 0) return;
+            if ("android:id/button2".equals(id)) dismiss = index;
+            if (KEY.matcher(id).matches()) keys.add(index);
+        }
+    }
+
     // Whole labels only. The first words of somebody's message are often "Send" or "Delete".
     private static final Pattern SEND =
             Pattern.compile(
@@ -1409,8 +1429,12 @@ final class AskFirst {
 
     /** {@code missed} has the {@link #topics} of what the screen says and its list leaves out. */
     static Ask of(JSONObject screen, App app, JSONObject decision, Set<String> missed) {
-        // Calculator keeps nothing, and calls its backspace "delete".
-        if (screen == null || app.name.equals(CALCULATOR)) return null;
+        return of(screen, app, decision, missed, null);
+    }
+
+    static Ask of(JSONObject screen, App app, JSONObject decision, Set<String> missed,
+            Calculator calculator) {
+        if (screen == null) return null;
         JSONArray nodes = screen.optJSONArray("nodes");
         if (nodes == null) nodes = new JSONArray();
         String action = decision.optString("action");
@@ -1427,6 +1451,15 @@ final class AskFirst {
         if (!leaves && !press && !drags) return null;
         int x = decision.optInt("x", -1), y = decision.optInt("y", -1);
         int node = leaves ? -1 : x >= 0 ? at(nodes, x, y) : decision.optInt("node", -1);
+        if (calculator != null && CALCULATOR.equals(app.name) && !leaves) {
+            // A short swipe or a tap near the edge can land on the positive button.
+            // Only a semantic dismissal is certain to leave this dialog unchanged.
+            if (x < 0 && node >= 0 && node == calculator.dismiss) return null;
+            if (calculator.clearing)
+                return ask(DELETE, "Clear history and memory", "", app);
+            // Backspace is called "delete". Arithmetic keys also have localized labels.
+            if (press && !enter && calculator.keys.contains(node)) return null;
+        }
         List<String> labels = labels(nodes, node);
         String control = labels.isEmpty() ? "" : shorter(labels.get(0));
         String about = heading(screen, nodes, app);

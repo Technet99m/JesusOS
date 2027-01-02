@@ -961,13 +961,14 @@ public final class AgentService extends AccessibilityService {
 
         /** Waits for the user if this action needs their OK. */
         private boolean held(Observation now, JSONObject decision, String action) {
-            if (theme || !interactive && !ordinary()) return false;
+            if (theme || !interactive && !ordinary() && now.calculator == null) return false;
             AskFirst.Ask ask =
                     AskFirst.of(
                             now.screen,
                             Asks.app(AgentService.this, target, apps.get(target)),
                             decision,
-                            now.missed());
+                            now.missed(),
+                            now.calculator);
             String place = ask == null ? "" : now.around(ask.field);
             if (permit.take(ask, decision, place, SystemClock.elapsedRealtime())) return false;
             if (!interactive) {

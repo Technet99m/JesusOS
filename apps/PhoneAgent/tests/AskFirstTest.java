@@ -1,5 +1,6 @@
 package org.jesusos.phoneagent;
 
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -34,6 +35,7 @@ public final class AskFirstTest {
         events();
         settings();
         irreversible();
+        calculator();
         unclear();
         permits();
         System.out.println("Ask-first checks passed");
@@ -1947,8 +1949,46 @@ public final class AskFirstTest {
                         toggle(2, "checked"));
         same("access", AskFirst.of(own, SOCIAL, act("tap", 0)).kind);
         check(AskFirst.of(own, SOCIAL, act("tap", 2)) == null);
-        AskFirst.App sums = new AskFirst.App("com.android.calculator2", "Calculator", false, false, false, false, true);
-        check(AskFirst.of(screen(button("delete", 500)), sums, act("tap", 0)) == null);
+    }
+
+    private static void calculator() throws JSONException {
+        AskFirst.App sums =
+                new AskFirst.App("com.android.calculator2", "Calculator", false, false, false, false, true);
+        AskFirst.Calculator pad = new AskFirst.Calculator();
+        pad.observe(0, "com.android.calculator2:id/del", false);
+        pad.observe(1, "com.android.calculator2:id/clr", false);
+        pad.observe(2, "com.android.calculator2:id/op_mul", false);
+        JSONObject keypad = screen(button("delete", 100), button("Очистити", 200), button("×", 300));
+        check(AskFirst.of(keypad, sums, act("tap", 0), Set.of(), pad) == null);
+        check(AskFirst.of(keypad, sums, place("tapAt", 500, 220), Set.of(), pad) == null);
+        check(AskFirst.of(keypad, sums, act("tap", 2), Set.of(), pad) == null);
+        // The same word with no keypad identity gets the ordinary deletion check.
+        same("delete", AskFirst.of(keypad, sums, act("tap", 0)).kind);
+        same("delete", AskFirst.of(screen(entry("Clear history", 200)), sums, act("tap", 0)).kind);
+
+        AskFirst.Calculator alert = new AskFirst.Calculator();
+        alert.observe(1, "android:id/button2", false);
+        alert.observe(2, "android:id/button1", false);
+        JSONObject dialog =
+                screen(
+                        node("textview", "Clear history and memory?", box(100, 200, 900, 300)),
+                        button("Dismiss", 400),
+                        button("Clear", 500));
+        AskFirst.Ask ask = AskFirst.of(dialog, sums, act("tap", 2), Set.of(), alert);
+        same("delete", ask.kind);
+        same("Clear history and memory", ask.text);
+        same("delete", AskFirst.of(dialog, sums, place("tapAt", 500, 520), Set.of(), alert).kind);
+        same("delete", AskFirst.of(dialog, sums, drag(500, 520, 500, 521), Set.of(), alert).kind);
+        check(AskFirst.of(dialog, sums, act("tap", 1), Set.of(), alert) == null);
+        check(AskFirst.of(dialog, sums, act("back", -1), Set.of(), alert) == null);
+
+        AskFirst.Calculator clipped = new AskFirst.Calculator();
+        clipped.observe(-1, "android:id/button1", false);
+        same("delete", AskFirst.of(screen(), sums, place("tapAt", 500, 520), Set.of(), clipped).kind);
+        AskFirst.Calculator timeout = new AskFirst.Calculator();
+        timeout.observe(0, "android:id/button1", true);
+        check(AskFirst.of(screen(button("Use longer timeouts", 500)), sums, act("tap", 0),
+                Set.of(), timeout) == null);
     }
 
     /** The dialog explains what its button does, in any place and however long it is. */
