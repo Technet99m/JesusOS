@@ -641,10 +641,10 @@ index ab4e20498ca4580557386769f6541352294e2116..e200fe57e7ad21f55c80446143218d81
      }
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..5ceb81820b32519b7da333a2506d76eb42960e26
+index 0000000000000000000000000000000000000000..6cbdd4660d710a6a733a7cc822d72676e9fb0991
 --- /dev/null
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
-@@ -0,0 +1,507 @@
+@@ -0,0 +1,524 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1038,8 +1038,25 @@ index 0000000000000000000000000000000000000000..5ceb81820b32519b7da333a2506d76eb
 +            load("song", app.song())
 +            assertThat(controls()).containsExactly("Previous", connecting(), "Next").inOrder()
 +
-+            app.callback().onSessionDestroyed()
++            val callback = app.callback()
++            callback.onSessionDestroyed()
 +            assertThat(controls()).containsExactly("Previous", "Old", "Next").inOrder()
++            verify(app.controller).unregisterCallback(callback)
++        }
++
++    @Test
++    fun sessionThatClosesAtOnce_staysClosed() =
++        kosmos.runTest {
++            val app = App(PlaybackState.STATE_CONNECTING)
++            whenever(app.controller.registerCallback(any(), any())).thenAnswer {
++                (it.arguments[0] as MediaController.Callback).onSessionDestroyed()
++            }
++            load("song", app.song())
++
++            assertThat(controls()).containsExactly("Previous", "Old", "Next").inOrder()
++            verify(app.controller, never()).playbackState
++            val callback = app.callback()
++            verify(app.controller).unregisterCallback(callback)
 +        }
 +
 +    /** An app with a playback state. What Android says about it only changes with [load]. */
@@ -5675,10 +5692,10 @@ index 0000000000000000000000000000000000000000..92487963c840899e0f14ae820dbe827c
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..95b355f8de94648d18323994d87ee27b80eb8e5c
+index 0000000000000000000000000000000000000000..92319984934086874a1d188914b6457e5e3c3bec
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,334 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5925,6 +5942,8 @@ index 0000000000000000000000000000000000000000..95b355f8de94648d18323994d87ee27b
 +
 +                override fun onSessionDestroyed() {
 +                    trySend(false)
++                    // This can come before registerCallback returns, and nothing may follow it
++                    close()
 +                }
 +            }
 +        controller.registerCallback(callback, mainHandler)
