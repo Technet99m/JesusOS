@@ -139,11 +139,14 @@ Run `verify` immediately before every handset build. Keep the signing files unch
 
 ### Include Relay on the OnePlus
 
-[Relay](../../apps/Relay/build.sh) builds the [Telegram Android 13.5.0 standalone client](https://github.com/TelegramMessenger/Telegram-Android/tree/6121048fa20114a8a44534ffad0758a5587be63d) with the [JesusOS changes](../../apps/Relay/relay.patch). Use a private Linux x86-64 build directory outside Git, JDK 21, Android SDK 36, Build Tools 36.0.0, CMake 3.22.1 and NDKs 27.2.12479018 and 28.2.13676358. Each build directory must be new. Keep the checkout, Gradle cache and APK private. The app ID and hash are embedded in the APK.
+The [Relay build wrapper](../../apps/Relay/build.sh) reads the pinned Android source tree from a local [Relay monorepo](https://github.com/Technet99m/Relay) checkout. It works with a sibling directory named `relay` or the path in `RELAY_SOURCE`. Fetch the revision containing the [Android build inputs](https://github.com/Technet99m/Relay/tree/1fa523ac116d56d8c03aa597e0f914fd34e21688/android) before building. The wrapper extracts only the approved Git tree, so desktop updates and local edits do not affect handset builds. Builds that omit Relay need no access to that repository.
+
+Use a private Linux x86-64 build directory outside Git, JDK 21, Android SDK 36, Build Tools 36.0.0, CMake 3.22.1 and NDKs 27.2.12479018 and 28.2.13676358. Each build directory must be new. Keep the checkout, Gradle cache and APK private. The app ID and hash are embedded in the APK.
 
 Register a separate [Telegram application](https://core.telegram.org/api/obtaining_api_id) for `org.jesusos.relay`. Put its numeric ID and 32-character hash in separate owner-only files. Use the same APK and independently checked SHA-256 for both product staging steps.
 
 ```bash
+export RELAY_SOURCE=/absolute/path/to/relay
 export RELAY_API_ID_FILE=/absolute/private/relay/id
 export RELAY_API_HASH_FILE=/absolute/private/relay/hash
 "$manifest/apps/Relay/build.sh" handset /absolute/private/relay/build
