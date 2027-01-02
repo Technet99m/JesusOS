@@ -539,7 +539,7 @@ index 92c0544..b3c9c5f 100644
      <Space
        android:layout_width="0dp"
 diff --git a/java/com/android/dialer/app/res/values/styles.xml b/java/com/android/dialer/app/res/values/styles.xml
-index 1732df2..ccd89e8 100644
+index 1732df2..93d2439 100644
 --- a/java/com/android/dialer/app/res/values/styles.xml
 +++ b/java/com/android/dialer/app/res/values/styles.xml
 @@ -48,6 +48,8 @@
@@ -579,7 +579,7 @@ index 1732df2..ccd89e8 100644
      <item name="android:layout_width">56dp</item>
      <item name="android:layout_height">56dp</item>
      <item name="android:background">@drawable/oval_ripple</item>
-@@ -95,4 +105,11 @@
+@@ -95,4 +105,13 @@
      <item name="android:paddingStart">@dimen/button_horizontal_padding</item>
      <item name="android:textColor">@android:color/white</item>
    </style>
@@ -588,6 +588,8 @@ index 1732df2..ccd89e8 100644
 +    <item name="android:textColor">@color/phone_on_accent</item>
 +    <item name="android:textAllCaps">false</item>
 +    <item name="android:background">@drawable/phone_empty_action</item>
++    <item name="android:stateListAnimator">@null</item>
++    <item name="android:elevation">0dp</item>
 +    <item name="android:minHeight">48dp</item>
 +  </style>
  </resources>
@@ -988,6 +990,19 @@ index 40a522b..b617a06 100644
    <!-- Color for answered call icons. -->
    <color name="answered_incoming_call">#00a8ff</color>
    <!-- Color for outgoing call icons. -->
+diff --git a/java/com/android/dialer/callstats/res/layout/call_stats_fragment.xml b/java/com/android/dialer/callstats/res/layout/call_stats_fragment.xml
+index 1d2bcdc..228f52f 100644
+--- a/java/com/android/dialer/callstats/res/layout/call_stats_fragment.xml
++++ b/java/com/android/dialer/callstats/res/layout/call_stats_fragment.xml
+@@ -76,7 +76,7 @@
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+     android:gravity="center_vertical"
+-    android:background="?android:attr/colorBackground"
++    android:background="@color/phone_surface"
+     android:visibility="gone" />
+ 
+ </androidx.coordinatorlayout.widget.CoordinatorLayout>
 diff --git a/java/com/android/dialer/dialpadview/DialpadFragment.java b/java/com/android/dialer/dialpadview/DialpadFragment.java
 index e8f45f0..8497a88 100644
 --- a/java/com/android/dialer/dialpadview/DialpadFragment.java
@@ -2277,7 +2292,7 @@ index 0352878..dff9f74 100644
    </style>
  
 diff --git a/java/com/android/dialer/widget/EmptyContentView.java b/java/com/android/dialer/widget/EmptyContentView.java
-index 10e3f99..75c30c4 100644
+index 10e3f99..e14d867 100644
 --- a/java/com/android/dialer/widget/EmptyContentView.java
 +++ b/java/com/android/dialer/widget/EmptyContentView.java
 @@ -30,7 +30,6 @@ import android.widget.TextView;
@@ -2298,7 +2313,7 @@ index 10e3f99..75c30c4 100644
  
    public EmptyContentView(Context context) {
      this(context, null);
-@@ -72,8 +74,15 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+@@ -72,8 +74,17 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
      actionView = findViewById(R.id.empty_list_view_action);
      actionView.setOnClickListener(this);
  
@@ -2307,6 +2322,8 @@ index 10e3f99..75c30c4 100644
 +      pictureHeight = imageView.getLayoutParams().height;
 +      pictureWeight = ((LayoutParams) imageView.getLayoutParams()).weight;
 +      spaceHeight = space.getLayoutParams().height;
++      // Its colours already follow night mode, so Android must not darken them again.
++      setForceDarkAllowed(false);
 +    }
 +
      imageView.setImageTintList(
@@ -2315,7 +2332,7 @@ index 10e3f99..75c30c4 100644
    }
  
    public void setDescription(int resourceId) {
-@@ -128,6 +137,33 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+@@ -128,6 +139,33 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
      }
    }
  
