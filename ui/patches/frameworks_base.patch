@@ -641,10 +641,10 @@ index ab4e20498ca4580557386769f6541352294e2116..e200fe57e7ad21f55c80446143218d81
      }
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..6abf3c1767b56172ff3c1f6a8999ab2b97df1d18
+index 0000000000000000000000000000000000000000..5ceb81820b32519b7da333a2506d76eb42960e26
 --- /dev/null
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
-@@ -0,0 +1,476 @@
+@@ -0,0 +1,507 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -969,6 +969,37 @@ index 0000000000000000000000000000000000000000..6abf3c1767b56172ff3c1f6a8999ab2b
 +            assertThat(underTest.active.value!!.controls[1]!!.action).isNotNull()
 +        }
 +
++    /** The app is already in another state when the line makes the button for the one before. */
++    @Test
++    fun quickChanges_neverLeaveTheButtonOfAnotherState() =
++        kosmos.runTest {
++            val paused = PlaybackState.STATE_PAUSED to play()
++            val connecting = PlaybackState.STATE_CONNECTING to connecting()
++            val playing = PlaybackState.STATE_PLAYING to pause()
++            checkReads(paused, connecting, paused)
++            checkReads(connecting, paused, connecting)
++            checkReads(playing, connecting, playing)
++            // Nothing seemed to change, because the line missed what was in between
++            checkReads(paused, paused, connecting)
++            checkReads(connecting, connecting, paused)
++        }
++
++    /** Each read gives the next state. The line may read only once for each event. */
++    private fun checkReads(vararg reads: Pair<Int, String>) {
++        val app = App(reads.first().first)
++        val states = reads.map { (state, _) -> app.playbackState(state, position = 0) }
++        whenever(app.controller.playbackState)
++            .thenReturn(states.first(), *states.drop(1).toTypedArray())
++
++        load("song", app.song())
++        reads.forEachIndexed { i, (_, button) ->
++            if (i > 0) app.callback().onPlaybackStateChanged(states[i])
++            assertThat(controls()).containsExactly("Previous", button, "Next").inOrder()
++            verify(app.controller, times(i + 1)).playbackState
++        }
++        listener.onMediaDataRemoved("song", userInitiated = false)
++    }
++
 +    @Test
 +    fun progressOfTheSong_changesNothing() =
 +        kosmos.runTest {
@@ -1048,7 +1079,7 @@ index 0000000000000000000000000000000000000000..6abf3c1767b56172ff3c1f6a8999ab2b
 +            callback().onPlaybackStateChanged(new)
 +        }
 +
-+        private fun playbackState(state: Int, position: Long) =
++        fun playbackState(state: Int, position: Long) =
 +            PlaybackState.Builder()
 +                .setState(state, position, 1f)
 +                .setActions(
@@ -5412,6 +5443,29 @@ index 0000000000000000000000000000000000000000..785636b67f0678f380adb8f100b84ebe
 +        return shown;
 +    }
 +}
+diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/domain/pipeline/MediaActions.kt b/packages/SystemUI/src/com/android/systemui/media/controls/domain/pipeline/MediaActions.kt
+index 535586bef46af3b9c2ce7970308795cfca316bcc..44e1bae56c34f1c95223f290ebfdb71aae385d41 100644
+--- a/packages/SystemUI/src/com/android/systemui/media/controls/domain/pipeline/MediaActions.kt
++++ b/packages/SystemUI/src/com/android/systemui/media/controls/domain/pipeline/MediaActions.kt
+@@ -49,6 +49,7 @@ private const val TAG = "MediaActions"
+  *
+  * @param packageName Package name for the media app
+  * @param controller MediaController for the current session
++ * @param state The state to make the buttons for, if the caller has already read it
+  * @return a Pair consisting of a list of media actions, and a list of ints representing which of
+  *   those actions should be shown in the compact player
+  */
+@@ -58,8 +59,9 @@ fun createActionsFromState(
+     packageName: String,
+     controller: MediaController,
+     @UserIdInt userId: Int,
++    state: PlaybackState? = controller.playbackState,
+ ): MediaButton? {
+-    val state = controller.playbackState ?: return null
++    if (state == null) return null
+     // First, check for standard actions
+     val playOrPause =
+         if (isConnectingState(state.state)) {
 diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaHierarchyManager.kt b/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaHierarchyManager.kt
 index 5a50b879a45e1a0ad2f54f49590e0decbc35227f..369d1f068a618d4ff6c84e48aa596de4f7bdf51c 100644
 --- a/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaHierarchyManager.kt
@@ -5621,10 +5675,10 @@ index 0000000000000000000000000000000000000000..92487963c840899e0f14ae820dbe827c
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..ac8961f68f76730a2caa60ac25119c2e825450b4
+index 0000000000000000000000000000000000000000..95b355f8de94648d18323994d87ee27b80eb8e5c
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
-@@ -0,0 +1,330 @@
+@@ -0,0 +1,332 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5853,6 +5907,8 @@ index 0000000000000000000000000000000000000000..ac8961f68f76730a2caa60ac25119c2e
 +                                session.packageName,
 +                                controller,
 +                                session.userId,
++                                // Not read again: the button has to be for the state compared above
++                                state,
 +                            )
 +                            ?.let { Live(session, it.playOrPause) }
 +                }
