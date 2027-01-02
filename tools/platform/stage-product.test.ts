@@ -736,7 +736,12 @@ with zipfile.ZipFile(path, "w") as apk:
       "jesusos_relay",
     ),
   );
-  copyFileSync(pub, join(relayKeys, "jesusos_relay.x509.pem"));
+  const relayPub = join(relayKeys, "jesusos_relay.x509.pem");
+  copyFileSync(wgPub, relayPub);
+  expect(stageHandset(wg, "verify").stderr.toString()).toContain(
+    "WireGuard requires a separate signing identity",
+  );
+  copyFileSync(pub, relayPub);
   copyFileSync(priv, join(relayKeys, "jesusos_relay.pk8"));
   const relayFixture = (variant = "valid") => {
     const result = Bun.spawnSync([

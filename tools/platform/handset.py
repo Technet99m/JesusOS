@@ -78,7 +78,8 @@ if __name__ == "__main__":
             keys = KEYS.parent / "wireguard"
             digest = check_identity(keys, "jesusos_wg")
             signer = public_key(keys / "jesusos_wg.x509.pem")
-            if any(signer == public_key(cert) for cert in [PUBLIC, *KEYS.parent.glob("*.x509.pem")]):
+            others = [PUBLIC, *KEYS.parent.glob("*.x509.pem"), *KEYS.parent.glob("relay/*.x509.pem")]
+            if any(signer == public_key(cert) for cert in others):
                 sys.exit("WireGuard requires a separate signing identity")
             with (stage / "JesusWireGuard/Android.bp").open("a") as bp:
                 bp.write(f"// WireGuard certificate sha256 {digest}\n")
