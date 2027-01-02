@@ -492,6 +492,11 @@ final class LiveReplyState {
         return phase == Phase.SENDING || phase == Phase.WORKING;
     }
 
+    /** Whether the agent may start a phone task for this chat while the card shows it. */
+    boolean mayUsePhone() {
+        return local && live() && !stopping;
+    }
+
     /** Whether the stream still has something to say. */
     boolean live() {
         return running() || phase == Phase.WAITING;

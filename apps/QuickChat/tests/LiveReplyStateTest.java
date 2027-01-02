@@ -129,6 +129,26 @@ public final class LiveReplyStateTest {
         check(one.phoneCalls.isEmpty());
     }
 
+    /** Phone Use may only start from the card of a chat that runs here and wasn't stopped. */
+    private static void mayUsePhone() {
+        LiveReplyState s = using(true);
+        check(s.mayUsePhone());
+        for (String state : new String[] {"queued", "working", "waiting"}) {
+            s = using(true);
+            check(snap(s, 1, state, "", "") && s.mayUsePhone());
+        }
+        s.reconnect();
+        check(s.mayUsePhone());
+        s.stop();
+        check(s.live() && !s.mayUsePhone());
+        for (String state : new String[] {"complete", "interrupted", "failed"}) {
+            s = using(true);
+            check(snap(s, 1, state, "", "other") && !s.mayUsePhone());
+        }
+        check(!using(false).mayUsePhone());
+        check(!new LiveReplyState(LiveReplyState.LOCAL, "t1").mayUsePhone());
+    }
+
     /** Replace turns the card away from its chat, which still has to take the text back. */
     private static void undo() {
         LiveUndo<String> undo = new LiveUndo<>();
@@ -292,6 +312,7 @@ public final class LiveReplyStateTest {
         promotion();
         detail();
         recall();
+        mayUsePhone();
         // A new conversation takes its IDs from the first snapshot and then keeps them.
         LiveReplyState s = asked("");
         check(s.phase == Phase.SENDING && s.live() && !s.canReply() && s.messageId.equals("m1"));

@@ -74,6 +74,7 @@
     <item name="live_expand" type="id" />
     <item name="live_collapse" type="id" />
     <item name="live_fold" type="id" />
+    <item name="live_local_run" type="id" />
     <string name="live_channel">Replies</string>
     <string name="live_rewrite_selection">Rewrite selection</string>
     <string name="live_rewrite_message">Rewrite message</string>

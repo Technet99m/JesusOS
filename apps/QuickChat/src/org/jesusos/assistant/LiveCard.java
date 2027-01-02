@@ -618,6 +618,9 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         }
         params.flags = flags();
         place();
+        // Phone Use looks for this view before it starts a task. Nothing else may have it.
+        ((View) panel.getParent())
+                .setId(state != null && state.mayUsePhone() ? R.id.live_local_run : View.NO_ID);
         if (owner.sheet == null)
             window.getSystemService(WindowManager.class)
                     .updateViewLayout((View) panel.getParent(), params);
