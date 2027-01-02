@@ -641,10 +641,10 @@ index ab4e20498ca4580557386769f6541352294e2116..e200fe57e7ad21f55c80446143218d81
      }
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..f0ba11b21825fd30cb6a552e2ad24bc69ccfb245
+index 0000000000000000000000000000000000000000..6abf3c1767b56172ff3c1f6a8999ab2b97df1d18
 --- /dev/null
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
-@@ -0,0 +1,335 @@
+@@ -0,0 +1,476 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -654,7 +654,11 @@ index 0000000000000000000000000000000000000000..f0ba11b21825fd30cb6a552e2ad24bc6
 +import android.app.PendingIntent
 +import android.graphics.Color
 +import android.graphics.drawable.ColorDrawable
++import android.media.session.MediaController
++import android.media.session.MediaSession
++import android.media.session.PlaybackState
 +import android.os.Bundle
++import android.os.Handler
 +import android.provider.Settings
 +import android.view.View
 +import android.widget.ImageView
@@ -675,7 +679,9 @@ index 0000000000000000000000000000000000000000..f0ba11b21825fd30cb6a552e2ad24bc6
 +import com.android.systemui.media.controls.shared.model.MediaButton
 +import com.android.systemui.media.controls.shared.model.MediaData
 +import com.android.systemui.media.controls.shared.model.MediaNotificationAction
++import com.android.systemui.media.controls.util.MediaControllerFactory
 +import com.android.systemui.plugins.activityStarter
++import com.android.systemui.res.R
 +import com.android.systemui.statusbar.NotificationLockscreenUserManager
 +import com.android.systemui.statusbar.policy.keyguardStateController
 +import com.android.systemui.testKosmos
@@ -691,6 +697,7 @@ index 0000000000000000000000000000000000000000..f0ba11b21825fd30cb6a552e2ad24bc6
 +import org.mockito.kotlin.eq
 +import org.mockito.kotlin.mock
 +import org.mockito.kotlin.never
++import org.mockito.kotlin.times
 +import org.mockito.kotlin.verify
 +import org.mockito.kotlin.whenever
 +
@@ -701,6 +708,7 @@ index 0000000000000000000000000000000000000000..f0ba11b21825fd30cb6a552e2ad24bc6
 +    private val mediaDataManager = mock<MediaDataManager>()
 +    private val userManager =
 +        mock<NotificationLockscreenUserManager> { on { isCurrentProfile(any()) } doReturn true }
++    private val controllers = mock<MediaControllerFactory>()
 +    private lateinit var underTest: MediaLineViewModel
 +    private lateinit var listener: MediaDataManager.Listener
 +
@@ -709,6 +717,9 @@ index 0000000000000000000000000000000000000000..f0ba11b21825fd30cb6a552e2ad24bc6
 +        underTest =
 +            with(kosmos) {
 +                MediaLineViewModel(
++                    mContext,
++                    controllers,
++                    mock<Handler>(),
 +                    mediaDataManager,
 +                    userManager,
 +                    keyguardUpdateMonitor,
@@ -924,6 +935,136 @@ index 0000000000000000000000000000000000000000..f0ba11b21825fd30cb6a552e2ad24bc6
 +            assertThat(underTest.active.value!!.controls[1]!!.action).isNotNull()
 +        }
 +
++    @Test
++    fun pausedAppThatConnects_showsIt_withoutNewsFromAndroid() =
++        kosmos.runTest {
++            val app = App(PlaybackState.STATE_PAUSED)
++            load("song", app.song())
++            assertThat(controls()).containsExactly("Previous", play(), "Next").inOrder()
++
++            app.reports(PlaybackState.STATE_CONNECTING)
++            assertThat(controls()).containsExactly("Previous", connecting(), "Next").inOrder()
++            assertThat(underTest.active.value!!.controls[1]!!.action).isNull()
++            assertThat(underTest.any.value!!.controls[1]!!.action).isNull()
++
++            // Android tells about the song again, still with the old button
++            load("song", app.song().copy(song = "Two"))
++            assertThat(underTest.active.value?.text).isEqualTo("Two, Band")
++            assertThat(controls()).containsExactly("Previous", connecting(), "Next").inOrder()
++
++            app.reports(PlaybackState.STATE_PLAYING)
++            assertThat(controls()).containsExactly("Previous", pause(), "Next").inOrder()
++        }
++
++    @Test
++    fun appThatGivesUpConnecting_canPlayAgain() =
++        kosmos.runTest {
++            val app = App(PlaybackState.STATE_BUFFERING)
++            val spinner = MediaAction(ICON, null, "Old spinner", null, rebindId = 1)
++            load("song", app.song(spinner))
++            assertThat(controls()).containsExactly("Previous", connecting(), "Next").inOrder()
++
++            app.reports(PlaybackState.STATE_PAUSED)
++            assertThat(controls()).containsExactly("Previous", play(), "Next").inOrder()
++            assertThat(underTest.active.value!!.controls[1]!!.action).isNotNull()
++        }
++
++    @Test
++    fun progressOfTheSong_changesNothing() =
++        kosmos.runTest {
++            val app = App(PlaybackState.STATE_PLAYING)
++            load("song", app.song())
++            val before = underTest.active.value
++
++            app.reports(PlaybackState.STATE_PLAYING, position = 1000)
++            assertThat(underTest.active.value).isSameInstanceAs(before)
++        }
++
++    @Test
++    fun onlyThePlayerInTheLine_isWatched() =
++        kosmos.runTest {
++            val first = App(PlaybackState.STATE_PAUSED)
++            val second = App(PlaybackState.STATE_PAUSED)
++            load("first", first.song().copy(lastActive = 2))
++            load("second", second.song().copy(lastActive = 1))
++            verify(second.controller, never()).registerCallback(any(), any())
++
++            listener.onMediaDataRemoved("first", userInitiated = false)
++            val callback = first.callback()
++            verify(first.controller).unregisterCallback(callback)
++            first.reports(PlaybackState.STATE_CONNECTING)
++            assertThat(controls()).containsExactly("Previous", play(), "Next").inOrder()
++
++            second.reports(PlaybackState.STATE_CONNECTING)
++            assertThat(controls()).containsExactly("Previous", connecting(), "Next").inOrder()
++            verify(second.controller, times(1)).registerCallback(any(), any())
++        }
++
++    @Test
++    fun closedSession_leavesAndroidsButtons() =
++        kosmos.runTest {
++            val app = App(PlaybackState.STATE_CONNECTING)
++            load("song", app.song())
++            assertThat(controls()).containsExactly("Previous", connecting(), "Next").inOrder()
++
++            app.callback().onSessionDestroyed()
++            assertThat(controls()).containsExactly("Previous", "Old", "Next").inOrder()
++        }
++
++    /** An app with a playback state. What Android says about it only changes with [load]. */
++    private inner class App(state: Int) {
++        val token = mock<MediaSession.Token>()
++        val controller =
++            mock<MediaController> { on { transportControls } doReturn mock() }
++
++        init {
++            whenever(controllers.create(token)).thenReturn(controller)
++            whenever(controller.playbackState).thenReturn(playbackState(state, position = 0))
++        }
++
++        fun song(
++            playOrPause: MediaAction = MediaAction(ICON, Runnable {}, "Old", null)
++        ) =
++            song("One", playing = false)
++                .copy(
++                    token = token,
++                    semanticActions =
++                        MediaButton(
++                            playOrPause,
++                            nextOrCustom = MediaAction(ICON, Runnable {}, "Next", null),
++                            prevOrCustom = MediaAction(ICON, Runnable {}, "Previous", null),
++                        ),
++                )
++
++        fun callback(): MediaController.Callback =
++            argumentCaptor<MediaController.Callback>().run {
++                verify(controller).registerCallback(capture(), any())
++                firstValue
++            }
++
++        fun reports(state: Int, position: Long = 0) {
++            val new = playbackState(state, position)
++            whenever(controller.playbackState).thenReturn(new)
++            callback().onPlaybackStateChanged(new)
++        }
++
++        private fun playbackState(state: Int, position: Long) =
++            PlaybackState.Builder()
++                .setState(state, position, 1f)
++                .setActions(
++                    PlaybackState.ACTION_PLAY_PAUSE or
++                        PlaybackState.ACTION_SKIP_TO_PREVIOUS or
++                        PlaybackState.ACTION_SKIP_TO_NEXT
++                )
++                .build()
++    }
++
++    private fun play() = mContext.getString(R.string.controls_media_button_play)
++
++    private fun pause() = mContext.getString(R.string.controls_media_button_pause)
++
++    private fun connecting() = mContext.getString(R.string.controls_media_button_connecting)
++
 +    private fun controls() = underTest.active.value?.controls?.map { it?.contentDescription }
 +
 +    @Test
@@ -982,10 +1123,10 @@ index 0000000000000000000000000000000000000000..f0ba11b21825fd30cb6a552e2ad24bc6
 +}
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..e08ae67a3ed548d1bae0ae3f3d126be81592d02f
+index 0000000000000000000000000000000000000000..462846e294c4d1610af6e9720febb163a011cb97
 --- /dev/null
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewTest.kt
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,213 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1005,7 +1146,9 @@ index 0000000000000000000000000000000000000000..e08ae67a3ed548d1bae0ae3f3d126be8
 +import androidx.test.ext.junit.runners.AndroidJUnit4
 +import androidx.test.filters.SmallTest
 +import com.android.systemui.SysuiTestCase
++import com.android.systemui.media.controls.shared.MediaControlDrawables
 +import com.android.systemui.media.controls.shared.model.MediaAction
++import com.android.systemui.res.R
 +import com.google.common.truth.Truth.assertThat
 +import org.junit.Test
 +import org.junit.runner.RunWith
@@ -1094,6 +1237,41 @@ index 0000000000000000000000000000000000000000..e08ae67a3ed548d1bae0ae3f3d126be8
 +        assertThat(underTest.places()).isEqualTo(before)
 +        assertThat(button.visibility).isEqualTo(View.VISIBLE)
 +        assertThat(button.isEnabled).isTrue()
++    }
++
++    /** Android's previous and next fill their picture, its pause fills 14 of 24. */
++    @Test
++    fun androidsPreviousAndNext_areAsTallAsPause_inAButtonOfTheSameSize() {
++        val underTest = MediaLineView(mContext)
++        underTest.show(playing())
++        val before = underTest.places()
++
++        underTest.show(
++            playing().run {
++                copy(
++                    controls =
++                        listOf(
++                            controls[0]!!.copy(icon = MediaControlDrawables.getPrevIcon(mContext)),
++                            controls[1]!!.copy(
++                                icon = mContext.getDrawable(R.drawable.ic_media_pause_button)
++                            ),
++                            controls[2]!!.copy(icon = MediaControlDrawables.getNextIcon(mContext)),
++                        )
++                )
++            }
++        )
++
++        assertThat(underTest.places()).isEqualTo(before)
++        val (previous, pause, next) = underTest.buttons().map { it.height - 2 * it.paddingTop }
++        assertThat(previous).isEqualTo(next)
++        val dp = mContext.resources.displayMetrics.density
++        assertThat(previous.toFloat()).isWithin(dp).of(pause * 14f / 24f)
++
++        // An app's own icon in the same place keeps its size
++        underTest.show(playing())
++        assertThat(underTest.buttons().map { it.height - 2 * it.paddingTop }.distinct())
++            .containsExactly(pause)
++        assertThat(underTest.places()).isEqualTo(before)
 +    }
 +
 +    /** Where the buttons are in a line of a fixed width. */
@@ -2714,10 +2892,10 @@ index 937b1a03c4d01e2ad8dc95cb924a1543bec2cf85..8209719e2b36e868047e336ee2698406
      <dimen name="volume_dialog_half_opened_offset">-128dp</dimen>
 diff --git a/packages/SystemUI/res/values/jesus_dimens.xml b/packages/SystemUI/res/values/jesus_dimens.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..273f2f99507230effa900268aa680e868eed9a57
+index 0000000000000000000000000000000000000000..25b031b0a0ed57829e4a13517a5a7df4f19d5324
 --- /dev/null
 +++ b/packages/SystemUI/res/values/jesus_dimens.xml
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,69 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +     SPDX-FileCopyrightText: The JesusOS Project
@@ -2754,6 +2932,8 @@ index 0000000000000000000000000000000000000000..273f2f99507230effa900268aa680e86
 +    <dimen name="jesus_lockscreen_touch_height">48dp</dimen>
 +    <dimen name="jesus_lockscreen_control_size">48dp</dimen>
 +    <dimen name="jesus_lockscreen_control_padding">10dp</dimen>
++    <!-- For an icon that fills its whole picture: 16dp, as tall as pause at the padding above -->
++    <dimen name="jesus_lockscreen_control_padding_no_margin">16dp</dimen>
 +    <dimen name="jesus_lockscreen_bars_height">72dp</dimen>
 +    <dimen name="jesus_lockscreen_foot_height">48dp</dimen>
 +    <dimen name="jesus_lockscreen_foot_margin">12dp</dimen>
@@ -5298,10 +5478,10 @@ index 0000000000000000000000000000000000000000..739c8db91f34de4c4de1bd95445a3618
 +)
 diff --git a/packages/SystemUI/src/com/android/systemui/media/line/MediaLineView.kt b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineView.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..398cac29b30546a0dbae512dfe5fd7d2f5d4da5b
+index 0000000000000000000000000000000000000000..92487963c840899e0f14ae820dbe827ca045af81
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineView.kt
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,137 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5319,6 +5499,7 @@ index 0000000000000000000000000000000000000000..398cac29b30546a0dbae512dfe5fd7d2
 +import android.widget.ImageView
 +import android.widget.LinearLayout
 +import android.widget.TextView
++import com.android.systemui.media.controls.shared.MediaControlDrawables
 +import com.android.systemui.media.controls.shared.model.MediaAction
 +import com.android.systemui.res.R
 +
@@ -5392,7 +5573,11 @@ index 0000000000000000000000000000000000000000..398cac29b30546a0dbae512dfe5fd7d2
 +        }
 +        button.setColorFilter(context.getColor(com.android.internal.R.color.materialColorPrimary))
 +        button.contentDescription = control?.contentDescription
-+        val padding = resources.getDimensionPixelSize(R.dimen.jesus_lockscreen_control_padding)
++        val padding =
++            resources.getDimensionPixelSize(
++                if (hasNoMargin(control)) R.dimen.jesus_lockscreen_control_padding_no_margin
++                else R.dimen.jesus_lockscreen_control_padding
++            )
 +        button.setPadding(padding, padding, padding, padding)
 +        button.setOnClickListener(control?.action?.let { action -> OnClickListener { action.run() } })
 +        // Still takes the touch, so that it does not reach what is behind the line
@@ -5403,6 +5588,16 @@ index 0000000000000000000000000000000000000000..398cac29b30546a0dbae512dfe5fd7d2
 +                width = size
 +                height = size
 +            }
++    }
++
++    /**
++     * Android's own previous and next fill their whole picture, while its play and pause have room
++     * around them. An app's own icon in the same place stays as the app made it.
++     */
++    private fun hasNoMargin(control: MediaAction?): Boolean {
++        val icon = control?.icon?.constantState ?: return false
++        return icon == MediaControlDrawables.getPrevIcon(context)?.constantState ||
++            icon == MediaControlDrawables.getNextIcon(context)?.constantState
 +    }
 +
 +    /** Also called when the accent colour changes. */
@@ -5426,10 +5621,10 @@ index 0000000000000000000000000000000000000000..398cac29b30546a0dbae512dfe5fd7d2
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..6bee14f1d1c344472baa4a81de35b13cf64dd5ba
+index 0000000000000000000000000000000000000000..ac8961f68f76730a2caa60ac25119c2e825450b4
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
-@@ -0,0 +1,240 @@
+@@ -0,0 +1,330 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5437,6 +5632,11 @@ index 0000000000000000000000000000000000000000..6bee14f1d1c344472baa4a81de35b13c
 +package com.android.systemui.media.line
 +
 +import android.app.PendingIntent
++import android.content.Context
++import android.media.session.MediaController
++import android.media.session.MediaSession
++import android.media.session.PlaybackState
++import android.os.Handler
 +import android.provider.Settings
 +import com.android.keyguard.KeyguardUpdateMonitor
 +import com.android.keyguard.KeyguardUpdateMonitorCallback
@@ -5444,11 +5644,16 @@ index 0000000000000000000000000000000000000000..6bee14f1d1c344472baa4a81de35b13c
 +import com.android.systemui.dagger.SysUISingleton
 +import com.android.systemui.dagger.qualifiers.Application
 +import com.android.systemui.dagger.qualifiers.Background
++import com.android.systemui.dagger.qualifiers.Main
 +import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
++import com.android.systemui.media.NotificationMediaManager.isConnectingState
++import com.android.systemui.media.NotificationMediaManager.isPlayingState
 +import com.android.systemui.media.controls.domain.pipeline.MediaDataManager
++import com.android.systemui.media.controls.domain.pipeline.createActionsFromState
 +import com.android.systemui.media.controls.domain.pipeline.getNotificationActions
 +import com.android.systemui.media.controls.shared.model.MediaAction
 +import com.android.systemui.media.controls.shared.model.MediaData
++import com.android.systemui.media.controls.util.MediaControllerFactory
 +import com.android.systemui.plugins.ActivityStarter
 +import com.android.systemui.plugins.FalsingManager
 +import com.android.systemui.statusbar.NotificationLockscreenUserManager
@@ -5467,7 +5672,11 @@ index 0000000000000000000000000000000000000000..6bee14f1d1c344472baa4a81de35b13c
 +import kotlinx.coroutines.flow.StateFlow
 +import kotlinx.coroutines.flow.combine
 +import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.distinctUntilChangedBy
++import kotlinx.coroutines.flow.emitAll
 +import kotlinx.coroutines.flow.flatMapLatest
++import kotlinx.coroutines.flow.flow
++import kotlinx.coroutines.flow.flowOf
 +import kotlinx.coroutines.flow.flowOn
 +import kotlinx.coroutines.flow.map
 +import kotlinx.coroutines.flow.onStart
@@ -5485,6 +5694,9 @@ index 0000000000000000000000000000000000000000..6bee14f1d1c344472baa4a81de35b13c
 +class MediaLineViewModel
 +@Inject
 +constructor(
++    @Application private val context: Context,
++    private val mediaControllerFactory: MediaControllerFactory,
++    @Main private val mainHandler: Handler,
 +    private val mediaDataManager: MediaDataManager,
 +    private val lockscreenUserManager: NotificationLockscreenUserManager,
 +    private val keyguardUpdateMonitor: KeyguardUpdateMonitor,
@@ -5496,7 +5708,7 @@ index 0000000000000000000000000000000000000000..6bee14f1d1c344472baa4a81de35b13c
 +    keyguardInteractor: KeyguardInteractor,
 +    secureSettings: SecureSettings,
 +    @Background backgroundDispatcher: CoroutineDispatcher,
-+    @Application applicationScope: CoroutineScope,
++    @Application private val applicationScope: CoroutineScope,
 +) {
 +    private val players: Flow<List<MediaData>> = conflatedCallbackFlow {
 +        val players = mutableMapOf<String, MediaData>()
@@ -5581,23 +5793,96 @@ index 0000000000000000000000000000000000000000..6bee14f1d1c344472baa4a81de35b13c
 +            }
 +            .stateIn(applicationScope, SharingStarted.Eagerly, emptyList())
 +
-+    /** For the lock screen and the shade. */
-+    val active: StateFlow<MediaLine?> =
++    /**
++     * The play button of the player in the line, as its app has it now. Android makes its buttons
++     * again when playback starts or stops, but not when a paused app connects or gives up on that.
++     */
++    private val live: StateFlow<Live?> =
 +        sorted
-+            .map { players -> players.firstOrNull { it.active && !it.resumption } }
++            .map { players -> players.forShade()?.session() }
++            .distinctUntilChanged()
++            .flatMapLatest { session ->
++                if (session == null) flowOf(null)
++                else playButton(session).flowOn(backgroundDispatcher).onStart { emit(null) }
++            }
++            .stateIn(applicationScope, SharingStarted.Eagerly, null)
++
++    /** For the lock screen and the shade. */
++    val active: StateFlow<MediaLine?> = line { it.forLockscreen() }
++
++    /** For the shade when it is open fully: also a player that Android can start again. */
++    val any: StateFlow<MediaLine?> = line { it.forShade() }
++
++    private fun line(choose: (List<MediaData>) -> MediaData?): StateFlow<MediaLine?> =
++        combine(sorted, live) { players, live -> choose(players)?.with(live) }
 +            .distinctUntilChanged()
 +            .map { it?.toLine() }
 +            .stateIn(applicationScope, SharingStarted.Eagerly, null)
 +
-+    /** For the shade when it is open fully: also a player that Android can start again. */
-+    val any: StateFlow<MediaLine?> =
-+        sorted
-+            .map { players ->
-+                players.firstOrNull { it.active && !it.resumption } ?: players.firstOrNull()
++    private fun List<MediaData>.forLockscreen() = firstOrNull { it.active && !it.resumption }
++
++    private fun List<MediaData>.forShade() = forLockscreen() ?: firstOrNull()
++
++    /** Null if Android does not take the buttons from the playback state. */
++    private fun MediaData.session(): Session? {
++        if (resumption || semanticActions == null) return null
++        return token?.let { Session(it, packageName, userId) }
++    }
++
++    private fun MediaData.with(live: Live?): MediaData =
++        if (live == null || live.session != session()) this
++        else copy(semanticActions = semanticActions?.copy(playOrPause = live.playOrPause))
++
++    private fun playButton(session: Session): Flow<Live?> = flow {
++        val controller = mediaControllerFactory.create(session.token)
++        emitAll(
++            changes(controller)
++                // Read only now, so that a late event never brings back an old state
++                .map { alive -> if (alive) controller.playbackState else null }
++                // Apps also report how far the song is, and that changes no button
++                .distinctUntilChangedBy { state ->
++                    state?.let {
++                        Triple(isConnectingState(it.state), isPlayingState(it.state), it.actions)
++                    }
++                }
++                .map { state ->
++                    if (state == null) null
++                    else
++                        createActionsFromState(
++                                context,
++                                session.packageName,
++                                controller,
++                                session.userId,
++                            )
++                            ?.let { Live(session, it.playOrPause) }
++                }
++        )
++    }
++
++    /** Now and whenever the playback state changes. False when the session is gone. */
++    private fun changes(controller: MediaController): Flow<Boolean> = conflatedCallbackFlow {
++        val callback =
++            object : MediaController.Callback() {
++                override fun onPlaybackStateChanged(state: PlaybackState?) {
++                    trySend(true)
++                }
++
++                override fun onSessionDestroyed() {
++                    trySend(false)
++                }
 +            }
-+            .distinctUntilChanged()
-+            .map { it?.toLine() }
-+            .stateIn(applicationScope, SharingStarted.Eagerly, null)
++        controller.registerCallback(callback, mainHandler)
++        trySend(true)
++        awaitClose { controller.unregisterCallback(callback) }
++    }
++
++    private data class Session(
++        val token: MediaSession.Token,
++        val packageName: String,
++        val userId: Int,
++    )
++
++    private data class Live(val session: Session, val playOrPause: MediaAction?)
 +
 +    private fun MediaData.toLine() =
 +        MediaLine(
