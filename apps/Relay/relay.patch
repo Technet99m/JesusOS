@@ -1,0 +1,1055 @@
+diff --git a/TMessagesProj/build.gradle b/TMessagesProj/build.gradle
+index 739bb94..bf430f0 100644
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -159,5 +159,17 @@ android {
+
+     defaultConfig {
+-        minSdk 23
++        minSdk 34
++        // Read only the fork owner's application credentials. No account data is needed.
++        def apiId = providers.environmentVariable("RELAY_API_ID_FILE").map { new File(it).text.trim() }.getOrElse("0")
++        def apiHash = providers.environmentVariable("RELAY_API_HASH_FILE").map { new File(it).text.trim() }.getOrElse("")
++        if ((System.getenv("RELAY_API_ID_FILE") != null || System.getenv("RELAY_API_HASH_FILE") != null) && (!(apiId ==~ /[1-9][0-9]{0,9}/) || !apiId.isInteger() || !(apiHash ==~ /[0-9a-fA-F]{32}/))) {
++            throw new GradleException("Invalid Relay application credentials")
++        }
++        buildConfigField "int", "RELAY_API_ID", apiId
++        buildConfigField "String", "RELAY_API_HASH", '"' + apiHash + '"'
++
++        ndk {
++            abiFilters project.providers.gradleProperty('relayAbi').getOrElse('arm64-v8a')
++        }
+
+         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
+diff --git a/TMessagesProj/config/release/AndroidManifest_standalone.xml b/TMessagesProj/config/release/AndroidManifest_standalone.xml
+index 53e0fa7..03a9ab3 100644
+--- a/TMessagesProj/config/release/AndroidManifest_standalone.xml
++++ b/TMessagesProj/config/release/AndroidManifest_standalone.xml
+@@ -35,6 +35,6 @@
+
+     <application
+-        android:icon="@mipmap/ic_launcher_sa"
+-        android:roundIcon="@mipmap/ic_launcher_sa"
++        android:icon="@drawable/relay_launcher"
++        android:roundIcon="@drawable/relay_launcher"
+         android:label="@string/AppName"
+         android:theme="@style/Theme.TMessages.Start"
+@@ -49,6 +49,6 @@
+             android:name="org.telegram.messenger.VintageIcon"
+             android:targetActivity="org.telegram.ui.LaunchActivity"
+-            android:icon="@mipmap/icon_6_launcher_sa"
+-            android:roundIcon="@mipmap/icon_6_launcher_sa"
++            android:icon="@drawable/relay_launcher_6"
++            android:roundIcon="@drawable/relay_launcher_6"
+             android:exported="true"
+             tools:node="replace">
+@@ -65,6 +65,6 @@
+             android:name="org.telegram.messenger.AquaIcon"
+             android:targetActivity="org.telegram.ui.LaunchActivity"
+-            android:icon="@mipmap/icon_4_launcher_sa"
+-            android:roundIcon="@mipmap/icon_4_launcher_sa"
++            android:icon="@drawable/relay_launcher_4"
++            android:roundIcon="@drawable/relay_launcher_4"
+             android:exported="true"
+             tools:node="replace">
+@@ -81,6 +81,6 @@
+             android:name="org.telegram.messenger.PremiumIcon"
+             android:targetActivity="org.telegram.ui.LaunchActivity"
+-            android:icon="@mipmap/icon_3_launcher_sa"
+-            android:roundIcon="@mipmap/icon_3_launcher_sa"
++            android:icon="@drawable/relay_launcher_3"
++            android:roundIcon="@drawable/relay_launcher_3"
+             android:exported="true"
+             tools:node="replace">
+@@ -97,6 +97,6 @@
+             android:name="org.telegram.messenger.TurboIcon"
+             android:targetActivity="org.telegram.ui.LaunchActivity"
+-            android:icon="@mipmap/icon_5_launcher_sa"
+-            android:roundIcon="@mipmap/icon_5_launcher_sa"
++            android:icon="@drawable/relay_launcher_5"
++            android:roundIcon="@drawable/relay_launcher_5"
+             android:exported="true"
+             tools:node="replace">
+@@ -113,6 +113,6 @@
+             android:name="org.telegram.messenger.NoxIcon"
+             android:targetActivity="org.telegram.ui.LaunchActivity"
+-            android:icon="@mipmap/icon_2_launcher_sa"
+-            android:roundIcon="@mipmap/icon_2_launcher_sa"
++            android:icon="@drawable/relay_launcher_2"
++            android:roundIcon="@drawable/relay_launcher_2"
+             android:exported="true"
+             tools:node="replace">
+diff --git a/TMessagesProj/src/main/AndroidManifest.xml b/TMessagesProj/src/main/AndroidManifest.xml
+index 635c982..1200974 100644
+--- a/TMessagesProj/src/main/AndroidManifest.xml
++++ b/TMessagesProj/src/main/AndroidManifest.xml
+@@ -259,5 +259,5 @@
+                 <action android:name="android.intent.action.VIEW"/>
+                 <category android:name="android.intent.category.DEFAULT"/>
+-                <data android:mimeType="vnd.android.cursor.item/vnd.org.telegram.messenger.android.profile"/>
++                <data android:mimeType="vnd.android.cursor.item/vnd.org.jesusos.relay.android.profile"/>
+             </intent-filter>
+             <intent-filter>
+@@ -272,5 +272,5 @@
+                 <data android:host="t.me" android:scheme="https" />
+             </intent-filter>
+-            <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:priority="1">
++            <intent-filter android:icon="@drawable/relay_launcher" android:roundIcon="@drawable/relay_launcher" android:priority="1">
+                 <action android:name="android.intent.action.VIEW"/>
+                 <category android:name="android.intent.category.DEFAULT" />
+@@ -278,5 +278,5 @@
+                 <data android:scheme="tonsite" />
+             </intent-filter>
+-            <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:priority="1">
++            <intent-filter android:icon="@drawable/relay_launcher" android:roundIcon="@drawable/relay_launcher" android:priority="1">
+                 <action android:name="android.intent.action.VIEW" />
+                 <category android:name="android.intent.category.BROWSABLE" />
+@@ -284,5 +284,5 @@
+                 <data android:scheme="tg" />
+             </intent-filter>
+-            <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:priority="1">
++            <intent-filter android:icon="@drawable/relay_launcher" android:roundIcon="@drawable/relay_launcher" android:priority="1">
+                 <action android:name="android.intent.action.VIEW" />
+                 <category android:name="android.intent.category.DEFAULT" />
+@@ -290,5 +290,5 @@
+                 <data android:scheme="ton" android:host="transfer" android:pathPrefix="/" />
+             </intent-filter>
+-            <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:priority="1">
++            <intent-filter android:icon="@drawable/relay_launcher" android:roundIcon="@drawable/relay_launcher" android:priority="1">
+                 <action android:name="android.intent.action.VIEW" />
+                 <category android:name="android.intent.category.DEFAULT" />
+@@ -315,6 +315,6 @@
+                 <action android:name="android.intent.action.VIEW"/>
+                 <category android:name="android.intent.category.DEFAULT"/>
+-                <data android:mimeType="vnd.android.cursor.item/vnd.org.telegram.messenger.android.call"/>
+-                <data android:mimeType="vnd.android.cursor.item/vnd.org.telegram.messenger.android.call.video"/>
++                <data android:mimeType="vnd.android.cursor.item/vnd.org.jesusos.relay.android.call"/>
++                <data android:mimeType="vnd.android.cursor.item/vnd.org.jesusos.relay.android.call.video"/>
+             </intent-filter>
+         </activity-alias>
+@@ -346,5 +346,5 @@
+             android:theme="@style/Theme.TMessages.Transparent"
+             android:exported="true">
+-            <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:priority="1">
++            <intent-filter android:icon="@drawable/relay_launcher" android:roundIcon="@drawable/relay_launcher" android:priority="1">
+                 <action android:name="android.intent.action.VIEW" />
+                 <category android:name="android.intent.category.BROWSABLE" />
+@@ -359,5 +359,5 @@
+             android:windowSoftInputMode="adjustPan"
+             android:exported="true">
+-            <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
++            <intent-filter android:icon="@drawable/relay_launcher" android:roundIcon="@drawable/relay_launcher">
+                 <action android:name="org.telegram.passport.AUTHORIZE"/>
+                 <category android:name="android.intent.category.DEFAULT"/>
+@@ -370,5 +370,5 @@
+             android:windowSoftInputMode="adjustPan"
+             android:exported="true">
+-            <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
++            <intent-filter android:icon="@drawable/relay_launcher" android:roundIcon="@drawable/relay_launcher">
+                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
+             </intent-filter>
+@@ -380,5 +380,5 @@
+             android:windowSoftInputMode="adjustPan"
+             android:exported="true">
+-            <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
++            <intent-filter android:icon="@drawable/relay_launcher" android:roundIcon="@drawable/relay_launcher">
+                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
+             </intent-filter>
+@@ -389,5 +389,5 @@
+ <!--            android:hardwareAccelerated="true"-->
+ <!--            android:windowSoftInputMode="adjustPan">-->
+-<!--            <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">-->
++<!--            <intent-filter android:icon="@drawable/relay_launcher" android:roundIcon="@drawable/relay_launcher">-->
+ <!--                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>-->
+ <!--            </intent-filter>-->
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java b/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
+index 4d1444d..c373ea0 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
+@@ -265,5 +265,5 @@ public class AndroidUtilities {
+         if (mediumTypeface == null) {
+             if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+-                mediumTypeface = Typeface.create(null, 500, false);
++                mediumTypeface = Typeface.create(Typeface.MONOSPACE, 600, false);
+             } else {
+                 mediumTypeface = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ContactsController.java b/TMessagesProj/src/main/java/org/telegram/messenger/ContactsController.java
+index 655e3c9..f46de14 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ContactsController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ContactsController.java
+@@ -392,5 +392,5 @@ public class ContactsController extends BaseController {
+             AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
+             try {
+-                Account[] accounts = am.getAccountsByType("org.telegram.messenger");
++                Account[] accounts = am.getAccountsByType("org.jesusos.relay");
+                 for (int a = 0; a < accounts.length; a++) {
+                     Account acc = accounts[a];
+@@ -424,5 +424,5 @@ public class ContactsController extends BaseController {
+                 if (systemAccount == null) {
+                     try {
+-                        systemAccount = new Account("" + getUserConfig().getClientUserId(), "org.telegram.messenger");
++                        systemAccount = new Account("" + getUserConfig().getClientUserId(), "org.jesusos.relay");
+                         am.addAccountExplicitly(systemAccount, "", null);
+                     } catch (Exception ignore) {
+@@ -438,5 +438,5 @@ public class ContactsController extends BaseController {
+             systemAccount = null;
+             AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
+-            Account[] accounts = am.getAccountsByType("org.telegram.messenger");
++            Account[] accounts = am.getAccountsByType("org.jesusos.relay");
+             for (int a = 0; a < accounts.length; a++) {
+                 Account acc = accounts[a];
+@@ -514,5 +514,5 @@ public class ContactsController extends BaseController {
+                     AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
+                     try {
+-                        Account[] accounts = am.getAccountsByType("org.telegram.messenger");
++                        Account[] accounts = am.getAccountsByType("org.jesusos.relay");
+                         systemAccount = null;
+                         for (int a = 0; a < accounts.length; a++) {
+@@ -532,5 +532,5 @@ public class ContactsController extends BaseController {
+                     }
+                     try {
+-                        systemAccount = new Account("" + getUserConfig().getClientUserId(), "org.telegram.messenger");
++                        systemAccount = new Account("" + getUserConfig().getClientUserId(), "org.jesusos.relay");
+                         am.addAccountExplicitly(systemAccount, "", null);
+                     } catch (Exception ignore) {
+@@ -2354,5 +2354,5 @@ public class ContactsController extends BaseController {
+         builder = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI);
+         builder.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
+-        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.profile");
++        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.org.jesusos.relay.android.profile");
+         builder.withValue(ContactsContract.Data.DATA1, user.id);
+         builder.withValue(ContactsContract.Data.DATA2, "Telegram Profile");
+@@ -2363,5 +2363,5 @@ public class ContactsController extends BaseController {
+         builder = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI);
+         builder.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
+-        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call");
++        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.org.jesusos.relay.android.call");
+         builder.withValue(ContactsContract.Data.DATA1, user.id);
+         builder.withValue(ContactsContract.Data.DATA2, "Telegram Voice Call");
+@@ -2372,5 +2372,5 @@ public class ContactsController extends BaseController {
+         builder = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI);
+         builder.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
+-        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call.video");
++        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.org.jesusos.relay.android.call.video");
+         builder.withValue(ContactsContract.Data.DATA1, user.id);
+         builder.withValue(ContactsContract.Data.DATA2, "Telegram Video Call");
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java b/TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java
+index 4bbb3f7..bb25603 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java
+@@ -1472,4 +1472,8 @@ public class LocaleController {
+
+     private String getStringInternal(String key, String fallback, int res) {
++        // A remote language pack can translate the UI, but cannot rename the fork.
++        if (res == R.string.AppName || res == R.string.AppNameBeta) {
++            return ApplicationLoader.applicationContext.getString(res);
++        }
+         final String value = getStringV2(key, res, fallback);
+         if (value == null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java b/TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java
+index bedea85..0197478 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java
+@@ -333,5 +333,5 @@ public class SharedConfig {
+     public static int fontSize = 16;
+     public static boolean fontSizeIsDefault;
+-    public static int bubbleRadius = 17;
++    public static int bubbleRadius = 6;
+     public static int ivFontSize = 16;
+     public static boolean proxyRotationEnabled;
+@@ -626,9 +626,9 @@ public class SharedConfig {
+             fontSize = preferences.getInt("fons_size", AndroidUtilities.isTablet() && !AndroidUtilities.isFold() ? 18 : 16);
+             fontSizeIsDefault = !preferences.contains("fons_size");
+-            bubbleRadius = preferences.getInt("bubbleRadius", 17);
++            bubbleRadius = preferences.getInt("bubbleRadius", 6);
+             ivFontSize = preferences.getInt("iv_font_size", fontSize);
+             allowBigEmoji = preferences.getBoolean("allowBigEmoji", true);
+             useSystemEmoji = preferences.getBoolean("useSystemEmoji", false);
+-            useSystemBoldFont = preferences.getBoolean("useSystemBoldFont", false);
++            useSystemBoldFont = preferences.getBoolean("useSystemBoldFont", true);
+             forceForumTabs = preferences.getBoolean("forceForumTabs", false);
+             frameMetricsEnabled = preferences.getBoolean("frameMetricsEnabled", false);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/RelayPalette.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/RelayPalette.java
+new file mode 100644
+index 0000000..b9e98d9
+--- /dev/null
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/RelayPalette.java
+@@ -0,0 +1,99 @@
++package org.telegram.ui.ActionBar;
++
++import static org.telegram.ui.ActionBar.Theme.*;
++
++import android.content.Context;
++import android.util.SparseIntArray;
++
++/** JesusOS surface and foreground pairs, resolved for the selected in-app mode. */
++final class RelayPalette {
++    private RelayPalette() {}
++
++    private static void paint(SparseIntArray colors, int value, int... keys) {
++        for (int key : keys) colors.put(key, value);
++    }
++
++    static void apply(Context c, SparseIntArray colors, boolean dark) {
++        int canvas = c.getColor(dark ? android.R.color.system_surface_dark : android.R.color.system_surface_light);
++        int card = c.getColor(dark ? android.R.color.system_surface_container_dark : android.R.color.system_surface_container_light);
++        int field = c.getColor(dark ? android.R.color.system_surface_container_high_dark : android.R.color.system_surface_container_high_light);
++        int line = c.getColor(dark ? android.R.color.system_outline_variant_dark : android.R.color.system_outline_variant_light);
++        int ink = c.getColor(dark ? android.R.color.system_on_surface_dark : android.R.color.system_on_surface_light);
++        int muted = c.getColor(dark ? android.R.color.system_on_surface_variant_dark : android.R.color.system_on_surface_variant_light);
++        int accent = c.getColor(dark ? android.R.color.system_primary_dark : android.R.color.system_primary_light);
++        int onAccent = c.getColor(dark ? android.R.color.system_on_primary_dark : android.R.color.system_on_primary_light);
++        int sent = c.getColor(dark ? android.R.color.system_primary_container_dark : android.R.color.system_primary_container_light);
++        int onSent = c.getColor(dark ? android.R.color.system_on_primary_container_dark : android.R.color.system_on_primary_container_light);
++
++        paint(colors, canvas, key_windowBackgroundWhite, key_actionBarDefault, key_chats_menuBackground,
++                key_chat_inBubble, key_chat_messagePanelBackground, key_actionBarDefaultSubmenuBackground);
++        paint(colors, card, key_dialogBackground, key_windowBackgroundGray, key_chat_wallpaper);
++        paint(colors, field, key_chat_inBubbleSelected, key_chats_menuTopBackground);
++        paint(colors, line, key_divider, key_chat_messagePanelShadow, key_windowBackgroundWhiteInputField, key_dialogInputField);
++        paint(colors, ink, key_windowBackgroundWhiteBlackText, key_dialogTextBlack,
++                key_actionBarDefaultTitle, key_actionBarDefaultSearch, key_actionBarDefaultSubmenuItem,
++                key_chats_menuName, key_chats_menuItemText, key_chats_name, key_chat_messageTextIn,
++                key_chat_messagePanelText);
++        paint(colors, muted, key_windowBackgroundWhiteHintText, key_actionBarDefaultSubtitle, key_actionBarDefaultSearchPlaceholder,
++                key_actionBarDefaultSubmenuItemIcon, key_chats_menuItemIcon, key_chats_menuPhone,
++                key_chats_date, key_chats_message, key_chats_message_threeLines, key_chat_inTimeText,
++                key_chat_messagePanelHint, key_chat_messagePanelIcons, key_chats_unreadCounterMuted);
++        paint(colors, accent, key_dialogButton, key_dialogTextBlue, key_dialogTextBlue2, key_dialogTextBlue4,
++                key_dialogInputFieldActivated, key_windowBackgroundWhiteBlueText2, key_windowBackgroundWhiteBlueText3,
++                key_windowBackgroundWhiteBlueText5, key_windowBackgroundWhiteBlueText6, key_windowBackgroundWhiteBlueText7,
++                key_windowBackgroundWhiteInputFieldActivated, key_windowBackgroundWhiteValueText,
++                key_windowBackgroundWhiteBlueButton, key_actionBarDefaultIcon, key_windowBackgroundWhiteBlueText,
++                key_windowBackgroundWhiteBlueText4, key_windowBackgroundWhiteLinkText,
++                key_windowBackgroundWhiteBlueHeader, key_chats_unreadCounter, key_chats_actionBackground,
++                key_profile_actionBackground, key_chat_messageLinkIn, key_chat_messagePanelCursor,
++                key_chat_messagePanelSend, key_featuredStickers_addButton, key_featuredStickers_addButton2);
++        paint(colors, onAccent, key_chats_actionIcon, key_profile_actionIcon,
++                key_chats_unreadCounterText, key_featuredStickers_buttonText);
++        // Permission illustrations are white in both modes.
++        paint(colors, c.getColor(android.R.color.system_primary_light), key_dialogTopBackground);
++        paint(colors, sent, key_chat_outBubble);
++        paint(colors, onSent, key_chat_messageTextOut, key_chat_outTimeText,
++                key_chat_outSentCheck, key_chat_outSentCheckRead, key_chat_outReplyMessageText);
++        paint(colors, accent, key_chat_messageLinkOut, key_chat_outReplyNameText, key_chat_outReplyLine,
++                key_chat_outReactionButtonBackground, key_chat_inReactionButtonBackground,
++                key_chat_outPreviewInstantText, key_chat_inPreviewInstantText);
++        paint(colors, c.getColor(dark ? android.R.color.system_tertiary_dark : android.R.color.system_tertiary_light),
++                key_chats_secretName, key_chats_secretIcon);
++
++        // Pair control glyphs, waveform bars and metadata with their actual bubble.
++        paint(colors, onSent, key_chat_outAudioTitleText, key_chat_outAudioPerformerText,
++                key_chat_outAudioDurationText, key_chat_outFileInfoText, key_chat_outFileNameText,
++                key_chat_outMenu, key_chat_outTimeSelectedText, key_chat_outViews, key_chat_outVoiceSeekbarFill,
++                key_chat_outAudioSeekbarFill, key_chat_outSiteNameText, key_chat_outForwardedNameText);
++        paint(colors, ink, key_chat_inAudioTitleText, key_chat_inAudioPerformerText, key_chat_inFileNameText);
++        paint(colors, muted, key_chat_inAudioDurationText, key_chat_inFileInfoText, key_chat_inMenu,
++                key_chat_inVoiceSeekbar, key_chat_inAudioSeekbar, key_chat_inTimeSelectedText);
++        paint(colors, accent, key_chat_outLoader, key_chat_inLoader, key_chat_inVoiceSeekbarFill,
++                key_chat_inAudioSeekbarFill, key_chat_outVoiceSeekbar, key_chat_outAudioSeekbar,
++                key_chats_date_bold, key_chats_actionMessage, key_chats_attachMessage,
++                key_chats_sentCheck, key_chats_sentReadCheck, key_chats_verifiedBackground);
++        paint(colors, onAccent, key_chat_inMediaIcon, key_chat_outMediaIcon, key_chats_verifiedCheck,
++                key_chat_outAudioProgress, key_chat_inAudioProgress);
++        paint(colors, android.graphics.Color.TRANSPARENT, key_chat_inBubbleShadow, key_chat_outBubbleShadow);
++
++        // Keep initials distinct without introducing another set of bright gradients.
++        int[] tiles = {
++                c.getColor(android.R.color.system_primary_light),
++                c.getColor(android.R.color.system_secondary_light),
++                c.getColor(android.R.color.system_tertiary_light),
++                c.getColor(android.R.color.system_on_surface_variant_light)
++        };
++        paint(colors, android.graphics.Color.WHITE, key_avatar_text);
++        for (int i = 0; i < keys_avatar_background.length; i++) {
++            paint(colors, tiles[i % tiles.length], keys_avatar_background[i], keys_avatar_background2[i]);
++        }
++
++        // A solid backing keeps message contrast independent of the stock animated gradients.
++        colors.delete(key_chat_outBubbleGradient1);
++        colors.delete(key_chat_outBubbleGradient2);
++        colors.delete(key_chat_outBubbleGradient3);
++        colors.delete(key_chat_wallpaper_gradient_to1);
++        colors.delete(key_chat_wallpaper_gradient_to2);
++        colors.delete(key_chat_wallpaper_gradient_to3);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
+index 4f999e0..de3cda6 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
+@@ -5868,4 +5868,9 @@ public class Theme {
+         applyCalculatedTableColors(currentColorsNoAccent, colors, currentTheme.isDark());
+         applyCalculatedArticleCodeColors(currentColorsNoAccent, colors, currentTheme.isDark());
++        // Resolve the built-in palettes before publishing the immutable color table.
++        // Imported themes, custom accents and chat-specific providers keep their own colors.
++        if (usesRelayPalette(currentTheme)) {
++            RelayPalette.apply(ApplicationLoader.applicationContext, colors, currentTheme.isDark());
++        }
+         shouldDrawGradientIcons = gradientIcons;
+         currentColors = colors;
+@@ -7543,4 +7548,5 @@ public class Theme {
+             dialogs_messageNamePaint.setTypeface(AndroidUtilities.bold());
+             dialogs_timePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
++            dialogs_timePaint.setTypeface(android.graphics.Typeface.MONOSPACE);
+             dialogs_timePaintBold = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+             dialogs_timePaintBoldAccent = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+@@ -8735,5 +8741,5 @@ public class Theme {
+             return 0xffffffff;
+         }
+-        if (currentTheme == defaultTheme) {
++        if (currentTheme == defaultTheme && (currentTheme.currentAccentId != DEFALT_THEME_ACCENT_ID || currentColors.indexOfKey(key) < 0)) {
+             boolean useDefault;
+             if (isMyMessagesBubbles(key)) {
+@@ -9099,4 +9105,9 @@ public class Theme {
+     }
+
++    private static boolean usesRelayPalette(ThemeInfo theme) {
++        return (theme == defaultTheme && theme.currentAccentId == DEFALT_THEME_ACCENT_ID)
++                || (theme.currentAccentId == 0 && (theme == themesDict.get("Dark Blue") || theme == themesDict.get("Night")));
++    }
++
+     public static void loadWallpaper(boolean async) {
+         if (wallpaper != null) {
+@@ -9231,5 +9242,12 @@ public class Theme {
+         }
+         if (!overrideTheme) {
+-            int backgroundColor = defaultTheme ? 0 : currentColors.get(key_chat_wallpaper);
++            // Use the system surface for the stock wallpaper only. User wallpapers win above.
++            boolean relay = usesRelayPalette(currentTheme);
++            if (relay) {
++                patternSlug = null;
++                settings.isPatternWallpaper = false;
++                settings.isWallpaperMotion = false;
++            }
++            int backgroundColor = defaultTheme && !relay ? 0 : currentColors.get(key_chat_wallpaper);
+             int gradientToColor3 = currentColors.get(key_chat_wallpaper_gradient_to3);
+             int gradientToColor2 = currentColors.get(key_chat_wallpaper_gradient_to2);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+index 7947ff7..07dcde2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+@@ -761,5 +761,5 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+         drawMonoforumAvatar = false;
+         drawCommunityAvatar = false;
+-        avatarImage.setRoundRadius(dp(26));
++        avatarImage.setRoundRadius(dp(9));
+         for (int i = 0; i < thumbImage.length; ++i) {
+             thumbImage[i] = new ImageReceiver(this);
+@@ -3337,5 +3337,5 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+             drawMonoforumAvatar = false;
+             drawCommunityAvatar = false;
+-            avatarImage.setRoundRadius(dp(26));
++            avatarImage.setRoundRadius(dp(9));
+             drawUnmute = false;
+         } else {
+@@ -3789,5 +3789,5 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                 avatarRadius = dp(16);
+             } else {
+-                avatarRadius = dp(28);
++                avatarRadius = dp(9);
+             }
+
+@@ -4908,5 +4908,5 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                 left = 0;
+             } else {
+-                left = dp(messagePaddingStart);
++                left = dp(12);
+             }
+
+@@ -5420,7 +5420,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                     }
+                 } else {
+-                    canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
++                    canvas.drawRoundRect(rect, dp(5), dp(5), paint);
+                     if (outline) {
+-                        canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), counterPaintOutline);
++                        canvas.drawRoundRect(rect, dp(5), dp(5), counterPaintOutline);
+                     }
+                 }
+@@ -5472,7 +5472,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                     }
+                 } else {
+-                    canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
++                    canvas.drawRoundRect(rect, dp(5), dp(5), paint);
+                     if (outline) {
+-                        canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), counterPaintOutline);
++                        canvas.drawRoundRect(rect, dp(5), dp(5), counterPaintOutline);
+                     }
+                 }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index 558399b..4d8e7bc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -758,5 +758,4 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+
+     private Long statusDrawableGiftId;
+-    private Drawable logoDrawable;
+     private AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable statusDrawable;
+     private AnimatedStatusView animatedStatusView;
+@@ -3437,12 +3436,5 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
+                 statusDrawable.center = true;
+-                logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo_2).mutate();
+-                logoDrawable.setBounds(0, dp(2), logoDrawable.getIntrinsicWidth(), dp(2) + logoDrawable.getIntrinsicHeight());
+-                // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
+-                // theme hook only recolors when the color differs from the last one applied
+-                logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
+-                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
+-                ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+-                actionBar.setTitle(ssb, statusDrawable);
++                actionBar.setTitle(context.getString(R.string.AppName), statusDrawable);
+                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
+             }
+@@ -14427,5 +14419,4 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+     }
+
+-    private int lastLogoDrawableColor;
+     private int lastPremiumStarColor;
+
+@@ -14551,11 +14542,4 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+                         dialogStoriesCell.updateColors();
+                     }
+-                    if (logoDrawable != null) {
+-                        final int logoColor = getThemedColor(Theme.key_telegram_color_dialogsLogo);
+-                        if (logoColor != lastLogoDrawableColor) {
+-                            lastLogoDrawableColor = logoColor;
+-                            logoDrawable.setColorFilter(logoColor, PorterDuff.Mode.MULTIPLY);
+-                        }
+-                    }
+                     // actionModeCloseView: colors are kept by its ThemeBind bindings
+                     if (fragmentSearchField != null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java
+index 4dd8e04..463aa65 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java
+@@ -74,5 +74,4 @@ import org.telegram.ui.ActionBar.BaseFragment;
+ import org.telegram.ui.ActionBar.Theme;
+ import org.telegram.ui.ActionBar.ThemeBind;
+-import org.telegram.ui.ActionBar.ThemeColors;
+ import org.telegram.ui.ActionBar.ThemeDescription;
+ import org.telegram.ui.Components.BottomPagesView;
+@@ -107,4 +106,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+     private TextView startMessagingButton;
+     private FrameLayout frameLayout2;
++    private android.widget.ImageView mark;
+     private FrameLayout frameContainerView;
+
+@@ -114,5 +114,4 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+     private boolean justCreated = false;
+     private boolean startPressed = false;
+-    private Drawable logoDrawable;
+     private CharSequence[] titles;
+     private String[] messages;
+@@ -143,5 +142,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+         };
+         messages = new String[]{
+-                LocaleController.getString(R.string.Page1Message),
++                LocaleController.getString(R.string.RelayIntro),
+                 LocaleController.getString(R.string.Page2Message),
+                 LocaleController.getString(R.string.Page3Message),
+@@ -155,10 +154,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+     @Override
+     public View createView(Context context) {
+-        logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo).mutate();
+-        logoDrawable.setBounds(0, dp(8.666f), dp(115), dp(35));
+-        SpannableStringBuilder ssb = new SpannableStringBuilder(LocaleController.getString(R.string.Page1Title));
+-        ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+-        titles[0] = ssb;
+-
++        titles[0] = context.getString(R.string.AppName);
+
+         actionBar.setAddToContainer(false);
+@@ -249,5 +243,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+         frameContainerView.addView(frameLayout2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 78, 0, 0));
+
++        mark = new android.widget.ImageView(context);
++        mark.setImageResource(R.drawable.relay_mark);
++        mark.setColorFilter(getThemedColor(Theme.key_featuredStickers_addButton));
++        frameLayout2.addView(mark, LayoutHelper.createFrame(136, ICON_HEIGHT_DP, Gravity.CENTER));
+         TextureView textureView = new TextureView(context);
++        textureView.setAlpha(0f);
+         frameLayout2.addView(textureView, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
+         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+@@ -303,4 +302,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
+                 bottomPages.setPageOffset(position, positionOffset);
++                float progress = position == 0 ? positionOffset : 1f;
++                mark.setAlpha(1f - progress);
++                textureView.setAlpha(progress);
+
+                 float width = viewPager.getMeasuredWidth();
+@@ -345,5 +347,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+                 super.onSizeChanged(w, h, oldw, oldh);
+                 startMessagingButtonBackground.setBounds(0, 0, w, h);
+-                startMessagingButtonBackground.setCornerRadius(Math.min(w, h) / 2f);
++                startMessagingButtonBackground.setCornerRadius(dp(5));
+                 cellFlickerDrawable.setParentWidth(w);
+             }
+@@ -359,5 +361,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+                 super.onDraw(canvas);
+                 AndroidUtilities.rectTmp.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
+-                cellFlickerDrawable.draw(canvas, AndroidUtilities.rectTmp, getMeasuredHeight() / 2f, null);
++                cellFlickerDrawable.draw(canvas, AndroidUtilities.rectTmp, dp(5), null);
+                 invalidate();
+             }
+@@ -391,4 +393,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+
+         bottomPages = new BottomPagesView(context, viewPager, 6);
++        bottomPages.setColor(Theme.key_windowBackgroundWhiteHintText, Theme.key_featuredStickers_addButton);
+         frameContainerView.addView(bottomPages, LayoutHelper.createFrame(66, 5, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, ICON_HEIGHT_DP + 200, 0, 0));
+
+@@ -599,5 +602,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+             ThemeBind.textColor(messageTextView, Theme.key_windowBackgroundWhiteBlackText);
+             messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+-            messageTextView.setLineSpacing(dpf2(2.33f), 1f);
++            messageTextView.setLineSpacing(dpf2(3), 1f);
+             messageTextView.setGravity(Gravity.CENTER);
+             frameLayout.addView(messageTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 16, 286, 16, 0));
+@@ -794,8 +797,16 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+             loadTexture(R.drawable.intro_private_door, 19);
+             loadTexture(R.drawable.intro_private_screw, 20);
+-            loadTexture(R.drawable.intro_tg_plane, 21);
++            loadTexture(v -> {
++                int size = dp(ICON_HEIGHT_DP);
++                Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
++                Drawable symbol = ApplicationLoader.applicationContext.getDrawable(R.drawable.relay_mark).mutate();
++                symbol.setTint(Theme.getColor(Theme.key_featuredStickers_buttonText));
++                symbol.setBounds(0, 0, size, size);
++                symbol.draw(new Canvas(bitmap));
++                return bitmap;
++            }, 21);
+             loadTexture(v -> {
+                 Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+-                paint.setColor(ThemeColors.TELEGRAM_COLOR); // It's logo color, it should not be colored by the theme
++                paint.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+                 int size = dp(ICON_HEIGHT_DP);
+                 Bitmap bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+@@ -966,9 +977,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+     private void updateColors(boolean fromTheme) {
+         startMessagingButtonBackground.setColors(new int[]{getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButton2)});
+-        logoDrawable.setColorFilter(Theme.multAlpha(getThemedColor(Theme.key_actionBarDefaultTitle), 0.9f), PorterDuff.Mode.MULTIPLY);
+         fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+         switchLanguageTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+         startMessagingButton.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+-        startMessagingButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(24), Color.TRANSPARENT, Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
++        startMessagingButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(5), Color.TRANSPARENT, Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
+         darkThemeDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_featuredStickers_addButton), PorterDuff.Mode.SRC_IN));
+         bottomPages.invalidate();
+@@ -1005,5 +1015,5 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+
+     // last colors applied by onThemeColorsChanged(): avoids per-frame allocations
+-    private int lastButtonColor1, lastButtonColor2, lastLogoColor, lastDarkThemeColor;
++    private int lastButtonColor1, lastButtonColor2, lastDarkThemeColor;
+
+     @Override
+@@ -1020,8 +1030,6 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
+                 startMessagingButtonBackground.setColors(new int[]{buttonColor1, buttonColor2});
+             }
+-            final int logoColor = Theme.multAlpha(getThemedColor(Theme.key_actionBarDefaultTitle), 0.9f);
+-            if (logoDrawable != null && logoColor != lastLogoColor) {
+-                lastLogoColor = logoColor;
+-                logoDrawable.setColorFilter(logoColor, PorterDuff.Mode.MULTIPLY);
++            if (mark != null) {
++                mark.setColorFilter(buttonColor1);
+             }
+             fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index 27edf08..840b981 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -3046,7 +3046,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+                                             push_user_id = userId;
+                                             String mimeType = cursor.getString(cursor.getColumnIndex(ContactsContract.Data.MIMETYPE));
+-                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call")) {
++                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.jesusos.relay.android.call")) {
+                                                 audioCallUser = true;
+-                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call.video")) {
++                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.jesusos.relay.android.call.video")) {
+                                                 videoCallUser = true;
+                                             }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java b/TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java
+index 49bf821..1697f2b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java
+@@ -35,10 +35,10 @@ public class LauncherIconController {
+
+     public enum LauncherIcon {
+-        DEFAULT("DefaultIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconDefault),
+-        VINTAGE("VintageIcon", R.drawable.icon_6_background_sa, R.mipmap.icon_6_foreground_sa, R.string.AppIconVintage),
+-        AQUA("AquaIcon", R.drawable.icon_4_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconAqua),
+-        PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.mipmap.icon_3_foreground_sa, R.string.AppIconPremium, true),
+-        TURBO("TurboIcon", R.drawable.icon_5_background_sa, R.mipmap.icon_5_foreground_sa, R.string.AppIconTurbo, true),
+-        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconNox, true);
++        DEFAULT("DefaultIcon", R.drawable.relay_background, R.drawable.relay_foreground, R.string.AppIconDefault),
++        VINTAGE("VintageIcon", R.drawable.icon_6_background_sa, R.drawable.relay_foreground, R.string.AppIconVintage),
++        AQUA("AquaIcon", R.drawable.icon_4_background_sa, R.drawable.relay_foreground, R.string.AppIconAqua),
++        PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.drawable.relay_foreground, R.string.AppIconPremium, true),
++        TURBO("TurboIcon", R.drawable.icon_5_background_sa, R.drawable.relay_foreground, R.string.AppIconTurbo, true),
++        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.drawable.relay_foreground, R.string.AppIconNox, true);
+
+         public final String key;
+diff --git a/TMessagesProj/src/main/res/drawable/relay_foreground.xml b/TMessagesProj/src/main/res/drawable/relay_foreground.xml
+new file mode 100644
+index 0000000..d9eb979
+--- /dev/null
++++ b/TMessagesProj/src/main/res/drawable/relay_foreground.xml
+@@ -0,0 +1,2 @@
++<inset xmlns:android="http://schemas.android.com/apk/res/android"
++    android:drawable="@drawable/relay_mark" android:inset="22%" />
+diff --git a/TMessagesProj/src/main/res/drawable/relay_launcher.xml b/TMessagesProj/src/main/res/drawable/relay_launcher.xml
+new file mode 100644
+index 0000000..38de0b9
+--- /dev/null
++++ b/TMessagesProj/src/main/res/drawable/relay_launcher.xml
+@@ -0,0 +1,5 @@
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@color/relay_ink" />
++    <foreground android:drawable="@drawable/relay_foreground" />
++    <monochrome android:drawable="@drawable/relay_foreground" />
++</adaptive-icon>
+diff --git a/TMessagesProj/src/main/res/drawable/relay_launcher_2.xml b/TMessagesProj/src/main/res/drawable/relay_launcher_2.xml
+new file mode 100644
+index 0000000..0b4fc4d
+--- /dev/null
++++ b/TMessagesProj/src/main/res/drawable/relay_launcher_2.xml
+@@ -0,0 +1,5 @@
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@mipmap/icon_2_background_sa" />
++    <foreground android:drawable="@drawable/relay_foreground" />
++    <monochrome android:drawable="@drawable/relay_foreground" />
++</adaptive-icon>
+diff --git a/TMessagesProj/src/main/res/drawable/relay_launcher_3.xml b/TMessagesProj/src/main/res/drawable/relay_launcher_3.xml
+new file mode 100644
+index 0000000..a16ac08
+--- /dev/null
++++ b/TMessagesProj/src/main/res/drawable/relay_launcher_3.xml
+@@ -0,0 +1,5 @@
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@drawable/icon_3_background_sa" />
++    <foreground android:drawable="@drawable/relay_foreground" />
++    <monochrome android:drawable="@drawable/relay_foreground" />
++</adaptive-icon>
+diff --git a/TMessagesProj/src/main/res/drawable/relay_launcher_4.xml b/TMessagesProj/src/main/res/drawable/relay_launcher_4.xml
+new file mode 100644
+index 0000000..2d22d25
+--- /dev/null
++++ b/TMessagesProj/src/main/res/drawable/relay_launcher_4.xml
+@@ -0,0 +1,5 @@
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@drawable/icon_4_background_sa" />
++    <foreground android:drawable="@drawable/relay_foreground" />
++    <monochrome android:drawable="@drawable/relay_foreground" />
++</adaptive-icon>
+diff --git a/TMessagesProj/src/main/res/drawable/relay_launcher_5.xml b/TMessagesProj/src/main/res/drawable/relay_launcher_5.xml
+new file mode 100644
+index 0000000..541bdf1
+--- /dev/null
++++ b/TMessagesProj/src/main/res/drawable/relay_launcher_5.xml
+@@ -0,0 +1,5 @@
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@drawable/icon_5_background_sa" />
++    <foreground android:drawable="@drawable/relay_foreground" />
++    <monochrome android:drawable="@drawable/relay_foreground" />
++</adaptive-icon>
+diff --git a/TMessagesProj/src/main/res/drawable/relay_launcher_6.xml b/TMessagesProj/src/main/res/drawable/relay_launcher_6.xml
+new file mode 100644
+index 0000000..03dff70
+--- /dev/null
++++ b/TMessagesProj/src/main/res/drawable/relay_launcher_6.xml
+@@ -0,0 +1,5 @@
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@drawable/icon_6_background_sa" />
++    <foreground android:drawable="@drawable/relay_foreground" />
++    <monochrome android:drawable="@drawable/relay_foreground" />
++</adaptive-icon>
+diff --git a/TMessagesProj/src/main/res/drawable/relay_mark.xml b/TMessagesProj/src/main/res/drawable/relay_mark.xml
+new file mode 100644
+index 0000000..c4d74f0
+--- /dev/null
++++ b/TMessagesProj/src/main/res/drawable/relay_mark.xml
+@@ -0,0 +1,6 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="64dp" android:height="64dp"
++    android:viewportWidth="64" android:viewportHeight="64">
++    <path android:fillColor="#FFEAFFB0" android:fillType="evenOdd"
++        android:pathData="M5,7H48V37H25L12,47V37H5ZM10,12V32H17V37L23,32H43V12ZM53,21H59V50H52V59L39,50H26V45H41L47,49V45H54V26H53ZM16,20H21V25H16ZM24,20H29V25H24ZM32,20H37V25H32Z" />
++</vector>
+diff --git a/TMessagesProj/src/main/res/values-night/styles.xml b/TMessagesProj/src/main/res/values-night/styles.xml
+index e5a85d9..146b828 100644
+--- a/TMessagesProj/src/main/res/values-night/styles.xml
++++ b/TMessagesProj/src/main/res/values-night/styles.xml
+@@ -23,7 +23,7 @@
+         <item name="android:navigationBarColor">#000000</item>
+         <item name="android:forceDarkAllowed">false</item>
+-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tg_splash_320</item>
++        <item name="android:windowSplashScreenAnimatedIcon">@drawable/relay_launcher</item>
+         <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
+-        <item name="android:windowSplashScreenBackground">#1f2732</item>
++        <item name="android:windowSplashScreenBackground">@color/relay_ink</item>
+     </style>
+
+diff --git a/TMessagesProj/src/main/res/values-v31/styles.xml b/TMessagesProj/src/main/res/values-v31/styles.xml
+index acec6de..6a7b6be 100644
+--- a/TMessagesProj/src/main/res/values-v31/styles.xml
++++ b/TMessagesProj/src/main/res/values-v31/styles.xml
+@@ -29,7 +29,7 @@
+         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+         <item name="android:forceDarkAllowed">false</item>
+-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tg_splash_320</item>
++        <item name="android:windowSplashScreenAnimatedIcon">@drawable/relay_launcher</item>
+         <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
+-        <item name="android:windowSplashScreenBackground">?android:windowBackground</item>
++        <item name="android:windowSplashScreenBackground">@color/relay_ink</item>
+     </style>
+
+diff --git a/TMessagesProj/src/main/res/values/relay.xml b/TMessagesProj/src/main/res/values/relay.xml
+new file mode 100644
+index 0000000..f4eab94
+--- /dev/null
++++ b/TMessagesProj/src/main/res/values/relay.xml
+@@ -0,0 +1,4 @@
++<resources>
++    <color name="relay_ink">#172119</color>
++    <drawable name="relay_background">@color/relay_ink</drawable>
++</resources>
+diff --git a/TMessagesProj/src/main/res/values/strings.xml b/TMessagesProj/src/main/res/values/strings.xml
+index bd7cad0..ce398de 100644
+--- a/TMessagesProj/src/main/res/values/strings.xml
++++ b/TMessagesProj/src/main/res/values/strings.xml
+@@ -1,6 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="AppName">Telegram</string>
+-    <string name="AppNameBeta">Telegram Beta</string>
++    <string name="AppName">Relay</string>
++    <string name="AppNameBeta">Relay Beta</string>
++    <string name="RelayIntro">An unofficial Telegram client for JesusOS.\nConnect using the Telegram API.</string>
+     <string name="LanguageName">English</string>
+     <string name="English">English</string>
+@@ -4092,8 +4093,8 @@
+     <string name="SecretChatContextBotAlert">Please note that inline bots are provided by third-party developers. For the bot to work, the symbols you type after the bot\'s username are sent to the respective developer.</string>
+     <string name="EditMessageError">Sorry, you can\'t edit this message.</string>
+-    <string name="AllowReadCall">Please allow Telegram to receive calls so that we can automatically enter your code for you.</string>
+-    <string name="AllowReadCallAndLog">Please allow Telegram to receive calls and read the call log so that we can automatically enter your code for you.</string>
+-    <string name="AllowReadCallLog">Please allow Telegram to read the call log so that we can automatically enter your code for you.</string>
+-    <string name="AllowFillNumber">Please allow Telegram to receive calls so that we can automatically confirm your phone number.</string>
++    <string name="AllowReadCall">Please allow Relay to receive calls so that we can automatically enter your code for you.</string>
++    <string name="AllowReadCallAndLog">Please allow Relay to receive calls and read the call log so that we can automatically enter your code for you.</string>
++    <string name="AllowReadCallLog">Please allow Relay to read the call log so that we can automatically enter your code for you.</string>
++    <string name="AllowFillNumber">Please allow Relay to receive calls so that we can automatically confirm your phone number.</string>
+     <string name="UserRestricted">Sorry, you are not allowed to do this.</string>
+     <string name="YouBlockedUser">Sorry, you can\'t add this user or bot to groups because you\'ve blocked them. Please unblock to proceed.</string>
+@@ -4132,24 +4133,24 @@
+     <string name="TosDeclineDeleteAccount">Warning, this will irreversibly delete your Telegram account along with all the data you store in the Telegram cloud.\n\nImportant: You can Cancel now and export your data before deleting your account instead of losing it all. (To do this, open the latest version of Telegram Desktop and go to Settings &gt; Export Telegram Data.)</string>
+     <!--permissions-->
+-    <string name="PermissionStorageWithHint">**Telegram** needs storage access so you can send and save photos, videos, music and other media. Tap Settings -> Permissions, and turn **Files and media** on.</string>
+-    <string name="PermissionNoAudioWithHint">**Telegram** needs microphone access so that you can send voice messages. Tap Settings -> Permissions, and turn **Microphone** on.</string>
+-    <string name="PermissionNoBluetoothWithHint">**Telegram** needs bluetooth access to record video from your headset microphone. Tap Settings -> Permissions, and turn **Bluetooth** on.</string>
+-    <string name="PermissionNoAudioVideoWithHint">**Telegram** needs microphone access so that you can send voice messages. Tap Settings -> Permissions, and turn **Microphone** on. </string>
+-    <string name="PermissionNoCameraWithHint">**Telegram** needs camera access so that you can take photos and videos. Tap Settings -> Permissions, and turn **Camera** on.</string>
+-    <string name="PermissionNoCameraMicVideo">**Telegram** needs camera and microphone access so that you can send video messages. Tap Settings -> Permissions, and turn **Microphone** and **Camera** on.</string>
+-    <string name="PermissionNoLocation">Telegram needs access to your location so that you can share it with your friends.</string>
+-    <string name="PermissionNoLocationStory">Telegram needs access to your location so that you can add your current weather widget to a story.</string>
+-    <string name="PermissionNoLocationFriends">**Telegram** needs access to location so that you can share it with your friends. Tap Settings -> Permissions, and turn **Location** on.</string>
+-    <string name="PermissionNoLocationNavigation">**Telegram** needs access to location so that you can get directions. Tap Settings -> Permissions, and turn **Location** on.</string>
+-    <string name="PermissionNoContactsSharing">**Telegram** needs access to contacts so that you can share them with your friends. Tap Settings -> Permissions, and turn **Contacts** on.</string>
+-    <string name="PermissionNoContactsSaving">**Telegram** needs access to contacts to save them on your phone. Tap Settings -> Permissions, and turn **Contacts** on.</string>
+-    <string name="PermissionNoStorageAvatar">**Telegram** needs storage access so you can upload profile picture. Tap Settings -> Permissions, and turn **Files and media** on.</string>
+-    <string name="PermissionNoAudioStorageStory">**Telegram** needs access to music files to upload with your story. Tap Settings -> Permissions, and turn **Music and Audio** on.</string>
+-    <string name="PermissionDrawAboveOtherApps">Telegram needs access to draw above other apps to play videos in Picture-in-Picture mode.</string>
+-    <string name="PermissionDrawAboveOtherAppsGroupCall">Overlay mode lets you use push-to-talk and see who is talking even when you are outside of Telegram.</string>
++    <string name="PermissionStorageWithHint">**Relay** needs storage access so you can send and save photos, videos, music and other media. Tap Settings -> Permissions, and turn **Files and media** on.</string>
++    <string name="PermissionNoAudioWithHint">**Relay** needs microphone access so that you can send voice messages. Tap Settings -> Permissions, and turn **Microphone** on.</string>
++    <string name="PermissionNoBluetoothWithHint">**Relay** needs bluetooth access to record video from your headset microphone. Tap Settings -> Permissions, and turn **Bluetooth** on.</string>
++    <string name="PermissionNoAudioVideoWithHint">**Relay** needs microphone access so that you can send voice messages. Tap Settings -> Permissions, and turn **Microphone** on. </string>
++    <string name="PermissionNoCameraWithHint">**Relay** needs camera access so that you can take photos and videos. Tap Settings -> Permissions, and turn **Camera** on.</string>
++    <string name="PermissionNoCameraMicVideo">**Relay** needs camera and microphone access so that you can send video messages. Tap Settings -> Permissions, and turn **Microphone** and **Camera** on.</string>
++    <string name="PermissionNoLocation">Relay needs access to your location so that you can share it with your friends.</string>
++    <string name="PermissionNoLocationStory">Relay needs access to your location so that you can add your current weather widget to a story.</string>
++    <string name="PermissionNoLocationFriends">**Relay** needs access to location so that you can share it with your friends. Tap Settings -> Permissions, and turn **Location** on.</string>
++    <string name="PermissionNoLocationNavigation">**Relay** needs access to location so that you can get directions. Tap Settings -> Permissions, and turn **Location** on.</string>
++    <string name="PermissionNoContactsSharing">**Relay** needs access to contacts so that you can share them with your friends. Tap Settings -> Permissions, and turn **Contacts** on.</string>
++    <string name="PermissionNoContactsSaving">**Relay** needs access to contacts to save them on your phone. Tap Settings -> Permissions, and turn **Contacts** on.</string>
++    <string name="PermissionNoStorageAvatar">**Relay** needs storage access so you can upload profile picture. Tap Settings -> Permissions, and turn **Files and media** on.</string>
++    <string name="PermissionNoAudioStorageStory">**Relay** needs access to music files to upload with your story. Tap Settings -> Permissions, and turn **Music and Audio** on.</string>
++    <string name="PermissionDrawAboveOtherApps">Relay needs access to draw above other apps to play videos in Picture-in-Picture mode.</string>
++    <string name="PermissionDrawAboveOtherAppsGroupCall">Overlay mode lets you use push-to-talk and see who is talking even when you are outside of Relay.</string>
+     <string name="PermissionOpenSettings">SETTINGS</string>
+-    <string name="PermissionXiaomiLockscreen">Please allow Telegram to be shown on the lock screen so that calls can work properly.</string>
+-    <string name="PermissionFSILockscreen">Please allow Telegram to be shown on the lock screen so that calls can work properly.</string>
+-    <string name="PermissionBackgroundLocation">To share your live location in this chat, Telegram needs access to your location all the time, including while the app is in the background.\n\nWe will access your location only for the duration you choose, and you can stop sharing it any time. We won\'t use your location for any purpose other than sharing it in this chat.</string>
++    <string name="PermissionXiaomiLockscreen">Please allow Relay to be shown on the lock screen so that calls can work properly.</string>
++    <string name="PermissionFSILockscreen">Please allow Relay to be shown on the lock screen so that calls can work properly.</string>
++    <string name="PermissionBackgroundLocation">To share your live location in this chat, Relay needs access to your location all the time, including while the app is in the background.\n\nWe will access your location only for the duration you choose, and you can stop sharing it any time. We won\'t use your location for any purpose other than sharing it in this chat.</string>
+     <string name="PermissionDrawAboveOtherAppsTitle">Picture-in-Picture</string>
+     <string name="PermissionDrawAboveOtherAppsGroupCallTitle">Voice Chat Overlay</string>
+@@ -5542,7 +5543,7 @@
+
+     <string name="AllowBackgroundActivity">Allow background activity</string>
+-    <string name="AllowBackgroundActivityInfo">This will improve reliability for incoming notifications and Telegram calls.</string>
+-    <string name="AllowBackgroundActivityInfoOneUIBelowS">This will improve reliability for incoming notifications and Telegram calls. Tap Settings -> Battery and turn **Allow background activity** on.</string>
+-    <string name="AllowBackgroundActivityInfoOneUIAboveS">This will improve reliability for incoming notifications and Telegram calls. Please select **Optimised** or **Unrestricted** in Settings > Battery.</string>
++    <string name="AllowBackgroundActivityInfo">This will improve reliability for incoming notifications and Relay calls.</string>
++    <string name="AllowBackgroundActivityInfoOneUIBelowS">This will improve reliability for incoming notifications and Relay calls. Tap Settings -> Battery and turn **Allow background activity** on.</string>
++    <string name="AllowBackgroundActivityInfoOneUIAboveS">This will improve reliability for incoming notifications and Relay calls. Please select **Optimised** or **Unrestricted** in Settings > Battery.</string>
+     <string name="SetNewPassword">Set a new password</string>
+     <string name="ReadAllReactions">Read all reactions</string>
+diff --git a/TMessagesProj/src/main/res/values/styles.xml b/TMessagesProj/src/main/res/values/styles.xml
+index 2e97ad7..1db84ec 100644
+--- a/TMessagesProj/src/main/res/values/styles.xml
++++ b/TMessagesProj/src/main/res/values/styles.xml
+@@ -5,4 +5,6 @@
+
+     <style name="Theme.TMessages.Start" parent="Theme.AppCompat.Light">
++        <item name="android:windowSplashScreenAnimatedIcon">@drawable/relay_launcher</item>
++        <item name="android:windowSplashScreenBackground">@color/relay_ink</item>
+         <item name="android:windowActionBar">false</item>
+         <item name="android:windowNoTitle">true</item>
+@@ -87,4 +89,5 @@
+
+     <style name="MyTextViewStyle" parent="android:Widget.Holo.Light.TextView">
++        <item name="android:fontFamily">monospace</item>
+         <item name="android:hyphenationFrequency">none</item>
+     </style>
+diff --git a/TMessagesProj/src/main/res/xml/auth.xml b/TMessagesProj/src/main/res/xml/auth.xml
+index 4dc99f2..ccf775b 100644
+--- a/TMessagesProj/src/main/res/xml/auth.xml
++++ b/TMessagesProj/src/main/res/xml/auth.xml
+@@ -2,7 +2,7 @@
+
+ <account-authenticator xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:accountType="org.telegram.messenger"
+-    android:icon="@drawable/ic_launcher_dr"
+-    android:smallIcon="@drawable/ic_launcher_dr"
++    android:accountType="org.jesusos.relay"
++    android:icon="@drawable/relay_mark"
++    android:smallIcon="@drawable/relay_mark"
+     android:label="@string/AppName"
+     android:accountPreferences="@xml/auth_menu"/>
+diff --git a/TMessagesProj/src/main/res/xml/auth_menu.xml b/TMessagesProj/src/main/res/xml/auth_menu.xml
+index 98b9a70..b153894 100644
+--- a/TMessagesProj/src/main/res/xml/auth_menu.xml
++++ b/TMessagesProj/src/main/res/xml/auth_menu.xml
+@@ -7,5 +7,5 @@
+         android:summary="">
+         <intent android:action="org.telegram.messenger.OPEN_ACCOUNT"
+-            android:targetPackage="org.telegram.messenger"
++            android:targetPackage="org.jesusos.relay"
+             android:targetClass="org.telegram.ui.LaunchActivity"/>
+     </PreferenceScreen>
+diff --git a/TMessagesProj/src/main/res/xml/contacts.xml b/TMessagesProj/src/main/res/xml/contacts.xml
+index 4e09402..e916c3d 100644
+--- a/TMessagesProj/src/main/res/xml/contacts.xml
++++ b/TMessagesProj/src/main/res/xml/contacts.xml
+@@ -1,16 +1,16 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <ContactsAccountType xmlns:android="http://schemas.android.com/apk/res/android">
+-    <ContactsDataKind android:icon="@drawable/ic_launcher_dr"
+-        android:mimeType="vnd.android.cursor.item/vnd.org.telegram.messenger.android.profile"
++    <ContactsDataKind android:icon="@drawable/relay_launcher"
++        android:mimeType="vnd.android.cursor.item/vnd.org.jesusos.relay.android.profile"
+         android:summaryColumn="data2"
+         android:detailColumn="data3"
+         android:detailSocialSummary="true"/>
+-    <ContactsDataKind android:icon="@drawable/ic_launcher_dr"
+-        android:mimeType="vnd.android.cursor.item/vnd.org.telegram.messenger.android.call"
++    <ContactsDataKind android:icon="@drawable/relay_launcher"
++        android:mimeType="vnd.android.cursor.item/vnd.org.jesusos.relay.android.call"
+         android:summaryColumn="data2"
+         android:detailColumn="data3"
+         android:detailSocialSummary="true"/>
+-    <ContactsDataKind android:icon="@drawable/ic_launcher_dr"
+-        android:mimeType="vnd.android.cursor.item/vnd.org.telegram.messenger.android.call.video"
++    <ContactsDataKind android:icon="@drawable/relay_launcher"
++        android:mimeType="vnd.android.cursor.item/vnd.org.jesusos.relay.android.call.video"
+         android:summaryColumn="data2"
+         android:detailColumn="data3"
+diff --git a/TMessagesProj/src/main/res/xml/sync_contacts.xml b/TMessagesProj/src/main/res/xml/sync_contacts.xml
+index 9e9962e..d4f8570 100644
+--- a/TMessagesProj/src/main/res/xml/sync_contacts.xml
++++ b/TMessagesProj/src/main/res/xml/sync_contacts.xml
+@@ -1,3 +1,3 @@
+ <sync-adapter xmlns:android="http://schemas.android.com/apk/res/android"
+     android:contentAuthority="com.android.contacts"
+-    android:accountType="org.telegram.messenger"/>
+\ No newline at end of file
++    android:accountType="org.jesusos.relay"/>
+\ No newline at end of file
+diff --git a/TMessagesProj_AppStandalone/build.gradle b/TMessagesProj_AppStandalone/build.gradle
+index 8f7045b..c51e82a 100644
+--- a/TMessagesProj_AppStandalone/build.gradle
++++ b/TMessagesProj_AppStandalone/build.gradle
+@@ -29,6 +29,5 @@ android {
+     buildToolsVersion '36.0.0'
+
+-    defaultConfig.applicationId = APP_PACKAGE
+-
++    defaultConfig.applicationId = 'org.jesusos.relay'
+
+     lint {
+@@ -48,23 +47,7 @@ android {
+     }
+
+-    signingConfigs {
+-        debug {
+-            storeFile file("../TMessagesProj/config/release.keystore")
+-            storePassword RELEASE_STORE_PASSWORD
+-            keyAlias RELEASE_KEY_ALIAS
+-            keyPassword RELEASE_KEY_PASSWORD
+-        }
+-
+-        release {
+-            storeFile file("../TMessagesProj/config/release.keystore")
+-            storePassword RELEASE_STORE_PASSWORD
+-            keyAlias RELEASE_KEY_ALIAS
+-            keyPassword RELEASE_KEY_PASSWORD
+-        }
+-    }
+-
+     packaging {
+         jniLibs {
+-            useLegacyPackaging = true
++            useLegacyPackaging = false
+         }
+     }
+@@ -74,6 +57,4 @@ android {
+             debuggable true
+             jniDebuggable true
+-            signingConfig signingConfigs.debug
+-            applicationIdSuffix ".web"
+             minifyEnabled false
+             multiDexEnabled true
+@@ -82,9 +63,11 @@ android {
+         }
+         standalone {
++            // A credential-free packaging check must never be accepted by the ROM.
++            if (!System.getenv("RELAY_API_ID_FILE") || !System.getenv("RELAY_API_HASH_FILE")) {
++                applicationIdSuffix ".offline"
++            }
+             matchingFallbacks = ['release']
+             debuggable false
+             jniDebuggable false
+-            signingConfig signingConfigs.release
+-            applicationIdSuffix ".web"
+             minifyEnabled true
+             shrinkResources true
+@@ -107,5 +90,5 @@ android {
+         afat {
+             ndk {
+-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
++                abiFilters project.providers.gradleProperty('relayAbi').getOrElse('arm64-v8a')
+             }
+             sourceSets.standalone {
+@@ -118,5 +101,5 @@ android {
+
+     defaultConfig {
+-        minSdk 23
++        minSdk 34
+         targetSdk 36
+         versionName APP_VERSION_NAME
+@@ -150,4 +133,2 @@ telegramApp {
+     apkName = "app.apk"
+ }
+-
+-apply plugin: 'com.google.gms.google-services'

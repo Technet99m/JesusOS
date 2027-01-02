@@ -169,6 +169,16 @@ $(call inherit-product, vendor/extra/shortcut/product.mk)
 MAKE
 fi
 
+if [[ -v JESUSOS_RELAY_APK || -v JESUSOS_RELAY_SHA256 ]]; then
+  [[ $goarch == arm64 ]] || fail "Relay requires the ARM64 handset"
+  python3 -IB "$manifest/tools/platform/native-client.py" "$stage/JesusRelay" relay-arm64
+  cat >>"$stage/product.mk" <<'MAKE'
+ifeq ($(TARGET_PRODUCT)-$(TARGET_BUILD_VARIANT),lineage_instantnoodlep-userdebug)
+PRODUCT_PACKAGES += JesusRelay
+endif
+MAKE
+fi
+
 if [[ -v JESUSOS_WG_APK || -v JESUSOS_WG_SHA256 ]]; then
   [[ $goarch == arm64 ]] || fail "WireGuard product import requires the ARM64 handset"
   python3 -IB "$manifest/tools/platform/native-client.py" "$stage/JesusWireGuard" wireguard-arm64
