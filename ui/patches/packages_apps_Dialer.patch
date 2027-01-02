@@ -1825,7 +1825,7 @@ index 0000000..04a61f9
 +    <color name="phone_call_on_error">@android:color/system_on_error_dark</color>
 +</resources>
 diff --git a/java/com/android/dialer/main/impl/MainSearchController.java b/java/com/android/dialer/main/impl/MainSearchController.java
-index 0852695..564f7df 100644
+index 0852695..0be4158 100644
 --- a/java/com/android/dialer/main/impl/MainSearchController.java
 +++ b/java/com/android/dialer/main/impl/MainSearchController.java
 @@ -19,6 +19,7 @@ package com.android.dialer.main.impl;
@@ -1883,28 +1883,37 @@ index 0852695..564f7df 100644
    }
  
    private void hideBottomNav() {
-@@ -262,6 +272,55 @@ public class MainSearchController implements SearchBarListener {
+@@ -262,6 +272,64 @@ public class MainSearchController implements SearchBarListener {
      LogUtil.enterBlock("MainSearchController.onDialpadShown");
      dialpadFragment.slideUp(true);
      hideBottomNav();
 +    followDialpadSize();
++    // The search may have been edited since the dialpad was hidden.
++    showResultsForDialpad();
 +  }
 +
 +  /** Should be called when the activity resumes, after its state was restored. */
 +  void onActivityResume() {
 +    if (isDialpadVisible()) {
 +      followDialpadSize();
-+      if (restored && searchFragment != null) {
-+        // The search box restores its own text and with it a search for that, but the number in the
-+        // dialpad is what the results are for.
-+        String number = dialpadFragment.getQuery();
-+        searchFragment.setRawNumber(number);
-+        searchFragment.setQuery(
-+            SmartDialNameMatcher.normalizeNumber(/* context = */ activity, number),
-+            CallInitiationType.Type.DIALPAD);
++      if (restored) {
++        // The search box restores its own text and with it a search for that.
++        showResultsForDialpad();
 +      }
 +    }
 +    restored = false;
++  }
++
++  /** Makes the results and their actions be for the number that the dialpad shows. */
++  private void showResultsForDialpad() {
++    if (searchFragment == null) {
++      return;
++    }
++    String number = dialpadFragment.getQuery();
++    searchFragment.setRawNumber(number);
++    searchFragment.setQuery(
++        SmartDialNameMatcher.normalizeNumber(/* context = */ activity, number),
++        CallInitiationType.Type.DIALPAD);
 +  }
 +
 +  private void followDialpadSize() {
@@ -1939,7 +1948,7 @@ index 0852695..564f7df 100644
    }
  
    /**
-@@ -311,7 +370,7 @@ public class MainSearchController implements SearchBarListener {
+@@ -311,7 +379,7 @@ public class MainSearchController implements SearchBarListener {
    }
  
    /** Calls {@link #hideDialpad(boolean)}, removes the search fragment and clears the dialpad. */
@@ -1948,7 +1957,7 @@ index 0852695..564f7df 100644
      LogUtil.enterBlock("MainSearchController.closeSearch");
      if (searchFragment == null) {
        LogUtil.e("MainSearchController.closeSearch", "Search fragment is null.");
-@@ -334,7 +393,7 @@ public class MainSearchController implements SearchBarListener {
+@@ -334,7 +402,7 @@ public class MainSearchController implements SearchBarListener {
        fab.show();
      }
      showBottomNav();
@@ -1957,7 +1966,7 @@ index 0852695..564f7df 100644
      toolbar.collapse(animate);
      activity.getSupportFragmentManager().beginTransaction().hide(searchFragment).commit();
  
-@@ -375,6 +434,15 @@ public class MainSearchController implements SearchBarListener {
+@@ -375,6 +443,15 @@ public class MainSearchController implements SearchBarListener {
      return isSearchVisible();
    }
  
@@ -1973,7 +1982,7 @@ index 0852695..564f7df 100644
    /** Closes the keyboard if necessary. */
    private void closeKeyboard() {
      if (searchFragment != null && searchFragment.isAdded()) {
-@@ -400,7 +468,7 @@ public class MainSearchController implements SearchBarListener {
+@@ -400,7 +477,7 @@ public class MainSearchController implements SearchBarListener {
      toolbar.expand(/* animate=*/ true, query, /* requestFocus */ true);
      toolbar.showKeyboard();
      hideBottomNav();
@@ -1982,7 +1991,7 @@ index 0852695..564f7df 100644
  
      FragmentTransaction transaction = activity.getSupportFragmentManager().beginTransaction();
      // Show Search
-@@ -530,6 +598,7 @@ public class MainSearchController implements SearchBarListener {
+@@ -530,6 +607,7 @@ public class MainSearchController implements SearchBarListener {
    }
  
    public void onRestoreInstanceState(Bundle savedInstanceState) {
@@ -1990,7 +1999,7 @@ index 0852695..564f7df 100644
      if (savedInstanceState.getBoolean(KEY_IS_FAB_HIDDEN, false)) {
        fab.hide();
      }
-@@ -544,11 +613,6 @@ public class MainSearchController implements SearchBarListener {
+@@ -544,11 +622,6 @@ public class MainSearchController implements SearchBarListener {
      }
    }
  
