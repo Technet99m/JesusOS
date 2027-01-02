@@ -641,10 +641,10 @@ index ab4e20498ca4580557386769f6541352294e2116..e200fe57e7ad21f55c80446143218d81
      }
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..6cbdd4660d710a6a733a7cc822d72676e9fb0991
+index 0000000000000000000000000000000000000000..e693d602417bccdc2dee360d5d0c3674b92187d2
 --- /dev/null
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/media/line/MediaLineViewModelTest.kt
-@@ -0,0 +1,524 @@
+@@ -0,0 +1,568 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -688,6 +688,7 @@ index 0000000000000000000000000000000000000000..6cbdd4660d710a6a733a7cc822d72676
 +import com.android.systemui.user.domain.interactor.selectedUserInteractor
 +import com.android.systemui.util.settings.fakeSettings
 +import com.google.common.truth.Truth.assertThat
++import kotlinx.coroutines.launch
 +import org.junit.Before
 +import org.junit.Test
 +import org.junit.runner.RunWith
@@ -1040,6 +1041,49 @@ index 0000000000000000000000000000000000000000..6cbdd4660d710a6a733a7cc822d72676
 +
 +            val callback = app.callback()
 +            callback.onSessionDestroyed()
++            assertThat(controls()).containsExactly("Previous", "Old", "Next").inOrder()
++            verify(app.controller).unregisterCallback(callback)
++        }
++
++    @Test
++    fun changeThatComesWhileTheSessionCloses_doesNotBringItBack() =
++        kosmos.runTest {
++            val app = App(PlaybackState.STATE_CONNECTING)
++            load("song", app.song())
++            val callback = app.callback()
++            val seen = mutableListOf<CharSequence?>()
++            val watching =
++                applicationCoroutineScope.launch {
++                    underTest.active.collect { line ->
++                        val button = line?.controls?.get(1)?.contentDescription
++                        seen += button
++                        if (button == "Old") callback.onPlaybackStateChanged(null)
++                    }
++                }
++
++            callback.onSessionDestroyed()
++            assertThat(seen).containsExactly(connecting(), "Old").inOrder()
++            assertThat(controls()).containsExactly("Previous", "Old", "Next").inOrder()
++            verify(app.controller).unregisterCallback(callback)
++            watching.cancel()
++        }
++
++    /** The line reads the state one last time, and the session closes meanwhile. */
++    @Test
++    fun sessionThatClosesWhileItIsRead_isCleared() =
++        kosmos.runTest {
++            val app = App(PlaybackState.STATE_PAUSED)
++            load("song", app.song())
++            assertThat(controls()).containsExactly("Previous", play(), "Next").inOrder()
++
++            val callback = app.callback()
++            val connecting = app.playbackState(PlaybackState.STATE_CONNECTING, position = 0)
++            whenever(app.controller.playbackState).thenAnswer {
++                callback.onSessionDestroyed()
++                connecting
++            }
++            callback.onPlaybackStateChanged(connecting)
++
 +            assertThat(controls()).containsExactly("Previous", "Old", "Next").inOrder()
 +            verify(app.controller).unregisterCallback(callback)
 +        }
@@ -5692,10 +5736,10 @@ index 0000000000000000000000000000000000000000..92487963c840899e0f14ae820dbe827c
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..92319984934086874a1d188914b6457e5e3c3bec
+index 0000000000000000000000000000000000000000..7b1e4ca1adf8b8b8214ab7d922d39b7a0087fd3e
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/media/line/MediaLineViewModel.kt
-@@ -0,0 +1,334 @@
+@@ -0,0 +1,335 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -5909,7 +5953,7 @@ index 0000000000000000000000000000000000000000..92319984934086874a1d188914b6457e
 +        emitAll(
 +            changes(controller)
 +                // Read only now, so that a late event never brings back an old state
-+                .map { alive -> if (alive) controller.playbackState else null }
++                .map { controller.playbackState }
 +                // Apps also report how far the song is, and that changes no button
 +                .distinctUntilChangedBy { state ->
 +                    state?.let {
@@ -5930,24 +5974,25 @@ index 0000000000000000000000000000000000000000..92319984934086874a1d188914b6457e
 +                            ?.let { Live(session, it.playOrPause) }
 +                }
 +        )
++        // The session is gone. This comes after any change that was still on its way.
++        emit(null)
 +    }
 +
-+    /** Now and whenever the playback state changes. False when the session is gone. */
-+    private fun changes(controller: MediaController): Flow<Boolean> = conflatedCallbackFlow {
++    /** Now and whenever the playback state changes. Ends when the session is gone. */
++    private fun changes(controller: MediaController): Flow<Unit> = conflatedCallbackFlow {
 +        val callback =
 +            object : MediaController.Callback() {
 +                override fun onPlaybackStateChanged(state: PlaybackState?) {
-+                    trySend(true)
++                    trySend(Unit)
 +                }
 +
 +                override fun onSessionDestroyed() {
-+                    trySend(false)
-+                    // This can come before registerCallback returns, and nothing may follow it
++                    // This can come before registerCallback returns. Nothing can be sent after it.
 +                    close()
 +                }
 +            }
 +        controller.registerCallback(callback, mainHandler)
-+        trySend(true)
++        trySend(Unit)
 +        awaitClose { controller.unregisterCallback(callback) }
 +    }
 +
