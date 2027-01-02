@@ -118,6 +118,37 @@ final class LiveAsk {
         return other != null && id.equals(other.id) && seen.equals(other.seen);
     }
 
+    /** The touch that a click comes from. Clicks of a keyboard or a screen reader have none. */
+    static final class Touch {
+        private boolean on, covered;
+        private long down;
+
+        /** {@code time} is when the finger went down. It also names the touch. */
+        void begin(long time, boolean obscured) {
+            on = true;
+            down = time;
+            covered = obscured;
+        }
+
+        /** Call after the click of this touch. Does nothing once another touch has begun. */
+        void end(long time) {
+            if (down == time) on = false;
+        }
+
+        long down() {
+            return down;
+        }
+
+        /** When a click that arrives {@code now} began. */
+        long began(long now) {
+            return on ? down : now;
+        }
+
+        boolean obscured() {
+            return on && covered;
+        }
+    }
+
     /**
      * Guards one shown request against a tap that wasn't meant for it: too soon after it appeared or
      * changed, while something covers it, or a second time.
@@ -140,8 +171,9 @@ final class LiveAsk {
             since = now;
         }
 
-        boolean takes(LiveAsk ask, boolean obscured, long now) {
-            if (ask == null || used || obscured || now - since < SETTLE_MS) return false;
+        /** {@code began} is when the finger went down, however late the tap arrives. */
+        boolean takes(LiveAsk ask, boolean obscured, long began) {
+            if (ask == null || used || obscured || began - since < SETTLE_MS) return false;
             if (!Objects.equals(ask.id, id) || !Objects.equals(ask.seen, seen)) return false;
             used = true;
             return true;

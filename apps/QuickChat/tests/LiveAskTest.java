@@ -70,6 +70,39 @@ public final class LiveAskTest {
         check(!g.takes(ask, false, 9100) && g.takes(ask, false, 9000 + Guard.SETTLE_MS));
     }
 
+    /** The finger has to go down on a button that has settled. When it goes up doesn't matter. */
+    private static void touches() {
+        LiveAsk ask = approval("access", "Exclude this app from Phone Use?", true);
+        LiveAsk.Touch touch = new LiveAsk.Touch();
+        Guard g = new Guard();
+        g.shown(ask, false, 0);
+        // Show all became Allow at 1000. Down 620 ms later, up after 740 ms, or much later still.
+        g.shown(ask, true, 1000);
+        touch.begin(1620, false);
+        check(!g.takes(ask, touch.obscured(), touch.began(1740)));
+        check(!g.takes(ask, touch.obscured(), touch.began(9000)));
+        // Down before the button was there at all.
+        touch.begin(900, false);
+        check(!g.takes(ask, touch.obscured(), touch.began(9000)));
+        // That touch is over. A screen reader or a keyboard clicks without one.
+        touch.end(900);
+        check(touch.began(1690) == 1690 && !g.takes(ask, touch.obscured(), touch.began(1690)));
+        check(g.takes(ask, touch.obscured(), touch.began(1700)));
+
+        g.again(2000);
+        touch.begin(2700, true);
+        check(touch.obscured() && !g.takes(ask, touch.obscured(), touch.began(2800)));
+        // The late end of one touch leaves the next one alone.
+        touch.begin(2750, true);
+        touch.end(2700);
+        check(touch.obscured() && touch.began(2900) == 2750);
+        touch.end(2750);
+        check(!touch.obscured() && touch.began(2900) == 2900);
+        touch.begin(2950, false);
+        check(g.takes(ask, touch.obscured(), touch.began(3000)));
+        check(!g.takes(ask, touch.obscured(), touch.began(3100)));
+    }
+
     /** The text in the field only goes to the request it was written for. */
     private static void draft() {
         Question why = new Question("why", "Why?", List.of(), false, true);
@@ -130,6 +163,7 @@ public final class LiveAskTest {
     public static void main(String[] args) {
         guard();
         approvals();
+        touches();
         draft();
         picks();
         diff();

@@ -80,8 +80,8 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
     /** Whether the small card hides a part of the open approval. */
     private boolean clipped;
 
-    /** Whether something lies over the button that is being pressed. */
-    private boolean obscured;
+    /** When the button was touched, and whether something lay over it. */
+    private final LiveAsk.Touch touch = new LiveAsk.Touch();
 
     LiveCard(LiveReply owner) {
         this.owner = owner;
@@ -241,6 +241,8 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         shownChat = null;
         typing = false;
         old.listen(null);
+        // The end of a touch never arrives in a window that is gone.
+        untouch(touch.down());
         if (owner.sheet == null)
             window.getSystemService(WindowManager.class).removeViewImmediate(host);
         window = null;
@@ -372,12 +374,17 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         @Override
         public boolean dispatchTouchEvent(MotionEvent event) {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
-                obscured =
+                touch.begin(
+                        event.getDownTime(),
                         (event.getFlags()
                                         & (MotionEvent.FLAG_WINDOW_IS_OBSCURED
                                                 | MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))
-                                != 0;
-            return super.dispatchTouchEvent(event);
+                                != 0);
+            boolean used = super.dispatchTouchEvent(event);
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+                untouch(event.getDownTime());
+            return used;
         }
 
         /** The keyboard only opens for a focused window, once it is connected to the field. */
@@ -386,6 +393,11 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             super.onWindowFocusChanged(focused);
             if (focused) post(LiveCard.this::keyboard);
         }
+    }
+
+    /** A button posts its click when the finger goes up. So this is posted too, after it. */
+    private void untouch(long down) {
+        app.getMainExecutor().execute(() -> touch.end(down));
     }
 
     /** Once for every prompt. After that it is the user who opens and closes the keyboard. */
@@ -911,7 +923,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                     if (act.label != R.string.live_close) owner.closing = false;
                     // The room may have changed since the button was drawn.
                     if ("accept".equals(act.how) && clips()) clip();
-                    else if (act.ask != null) owner.answer(act.ask, act.how, obscured);
+                    else if (act.ask != null) owner.answer(act.ask, act.how, touch);
                     else if (act.label == R.string.live_reply
                             || act.label == R.string.live_draft
                             || act.label == R.string.live_more)
