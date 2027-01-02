@@ -1,0 +1,1637 @@
+diff --git a/java/res/drawable/jesus_share_first_row.xml b/java/res/drawable/jesus_share_first_row.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..7e745fb85da885a0239c8dd5ee32cc5b4d818645
+--- /dev/null
++++ b/java/res/drawable/jesus_share_first_row.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<inset xmlns:android="http://schemas.android.com/apk/res/android"
++    android:insetLeft="10dp"
++    android:insetRight="10dp">
++    <shape>
++        <corners android:radius="8dp" />
++        <solid android:color="@color/materialColorPrimary" />
++    </shape>
++</inset>
+diff --git a/java/res/drawable/jesus_share_search_bg.xml b/java/res/drawable/jesus_share_search_bg.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..dfa4087e2f00e536c44d15cc8bd7d3f2d102c152
+--- /dev/null
++++ b/java/res/drawable/jesus_share_search_bg.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item>
++        <color android:color="@color/chooser_grid_layout_background" />
++    </item>
++    <item
++        android:height="1dp"
++        android:gravity="top|fill_horizontal"
++        android:left="10dp"
++        android:right="10dp">
++        <shape>
++            <solid android:color="@color/materialColorOutlineVariant" />
++        </shape>
++    </item>
++</layer-list>
+diff --git a/java/res/layout/chooser_grid_item_hover.xml b/java/res/layout/chooser_grid_item_hover.xml
+index bdcd97fd84901fcaa6c2d63dad01176d0425f967..2992ec70d0fba0d2e845070c0486192e1d3e2a99 100644
+--- a/java/res/layout/chooser_grid_item_hover.xml
++++ b/java/res/layout/chooser_grid_item_hover.xml
+@@ -17,60 +17,57 @@
+ */
+ -->
+ <com.android.intentresolver.widget.ChooserTargetItemView
+-              xmlns:android="http://schemas.android.com/apk/res/android"
+-              xmlns:androidprv="http://schemas.android.com/apk/prv/res/android"
+-              xmlns:app="http://schemas.android.com/apk/res-auto"
+-              android:id="@+id/item"
+-              android:orientation="vertical"
+-              android:layout_width="match_parent"
+-              android:layout_height="wrap_content"
+-              android:minHeight="100dp"
+-              android:gravity="top|center_horizontal"
+-              android:paddingVertical="@dimen/grid_padding_vertical_hover"
+-              android:paddingHorizontal="@dimen/grid_padding_horizontal_hover"
+-              android:focusable="true"
+-              android:defaultFocusHighlightEnabled="false"
+-              app:focusOutlineWidth="@dimen/chooser_item_focus_outline_width"
+-              app:focusOutlineCornerRadius="@dimen/chooser_item_focus_outline_corner_radius"
+-              app:focusOutlineColor="@color/materialColorSecondaryFixed"
+-              app:focusInnerOutlineColor="@color/materialColorOnSecondaryFixedVariant">
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/item"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:defaultFocusHighlightEnabled="false"
++    android:focusable="true"
++    android:gravity="center_vertical"
++    android:minHeight="60dp"
++    android:orientation="horizontal"
++    android:paddingHorizontal="22dp"
++    app:focusInnerOutlineColor="@color/materialColorOnSecondaryFixedVariant"
++    app:focusOutlineColor="@color/materialColorSecondaryFixed"
++    app:focusOutlineCornerRadius="@dimen/chooser_item_focus_outline_corner_radius"
++    app:focusOutlineWidth="@dimen/chooser_item_focus_outline_width">
+ 
+-    <ImageView android:id="@android:id/icon"
+-               android:layout_width="@dimen/chooser_icon_width_with_padding"
+-               android:layout_height="@dimen/chooser_icon_height_with_padding"
+-               android:paddingHorizontal="@dimen/chooser_icon_horizontal_padding"
+-               android:paddingBottom="@dimen/chooser_icon_vertical_padding"
+-               android:scaleType="fitCenter" />
++    <ImageView
++        android:id="@android:id/icon"
++        android:layout_width="36dp"
++        android:layout_height="36dp"
++        android:scaleType="fitCenter" />
+ 
+-    <!-- NOTE: for id/text1 and id/text2 below set the width to match parent as a workaround for
+-         b/269395540 i.e. prevent views bounds change during a transition animation. It does not
+-         affect pinned views as we change their layout parameters programmatically (but that's even
+-         more narrow possibility and it's not clear if the root cause or the bug would affect it).
+-    -->
+-    <!-- App name or Direct Share target name, DS set to 2 lines -->
+-    <com.android.intentresolver.widget.BadgeTextView
+-              android:id="@android:id/text1"
+-              android:layout_width="match_parent"
+-              android:layout_height="wrap_content"
+-              android:textAppearance="?android:attr/textAppearanceSmall"
+-              android:textColor="@color/chooser_grid_item_text1_color"
+-              android:textSize="@dimen/chooser_grid_target_name_text_size"
+-              android:fontFamily="variable-title-small"
+-              android:textStyle="normal"
+-              android:maxLines="1"
+-              android:ellipsize="end" />
++    <!-- The list changes the width of the name for pinned apps, so its share of the row is set here -->
++    <FrameLayout
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="14dp"
++        android:layout_weight="1">
+ 
+-    <!-- Activity name if set, gone for Direct Share targets -->
+-    <TextView android:id="@android:id/text2"
+-              android:textAppearance="?android:attr/textAppearanceSmall"
+-              android:textSize="@dimen/chooser_grid_activity_name_text_size"
+-              android:textColor="@color/chooser_grid_item_text2_color"
+-              android:fontFamily="variable-title-small"
+-              android:textStyle="normal"
+-              android:layout_width="match_parent"
+-              android:layout_height="wrap_content"
+-              android:lines="1"
+-              android:gravity="top|center_horizontal"
+-              android:ellipsize="end"/>
++        <com.android.intentresolver.widget.BadgeTextView
++            android:id="@android:id/text1"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:ellipsize="end"
++            android:maxLines="1"
++            android:textAppearance="@android:style/TextAppearance.DeviceDefault"
++            android:textColor="@color/chooser_grid_item_text1_color"
++            android:textSize="17sp" />
++    </FrameLayout>
++
++    <!-- The app of a person, or the activity of an app if it has its own name -->
++    <TextView
++        android:id="@android:id/text2"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="10dp"
++        android:ellipsize="end"
++        android:maxLines="1"
++        android:maxWidth="130dp"
++        android:textAppearance="@android:style/TextAppearance.DeviceDefault"
++        android:textColor="@color/chooser_grid_item_text2_color"
++        android:textSize="12sp" />
+ 
+ </com.android.intentresolver.widget.ChooserTargetItemView>
+diff --git a/java/res/layout/chooser_grid_preview.xml b/java/res/layout/chooser_grid_preview.xml
+index 978033e0bbc9f2ff177d9d5c01c8492164e041f8..e350d4c75e54609aaf4b34374b307dd869164994 100644
+--- a/java/res/layout/chooser_grid_preview.xml
++++ b/java/res/layout/chooser_grid_preview.xml
+@@ -34,38 +34,29 @@
+         android:maxWidth="@dimen/chooser_width"
+         android:id="@androidprv:id/contentPanel">
+ 
+-        <RelativeLayout
+-            android:id="@androidprv:id/chooser_header"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:minHeight="@*android:dimen/config_bottomDialogCornerRadius"
+-            app:layout_alwaysShow="true"
+-            android:elevation="0dp"
+-            android:visibility="@integer/chooser_header_for_preview_visibility"
+-            android:background="@drawable/bottomsheet_background">
+-
+-            <View
+-                android:id="@+id/drag"
+-                android:layout_width="64dp"
+-                android:layout_height="4dp"
+-                android:background="@drawable/ic_drag_handle"
+-                android:layout_marginTop="@dimen/chooser_edge_margin_thin"
+-                android:layout_marginBottom="@dimen/chooser_edge_margin_thin"
+-                android:layout_centerHorizontal="true"
+-                android:layout_alignParentTop="true" />
++        <FrameLayout
++        android:id="@androidprv:id/chooser_header"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        app:layout_alwaysShow="true"
++        android:visibility="@integer/chooser_header_for_preview_visibility">
+ 
+-            <TextView android:id="@android:id/title"
+-                      android:layout_height="wrap_content"
+-                      android:layout_width="wrap_content"
+-                      android:textAppearance="@android:style/TextAppearance.DeviceDefault.WindowTitle"
+-                      android:gravity="center"
+-                      android:paddingBottom="@dimen/chooser_view_spacing"
+-                      android:paddingLeft="24dp"
+-                      android:paddingRight="24dp"
+-                      android:visibility="gone"
+-                      android:layout_below="@+id/drag"
+-                      android:layout_centerHorizontal="true"/>
+-        </RelativeLayout>
++        <!-- Sits in the border that the drawer draws -->
++        <TextView
++            android:id="@+id/jesus_frame_title"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_marginHorizontal="14dp"
++            android:paddingHorizontal="6dp"
++            android:background="@color/chooser_grid_layout_background"
++            android:ellipsize="end"
++            android:maxLines="1"
++            android:text="@string/jesus_share"
++            android:textAppearance="@android:style/TextAppearance.DeviceDefault"
++            android:textColor="@color/materialColorPrimary"
++            android:textSize="13sp"
++            android:textStyle="bold" />
++    </FrameLayout>
+ 
+         <LinearLayout
+             android:layout_width="match_parent"
+@@ -167,6 +158,9 @@
+             android:visibility="gone"
+             app:layout_alwaysShow="true"
+             app:layout_ignoreOffset="true"/>
+-    </com.android.intentresolver.widget.ResolverDrawerLayout>
++
++    <include layout="@layout/jesus_share_search" />
++
++</com.android.intentresolver.widget.ResolverDrawerLayout>
+ 
+ </FrameLayout>
+\ No newline at end of file
+diff --git a/java/res/layout/chooser_grid_scrollable_preview.xml b/java/res/layout/chooser_grid_scrollable_preview.xml
+index b00a85f20902e15c12bc5d695fcec9040a7d8c17..1f39b61bba715a231dafe7aeaf9bcca3b6398584 100644
+--- a/java/res/layout/chooser_grid_scrollable_preview.xml
++++ b/java/res/layout/chooser_grid_scrollable_preview.xml
+@@ -29,37 +29,29 @@
+     android:maxWidth="@dimen/chooser_width"
+     android:id="@androidprv:id/contentPanel">
+ 
+-    <RelativeLayout
++    <FrameLayout
+         android:id="@androidprv:id/chooser_header"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         app:layout_alwaysShow="true"
+-        android:elevation="0dp"
+-        android:visibility="@integer/chooser_header_for_preview_visibility"
+-        android:background="@drawable/bottomsheet_background">
++        android:visibility="@integer/chooser_header_for_preview_visibility">
+ 
+-        <View
+-            android:id="@androidprv:id/drag"
+-            android:layout_width="64dp"
+-            android:layout_height="4dp"
+-            android:background="@drawable/ic_drag_handle"
+-            android:layout_marginTop="@dimen/chooser_edge_margin_thin"
+-            android:layout_marginBottom="@dimen/chooser_edge_margin_thin"
+-            android:layout_centerHorizontal="true"
+-            android:layout_alignParentTop="true" />
+-
+-        <TextView android:id="@android:id/title"
+-                  android:layout_height="wrap_content"
+-                  android:layout_width="wrap_content"
+-                  android:textAppearance="@android:style/TextAppearance.DeviceDefault.WindowTitle"
+-                  android:gravity="center"
+-                  android:paddingBottom="@dimen/chooser_view_spacing"
+-                  android:paddingLeft="24dp"
+-                  android:paddingRight="24dp"
+-                  android:visibility="gone"
+-                  android:layout_below="@androidprv:id/drag"
+-                  android:layout_centerHorizontal="true"/>
+-    </RelativeLayout>
++        <!-- Sits in the border that the drawer draws -->
++        <TextView
++            android:id="@+id/jesus_frame_title"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_marginHorizontal="14dp"
++            android:paddingHorizontal="6dp"
++            android:background="@color/chooser_grid_layout_background"
++            android:ellipsize="end"
++            android:maxLines="1"
++            android:text="@string/jesus_share"
++            android:textAppearance="@android:style/TextAppearance.DeviceDefault"
++            android:textColor="@color/materialColorPrimary"
++            android:textSize="13sp"
++            android:textStyle="bold" />
++    </FrameLayout>
+ 
+     <LinearLayout
+         android:layout_width="match_parent"
+@@ -150,4 +142,6 @@
+ 
+     </com.android.intentresolver.widget.ChooserNestedScrollView>
+ 
++    <include layout="@layout/jesus_share_search" />
++
+ </com.android.intentresolver.widget.ResolverDrawerLayout>
+diff --git a/java/res/layout/jesus_share_search.xml b/java/res/layout/jesus_share_search.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..52bd6810d25cb3f1c0f13a4990b02ca3b96d2b12
+--- /dev/null
++++ b/java/res/layout/jesus_share_search.xml
+@@ -0,0 +1,49 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- Stays at the bottom of the frame while the list above it moves -->
++<LinearLayout
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/jesus_share_search"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    app:layout_alwaysShow="true"
++    app:layout_ignoreOffset="true"
++    android:background="@drawable/jesus_share_search_bg"
++    android:gravity="center_vertical"
++    android:minHeight="56dp"
++    android:orientation="horizontal"
++    android:paddingHorizontal="20dp">
++
++    <TextView
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:importantForAccessibility="no"
++        android:text=">"
++        android:textAppearance="@android:style/TextAppearance.DeviceDefault"
++        android:textColor="@color/materialColorPrimary"
++        android:textSize="16sp"
++        android:textStyle="bold"
++        tools:ignore="HardcodedText"
++        xmlns:tools="http://schemas.android.com/tools" />
++
++    <EditText
++        android:id="@+id/jesus_share_search_input"
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_weight="1"
++        android:background="@null"
++        android:hint="@string/jesus_share_search"
++        android:imeOptions="actionGo|flagNoExtractUi|flagNoPersonalizedLearning"
++        android:inputType="textNoSuggestions"
++        android:minHeight="48dp"
++        android:paddingHorizontal="10dp"
++        android:paddingVertical="0dp"
++        android:textAppearance="@android:style/TextAppearance.DeviceDefault"
++        android:textColor="@color/materialColorOnSurface"
++        android:textColorHint="@color/materialColorOnSurfaceVariant"
++        android:textSize="16sp" />
++</LinearLayout>
+diff --git a/java/res/values/colors.xml b/java/res/values/colors.xml
+index 1c3eea18d551d8928830130a7daaafff7cb023bf..bf0e1cb7d5b6a4c26bd0ae5e162c3b357e31cfa7 100644
+--- a/java/res/values/colors.xml
++++ b/java/res/values/colors.xml
+@@ -25,8 +25,8 @@
+     <color name="chooser_action_button_drawable_tint_color">@color/materialColorOnSurface</color>
+     <color name="chooser_action_button_text_color">@color/materialColorOnSurface</color>
+     <color name="chooser_content_preview_rounded_color">@color/materialColorSurfaceContainerHigh</color>
+-    <color name="chooser_grid_layout_background">@color/materialColorSurfaceContainer</color>
+-    <color name="chooser_grid_preview_background">@color/materialColorSurfaceContainer</color>
++    <color name="chooser_grid_layout_background">@color/materialColorSurface</color>
++    <color name="chooser_grid_preview_background">@color/materialColorSurface</color>
+     <color name="chooser_grid_item_text1_color">@color/materialColorOnSurface</color>
+     <color name="chooser_grid_item_text2_color">@color/materialColorOnSurfaceVariant</color>
+     <color name="content_preview_filename_text_color">@color/materialColorOnSurface</color>
+diff --git a/java/res/values/jesus.xml b/java/res/values/jesus.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..3e249048d66d6194a52585215ecb2ff9c50a6f6d
+--- /dev/null
++++ b/java/res/values/jesus.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++    <string name="jesus_share">share</string>
++    <!-- The title when a link is shared, with the name of its site -->
++    <string name="jesus_share_link">share <xliff:g id="site" example="wiki.archlinux.org">%1$s</xliff:g></string>
++    <string name="jesus_share_search">search people and apps</string>
++    <dimen name="jesus_frame_margin">16dp</dimen>
++    <dimen name="jesus_frame_margin_bottom">12dp</dimen>
++    <dimen name="jesus_frame_radius">14dp</dimen>
++    <color name="jesus_share_frame">@color/materialColorPrimary</color>
++    <color name="jesus_share_first_text">@color/materialColorOnPrimary</color>
++</resources>
+diff --git a/java/src/com/android/intentresolver/ChooserActivity.java b/java/src/com/android/intentresolver/ChooserActivity.java
+index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..eb0bbbfab0d8f57a45fd85149c7bba1f2ef8c1f2 100644
+--- a/java/src/com/android/intentresolver/ChooserActivity.java
++++ b/java/src/com/android/intentresolver/ChooserActivity.java
+@@ -70,7 +70,9 @@ import android.os.Trace;
+ import android.os.UserHandle;
+ import android.service.chooser.ChooserTarget;
+ import android.stats.devicepolicy.DevicePolicyEnums;
++import android.text.Editable;
+ import android.text.TextUtils;
++import android.text.TextWatcher;
+ import android.util.Log;
+ import android.util.Slog;
+ import android.view.KeyEvent;
+@@ -83,6 +85,7 @@ import android.view.WindowInsets;
+ import android.view.WindowManager;
+ import android.widget.TabHost;
+ import android.widget.TabWidget;
++import android.widget.EditText;
+ import android.widget.TextView;
+ import android.widget.Toast;
+ 
+@@ -236,6 +239,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+     /** See {@link #setRetainInOnStop}. */
+     private boolean mRetainInOnStop;
+     protected Insets mSystemWindowInsets = null;
++    @Nullable private Insets mRealWindowInsets = null;
+     private ResolverActivity.PickTargetOptionRequest mPickOptionRequest;
+ 
+     @Nullable
+@@ -302,6 +306,11 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+     private int mCurrAvailableWidth = 0;
+     private int mMaxTargetsPerRow = 1;
+ 
++    // A list instead of a grid. mMaxTargetsPerRow stays: Android also ranks that many targets.
++    private static final int COLUMNS = 1;
++    private static final int ROWS_WHEN_COLLAPSED = 6;
++    private String mQuery = "";
++
+     private static final int MAX_LOG_RANK_POSITION = 12;
+ 
+     private SharedPreferences mPinnedSharedPrefs;
+@@ -758,6 +767,100 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+         }
+     }
+ 
++    /** The frame with its title, and the search line at its bottom. */
++    private void setUpFrame(ResolverDrawerLayout rdl) {
++        final TextView title = rdl.requireViewById(R.id.jesus_frame_title);
++        final String site = getSharedSite();
++        if (site != null) {
++            title.setText(getString(R.string.jesus_share_link, site));
++        }
++        rdl.setFrame(
++                rdl.requireViewById(com.android.internal.R.id.chooser_header),
++                title,
++                getColor(R.color.chooser_grid_layout_background),
++                getColor(R.color.jesus_share_frame));
++
++        if (isInteractiveSession()) {
++            // The app behind keeps the keyboard
++            rdl.requireViewById(R.id.jesus_share_search).setVisibility(View.GONE);
++            return;
++        }
++        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
++                | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
++        final EditText search = rdl.requireViewById(R.id.jesus_share_search_input);
++        search.addTextChangedListener(new TextWatcher() {
++            @Override
++            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
++            }
++
++            @Override
++            public void onTextChanged(CharSequence s, int start, int before, int count) {
++            }
++
++            @Override
++            public void afterTextChanged(Editable s) {
++                mQuery = s.toString();
++                applyQuery();
++            }
++        });
++        search.setOnEditorActionListener((view, action, event) -> {
++            if (event == null
++                    || (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)) {
++                selectFirstFound();
++            }
++            return true;
++        });
++    }
++
++    /** The name of the site, if a link and nothing else is shared. */
++    @Nullable
++    private String getSharedSite() {
++        final CharSequence text = mRequest.getSharedText();
++        if (text == null) {
++            return null;
++        }
++        final String link = text.toString().trim();
++        if (!link.startsWith("https://") && !link.startsWith("http://")) {
++            return null;
++        }
++        for (int i = 0; i < link.length(); i++) {
++            if (Character.isWhitespace(link.charAt(i))) {
++                return null;
++            }
++        }
++        final String host = Uri.parse(link).getHost();
++        return TextUtils.isEmpty(host) ? null : host;
++    }
++
++    private void applyQuery() {
++        for (int i = 0, count = mChooserMultiProfilePagerAdapter.getItemCount(); i < count; i++) {
++            mChooserMultiProfilePagerAdapter.getPageAdapterForIndex(i)
++                    .getListAdapter().setQuery(mQuery);
++        }
++        final RecyclerView list = mChooserMultiProfilePagerAdapter.getActiveAdapterView();
++        if (list != null) {
++            list.scrollToPosition(0);
++        }
++        // Leaves the room between the title and the keyboard to what was found
++        if (mChooserContentPreviewUi != null) {
++            updateStickyContentPreview();
++        }
++        if (mResolverDrawerLayout != null) {
++            mResolverDrawerLayout.requestLayout();
++        }
++    }
++
++    /** Enter takes the marked row, but only after a search and only if it is not about to move. */
++    private void selectFirstFound() {
++        final ChooserGridAdapter rows = mChooserMultiProfilePagerAdapter.getCurrentRootAdapter();
++        if (mQuery.isBlank() || rows == null || rows.getItemCount() == 0
++                || rows.haveRowsJustMoved() || !rows.getListAdapter().areAppTargetsReady()
++                || !rows.getListAdapter().isFirstFoundCertain()) {
++            return;
++        }
++        startSelected(0, false, true);
++    }
++
+     private ResolverDrawerLayout initializeResolverDrawerLayout() {
+         final ResolverDrawerLayout rdl = requireViewById(com.android.internal.R.id.contentPanel);
+         rdl.setOnDismissedListener(() -> {
+@@ -787,6 +890,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+         }
+ 
+         rdl.setCollapsibleHeightReservedDelegate(this::syncHandleLayoutChange);
++        setUpFrame(rdl);
+ 
+         rdl.setOnExpandedChangedListener(
+                 isExpanded -> {
+@@ -988,6 +1092,8 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+         for (int i = 0, count = mChooserMultiProfilePagerAdapter.getItemCount(); i < count; i++) {
+             mChooserMultiProfilePagerAdapter.getPageAdapterForIndex(i)
+                     .getListAdapter().setAnimateItems(false);
++            mChooserMultiProfilePagerAdapter.getPageAdapterForIndex(i)
++                    .getListAdapter().setQuery(mQuery);
+         }
+ 
+         if (mPackageMonitorsRegistered) {
+@@ -1032,9 +1138,9 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+             }
+         }
+         setTabsViewEnabled(false);
+-        if (mSystemWindowInsets != null) {
++        if (mRealWindowInsets != null) {
+             mDrawerUiModeController.applyInsets(
+-                    mChooserMultiProfilePagerAdapter, mSystemWindowInsets);
++                    mChooserMultiProfilePagerAdapter, mRealWindowInsets);
+         }
+     }
+ 
+@@ -1172,7 +1278,8 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+      * @return {@code true} if a resolved target is autolaunched, otherwise {@code false}
+      */
+     private boolean maybeAutolaunchActivity() {
+-        if (isInteractiveSession()) {
++        // Nothing opens on its own while the user searches
++        if (isInteractiveSession() || !mQuery.isBlank()) {
+             return false;
+         }
+         int numberOfProfiles = mChooserMultiProfilePagerAdapter.getItemCount();
+@@ -1231,7 +1338,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+             return;
+         }
+         if (!mProfiles.getWorkProfilePresent()
+-                && listAdapter.getCount() == 0 && listAdapter.getPlaceholderCount() == 0) {
++                && listAdapter.getTotalCount() == 0 && listAdapter.getPlaceholderCount() == 0) {
+             final TextView titleView = findViewById(com.android.internal.R.id.title);
+             if (titleView != null) {
+                 titleView.setVisibility(View.GONE);
+@@ -1671,7 +1778,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+                 launchedAs.getType().ordinal(),
+                 profileHelper.getWorkHandle(),
+                 profileHelper.getCloneHandle(),
+-                maxTargetsPerRow,
++                COLUMNS,
+                 expandDrawerDelegate);
+     }
+ 
+@@ -1745,9 +1852,9 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+         } else {
+             mDrawerUiModeController.switchToBottomsheet();
+         }
+-        if (mSystemWindowInsets != null) {
++        if (mRealWindowInsets != null) {
+             mDrawerUiModeController.applyInsets(
+-                    mChooserMultiProfilePagerAdapter, mSystemWindowInsets);
++                    mChooserMultiProfilePagerAdapter, mRealWindowInsets);
+         }
+         if (mViewPager.isLayoutRtl()) {
+             mChooserMultiProfilePagerAdapter.setupViewPager(mViewPager);
+@@ -1755,7 +1862,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+ 
+         mShouldDisplayLandscape = shouldDisplayLandscape(newConfig.orientation);
+         mMaxTargetsPerRow = getResources().getInteger(R.integer.config_chooser_max_targets_per_row);
+-        mChooserMultiProfilePagerAdapter.setMaxTargetsPerRow(mMaxTargetsPerRow);
++        mChooserMultiProfilePagerAdapter.setMaxTargetsPerRow(COLUMNS);
+         adjustMaxPreviewWidth();
+         adjustPreviewWidth(newConfig.orientation, null);
+         updateStickyContentPreview();
+@@ -1945,6 +2052,15 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+         return !target.isSuspended();
+     }
+ 
++    /** Starts one of the activities of a stack, or nothing if the list no longer has the stack. */
++    void startSelectedFromStack(MultiDisplayResolveInfo stack, int which) {
++        final int position = mChooserMultiProfilePagerAdapter.getActiveListAdapter()
++                .selectFromStack(stack, which);
++        if (position != ChooserListAdapter.NO_POSITION) {
++            startSelected(position, false, true);
++        }
++    }
++
+     @Override
+     public void startSelected(int which, /* unused */ boolean always, boolean filtered) {
+         ChooserListAdapter currentListAdapter =
+@@ -1964,7 +2080,6 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+                 ChooserStackedAppDialogFragment.show(
+                         getSupportFragmentManager(),
+                         mti,
+-                        which,
+                         targetInfo.getResolveInfo().userHandle);
+                 return;
+             }
+@@ -2232,7 +2347,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+                 chooserListAdapter,
+                 /*shouldShowDirectTargets =*/ shouldShowContentPreview()
+                         && !ActivityManager.isLowRamDeviceStatic(),
+-                mMaxTargetsPerRow);
++                COLUMNS);
+     }
+ 
+     @VisibleForTesting
+@@ -2494,8 +2609,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+             // the resolver list doesn't get populated, such as b/150922090, b/150918223
+             // and b/150936654
+             recyclerView.setAdapter(gridAdapter);
+-            ((GridLayoutManager) recyclerView.getLayoutManager()).setSpanCount(
+-                    mMaxTargetsPerRow);
++            ((GridLayoutManager) recyclerView.getLayoutManager()).setSpanCount(COLUMNS);
+ 
+             updateTabPadding();
+         }
+@@ -2537,7 +2651,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+         }
+ 
+         if (recyclerView.getVisibility() == View.VISIBLE) {
+-            rowsToShow = Math.min(4, rowsToShow);
++            rowsToShow = Math.min(ROWS_WHEN_COLLAPSED, rowsToShow);
+             boolean shouldShowExtraRow = shouldShowExtraRow(rowsToShow);
+             for (int i = 0, childCount = recyclerView.getChildCount();
+                     i < childCount && rowsToShow > 0; i++) {
+@@ -2807,7 +2921,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+         }
+         ResolverListAdapter adapter = mChooserMultiProfilePagerAdapter.getListAdapterForUserHandle(
+                 UserHandle.of(UserHandle.myUserId()));
+-        boolean isEmpty = adapter == null || adapter.getCount() == 0;
++        boolean isEmpty = adapter == null || adapter.getTotalCount() == 0;
+         return !isEmpty || shouldShowContentPreviewWhenEmpty();
+     }
+ 
+@@ -2831,7 +2945,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+     }
+ 
+     private void updateStickyContentPreview() {
+-        if (shouldShowStickyContentPreview()) {
++        if (shouldShowStickyContentPreview() && mQuery.isBlank()) {
+             // The sticky content preview is only shown when we show the work and personal tabs.
+             // We don't show it in landscape as otherwise there is no room for scrolling.
+             // If the sticky content preview will be shown at some point with orientation change,
+@@ -2917,8 +3031,12 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
+     }
+ 
+     protected WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+-        mSystemWindowInsets = insets.getInsets(WindowInsets.Type.systemBars());
+-        mDrawerUiModeController.applyInsets(mChooserMultiProfilePagerAdapter, mSystemWindowInsets);
++        final Insets real = insets.getInsets(
++                WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
++        mRealWindowInsets = real;
++        mDrawerUiModeController.applyInsets(mChooserMultiProfilePagerAdapter, real);
++        // The drawer already ends above the navigation bar
++        mSystemWindowInsets = Insets.of(real.left, real.top, real.right, 0);
+         mChooserMultiProfilePagerAdapter
+                 .setEmptyStateBottomOffset(mSystemWindowInsets.bottom);
+ 
+diff --git a/java/src/com/android/intentresolver/ChooserListAdapter.java b/java/src/com/android/intentresolver/ChooserListAdapter.java
+index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e91133430e 100644
+--- a/java/src/com/android/intentresolver/ChooserListAdapter.java
++++ b/java/src/com/android/intentresolver/ChooserListAdapter.java
+@@ -61,8 +61,10 @@ import com.android.internal.config.sysui.SystemUiDeviceConfigFlags;
+ import com.google.common.collect.ImmutableList;
+ 
+ import java.util.ArrayList;
++import java.util.Arrays;
+ import java.util.HashSet;
+ import java.util.List;
++import java.util.Locale;
+ import java.util.Map;
+ import java.util.Objects;
+ import java.util.Set;
+@@ -158,6 +160,13 @@ public class ChooserListAdapter extends ResolverListAdapter {
+             };
+ 
+     private boolean mAnimateItems = true;
++
++    // What the search line finds. People come first, then apps. Empty query: Android's own list.
++    private String mQuery = "";
++    private boolean mQueryChanging = false;
++    private final List<TargetInfo> mFoundPeople = new ArrayList<>();
++    private final List<TargetInfo> mFoundApps = new ArrayList<>();
++
+     private boolean mTargetsEnabled = true;
+     private boolean mDirectTargetsEnabled = true;
+ 
+@@ -343,6 +352,88 @@ public class ChooserListAdapter extends ResolverListAdapter {
+         }
+     }
+ 
++    /** Show only the people and apps that match. */
++    public void setQuery(String query) {
++        final String trimmed = query.trim();
++        if (trimmed.equals(mQuery)) {
++            return;
++        }
++        mQuery = trimmed;
++        mQueryChanging = true;
++        notifyDataSetChanged();
++        mQueryChanging = false;
++    }
++
++    /** Whether the list changes now because of the user's typing. */
++    public boolean isQueryChanging() {
++        return mQueryChanging;
++    }
++
++    private boolean isSearching() {
++        return !mQuery.isEmpty();
++    }
++
++    /**
++     * Whether Enter may take the first row of a search. Something sent to the wrong person cannot be
++     * taken back, so a person must be the only result. Otherwise it needs a tap. Rows that cannot
++     * be tapped now, such as people kept while the list loads again, cannot be taken either.
++     */
++    public boolean isFirstFoundCertain() {
++        return isSearching() && mTargetsEnabled && (mFoundPeople.isEmpty()
++                ? !mFoundApps.isEmpty()
++                : mDirectTargetsEnabled && mFoundPeople.size() == 1 && mFoundApps.isEmpty());
++    }
++
++    @Override
++    public void notifyDataSetChanged() {
++        // The constructor of a superclass may come here before the lists exist
++        if (mFoundPeople != null && mFoundApps != null) {
++            find();
++        }
++        super.notifyDataSetChanged();
++    }
++
++    private void find() {
++        mFoundPeople.clear();
++        mFoundApps.clear();
++        if (!isSearching()) {
++            return;
++        }
++        if (hasSendAction(getTargetIntent()) && !ActivityManager.isLowRamDeviceStatic()) {
++            for (TargetInfo person : mServiceTargets) {
++                // Only by their own name. The name of an app finds the app, not someone to send to.
++                if (person.isSelectableTargetInfo() && matches(person.getDisplayLabel())) {
++                    mFoundPeople.add(person);
++                }
++            }
++        }
++        if (!mSortedList.isEmpty()) {
++            addMatches(mSortedList);
++        } else {
++            addMatches(mCallerTargets);
++            addMatches(Arrays.asList(getDisplayResolveInfos()));
++        }
++    }
++
++    private void addMatches(List<DisplayResolveInfo> apps) {
++        for (DisplayResolveInfo app : apps) {
++            if (matches(app.getDisplayLabel()) || matches(app.getExtendedInfo())) {
++                mFoundApps.add(app);
++            }
++        }
++    }
++
++    private boolean matches(@Nullable CharSequence label) {
++        return label != null && label.toString().toLowerCase(Locale.getDefault())
++                .contains(mQuery.toLowerCase(Locale.getDefault()));
++    }
++
++    @Nullable
++    private static CharSequence appName(TargetInfo person) {
++        final DisplayResolveInfo app = person.getDisplayResolveInfo();
++        return app == null ? null : app.getDisplayLabel();
++    }
++
+     public void setAnimateItems(boolean animateItems) {
+         mAnimateItems = animateItems;
+     }
+@@ -392,6 +483,27 @@ public class ChooserListAdapter extends ResolverListAdapter {
+         final CharSequence displayLabel = Objects.requireNonNullElse(info.getDisplayLabel(), "");
+         final CharSequence extendedInfo = Objects.requireNonNullElse(info.getExtendedInfo(), "");
+         holder.bindLabel(displayLabel, extendedInfo);
++        // One line each: the row's height is fixed before its text is known
++        holder.text.setMaxLines(1);
++        if (info.isSelectableTargetInfo() && !TextUtils.isEmpty(appName(info))) {
++            holder.text2.setText(appName(info));
++            holder.text2.setVisibility(View.VISIBLE);
++        }
++        // In a search the mark says what Enter takes
++        final boolean isFirst = position == 0 && (!isSearching() || isFirstFoundCertain())
++                && (info.isSelectableTargetInfo() || info.isDisplayResolveInfo()
++                        || info.isMultiDisplayResolveInfo());
++        if (isFirst) {
++            // The background's insets would become the padding
++            final int left = view.getPaddingLeft(), top = view.getPaddingTop();
++            final int right = view.getPaddingRight(), bottom = view.getPaddingBottom();
++            view.setBackgroundResource(R.drawable.jesus_share_first_row);
++            view.setPadding(left, top, right, bottom);
++        }
++        holder.text.setTextColor(mContext.getColor(isFirst
++                ? R.color.jesus_share_first_text : R.color.chooser_grid_item_text1_color));
++        holder.text2.setTextColor(mContext.getColor(isFirst
++                ? R.color.jesus_share_first_text : R.color.chooser_grid_item_text2_color));
+         if (mAnimateItems && !TextUtils.isEmpty(displayLabel)) {
+             mAnimationTracker.animateLabel(holder.text, info);
+         }
+@@ -598,8 +710,16 @@ public class ChooserListAdapter extends ResolverListAdapter {
+ 
+     @Override
+     public int getCount() {
+-        return getRankedTargetCount() + getAlphaTargetCount()
+-                + getSelectableServiceTargetCount() + getCallerTargetCount();
++        if (isSearching()) {
++            return mFoundPeople.size() + mFoundApps.size();
++        }
++        return getTotalCount();
++    }
++
++    @Override
++    public int getTotalCount() {
++        return countRanked() + countAlpha()
++                + getSelectableServiceTargetCount() + mCallerTargets.size();
+     }
+ 
+     @Override
+@@ -609,11 +729,14 @@ public class ChooserListAdapter extends ResolverListAdapter {
+             // TODO: what does this condition mean?
+             appTargets = appTargets + mMaxRankedTargets;
+         }
+-        return appTargets + getSelectableServiceTargetCount() + getCallerTargetCount();
++        return appTargets + getSelectableServiceTargetCount() + mCallerTargets.size();
+     }
+ 
+ 
+     public int getCallerTargetCount() {
++        if (isSearching()) {
++            return 0;
++        }
+         return mCallerTargets.size();
+     }
+ 
+@@ -637,6 +760,13 @@ public class ChooserListAdapter extends ResolverListAdapter {
+     }
+ 
+     public int getServiceTargetCount() {
++        if (isSearching()) {
++            return mFoundPeople.size();
++        }
++        // No row to say that there are no people
++        if (isDirectTargetRowEmptyState()) {
++            return 0;
++        }
+         if (hasSendAction(getTargetIntent()) && !ActivityManager.isLowRamDeviceStatic()) {
+             return Math.min(mServiceTargets.size(), mMaxRankedTargets);
+         }
+@@ -645,6 +775,13 @@ public class ChooserListAdapter extends ResolverListAdapter {
+     }
+ 
+     public int getAlphaTargetCount() {
++        if (isSearching()) {
++            return mFoundApps.size();
++        }
++        return countAlpha();
++    }
++
++    private int countAlpha() {
+         int groupedCount = mSortedList.size();
+         int ungroupedCount = mCallerTargets.size() + getDisplayResolveInfoCount();
+         return (ungroupedCount > mMaxRankedTargets) ? groupedCount : 0;
+@@ -654,7 +791,14 @@ public class ChooserListAdapter extends ResolverListAdapter {
+      * Fetch ranked app target count
+      */
+     public int getRankedTargetCount() {
+-        int spacesAvailable = mMaxRankedTargets - getCallerTargetCount();
++        if (isSearching()) {
++            return 0;
++        }
++        return countRanked();
++    }
++
++    private int countRanked() {
++        int spacesAvailable = mMaxRankedTargets - mCallerTargets.size();
+         return Math.min(spacesAvailable, super.getCount());
+     }
+ 
+@@ -706,6 +850,8 @@ public class ChooserListAdapter extends ResolverListAdapter {
+      * Find target info for a given position.
+      * Since ChooserActivity displays several sections of content, determine which
+      * section provides this item.
++     * A search only counts if {@code filtered}. Android launches a single app on its own by the
++     * unfiltered list.
+      */
+     @Override
+     public TargetInfo targetInfoForPosition(int position, boolean filtered) {
+@@ -713,6 +859,15 @@ public class ChooserListAdapter extends ResolverListAdapter {
+             return null;
+         }
+ 
++        if (filtered && isSearching()) {
++            final int people = mFoundPeople.size();
++            if (position < people) {
++                return mFoundPeople.get(position);
++            }
++            return position - people < mFoundApps.size()
++                    ? mFoundApps.get(position - people) : null;
++        }
++
+         int offset = 0;
+ 
+         // Direct share targets
+@@ -724,14 +879,14 @@ public class ChooserListAdapter extends ResolverListAdapter {
+         offset += serviceTargetCount;
+ 
+         // Targets provided by calling app
+-        final int callerTargetCount = getCallerTargetCount();
++        final int callerTargetCount = mCallerTargets.size();
+         if (position - offset < callerTargetCount) {
+             return mCallerTargets.get(position - offset);
+         }
+         offset += callerTargetCount;
+ 
+         // Ranked standard app targets
+-        final int rankedTargetCount = getRankedTargetCount();
++        final int rankedTargetCount = countRanked();
+         if (position - offset < rankedTargetCount) {
+             return filtered ? super.getItem(position - offset)
+                     : getDisplayResolveInfo(position - offset);
+@@ -739,13 +894,35 @@ public class ChooserListAdapter extends ResolverListAdapter {
+         offset += rankedTargetCount;
+ 
+         // Alphabetical complete app target list.
+-        if (position - offset < getAlphaTargetCount() && !mSortedList.isEmpty()) {
++        if (position - offset < countAlpha() && !mSortedList.isEmpty()) {
+             return mSortedList.get(position - offset);
+         }
+ 
+         return null;
+     }
+ 
++    /**
++     * Choose one of the activities of a stack.
++     *
++     * The list may have changed since the stack was shown: people arrive late and push the apps
++     * down, the apps load again, or another profile's list is shown. So the stack is looked up by
++     * identity, and nothing is chosen if this list no longer has it.
++     *
++     * @return the stack's position now, or {@link #NO_POSITION}
++     */
++    public int selectFromStack(MultiDisplayResolveInfo stack, int which) {
++        // Not getCount(), which leaves out the places kept for people while they load
++        final int count = getServiceTargetCount() + getCallerTargetCount()
++                + getRankedTargetCount() + getAlphaTargetCount();
++        for (int i = 0; i < count; i++) {
++            if (getItem(i) == stack) {
++                stack.setSelected(which);
++                return i;
++            }
++        }
++        return NO_POSITION;
++    }
++
+     // Check whether {@code dri} should be added into mDisplayList.
+     private boolean shouldAddResolveInfo(DisplayResolveInfo dri) {
+         // Checks if this info is already listed in callerTargets.
+diff --git a/java/src/com/android/intentresolver/ChooserStackedAppDialogFragment.java b/java/src/com/android/intentresolver/ChooserStackedAppDialogFragment.java
+index 30e69c18d4296f8185b5919fa90bd9a7d48b97dd..67e6c372ded3f6bac91006d0c53f95d91f9befcf 100644
+--- a/java/src/com/android/intentresolver/ChooserStackedAppDialogFragment.java
++++ b/java/src/com/android/intentresolver/ChooserStackedAppDialogFragment.java
+@@ -37,33 +37,25 @@ public class ChooserStackedAppDialogFragment extends ChooserTargetActionsDialogF
+     /**
+      * Display a fragment for the user to select one of the members of a target "stack."
+      * @param stackedTarget The display info for the full stack to select within.
+-     * @param stackedTargetParentWhich The "which" value that the {@link ChooserActivity} uses to
+-     * identify the {@code stackedTarget} as presented in the chooser menu UI. If the user selects
+-     * a target in this fragment, the selection will be saved in the {@link MultiDisplayResolveInfo}
+-     * and then the {@link ChooserActivity} will receive a {@code #startSelected()} callback using
+-     * this "which" value to identify the stack that's now unambiguously resolved.
++     * If the user selects a target in this fragment, the {@link ChooserActivity} finds the stack in
++     * its list again, as its position may have changed, then saves the selection and starts it.
+      * @param userHandle
+-     *
+-     * TODO: consider taking a client-provided callback instead of {@code stackedTargetParentWhich}
+-     * to avoid coupling with {@link ChooserActivity}'s mechanism for handling the selection.
+      */
+     public static void show(
+             FragmentManager fragmentManager,
+             MultiDisplayResolveInfo stackedTarget,
+-            int stackedTargetParentWhich,
+             UserHandle userHandle) {
+         ChooserStackedAppDialogFragment fragment = new ChooserStackedAppDialogFragment(
+-                stackedTarget, stackedTargetParentWhich, userHandle);
++                stackedTarget, userHandle);
+         fragment.show(fragmentManager, TARGET_DETAILS_FRAGMENT_TAG);
+     }
+ 
+     private final MultiDisplayResolveInfo mMultiDisplayResolveInfo;
+-    private final int mParentWhich;
+ 
+     @Override
+     public void onClick(DialogInterface dialog, int which) {
+-        mMultiDisplayResolveInfo.setSelected(which);
+-        ((StartsSelectedItem) getActivity()).startSelected(mParentWhich, false, true);
++        ((ChooserActivity) getActivity())
++                .startSelectedFromStack(mMultiDisplayResolveInfo, which);
+         dismiss();
+     }
+ 
+@@ -82,10 +74,8 @@ public class ChooserStackedAppDialogFragment extends ChooserTargetActionsDialogF
+ 
+     private ChooserStackedAppDialogFragment(
+             MultiDisplayResolveInfo stackedTarget,
+-            int stackedTargetParentWhich,
+             UserHandle userHandle) {
+         super(stackedTarget.getAllDisplayTargets(), userHandle);
+         mMultiDisplayResolveInfo = stackedTarget;
+-        mParentWhich = stackedTargetParentWhich;
+     }
+ }
+diff --git a/java/src/com/android/intentresolver/ResolverListAdapter.java b/java/src/com/android/intentresolver/ResolverListAdapter.java
+index 5ac39888307232751494fd76f75ec2990aea60e0..0aadc0ccba18199dfa4b3fc79b709b29941a1397 100644
+--- a/java/src/com/android/intentresolver/ResolverListAdapter.java
++++ b/java/src/com/android/intentresolver/ResolverListAdapter.java
+@@ -671,6 +671,11 @@ public class ResolverListAdapter extends BaseAdapter {
+         return totalSize;
+     }
+ 
++    /** The same as {@link #getCount()}, but whatever the user searches for. */
++    public int getTotalCount() {
++        return getCount();
++    }
++
+     public int getUnfilteredCount() {
+         return mDisplayList.size();
+     }
+diff --git a/java/src/com/android/intentresolver/emptystate/WorkProfilePausedEmptyStateProvider.java b/java/src/com/android/intentresolver/emptystate/WorkProfilePausedEmptyStateProvider.java
+index f78d1ca2408236ee2ffcc578b218cfe052b8893d..3cd90c307fa132bebd032002b874828228e58d9b 100644
+--- a/java/src/com/android/intentresolver/emptystate/WorkProfilePausedEmptyStateProvider.java
++++ b/java/src/com/android/intentresolver/emptystate/WorkProfilePausedEmptyStateProvider.java
+@@ -73,7 +73,7 @@ public class WorkProfilePausedEmptyStateProvider implements EmptyStateProvider {
+         // * work profile quiet mode is _enabled_ (unavailable)
+ 
+         if (!userHandle.equals(workProfile.getPrimary().getHandle())
+-                || resolverListAdapter.getCount() == 0
++                || resolverListAdapter.getTotalCount() == 0
+                 || mProfileAvailability.isAvailable(workProfile)) {
+             return null;
+         }
+diff --git a/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java b/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
+index f192d4463fbf196e756aca488ddaf73f32d91d7c..9002badf3b6c7fa30e30507ab8e31f3e288f3a06 100644
+--- a/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
++++ b/java/src/com/android/intentresolver/grid/ChooserGridAdapter.java
+@@ -21,6 +21,7 @@ import android.animation.ObjectAnimator;
+ import android.animation.ValueAnimator;
+ import android.content.Context;
+ import android.database.DataSetObserver;
++import android.os.SystemClock;
+ import android.view.LayoutInflater;
+ import android.view.View;
+ import android.view.View.MeasureSpec;
+@@ -33,6 +34,7 @@ import androidx.annotation.NonNull;
+ import androidx.recyclerview.widget.RecyclerView;
+ 
+ import com.android.intentresolver.ChooserListAdapter;
++import com.android.intentresolver.chooser.TargetInfo;
+ import com.android.intentresolver.R;
+ import com.android.intentresolver.ResolverListAdapter.ViewHolder;
+ 
+@@ -85,6 +87,12 @@ public final class ChooserGridAdapter
+ 
+     private int mChooserTargetWidth = 0;
+ 
++    // People load after the apps and push them down. A tap just then was meant for another row.
++    private static final long ROWS_MOVED_MILLIS = 300;
++    private int mLastItemCount = -1;
++    private TargetInfo mLastFirst;
++    private long mRowsMovedAt = -ROWS_MOVED_MILLIS;
++
+     public ChooserGridAdapter(
+             Context context,
+             ChooserActivityDelegate chooserActivityDelegate,
+@@ -108,6 +116,16 @@ public final class ChooserGridAdapter
+             @Override
+             public void onChanged() {
+                 super.onChanged();
++                final int itemCount = getItemCount();
++                final TargetInfo first = mChooserListAdapter.getItem(0);
++                final boolean sameFirst = first == mLastFirst
++                        || (first != null && first.isSimilar(mLastFirst));
++                if ((itemCount != mLastItemCount || !sameFirst)
++                        && !mChooserListAdapter.isQueryChanging()) {
++                    mRowsMovedAt = SystemClock.uptimeMillis();
++                }
++                mLastItemCount = itemCount;
++                mLastFirst = first;
+                 notifyDataSetChanged();
+             }
+ 
+@@ -158,10 +176,9 @@ public final class ChooserGridAdapter
+     // There can be at most one row in the listview, that is internally
+     // a ViewGroup with 2 rows
+     public int getServiceTargetRowCount() {
+-        if (mShouldShowDirectTargets) {
+-            return 1;
+-        }
+-        return 0;
++        // One row for each person
++        return mShouldShowDirectTargets ? (int) Math.ceil(
++                (float) mChooserListAdapter.getServiceTargetCount() / mMaxTargetsPerRow) : 0;
+     }
+ 
+     @Override
+@@ -178,7 +195,7 @@ public final class ChooserGridAdapter
+             case VIEW_TYPE_NORMAL -> new ItemViewHolder(
+                     mChooserListAdapter.createView(parent),
+                     viewType,
+-                    mChooserActivityDelegate::onTargetSelected,
++                    this::select,
+                     mChooserActivityDelegate::onTargetLongPressed);
+             case VIEW_TYPE_DIRECT_SHARE, VIEW_TYPE_CALLER_AND_RANK -> createItemGroupViewHolder(
+                     viewType, parent);
+@@ -229,6 +246,17 @@ public final class ChooserGridAdapter
+                 && getItemViewType(firstRowPos - 1) == VIEW_TYPE_CALLER_AND_RANK;
+     }
+ 
++    /** Whether rows changed their place a moment ago, without the user asking for it. */
++    public boolean haveRowsJustMoved() {
++        return SystemClock.uptimeMillis() - mRowsMovedAt < ROWS_MOVED_MILLIS;
++    }
++
++    private void select(int itemIndex) {
++        if (!haveRowsJustMoved()) {
++            mChooserActivityDelegate.onTargetSelected(itemIndex);
++        }
++    }
++
+     private void loadViewsIntoGroup(ItemGroupViewHolder holder) {
+         final int spec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+         final int exactSpec = MeasureSpec.makeMeasureSpec(mChooserTargetWidth, MeasureSpec.EXACTLY);
+@@ -240,7 +268,7 @@ public final class ChooserGridAdapter
+             final View v = mChooserListAdapter.createView(holder.getRowByIndex(i));
+             final int column = i;
+             v.setOnClickListener(
+-                    v2 -> mChooserActivityDelegate.onTargetSelected(holder.getItemIndex(column)));
++                    v2 -> select(holder.getItemIndex(column)));
+ 
+             // Show menu for both direct share and app share targets after long click.
+             v.setOnLongClickListener(v1 -> {
+@@ -339,7 +367,9 @@ public final class ChooserGridAdapter
+             end--;
+         }
+ 
+-        if (end == start && mChooserListAdapter.getItem(start).isEmptyTargetInfo()) {
++        // Null while the apps load
++        final TargetInfo first = mChooserListAdapter.getItem(start);
++        if (end == start && first != null && first.isEmptyTargetInfo()) {
+             final TextView textView = viewGroup.findViewById(
+                     com.android.internal.R.id.chooser_row_text_option);
+ 
+diff --git a/java/src/com/android/intentresolver/profiles/MultiProfilePagerAdapter.java b/java/src/com/android/intentresolver/profiles/MultiProfilePagerAdapter.java
+index a830cf9008dd068461db7b0af265fa093b1e88b5..2867837596d138a9c7bfcc5e70905abe5dbcebe8 100644
+--- a/java/src/com/android/intentresolver/profiles/MultiProfilePagerAdapter.java
++++ b/java/src/com/android/intentresolver/profiles/MultiProfilePagerAdapter.java
+@@ -481,7 +481,7 @@ public class MultiProfilePagerAdapter<
+     private boolean anyAdapterHasItems() {
+         for (int i = 0; i < mItems.size(); ++i) {
+             ListAdapterT listAdapter = getListAdapterForPageNumber(i);
+-            if (listAdapter.getCount() > 0) {
++            if (listAdapter.getTotalCount() > 0) {
+                 return true;
+             }
+         }
+diff --git a/java/src/com/android/intentresolver/ui/DrawerUiModeController.kt b/java/src/com/android/intentresolver/ui/DrawerUiModeController.kt
+index aad786853eb618f5fa49e61f706d0724be8b56b5..f61af77d2f677436134c694bc323faf9d069e4e6 100644
+--- a/java/src/com/android/intentresolver/ui/DrawerUiModeController.kt
++++ b/java/src/com/android/intentresolver/ui/DrawerUiModeController.kt
+@@ -64,11 +64,9 @@ class DrawerUiModeController @Inject constructor(private val activity: Activity)
+ 
+         protected fun ResolverDrawerLayout.setViewsVisibility(
+             dialogBottomDecor: Boolean,
+-            dragHandle: Boolean,
+             exitButton: Boolean,
+         ) {
+             findViewById<View>(R.id.dialog_bottom_decor)?.let { it.isVisible = dialogBottomDecor }
+-            findViewById<View>(R.id.drag)?.let { it.isVisible = dragHandle }
+             findViewById<View>(R.id.exit_button)?.let { it.isVisible = exitButton }
+         }
+     }
+@@ -80,7 +78,6 @@ class DrawerUiModeController @Inject constructor(private val activity: Activity)
+             drawer.showAtTop = false
+             drawer.setViewsVisibility(
+                 dialogBottomDecor = false,
+-                dragHandle = true,
+                 exitButton =
+                     drawer.context
+                         ?.resources
+@@ -99,13 +96,16 @@ class DrawerUiModeController @Inject constructor(private val activity: Activity)
+             insets: Insets,
+         ) {
+             val drawer = activity.drawer
+-            drawer.setPadding(insets.left, insets.top, insets.right, 0)
+-            // Need extra padding so the list can fully scroll up
+-            // To accommodate for window insets
+-            pagerAdapter.setFooterHeightInEveryAdapter(insets.bottom)
++            val margin = drawer.resources.getDimensionPixelSize(R.dimen.jesus_frame_margin)
++            drawer.setPadding(insets.left + margin, insets.top, insets.right + margin, 0)
++            // The frame floats above the navigation bar or the keyboard, so the list needs no space
++            // for them
++            pagerAdapter.setFooterHeightInEveryAdapter(0)
+             (drawer.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+                 lp.topMargin = 0
+-                lp.bottomMargin = 0
++                lp.bottomMargin =
++                    insets.bottom +
++                        drawer.resources.getDimensionPixelSize(R.dimen.jesus_frame_margin_bottom)
+             }
+         }
+     }
+@@ -121,7 +121,6 @@ class DrawerUiModeController @Inject constructor(private val activity: Activity)
+             drawer.showAtTop = true
+             drawer.setViewsVisibility(
+                 dialogBottomDecor = true,
+-                dragHandle = false,
+                 exitButton = true,
+             )
+             (drawer.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+diff --git a/java/src/com/android/intentresolver/widget/BadgeTextView.kt b/java/src/com/android/intentresolver/widget/BadgeTextView.kt
+index 6674d92dacb400f1421311b3f65cebc7f5d7c5e6..6e344adb4f3b62f4babe2311d9db99d3df590060 100644
+--- a/java/src/com/android/intentresolver/widget/BadgeTextView.kt
++++ b/java/src/com/android/intentresolver/widget/BadgeTextView.kt
+@@ -45,7 +45,7 @@ class BadgeTextView : TextView {
+         defStyleAttr: Int,
+         defStyleRes: Int
+     ) : super(context, attrs, defStyleAttr, defStyleRes) {
+-        super.setGravity(Gravity.CENTER)
++        super.setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
+         defaultPaddingLeft = paddingLeft
+         defaultPaddingRight = paddingRight
+     }
+@@ -83,7 +83,7 @@ class BadgeTextView : TextView {
+         for (i in 0 until layout.lineCount) {
+             maxLineWidth = maxOf(maxLineWidth, layout.getLineWidth(i))
+         }
+-        val sideSpace = (measuredWidth - maxLineWidth) / 2
++        val sideSpace = measuredWidth - maxLineWidth
+         if (sideSpace < badge.intrinsicWidth) {
+             super.setPaddingRelative(
+                 paddingStart,
+diff --git a/java/src/com/android/intentresolver/widget/ResolverDrawerLayout.java b/java/src/com/android/intentresolver/widget/ResolverDrawerLayout.java
+index 68abd59896345a3f392e291123fdc9d8537f2456..10a89b8af937163067d743b083efa79478b7e642 100644
+--- a/java/src/com/android/intentresolver/widget/ResolverDrawerLayout.java
++++ b/java/src/com/android/intentresolver/widget/ResolverDrawerLayout.java
+@@ -26,7 +26,10 @@ import static com.android.intentresolver.Flags.fixResolverDrawerLayoutDismiss;
+ import android.content.Context;
+ import android.content.res.TypedArray;
+ import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Path;
+ import android.graphics.Rect;
++import android.graphics.RectF;
+ import android.graphics.drawable.Drawable;
+ import android.metrics.LogMaker;
+ import android.os.Bundle;
+@@ -134,6 +137,14 @@ public class ResolverDrawerLayout extends ViewGroup {
+ 
+     private final Rect mTempRect = new Rect();
+ 
++    @Nullable private View mFrameHeader;
++    @Nullable private View mFrameTitle;
++    private float mFrameRadius;
++    private final RectF mFrame = new RectF();
++    private final Path mFramePath = new Path();
++    private final Paint mFrameFill = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint mFrameLine = new Paint(Paint.ANTI_ALIAS_FLAG);
++
+     private AbsListView mNestedListChild;
+     private RecyclerView mNestedRecyclerChild;
+ 
+@@ -1159,6 +1170,71 @@ public class ResolverDrawerLayout extends ViewGroup {
+         return performAccessibilityActionCommon(action);
+     }
+ 
++    /**
++     * Draw one frame around the drawer, with the header's title in its border. Everything below the
++     * header is cut off at the frame.
++     */
++    public void setFrame(View header, View title, int background, int border) {
++        mFrameHeader = header;
++        mFrameTitle = title;
++        final float density = getResources().getDisplayMetrics().density;
++        mFrameRadius = getResources().getDimension(R.dimen.jesus_frame_radius);
++        mFrameFill.setColor(background);
++        mFrameLine.setColor(border);
++        mFrameLine.setStyle(Paint.Style.STROKE);
++        mFrameLine.setStrokeWidth(Math.max(1, density));
++        invalidate();
++    }
++
++    private boolean hasFrame() {
++        return mFrameHeader != null && mFrameHeader.getVisibility() == VISIBLE;
++    }
++
++    @Override
++    protected void dispatchDraw(@NonNull Canvas canvas) {
++        if (!hasFrame()) {
++            super.dispatchDraw(canvas);
++            return;
++        }
++        final float half = mFrameLine.getStrokeWidth() / 2;
++        final float top = mFrameHeader.getY() + mFrameTitle.getTop() + mFrameTitle.getHeight() / 2f;
++        float bottom = 0;
++        for (int i = 0; i < getChildCount(); i++) {
++            final View child = getChildAt(i);
++            if (child.getVisibility() != GONE) {
++                bottom = Math.max(bottom, child.getY() + child.getHeight());
++            }
++        }
++        mFrame.set(mFrameHeader.getLeft() + half, top,
++                mFrameHeader.getRight() - half, Math.min(getHeight(), bottom) - half);
++        if (mFrame.height() <= 0) {
++            return;
++        }
++        mFramePath.rewind();
++        mFramePath.addRoundRect(mFrame, mFrameRadius, mFrameRadius, Path.Direction.CW);
++        canvas.drawPath(mFramePath, mFrameFill);
++        super.dispatchDraw(canvas);
++
++        final float titleLeft = mFrameHeader.getLeft() + mFrameTitle.getLeft();
++        canvas.save();
++        canvas.clipOutRect(titleLeft, top - mFrameTitle.getHeight(),
++                titleLeft + mFrameTitle.getWidth(), top + half);
++        canvas.drawPath(mFramePath, mFrameLine);
++        canvas.restore();
++    }
++
++    @Override
++    protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
++        if (!hasFrame() || child == mFrameHeader) {
++            return super.drawChild(canvas, child, drawingTime);
++        }
++        canvas.save();
++        canvas.clipPath(mFramePath);
++        final boolean more = super.drawChild(canvas, child, drawingTime);
++        canvas.restore();
++        return more;
++    }
++
+     @Override
+     public void onDrawForeground(@NonNull Canvas canvas) {
+         if (mScrollIndicatorDrawable != null) {
+diff --git a/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt b/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt
+index bf5d5f6bd432433ff599fe49ab7dcadd6f5016e3..90dc9deb330035fdf23e7c657c6a8d0f4f153548 100644
+--- a/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt
++++ b/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt
+@@ -16,20 +16,25 @@
+ 
+ package com.android.intentresolver
+ 
++import android.content.ComponentName
+ import android.content.Context
+ import android.content.Intent
+ import android.content.pm.PackageManager
+ import android.content.pm.PackageManager.ComponentInfoFlags
++import android.content.res.Configuration
+ import android.os.UserHandle
+ import android.os.UserManager
+ import android.view.LayoutInflater
+ import com.android.intentresolver.ResolverDataProvider.createActivityInfo
+ import com.android.intentresolver.ResolverDataProvider.createResolvedComponentInfo
++import com.android.intentresolver.chooser.DisplayResolveInfo
++import com.android.intentresolver.chooser.MultiDisplayResolveInfo
+ import com.android.intentresolver.icons.TargetDataLoader
+ import com.android.intentresolver.logging.FakeEventLog
+ import com.android.intentresolver.util.TestExecutor
+ import com.android.internal.logging.InstanceId
+ import com.google.common.truth.Truth.assertThat
++import java.util.Locale
+ import org.junit.Test
+ import org.mockito.kotlin.any
+ import org.mockito.kotlin.doAnswer
+@@ -45,6 +50,7 @@ class ChooserListAdapterDataTest {
+     private val resources =
+         mock<android.content.res.Resources> {
+             on { getInteger(R.integer.config_maxShortcutTargetsPerApp) } doReturn 2
++            on { configuration } doReturn Configuration().apply { locale = Locale.US }
+         }
+     private val context =
+         mock<Context> {
+@@ -170,4 +176,209 @@ class ChooserListAdapterDataTest {
+         // we don't reset placeholder count (legacy logic, likely an oversight?)
+         assertThat(testSubject.displayResolveInfoCount).isEqualTo(resolvedTargets.size - 1)
+     }
++
++    @Test
++    fun selectFromStack_peopleArrivedMeanwhile_startsTheStack() {
++        val testSubject = createAdapterWithStack()
++        testSubject.setQuery("an")
++        val stack = testSubject.getItem(0) as MultiDisplayResolveInfo
++
++        // The user looks at the stack's dialog while a matching person arrives
++        testSubject.addPerson("Anna")
++        assertThat(testSubject.getItem(0)?.displayLabel).isEqualTo("Anna")
++
++        val position = testSubject.selectFromStack(stack, 1)
++
++        assertThat(testSubject.getItem(position)).isSameInstanceAs(stack)
++        assertThat(stack.selectedTarget).isSameInstanceAs(stack.allDisplayTargets[1])
++    }
++
++    @Test
++    fun selectFromStack_appsLoadedAgain_selectsNothing() {
++        val testSubject = createAdapterWithStack()
++        testSubject.setQuery("an")
++        val stack = testSubject.getItem(0) as MultiDisplayResolveInfo
++
++        testSubject.loadApps()
++
++        assertThat(testSubject.getItem(0)).isInstanceOf(MultiDisplayResolveInfo::class.java)
++        assertThat(testSubject.selectFromStack(stack, 1))
++            .isEqualTo(ChooserListAdapter.NO_POSITION)
++        assertThat(stack.hasSelected()).isFalse()
++    }
++
++    @Test
++    fun selectFromStack_listOfAnotherProfile_selectsNothing() {
++        val stackOwner = createAdapterWithStack()
++        stackOwner.setQuery("an")
++        val stack = stackOwner.getItem(0) as MultiDisplayResolveInfo
++        val otherProfile = createAdapterWithStack()
++        otherProfile.setQuery("an")
++
++        assertThat(otherProfile.selectFromStack(stack, 1))
++            .isEqualTo(ChooserListAdapter.NO_POSITION)
++        assertThat(stack.hasSelected()).isFalse()
++        assertThat((otherProfile.getItem(0) as MultiDisplayResolveInfo).hasSelected()).isFalse()
++    }
++
++    @Test
++    fun search_nameOfAnAppFindsNoPeople() {
++        val testSubject = createAdapterWithStack()
++        testSubject.addPerson("Bohdan")
++
++        testSubject.setQuery("android")
++
++        assertThat(testSubject.count).isEqualTo(1)
++        assertThat(testSubject.getItem(0)?.displayLabel).isEqualTo("Android")
++        assertThat(testSubject.isFirstFoundCertain).isTrue()
++    }
++
++    @Test
++    fun search_enterTakesAPersonOnlyIfThereIsNoOtherResult() {
++        val testSubject = createAdapterWithStack()
++        testSubject.addPerson("Anna")
++        testSubject.addPerson("Annabel")
++        assertThat(testSubject.isFirstFoundCertain).isFalse()
++
++        // Two people and the app
++        testSubject.setQuery("an")
++        assertThat(testSubject.count).isEqualTo(3)
++        assertThat(testSubject.isFirstFoundCertain).isFalse()
++
++        testSubject.setQuery("anna")
++        assertThat(testSubject.count).isEqualTo(2)
++        assertThat(testSubject.isFirstFoundCertain).isFalse()
++
++        testSubject.setQuery("annab")
++        assertThat(testSubject.count).isEqualTo(1)
++        assertThat(testSubject.getItem(0)?.displayLabel).isEqualTo("Annabel")
++        assertThat(testSubject.isFirstFoundCertain).isTrue()
++    }
++
++    @Test
++    fun search_doesNotHideTheOnlyAppFromAndroid() {
++        val testSubject = createAdapter(listOf("Only"))
++        val app = testSubject.targetInfoForPosition(0, /* filtered= */ false)
++        assertThat(app).isNotNull()
++
++        testSubject.setQuery("nothing like it")
++
++        assertThat(testSubject.count).isEqualTo(0)
++        assertThat(testSubject.getItem(0)).isNull()
++        assertThat(testSubject.totalCount).isEqualTo(1)
++        assertThat(testSubject.unfilteredCount).isEqualTo(1)
++        assertThat(testSubject.targetInfoForPosition(0, /* filtered= */ false))
++            .isSameInstanceAs(app)
++    }
++
++    @Test
++    fun search_doesNotHideTheCallersAppFromAndroid() {
++        val activityInfo = createActivityInfo(3)
++        whenever(
++                packageManager.getActivityInfo(
++                    eq(activityInfo.componentName),
++                    any<ComponentInfoFlags>(),
++                )
++            )
++            .thenReturn(activityInfo)
++        val callersApp = Intent(Intent.ACTION_SEND).setComponent(activityInfo.componentName)
++        val testSubject = createAdapter(emptyList(), arrayOf(callersApp))
++
++        testSubject.setQuery("nothing like it")
++
++        assertThat(testSubject.count).isEqualTo(0)
++        assertThat(testSubject.totalCount).isEqualTo(1)
++        assertThat(testSubject.unfilteredCount).isEqualTo(1)
++        assertThat(testSubject.targetInfoForPosition(0, /* filtered= */ false)).isNotNull()
++    }
++
++    @Test
++    fun search_enterDoesNotTakeAPersonKeptWhileTheListLoads() {
++        val before = createAdapterWithStack()
++        before.addPerson("Bohdan")
++        val testSubject = createAdapterWithStack()
++        testSubject.setQuery("bohdan")
++        testSubject.copyDirectTargetsFrom(before)
++        testSubject.setDirectTargetsEnabled(false)
++
++        assertThat(testSubject.getItem(0)?.displayLabel).isEqualTo("Bohdan")
++        assertThat(testSubject.isFirstFoundCertain).isFalse()
++
++        // An app can still be taken
++        testSubject.setQuery("android")
++        assertThat(testSubject.isFirstFoundCertain).isTrue()
++
++        testSubject.setQuery("bohdan")
++        testSubject.setDirectTargetsEnabled(true)
++        assertThat(testSubject.isFirstFoundCertain).isTrue()
++    }
++
++    @Test
++    fun selectFromStack_whilePeopleLoad_findsTheLastRow() {
++        // Three activities for two ranked places, so there is also a list of all apps
++        val testSubject = createAdapter(listOf("First", "Second", "Third"))
++        val position = (0..9).last { testSubject.getItem(it) != null }
++        val stack = testSubject.getItem(position) as MultiDisplayResolveInfo
++        // The places kept for people are not counted
++        assertThat(testSubject.count).isAtMost(position)
++
++        assertThat(testSubject.selectFromStack(stack, 2)).isEqualTo(position)
++        assertThat(stack.selectedTarget).isSameInstanceAs(stack.allDisplayTargets[2])
++    }
++
++    /** One app named "Android" with two activities, which the list shows as a stack. */
++    private fun createAdapterWithStack() = createAdapter(listOf("First", "Second"))
++
++    /** One app named "Android" with these activities. */
++    private fun createAdapter(
++        activities: List<String>,
++        initialIntents: Array<Intent>? = null,
++    ): ChooserListAdapter {
++        whenever(context.createContextAsUser(any(), any())).thenReturn(context)
++        whenever(
++                resolverListController.getResolversForIntentAsUser(true, payloadIntents, userHandle)
++            )
++            .thenAnswer {
++                activities.mapTo(ArrayList()) {
++                    createResolvedComponentInfo(ComponentName("app", it), targetIntent, userHandle)
++                }
++            }
++        whenever(targetDataLoader.getOrLoadLabel(any())).thenAnswer {
++            (it.arguments[0] as DisplayResolveInfo).displayLabel = "Android"
++        }
++        return ChooserListAdapter(
++                context,
++                payloadIntents,
++                initialIntents,
++                resolverListController,
++                userHandle,
++                targetIntent,
++                referrerFillInIntent,
++                resolverListCommunicator,
++                packageManager,
++                FakeEventLog(InstanceId.fakeInstanceId(1)),
++                /*maxRankedTargets=*/ 2,
++                /*initialIntentsUserSpace=*/ userHandle,
++                targetDataLoader,
++                backgroundExecutor,
++                immediateExecutor,
++            )
++            .apply { loadApps() }
++    }
++
++    private fun ChooserListAdapter.loadApps() {
++        rebuildList(true)
++        backgroundExecutor.runUntilIdle()
++        updateAlphabeticalList(true) {}
++        backgroundExecutor.runUntilIdle()
++    }
++
++    private fun ChooserListAdapter.addPerson(name: String) =
++        addServiceResults(
++            /*origTarget=*/ null,
++            mutableListOf(createChooserTarget(name, 0.5f, ComponentName("chat", "Chat"), name)),
++            ChooserActivity.TARGET_TYPE_CHOOSER_TARGET,
++            emptyMap(),
++            emptyMap(),
++        )
+ }

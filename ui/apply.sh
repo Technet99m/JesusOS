@@ -50,6 +50,7 @@ projects+=(packages/apps/DeskClock)
 projects+=(packages/apps/Twelve)
 failed=0
 projects+=(packages/apps/Messaging)
+projects+=(packages/modules/IntentResolver)
 for project in "${projects[@]}"; do
   if try apply "$project"; then
     state=absent
