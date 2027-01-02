@@ -31,10 +31,18 @@ index b672ad9..2982ef4 100644
              return WindowInsetsCompat.CONSUMED;
          });
 diff --git a/java/com/android/dialer/app/calllog/CallLogFragment.java b/java/com/android/dialer/app/calllog/CallLogFragment.java
-index cd2371f..61e121b 100644
+index cd2371f..9729e34 100644
 --- a/java/com/android/dialer/app/calllog/CallLogFragment.java
 +++ b/java/com/android/dialer/app/calllog/CallLogFragment.java
-@@ -62,6 +62,7 @@ import com.android.dialer.common.Assert;
+@@ -37,6 +37,7 @@ import android.view.View;
+ import android.view.View.OnClickListener;
+ import android.view.ViewGroup;
+ import android.widget.ImageView;
++import android.widget.LinearLayout;
+ import android.widget.TextView;
+ 
+ import androidx.activity.result.ActivityResultLauncher;
+@@ -62,6 +63,7 @@ import com.android.dialer.common.Assert;
  import com.android.dialer.common.FragmentUtils;
  import com.android.dialer.common.LogUtil;
  import com.android.dialer.database.CallLogQueryHandler;
@@ -42,7 +50,20 @@ index cd2371f..61e121b 100644
  import com.android.dialer.database.CallLogQueryHandler.Listener;
  import com.android.dialer.location.GeoUtil;
  import com.android.dialer.oem.CequintCallerIdManager;
-@@ -342,6 +343,40 @@ public class CallLogFragment extends Fragment
+@@ -248,10 +250,12 @@ public class CallLogFragment extends Fragment
+           recyclerView.getPaddingEnd(),
+           getResources().getDimensionPixelSize(R.dimen.floating_action_button_list_bottom_padding));
+       emptyListView.setVisibility(View.GONE);
++      setListWeight(1);
+     } else {
+       recyclerView.setPaddingRelative(
+           recyclerView.getPaddingStart(), 0, recyclerView.getPaddingEnd(), 0);
+       emptyListView.setVisibility(View.VISIBLE);
++      setListWeight(0);
+     }
+     if (scrollToTop) {
+       // The smooth-scroll animation happens over a fixed time period.
+@@ -342,6 +346,40 @@ public class CallLogFragment extends Fragment
              new FilteredNumberAsyncQueryHandler(requireActivity()),
              activityType);
      recyclerView.setAdapter(adapter);
@@ -83,6 +104,23 @@ index cd2371f..61e121b 100644
      if (adapter.getOnScrollListener() != null) {
        recyclerView.addOnScrollListener(adapter.getOnScrollListener());
      }
+@@ -486,6 +524,16 @@ public class CallLogFragment extends Fragment
+     }
+   }
+ 
++  /** An empty list must not take half of the height from the message. */
++  private void setListWeight(float weight) {
++    LinearLayout.LayoutParams params =
++        (LinearLayout.LayoutParams) recyclerView.getLayoutParams();
++    if (params.weight != weight) {
++      params.weight = weight;
++      recyclerView.setLayoutParams(params);
++    }
++  }
++
+   private void updateEmptyMessage(int filterType) {
+     final Context context = getActivity();
+     if (context == null) {
 diff --git a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
 index 6ed0a9f..44320b1 100644
 --- a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
@@ -2084,6 +2122,25 @@ index 0df4fa2..b825a2d 100644
        </RelativeLayout>
  
        <include layout="@layout/expanded_search_bar"/>
+diff --git a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml b/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
+index 919eea7..ac06678 100644
+--- a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
++++ b/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
+@@ -24,12 +24,12 @@
+       android:id="@+id/recycler_view"
+       android:layout_width="match_parent"
+       android:layout_height="match_parent"
+-      android:background="?android:attr/colorBackground"/>
++      android:background="@color/phone_surface"/>
+ 
+   <com.android.dialer.widget.EmptyContentView
+       android:id="@+id/empty_view"
+       android:layout_width="match_parent"
+       android:layout_height="match_parent"
+       android:visibility="gone"
+-      android:background="?android:attr/colorBackground"/>
++      android:background="@color/phone_surface"/>
+ </FrameLayout>
 diff --git a/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_error_message_fragment.xml b/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_error_message_fragment.xml
 index e70e749..2782b46 100644
 --- a/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_error_message_fragment.xml
@@ -2210,7 +2267,7 @@ index 0352878..dff9f74 100644
    </style>
  
 diff --git a/java/com/android/dialer/widget/EmptyContentView.java b/java/com/android/dialer/widget/EmptyContentView.java
-index 10e3f99..5679a91 100644
+index 10e3f99..75c30c4 100644
 --- a/java/com/android/dialer/widget/EmptyContentView.java
 +++ b/java/com/android/dialer/widget/EmptyContentView.java
 @@ -30,7 +30,6 @@ import android.widget.TextView;
@@ -2221,69 +2278,198 @@ index 10e3f99..5679a91 100644
  
  public class EmptyContentView extends LinearLayout implements View.OnClickListener {
  
-@@ -73,7 +72,7 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+@@ -48,6 +47,9 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+   private OnEmptyViewActionButtonClickedListener onActionButtonClickedListener;
+ 
+   private @StringRes int actionLabel;
++  private int pictureHeight;
++  private float pictureWeight;
++  private int spaceHeight;
+ 
+   public EmptyContentView(Context context) {
+     this(context, null);
+@@ -72,8 +74,15 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+     actionView = findViewById(R.id.empty_list_view_action);
      actionView.setOnClickListener(this);
  
++    View space = findViewById(R.id.empty_list_view_space);
++    if (space != null) {
++      pictureHeight = imageView.getLayoutParams().height;
++      pictureWeight = ((LayoutParams) imageView.getLayoutParams()).weight;
++      spaceHeight = space.getLayoutParams().height;
++    }
++
      imageView.setImageTintList(
 -        ColorStateList.valueOf(ThemeComponent.get(context).theme().getColorIconSecondary()));
 +        ColorStateList.valueOf(context.getColor(R.color.phone_muted)));
    }
  
    public void setDescription(int resourceId) {
+@@ -128,6 +137,33 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+     }
+   }
+ 
++  /** With little height the picture goes first, then the empty space below the text. */
++  @Override
++  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++    View content = findViewById(R.id.empty_list_view_content);
++    if (content != null) {
++      int room = Integer.MAX_VALUE;
++      if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
++        measureChild(content, widthMeasureSpec, MeasureSpec.UNSPECIFIED);
++        room =
++            MeasureSpec.getSize(heightMeasureSpec)
++                - getPaddingTop()
++                - getPaddingBottom()
++                - content.getMeasuredHeight();
++      }
++      // The sizes are set here without a new layout pass, as the children are measured next.
++      LayoutParams picture = (LayoutParams) imageView.getLayoutParams();
++      // In landscape the picture can also shrink.
++      int smallest = pictureWeight > 0 ? pictureHeight / 2 : pictureHeight;
++      boolean showPicture = room - spaceHeight >= smallest;
++      picture.height = showPicture ? pictureHeight : 0;
++      picture.weight = showPicture ? pictureWeight : 0;
++      findViewById(R.id.empty_list_view_space).getLayoutParams().height =
++          room >= spaceHeight ? spaceHeight : 0;
++    }
++    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++  }
++
+   protected void inflateLayout() {
+     setOrientation(LinearLayout.VERTICAL);
+     final LayoutInflater inflater =
 diff --git a/java/com/android/dialer/widget/res/layout-land/empty_content_view.xml b/java/com/android/dialer/widget/res/layout-land/empty_content_view.xml
-index f912130..3bbc696 100644
+index f912130..a56d9fb 100644
 --- a/java/com/android/dialer/widget/res/layout-land/empty_content_view.xml
 +++ b/java/com/android/dialer/widget/res/layout-land/empty_content_view.xml
-@@ -25,6 +25,7 @@
+@@ -23,27 +23,42 @@
+       android:maxHeight="126dp"
+       android:gravity="center_horizontal"/>
  
-   <TextView
-       android:id="@+id/empty_list_view_message"
-+      android:fontFamily="variable-body-medium"
+-  <TextView
+-      android:id="@+id/empty_list_view_message"
++  <!-- Scrolls if the message and the button are too high together -->
++  <ScrollView
++      android:id="@+id/empty_list_view_content"
        android:layout_width="match_parent"
-       android:layout_height="wrap_content"
-       android:paddingTop="8dp"
-@@ -32,12 +33,12 @@
-       android:paddingLeft="16dp"
-       android:paddingRight="16dp"
-       android:gravity="center_horizontal|top"
+-      android:layout_height="wrap_content"
+-      android:paddingTop="8dp"
+-      android:paddingBottom="8dp"
+-      android:paddingLeft="16dp"
+-      android:paddingRight="16dp"
+-      android:gravity="center_horizontal|top"
 -      android:textColor="?android:attr/textColorSecondary"
-+      android:textColor="@color/phone_muted"
-       android:textSize="@dimen/empty_list_message_text_size"/>
- 
-   <Button
-       android:id="@+id/empty_list_view_action"
+-      android:textSize="@dimen/empty_list_message_text_size"/>
+-
+-  <Button
+-      android:id="@+id/empty_list_view_action"
 -      style="@style/DialerPrimaryFlatButtonStyle"
-+      style="@style/PhoneEmptyAction"
-       android:layout_width="wrap_content"
-       android:layout_height="wrap_content"
-       android:layout_gravity="center_horizontal"
+-      android:layout_width="wrap_content"
+-      android:layout_height="wrap_content"
+-      android:layout_gravity="center_horizontal"
+-      android:layout_marginTop="16dp"/>
++      android:layout_height="wrap_content">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical">
++
++      <TextView
++          android:id="@+id/empty_list_view_message"
++          android:fontFamily="variable-body-medium"
++          android:layout_width="match_parent"
++          android:layout_height="wrap_content"
++          android:paddingTop="8dp"
++          android:paddingBottom="8dp"
++          android:paddingLeft="16dp"
++          android:paddingRight="16dp"
++          android:gravity="center_horizontal|top"
++          android:textColor="@color/phone_muted"
++          android:textSize="@dimen/empty_list_message_text_size"/>
++
++      <Button
++          android:id="@+id/empty_list_view_action"
++          style="@style/PhoneEmptyAction"
++          android:layout_width="wrap_content"
++          android:layout_height="wrap_content"
++          android:layout_gravity="center_horizontal"
++          android:layout_marginTop="16dp"/>
++    </LinearLayout>
++  </ScrollView>
+ 
+   <Space
++      android:id="@+id/empty_list_view_space"
+       android:layout_width="match_parent"
+       android:layout_height="40dp"/>
+ 
 diff --git a/java/com/android/dialer/widget/res/layout/empty_content_view.xml b/java/com/android/dialer/widget/res/layout/empty_content_view.xml
-index 7aef66b..6974c93 100644
+index 7aef66b..bea2f73 100644
 --- a/java/com/android/dialer/widget/res/layout/empty_content_view.xml
 +++ b/java/com/android/dialer/widget/res/layout/empty_content_view.xml
-@@ -23,6 +23,7 @@
+@@ -21,27 +21,42 @@
+     android:layout_height="108dp"
+     android:gravity="center_horizontal"/>
  
-   <TextView
-     android:id="@+id/empty_list_view_message"
-+    android:fontFamily="variable-body-medium"
-     android:layout_width="match_parent"
-     android:layout_height="wrap_content"
-     android:paddingTop="8dp"
-@@ -30,12 +31,12 @@
-     android:paddingLeft="16dp"
-     android:paddingRight="16dp"
-     android:gravity="center_horizontal|top"
+-  <TextView
+-    android:id="@+id/empty_list_view_message"
+-    android:layout_width="match_parent"
+-    android:layout_height="wrap_content"
+-    android:paddingTop="8dp"
+-    android:paddingBottom="8dp"
+-    android:paddingLeft="16dp"
+-    android:paddingRight="16dp"
+-    android:gravity="center_horizontal|top"
 -    android:textColor="?android:attr/textColorSecondary"
-+    android:textColor="@color/phone_muted"
-     android:textSize="@dimen/empty_list_message_text_size"/>
- 
-   <Button
-     android:id="@+id/empty_list_view_action"
+-    android:textSize="@dimen/empty_list_message_text_size"/>
+-
+-  <Button
+-    android:id="@+id/empty_list_view_action"
 -    style="@style/DialerPrimaryFlatButtonStyle"
-+    style="@style/PhoneEmptyAction"
-     android:layout_width="wrap_content"
-     android:layout_height="wrap_content"
-     android:layout_gravity="center_horizontal"
+-    android:layout_width="wrap_content"
+-    android:layout_height="wrap_content"
+-    android:layout_gravity="center_horizontal"
+-    android:layout_marginTop="16dp"/>
++  <!-- Scrolls if the message and the button are too high together -->
++  <ScrollView
++      android:id="@+id/empty_list_view_content"
++      android:layout_width="match_parent"
++      android:layout_height="wrap_content">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical">
++
++      <TextView
++        android:id="@+id/empty_list_view_message"
++        android:fontFamily="variable-body-medium"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:paddingTop="8dp"
++        android:paddingBottom="8dp"
++        android:paddingLeft="16dp"
++        android:paddingRight="16dp"
++        android:gravity="center_horizontal|top"
++        android:textColor="@color/phone_muted"
++        android:textSize="@dimen/empty_list_message_text_size"/>
++
++      <Button
++        android:id="@+id/empty_list_view_action"
++        style="@style/PhoneEmptyAction"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_gravity="center_horizontal"
++        android:layout_marginTop="16dp"/>
++    </LinearLayout>
++  </ScrollView>
+ 
+   <Space
++    android:id="@+id/empty_list_view_space"
+     android:layout_width="match_parent"
+     android:layout_height="40dp"/>
+ 
 diff --git a/java/com/android/incallui/answer/impl/AnswerFragment.java b/java/com/android/incallui/answer/impl/AnswerFragment.java
 index d3ce392..3c0f38a 100644
 --- a/java/com/android/incallui/answer/impl/AnswerFragment.java
