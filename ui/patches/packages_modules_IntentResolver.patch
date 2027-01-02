@@ -1,3 +1,49 @@
+diff --git a/java/res/drawable/chooser_dialog_background.xml b/java/res/drawable/chooser_dialog_background.xml
+index 9c38cb370479a93071e40ba2c0bfc4b0348f48dd..4a5f3fefcffcbb87d1182585cbaeb25b05df043b 100644
+--- a/java/res/drawable/chooser_dialog_background.xml
++++ b/java/res/drawable/chooser_dialog_background.xml
+@@ -16,6 +16,9 @@
+   -->
+ 
+ <shape android:shape="rectangle" xmlns:android="http://schemas.android.com/apk/res/android">
+-    <corners android:radius="?android:attr/dialogCornerRadius" />
+-    <solid android:color="?android:attr/colorBackgroundFloating" />
++    <corners android:radius="@dimen/jesus_frame_radius" />
++    <solid android:color="@color/chooser_grid_layout_background" />
++    <stroke
++        android:width="1dp"
++        android:color="@color/jesus_share_frame" />
+ </shape>
+diff --git a/java/res/drawable/jesus_share_dialog_item_bg.xml b/java/res/drawable/jesus_share_dialog_item_bg.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..4fef2192d62b8c69a21514e65c20d2075afa0466
+--- /dev/null
++++ b/java/res/drawable/jesus_share_dialog_item_bg.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<!-- A line above each choice -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="?android:attr/colorControlHighlight">
++    <item
++        android:id="@android:id/mask"
++        android:left="1dp"
++        android:right="1dp">
++        <color android:color="@android:color/white" />
++    </item>
++    <item
++        android:height="1dp"
++        android:gravity="top|fill_horizontal"
++        android:left="10dp"
++        android:right="10dp">
++        <shape>
++            <solid android:color="@color/materialColorOutline" />
++        </shape>
++    </item>
++</ripple>
 diff --git a/java/res/drawable/jesus_share_first_row.xml b/java/res/drawable/jesus_share_first_row.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..7e745fb85da885a0239c8dd5ee32cc5b4d818645
@@ -42,6 +88,54 @@ index 0000000000000000000000000000000000000000..dfa4087e2f00e536c44d15cc8bd7d3f2
 +        </shape>
 +    </item>
 +</layer-list>
+diff --git a/java/res/layout/chooser_dialog.xml b/java/res/layout/chooser_dialog.xml
+index 66d24e9a303ca1c45986d8c6090fa03551b6ffa9..f97586d7457bfeb8086342c84e6ca3d6c15a9844 100644
+--- a/java/res/layout/chooser_dialog.xml
++++ b/java/res/layout/chooser_dialog.xml
+@@ -23,7 +23,7 @@
+     android:orientation="vertical"
+     android:paddingBottom="8dp"
+     android:paddingTop="8dp"
+-    android:layout_width="240dp"
++    android:layout_width="288dp"
+     android:layout_height="wrap_content">
+ 
+     <LinearLayout
+@@ -42,9 +42,10 @@
+         <TextView android:id="@android:id/title"
+                   android:textSize="16sp"
+                   android:textColor="@color/materialColorOnSurface"
+-                  android:textAppearance="@android:style/TextAppearance.DeviceDefault.WindowTitle"
++                  android:textAppearance="@android:style/TextAppearance.DeviceDefault"
++                  android:textStyle="bold"
+                   android:text="App name"
+-                  android:lines="1"
++                  android:maxLines="2"
+                   android:ellipsize="end"
+                   android:layout_width="wrap_content"
+                   android:layout_height="wrap_content"/>
+diff --git a/java/res/layout/chooser_dialog_item.xml b/java/res/layout/chooser_dialog_item.xml
+index 66b251e43937e3c077eef0a137d08c740b71e745..9313dfce528ccf98b2883c138956b61b97fd543d 100644
+--- a/java/res/layout/chooser_dialog_item.xml
++++ b/java/res/layout/chooser_dialog_item.xml
+@@ -17,7 +17,7 @@
+ 
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+               xmlns:androidprv="http://schemas.android.com/apk/prv/res/android"
+-              android:background="?android:attr/selectableItemBackground"
++              android:background="@drawable/jesus_share_dialog_item_bg"
+               android:clickable="true"
+               android:paddingStart="16dp"
+               android:paddingEnd="16dp"
+@@ -35,7 +35,7 @@
+                android:layout_height="24dp"/>
+ 
+     <TextView android:id="@androidprv:id/text"
+-              android:textAppearance="?android:attr/textAppearanceSmall"
++              android:textAppearance="@android:style/TextAppearance.DeviceDefault"
+               android:textColor="@color/materialColorOnSurface"
+               android:textSize="16sp"
+               android:maxLines="2"
 diff --git a/java/res/layout/chooser_grid_item_hover.xml b/java/res/layout/chooser_grid_item_hover.xml
 index bdcd97fd84901fcaa6c2d63dad01176d0425f967..2992ec70d0fba0d2e845070c0486192e1d3e2a99 100644
 --- a/java/res/layout/chooser_grid_item_hover.xml
@@ -302,7 +396,7 @@ index b00a85f20902e15c12bc5d695fcec9040a7d8c17..1f39b61bba715a231dafe7aeaf9bcca3
  </com.android.intentresolver.widget.ResolverDrawerLayout>
 diff --git a/java/res/layout/jesus_share_search.xml b/java/res/layout/jesus_share_search.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..52bd6810d25cb3f1c0f13a4990b02ca3b96d2b12
+index 0000000000000000000000000000000000000000..363e7b18467fb025efd0fd2b82b4bc05ca007c06
 --- /dev/null
 +++ b/java/res/layout/jesus_share_search.xml
 @@ -0,0 +1,49 @@
@@ -338,7 +432,7 @@ index 0000000000000000000000000000000000000000..52bd6810d25cb3f1c0f13a4990b02ca3
 +        tools:ignore="HardcodedText"
 +        xmlns:tools="http://schemas.android.com/tools" />
 +
-+    <EditText
++    <com.android.intentresolver.widget.ShareSearchField
 +        android:id="@+id/jesus_share_search_input"
 +        android:layout_width="0dp"
 +        android:layout_height="wrap_content"
@@ -699,7 +793,7 @@ index 2cc82d0842a7256c35ca786a8ed06a357e1434ba..eb0bbbfab0d8f57a45fd85149c7bba1f
                  .setEmptyStateBottomOffset(mSystemWindowInsets.bottom);
  
 diff --git a/java/src/com/android/intentresolver/ChooserListAdapter.java b/java/src/com/android/intentresolver/ChooserListAdapter.java
-index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e91133430e 100644
+index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..ccb392d801a71db94cb65fee4850a6f22e07e6a6 100644
 --- a/java/src/com/android/intentresolver/ChooserListAdapter.java
 +++ b/java/src/com/android/intentresolver/ChooserListAdapter.java
 @@ -61,8 +61,10 @@ import com.android.internal.config.sysui.SystemUiDeviceConfigFlags;
@@ -844,7 +938,39 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e9
          if (mAnimateItems && !TextUtils.isEmpty(displayLabel)) {
              mAnimationTracker.animateLabel(holder.text, info);
          }
-@@ -598,8 +710,16 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -450,12 +562,13 @@ public class ChooserListAdapter extends ResolverListAdapter {
+             // If the target is grouped show an indicator
+             bindGroupIndicator(
+                     holder,
+-                    mContext.getDrawable(R.drawable.chooser_group_background));
++                    getIndicator(R.drawable.chooser_group_background, isFirst));
+         } else if (info.isPinned() && (getPositionTargetType(position) == TARGET_STANDARD
+                 || getPositionTargetType(position) == TARGET_SERVICE)) {
+             // If the appShare or directShare target is pinned and in the suggested row show a
+             // pinned indicator
+-            bindPinnedIndicator(holder, mContext.getDrawable(R.drawable.chooser_pinned_background));
++            bindPinnedIndicator(
++                    holder, getIndicator(R.drawable.chooser_pinned_background, isFirst));
+             holder.text.addOnLayoutChangeListener(mPinTextSpacingListener);
+         }
+     }
+@@ -484,6 +597,15 @@ public class ChooserListAdapter extends ResolverListAdapter {
+         holder.itemView.setBackground(null);
+     }
+ 
++    /** An indicator in the colour of the text beside it. */
++    private Drawable getIndicator(int drawable, boolean isFirst) {
++        final Drawable indicator = mContext.getDrawable(drawable);
++        if (isFirst) {
++            indicator.mutate().setTint(mContext.getColor(R.color.jesus_share_first_text));
++        }
++        return indicator;
++    }
++
+     private void bindGroupIndicator(ViewHolder holder, Drawable indicator) {
+         ((BadgeTextView) holder.text).setBadgeDrawable(indicator);
+     }
+@@ -598,8 +720,16 @@ public class ChooserListAdapter extends ResolverListAdapter {
  
      @Override
      public int getCount() {
@@ -863,7 +989,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e9
      }
  
      @Override
-@@ -609,11 +729,14 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -609,11 +739,14 @@ public class ChooserListAdapter extends ResolverListAdapter {
              // TODO: what does this condition mean?
              appTargets = appTargets + mMaxRankedTargets;
          }
@@ -879,7 +1005,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e9
          return mCallerTargets.size();
      }
  
-@@ -637,6 +760,13 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -637,6 +770,13 @@ public class ChooserListAdapter extends ResolverListAdapter {
      }
  
      public int getServiceTargetCount() {
@@ -893,7 +1019,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e9
          if (hasSendAction(getTargetIntent()) && !ActivityManager.isLowRamDeviceStatic()) {
              return Math.min(mServiceTargets.size(), mMaxRankedTargets);
          }
-@@ -645,6 +775,13 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -645,6 +785,13 @@ public class ChooserListAdapter extends ResolverListAdapter {
      }
  
      public int getAlphaTargetCount() {
@@ -907,7 +1033,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e9
          int groupedCount = mSortedList.size();
          int ungroupedCount = mCallerTargets.size() + getDisplayResolveInfoCount();
          return (ungroupedCount > mMaxRankedTargets) ? groupedCount : 0;
-@@ -654,7 +791,14 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -654,7 +801,14 @@ public class ChooserListAdapter extends ResolverListAdapter {
       * Fetch ranked app target count
       */
      public int getRankedTargetCount() {
@@ -923,7 +1049,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e9
          return Math.min(spacesAvailable, super.getCount());
      }
  
-@@ -706,6 +850,8 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -706,6 +860,8 @@ public class ChooserListAdapter extends ResolverListAdapter {
       * Find target info for a given position.
       * Since ChooserActivity displays several sections of content, determine which
       * section provides this item.
@@ -932,7 +1058,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e9
       */
      @Override
      public TargetInfo targetInfoForPosition(int position, boolean filtered) {
-@@ -713,6 +859,15 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -713,6 +869,15 @@ public class ChooserListAdapter extends ResolverListAdapter {
              return null;
          }
  
@@ -948,7 +1074,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e9
          int offset = 0;
  
          // Direct share targets
-@@ -724,14 +879,14 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -724,14 +889,14 @@ public class ChooserListAdapter extends ResolverListAdapter {
          offset += serviceTargetCount;
  
          // Targets provided by calling app
@@ -965,7 +1091,7 @@ index 47ea16f44fe534e1ae29ea8cd4ff6cac3e0b61a7..63a9539d8c935c7854a387a1d649b9e9
          if (position - offset < rankedTargetCount) {
              return filtered ? super.getItem(position - offset)
                      : getDisplayResolveInfo(position - offset);
-@@ -739,13 +894,35 @@ public class ChooserListAdapter extends ResolverListAdapter {
+@@ -739,13 +904,35 @@ public class ChooserListAdapter extends ResolverListAdapter {
          offset += rankedTargetCount;
  
          // Alphabetical complete app target list.
@@ -1387,6 +1513,73 @@ index 68abd59896345a3f392e291123fdc9d8537f2456..10a89b8af937163067d743b083efa794
      @Override
      public void onDrawForeground(@NonNull Canvas canvas) {
          if (mScrollIndicatorDrawable != null) {
+diff --git a/java/src/com/android/intentresolver/widget/ShareSearchField.java b/java/src/com/android/intentresolver/widget/ShareSearchField.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..11b7a262459093d3c94c3a7470c6d56a3a39276f
+--- /dev/null
++++ b/java/src/com/android/intentresolver/widget/ShareSearchField.java
+@@ -0,0 +1,61 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.intentresolver.widget;
++
++import android.content.Context;
++import android.text.Layout;
++import android.text.SpannableString;
++import android.text.Spanned;
++import android.text.TextPaint;
++import android.text.style.AbsoluteSizeSpan;
++import android.util.AttributeSet;
++import android.widget.EditText;
++
++/**
++ * The search line. With large text its hint gets smaller until it fits, but never the text typed
++ * into it.
++ */
++public class ShareSearchField extends EditText {
++    private int mHintSize;
++
++    public ShareSearchField(Context context, AttributeSet attrs) {
++        super(context, attrs);
++    }
++
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        final CharSequence hint = getHint();
++        final int room = MeasureSpec.getSize(widthMeasureSpec)
++                - getCompoundPaddingLeft() - getCompoundPaddingRight();
++        if (hint != null && room > 0) {
++            fitHint(hint.toString(), room);
++        }
++        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++    }
++
++    private void fitHint(String hint, int room) {
++        final TextPaint paint = new TextPaint(getPaint());
++        int size = 0;
++        if (Layout.getDesiredWidth(hint, paint) > room) {
++            size = (int) getTextSize();
++            do {
++                size--;
++                paint.setTextSize(size);
++            } while (size > 1 && Layout.getDesiredWidth(hint, paint) > room);
++        }
++        if (size == mHintSize) {
++            return;
++        }
++        mHintSize = size;
++        if (size == 0) {
++            setHint(hint);
++            return;
++        }
++        final SpannableString smaller = new SpannableString(hint);
++        smaller.setSpan(new AbsoluteSizeSpan(size), 0, hint.length(),
++                Spanned.SPAN_INCLUSIVE_INCLUSIVE);
++        setHint(smaller);
++    }
++}
 diff --git a/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt b/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt
 index bf5d5f6bd432433ff599fe49ab7dcadd6f5016e3..90dc9deb330035fdf23e7c657c6a8d0f4f153548 100644
 --- a/tests/unit/src/com/android/intentresolver/ChooserListAdapterDataTest.kt
