@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -29,6 +30,16 @@ final class DraftPermit {
             String label,
             String previous,
             Consumer<LiveReplySource> callback) {
+        inspect(context, packageName, label, previous, (found, state) -> callback.accept(found));
+    }
+
+    /** Also says how Phone Use answered, so that a caller can tell a screen that still moves. */
+    static void inspect(
+            Context context,
+            String packageName,
+            String label,
+            String previous,
+            BiConsumer<LiveReplySource, String> callback) {
         DraftPermit source = new DraftPermit(context, null);
         Bundle args = new Bundle();
         args.putString("package", packageName);
@@ -54,7 +65,7 @@ final class DraftPermit {
                                                     excerpt,
                                                     reply.getBoolean("selection"))
                                             : new LiveReplySource(packageName, label, field);
-                            source.main.post(() -> callback.accept(found));
+                            source.main.post(() -> callback.accept(found, state));
                         },
                         "inspect-draft")
                 .start();

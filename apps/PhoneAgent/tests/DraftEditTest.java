@@ -25,6 +25,10 @@ public final class DraftEditTest {
         check(DraftEdit.capture(text, 7, 8) == null && DraftEdit.capture(text, -1, -1) == null);
         check(DraftEdit.capture(text, 5, 6) == null);
         check(DraftEdit.capture("a".repeat(2001), 0, 1) == null);
+        // Replace, then the user types the old words again. Undo on the line must change nothing.
+        DraftEdit word = DraftEdit.capture("Test draft", 0, 10).verified("Updated draft", 13, 13);
+        check(word.replace("Updated draft", null).equals("Test draft"));
+        check(word.replace("Test draft", null) == null);
         DraftSources sources = new DraftSources();
         sources.add("draft", new byte[] {1}, 1);
         sources.setEdit("draft", range);

@@ -154,8 +154,53 @@ public final class LiveReplySourceTest {
         check(text.equals(range.rewritten(answer)) && normal.rewritten(answer) == null);
     }
 
+    /** Without Replace, the new text can still be copied, and only then. */
+    private static void copyInstead() {
+        LiveReplyState done = reply("complete", "```text\nUpdated draft\n```", false);
+        LiveReplySource found = new LiveReplySource(APP, "Chat", "handle", "Test draft", true);
+        LiveReplySource unbound = new LiveReplySource("text", "", null, "Test draft", true);
+        check(unbound.insertText(done) == null);
+        check("Updated draft".equals(unbound.fallbackText(done, false)));
+        check("Updated draft".equals(found.insertText(done)));
+        check(found.fallbackText(done, false) == null);
+        // Phone Use refused the field later, and the handle is gone.
+        LiveReplySource retired = found.withoutReplacement("handle");
+        check(retired.insertText(done) == null);
+        check("Updated draft".equals(retired.fallbackText(done, true)));
+        // An ordinary question over an app never meant its answer for a field.
+        check(chat(null).fallbackText(done, false) == null);
+        for (String phase : new String[] {"working", "failed", "interrupted"})
+            check(unbound.fallbackText(reply(phase, "Updated draft", false), false) == null);
+        check(unbound.fallbackText(reply("complete", "Updated", true), false) == null);
+    }
+
+    private static void rewriteField() {
+        LiveReplySource found = new LiveReplySource(APP, "Chat", "handle", "Test draft", true);
+        LiveReplySource none = new LiveReplySource(APP, "Chat", null);
+        String text = "Test draft";
+        check(RewriteField.next(found, "rewrite", text, 1, 200) == RewriteField.Next.REPLACE);
+        check(RewriteField.next(found, "rewrite", text, 3, 2_400) == RewriteField.Next.REPLACE);
+        // Another selection is never taken for this one, and looking again can't change that.
+        check(RewriteField.next(found, "rewrite", "draft", 1, 200) == RewriteField.Next.COPY);
+        LiveReplySource unbound = new LiveReplySource(APP, "Chat", null, text, true);
+        check(RewriteField.next(unbound, "rewrite", text, 1, 200) == RewriteField.Next.COPY);
+        // The keyboard of the app was still on its way back.
+        for (String moving : new String[] {"protected", "busy"}) {
+            check(RewriteField.next(none, moving, text, 1, 200) == RewriteField.Next.AGAIN);
+            check(RewriteField.next(none, moving, text, 2, 1_250) == RewriteField.Next.AGAIN);
+            check(RewriteField.next(none, moving, text, 2, 1_251) == RewriteField.Next.COPY);
+            check(RewriteField.next(none, moving, text, 3, 200) == RewriteField.Next.COPY);
+        }
+        // "ambiguous": Messages in landscape hides the recipient while the keyboard is open.
+        for (String refused :
+                new String[] {"ambiguous", "occupied", "remembered", "disabled", "stale", ""})
+            check(RewriteField.next(none, refused, text, 1, 200) == RewriteField.Next.COPY);
+    }
+
     public static void main(String[] args) {
         copyAfterRestart();
+        copyInstead();
+        rewriteField();
         rewrite();
         undoAfterRefusal();
         check(!LiveReplySource.sameDisclosure(true, false, true));

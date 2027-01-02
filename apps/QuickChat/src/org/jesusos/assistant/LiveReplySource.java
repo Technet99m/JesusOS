@@ -195,6 +195,14 @@ final class LiveReplySource {
         return finishedText(reply, false);
     }
 
+    /**
+     * The finished text, if it was meant for a field and can't go there. {@code closed} is after an
+     * edit was refused or taken back.
+     */
+    String fallbackText(LiveReplyState reply, boolean closed) {
+        return excerpt != null || closed ? copyText(reply, closed) : null;
+    }
+
     private String finishedText(LiveReplyState reply, boolean rewrite) {
         if (name.isEmpty()
                 || reply.phase != LiveReplyState.Phase.DONE

@@ -8,7 +8,9 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.widget.Toast;
+import java.util.function.Consumer;
 
 /**
  * "Rewrite" in Android's text selection menu. It shows nothing itself and opens a new chat with the
@@ -18,7 +20,6 @@ import android.widget.Toast;
 public final class RewriteActivity extends Activity {
     // The app gets its focus back first. Then Phone Use can find the selection in it.
     private static final long RETURN_MS = 350;
-    private static final long FIELD_MS = 1_500;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -51,26 +52,54 @@ public final class RewriteActivity extends Activity {
         // Phone Use refuses a field while the card or the line covers part of the app.
         LiveReply.get(app).stepAside(null);
         boolean[] opened = {false};
-        java.util.function.Consumer<LiveReplySource> show =
+        Consumer<LiveReplySource> show =
                 source -> {
                     if (opened[0]) return;
                     opened[0] = true;
                     LiveReply.get(app).compose(null, source, false, true);
                 };
         main.postDelayed(
-                () ->
-                        DraftPermit.inspect(
-                                app,
-                                name,
-                                label,
-                                null,
-                                found ->
-                                        show.accept(
-                                                found.field != null && text.equals(found.excerpt)
-                                                        ? found
-                                                        : copy)),
-                RETURN_MS);
-        main.postDelayed(() -> show.accept(copy), RETURN_MS + FIELD_MS);
+                () -> look(app, copy, 1, SystemClock.uptimeMillis(), opened, show), RETURN_MS);
+        main.postDelayed(() -> show.accept(copy), RETURN_MS + RewriteField.WAIT_MS);
+    }
+
+    /** Looks for the selection, and again if the app was still moving. */
+    private static void look(
+            Context app,
+            LiveReplySource copy,
+            int looks,
+            long returned,
+            boolean[] opened,
+            Consumer<LiveReplySource> show) {
+        if (opened[0]) return;
+        DraftPermit.inspect(
+                app,
+                copy.name,
+                copy.label,
+                null,
+                (found, state) -> {
+                    long since = SystemClock.uptimeMillis() - returned;
+                    switch (RewriteField.next(found, state, copy.excerpt, looks, since)) {
+                        case REPLACE:
+                            show.accept(found);
+                            return;
+                        case AGAIN:
+                            new Handler(Looper.getMainLooper())
+                                    .postDelayed(
+                                            () ->
+                                                    look(
+                                                            app,
+                                                            copy,
+                                                            looks + 1,
+                                                            returned,
+                                                            opened,
+                                                            show),
+                                            RewriteField.PAUSE_MS);
+                            return;
+                        default:
+                            show.accept(copy);
+                    }
+                });
     }
 
     private static String label(Context app, String name) {

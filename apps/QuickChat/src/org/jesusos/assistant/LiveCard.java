@@ -287,12 +287,15 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         params.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         params.y = full ? 0 : dp(8);
-        float share = screen.width() > screen.height() ? .6f : .4f;
-        // What the user agrees to has to be readable.
-        if (owner.ask() != null) share = .6f;
-        // The user is typing in the app. Leave its text field visible.
-        else if (typing && !owner.steps.writing())
-            share = owner.chat.note == 0 && !owner.closing ? .25f : .3f;
+        float share =
+                LiveRoom.share(
+                        screen.width() > screen.height(),
+                        owner.ask() != null,
+                        tight(),
+                        typing && !owner.steps.writing(),
+                        owner.chat.note != 0
+                                || owner.closing
+                                || owner.copyInstead(owner.chat) != null);
         panel.limit(full ? Integer.MAX_VALUE : Math.round(screen.height() * share), scrolls(), full);
         panel.setBackgroundResource(full ? R.drawable.live_page : R.drawable.live_card);
         pad();
@@ -311,7 +314,17 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
 
     /** Whether the screen is too short for the whole prompt above a keyboard, as in landscape. */
     private boolean shallow() {
-        return screen() < dp(480);
+        return LiveRoom.shallow(height());
+    }
+
+    private float height() {
+        return screen() / window.getResources().getDisplayMetrics().density;
+    }
+
+    /** Then the answer and its buttons are all that fit while the user types in the app. */
+    private boolean tight() {
+        return panel != null
+                && LiveRoom.tight(height(), typing, owner.steps.writing(), owner.steps.full());
     }
 
     /** Then the field is all that fits while the user types. */
@@ -572,9 +585,9 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         panel.setAccessibilityPaneTitle(
                 app.getString(
                         compose && state == null ? R.string.live_pane_ask : R.string.live_pane));
-        visible(R.id.live_handle, !full && state != null);
+        visible(R.id.live_handle, !full && state != null && !tight());
         visible(R.id.live_header, full);
-        visible(R.id.live_request_row, !full && state != null && !cramped());
+        visible(R.id.live_request_row, !full && state != null && !cramped() && !tight());
         if (state != null) {
             text(R.id.live_request, state.question().replaceAll("\\s+", " ").strip());
             text(R.id.live_header_machine, machine());
@@ -590,6 +603,12 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         boolean row = state != null && !compose && (!full || deciding) && !acts.isEmpty();
         visible(R.id.live_actions, row);
         if (row) {
+            View around = panel.findViewById(R.id.live_actions);
+            around.setPaddingRelative(
+                    around.getPaddingStart(),
+                    tight() ? 0 : dp(8),
+                    around.getPaddingEnd(),
+                    dp(tight() ? 8 : 14));
             buttons(panel.findViewById(R.id.live_buttons), acts, false);
             TextView squares = panel.findViewById(R.id.live_squares);
             boolean working = state.live() && ask == null && acts.size() < 3;
@@ -737,6 +756,10 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                             chat.unsent() ? R.string.live_draft : R.string.live_reply,
                             false,
                             owner::write));
+        String instead = owner.copyInstead(chat);
+        // Nothing can be replaced here, so the text itself comes first.
+        if (instead != null && offer == 0)
+            out.add(0, new Act(R.string.live_copy, true, () -> owner.copy(instead)));
         if (rewrite) {
             String text = chat.source.insertText(state);
             out.add(new Act(R.string.live_copy, false, () -> owner.copy(text)));
@@ -873,6 +896,13 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         }
         String said = line == 0 ? "" : app.getString(line);
         if (line == 0 && chat.note != 0) said = app.getString(chat.note, chat.source.label);
+        // Without room for both, the answer and Copy say enough.
+        else if (line == 0
+                && !compose
+                && !tight()
+                && chat.source.excerpt != null
+                && owner.copyInstead(chat) != null)
+            said = app.getString(R.string.live_copy_instead);
         // Close asked first, because there is unsent text.
         if (owner.closing && !compose) said = app.getString(R.string.live_discard);
         if (compose && said.isEmpty() && chat.held() && chat.about == null)
@@ -1000,7 +1030,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             }
             // The small card has no room for both, and the request comes first.
             String answer = !full && ask != null ? "" : state.answer();
-            growing.set(shorter(answer, full, compose));
+            growing.set(shorter(answer, full, compose || tight() && !state.live()));
             growing.view.setVisibility(answer.isEmpty() ? View.GONE : View.VISIBLE);
             asked(body.findViewById(R.id.live_ask), chat, ask, acts, full, compose);
         }
@@ -1016,9 +1046,9 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         return out.toString();
     }
 
-    /** Above the message field there is only room for the first lines. */
-    private static String shorter(String answer, boolean full, boolean compose) {
-        if (full || !compose) return answer;
+    /** Above the message field or a keyboard there is only room for the first lines. */
+    private static String shorter(String answer, boolean full, boolean little) {
+        if (full || !little) return answer;
         String flat = LiveReplyText.of(answer).text.replaceAll("\\s+", " ");
         return flat.length() <= 90 ? flat : flat.substring(0, 90) + "…";
     }
