@@ -1001,6 +1001,29 @@ index 40a522b..b617a06 100644
    <!-- Color for answered call icons. -->
    <color name="answered_incoming_call">#00a8ff</color>
    <!-- Color for outgoing call icons. -->
+diff --git a/java/com/android/dialer/contactsfragment/res/layout/add_contact_row.xml b/java/com/android/dialer/contactsfragment/res/layout/add_contact_row.xml
+index ac5214b..fc91138 100644
+--- a/java/com/android/dialer/contactsfragment/res/layout/add_contact_row.xml
++++ b/java/com/android/dialer/contactsfragment/res/layout/add_contact_row.xml
+@@ -21,7 +21,8 @@
+     android:id="@+id/click_target"
+     android:orientation="horizontal"
+     android:layout_width="match_parent"
+-    android:layout_height="@dimen/row_height"
++    android:layout_height="wrap_content"
++    android:minHeight="@dimen/row_height"
+     android:layout_marginTop="8dp"
+     android:layout_marginStart="@dimen/header_width"
+     android:layout_marginEnd="@dimen/row_end_margin"
+@@ -42,7 +43,7 @@
+   <TextView
+       android:id="@+id/contact_name"
+       android:layout_width="wrap_content"
+-      android:layout_height="match_parent"
++      android:layout_height="wrap_content"
+       android:paddingStart="@dimen/text_padding_start"
+       android:paddingEnd="@dimen/text_padding_end"
+       android:gravity="center_vertical"
 diff --git a/java/com/android/dialer/dialpadview/DialpadFragment.java b/java/com/android/dialer/dialpadview/DialpadFragment.java
 index e8f45f0..8497a88 100644
 --- a/java/com/android/dialer/dialpadview/DialpadFragment.java
@@ -1704,10 +1727,18 @@ index 0000000..04a61f9
 +    <color name="phone_call_on_error">@android:color/system_on_error_dark</color>
 +</resources>
 diff --git a/java/com/android/dialer/main/impl/MainSearchController.java b/java/com/android/dialer/main/impl/MainSearchController.java
-index 0852695..c6bbbaf 100644
+index 0852695..56914a8 100644
 --- a/java/com/android/dialer/main/impl/MainSearchController.java
 +++ b/java/com/android/dialer/main/impl/MainSearchController.java
-@@ -30,7 +30,6 @@ import android.widget.Toast;
+@@ -19,6 +19,7 @@ package com.android.dialer.main.impl;
+ 
+ import android.content.ActivityNotFoundException;
+ import android.content.Intent;
++import android.content.res.Configuration;
+ import android.os.Bundle;
+ import android.speech.RecognizerIntent;
+ import android.text.TextUtils;
+@@ -30,7 +31,6 @@ import android.widget.Toast;
  
  import androidx.activity.result.ActivityResultLauncher;
  import androidx.activity.result.contract.ActivityResultContracts;
@@ -1715,7 +1746,7 @@ index 0852695..c6bbbaf 100644
  import androidx.annotation.Nullable;
  import androidx.appcompat.app.AppCompatActivity;
  import androidx.fragment.app.Fragment;
-@@ -52,7 +51,6 @@ import com.android.dialer.main.impl.toolbar.SearchBarListener;
+@@ -52,7 +52,6 @@ import com.android.dialer.main.impl.toolbar.SearchBarListener;
  import com.android.dialer.searchfragment.list.NewSearchFragment;
  import com.android.dialer.searchfragment.list.NewSearchFragment.SearchFragmentListener;
  import com.android.dialer.smartdial.util.SmartDialNameMatcher;
@@ -1723,7 +1754,55 @@ index 0852695..c6bbbaf 100644
  import com.android.dialer.util.TransactionSafeActivity;
  
  import com.google.android.material.floatingactionbutton.FloatingActionButton;
-@@ -311,7 +309,7 @@ public class MainSearchController implements SearchBarListener {
+@@ -106,6 +105,13 @@ public class MainSearchController implements SearchBarListener {
+   private DialpadFragment dialpadFragment;
+   private NewSearchFragment searchFragment;
+ 
++  private final View.OnLayoutChangeListener dialpadLayoutListener =
++      (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
++        if (bottom - top != oldBottom - oldTop) {
++          view.post(this::updateRoomForDialpad);
++        }
++      };
++
+   private final ActivityResultLauncher<Intent> mVoiceSearchLauncher;
+ 
+   public MainSearchController(
+@@ -247,6 +253,7 @@ public class MainSearchController implements SearchBarListener {
+           @Override
+           public void onAnimationRepeat(Animation animation) {}
+         });
++    updateRoomForDialpad();
+   }
+ 
+   private void hideBottomNav() {
+@@ -262,6 +269,25 @@ public class MainSearchController implements SearchBarListener {
+     LogUtil.enterBlock("MainSearchController.onDialpadShown");
+     dialpadFragment.slideUp(true);
+     hideBottomNav();
++    View keys = dialpadFragment.requireView().findViewById(R.id.dialpad_view);
++    keys.removeOnLayoutChangeListener(dialpadLayoutListener);
++    keys.addOnLayoutChangeListener(dialpadLayoutListener);
++    updateRoomForDialpad();
++  }
++
++  /** Lets the last search results scroll above the dialpad, which lies over the end of the list. */
++  private void updateRoomForDialpad() {
++    View results = activity.findViewById(R.id.phone_search_results);
++    if (results == null) {
++      return;
++    }
++    // In landscape the dialpad is beside the results. In portrait they slide up with the toolbar.
++    boolean covers =
++        isDialpadVisible()
++            && activity.getResources().getConfiguration().orientation
++                != Configuration.ORIENTATION_LANDSCAPE;
++    int covered = covers ? dialpadFragment.getDialpadHeight() - toolbar.getHeight() : 0;
++    results.findViewById(R.id.recycler_view).setPadding(0, 0, 0, Math.max(0, covered));
+   }
+ 
+   /**
+@@ -311,7 +337,7 @@ public class MainSearchController implements SearchBarListener {
    }
  
    /** Calls {@link #hideDialpad(boolean)}, removes the search fragment and clears the dialpad. */
@@ -1732,7 +1811,7 @@ index 0852695..c6bbbaf 100644
      LogUtil.enterBlock("MainSearchController.closeSearch");
      if (searchFragment == null) {
        LogUtil.e("MainSearchController.closeSearch", "Search fragment is null.");
-@@ -334,7 +332,7 @@ public class MainSearchController implements SearchBarListener {
+@@ -334,7 +360,7 @@ public class MainSearchController implements SearchBarListener {
        fab.show();
      }
      showBottomNav();
@@ -1741,7 +1820,7 @@ index 0852695..c6bbbaf 100644
      toolbar.collapse(animate);
      activity.getSupportFragmentManager().beginTransaction().hide(searchFragment).commit();
  
-@@ -375,6 +373,15 @@ public class MainSearchController implements SearchBarListener {
+@@ -375,6 +401,15 @@ public class MainSearchController implements SearchBarListener {
      return isSearchVisible();
    }
  
@@ -1757,7 +1836,7 @@ index 0852695..c6bbbaf 100644
    /** Closes the keyboard if necessary. */
    private void closeKeyboard() {
      if (searchFragment != null && searchFragment.isAdded()) {
-@@ -400,7 +407,7 @@ public class MainSearchController implements SearchBarListener {
+@@ -400,7 +435,7 @@ public class MainSearchController implements SearchBarListener {
      toolbar.expand(/* animate=*/ true, query, /* requestFocus */ true);
      toolbar.showKeyboard();
      hideBottomNav();
@@ -1766,7 +1845,7 @@ index 0852695..c6bbbaf 100644
  
      FragmentTransaction transaction = activity.getSupportFragmentManager().beginTransaction();
      // Show Search
-@@ -544,11 +551,6 @@ public class MainSearchController implements SearchBarListener {
+@@ -544,11 +579,6 @@ public class MainSearchController implements SearchBarListener {
      }
    }
  
@@ -2231,10 +2310,10 @@ index 8998d2b..888bfcf 100644
    public void onSaveInstanceState(Bundle outState) {
      super.onSaveInstanceState(outState);
 diff --git a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml b/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
-index 919eea7..4e70f22 100644
+index 919eea7..d1daa07 100644
 --- a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
 +++ b/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
-@@ -17,19 +17,21 @@
+@@ -17,19 +17,22 @@
    -->
  <FrameLayout
      xmlns:android="http://schemas.android.com/apk/res/android"
@@ -2249,6 +2328,7 @@ index 919eea7..4e70f22 100644
        android:layout_width="match_parent"
        android:layout_height="match_parent"
 -      android:background="?android:attr/colorBackground"/>
++      android:clipToPadding="false"
 +      android:background="@color/phone_surface"/>
  
    <com.android.dialer.widget.EmptyContentView
