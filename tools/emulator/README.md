@@ -21,17 +21,17 @@ evidence=/path/to/private/evidence
 bun "$manifest/tools/emulator/smoke.ts" --kind lineage --out "$evidence" --provision --snapshot
 ```
 
-Add `--checksums "$run/images.sha256"` with the matching build evidence directory to compare the four boot artifact hashes before launch. A userdebug build can reuse the same fingerprint across source changes. Every Lineage run writes the actual hashes to its summary. Add `--panel DIR` for integrated assistant acceptance. A baseline run checks the operating system alone.
+Add `--checksums "$run/images.sha256"` with the matching build evidence directory to compare the four boot artifact hashes before launch. A userdebug build can reuse the same fingerprint across source changes. Every JesusOS run writes the actual hashes to its summary. Add `--panel DIR` for integrated assistant acceptance. A baseline run checks the operating system alone.
 
 The runner presents the built goldfish images to the emulator in the same layout
 as the platform's `emu_img_zip` target. It links the QEMU images, kernel, boot
 parameters and initial data into a private SDK. Keep the build outputs unchanged
 while testing. The runner compares the guest fingerprint with
 `$ANDROID_PRODUCT_OUT/build_fingerprint-lineage_sdk_phone_x86_64.txt`. It also
-checks the product name, Android API 37, LineageOS 24.0, userdebug, x86_64,
+checks the product name, Android API 37, JesusOS 24.0, userdebug, x86_64,
 emulator flag and enforcing SELinux on every boot.
 
-`--provision` is an explicit test shortcut for this disposable Lineage image. It
+`--provision` is an explicit test shortcut for this disposable JesusOS image. It
 waits for the Welcome activity to hold focus, disables the wizard package
 and sets the two setup-complete flags
 for user 0. It allows at least 12 seconds for the package state to persist before
@@ -106,7 +106,7 @@ secure window flag. Require capture rejection, the text prompt over the
 parcel and an idle outbox. The driver attaches without restarting the parcel.
 
 On a separate fresh guest, add `--agent-mode` to exercise single-tap Send
-instead of review. After reboot, turn off phone access in Agents settings.
+instead of review. After reboot, turn off phone access in T3 Code settings.
 Assist from Home must now open only the text prompt, with capture skipped,
 an idle outbox and the same System UI process. Neither variant exercises a
 signed-in account on the phone.
@@ -121,7 +121,7 @@ bun tools/emulator/smoke.ts --kind stock --out "$evidence" \
 ```
 
 Stock runs are labelled in the output path and summary. A missing browser is a
-reported skip on stock only. Stock runs cannot establish the Lineage milestone.
+reported skip on stock only. Stock runs cannot establish the JesusOS milestone.
 
 ## Acceptance, reset and diagnosis
 
@@ -139,7 +139,7 @@ mDNS and automatic emulator scans on its private ADB server.
    Capture PNGs when supported. Check guest networking with a unique HTTP
    request to a host loopback fixture through the emulator's `10.0.2.2` alias.
    Allow about 45 seconds for Android to bring up its first route.
-3. Launch the browser with the local URL. Lineage requires Jelly in focus and
+3. Launch the browser with the local URL. JesusOS requires Jelly in focus and
    a request reaching the fixture. This checks guest-to-host TCP and HTTP.
    External DNS, Internet access and page rendering require separate checks.
 4. Check the `system_server` PID, inspect recent crash entries, then reboot.
@@ -158,18 +158,18 @@ Use these options for focused runs.
 | `--fixtures DIR`        | Run the project's disposable APK checks once after the final reboot. Supply a trusted directory with `Assistant.apk`, `TestTarget.apk` and `FixtureTests.apk`.                                                                                                                  |
 | `--assist-role`         | Requires `--fixtures`. Temporarily select the test assistant on an unconfigured guest. Invoke it via the system Assist key from Home, Settings and the browser. Back must restore focus to the source component.                                                                |
 | `--phone-use DIR`       | Provide TestTarget and [PhoneUse and PhoneUseTests](../../apps/PhoneUse/README.md) signed with the same local fixture key. Exercise the scripted form with consent, interruption and lock tests.                                                                                |
-| `--panel DIR`           | Exercise the [local assistant](../../tools/platform/product.md), reboot persistence and share consent with `PanelTests.apk`. Lineage requires the built-in package. Stock also needs a locally built `JesusAssistant.apk` for sideloading. Run separately from `--assist-role`. |
+| `--panel DIR`           | Exercise the [local assistant](../../tools/platform/product.md), reboot persistence and share consent with `PanelTests.apk`. JesusOS requires the built-in package. Stock also needs a locally built `JesusAssistant.apk` for sideloading. Run separately from `--assist-role`. |
 | `--interrupt DIR`       | Exercise interruption of pending clock approvals and shared or selected text previews with [PanelTests.apk](../../apps/PanelTests/). Use `--boots 1 --provision --checksums FILE` on the integrated image, without other suites or snapshots.                                   |
 | `--power`               | Requires `--panel DIR`. Temporarily use a single long power press to invoke the panel from Settings. Verify that power with volume up is mapped to the power menu. Restore both settings.                                                                                       |
 | `--linked DIR`          | Run the [synthetic linked-thread contract](../../apps/LinkedTests/) with `LinkedTests.apk`. The guest calls an isolated host fixture over loopback. No real T3 connection or credentials are used.                                                                              |
 | `--selection-menu DIR`  | Check discovery, preview, discard and unchanged source text from an ordinary Android editor on [the integrated image](../../apps/SelectionMenuTests/). Use `--provision --checksums FILE` without WireGuard.                                                                    |
 | `--jelly-selection DIR` | Discard both [Jelly comment previews](../../apps/JellySelectionTests/), then save one quote with an instruction and verify both after reboot. Use a fresh integrated guest with `--boots 1 --provision --checksums FILE`.                                                       |
-| `--profile-users DIR`   | Check [WireGuard storage and Android Keystore separation](../../networking/wireguard/ProfileTests/) under two Android users. Creates and removes a temporary background user on a fresh Lineage guest. Use only with `--boots 1 --provision --checksums FILE`.                  |
+| `--profile-users DIR`   | Check [WireGuard storage and Android Keystore separation](../../networking/wireguard/ProfileTests/) under two Android users. Creates and removes a temporary background user on a fresh JesusOS guest. Use only with `--boots 1 --provision --checksums FILE`.                  |
 | `--wg-manager DIR`      | Run [profile management](../../networking/wireguard/Manager/) checks on a fresh guest with two test APKs. Uses encrypted storage and simulated switches. No rooted bridge is required.                                                                                          |
 | `--wireguard DIR`       | Run the [dual-tunnel WireGuard test](../../networking/wireguard/README.md) after the last reboot. This opt-in test alone restarts the disposable guest's debug bridge as root and then unroots it.                                                                              |
-| `--wg-users`            | In a separate Lineage WireGuard guest, swap tunnel access between the owner and a temporary second Android user. Requires both `--wireguard DIR` and `--debug-settings DIR` with the checks below.                                                                              |
+| `--wg-users`            | In a separate JesusOS WireGuard guest, swap tunnel access between the owner and a temporary second Android user. Requires both `--wireguard DIR` and `--debug-settings DIR` with the checks below.                                                                              |
 
-For a separate Lineage WireGuard guest, add `--debug-settings DIR` with
+For a separate JesusOS WireGuard guest, add `--debug-settings DIR` with
 `DebugSettingsTests.apk`. This explicitly opts into the temporary **Rooted
 debugging** switch through Settings in that disposable userdebug guest. Use
 `--boots 1 --checksums FILE --provision --wireguard DIR` and omit snapshots and
@@ -179,7 +179,7 @@ for cleanup and security boundaries.
 The two assistant checks require an unlocked, provisioned Android 17 guest with
 no existing assistant. The runner refuses to displace another assistant. Each
 check restores the empty role. The default check injects Android's Assist key.
-On Lineage, `--power` also injects Meta+Space into Android's input dispatcher
+On JesusOS, `--power` also injects Meta+Space into Android's input dispatcher
 from Home, Settings and Jelly. Android 17 maps this shortcut to Launch Assistant
 in `InputGestureManager.initSystemShortcuts` in `frameworks/base`. The focused
 app can capture the shortcut. After each invocation the panel must open and
@@ -230,7 +230,7 @@ checks the client's recovery under simulated deduplication. Live T3 delivery
 guarantees remain unverified.
 `--integrated` requires `--checksums` and checks for the system assistant before and after reboot, the role and return checks,
 local thread persistence, share consent and a separate selected-text preview that returns no data to its caller. Use the checker from the matching source revision for older evidence. Stock requires the WebView shell
-and cannot satisfy either Lineage check. Integrated checks also require one
+and cannot satisfy either JesusOS check. Integrated checks also require one
 recorded installation of `PanelTests.apk` before the first panel check, with
 no installations on the first cold boot.
 
@@ -254,10 +254,10 @@ place of `--integrated --checksums FILE`. Omit `--require-provision` on
 stock. The checker requires bare filenames and rejects missing, duplicate
 or extra entries and installations. With `--panel-checksums`, it checks
 panel results on both kinds of image and reports `panelReceipt: true`.
-The built-in app on Lineage is covered by the image receipt.
+The built-in app on JesusOS is covered by the image receipt.
 
 Use `--require-power` to require a tested long press and restoration of both
-effective values and stored settings. On Lineage a power run also requires all
+effective values and stored settings. On JesusOS a power run also requires all
 three Meta+Space invocations in order. Check older runs without these events
 with their original checker. Use `--require-provision` for the two
 explicitly provisioned boots. Provisioned integrated runs require a check

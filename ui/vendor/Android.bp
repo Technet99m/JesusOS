@@ -18,6 +18,18 @@ prebuilt_font {
     product_specific: true,
 }
 
+// Colours, styles and square controls shared by JesusOS apps and the patched system apps.
+// The colours need API 34, which this ROM always has. The lower minimum lets DocumentsUI link it:
+// that app declares 30, and a library can't ask for more than its app.
+android_library {
+    name: "JesusDesign",
+    manifest: "design/AndroidManifest.xml",
+    srcs: ["design/src/**/*.java"],
+    resource_dirs: ["design/res"],
+    sdk_version: "current",
+    min_sdk_version: "30",
+}
+
 android_app {
     name: "JesusFetch",
     // The shared design directory contributes new resources alongside the widget.
@@ -35,4 +47,16 @@ android_app {
     optimize: {
         enabled: false,
     },
+}
+
+// The look of permission requests. It changes styles only, and only those that
+// PermissionController offers to overlays. Android ignores an overlay's value if the app has one for
+// a newer version, so the styles are marked for this one. A lower minimum keeps that mark.
+runtime_resource_overlay {
+    name: "JesusPermissionControllerOverlay",
+    manifest: "permission/AndroidManifest.xml",
+    resource_dirs: ["permission/res"],
+    sdk_version: "current",
+    min_sdk_version: "30",
+    product_specific: true,
 }

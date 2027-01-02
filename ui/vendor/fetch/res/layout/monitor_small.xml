@@ -21,6 +21,7 @@
             android:layout_height="match_parent"
             android:orientation="vertical">
             <LinearLayout
+                android:id="@+id/head"
                 android:layout_width="match_parent"
                 android:layout_height="16sp"
                 android:orientation="horizontal">
@@ -29,16 +30,20 @@
                     android:layout_width="10dp"
                     android:background="@drawable/box_start" />
                 <TextView
+                    android:id="@+id/cpu_label"
                     style="@style/Box.Title"
                     android:text="@string/cpu" />
+                <TextView
+                    android:id="@+id/time"
+                    style="@style/Box.Side" />
                 <ImageView
                     style="@style/Box.Edge"
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:background="@drawable/box_line" />
                 <TextView
-                    android:id="@+id/time"
-                    style="@style/Box.Side" />
+                    android:id="@+id/cpu"
+                    style="@style/Box.Value" />
                 <ImageView
                     style="@style/Box.Edge"
                     android:layout_width="10dp"
@@ -53,9 +58,6 @@
                 android:paddingHorizontal="9dp"
                 android:paddingTop="0dp"
                 android:paddingBottom="7dp">
-                <TextView
-                    android:id="@+id/cpu"
-                    style="@style/Big" />
                 <ImageView
                     android:id="@+id/cpu_graph"
                     android:layout_width="match_parent"
@@ -63,11 +65,13 @@
                     android:layout_weight="1"
                     android:scaleType="fitEnd" />
                 <LinearLayout
+                    android:id="@+id/mem_row"
                     style="@style/Stat">
                     <TextView
+                        android:id="@+id/mem_label"
                         style="@style/Stat.Label"
                         android:text="@string/mem"
-                        android:textColor="@color/w_tertiary" />
+                        android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/mem_used"
                         style="@style/Stat.Value" />
@@ -79,8 +83,10 @@
                     android:id="@+id/box_rx"
                     style="@style/Stat">
                     <TextView
+                        android:id="@+id/rx_label"
                         style="@style/Stat.Label"
-                        android:text="▼"
+                        android:importantForAccessibility="no"
+                        android:text="@string/net_down"
                         android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/rx"
@@ -90,9 +96,11 @@
                     android:id="@+id/box_tx"
                     style="@style/Stat">
                     <TextView
+                        android:id="@+id/tx_label"
                         style="@style/Stat.Label"
-                        android:text="▲"
-                        android:textColor="@color/w_tertiary" />
+                        android:importantForAccessibility="no"
+                        android:text="@string/net_up"
+                        android:textColor="@color/w_primary" />
                     <TextView
                         android:id="@+id/tx"
                         style="@style/Stat.Value" />

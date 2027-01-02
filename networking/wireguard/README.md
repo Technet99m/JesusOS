@@ -33,7 +33,7 @@ bun tools/emulator/smoke.ts --kind stock --boots 1 --wireguard "$out" \
   --image "$ANDROID_HOME/system-images/android-37.0/default/x86_64" --out "$out/evidence"
 ```
 
-The stock SDK control supports the rooted bridge used for this test. LineageOS disables rooted debugging by default. Run ordinary Lineage acceptance separately with no `--wireguard` flag. The runner owns a new AVD and checks its identity before and after reboot. The extra test uses `adb root` **inside this disposable guest only** to install temporary routing rules for the test UID. Global SELinux stays enforcing. The Lineage userdebug helper can run in the permissive `su` domain. The runner records the domain. This does not test a production SELinux policy. The guest helper refuses other device types and only accepts the two generated peer configurations. Never install the helper or test APKs in a product. No host TUN device, route, resolver or firewall change is required.
+The stock SDK control supports the rooted bridge used for this test. JesusOS disables rooted debugging by default. Run ordinary JesusOS acceptance separately with no `--wireguard` flag. The runner owns a new AVD and checks its identity before and after reboot. The extra test uses `adb root` **inside this disposable guest only** to install temporary routing rules for the test UID. Global SELinux stays enforcing. The JesusOS userdebug helper can run in the permissive `su` domain. The runner records the domain. This does not test a production SELinux policy. The guest helper refuses other device types and only accepts the two generated peer configurations. Never install the helper or test APKs in a product. No host TUN device, route, resolver or firewall change is required.
 
 1. Start distinct loopback peers with fresh in-memory keys. Pass the client configurations to the guest helper over standard input. Do not print them.
 2. Give B the probe UID's default routes. Verify both of A's destinations initially select B, then reserve A's more specific subnets with unreachable routes before starting A.
@@ -52,12 +52,12 @@ The guest app asks each inner peer directly for `probe.invalid` on UDP port 53. 
 
 All activity is synthetic. Guest route lookups cover the tested destinations and UID. They do not prove that every socket binding or future platform configuration prevents leakage. Protect the entire output directory, especially after an interrupted run.
 
-## Lineage userdebug opt-in
+## JesusOS userdebug opt-in
 
 Run this separately on a disposable emulator after the ordinary two-boot checks.
 Use the [test driver](../../apps/DebugSettingsTests/) only for this purpose. Supply
 the checksum receipt from the exact build and set `ANDROID_PRODUCT_OUT` as for
-the [Lineage smoke test](../../tools/emulator/README.md).
+the [JesusOS smoke test](../../tools/emulator/README.md).
 
 ```bash
 apps/Assistant/build.sh "$out" apps/DebugSettingsTests
@@ -78,7 +78,7 @@ Treat an interrupted run as unverified. Never reuse its writable guest disks.
 
 ## Traffic separation between Android users
 
-Add `--wg-users` to the Lineage userdebug command above for a separate run on fresh guest disks. Keep the original owner-only test for simultaneous split and default routing. The two-user test uses two fixed split routes and skips the profile importer.
+Add `--wg-users` to the JesusOS userdebug command above for a separate run on fresh guest disks. Keep the original owner-only test for simultaneous split and default routing. The two-user test uses two fixed split routes and skips the profile importer.
 
 The runner installs ProbeApp in the owner and a new temporary Android user. The two instances share an app ID but have different UIDs. The runner verifies that the second user is ephemeral, for testing, unlocked and running in the background. The guest helper resolves the same two UIDs independently.
 

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="@dimen/jos_space_4">
+        <org.jesusos.design.FramedGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="@dimen/jos_space_3" app:josTitle="Brightness" app:josActive="true">
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/JosText" android:layout_width="0dp" android:layout_weight="1" android:text="Level" />
+                <SeekBar style="@style/JosSlider" android:contentDescription="Level" android:progress="7" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/JosText" android:layout_width="0dp" android:layout_weight="1" android:text="Adaptive" />
+                <CheckBox style="@style/JosCheck.Bare" android:contentDescription="Adaptive" android:checked="true" />
+            </LinearLayout>
+        </org.jesusos.design.FramedGroup>
+        <org.jesusos.design.FramedGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="@dimen/jos_space_3" app:josTitle="Colour">
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/JosText" android:layout_width="0dp" android:layout_weight="1" android:text="Dark theme" />
+                <CheckBox style="@style/JosCheck.Bare" android:contentDescription="Dark theme" android:checked="true" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/JosText" android:layout_width="0dp" android:layout_weight="1" android:text="Night light" />
+                <CheckBox style="@style/JosCheck.Bare" android:contentDescription="Night light" android:checked="false" />
+            </LinearLayout>
+        </org.jesusos.design.FramedGroup>
+        <org.jesusos.design.FramedGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="@dimen/jos_space_3" app:josTitle="Text">
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/JosText" android:layout_width="0dp" android:layout_weight="1" android:text="Size" />
+                <SeekBar style="@style/JosSlider" android:contentDescription="Size" android:progress="4" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/JosText" android:layout_width="0dp" android:layout_weight="1" android:text="Smallest" />
+                <SeekBar style="@style/JosSlider" android:contentDescription="Smallest" android:progress="0" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/JosText" android:layout_width="0dp" android:layout_weight="1" android:text="Largest" />
+                <SeekBar style="@style/JosSlider" android:contentDescription="Largest" android:progress="10" />
+            </LinearLayout>
+        </org.jesusos.design.FramedGroup>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="200dp" android:gravity="center">
+            <org.jesusos.design.CrossView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            <org.jesusos.design.CrossView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" app:josFilled="22%" />
+        </LinearLayout>
+        <org.jesusos.design.CassetteView android:layout_width="match_parent" android:layout_height="160dp" android:layout_marginTop="@dimen/jos_space_3" />
+        <TextView style="@style/JosText" android:gravity="center" android:paddingTop="@dimen/jos_space_3" android:text="Wrong PIN" android:textColor="@color/jos_error" />
+    </LinearLayout>
+</ScrollView>

@@ -48,7 +48,7 @@ public final class TaskProvider extends ContentProvider {
                 throw new SecurityException("Only the assistant can use phone tasks");
             Bundle reply = new Bundle();
             if ("overview".equals(method) && id == null && extras == null) {
-                // For the assistant's Agents screen. Never the request itself.
+                // For the assistant's card and settings. Never the request itself.
                 Bundle snapshot = new Bundle();
                 String state = onMain(() -> AgentService.overview(snapshot));
                 if (state != null) reply.putAll(snapshot);
@@ -71,6 +71,10 @@ public final class TaskProvider extends ContentProvider {
         switch (method) {
             case "shown":
                 return extras == null ? known(onMain(() -> AgentService.shown(id))) : "invalid";
+            case "askShown":
+                return extras == null ? known(onMain(() -> Asks.claim(id))) : "invalid";
+            case "answerAsk":
+                return known(onMain(() -> Asks.answer(id, extras)));
             case "rememberDraft":
             case "prepareDraft":
             case "applyDraft":
@@ -107,7 +111,7 @@ public final class TaskProvider extends ContentProvider {
         if (locked(context)) return "locked";
         if (!Access.enabled(context)) return "disabled";
         if (!AgentService.connected()) return "unavailable";
-        if (AgentService.running()) return "busy";
+        if (AgentService.running() || Asks.waiting()) return "busy";
         log.claim(id);
         if (!saved(context).edit().putBoolean(id, true).putString("log", log.save()).commit()
                 || locked(context)

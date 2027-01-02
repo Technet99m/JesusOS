@@ -2,7 +2,7 @@
 
 This static resource overlay changes three defaults in the `lineage_sdk_phone_x86_64` userdebug image. The first boot test checks the assistant role, voice service and effective Power behavior.
 
-| Input                 | LineageOS default         | With this overlay       |
+| Input                 | Upstream default          | With this overlay       |
 | --------------------- | ------------------------- | ----------------------- |
 | Default assistant     | None                      | `org.jesusos.assistant` |
 | Hold Power for 500 ms | Power menu                | Assistant               |
@@ -11,7 +11,7 @@ This static resource overlay changes three defaults in the `lineage_sdk_phone_x8
 
 ## Installation
 
-The product staging script copies these resources into the phone userdebug product. JesusVoiceService is enabled in the manifest. On an unlocked phone, hold Power or press Meta+Space to open the [assistant prompt](../../emulator/README.md#check-the-reply-prompt) over the current app. You can type a question without enabling screen capture. Open **Agents** from Home for the full T3 conversation.
+The product staging script copies these resources into the phone userdebug product. JesusVoiceService is enabled in the manifest. On an unlocked phone, hold Power or press Meta+Space to open the [assistant prompt](../../emulator/README.md#check-the-reply-prompt) over the current app. You can type a question without enabling screen capture. Open **T3 Code** from Home for the full T3 conversation.
 
 ## Screen data and permissions
 

@@ -50,7 +50,7 @@ public final class ReplayTest {
         String bars = "red,yellow,magenta,green,blue";
         check(
                 VisualOutbox.reply(VisualOutbox.submit(null, "org.lineageos.jelly"))
-                        .equals("Browser (org.lineageos.jelly): " + bars));
+                        .equals("Browser (Jelly): " + bars));
         check(VisualOutbox.reply(VisualOutbox.submit(null, "")).equals(bars));
         System.out.println("Offline replay passed");
     }

@@ -2,6 +2,27 @@
 
 Use LineageOS 24.0 Updater on the `instantnoodlep` userdebug product. The phone downloads a signed ZIP, verifies it and uses Android's A/B installer. The operator decides when to publish a release. The user still chooses when to install and reboot.
 
+## Promote a release
+
+1. Merge feature PRs into `main`. Use the emulator to try the merged revision when requested. In the manifest checkout, fetch both branches and review the changes since the last promotion.
+
+   ```sh
+   git fetch origin main:refs/remotes/origin/main prod:refs/remotes/origin/prod
+   git log --first-parent --oneline origin/prod..origin/main
+   git diff --stat origin/prod origin/main
+   ```
+
+2. Open a ready PR from `main` into `prod` in `Technet99m/JesusOS`. List included PRs, the tested SHA, test results and the installed build used for the delta. If `main` advances, review the new changes before merging. Use a merge commit to preserve ancestry.
+
+   ```sh
+   gh pr create --repo Technet99m/JesusOS --base prod --head main
+   ```
+
+3. After approval, merge with `gh pr merge NUMBER --repo Technet99m/JesusOS --merge --match-head-commit TESTED_SHA`. Fetch `prod` again. Confirm its tree matches the tested revision and pin the resulting commit for the manifest and product staging. Keep the release PR, commit, build number, source build, checksums and matching target files together in the private release archive.
+4. Verify both signed packages before publishing to the chosen channel. Publication, installation and reboot are separate actions. The server's `experimental` and `stable` channels control delivery independently of the Git branches.
+
+An explicit request to try a specific PR on the phone permits a preview from that PR's pinned head. Identify it as a preview, keep its target files for the next delta, and leave `prod` unchanged. An emulator preview request applies only to the emulator.
+
 ## Bootstrap
 
 Keep configuration, TLS keys, and build outputs outside Git. Use a static private IPv4 address reachable from the phone over the LAN or WireGuard. The server listens on that address on TCP 8443. Restrict access at the VPN or firewall to trusted peers. There is no additional HTTP login. Both channels are visible to anyone who can reach this listener.

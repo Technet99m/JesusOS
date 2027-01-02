@@ -1,0 +1,3362 @@
+diff --git a/java/com/android/dialer/app/BaseActivity.java b/java/com/android/dialer/app/BaseActivity.java
+index b672ad9..5303884 100644
+--- a/java/com/android/dialer/app/BaseActivity.java
++++ b/java/com/android/dialer/app/BaseActivity.java
+@@ -22,18 +22,36 @@ import androidx.core.graphics.Insets;
+ import androidx.core.view.ViewCompat;
+ import androidx.core.view.WindowInsetsCompat;
+ 
++import java.util.function.IntConsumer;
++
+ public class BaseActivity extends AppCompatActivity {
+     public void setupInsets(View rootView) {
+-        // Handle window insets for padding adjustments
++        setupInsets(rootView, View.NO_ID, covered -> {});
++    }
++
++    /**
++     * Opt in one bottom editor without resizing other screens for the keyboard.
++     *
++     * @param keyboardCover told how much of the padded root the keyboard still covers
++     */
++    public void setupInsets(View rootView, int imeTargetId, IntConsumer keyboardCover) {
+         ViewCompat.setOnApplyWindowInsetsListener(rootView, (view, insets) -> {
+             Insets systemInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+ 
++            int bottom = systemInsets.bottom;
++            int ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
++            View focus = imeTargetId == View.NO_ID ? null : view.findFocus();
++            if (focus != null && focus.getId() == imeTargetId && focus.isShown()) {
++                bottom = Math.max(bottom, ime);
++            }
++
+             view.setPadding(
+                 view.getPaddingLeft(),
+                 systemInsets.top,
+                 view.getPaddingRight(),
+-                systemInsets.bottom
++                bottom
+             );
++            keyboardCover.accept(Math.max(0, ime - bottom));
+             return WindowInsetsCompat.CONSUMED;
+         });
+     }
+diff --git a/java/com/android/dialer/app/calllog/CallLogFragment.java b/java/com/android/dialer/app/calllog/CallLogFragment.java
+index cd2371f..536cfb7 100644
+--- a/java/com/android/dialer/app/calllog/CallLogFragment.java
++++ b/java/com/android/dialer/app/calllog/CallLogFragment.java
+@@ -37,6 +37,7 @@ import android.view.View;
+ import android.view.View.OnClickListener;
+ import android.view.ViewGroup;
+ import android.widget.ImageView;
++import android.widget.LinearLayout;
+ import android.widget.TextView;
+ 
+ import androidx.activity.result.ActivityResultLauncher;
+@@ -62,6 +63,7 @@ import com.android.dialer.common.Assert;
+ import com.android.dialer.common.FragmentUtils;
+ import com.android.dialer.common.LogUtil;
+ import com.android.dialer.database.CallLogQueryHandler;
++import com.android.dialer.phonenumbercache.CallLogQuery;
+ import com.android.dialer.database.CallLogQueryHandler.Listener;
+ import com.android.dialer.location.GeoUtil;
+ import com.android.dialer.oem.CequintCallerIdManager;
+@@ -248,10 +250,12 @@ public class CallLogFragment extends Fragment
+           recyclerView.getPaddingEnd(),
+           getResources().getDimensionPixelSize(R.dimen.floating_action_button_list_bottom_padding));
+       emptyListView.setVisibility(View.GONE);
++      setListWeight(1);
+     } else {
+       recyclerView.setPaddingRelative(
+           recyclerView.getPaddingStart(), 0, recyclerView.getPaddingEnd(), 0);
+       emptyListView.setVisibility(View.VISIBLE);
++      setListWeight(0);
+     }
+     if (scrollToTop) {
+       // The smooth-scroll animation happens over a fixed time period.
+@@ -342,6 +346,40 @@ public class CallLogFragment extends Fragment
+             new FilteredNumberAsyncQueryHandler(requireActivity()),
+             activityType);
+     recyclerView.setAdapter(adapter);
++    if (isMainRecents()) {
++      android.widget.EditText search = requireView().findViewById(R.id.phone_history_search);
++      search.setVisibility(View.VISIBLE);
++      // Focus can move while the IME stays open, without a new inset from the system.
++      search.setOnFocusChangeListener((v, focused) -> v.requestApplyInsets());
++      search.addTextChangedListener(
++          new android.text.TextWatcher() {
++            @Override
++            public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
++
++            @Override
++            public void afterTextChanged(android.text.Editable text) {}
++
++            @Override
++            public void onTextChanged(CharSequence text, int start, int before, int count) {
++              String query = text.toString().trim().toLowerCase(java.util.Locale.ROOT);
++              if (adapter.actionMode != null) adapter.actionMode.finish();
++              adapter.invalidatePositions();
++              adapter.filterGroups(
++                  query.isEmpty()
++                      ? null
++                      : row -> {
++                        if (row.getInt(CallLogQuery.NUMBER_PRESENTATION)
++                            != android.provider.CallLog.Calls.PRESENTATION_ALLOWED) return false;
++                        String name = row.getString(CallLogQuery.CACHED_NAME);
++                        String number = row.getString(CallLogQuery.NUMBER);
++                        return (name != null
++                                && name.toLowerCase(java.util.Locale.ROOT).contains(query))
++                            || (number != null && number.contains(query));
++                      });
++              recyclerView.scrollToPosition(0);
++            }
++          });
++    }
+     if (adapter.getOnScrollListener() != null) {
+       recyclerView.addOnScrollListener(adapter.getOnScrollListener());
+     }
+@@ -486,6 +524,26 @@ public class CallLogFragment extends Fragment
+     }
+   }
+ 
++  private boolean isMainRecents() {
++    return !isCallLogActivity && callTypeFilter == CallLogQueryHandler.CALL_TYPE_ALL;
++  }
++
++  /**
++   * An empty list must not take half of the height from the message in Recents. Voicemail keeps both
++   * parts, as its list can show an error without any calls.
++   */
++  private void setListWeight(float weight) {
++    if (!isMainRecents()) {
++      return;
++    }
++    LinearLayout.LayoutParams params =
++        (LinearLayout.LayoutParams) recyclerView.getLayoutParams();
++    if (params.weight != weight) {
++      params.weight = weight;
++      recyclerView.setLayoutParams(params);
++    }
++  }
++
+   private void updateEmptyMessage(int filterType) {
+     final Context context = getActivity();
+     if (context == null) {
+diff --git a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
+index 6ed0a9f..44320b1 100644
+--- a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
++++ b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
+@@ -745,13 +745,13 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+     if (shouldExpand) {
+       targetHeight = currentHeight + additionalHeight;
+       colorFrom = res.getColor(android.R.color.transparent, context.getTheme());
+-      colorTo  = res.getColor(R.color.cardBackgroundColor, context.getTheme());
++      colorTo  = res.getColor(R.color.phone_card, context.getTheme());
+       interpolator = new AccelerateDecelerateInterpolator();
+       targetVisibility = View.VISIBLE;
+       targetElevation = 4f;
+     } else {
+       targetHeight = currentHeight - additionalHeight;
+-      colorFrom  = res.getColor(R.color.cardBackgroundColor, context.getTheme());
++      colorFrom  = res.getColor(R.color.phone_card, context.getTheme());
+       colorTo = res.getColor(android.R.color.transparent, context.getTheme());
+       interpolator = new DecelerateInterpolator();
+       targetVisibility = View.GONE;
+diff --git a/java/com/android/dialer/app/calllog/GroupingListAdapter.java b/java/com/android/dialer/app/calllog/GroupingListAdapter.java
+index 01250ab..877fe2b 100644
+--- a/java/com/android/dialer/app/calllog/GroupingListAdapter.java
++++ b/java/com/android/dialer/app/calllog/GroupingListAdapter.java
+@@ -62,6 +62,32 @@ abstract class GroupingListAdapter extends RecyclerView.Adapter {
+   private SparseIntArray groupMetadata;
+ 
+   private int itemCount;
++  private SparseIntArray unfiltered;
++  private java.util.function.Predicate<Cursor> matches;
++
++  final void filterGroups(java.util.function.Predicate<Cursor> match) {
++    matches = match;
++    if (cursor == null || unfiltered == null) return;
++    applyFilter();
++    notifyDataSetChanged();
++  }
++
++  private void applyFilter() {
++    groupMetadata = unfiltered;
++    if (matches != null) {
++      int saved = cursor.getPosition();
++      SparseIntArray visible = new SparseIntArray();
++      for (int n = 0; n < unfiltered.size(); n++) {
++        int index = unfiltered.keyAt(n);
++        if (cursor.moveToPosition(index) && matches.test(cursor)) {
++          visible.append(index, unfiltered.valueAt(n));
++        }
++      }
++      cursor.moveToPosition(saved);
++      groupMetadata = visible;
++    }
++    itemCount = groupMetadata.size();
++  }
+ 
+   public GroupingListAdapter() {
+     reset();
+@@ -93,7 +119,8 @@ abstract class GroupingListAdapter extends RecyclerView.Adapter {
+       addGroups(this.cursor);
+ 
+       // Calculate the item count by subtracting group child counts from the cursor count.
+-      itemCount = groupMetadata.size();
++      unfiltered = groupMetadata;
++      applyFilter();
+ 
+       cursor.registerContentObserver(changeObserver);
+       cursor.registerDataSetObserver(dataSetObserver);
+@@ -150,6 +177,7 @@ abstract class GroupingListAdapter extends RecyclerView.Adapter {
+   }
+ 
+   private void reset() {
++    unfiltered = null;
+     itemCount = 0;
+     groupMetadata = new SparseIntArray();
+   }
+diff --git a/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java b/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
+index de22ef7..e629254 100644
+--- a/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
++++ b/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
+@@ -37,7 +37,6 @@ import com.android.dialer.oem.MotorolaUtils;
+ import com.android.dialer.phonenumbercache.CachedNumberLookupService;
+ import com.android.dialer.phonenumbercache.PhoneNumberCache;
+ import com.android.dialer.phonenumberutil.PhoneNumberHelper;
+-import com.android.dialer.theme.base.ThemeComponent;
+ import com.android.dialer.util.DialerUtils;
+ 
+ import java.util.ArrayList;
+@@ -150,7 +149,7 @@ public class PhoneCallDetailsHelper {
+       views.callAccountLabel.setText(accountLabel);
+       int color = callLogCache.getAccountColor(details.accountHandle);
+       if (color == PhoneAccount.NO_HIGHLIGHT_COLOR) {
+-        int defaultColor = R.color.dialer_secondary_text_color;
++        int defaultColor = R.color.phone_muted;
+         views.callAccountLabel.setTextColor(context.getResources().getColor(defaultColor,
+                 context.getTheme()));
+       } else {
+@@ -163,13 +162,12 @@ public class PhoneCallDetailsHelper {
+     setNameView(views, details);
+ 
+     // Bold if not read
+-    Typeface typeface = details.isRead ? Typeface.DEFAULT : Typeface.DEFAULT_BOLD;
++    Typeface typeface =
++        Typeface.create("variable-body-medium", details.isRead ? Typeface.NORMAL : Typeface.BOLD);
+     views.nameView.setTypeface(typeface);
+     views.callLocationAndDate.setTypeface(typeface);
+     views.callLocationAndDate.setTextColor(
+-        details.isRead
+-            ? ThemeComponent.get(context).theme().getTextColorSecondary()
+-            : ThemeComponent.get(context).theme().getTextColorPrimary());
++        context.getColor(details.isRead ? R.color.phone_muted : R.color.phone_text));
+   }
+ 
+   private void setNameView(PhoneCallDetailsViews views, PhoneCallDetails details) {
+diff --git a/java/com/android/dialer/app/res/color/phone_control_icon.xml b/java/com/android/dialer/app/res/color/phone_control_icon.xml
+new file mode 100644
+index 0000000..58f408a
+--- /dev/null
++++ b/java/com/android/dialer/app/res/color/phone_control_icon.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++  <item android:state_enabled="false" android:alpha="0.38" android:color="@color/phone_muted"/>
++  <item android:color="@color/phone_muted"/>
++</selector>
+diff --git a/java/com/android/dialer/app/res/drawable/ic_check_mark_48dp.xml b/java/com/android/dialer/app/res/drawable/ic_check_mark_48dp.xml
+index 0502de6..3f21fd8 100644
+--- a/java/com/android/dialer/app/res/drawable/ic_check_mark_48dp.xml
++++ b/java/com/android/dialer/app/res/drawable/ic_check_mark_48dp.xml
+@@ -8,7 +8,7 @@
+     android:viewportWidth="42"
+     android:viewportHeight="42">
+     <path
+-        android:fillColor="@color/dialer_theme_color"
++        android:fillColor="@color/phone_accent"
+         android:fillType="evenOdd"
+         android:pathData="M21 42C32.598 42 42 32.598 42 21C42 9.40201 32.598 0 21 0C9.40198 0 0 9.40201 0 21C0 32.598 9.40198 42 21 42ZM14.275 19.8751L12.85 21.3001L18.5499 27.0001L29.15 16.4001L27.725 14.9751L18.5499 24.1501L14.275 19.8751Z" />
+ </vector>
+diff --git a/java/com/android/dialer/app/res/drawable/ic_voicemail_seek_handle.xml b/java/com/android/dialer/app/res/drawable/ic_voicemail_seek_handle.xml
+index 8ac7881..5e6ed61 100644
+--- a/java/com/android/dialer/app/res/drawable/ic_voicemail_seek_handle.xml
++++ b/java/com/android/dialer/app/res/drawable/ic_voicemail_seek_handle.xml
+@@ -8,4 +8,4 @@
+     android:shape="oval"
+     android:width="12dp"
+     android:height="12dp"
+-    android:tint="?android:attr/colorPrimary" />
++    android:tint="@color/phone_accent" />
+diff --git a/java/com/android/dialer/app/res/drawable/old_ic_voicemail_seek_handle_disabled.xml b/java/com/android/dialer/app/res/drawable/old_ic_voicemail_seek_handle_disabled.xml
+index 9de2b1d..65e7bc0 100644
+--- a/java/com/android/dialer/app/res/drawable/old_ic_voicemail_seek_handle_disabled.xml
++++ b/java/com/android/dialer/app/res/drawable/old_ic_voicemail_seek_handle_disabled.xml
+@@ -8,4 +8,4 @@
+     android:shape="oval"
+     android:width="12dp"
+     android:height="12dp"
+-    android:tint="@color/voicemail_icon_disabled_tint" />
++    android:tint="@color/phone_border" />
+diff --git a/java/com/android/dialer/app/res/drawable/phone_empty_action.xml b/java/com/android/dialer/app/res/drawable/phone_empty_action.xml
+new file mode 100644
+index 0000000..88714da
+--- /dev/null
++++ b/java/com/android/dialer/app/res/drawable/phone_empty_action.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="?android:attr/colorControlHighlight">
++  <item android:drawable="@drawable/pill"/>
++</ripple>
+diff --git a/java/com/android/dialer/app/res/drawable/pill.xml b/java/com/android/dialer/app/res/drawable/pill.xml
+index da68a19..fd860b8 100644
+--- a/java/com/android/dialer/app/res/drawable/pill.xml
++++ b/java/com/android/dialer/app/res/drawable/pill.xml
+@@ -5,6 +5,6 @@
+ -->
+ <shape xmlns:android="http://schemas.android.com/apk/res/android"
+     android:shape="rectangle">
+-    <solid android:color="@color/dialer_pill_color" />
+-    <corners android:radius="128dp" />
++    <solid android:color="@color/phone_accent" />
++    <corners android:radius="10dp" />
+ </shape>
+diff --git a/java/com/android/dialer/app/res/drawable/seekbar_drawable.xml b/java/com/android/dialer/app/res/drawable/seekbar_drawable.xml
+index 075e999..598a779 100644
+--- a/java/com/android/dialer/app/res/drawable/seekbar_drawable.xml
++++ b/java/com/android/dialer/app/res/drawable/seekbar_drawable.xml
+@@ -19,7 +19,7 @@
+       <item android:id="@android:id/background">
+         <shape android:shape="line">
+           <stroke
+-            android:color="@color/dialer_divider_line_color"
++            android:color="@color/phone_border"
+             android:width="2dip"
+             />
+         </shape>
+@@ -29,7 +29,7 @@
+         <clip>
+           <shape android:shape="line">
+             <stroke
+-              android:color="?android:attr/colorPrimary"
++              android:color="@color/phone_accent"
+               android:width="2dip"
+               />
+           </shape>
+@@ -42,7 +42,7 @@
+       <item android:id="@android:id/background">
+         <shape android:shape="line">
+           <stroke
+-            android:color="@color/dialer_divider_line_color"
++            android:color="@color/phone_border"
+             android:width="2dip"
+             />
+         </shape>
+@@ -52,7 +52,7 @@
+         <clip>
+           <shape android:shape="line">
+             <stroke
+-              android:color="@color/dialer_divider_line_color"
++              android:color="@color/phone_border"
+               android:width="2dip"
+               />
+           </shape>
+diff --git a/java/com/android/dialer/app/res/layout/call_log_fragment.xml b/java/com/android/dialer/app/res/layout/call_log_fragment.xml
+index 09780aa..782b148 100644
+--- a/java/com/android/dialer/app/res/layout/call_log_fragment.xml
++++ b/java/com/android/dialer/app/res/layout/call_log_fragment.xml
+@@ -18,6 +18,8 @@
+ <!-- Layout parameters are set programmatically. -->
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+   android:id="@+id/call_log_fragment_root"
++  android:forceDarkAllowed="false"
++  android:background="@color/phone_surface"
+   android:layout_width="match_parent"
+   android:layout_height="match_parent"
+   android:orientation="vertical">
+@@ -27,7 +29,7 @@
+       android:layout_width="match_parent"
+       android:layout_height="@dimen/tab_height"
+       android:layout_gravity="start"
+-      android:background="?android:attr/colorPrimary"
++      android:background="@color/phone_selection_surface"
+       android:orientation="horizontal"
+       android:visibility="gone">
+ 
+@@ -48,7 +50,8 @@
+         android:gravity="center_vertical"
+         android:text="@string/select_all"
+         android:textAllCaps="true"
+-        android:textColor="?android:attr/textColorPrimaryInverse"
++        android:fontFamily="variable-label-large-emphasized"
++        android:textColor="@color/phone_selection_text"
+         android:textSize="@dimen/select_all_text_size"/>
+   </LinearLayout>
+ 
+@@ -61,7 +64,8 @@
+   <androidx.recyclerview.widget.RecyclerView
+     android:id="@+id/recycler_view"
+     android:layout_width="match_parent"
+-    android:layout_height="wrap_content"
++    android:layout_height="0dp"
++    android:layout_weight="1"
+     android:paddingBottom="@dimen/floating_action_button_list_bottom_padding"
+     android:paddingStart="@dimen/call_log_horizontal_margin"
+     android:paddingEnd="@dimen/call_log_horizontal_margin"
+@@ -75,4 +79,20 @@
+     android:layout_gravity="center"
+     android:gravity="center_vertical"/>
+ 
++  <com.android.dialer.dialpadview.PhoneSearchField
++      android:id="@+id/phone_history_search"
++      android:fontFamily="variable-body-medium"
++      android:layout_width="match_parent"
++      android:layout_height="56dp"
++      android:layout_marginStart="16dp"
++      android:layout_marginEnd="88dp"
++      android:layout_marginVertical="12dp"
++      android:background="@drawable/phone_key"
++      android:paddingHorizontal="14dp"
++      android:textColor="@color/phone_text"
++      android:textColorHint="@color/phone_muted"
++      android:inputType="textFilter|textNoSuggestions"
++      android:imeOptions="actionDone|flagNoPersonalizedLearning"
++      android:hint="@string/phone_search_recent"
++      android:visibility="gone"/>
+ </LinearLayout>
+diff --git a/java/com/android/dialer/app/res/layout/call_log_list_item.xml b/java/com/android/dialer/app/res/layout/call_log_list_item.xml
+index 40db1ce..9a2509f 100644
+--- a/java/com/android/dialer/app/res/layout/call_log_list_item.xml
++++ b/java/com/android/dialer/app/res/layout/call_log_list_item.xml
+@@ -26,6 +26,8 @@
+        above a group of call log entries. -->
+   <TextView
+     android:id="@+id/call_log_day_group_label"
++    android:fontFamily="variable-label-medium-emphasized"
++    android:textColor="@color/phone_accent"
+     android:layout_width="wrap_content"
+     android:layout_height="wrap_content"
+     android:layout_gravity="start"
+@@ -37,6 +39,8 @@
+ 
+   <androidx.cardview.widget.CardView
+     android:id="@+id/call_log_row"
++    app:cardBackgroundColor="@android:color/transparent"
++    app:cardCornerRadius="10dp"
+     style="@style/CallLogCardStyle">
+ 
+     <LinearLayout
+@@ -95,6 +99,7 @@
+ 
+           <com.android.dialer.widget.BidiTextView
+             android:id="@+id/name"
++            android:textColor="@color/phone_text"
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+             android:layout_marginBottom="@dimen/call_log_name_margin_bottom"
+@@ -135,6 +140,7 @@
+ 
+           <TextView
+             android:id="@+id/call_account_label"
++            android:fontFamily="variable-label-medium-emphasized"
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+             android:layout_marginTop="@dimen/call_log_call_account_margin_bottom"
+@@ -152,7 +158,7 @@
+           android:background="?android:attr/selectableItemBackgroundBorderless"
+           android:scaleType="center"
+           android:visibility="gone"
+-          app:tint="?colorIcon" />
++          android:tint="@color/phone_control_icon" />
+ 
+       </LinearLayout>
+ 
+diff --git a/java/com/android/dialer/app/res/layout/call_log_list_item_actions.xml b/java/com/android/dialer/app/res/layout/call_log_list_item_actions.xml
+index 7416b64..f2d5bf2 100644
+--- a/java/com/android/dialer/app/res/layout/call_log_list_item_actions.xml
++++ b/java/com/android/dialer/app/res/layout/call_log_list_item_actions.xml
+@@ -33,7 +33,7 @@
+   <View
+     android:layout_width="match_parent"
+     android:layout_height="1dp"
+-    android:background="@color/dialer_divider_line_color"/>
++    android:background="@color/phone_border"/>
+ 
+   <LinearLayout
+     android:id="@+id/call_action"
+diff --git a/java/com/android/dialer/app/res/layout/voicemail_playback_layout.xml b/java/com/android/dialer/app/res/layout/voicemail_playback_layout.xml
+index 92c0544..b3c9c5f 100644
+--- a/java/com/android/dialer/app/res/layout/voicemail_playback_layout.xml
++++ b/java/com/android/dialer/app/res/layout/voicemail_playback_layout.xml
+@@ -17,7 +17,6 @@
+ 
+ <LinearLayout
+   xmlns:android="http://schemas.android.com/apk/res/android"
+-  xmlns:app="http://schemas.android.com/apk/res-auto"
+   android:layout_width="match_parent"
+   android:layout_height="wrap_content"
+   android:layout_marginStart="64dp"
+@@ -30,7 +29,7 @@
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+     android:gravity="center"
+-    style="@style/Dialer.TextAppearance.Secondary"/>
++    style="@style/VoicemailPlaybackText"/>
+ 
+   <LinearLayout
+     android:layout_width="match_parent"
+@@ -44,7 +43,7 @@
+       android:layout_width="wrap_content"
+       android:layout_height="wrap_content"
+       android:importantForAccessibility="no"
+-      style="@style/Dialer.TextAppearance.Secondary"/>
++      style="@style/VoicemailPlaybackText"/>
+ 
+     <SeekBar
+       android:id="@+id/playback_seek"
+@@ -62,7 +61,7 @@
+       android:layout_width="wrap_content"
+       android:layout_height="wrap_content"
+       android:importantForAccessibility="no"
+-      style="@style/Dialer.TextAppearance.Secondary"/>
++      style="@style/VoicemailPlaybackText"/>
+ 
+   </LinearLayout>
+ 
+@@ -81,8 +80,7 @@
+       android:id="@+id/playback_speakerphone"
+       style="@style/VoicemailPlaybackLayoutButtonStyle"
+       android:contentDescription="@string/description_playback_speakerphone"
+-      android:src="@drawable/quantum_ic_volume_down_vd_theme_24"
+-      app:tint="?colorIcon"/>
++      android:src="@drawable/quantum_ic_volume_down_vd_theme_24"/>
+ 
+     <Space
+       android:layout_width="0dp"
+@@ -104,8 +102,7 @@
+       android:id="@+id/delete_voicemail"
+       style="@style/VoicemailPlaybackLayoutButtonStyle"
+       android:contentDescription="@string/call_log_trash_voicemail"
+-      android:src="@drawable/quantum_ic_delete_vd_theme_24"
+-      app:tint="?colorIcon"/>
++      android:src="@drawable/quantum_ic_delete_vd_theme_24"/>
+ 
+     <Space
+       android:layout_width="0dp"
+diff --git a/java/com/android/dialer/app/res/values/styles.xml b/java/com/android/dialer/app/res/values/styles.xml
+index 1732df2..93d2439 100644
+--- a/java/com/android/dialer/app/res/values/styles.xml
++++ b/java/com/android/dialer/app/res/values/styles.xml
+@@ -48,6 +48,8 @@
+   </style>
+ 
+   <style name="CallLogActionTextStyle" parent="Dialer.TextAppearance.Primary.Ellipsize">
++    <item name="android:fontFamily">variable-body-medium</item>
++    <item name="android:textColor">@color/phone_text</item>
+     <item name="android:layout_width">match_parent</item>
+     <item name="android:layout_height">wrap_content</item>
+     <item name="android:paddingStart">@dimen/call_log_action_horizontal_padding</item>
+@@ -57,6 +59,8 @@
+   </style>
+ 
+   <style name="CallLogActionSupportTextStyle" parent="Dialer.TextAppearance.Secondary.Ellipsize">
++    <item name="android:fontFamily">variable-body-medium</item>
++    <item name="android:textColor">@color/phone_muted</item>
+     <item name="android:layout_width">match_parent</item>
+     <item name="android:layout_height">wrap_content</item>
+     <item name="android:paddingStart">@dimen/call_log_action_horizontal_padding</item>
+@@ -69,11 +73,17 @@
+     <item name="android:layout_width">@dimen/call_log_action_icon_dimen</item>
+     <item name="android:layout_height">@dimen/call_log_action_icon_dimen</item>
+     <item name="android:layout_marginStart">@dimen/call_log_action_icon_margin_start</item>
+-    <item name="android:tint">?colorIcon</item>
++    <item name="android:tint">@color/phone_control_icon</item>
+     <item name="android:importantForAccessibility">no</item>
+   </style>
+ 
++  <style name="VoicemailPlaybackText" parent="Dialer.TextAppearance.Secondary">
++    <item name="android:textColor">@color/phone_muted</item>
++    <item name="android:fontFamily">variable-body-medium</item>
++  </style>
++
+   <style name="VoicemailPlaybackLayoutButtonStyle">
++    <item name="android:tint">@color/phone_control_icon</item>
+     <item name="android:layout_width">56dp</item>
+     <item name="android:layout_height">56dp</item>
+     <item name="android:background">@drawable/oval_ripple</item>
+@@ -95,4 +105,13 @@
+     <item name="android:paddingStart">@dimen/button_horizontal_padding</item>
+     <item name="android:textColor">@android:color/white</item>
+   </style>
++  <style name="PhoneEmptyAction" parent="DialerPrimaryFlatButtonStyle">
++    <item name="android:fontFamily">variable-label-large-emphasized</item>
++    <item name="android:textColor">@color/phone_on_accent</item>
++    <item name="android:textAllCaps">false</item>
++    <item name="android:background">@drawable/phone_empty_action</item>
++    <item name="android:stateListAnimator">@null</item>
++    <item name="android:elevation">0dp</item>
++    <item name="android:minHeight">48dp</item>
++  </style>
+ </resources>
+diff --git a/java/com/android/dialer/calllogutils/CallTypeIconsView.java b/java/com/android/dialer/calllogutils/CallTypeIconsView.java
+index 51bbcf8..c2bf616 100644
+--- a/java/com/android/dialer/calllogutils/CallTypeIconsView.java
++++ b/java/com/android/dialer/calllogutils/CallTypeIconsView.java
+@@ -18,6 +18,7 @@
+ package com.android.dialer.calllogutils;
+ 
+ import android.content.Context;
++import android.content.res.Configuration;
+ import android.content.res.TypedArray;
+ import android.graphics.Bitmap;
+ import android.graphics.Canvas;
+@@ -27,6 +28,7 @@ import android.graphics.drawable.BitmapDrawable;
+ import android.graphics.drawable.Drawable;
+ import android.provider.CallLog.Calls;
+ import android.util.AttributeSet;
++import android.util.SparseArray;
+ import android.view.View;
+ 
+ import androidx.annotation.ColorInt;
+@@ -35,8 +37,6 @@ import androidx.appcompat.content.res.AppCompatResources;
+ import androidx.core.content.res.ResourcesCompat;
+ 
+ import com.android.dialer.R;
+-import com.android.dialer.theme.base.Theme;
+-import com.android.dialer.theme.base.ThemeComponent;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -53,8 +53,9 @@ public class CallTypeIconsView extends View {
+ 
+   private final boolean useLargeIcons;
+ 
+-  private static Resources resources;
+-  private static Resources largeResources;
++  // Keep themed drawables local to the row. Only allocate icons the row actually uses.
++  private final Icons smallIcons;
++  private final Icons drawIcons;
+   private final List<Integer> callTypes = new ArrayList<>(3);
+   private boolean showVideo;
+   private boolean showHd;
+@@ -74,26 +75,43 @@ public class CallTypeIconsView extends View {
+         context.getTheme().obtainStyledAttributes(attrs, R.styleable.CallTypeIconsView, 0, 0);
+     useLargeIcons = typedArray.getBoolean(R.styleable.CallTypeIconsView_useLargeIcons, false);
+     typedArray.recycle();
+-    if (resources == null) {
+-      resources = new Resources(context, false);
+-    }
+-    if (largeResources == null && useLargeIcons) {
+-      largeResources = new Resources(context, true);
++    smallIcons = new Icons(context, false);
++    drawIcons = useLargeIcons ? new Icons(context, true) : smallIcons;
++  }
++
++  @Override
++  protected void onConfigurationChanged(Configuration newConfig) {
++    super.onConfigurationChanged(newConfig);
++    refreshIcons();
++  }
++
++  @Override
++  protected void onAttachedToWindow() {
++    super.onAttachedToWindow();
++    // A recycled row may have missed a night mode or palette change while detached.
++    refreshIcons();
++  }
++
++  private void refreshIcons() {
++    smallIcons.updateColors();
++    if (useLargeIcons) {
++      drawIcons.updateColors();
+     }
++    invalidate();
+   }
+ 
+   public void clear() {
+     callTypes.clear();
+     width = 0;
+     height = 0;
+-    invalidate();
++    refreshIcons();
+   }
+ 
+   public void add(int callType) {
+     callTypes.add(callType);
+ 
+     final Drawable drawable = getCallTypeDrawable(callType);
+-    width += drawable.getIntrinsicWidth() + resources.iconMargin;
++    width += drawable.getIntrinsicWidth() + smallIcons.iconMargin;
+     height = Math.max(height, drawable.getIntrinsicWidth());
+     invalidate();
+   }
+@@ -106,9 +124,7 @@ public class CallTypeIconsView extends View {
+   public void setShowVideo(boolean showVideo) {
+     this.showVideo = showVideo;
+     if (showVideo) {
+-      width += resources.videoCall.getIntrinsicWidth() + resources.iconMargin;
+-      height = Math.max(height, resources.videoCall.getIntrinsicHeight());
+-      invalidate();
++      measureFeature(R.drawable.quantum_ic_videocam_vd_white_24);
+     }
+   }
+ 
+@@ -124,62 +140,60 @@ public class CallTypeIconsView extends View {
+   public void setShowHd(boolean showHd) {
+     this.showHd = showHd;
+     if (showHd) {
+-      width += resources.hdCall.getIntrinsicWidth() + resources.iconMargin;
+-      height = Math.max(height, resources.hdCall.getIntrinsicHeight());
+-      invalidate();
++      measureFeature(R.drawable.quantum_ic_hd_vd_theme_24);
+     }
+   }
+ 
+   public void setShowWifi(boolean showWifi) {
+     this.showWifi = showWifi;
+     if (showWifi) {
+-      width += resources.wifiCall.getIntrinsicWidth() + resources.iconMargin;
+-      height = Math.max(height, resources.wifiCall.getIntrinsicHeight());
+-      invalidate();
++      measureFeature(R.drawable.quantum_ic_signal_wifi_4_bar_vd_theme_24);
+     }
+   }
+ 
+   public void setShowAssistedDialed(boolean showAssistedDialed) {
+     this.showAssistedDialed = showAssistedDialed;
+     if (showAssistedDialed) {
+-      width += resources.assistedDialedCall.getIntrinsicWidth() + resources.iconMargin;
+-      height = Math.max(height, resources.assistedDialedCall.getIntrinsicHeight());
+-      invalidate();
++      measureFeature(R.drawable.quantum_ic_language_vd_theme_24);
+     }
+   }
+ 
+   public void setShowRtt(boolean showRtt) {
+     this.showRtt = showRtt;
+     if (showRtt) {
+-      width += resources.rttCall.getIntrinsicWidth() + resources.iconMargin;
+-      height = Math.max(height, resources.rttCall.getIntrinsicHeight());
+-      invalidate();
++      measureFeature(R.drawable.quantum_ic_rtt_vd_theme_24);
+     }
+   }
+ 
++  private void measureFeature(@DrawableRes int iconId) {
++    Drawable icon = smallIcons.get(iconId);
++    width += icon.getIntrinsicWidth() + smallIcons.iconMargin;
++    height = Math.max(height, icon.getIntrinsicHeight());
++    invalidate();
++  }
++
+   public int getCount() {
+     return callTypes.size();
+   }
+ 
+   private Drawable getCallTypeDrawable(int callType) {
+-    Resources resources = useLargeIcons ? largeResources : CallTypeIconsView.resources;
+     switch (callType) {
+       case Calls.INCOMING_TYPE:
+       case Calls.ANSWERED_EXTERNALLY_TYPE:
+-        return resources.incoming;
++        return drawIcons.get(R.drawable.quantum_ic_call_received_vd_theme_24);
+       case Calls.OUTGOING_TYPE:
+-        return resources.outgoing;
++        return drawIcons.get(R.drawable.quantum_ic_call_made_vd_theme_24);
+       case Calls.VOICEMAIL_TYPE:
+-        return resources.voicemail;
++        return drawIcons.get(R.drawable.quantum_ic_voicemail_vd_theme_24);
+       case Calls.BLOCKED_TYPE:
+-        return resources.blocked;
++        return drawIcons.get(R.drawable.quantum_ic_block_vd_theme_24);
+       case Calls.MISSED_TYPE:
+       default:
+         // It is possible for users to end up with calls with unknown call types in their
+         // call history, possibly due to 3rd party call log implementations (e.g. to
+         // distinguish between rejected and missed calls). Instead of crashing, just
+         // assume that all unknown call types are missed calls.
+-        return resources.missed;
++        return drawIcons.get(R.drawable.quantum_ic_call_missed_vd_theme_24);
+     }
+   }
+ 
+@@ -190,7 +204,6 @@ public class CallTypeIconsView extends View {
+ 
+   @Override
+   protected void onDraw(Canvas canvas) {
+-    Resources resources = useLargeIcons ? largeResources : CallTypeIconsView.resources;
+     int left = 0;
+     // If we are using large icons, we should only show one icon (video, hd or call type) with
+     // priority give to HD or Video. So we skip the call type icon if we plan to show them.
+@@ -201,129 +214,100 @@ public class CallTypeIconsView extends View {
+         final int right = left + drawable.getIntrinsicWidth();
+         drawable.setBounds(left, 0, right, drawable.getIntrinsicHeight());
+         drawable.draw(canvas);
+-        left = right + resources.iconMargin;
++        left = right + drawIcons.iconMargin;
+       }
+     }
+ 
+     // If showing the video call icon, draw it scaled appropriately.
+     if (showVideo) {
+-      left = addDrawable(canvas, resources.videoCall, left) + resources.iconMargin;
++      left = drawFeature(canvas, R.drawable.quantum_ic_videocam_vd_white_24, left);
+     }
+     // If showing HD call icon, draw it scaled appropriately.
+     if (showHd) {
+-      left = addDrawable(canvas, resources.hdCall, left) + resources.iconMargin;
++      left = drawFeature(canvas, R.drawable.quantum_ic_hd_vd_theme_24, left);
+     }
+-    // If showing HD call icon, draw it scaled appropriately.
++    // If showing the Wi-Fi icon, draw it scaled appropriately.
+     if (showWifi) {
+-      left = addDrawable(canvas, resources.wifiCall, left) + resources.iconMargin;
++      left = drawFeature(canvas, R.drawable.quantum_ic_signal_wifi_4_bar_vd_theme_24, left);
+     }
+     // If showing assisted dial call icon, draw it scaled appropriately.
+     if (showAssistedDialed) {
+-      left = addDrawable(canvas, resources.assistedDialedCall, left) + resources.iconMargin;
++      left = drawFeature(canvas, R.drawable.quantum_ic_language_vd_theme_24, left);
+     }
+     // If showing RTT call icon, draw it scaled appropriately.
+     if (showRtt) {
+-      left = addDrawable(canvas, resources.rttCall, left) + resources.iconMargin;
++      drawFeature(canvas, R.drawable.quantum_ic_rtt_vd_theme_24, left);
+     }
+   }
+ 
+-  private int addDrawable(Canvas canvas, Drawable drawable, int left) {
++  private int drawFeature(Canvas canvas, @DrawableRes int iconId, int left) {
++    Drawable drawable = drawIcons.get(iconId);
+     int right = left + drawable.getIntrinsicWidth();
+     drawable.setBounds(left, 0, right, drawable.getIntrinsicHeight());
+     drawable.draw(canvas);
+-    return right;
++    return right + drawIcons.iconMargin;
+   }
+ 
+-  private static class Resources {
+-
+-    // Drawable representing an incoming answered call.
+-    public final Drawable incoming;
+-
+-    // Drawable representing an outgoing call.
+-    public final Drawable outgoing;
+-
+-    // Drawable representing an incoming missed call.
+-    public final Drawable missed;
+-
+-    // Drawable representing a voicemail.
+-    public final Drawable voicemail;
+-
+-    // Drawable representing a blocked call.
+-    public final Drawable blocked;
+-
+-    // Drawable representing a video call.
+-    final Drawable videoCall;
+-
+-    // Drawable representing a hd call.
+-    final Drawable hdCall;
+-
+-    // Drawable representing a WiFi call.
+-    final Drawable wifiCall;
++  private static final class Icons {
++    private final Context context;
++    private final boolean largeIcons;
++    private final SparseArray<Drawable> icons = new SparseArray<>();
++    private int accent;
++    private int error;
++    private int muted;
++    final int iconMargin;
+ 
+-    // Drawable representing an assisted dialed call.
+-    final Drawable assistedDialedCall;
++    Icons(Context context, boolean largeIcons) {
++      this.context = context;
++      this.largeIcons = largeIcons;
++      iconMargin = largeIcons
++          ? 0
++          : context.getResources().getDimensionPixelSize(R.dimen.call_log_icon_margin);
++      updateColors();
++    }
+ 
+-    // Drawable representing a RTT call.
+-    final Drawable rttCall;
++    void updateColors() {
++      int newAccent = context.getColor(R.color.phone_accent);
++      int newError = context.getColor(R.color.phone_error);
++      int newMuted = context.getColor(R.color.phone_muted);
++      if (newAccent != accent || newError != error || newMuted != muted) {
++        accent = newAccent;
++        error = newError;
++        muted = newMuted;
++        for (int i = 0; i < icons.size(); i++) {
++          tint(icons.valueAt(i), icons.keyAt(i));
++        }
++      }
++    }
+ 
+-    /** The margin to use for icons. */
+-    final int iconMargin;
++    Drawable get(@DrawableRes int iconId) {
++      Drawable drawable = icons.get(iconId);
++      if (drawable == null) {
++        drawable = largeIcons
++            ? ResourcesCompat.getDrawable(context.getResources(), iconId, context.getTheme())
++            : getScaledBitmap(context, iconId);
++        drawable = drawable.mutate();
++        tint(drawable, iconId);
++        icons.put(iconId, drawable);
++      }
++      return drawable;
++    }
+ 
+-    /**
+-     * Configures the call icon drawables. A single white call arrow which points down and left is
+-     * used as a basis for all of the call arrow icons, applying rotation and colors as needed.
+-     *
+-     * <p>For each drawable we call mutate so that a new instance of the drawable is created. This
+-     * is done so that when we apply a color filter to the drawables, they are recolored across
+-     * dialer.
+-     *
+-     * @param context The current context.
+-     */
+-    public Resources(Context context, boolean largeIcons) {
+-      final android.content.res.Resources r = context.getResources();
+-      android.content.res.Resources.Theme contextTheme = context.getTheme();
+-
+-      incoming = getBitmap(context, R.drawable.quantum_ic_call_received_vd_theme_24,
+-              r.getColor(R.color.answered_incoming_call, contextTheme), largeIcons);
+-
+-      // Create a rotated instance of the call arrow for outgoing calls.
+-      outgoing = getBitmap(context, R.drawable.quantum_ic_call_made_vd_theme_24,
+-              r.getColor(R.color.answered_outgoing_call, contextTheme), largeIcons);
+-
+-      // Need to make a copy of the arrow drawable, otherwise the same instance colored
+-      // above will be recolored here.
+-      missed = getBitmap(context, R.drawable.quantum_ic_call_missed_vd_theme_24,
+-              r.getColor(R.color.dialer_red, contextTheme), largeIcons);
+-
+-      Theme theme = ThemeComponent.get(context).theme();
+-      int iconColor = theme.getColorIcon();
+-
+-      voicemail = getBitmap(context, R.drawable.quantum_ic_voicemail_vd_theme_24, iconColor,
+-              largeIcons);
+-      blocked = getBitmap(context, R.drawable.quantum_ic_block_vd_theme_24, iconColor,
+-              largeIcons);
+-      videoCall = getBitmap(context, R.drawable.quantum_ic_videocam_vd_white_24, iconColor,
+-              largeIcons);
+-      hdCall = getBitmap(context, R.drawable.quantum_ic_hd_vd_theme_24, iconColor,
+-              largeIcons);
+-      wifiCall = getBitmap(context, R.drawable.quantum_ic_signal_wifi_4_bar_vd_theme_24,
+-              iconColor, largeIcons);
+-      assistedDialedCall = getBitmap(context, R.drawable.quantum_ic_language_vd_theme_24,
+-              iconColor, largeIcons);
+-      rttCall = getBitmap(context, R.drawable.quantum_ic_rtt_vd_theme_24, iconColor,
+-              largeIcons);
+-
+-      iconMargin = largeIcons ? 0 : r.getDimensionPixelSize(R.dimen.call_log_icon_margin);
++    private void tint(Drawable drawable, @DrawableRes int iconId) {
++      // Replace the original RGB while retaining the icon's alpha mask.
++      drawable.setColorFilter(new PorterDuffColorFilter(colorFor(iconId), PorterDuff.Mode.SRC_IN));
+     }
+ 
+-    private Drawable getBitmap(Context context, @DrawableRes int iconId, @ColorInt int color,
+-                               boolean largeIcons) {
+-      final android.content.res.Resources r = context.getResources();
+-      Drawable drawable = largeIcons
+-              ? ResourcesCompat.getDrawable(r, iconId, context.getTheme())
+-              : getScaledBitmap(context, iconId);
+-      drawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
+-      return drawable;
++    @ColorInt
++    private int colorFor(@DrawableRes int iconId) {
++      if (iconId == R.drawable.quantum_ic_call_missed_vd_theme_24) {
++        return error;
++      }
++      if (iconId == R.drawable.quantum_ic_call_received_vd_theme_24
++          || iconId == R.drawable.quantum_ic_call_made_vd_theme_24) {
++        return accent;
++      }
++      return muted;
+     }
+ 
+     // Gets the icon, scaled to the height of the call type icons. This helps display all the
+diff --git a/java/com/android/dialer/calllogutils/res/values/colors.xml b/java/com/android/dialer/calllogutils/res/values/colors.xml
+index 40a522b..b617a06 100644
+--- a/java/com/android/dialer/calllogutils/res/values/colors.xml
++++ b/java/com/android/dialer/calllogutils/res/values/colors.xml
+@@ -16,7 +16,7 @@
+  -->
+ <resources>
+   <!-- Color for missed call icons. -->
+-  <color name="missed_call">#C53929</color>
++  <color name="missed_call">@color/phone_error</color>
+   <!-- Color for answered call icons. -->
+   <color name="answered_incoming_call">#00a8ff</color>
+   <!-- Color for outgoing call icons. -->
+diff --git a/java/com/android/dialer/contactsfragment/res/layout/add_contact_row.xml b/java/com/android/dialer/contactsfragment/res/layout/add_contact_row.xml
+index ac5214b..fc91138 100644
+--- a/java/com/android/dialer/contactsfragment/res/layout/add_contact_row.xml
++++ b/java/com/android/dialer/contactsfragment/res/layout/add_contact_row.xml
+@@ -21,7 +21,8 @@
+     android:id="@+id/click_target"
+     android:orientation="horizontal"
+     android:layout_width="match_parent"
+-    android:layout_height="@dimen/row_height"
++    android:layout_height="wrap_content"
++    android:minHeight="@dimen/row_height"
+     android:layout_marginTop="8dp"
+     android:layout_marginStart="@dimen/header_width"
+     android:layout_marginEnd="@dimen/row_end_margin"
+@@ -42,7 +43,7 @@
+   <TextView
+       android:id="@+id/contact_name"
+       android:layout_width="wrap_content"
+-      android:layout_height="match_parent"
++      android:layout_height="wrap_content"
+       android:paddingStart="@dimen/text_padding_start"
+       android:paddingEnd="@dimen/text_padding_end"
+       android:gravity="center_vertical"
+diff --git a/java/com/android/dialer/dialpadview/DialpadFragment.java b/java/com/android/dialer/dialpadview/DialpadFragment.java
+index e8f45f0..8497a88 100644
+--- a/java/com/android/dialer/dialpadview/DialpadFragment.java
++++ b/java/com/android/dialer/dialpadview/DialpadFragment.java
+@@ -328,6 +328,9 @@ public class DialpadFragment extends Fragment
+ 
+   @Override
+   public void afterTextChanged(Editable input) {
++    if (getView() != null) {
++      updatePhoneMark(getView(), input);
++    }
+     // When DTMF dialpad buttons are being pressed, we delay SpecialCharSequenceMgr sequence,
+     // since some of SpecialCharSequenceMgr's behavior is too abrupt for the "touch-down"
+     // behavior.
+@@ -405,6 +408,18 @@ public class DialpadFragment extends Fragment
+     digits.setOnKeyListener(this);
+     digits.setOnLongClickListener(this);
+     digits.addTextChangedListener(this);
++    View recent = fragmentView.findViewById(R.id.phone_recents);
++    if (recent != null) {
++      recent.setOnClickListener(
++          v -> FragmentUtils.getParentUnsafe(this, HostInterface.class).showRecentCalls());
++      dialpadView.setBackgroundColor(getContext().getColor(R.color.phone_surface));
++      ((android.widget.ImageButton) dialpadView.getOverflowMenuButton())
++          .setImageTintList(
++              android.content.res.ColorStateList.valueOf(
++                  getContext().getColor(R.color.phone_accent)));
++      digitsHint.setTextColor(getContext().getColor(R.color.phone_muted));
++      updatePhoneMark(fragmentView, digits.getText());
++    }
+     digits.setElegantTextHeight(false);
+ 
+     if (!MotorolaUtils.shouldDisablePhoneNumberFormatting(getContext())) {
+@@ -420,6 +435,17 @@ public class DialpadFragment extends Fragment
+     delete = dialpadView.getDeleteButton();
+ 
+     if (delete != null) {
++      ViewGroup slot = fragmentView.findViewById(R.id.phone_delete_slot);
++      if (slot != null) {
++        ((ViewGroup) delete.getParent()).removeView(delete);
++        delete.setBackgroundResource(R.drawable.phone_key);
++        ((android.widget.ImageButton) delete)
++            .setImageTintList(
++                android.content.res.ColorStateList.valueOf(
++                    getContext().getColor(R.color.phone_accent)));
++        slot.addView(
++            delete, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
++      }
+       delete.setOnClickListener(this);
+       delete.setOnLongClickListener(this);
+     }
+@@ -1287,6 +1313,12 @@ public class DialpadFragment extends Fragment
+       return;
+     }
+ 
++    View root = getView();
++    if (root != null && root.findViewById(R.id.phone_recents) != null) {
++      int state = enabled ? View.GONE : View.VISIBLE;
++      root.findViewById(R.id.phone_recents).setVisibility(state);
++      root.findViewById(R.id.phone_delete_slot).setVisibility(state);
++    }
+     if (enabled) {
+       LogUtil.i("DialpadFragment.showDialpadChooser", "Showing dialpad chooser!");
+       if (dialpadView != null) {
+@@ -1659,7 +1691,23 @@ public class DialpadFragment extends Fragment
+     void onDialpadQueryChanged(String query);
+   }
+ 
++  private void updatePhoneMark(View root, CharSequence number) {
++    View spacer = root.findViewById(R.id.spacer);
++    if (!(spacer instanceof PhoneMark)) {
++      return;
++    }
++    boolean horns = PhoneMark.hasHorns(number);
++    ((PhoneMark) spacer)
++        .show(number.length() == 0 ? PhoneMark.IDLE : horns ? PhoneMark.HORNS : PhoneMark.HIDDEN);
++    digits.setTextColor(
++        horns
++            ? getContext().getColor(R.color.phone_error)
++            : getContext().getColor(R.color.phone_text));
++    dialpadView.styleKeys(horns);
++  }
++
+   public interface HostInterface {
++    void showRecentCalls();
+ 
+     /**
+      * Notifies the parent activity that the space above the dialpad has been tapped with no query
+diff --git a/java/com/android/dialer/dialpadview/DialpadView.java b/java/com/android/dialer/dialpadview/DialpadView.java
+index eb9cba8..b7276cb 100644
+--- a/java/com/android/dialer/dialpadview/DialpadView.java
++++ b/java/com/android/dialer/dialpadview/DialpadView.java
+@@ -60,6 +60,33 @@ public class DialpadView extends LinearLayout {
+   private static final double DURATION_MULTIPLIER = 0.8;
+   private static final int KEY_FRAME_DURATION = 33;
+ 
++  private Boolean horned;
++
++  void styleKeys(boolean special) {
++    if (horned != null && horned == special) return;
++    horned = special;
++    int accent =
++        special
++            ? getContext().getColor(R.color.phone_error)
++            : getContext().getColor(R.color.phone_accent);
++    int margin = Math.round(4 * getResources().getDisplayMetrics().density);
++    for (int id : BUTTON_IDS) {
++      View key = findViewById(id);
++      key.setBackgroundResource(special ? R.drawable.phone_horns : R.drawable.phone_key);
++      android.view.ViewGroup.MarginLayoutParams params =
++          (android.view.ViewGroup.MarginLayoutParams) key.getLayoutParams();
++      params.setMargins(margin, margin, margin, margin);
++      key.setLayoutParams(params);
++      for (int label :
++          new int[] {
++            R.id.dialpad_key_number, R.id.dialpad_key_letters, R.id.dialpad_key_secondary_letters
++          }) {
++        TextView text = key.findViewById(label);
++        if (text != null) text.setTextColor(accent);
++      }
++    }
++  }
++
+   // Resource IDs for buttons (0-9, *, and #)
+   private static final int[] BUTTON_IDS =
+       new int[] {
+@@ -255,8 +282,7 @@ public class DialpadView extends LinearLayout {
+    * <p>If we allow editing digits, the backspace button will be shown.
+    */
+   public void setCanDigitsBeEdited(boolean canBeEdited) {
+-    View deleteButton = findViewById(R.id.deleteButton);
+-    deleteButton.setVisibility(canBeEdited ? View.VISIBLE : View.INVISIBLE);
++    delete.setVisibility(canBeEdited ? View.VISIBLE : View.INVISIBLE);
+     View overflowMenuButton = findViewById(R.id.dialpad_overflow);
+     overflowMenuButton.setVisibility(canBeEdited ? View.VISIBLE : View.GONE);
+ 
+diff --git a/java/com/android/dialer/dialpadview/PhoneLabel.java b/java/com/android/dialer/dialpadview/PhoneLabel.java
+new file mode 100644
+index 0000000..0a6db37
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/PhoneLabel.java
+@@ -0,0 +1,65 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.dialpadview;
++
++import android.text.Layout;
++import android.text.StaticLayout;
++import android.text.TextPaint;
++import android.widget.TextView;
++
++/** Keeps the words of a short label whole when large text leaves too little room for them. */
++public final class PhoneLabel {
++  private PhoneLabel() {}
++
++  /** The given text size, or the largest smaller one at which every word fits into the width. */
++  public static float fit(TextView label, float textSize, int width) {
++    return fit(label, label.getText(), textSize, width);
++  }
++
++  /** Like {@link #fit(TextView, float, int)}, with all lines inside the height as well. */
++  static float fit(
++      TextView label, CharSequence text, float textSize, int width, int height, int maxLines) {
++    float size = fit(label, text, textSize, width);
++    while (size > 1 && !fits(label, text, size, width, height, maxLines)) {
++      size--;
++    }
++    return size;
++  }
++
++  private static float fit(TextView label, CharSequence text, float textSize, int width) {
++    float widest = widestWord(label, text, textSize);
++    if (widest <= width) {
++      return textSize;
++    }
++    float smaller = (float) Math.floor(textSize * width / widest);
++    // Rounded glyph widths don't shrink evenly.
++    while (smaller > 1 && widestWord(label, text, smaller) > width) {
++      smaller--;
++    }
++    return Math.max(1, smaller);
++  }
++
++  static float widestWord(TextView label, CharSequence text, float textSize) {
++    TextPaint paint = new TextPaint(label.getPaint());
++    paint.setTextSize(textSize);
++    float widest = 0;
++    for (String word : text.toString().split("\\s+")) {
++      widest = Math.max(widest, paint.measureText(word));
++    }
++    return widest;
++  }
++
++  private static boolean fits(
++      TextView label, CharSequence text, float textSize, int width, int height, int maxLines) {
++    TextPaint paint = new TextPaint(label.getPaint());
++    paint.setTextSize(textSize);
++    Layout layout =
++        StaticLayout.Builder.obtain(text, 0, text.length(), paint, Math.max(0, width))
++            .setIncludePad(label.getIncludeFontPadding())
++            .setUseLineSpacingFromFallbacks(true)
++            .build();
++    return layout.getLineCount() <= maxLines && layout.getHeight() <= height;
++  }
++}
+diff --git a/java/com/android/dialer/dialpadview/PhoneMark.java b/java/com/android/dialer/dialpadview/PhoneMark.java
+new file mode 100644
+index 0000000..7e5877b
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/PhoneMark.java
+@@ -0,0 +1,82 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.dialpadview;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.util.AttributeSet;
++import com.android.dialer.R;
++import androidx.appcompat.widget.AppCompatImageView;
++
++/** Decorative artwork only. Number matching and Telecom always see the original input. */
++public final class PhoneMark extends AppCompatImageView {
++  public static final int IDLE = 0, HORNS = 1, RINGING = 2, LIFTED = 3, HIDDEN = 4;
++  // One bit per square, top row first. The ringing frames include five extra columns per side.
++  private static final int[][] ROWS = {
++    {
++      0x3ff8, 0xfffe, 0x1ffff, 0x1f01f, 0x1f7df, 0xefee, 0x1ff0, 0x3c78, 0x7abc, 0x745c, 0x7abc,
++      0xfc7e, 0x1ffff, 0x1ffff
++    },
++    {
++      0x10001, 0x18003, 0xc006, 0x3ff8, 0xfffe, 0x1ffff, 0x1f01f, 0x1f7df, 0xefee, 0x1ff0, 0x3c78,
++      0x7abc, 0x745c, 0x7abc, 0xfc7e, 0x1ffff, 0x1ffff
++    },
++    {
++      0x7ff00, 0x11fffc4, 0x23fffe2, 0x4be03e9, 0x53efbe5, 0x51dfdc5, 0x483fe09, 0x2078f02,
++      0x10f5784, 0xe8b80, 0xf5780, 0x1f8fc0, 0x3fffe0, 0x3fffe0
++    },
++    {
++      0x3ff8, 0xfffe, 0x1ffff, 0x1f01f, 0x1f01f, 0xe00e, 0x0, 0x0, 0xfe0, 0x3ff8, 0x3c78, 0x7abc,
++      0x745c, 0x7abc, 0xfc7e, 0x1ffff, 0x1ffff
++    },
++  };
++  private final Paint paint = new Paint();
++  private int mode = IDLE;
++
++  public PhoneMark(Context context, AttributeSet attrs) {
++    super(context, attrs);
++    setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
++  }
++
++  static boolean hasHorns(CharSequence digits) {
++    return "666".contentEquals(digits);
++  }
++
++  public void show(int state) {
++    mode = state;
++    invalidate();
++  }
++
++  @Override
++  protected void onDraw(Canvas canvas) {
++    if (mode == HIDDEN) return;
++    int[] rows = ROWS[mode];
++    boolean ringing = mode == RINGING;
++    int width = ringing ? 27 : 17;
++    float pitch =
++        Math.min((float) getWidth() / (width + 4), (float) getHeight() / (rows.length + 4));
++    float left = (getWidth() - width * pitch) / 2f;
++    float top = (getHeight() - rows.length * pitch) / 2f;
++    float gap = pitch * 0.11f;
++    boolean inCall = ringing || getId() == R.id.contactgrid_avatar;
++    int accent = inCall ? R.color.phone_call_accent : R.color.phone_accent;
++    paint.setColor(getContext().getColor(mode == HORNS ? R.color.phone_error : accent));
++    if (!inCall) canvas.drawColor(getContext().getColor(R.color.phone_surface));
++    boolean pulse = ringing && android.animation.ValueAnimator.areAnimatorsEnabled();
++    boolean inner = (android.os.SystemClock.uptimeMillis() / 450) % 2 == 0;
++    for (int y = 0; y < rows.length; y++) {
++      for (int x = 0; x < width; x++) {
++        if ((rows[y] & (1 << (width - x - 1))) == 0) continue;
++        int edge = Math.min(x, width - x - 1);
++        if (pulse && edge < 5 && (edge < 2) == inner) continue;
++        float px = left + x * pitch;
++        float py = top + y * pitch;
++        canvas.drawRect(px + gap, py + gap, px + pitch - gap, py + pitch - gap, paint);
++      }
++    }
++    if (pulse && isShown()) postInvalidateDelayed(450);
++  }
++}
+diff --git a/java/com/android/dialer/dialpadview/PhoneRecentsButton.java b/java/com/android/dialer/dialpadview/PhoneRecentsButton.java
+new file mode 100644
+index 0000000..9988a3d
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/PhoneRecentsButton.java
+@@ -0,0 +1,44 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.dialpadview;
++
++import android.content.Context;
++import android.util.AttributeSet;
++import android.util.TypedValue;
++import android.widget.Button;
++
++/**
++ * The key left of the call button. With large text it first grows towards the call button, then
++ * its text gets smaller, so no word breaks and no line is cut.
++ */
++public final class PhoneRecentsButton extends Button {
++  private final int usualWidth;
++  private final float usualTextSize;
++
++  public PhoneRecentsButton(Context context, AttributeSet attrs) {
++    super(context, attrs);
++    usualWidth = getMaxWidth();
++    usualTextSize = getTextSize();
++  }
++
++  @Override
++  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++    int padding = getCompoundPaddingLeft() + getCompoundPaddingRight();
++    int widest = (int) Math.ceil(PhoneLabel.widestWord(this, getText(), usualTextSize)) + padding;
++    int width = Math.min(MeasureSpec.getSize(widthMeasureSpec), Math.max(usualWidth, widest));
++    int height =
++        MeasureSpec.getSize(heightMeasureSpec) - getCompoundPaddingTop() - getCompoundPaddingBottom();
++    float textSize =
++        PhoneLabel.fit(
++            this, getText(), usualTextSize, width - padding, height, getMaxLines());
++    if (textSize != getTextSize()) {
++      setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
++    }
++    if (width != getMaxWidth()) {
++      setMaxWidth(width);
++    }
++    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++  }
++}
+diff --git a/java/com/android/dialer/dialpadview/PhoneSearchField.java b/java/com/android/dialer/dialpadview/PhoneSearchField.java
+new file mode 100644
+index 0000000..5f28378
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/PhoneSearchField.java
+@@ -0,0 +1,48 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.dialpadview;
++
++import android.content.Context;
++import android.text.SpannableString;
++import android.text.Spanned;
++import android.text.style.AbsoluteSizeSpan;
++import android.util.AttributeSet;
++import androidx.appcompat.widget.AppCompatEditText;
++
++/** A search field of one line. Only its hint gets smaller to fit, never the text typed into it. */
++public final class PhoneSearchField extends AppCompatEditText {
++  private float hintSize;
++
++  public PhoneSearchField(Context context, AttributeSet attrs) {
++    super(context, attrs);
++    hintSize = getTextSize();
++  }
++
++  @Override
++  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++    CharSequence hint = getHint();
++    if (hint != null) {
++      int width =
++          MeasureSpec.getSize(widthMeasureSpec)
++              - getCompoundPaddingLeft()
++              - getCompoundPaddingRight();
++      float size =
++          PhoneLabel.fit(this, hint.toString(), getTextSize(), width, Integer.MAX_VALUE, 1);
++      boolean styled = hint instanceof Spanned;
++      if (size < getTextSize() ? !styled || size != hintSize : styled) {
++        hintSize = size;
++        setHint(size < getTextSize() ? withSize(hint.toString(), size) : hint.toString());
++      }
++    }
++    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++  }
++
++  private static CharSequence withSize(String hint, float size) {
++    SpannableString text = new SpannableString(hint);
++    text.setSpan(
++        new AbsoluteSizeSpan((int) size), 0, hint.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
++    return text;
++  }
++}
+diff --git a/java/com/android/dialer/dialpadview/PhoneSearchLabel.java b/java/com/android/dialer/dialpadview/PhoneSearchLabel.java
+new file mode 100644
+index 0000000..9a88631
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/PhoneSearchLabel.java
+@@ -0,0 +1,36 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.dialpadview;
++
++import android.content.Context;
++import android.util.AttributeSet;
++import android.util.TypedValue;
++import androidx.appcompat.widget.AppCompatTextView;
++
++/** The hint of a closed search field. Its text gets smaller when it doesn't fit into the field. */
++public final class PhoneSearchLabel extends AppCompatTextView {
++  private final float usualTextSize;
++
++  public PhoneSearchLabel(Context context, AttributeSet attrs) {
++    super(context, attrs);
++    usualTextSize = getTextSize();
++  }
++
++  @Override
++  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++    int width =
++        MeasureSpec.getSize(widthMeasureSpec) - getCompoundPaddingLeft() - getCompoundPaddingRight();
++    int height =
++        MeasureSpec.getSize(heightMeasureSpec) - getCompoundPaddingTop() - getCompoundPaddingBottom();
++    if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
++      height = Integer.MAX_VALUE;
++    }
++    float textSize = PhoneLabel.fit(this, getText(), usualTextSize, width, height, getMaxLines());
++    if (textSize != getTextSize()) {
++      setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
++    }
++    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++  }
++}
+diff --git a/java/com/android/dialer/dialpadview/res/drawable/phone_answer.xml b/java/com/android/dialer/dialpadview/res/drawable/phone_answer.xml
+new file mode 100644
+index 0000000..41bdeb9
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/res/drawable/phone_answer.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?android:attr/colorControlHighlight">
++  <item>
++    <shape android:shape="rectangle">
++      <corners android:radius="10dp"/>
++      <solid android:color="@color/phone_call_accent"/>
++      <stroke android:width="1dp" android:color="@color/phone_call_accent"/>
++    </shape>
++  </item>
++</ripple>
+diff --git a/java/com/android/dialer/dialpadview/res/drawable/phone_call_horns.xml b/java/com/android/dialer/dialpadview/res/drawable/phone_call_horns.xml
+new file mode 100644
+index 0000000..c182070
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/res/drawable/phone_call_horns.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?android:attr/colorControlHighlight">
++  <item>
++    <shape android:shape="rectangle">
++      <corners android:radius="10dp"/>
++      <solid android:color="@color/phone_call_card"/>
++      <stroke android:width="1dp" android:color="@color/phone_call_error"/>
++    </shape>
++  </item>
++</ripple>
+diff --git a/java/com/android/dialer/dialpadview/res/drawable/phone_call_key.xml b/java/com/android/dialer/dialpadview/res/drawable/phone_call_key.xml
+new file mode 100644
+index 0000000..4385f1d
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/res/drawable/phone_call_key.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?android:attr/colorControlHighlight">
++  <item>
++    <shape android:shape="rectangle">
++      <corners android:radius="10dp"/>
++      <solid android:color="@color/phone_call_card"/>
++      <stroke android:width="1dp" android:color="@color/phone_call_border"/>
++    </shape>
++  </item>
++</ripple>
+diff --git a/java/com/android/dialer/dialpadview/res/drawable/phone_end.xml b/java/com/android/dialer/dialpadview/res/drawable/phone_end.xml
+new file mode 100644
+index 0000000..3ae32e8
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/res/drawable/phone_end.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?android:attr/colorControlHighlight">
++  <item>
++    <shape android:shape="rectangle">
++      <corners android:radius="10dp"/>
++      <solid android:color="@color/phone_call_error"/>
++      <stroke android:width="1dp" android:color="@color/phone_call_error"/>
++    </shape>
++  </item>
++</ripple>
+diff --git a/java/com/android/dialer/dialpadview/res/drawable/phone_horns.xml b/java/com/android/dialer/dialpadview/res/drawable/phone_horns.xml
+new file mode 100644
+index 0000000..29165cd
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/res/drawable/phone_horns.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?android:attr/colorControlHighlight">
++  <item>
++    <shape android:shape="rectangle">
++      <corners android:radius="10dp"/>
++      <solid android:color="@color/phone_card"/>
++      <stroke android:width="1dp" android:color="@color/phone_error"/>
++    </shape>
++  </item>
++</ripple>
+diff --git a/java/com/android/dialer/dialpadview/res/drawable/phone_key.xml b/java/com/android/dialer/dialpadview/res/drawable/phone_key.xml
+new file mode 100644
+index 0000000..441ee70
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/res/drawable/phone_key.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?android:attr/colorControlHighlight">
++  <item>
++    <shape android:shape="rectangle">
++      <corners android:radius="10dp"/>
++      <solid android:color="@color/phone_card"/>
++      <stroke android:width="1dp" android:color="@color/phone_border"/>
++    </shape>
++  </item>
++</ripple>
+diff --git a/java/com/android/dialer/dialpadview/res/layout-land/dialpad_fragment.xml b/java/com/android/dialer/dialpadview/res/layout-land/dialpad_fragment.xml
+index d60fbba..cb8d007 100644
+--- a/java/com/android/dialer/dialpadview/res/layout-land/dialpad_fragment.xml
++++ b/java/com/android/dialer/dialpadview/res/layout-land/dialpad_fragment.xml
+@@ -18,27 +18,22 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     class="com.android.dialer.dialpadview.DialpadFragment$DialpadSlidingRelativeLayout"
+     android:layout_width="match_parent"
+-    android:layout_height="wrap_content">
++    android:layout_height="match_parent"
++    android:forceDarkAllowed="false">
+ 
+   <LinearLayout
+       android:layout_width="match_parent"
+-      android:layout_height="wrap_content"
++      android:layout_height="match_parent"
+       android:orientation="horizontal">
+ 
+     <!-- spacer view -->
+-    <View
++    <com.android.dialer.dialpadview.PhoneMark
+         android:id="@+id/spacer"
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="4"
+         android:background="#00000000"/>
+ 
+-    <!-- Dialpad shadow -->
+-    <View
+-        android:layout_width="@dimen/shadow_length"
+-        android:layout_height="match_parent"
+-        android:background="@drawable/shadow_fade_left"/>
+-
+     <RelativeLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+@@ -65,7 +60,7 @@
+       <Space
+           android:id="@+id/dialpad_floating_action_button_margin_bottom"
+           android:layout_width="match_parent"
+-          android:layout_height="@dimen/floating_action_button_margin_bottom"
++          android:layout_height="8dp"
+           android:layout_alignParentBottom="true"/>
+ 
+       <com.google.android.material.floatingactionbutton.FloatingActionButton
+@@ -76,9 +71,51 @@
+           android:layout_centerHorizontal="true"
+           android:contentDescription="@string/description_dial_button"
+           android:src="@drawable/quantum_ic_call_vd_theme_24"
++          android:tint="@color/phone_on_accent"
+           android:visibility="invisible"
+-          app:backgroundTint="@color/dialer_call_green"
++          app:backgroundTint="@color/phone_accent"
++          app:colorControlNormal="?colorIconOnUnthemedDarkBackground"
+           app:elevation="@dimen/floating_action_button_translation_z"/>
++
++      <!-- Marks the place of the call button, also while that is gone. -->
++      <Space
++          android:id="@+id/phone_call_space"
++          android:layout_width="@dimen/floating_action_button_width"
++          android:layout_height="0dp"
++          android:layout_centerHorizontal="true"/>
++
++      <FrameLayout
++          android:layout_width="wrap_content"
++          android:layout_height="56dp"
++          android:layout_marginStart="12dp"
++          android:layout_marginEnd="8dp"
++          android:layout_alignParentStart="true"
++          android:layout_toStartOf="@id/phone_call_space"
++          android:layout_alignBottom="@id/dialpad_floating_action_button">
++
++        <com.android.dialer.dialpadview.PhoneRecentsButton
++            android:id="@+id/phone_recents"
++            android:layout_width="wrap_content"
++            android:layout_height="match_parent"
++            android:background="@drawable/phone_key"
++            android:stateListAnimator="@null"
++            android:fontFamily="variable-label-large-emphasized"
++            android:paddingHorizontal="12dp"
++            android:maxWidth="92dp"
++            android:maxLines="2"
++            android:ellipsize="end"
++            android:text="@string/tab_title_call_history"
++            android:textColor="@color/phone_accent"
++            android:textAllCaps="false"/>
++      </FrameLayout>
++
++      <FrameLayout
++          android:id="@+id/phone_delete_slot"
++          android:layout_width="80dp"
++          android:layout_height="56dp"
++          android:layout_marginEnd="12dp"
++          android:layout_alignParentEnd="true"
++          android:layout_alignBottom="@id/dialpad_floating_action_button"/>
+     </RelativeLayout>
+   </LinearLayout>
+ </view>
+diff --git a/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml b/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml
+index 71c2977..4bf7186 100644
+--- a/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml
++++ b/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml
+@@ -19,23 +19,25 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     class="com.android.dialer.dialpadview.DialpadFragment$DialpadSlidingRelativeLayout"
+     android:layout_width="match_parent"
+-    android:layout_height="wrap_content"
++    android:layout_height="match_parent"
+     android:orientation="horizontal"
+     android:forceDarkAllowed="false">
+ 
+   <LinearLayout
+       android:layout_width="match_parent"
+-      android:layout_height="wrap_content"
++      android:layout_height="match_parent"
+       android:orientation="vertical">
+ 
+     <!-- spacer view -->
+-    <View
++    <com.android.dialer.dialpadview.PhoneMark
+         android:id="@+id/spacer"
+         android:layout_width="match_parent"
+         android:layout_height="0dp"
+         android:layout_weight="1"
+         android:background="#00000000"/>
+-    <include layout="@layout/dialpad_view"/>
++    <include layout="@layout/dialpad_view"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"/>
+     <!-- "Dialpad chooser" UI, shown only when the user brings up the
+              Dialer while a call is already in progress.
+              When this UI is visible, the other Dialer elements
+@@ -64,9 +66,49 @@
+       android:layout_centerHorizontal="true"
+       android:contentDescription="@string/description_dial_button"
+       android:src="@drawable/quantum_ic_call_vd_theme_24"
+-      android:tint="?colorIconOnUnthemedDarkBackground"
++      android:tint="@color/phone_on_accent"
+       android:visibility="invisible"
+-      app:backgroundTint="@color/dialer_call_green"
++      app:backgroundTint="@color/phone_accent"
+       app:colorControlNormal="?colorIconOnUnthemedDarkBackground"
+       app:elevation="@dimen/floating_action_button_translation_z"/>
++
++  <!-- Marks the place of the call button, also while that is gone. -->
++  <Space
++      android:id="@+id/phone_call_space"
++      android:layout_width="@dimen/floating_action_button_width"
++      android:layout_height="0dp"
++      android:layout_centerHorizontal="true"/>
++
++  <FrameLayout
++      android:layout_width="wrap_content"
++      android:layout_height="56dp"
++      android:layout_marginStart="12dp"
++      android:layout_marginEnd="8dp"
++      android:layout_alignParentStart="true"
++      android:layout_toStartOf="@id/phone_call_space"
++      android:layout_alignBottom="@id/dialpad_floating_action_button">
++
++    <com.android.dialer.dialpadview.PhoneRecentsButton
++        android:id="@+id/phone_recents"
++        android:layout_width="wrap_content"
++        android:layout_height="match_parent"
++        android:background="@drawable/phone_key"
++        android:stateListAnimator="@null"
++        android:fontFamily="variable-label-large-emphasized"
++        android:paddingHorizontal="12dp"
++        android:maxWidth="92dp"
++        android:maxLines="2"
++        android:ellipsize="end"
++        android:text="@string/tab_title_call_history"
++        android:textColor="@color/phone_accent"
++        android:textAllCaps="false"/>
++  </FrameLayout>
++
++  <FrameLayout
++      android:id="@+id/phone_delete_slot"
++      android:layout_width="80dp"
++      android:layout_height="56dp"
++      android:layout_marginEnd="12dp"
++      android:layout_alignParentEnd="true"
++      android:layout_alignBottom="@id/dialpad_floating_action_button"/>
+ </view>
+diff --git a/java/com/android/dialer/dialpadview/res/values-night/phone_palette.xml b/java/com/android/dialer/dialpadview/res/values-night/phone_palette.xml
+new file mode 100644
+index 0000000..3679800
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/res/values-night/phone_palette.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <bool name="phone_light_bars">false</bool>
++    <color name="phone_surface">@android:color/system_surface_dark</color>
++    <color name="phone_card">@android:color/system_surface_container_dark</color>
++    <color name="phone_border">@android:color/system_outline_variant_dark</color>
++    <color name="phone_text">@android:color/system_on_surface_dark</color>
++    <color name="phone_muted">@android:color/system_on_surface_variant_dark</color>
++    <color name="phone_accent">@android:color/system_primary_dark</color>
++    <color name="phone_on_accent">@android:color/system_on_primary_dark</color>
++    <color name="phone_error">@android:color/system_error_dark</color>
++</resources>
+diff --git a/java/com/android/dialer/dialpadview/res/values/phone.xml b/java/com/android/dialer/dialpadview/res/values/phone.xml
+new file mode 100644
+index 0000000..c6228e3
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/res/values/phone.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++  <string name="phone_silence">Silence</string>
++  <string name="phone_message">Message</string>
++  <string name="phone_end">End call</string>
++  <string name="phone_search_recent">> search recent calls</string>
++</resources>
+diff --git a/java/com/android/dialer/dialpadview/res/values/phone_palette.xml b/java/com/android/dialer/dialpadview/res/values/phone_palette.xml
+new file mode 100644
+index 0000000..04a61f9
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/res/values/phone_palette.xml
+@@ -0,0 +1,26 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-FileCopyrightText: The JesusOS Project
++     SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <bool name="phone_light_bars">true</bool>
++    <color name="phone_surface">@android:color/system_surface_light</color>
++    <color name="phone_card">@android:color/system_surface_container_light</color>
++    <color name="phone_border">@android:color/system_outline_variant_light</color>
++    <color name="phone_text">@android:color/system_on_surface_light</color>
++    <color name="phone_muted">@android:color/system_on_surface_variant_light</color>
++    <color name="phone_accent">@android:color/system_primary_light</color>
++    <color name="phone_on_accent">@android:color/system_on_primary_light</color>
++    <color name="phone_error">@android:color/system_error_light</color>
++    <!-- Select all uses fixed white and two-color checkmarks in both modes. -->
++    <color name="phone_selection_surface">@android:color/system_surface_container_dark</color>
++    <color name="phone_selection_text">@android:color/system_on_surface_dark</color>
++    <!-- Theme.InCallScreen uses Dialer.Dark in both system modes. -->
++    <color name="phone_call_surface">@android:color/system_surface_dark</color>
++    <color name="phone_call_card">@android:color/system_surface_container_dark</color>
++    <color name="phone_call_border">@android:color/system_outline_variant_dark</color>
++    <color name="phone_call_text">@android:color/system_on_surface_dark</color>
++    <color name="phone_call_accent">@android:color/system_primary_dark</color>
++    <color name="phone_call_on_accent">@android:color/system_on_primary_dark</color>
++    <color name="phone_call_error">@android:color/system_error_dark</color>
++    <color name="phone_call_on_error">@android:color/system_on_error_dark</color>
++</resources>
+diff --git a/java/com/android/dialer/main/impl/MainSearchController.java b/java/com/android/dialer/main/impl/MainSearchController.java
+index 0852695..0be4158 100644
+--- a/java/com/android/dialer/main/impl/MainSearchController.java
++++ b/java/com/android/dialer/main/impl/MainSearchController.java
+@@ -19,6 +19,7 @@ package com.android.dialer.main.impl;
+ 
+ import android.content.ActivityNotFoundException;
+ import android.content.Intent;
++import android.content.res.Configuration;
+ import android.os.Bundle;
+ import android.speech.RecognizerIntent;
+ import android.text.TextUtils;
+@@ -30,7 +31,6 @@ import android.widget.Toast;
+ 
+ import androidx.activity.result.ActivityResultLauncher;
+ import androidx.activity.result.contract.ActivityResultContracts;
+-import androidx.annotation.AttrRes;
+ import androidx.annotation.Nullable;
+ import androidx.appcompat.app.AppCompatActivity;
+ import androidx.fragment.app.Fragment;
+@@ -52,7 +52,6 @@ import com.android.dialer.main.impl.toolbar.SearchBarListener;
+ import com.android.dialer.searchfragment.list.NewSearchFragment;
+ import com.android.dialer.searchfragment.list.NewSearchFragment.SearchFragmentListener;
+ import com.android.dialer.smartdial.util.SmartDialNameMatcher;
+-import com.android.dialer.util.DialerUtils;
+ import com.android.dialer.util.TransactionSafeActivity;
+ 
+ import com.google.android.material.floatingactionbutton.FloatingActionButton;
+@@ -100,12 +99,22 @@ public class MainSearchController implements SearchBarListener {
+    */
+   private boolean closeSearchOnPause;
+ 
++  /** True until the first resume after the activity was recreated, such as by turning the phone. */
++  private boolean restored;
++
+   private boolean callPlacedFromSearch;
+   private boolean requestingPermission;
+ 
+   private DialpadFragment dialpadFragment;
+   private NewSearchFragment searchFragment;
+ 
++  private final View.OnLayoutChangeListener dialpadLayoutListener =
++      (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
++        if (bottom - top != oldBottom - oldTop || right - left != oldRight - oldLeft) {
++          view.post(this::updateRoomForDialpad);
++        }
++      };
++
+   private final ActivityResultLauncher<Intent> mVoiceSearchLauncher;
+ 
+   public MainSearchController(
+@@ -247,6 +256,7 @@ public class MainSearchController implements SearchBarListener {
+           @Override
+           public void onAnimationRepeat(Animation animation) {}
+         });
++    updateRoomForDialpad();
+   }
+ 
+   private void hideBottomNav() {
+@@ -262,6 +272,64 @@ public class MainSearchController implements SearchBarListener {
+     LogUtil.enterBlock("MainSearchController.onDialpadShown");
+     dialpadFragment.slideUp(true);
+     hideBottomNav();
++    followDialpadSize();
++    // The search may have been edited since the dialpad was hidden.
++    showResultsForDialpad();
++  }
++
++  /** Should be called when the activity resumes, after its state was restored. */
++  void onActivityResume() {
++    if (isDialpadVisible()) {
++      followDialpadSize();
++      if (restored) {
++        // The search box restores its own text and with it a search for that.
++        showResultsForDialpad();
++      }
++    }
++    restored = false;
++  }
++
++  /** Makes the results and their actions be for the number that the dialpad shows. */
++  private void showResultsForDialpad() {
++    if (searchFragment == null) {
++      return;
++    }
++    String number = dialpadFragment.getQuery();
++    searchFragment.setRawNumber(number);
++    searchFragment.setQuery(
++        SmartDialNameMatcher.normalizeNumber(/* context = */ activity, number),
++        CallInitiationType.Type.DIALPAD);
++  }
++
++  private void followDialpadSize() {
++    View keys = dialpadFragment.requireView().findViewById(R.id.dialpad_view);
++    keys.removeOnLayoutChangeListener(dialpadLayoutListener);
++    keys.addOnLayoutChangeListener(dialpadLayoutListener);
++    updateRoomForDialpad();
++  }
++
++  /**
++   * Keeps the search results clear of the dialpad. It lies over the end of the list in portrait, so
++   * the last ones can scroll above it, and over the end of each row in landscape.
++   */
++  private void updateRoomForDialpad() {
++    View results = activity.findViewById(R.id.phone_search_results);
++    if (results == null) {
++      return;
++    }
++    int end = 0;
++    int bottom = 0;
++    if (isDialpadVisible()) {
++      if (activity.getResources().getConfiguration().orientation
++          == Configuration.ORIENTATION_LANDSCAPE) {
++        View dialpad = dialpadFragment.requireView();
++        end = dialpad.getWidth() - dialpad.findViewById(R.id.spacer).getWidth();
++      } else {
++        // The results slide up with the toolbar.
++        bottom = Math.max(0, dialpadFragment.getDialpadHeight() - toolbar.getHeight());
++      }
++    }
++    results.findViewById(R.id.recycler_view).setPaddingRelative(0, 0, end, bottom);
+   }
+ 
+   /**
+@@ -311,7 +379,7 @@ public class MainSearchController implements SearchBarListener {
+   }
+ 
+   /** Calls {@link #hideDialpad(boolean)}, removes the search fragment and clears the dialpad. */
+-  private void closeSearch(boolean animate) {
++  void closeSearch(boolean animate) {
+     LogUtil.enterBlock("MainSearchController.closeSearch");
+     if (searchFragment == null) {
+       LogUtil.e("MainSearchController.closeSearch", "Search fragment is null.");
+@@ -334,7 +402,7 @@ public class MainSearchController implements SearchBarListener {
+       fab.show();
+     }
+     showBottomNav();
+-    updateStatusBarColor(android.R.attr.statusBarColor);
++    activity.getWindow().setStatusBarColor(activity.getColor(R.color.phone_surface));
+     toolbar.collapse(animate);
+     activity.getSupportFragmentManager().beginTransaction().hide(searchFragment).commit();
+ 
+@@ -375,6 +443,15 @@ public class MainSearchController implements SearchBarListener {
+     return isSearchVisible();
+   }
+ 
++  /** Ends the search results above the keyboard, so the last ones can be scrolled into view. */
++  void onKeyboardCover(int covered) {
++    View results = activity.findViewById(R.id.phone_search_results);
++    if (results != null) {
++      int below = bottomNav.getVisibility() == View.GONE ? 0 : bottomNav.getHeight();
++      results.setPadding(0, 0, 0, Math.max(0, covered - below));
++    }
++  }
++
+   /** Closes the keyboard if necessary. */
+   private void closeKeyboard() {
+     if (searchFragment != null && searchFragment.isAdded()) {
+@@ -400,7 +477,7 @@ public class MainSearchController implements SearchBarListener {
+     toolbar.expand(/* animate=*/ true, query, /* requestFocus */ true);
+     toolbar.showKeyboard();
+     hideBottomNav();
+-    updateStatusBarColor(android.R.attr.colorBackgroundFloating);
++    activity.getWindow().setStatusBarColor(activity.getColor(R.color.phone_card));
+ 
+     FragmentTransaction transaction = activity.getSupportFragmentManager().beginTransaction();
+     // Show Search
+@@ -530,6 +607,7 @@ public class MainSearchController implements SearchBarListener {
+   }
+ 
+   public void onRestoreInstanceState(Bundle savedInstanceState) {
++    restored = true;
+     if (savedInstanceState.getBoolean(KEY_IS_FAB_HIDDEN, false)) {
+       fab.hide();
+     }
+@@ -544,11 +622,6 @@ public class MainSearchController implements SearchBarListener {
+     }
+   }
+ 
+-  private void updateStatusBarColor(@AttrRes int colorAttribute) {
+-      int color = DialerUtils.resolveColor(activity, colorAttribute);
+-      activity.getWindow().setStatusBarColor(color);
+-  }
+-
+   private void notifyListenersOnSearchOpen() {
+     for (OnSearchShowListener listener : onSearchShowListenerList) {
+       listener.onSearchOpen();
+diff --git a/java/com/android/dialer/main/impl/OldMainActivityPeer.java b/java/com/android/dialer/main/impl/OldMainActivityPeer.java
+index fd7d1c4..2f40b0d 100644
+--- a/java/com/android/dialer/main/impl/OldMainActivityPeer.java
++++ b/java/com/android/dialer/main/impl/OldMainActivityPeer.java
+@@ -175,7 +175,10 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
+     initLayout(savedInstanceState);
+     SmartDialPrefix.initializeNanpSettings(activity);
+ 
+-    activity.setupInsets(activity.findViewById(R.id.root_layout));
++    activity.setupInsets(
++        activity.findViewById(R.id.root_layout),
++        R.id.phone_history_search,
++        searchController::onKeyboardCover);
+   }
+ 
+   /** should be called before {@link AppCompatActivity#setContentView(int)}. */
+@@ -274,7 +277,15 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
+       searchController.onRestoreInstanceState(savedInstanceState);
+       bottomNav.selectTab(savedInstanceState.getInt(KEY_CURRENT_TAB));
+     } else {
+-      onHandleIntent(activity.getIntent());
++      Intent launch = activity.getIntent();
++      onHandleIntent(launch);
++      if (Intent.ACTION_MAIN.equals(launch.getAction())
++          && launch.hasCategory(Intent.CATEGORY_LAUNCHER)
++          && !isShowTabIntent(launch)
++          && !isDialOrAddCallIntent(launch)
++          && !Calls.CONTENT_TYPE.equals(launch.getType())) {
++        searchController.showDialpad(false);
++      }
+     }
+   }
+ 
+@@ -418,6 +429,7 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
+         !LocaleUtils.getLocale(activity).getISO3Language().equals(savedLanguageCode);
+     Database.get(activity).getDatabaseHelper(activity).startSmartDialUpdateThread(forceUpdate);
+     showPostCallPrompt();
++    searchController.onActivityResume();
+ 
+     if (searchController.isInSearch()
+         || callLogAdapterOnActionModeStateChangedListener.isActionModeStateEnabled()) {
+@@ -614,8 +626,15 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
+     }
+   }
+ 
+-  /** @see DialpadFragment.HostInterface */
+-  private static final class MainDialpadFragmentHost implements DialpadFragment.HostInterface {
++  /**
++   * @see DialpadFragment.HostInterface
++   */
++  private final class MainDialpadFragmentHost implements DialpadFragment.HostInterface {
++    @Override
++    public void showRecentCalls() {
++      searchController.closeSearch(true);
++      bottomNav.selectTab(TabIndex.CALL_LOG);
++    }
+ 
+     @Override
+     public boolean onDialpadSpacerTouchWithEmptyQuery() {
+diff --git a/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java b/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
+index 7766687..573ef03 100644
+--- a/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
++++ b/java/com/android/dialer/main/impl/bottomnav/BottomNavBar.java
+@@ -90,6 +90,26 @@ public final class BottomNavBar extends LinearLayout {
+     voicemail.setOnClickListener(v -> selectTab(TabIndex.VOICEMAIL));
+   }
+ 
++  /** With large text all labels get the same smaller size, so that no word breaks. */
++  @Override
++  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++    List<BottomNavItem> shown = new ArrayList<>();
++    for (BottomNavItem item : new BottomNavItem[] {speedDial, callLog, contacts, voicemail}) {
++      if (item.getVisibility() != View.GONE) {
++        shown.add(item);
++      }
++    }
++    int width = MeasureSpec.getSize(widthMeasureSpec) / shown.size();
++    float textSize = Float.MAX_VALUE;
++    for (BottomNavItem item : shown) {
++      textSize = Math.min(textSize, item.fittingTextSize(width));
++    }
++    for (BottomNavItem item : shown) {
++      item.setLabelTextSize(textSize);
++    }
++    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++  }
++
+   private void setSelected(View view) {
+     speedDial.setSelected(view == speedDial);
+     callLog.setSelected(view == callLog);
+diff --git a/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java b/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
+index 7cc457a..3de5cef 100644
+--- a/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
++++ b/java/com/android/dialer/main/impl/bottomnav/BottomNavItem.java
+@@ -21,6 +21,7 @@ import android.animation.ValueAnimator;
+ import android.content.Context;
+ import android.content.res.ColorStateList;
+ import android.util.AttributeSet;
++import android.util.TypedValue;
+ import android.view.View;
+ import android.widget.FrameLayout;
+ import android.widget.ImageView;
+@@ -37,7 +38,7 @@ import androidx.annotation.StringRes;
+ import com.android.dialer.R;
+ import com.android.dialer.common.Assert;
+ import com.android.dialer.common.MathUtil;
+-import com.android.dialer.util.DialerUtils;
++import com.android.dialer.dialpadview.PhoneLabel;
+ import com.android.incallui.answer.impl.utils.Interpolators;
+ 
+ import com.google.android.material.navigation.NavigationBarItemView;
+@@ -50,6 +51,7 @@ final class BottomNavItem extends LinearLayout {
+   private ValueAnimator activeIndicatorAnimator;
+   private ImageView image;
+   private TextView text;
++  private float usualTextSize;
+   private TextView notificationBadge;
+   private @DrawableRes int drawableRes;
+   private @DrawableRes int drawableResSelected;
+@@ -69,6 +71,7 @@ final class BottomNavItem extends LinearLayout {
+     activeIndicatorView.setBackgroundResource(R.drawable.pill);
+     image = findViewById(R.id.bottom_nav_item_image);
+     text = findViewById(R.id.bottom_nav_item_text);
++    usualTextSize = text.getTextSize();
+     notificationBadge = findViewById(R.id.notification_badge);
+     initialized = true;
+   }
+@@ -76,12 +79,10 @@ final class BottomNavItem extends LinearLayout {
+   @Override
+   public void setSelected(boolean selected) {
+     super.setSelected(selected);
+-    int colorId = selected
+-            ? DialerUtils.resolveColor(getContext(), android.R.attr.textColorPrimary)
+-            : DialerUtils.resolveColor(getContext(), android.R.attr.textColorSecondary);
++    int iconColor = getContext().getColor(selected ? R.color.phone_on_accent : R.color.phone_muted);
+     image.setImageResource(selected ? drawableResSelected : drawableRes);
+-    image.setImageTintList(ColorStateList.valueOf(colorId));
+-    text.setTextColor(colorId);
++    image.setImageTintList(ColorStateList.valueOf(iconColor));
++    text.setTextColor(getContext().getColor(selected ? R.color.phone_accent : R.color.phone_muted));
+ 
+     float newIndicatorProgress = selected ? 1F : 0F;
+     maybeAnimateActiveIndicatorToProgress(newIndicatorProgress);
+@@ -127,6 +128,19 @@ final class BottomNavItem extends LinearLayout {
+     image.setImageResource(drawableRes);
+   }
+ 
++  /** The text size at which the words of the label fit into an item of this width. */
++  float fittingTextSize(@Px int width) {
++    MarginLayoutParams params = (MarginLayoutParams) text.getLayoutParams();
++    return PhoneLabel.fit(
++        text, usualTextSize, width - params.getMarginStart() - params.getMarginEnd());
++  }
++
++  void setLabelTextSize(float textSize) {
++    if (textSize != text.getTextSize()) {
++      text.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
++    }
++  }
++
+   void setNotificationCount(int count) {
+     Assert.checkArgument(count >= 0, "Invalid count: " + count);
+     if (count == 0) {
+diff --git a/java/com/android/dialer/main/impl/bottomnav/res/drawable/notification_badge.xml b/java/com/android/dialer/main/impl/bottomnav/res/drawable/notification_badge.xml
+index 65bc8f9..77523c0 100644
+--- a/java/com/android/dialer/main/impl/bottomnav/res/drawable/notification_badge.xml
++++ b/java/com/android/dialer/main/impl/bottomnav/res/drawable/notification_badge.xml
+@@ -17,7 +17,7 @@
+ <shape
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     android:shape="rectangle">
+-  <solid android:color="?android:attr/colorPrimary"/>
++  <solid android:color="@color/phone_accent"/>
+   <corners android:radius="20dp"/>
+-  <stroke android:color="?android:attr/colorBackgroundFloating" android:width="2dp"/>
++  <stroke android:color="@color/phone_surface" android:width="2dp"/>
+ </shape>
+\ No newline at end of file
+diff --git a/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_bar_layout.xml b/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_bar_layout.xml
+index 668a655..09dcb23 100644
+--- a/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_bar_layout.xml
++++ b/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_bar_layout.xml
+@@ -19,7 +19,8 @@
+     android:orientation="horizontal"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+-    android:background="@color/rounded_dialpad_bg_color"
++    android:forceDarkAllowed="false"
++    android:background="@color/phone_surface"
+     android:elevation="8dp">
+ 
+   <include
+diff --git a/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_item.xml b/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_item.xml
+index 7f4cacf..30d7a3e 100644
+--- a/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_item.xml
++++ b/java/com/android/dialer/main/impl/bottomnav/res/layout/bottom_nav_item.xml
+@@ -65,19 +65,21 @@
+         android:minWidth="20dp"
+         android:gravity="center"
+         android:textSize="12sp"
+-        android:textColor="?android:attr/textColorPrimaryInverse"
++        android:textColor="@color/phone_on_accent"
+         android:background="@drawable/notification_badge"
+-        android:fontFamily="@*android:string/config_headlineFontFamilyMedium"
++        android:fontFamily="variable-label-medium-emphasized"
+         android:visibility="invisible"/>
+   </FrameLayout>
+ 
+   <TextView
+       android:id="@+id/bottom_nav_item_text"
++      android:fontFamily="variable-label-medium-emphasized"
+       android:layout_width="wrap_content"
+       android:layout_height="wrap_content"
++      android:layout_marginHorizontal="4dp"
+       android:layout_marginBottom="16dp"
+       android:gravity="center_horizontal"
+       android:textSize="12sp"
+       style="@style/Dialer.TextAppearance.OVERLINE"
+-      android:textColor="?android:attr/textColorPrimary"/>
++      android:textColor="@color/phone_muted"/>
+ </com.android.dialer.main.impl.bottomnav.BottomNavItem>
+diff --git a/java/com/android/dialer/main/impl/res/layout/main_activity.xml b/java/com/android/dialer/main/impl/res/layout/main_activity.xml
+index 1f6ecfa..bab80dc 100644
+--- a/java/com/android/dialer/main/impl/res/layout/main_activity.xml
++++ b/java/com/android/dialer/main/impl/res/layout/main_activity.xml
+@@ -53,10 +53,10 @@
+         android:layout_gravity="end|bottom"
+         android:forceDarkAllowed="false"
+         android:src="@drawable/quantum_ic_dialpad_vd_theme_24"
+-        android:tint="@color/dialer_fab_icon_color"
+-        app:tint="@color/dialer_fab_icon_color"
++        android:tint="@color/phone_on_accent"
++        app:tint="@color/phone_on_accent"
+         android:contentDescription="@string/dialpad_button_content_description"
+-        app:backgroundTint="@color/dialer_theme_color_light"/>
++        app:backgroundTint="@color/phone_accent"/>
+ 
+     <include android:id="@+id/promotion_bottom_sheet"
+         layout="@layout/promotion_bottom_sheet"/>
+diff --git a/java/com/android/dialer/main/impl/res/values/styles.xml b/java/com/android/dialer/main/impl/res/values/styles.xml
+index 322d62a..f5b513a 100644
+--- a/java/com/android/dialer/main/impl/res/values/styles.xml
++++ b/java/com/android/dialer/main/impl/res/values/styles.xml
+@@ -26,16 +26,20 @@
+ 
+   <!-- Activities should use this theme as their style -->
+   <style name="MainActivityTheme" parent="MainActivityThemeBase">
+-    <!-- Used to change the navigation bar color -->
+-    <item name="android:windowLightNavigationBar">true</item>
+-    <item name="android:navigationBarColor">@color/rounded_dialpad_bg_color</item>
++    <item name="android:windowBackground">@color/phone_surface</item>
++    <item name="android:statusBarColor">@color/phone_surface</item>
++    <item name="android:windowLightStatusBar">@bool/phone_light_bars</item>
++    <item name="android:windowLightNavigationBar">@bool/phone_light_bars</item>
++    <item name="android:navigationBarColor">@color/phone_surface</item>
+     <item name="android:navigationBarDividerColor">@null</item>
+   </style>
+ 
+   <style name="MainActivityTheme.Dark" parent="MainActivityThemeBase.Dark">
+-    <!-- Used to change the navigation bar color -->
+-    <item name="android:windowLightNavigationBar">true</item>
+-    <item name="android:navigationBarColor">@color/rounded_dialpad_bg_color</item>
++    <item name="android:windowBackground">@color/phone_surface</item>
++    <item name="android:statusBarColor">@color/phone_surface</item>
++    <item name="android:windowLightStatusBar">@bool/phone_light_bars</item>
++    <item name="android:windowLightNavigationBar">@bool/phone_light_bars</item>
++    <item name="android:navigationBarColor">@color/phone_surface</item>
+     <item name="android:navigationBarDividerColor">@null</item>
+   </style>
+ 
+diff --git a/java/com/android/dialer/main/impl/toolbar/SearchBarView.java b/java/com/android/dialer/main/impl/toolbar/SearchBarView.java
+index 245eeda..8d3c808 100644
+--- a/java/com/android/dialer/main/impl/toolbar/SearchBarView.java
++++ b/java/com/android/dialer/main/impl/toolbar/SearchBarView.java
+@@ -144,7 +144,6 @@ final class SearchBarView extends FrameLayout {
+             if (requestFocus) {
+               searchBox.requestFocus();
+             }
+-            setBackgroundResource(R.drawable.search_bar_background);
+           }
+         });
+     animator.start();
+@@ -176,7 +175,6 @@ final class SearchBarView extends FrameLayout {
+             super.onAnimationEnd(animation);
+             searchBox.setText("");
+             searchBoxExpanded.setVisibility(INVISIBLE);
+-            setBackgroundResource(R.drawable.search_bar_background_rounded_corners);
+           }
+         });
+     animator.start();
+diff --git a/java/com/android/dialer/main/impl/toolbar/res/drawable/custom_cursor.xml b/java/com/android/dialer/main/impl/toolbar/res/drawable/custom_cursor.xml
+index f352901..00e14f6 100644
+--- a/java/com/android/dialer/main/impl/toolbar/res/drawable/custom_cursor.xml
++++ b/java/com/android/dialer/main/impl/toolbar/res/drawable/custom_cursor.xml
+@@ -16,5 +16,5 @@
+   -->
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+   <size android:width="2dp"/>
+-  <solid android:color="?android:attr/colorPrimary"/>
++  <solid android:color="@color/phone_accent"/>
+ </shape>
+\ No newline at end of file
+diff --git a/java/com/android/dialer/main/impl/toolbar/res/layout/expanded_search_bar.xml b/java/com/android/dialer/main/impl/toolbar/res/layout/expanded_search_bar.xml
+index 35b7900..2e19bc1 100644
+--- a/java/com/android/dialer/main/impl/toolbar/res/layout/expanded_search_bar.xml
++++ b/java/com/android/dialer/main/impl/toolbar/res/layout/expanded_search_bar.xml
+@@ -32,11 +32,12 @@
+       android:background="?attr/selectableItemBackgroundBorderless"
+       android:contentDescription="@string/action_menu_back_from_search"
+       android:src="@drawable/quantum_ic_arrow_back_vd_theme_24"
+-      app:tint="?colorIcon" />
++      app:tint="@color/phone_accent" />
+ 
+-  <EditText
++  <com.android.dialer.dialpadview.PhoneSearchField
+       android:forceDarkAllowed="false"
+       android:id="@+id/search_view"
++      android:fontFamily="variable-body-medium"
+       android:layout_width="match_parent"
+       android:layout_height="wrap_content"
+       android:layout_toEndOf="@+id/search_back_button"
+@@ -49,8 +50,8 @@
+       android:inputType="textFilter"
+       android:maxLines="1"
+       android:hint="@string/dialer_hint_find_contact"
+-      android:textColor="?android:attr/textColorSecondary"
+-      android:textColorHint="?android:attr/textColorHint"
++      android:textColor="@color/phone_text"
++      android:textColorHint="@color/phone_muted"
+       android:textCursorDrawable="@drawable/custom_cursor"
+       android:textSize="16sp"/>
+ 
+@@ -65,5 +66,5 @@
+       android:contentDescription="@string/description_clear_search"
+       android:src="@drawable/quantum_ic_close_vd_theme_24"
+       android:visibility="gone"
+-      app:tint="?colorIcon" />
++      app:tint="@color/phone_accent" />
+ </RelativeLayout>
+diff --git a/java/com/android/dialer/main/impl/toolbar/res/layout/toolbar_layout.xml b/java/com/android/dialer/main/impl/toolbar/res/layout/toolbar_layout.xml
+index 0df4fa2..b825a2d 100644
+--- a/java/com/android/dialer/main/impl/toolbar/res/layout/toolbar_layout.xml
++++ b/java/com/android/dialer/main/impl/toolbar/res/layout/toolbar_layout.xml
+@@ -20,6 +20,8 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:layout_width="match_parent"
+     android:layout_height="@dimen/expanded_search_bar_height"
++    android:forceDarkAllowed="false"
++    android:background="@color/phone_surface"
+     app:contentInsetEnd="0dp"
+     app:contentInsetStart="0dp">
+   <FrameLayout
+@@ -30,7 +32,7 @@
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:layout_margin="@dimen/search_bar_margin"
+-        android:background="@drawable/search_bar_background_rounded_corners"
++        android:background="@drawable/phone_key"
+         android:elevation="0dp"
+         android:minHeight="@dimen/collapsed_search_bar_height">
+ 
+@@ -50,10 +52,12 @@
+             android:importantForAccessibility="no"
+             android:scaleType="center"
+             android:src="@drawable/quantum_ic_search_vd_theme_24"
+-            app:tint="@color/searchbar_icon_color" />
++            app:tint="@color/phone_accent" />
+ 
+-        <TextView
++        <com.android.dialer.dialpadview.PhoneSearchLabel
+             android:id="@+id/search_box_start_search"
++            android:fontFamily="variable-body-medium"
++            android:textColor="@color/phone_muted"
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+             android:layout_marginStart="8dp"
+@@ -73,7 +77,7 @@
+             android:contentDescription="@string/description_start_voice_search"
+             android:scaleType="center"
+             android:src="@drawable/quantum_ic_mic_vd_theme_24"
+-            app:tint="@color/searchbar_icon_color" />
++            app:tint="@color/phone_accent" />
+ 
+         <ImageButton
+             android:id="@+id/main_options_menu_button"
+@@ -84,7 +88,7 @@
+             android:contentDescription="@string/action_menu_overflow_description"
+             android:scaleType="center"
+             android:src="@drawable/quantum_ic_more_vert_vd_theme_24"
+-            app:tint="@color/searchbar_icon_color" />
++            app:tint="@color/phone_accent" />
+       </RelativeLayout>
+ 
+       <include layout="@layout/expanded_search_bar"/>
+diff --git a/java/com/android/dialer/searchfragment/common/res/layout/search_contact_row.xml b/java/com/android/dialer/searchfragment/common/res/layout/search_contact_row.xml
+index 103da9e..afdfc4e 100644
+--- a/java/com/android/dialer/searchfragment/common/res/layout/search_contact_row.xml
++++ b/java/com/android/dialer/searchfragment/common/res/layout/search_contact_row.xml
+@@ -20,7 +20,8 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:orientation="horizontal"
+     android:layout_width="match_parent"
+-    android:layout_height="@dimen/search_row_height"
++    android:layout_height="wrap_content"
++    android:minHeight="@dimen/search_row_height"
+     android:paddingStart="8dp"
+     android:paddingEnd="8dp"
+     android:background="?android:attr/selectableItemBackground">
+@@ -29,6 +30,7 @@
+       android:id="@+id/photo"
+       android:layout_width="@dimen/search_row_height"
+       android:layout_height="@dimen/search_row_height"
++      android:layout_centerVertical="true"
+       android:padding="@dimen/search_photo_padding"
+       android:clickable="false"
+       android:forceDarkAllowed="false" />
+@@ -40,7 +42,8 @@
+       android:layout_toEndOf="@+id/photo"
+       android:layout_toStartOf="@+id/call_to_action"
+       android:layout_centerVertical="true"
+-      android:layout_marginStart="8dp">
++      android:layout_marginStart="8dp"
++      android:paddingVertical="4dp">
+ 
+     <com.android.dialer.widget.BidiTextView
+         android:id="@+id/primary"
+@@ -64,6 +67,7 @@
+       android:layout_width="@dimen/search_row_height"
+       android:layout_height="@dimen/search_row_height"
+       android:layout_alignParentEnd="true"
++      android:layout_centerVertical="true"
+       android:padding="@dimen/call_to_action_padding"
+       android:visibility="gone"
+       android:scaleType="center"
+diff --git a/java/com/android/dialer/searchfragment/list/NewSearchFragment.java b/java/com/android/dialer/searchfragment/list/NewSearchFragment.java
+index 8998d2b..a1e5bb2 100644
+--- a/java/com/android/dialer/searchfragment/list/NewSearchFragment.java
++++ b/java/com/android/dialer/searchfragment/list/NewSearchFragment.java
+@@ -35,6 +35,7 @@ import android.widget.FrameLayout.LayoutParams;
+ import androidx.activity.result.ActivityResultLauncher;
+ import androidx.activity.result.contract.ActivityResultContracts;
+ import androidx.annotation.Nullable;
++import androidx.core.view.ViewCompat;
+ import androidx.fragment.app.Fragment;
+ import androidx.loader.app.LoaderManager;
+ import androidx.loader.content.Loader;
+@@ -191,6 +192,13 @@ public final class NewSearchFragment extends Fragment
+     return view;
+   }
+ 
++  @Override
++  public void onViewCreated(View view, @Nullable Bundle savedInstanceState) {
++    super.onViewCreated(view, savedInstanceState);
++    // The keyboard may already be open by now.
++    ViewCompat.requestApplyInsets(view);
++  }
++
+   @Override
+   public void onSaveInstanceState(Bundle outState) {
+     super.onSaveInstanceState(outState);
+@@ -274,6 +282,10 @@ public final class NewSearchFragment extends Fragment
+   public void setQuery(String query, CallInitiationType.Type callInitiationType) {
+     this.query = query;
+     this.callInitiationType = callInitiationType;
++    if (isRegularSearch()) {
++      // A number left over from the dialpad must not be called or messaged instead of this one.
++      rawNumber = null;
++    }
+     if (adapter != null) {
+       adapter.setQuery(query, rawNumber);
+       adapter.setSearchActions(getActions());
+diff --git a/java/com/android/dialer/searchfragment/list/SearchAdapter.java b/java/com/android/dialer/searchfragment/list/SearchAdapter.java
+index 660dc01..f06d113 100644
+--- a/java/com/android/dialer/searchfragment/list/SearchAdapter.java
++++ b/java/com/android/dialer/searchfragment/list/SearchAdapter.java
+@@ -117,7 +117,7 @@ public final class SearchAdapter extends RecyclerView.Adapter<ViewHolder> {
+           .setAction(
+               searchCursorManager.getSearchAction(position),
+               position,
+-              TextUtils.isEmpty(rawNumber) ? query : rawNumber);
++              getActionNumber());
+     } else if (holder instanceof LocationPermissionViewHolder) {
+       // No-op
+     } else {
+@@ -143,13 +143,21 @@ public final class SearchAdapter extends RecyclerView.Adapter<ViewHolder> {
+   }
+ 
+   public void setQuery(String query, @Nullable String rawNumber) {
++    String oldActionNumber = getActionNumber();
+     this.query = query;
+     this.rawNumber = rawNumber;
+-    if (searchCursorManager.setQuery(query)) {
++    boolean updated = searchCursorManager.setQuery(query);
++    // The actions shown hold the number they are for, also when the results stay the same.
++    if (updated || !TextUtils.equals(oldActionNumber, getActionNumber())) {
+       notifyDataSetChanged();
+     }
+   }
+ 
++  /** Returns the number that the search actions are for. */
++  private String getActionNumber() {
++    return TextUtils.isEmpty(rawNumber) ? query : rawNumber;
++  }
++
+   /** Sets the actions to be shown at the bottom of the search results. */
+   void setSearchActions(List<Integer> actions) {
+     if (searchCursorManager.setSearchActions(actions)) {
+diff --git a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml b/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
+index 919eea7..d1daa07 100644
+--- a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
++++ b/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
+@@ -17,19 +17,22 @@
+   -->
+ <FrameLayout
+     xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/phone_search_results"
+     android:layout_height="match_parent"
+-    android:layout_width="match_parent">
++    android:layout_width="match_parent"
++    android:background="@color/phone_surface">
+ 
+   <androidx.recyclerview.widget.RecyclerView
+       android:id="@+id/recycler_view"
+       android:layout_width="match_parent"
+       android:layout_height="match_parent"
+-      android:background="?android:attr/colorBackground"/>
++      android:clipToPadding="false"
++      android:background="@color/phone_surface"/>
+ 
+   <com.android.dialer.widget.EmptyContentView
+       android:id="@+id/empty_view"
+       android:layout_width="match_parent"
+       android:layout_height="match_parent"
+       android:visibility="gone"
+-      android:background="?android:attr/colorBackground"/>
++      android:background="@color/phone_surface"/>
+ </FrameLayout>
+diff --git a/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_error_message_fragment.xml b/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_error_message_fragment.xml
+index e70e749..2782b46 100644
+--- a/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_error_message_fragment.xml
++++ b/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_error_message_fragment.xml
+@@ -16,7 +16,9 @@
+ -->
+ <androidx.cardview.widget.CardView
+     xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:id="@+id/error_card"
++    app:cardBackgroundColor="@color/phone_card"
+     style="@style/CallLogCardStyle"
+     android:gravity="center_vertical"
+     android:orientation="vertical">
+@@ -58,6 +60,8 @@
+             android:layout_height="wrap_content"
+             android:layout_marginBottom="@dimen/voicemail_promo_card_title_padding"
+             android:layout_gravity="center_vertical"
++            android:fontFamily="variable-label-large-emphasized"
++            android:textColor="@color/phone_text"
+             style="@style/Dialer.TextAppearance.Header2"/>
+ 
+         <TextView
+@@ -65,6 +69,9 @@
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+             android:lineSpacingExtra="@dimen/voicemail_promo_card_line_spacing"
++            android:fontFamily="variable-body-medium"
++            android:textColor="@color/phone_muted"
++            android:textColorLink="@color/phone_accent"
+             style="@style/Dialer.TextAppearance.Secondary"/>
+       </LinearLayout>
+     </LinearLayout>
+diff --git a/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_tos_fragment.xml b/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_tos_fragment.xml
+index 2ecc143..41b812b 100644
+--- a/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_tos_fragment.xml
++++ b/java/com/android/dialer/voicemail/listui/error/res/layout/voicemail_tos_fragment.xml
+@@ -74,7 +74,7 @@
+     android:paddingEnd="16dp"
+     android:paddingTop="4dp"
+     android:paddingBottom="4dp"
+-    android:background="#ffffffff"
++    android:background="@color/phone_card"
+     android:orientation="horizontal">
+     <TextView
+       android:id="@+id/voicemail_tos_button_decline"
+diff --git a/java/com/android/dialer/voicemail/listui/error/res/values/styles.xml b/java/com/android/dialer/voicemail/listui/error/res/values/styles.xml
+index 5f13bfb..278bd40 100644
+--- a/java/com/android/dialer/voicemail/listui/error/res/values/styles.xml
++++ b/java/com/android/dialer/voicemail/listui/error/res/values/styles.xml
+@@ -23,8 +23,8 @@
+     <item name="android:layout_marginStart">8dp</item>
+     <item name="android:layout_marginEnd">8dp</item>
+     <item name="android:padding">8dp</item>
+-    <item name="android:textColor">?android:attr/colorAccent</item>
+-    <item name="android:fontFamily">@*android:string/config_headlineFontFamilyMedium</item>
++    <item name="android:textColor">@color/phone_accent</item>
++    <item name="android:fontFamily">variable-label-large-emphasized</item>
+     <item name="android:focusable">true</item>
+     <item name="android:singleLine">true</item>
+     <item name="android:textAllCaps">true</item>
+@@ -39,8 +39,8 @@
+     <item name="android:layout_marginStart">8dp</item>
+     <item name="android:layout_marginEnd">8dp</item>
+     <item name="android:padding">8dp</item>
+-    <item name="android:textColor">#757575</item>
+-    <item name="android:fontFamily">@*android:string/config_headlineFontFamilyMedium</item>
++    <item name="android:textColor">@color/phone_muted</item>
++    <item name="android:fontFamily">variable-label-large-emphasized</item>
+     <item name="android:focusable">true</item>
+     <item name="android:singleLine">true</item>
+     <item name="android:textAllCaps">true</item>
+@@ -50,20 +50,22 @@
+ 
+   <style name="RaisedErrorActionStyle" parent="Widget.AppCompat.Button.Colored">
+     <item name="android:layout_width">wrap_content</item>
+-    <item name="android:colorButtonNormal">?android:attr/colorPrimary</item>
++    <item name="android:backgroundTint">@color/phone_accent</item>
++    <item name="android:textColor">@color/phone_on_accent</item>
++    <item name="android:fontFamily">variable-label-large-emphasized</item>
+     <item name="android:textSize">14sp</item>
+     <item name="android:layout_height">@dimen/call_log_action_height</item>
+   </style>
+ 
+   <style name="TosLinkStyle">
+-    <item name="android:textColor">?android:attr/colorPrimary</item>
+-    <item name="android:fontFamily">@*android:string/config_headlineFontFamilyMedium</item>
++    <item name="android:textColor">@color/phone_accent</item>
++    <item name="android:fontFamily">variable-label-large-emphasized</item>
+   </style>
+ 
+   <style name="TosDetailsTextStyle">
+     <item name="android:textSize">12sp</item>
+-    <item name="android:textColor">?android:attr/textColorSecondary</item>
+-    <item name="android:fontFamily">@*android:string/config_bodyFontFamily</item>
++    <item name="android:textColor">@color/phone_muted</item>
++    <item name="android:fontFamily">variable-body-medium</item>
+     <item name="android:lineSpacingExtra">12sp</item>
+   </style>
+ </resources>
+diff --git a/java/com/android/dialer/voicemail/listui/res/values/styles.xml b/java/com/android/dialer/voicemail/listui/res/values/styles.xml
+index 0352878..dff9f74 100644
+--- a/java/com/android/dialer/voicemail/listui/res/values/styles.xml
++++ b/java/com/android/dialer/voicemail/listui/res/values/styles.xml
+@@ -18,15 +18,16 @@
+ <resources>
+ 
+   <style name="TosTitleStyle">
+-    <item name="android:textColor">?android:attr/textColorPrimary</item>
++    <item name="android:textColor">@color/phone_text</item>
+     <item name="android:textSize">20sp</item>
+-    <item name="android:fontFamily">@*android:string/config_headlineFontFamilyMedium</item>
++    <item name="android:fontFamily">variable-title-large-emphasized</item>
+   </style>
+ 
+   <style name="TosTextStyle">
+     <item name="android:textSize">16sp</item>
+-    <item name="android:textColor">@color/dialer_primary_text_color</item>
+-    <item name="android:fontFamily">@*android:string/config_bodyFontFamily</item>
++    <item name="android:textColor">@color/phone_text</item>
++    <item name="android:textColorLink">@color/phone_accent</item>
++    <item name="android:fontFamily">variable-body-medium</item>
+     <item name="android:lineSpacingExtra">8sp</item>
+   </style>
+ 
+diff --git a/java/com/android/dialer/widget/EmptyContentView.java b/java/com/android/dialer/widget/EmptyContentView.java
+index 10e3f99..e14d867 100644
+--- a/java/com/android/dialer/widget/EmptyContentView.java
++++ b/java/com/android/dialer/widget/EmptyContentView.java
+@@ -30,7 +30,6 @@ import android.widget.TextView;
+ import androidx.annotation.StringRes;
+ 
+ import com.android.dialer.R;
+-import com.android.dialer.theme.base.ThemeComponent;
+ 
+ public class EmptyContentView extends LinearLayout implements View.OnClickListener {
+ 
+@@ -48,6 +47,9 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+   private OnEmptyViewActionButtonClickedListener onActionButtonClickedListener;
+ 
+   private @StringRes int actionLabel;
++  private int pictureHeight;
++  private float pictureWeight;
++  private int spaceHeight;
+ 
+   public EmptyContentView(Context context) {
+     this(context, null);
+@@ -72,8 +74,17 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+     actionView = findViewById(R.id.empty_list_view_action);
+     actionView.setOnClickListener(this);
+ 
++    View space = findViewById(R.id.empty_list_view_space);
++    if (space != null) {
++      pictureHeight = imageView.getLayoutParams().height;
++      pictureWeight = ((LayoutParams) imageView.getLayoutParams()).weight;
++      spaceHeight = space.getLayoutParams().height;
++      // Its colours already follow night mode, so Android must not darken them again.
++      setForceDarkAllowed(false);
++    }
++
+     imageView.setImageTintList(
+-        ColorStateList.valueOf(ThemeComponent.get(context).theme().getColorIconSecondary()));
++        ColorStateList.valueOf(context.getColor(R.color.phone_muted)));
+   }
+ 
+   public void setDescription(int resourceId) {
+@@ -128,6 +139,33 @@ public class EmptyContentView extends LinearLayout implements View.OnClickListen
+     }
+   }
+ 
++  /** With little height the picture goes first, then the empty space below the text. */
++  @Override
++  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++    View content = findViewById(R.id.empty_list_view_content);
++    if (content != null) {
++      int room = Integer.MAX_VALUE;
++      if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
++        measureChild(content, widthMeasureSpec, MeasureSpec.UNSPECIFIED);
++        room =
++            MeasureSpec.getSize(heightMeasureSpec)
++                - getPaddingTop()
++                - getPaddingBottom()
++                - content.getMeasuredHeight();
++      }
++      // The sizes are set here without a new layout pass, as the children are measured next.
++      LayoutParams picture = (LayoutParams) imageView.getLayoutParams();
++      // In landscape the picture can also shrink.
++      int smallest = pictureWeight > 0 ? pictureHeight / 2 : pictureHeight;
++      boolean showPicture = room - spaceHeight >= smallest;
++      picture.height = showPicture ? pictureHeight : 0;
++      picture.weight = showPicture ? pictureWeight : 0;
++      findViewById(R.id.empty_list_view_space).getLayoutParams().height =
++          room >= spaceHeight ? spaceHeight : 0;
++    }
++    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++  }
++
+   protected void inflateLayout() {
+     setOrientation(LinearLayout.VERTICAL);
+     final LayoutInflater inflater =
+diff --git a/java/com/android/dialer/widget/res/layout-land/empty_content_view.xml b/java/com/android/dialer/widget/res/layout-land/empty_content_view.xml
+index f912130..a56d9fb 100644
+--- a/java/com/android/dialer/widget/res/layout-land/empty_content_view.xml
++++ b/java/com/android/dialer/widget/res/layout-land/empty_content_view.xml
+@@ -23,27 +23,42 @@
+       android:maxHeight="126dp"
+       android:gravity="center_horizontal"/>
+ 
+-  <TextView
+-      android:id="@+id/empty_list_view_message"
++  <!-- Scrolls if the message and the button are too high together -->
++  <ScrollView
++      android:id="@+id/empty_list_view_content"
+       android:layout_width="match_parent"
+-      android:layout_height="wrap_content"
+-      android:paddingTop="8dp"
+-      android:paddingBottom="8dp"
+-      android:paddingLeft="16dp"
+-      android:paddingRight="16dp"
+-      android:gravity="center_horizontal|top"
+-      android:textColor="?android:attr/textColorSecondary"
+-      android:textSize="@dimen/empty_list_message_text_size"/>
+-
+-  <Button
+-      android:id="@+id/empty_list_view_action"
+-      style="@style/DialerPrimaryFlatButtonStyle"
+-      android:layout_width="wrap_content"
+-      android:layout_height="wrap_content"
+-      android:layout_gravity="center_horizontal"
+-      android:layout_marginTop="16dp"/>
++      android:layout_height="wrap_content">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical">
++
++      <TextView
++          android:id="@+id/empty_list_view_message"
++          android:fontFamily="variable-body-medium"
++          android:layout_width="match_parent"
++          android:layout_height="wrap_content"
++          android:paddingTop="8dp"
++          android:paddingBottom="8dp"
++          android:paddingLeft="16dp"
++          android:paddingRight="16dp"
++          android:gravity="center_horizontal|top"
++          android:textColor="@color/phone_muted"
++          android:textSize="@dimen/empty_list_message_text_size"/>
++
++      <Button
++          android:id="@+id/empty_list_view_action"
++          style="@style/PhoneEmptyAction"
++          android:layout_width="wrap_content"
++          android:layout_height="wrap_content"
++          android:layout_gravity="center_horizontal"
++          android:layout_marginTop="16dp"/>
++    </LinearLayout>
++  </ScrollView>
+ 
+   <Space
++      android:id="@+id/empty_list_view_space"
+       android:layout_width="match_parent"
+       android:layout_height="40dp"/>
+ 
+diff --git a/java/com/android/dialer/widget/res/layout/empty_content_view.xml b/java/com/android/dialer/widget/res/layout/empty_content_view.xml
+index 7aef66b..bea2f73 100644
+--- a/java/com/android/dialer/widget/res/layout/empty_content_view.xml
++++ b/java/com/android/dialer/widget/res/layout/empty_content_view.xml
+@@ -21,27 +21,42 @@
+     android:layout_height="108dp"
+     android:gravity="center_horizontal"/>
+ 
+-  <TextView
+-    android:id="@+id/empty_list_view_message"
+-    android:layout_width="match_parent"
+-    android:layout_height="wrap_content"
+-    android:paddingTop="8dp"
+-    android:paddingBottom="8dp"
+-    android:paddingLeft="16dp"
+-    android:paddingRight="16dp"
+-    android:gravity="center_horizontal|top"
+-    android:textColor="?android:attr/textColorSecondary"
+-    android:textSize="@dimen/empty_list_message_text_size"/>
+-
+-  <Button
+-    android:id="@+id/empty_list_view_action"
+-    style="@style/DialerPrimaryFlatButtonStyle"
+-    android:layout_width="wrap_content"
+-    android:layout_height="wrap_content"
+-    android:layout_gravity="center_horizontal"
+-    android:layout_marginTop="16dp"/>
++  <!-- Scrolls if the message and the button are too high together -->
++  <ScrollView
++      android:id="@+id/empty_list_view_content"
++      android:layout_width="match_parent"
++      android:layout_height="wrap_content">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical">
++
++      <TextView
++        android:id="@+id/empty_list_view_message"
++        android:fontFamily="variable-body-medium"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:paddingTop="8dp"
++        android:paddingBottom="8dp"
++        android:paddingLeft="16dp"
++        android:paddingRight="16dp"
++        android:gravity="center_horizontal|top"
++        android:textColor="@color/phone_muted"
++        android:textSize="@dimen/empty_list_message_text_size"/>
++
++      <Button
++        android:id="@+id/empty_list_view_action"
++        style="@style/PhoneEmptyAction"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_gravity="center_horizontal"
++        android:layout_marginTop="16dp"/>
++    </LinearLayout>
++  </ScrollView>
+ 
+   <Space
++    android:id="@+id/empty_list_view_space"
+     android:layout_width="match_parent"
+     android:layout_height="40dp"/>
+ 
+diff --git a/java/com/android/incallui/answer/impl/AnswerFragment.java b/java/com/android/incallui/answer/impl/AnswerFragment.java
+index d3ce392..3c0f38a 100644
+--- a/java/com/android/incallui/answer/impl/AnswerFragment.java
++++ b/java/com/android/incallui/answer/impl/AnswerFragment.java
+@@ -146,6 +146,7 @@ public class AnswerFragment extends Fragment
+   // the user a chance to get out of the CallActivity.
+   private boolean buttonAcceptClicked;
+   private boolean buttonRejectClicked;
++  private View replyTile;
+   private boolean hasAnimatedEntry;
+   private PrimaryInfo primaryInfo = PrimaryInfo.empty();
+   private PrimaryCallState primaryCallState;
+@@ -393,8 +394,10 @@ public class AnswerFragment extends Fragment
+     } else {
+       LogUtil.i("AnswerFragment.setTextResponses", "textResponses.size: " + textResponses.size());
+       this.textResponses = new ArrayList<>(textResponses);
+-      secondaryButton.setVisibility(View.VISIBLE);
++      secondaryButton.setVisibility(replyTile == null ? View.VISIBLE : View.INVISIBLE);
+     }
++    if (replyTile != null)
++      replyTile.setVisibility(this.textResponses == null ? View.GONE : View.VISIBLE);
+   }
+ 
+   private void initSecondaryButton() {
+@@ -675,13 +678,43 @@ public class AnswerFragment extends Fragment
+     boolean isInMultiWindowMode = getActivity().isInMultiWindowMode();
+     contactGridManager.onMultiWindowModeChanged(isInMultiWindowMode);
+ 
++    boolean useTiles =
++        !isInMultiWindowMode
++            && !isVideoCall()
++            && !isVideoUpgradeRequest()
++            && !isRttCall()
++            && !allowAnswerAndRelease()
++            && !hasCallOnHold()
++            && getResources().getConfiguration().screenHeightDp >= 640
++            && getResources().getConfiguration().fontScale <= 1.3f;
++    replyTile = null;
++    if (useTiles) {
++      view.setBackgroundColor(getContext().getColor(R.color.phone_call_surface));
++      com.android.dialer.dialpadview.PhoneMark mark = view.findViewById(R.id.phone_ringing);
++      mark.show(com.android.dialer.dialpadview.PhoneMark.RINGING);
++      mark.setVisibility(View.VISIBLE);
++      view.findViewById(R.id.phone_options).setVisibility(View.VISIBLE);
++      view.findViewById(R.id.phone_quiet)
++          .setOnClickListener(v -> TelecomUtil.silenceRinger(v.getContext()));
++      replyTile = view.findViewById(R.id.phone_reply);
++      replyTile.setOnClickListener(
++          v -> {
++            if (textResponses != null && canRejectCallWithSms()) performSecondaryButtonAction();
++          });
++    }
+     Fragment answerMethod =
+         getChildFragmentManager().findFragmentById(R.id.answer_method_container);
+-    if (AnswerMethodFactory.needsReplacement(answerMethod)) {
++    if (AnswerMethodFactory.needsReplacement(answerMethod)
++        || (useTiles
++            && !(answerMethod
++                instanceof com.android.incallui.answer.impl.answermethod.TwoButtonMethod))) {
+       getChildFragmentManager()
+           .beginTransaction()
+           .replace(
+-              R.id.answer_method_container, AnswerMethodFactory.createAnswerMethod(getActivity()))
++              R.id.answer_method_container,
++              useTiles
++                  ? new com.android.incallui.answer.impl.answermethod.TwoButtonMethod()
++                  : AnswerMethodFactory.createAnswerMethod(getActivity()))
+           .commitNow();
+     }
+ 
+@@ -788,6 +821,7 @@ public class AnswerFragment extends Fragment
+     if (answerVideoCallScreen != null) {
+       answerVideoCallScreen = null;
+     }
++    replyTile = null;
+     super.onDestroyView();
+     inCallScreenDelegate.onInCallScreenUnready();
+     answerScreenDelegate.onAnswerScreenUnready();
+diff --git a/java/com/android/incallui/answer/impl/answermethod/res/layout/two_button_method.xml b/java/com/android/incallui/answer/impl/answermethod/res/layout/two_button_method.xml
+index 8f751b0..fc64c08 100644
+--- a/java/com/android/incallui/answer/impl/answermethod/res/layout/two_button_method.xml
++++ b/java/com/android/incallui/answer/impl/answermethod/res/layout/two_button_method.xml
+@@ -22,6 +22,7 @@
+   android:orientation="vertical">
+   <TextView
+     android:id="@+id/two_button_hint_text"
++    android:fontFamily="variable-label-medium-emphasized"
+     android:layout_width="wrap_content"
+     android:layout_height="wrap_content"
+     android:layout_marginBottom="32dp"
+@@ -36,9 +37,10 @@
+     android:orientation="horizontal">
+ 
+     <LinearLayout
+-      android:layout_width="wrap_content"
++      android:layout_width="0dp"
++      android:layout_weight="1"
+       android:layout_height="wrap_content"
+-      android:layout_marginEnd="88dp"
++      android:layout_marginEnd="8dp"
+       android:clipChildren="false"
+       android:clipToPadding="false"
+       android:padding="@dimen/incall_call_button_elevation"
+@@ -48,25 +50,29 @@
+       <ImageButton
+         android:id="@+id/two_button_decline_button"
+         style="@style/Answer.Button.Decline"
+-        android:layout_width="@dimen/two_button_button_size"
++        android:layout_width="match_parent"
++        android:background="@drawable/phone_call_horns"
++        android:tint="@color/phone_call_error"
+         android:layout_height="@dimen/two_button_button_size"
+         android:contentDescription="@string/a11y_call_incoming_decline_description"
+         android:src="@drawable/quantum_ic_call_end_vd_theme_24"/>
+ 
+       <TextView
+         android:id="@+id/two_button_decline_label"
++        android:fontFamily="variable-label-medium-emphasized"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+         android:layout_marginTop="@dimen/two_button_label_padding"
+         android:importantForAccessibility="no"
+         android:text="@string/call_incoming_decline"
+-        android:textColor="#ffffffff"
++        android:textColor="@color/phone_call_text"
+         android:textSize="@dimen/two_button_label_size"/>
+ 
+     </LinearLayout>
+ 
+     <LinearLayout
+-      android:layout_width="wrap_content"
++      android:layout_width="0dp"
++      android:layout_weight="1"
+       android:layout_height="wrap_content"
+       android:clipChildren="false"
+       android:clipToPadding="false"
+@@ -77,19 +83,22 @@
+       <ImageButton
+         android:id="@+id/two_button_answer_button"
+         style="@style/Answer.Button.Answer"
+-        android:layout_width="@dimen/two_button_button_size"
++        android:layout_width="match_parent"
++        android:background="@drawable/phone_answer"
++        android:tint="@color/phone_call_on_accent"
+         android:layout_height="@dimen/two_button_button_size"
+         android:contentDescription="@string/a11y_call_incoming_answer_description"
+         android:src="@drawable/quantum_ic_call_vd_theme_24"/>
+ 
+       <TextView
+         android:id="@+id/two_button_answer_label"
++        android:fontFamily="variable-label-medium-emphasized"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+         android:layout_marginTop="@dimen/two_button_label_padding"
+         android:importantForAccessibility="no"
+         android:text="@string/call_incoming_answer"
+-        android:textColor="#ffffffff"
++        android:textColor="@color/phone_call_text"
+         android:textSize="@dimen/two_button_label_size"/>
+ 
+     </LinearLayout>
+diff --git a/java/com/android/incallui/answer/impl/res/layout/fragment_incoming_call.xml b/java/com/android/incallui/answer/impl/res/layout/fragment_incoming_call.xml
+index 19ebf5d..2a3f632 100644
+--- a/java/com/android/incallui/answer/impl/res/layout/fragment_incoming_call.xml
++++ b/java/com/android/incallui/answer/impl/res/layout/fragment_incoming_call.xml
+@@ -86,6 +86,12 @@
+         android:gravity="top|center_horizontal"
+         android:orientation="vertical">
+ 
++      <com.android.dialer.dialpadview.PhoneMark
++          android:id="@+id/phone_ringing"
++          android:layout_width="match_parent"
++          android:layout_height="190dp"
++          android:visibility="gone"/>
++
+       <include
+           android:id="@id/contactgrid_top_row"
+           layout="@layout/incall_contactgrid_top_row"
+@@ -171,6 +177,37 @@
+           android:layout_height="220dp"/>
+ 
+     </LinearLayout>
++    <LinearLayout
++        android:id="@+id/phone_options"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_gravity="bottom"
++        android:layout_marginBottom="166dp"
++        android:gravity="center"
++        android:visibility="gone">
++      <android.widget.Button
++          android:id="@+id/phone_reply"
++          android:layout_width="wrap_content"
++          android:layout_height="wrap_content"
++          android:layout_marginEnd="12dp"
++          android:background="@drawable/phone_call_key"
++          android:paddingHorizontal="16dp"
++          android:textAllCaps="false"
++          android:fontFamily="variable-label-large-emphasized"
++          android:textColor="@color/phone_call_accent"
++          android:text="@string/phone_message"
++          android:visibility="gone"/>
++      <android.widget.Button
++          android:id="@+id/phone_quiet"
++          android:layout_width="wrap_content"
++          android:layout_height="wrap_content"
++          android:background="@drawable/phone_call_key"
++          android:paddingHorizontal="16dp"
++          android:textAllCaps="false"
++          android:fontFamily="variable-label-large-emphasized"
++          android:textColor="@color/phone_call_accent"
++          android:text="@string/phone_silence"/>
++    </LinearLayout>
+   </FrameLayout>
+ 
+   <com.android.incallui.answer.impl.affordance.SwipeButtonView
+diff --git a/java/com/android/incallui/commontheme/res/values/styles.xml b/java/com/android/incallui/commontheme/res/values/styles.xml
+index 6378273..359b9dd 100644
+--- a/java/com/android/incallui/commontheme/res/values/styles.xml
++++ b/java/com/android/incallui/commontheme/res/values/styles.xml
+@@ -19,17 +19,19 @@
+ 
+   <style name="Dialer.Incall.TextAppearance" parent="android:TextAppearance.Material">
+     <item name="android:textColor">?android:attr/textColorSecondary</item>
++    <item name="android:fontFamily">variable-body-medium</item>
+     <item name="android:textSize">18sp</item>
+   </style>
+ 
+   <style name="Dialer.Incall.TextAppearance.Large">
+     <item name="android:textColor">?android:attr/textColorPrimary</item>
+     <item name="android:textSize">36sp</item>
+-    <item name="android:fontFamily">@*android:string/config_bodyFontFamily</item>
++    <item name="android:fontFamily">variable-title-large-emphasized</item>
+   </style>
+ 
+   <style name="Dialer.Incall.TextAppearance.Label">
+     <item name="android:textColor">?android:attr/textColorPrimary</item>
++    <item name="android:fontFamily">variable-label-medium-emphasized</item>
+     <item name="android:textSize">12sp</item>
+   </style>
+ 
+diff --git a/java/com/android/incallui/contactgrid/res/layout/device_number_row.xml b/java/com/android/incallui/contactgrid/res/layout/device_number_row.xml
+index 4f8bbad..bcc7c44 100644
+--- a/java/com/android/incallui/contactgrid/res/layout/device_number_row.xml
++++ b/java/com/android/incallui/contactgrid/res/layout/device_number_row.xml
+@@ -20,7 +20,7 @@
+       android:layout_width="match_parent"
+       android:layout_height="1dp"
+       android:layout_gravity="bottom"
+-      android:background="#D8D8D8"
++      android:background="@color/phone_call_border"
+       android:visibility="gone"/>
+ 
+   <TextView
+@@ -29,11 +29,12 @@
+       android:layout_height="wrap_content"
+       android:layout_marginBottom="16dp"
+       android:padding="16dp"
+-      android:background="@android:color/white"
++      android:background="@color/phone_call_card"
+       android:elevation="2dp"
+       android:gravity="start"
+       android:orientation="vertical"
+-      android:textColor="#DD000000"
++      android:fontFamily="variable-body-medium"
++      android:textColor="@color/phone_call_text"
+       android:textSize="16sp"
+       android:visibility="gone"/>
+ </merge>
+\ No newline at end of file
+diff --git a/java/com/android/incallui/incall/impl/CheckableLabeledButton.java b/java/com/android/incallui/incall/impl/CheckableLabeledButton.java
+index 4cb8132..3934813 100644
+--- a/java/com/android/incallui/incall/impl/CheckableLabeledButton.java
++++ b/java/com/android/incallui/incall/impl/CheckableLabeledButton.java
+@@ -119,6 +119,7 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
+         context.getResources().getDimensionPixelOffset(R.dimen.incall_button_label_margin);
+     labelView.setLayoutParams(labelParams);
+     labelView.setTextAppearance(R.style.Dialer_Incall_TextAppearance_Label);
++    labelView.setTextColor(context.getColor(R.color.phone_call_text));
+     labelView.setText(labelText);
+     labelView.setSingleLine();
+     labelView.setMaxEms(9);
+diff --git a/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java b/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java
+index 1d0ebc8..508d656 100644
+--- a/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java
++++ b/java/com/android/incallui/incall/impl/InCallButtonGridFragment.java
+@@ -29,6 +29,8 @@ import androidx.fragment.app.Fragment;
+ import com.android.dialer.R;
+ import com.android.dialer.common.Assert;
+ import com.android.dialer.common.FragmentUtils;
++import com.android.incallui.call.CallList;
++import com.android.incallui.call.DialerCall;
+ import com.android.incallui.incall.protocol.InCallButtonIds;
+ 
+ import java.util.List;
+@@ -121,6 +123,11 @@ public class InCallButtonGridFragment extends Fragment {
+         buttonChooser.getButtonPlacement(numVisibleButtons, allowedButtons, disabledButtons);
+ 
+     for (int i = 0; i < BUTTON_COUNT; ++i) {
++      // A carrier action (swap, merge, recording, etc.) always takes priority over Message.
++      if (i == BUTTON_COUNT - 1
++          && numVisibleButtons == BUTTON_COUNT
++          && i >= buttonsToPlace.size()
++          && bindMessage(buttons[i])) continue;
+       if (i >= buttonsToPlace.size()) {
+         buttons[i].setVisibility(View.INVISIBLE);
+         continue;
+@@ -132,6 +139,52 @@ public class InCallButtonGridFragment extends Fragment {
+     return numVisibleButtons;
+   }
+ 
++  private boolean bindMessage(CheckableLabeledButton button) {
++    DialerCall active = CallList.getInstance().getActiveCall();
++    if (!canMessage(active)) return false;
++    android.content.Context context = button.getContext();
++    android.content.Intent compose =
++        new android.content.Intent(
++            android.content.Intent.ACTION_SENDTO,
++            android.net.Uri.fromParts("smsto", active.getNumber(), null));
++    if (compose.resolveActivity(context.getPackageManager()) == null) return false;
++    button.setOnCheckedChangeListener(null);
++    button.setShouldShowMoreIndicator(false);
++    button.setChecked(false);
++    button.setEnabled(true);
++    button.setIconDrawable(R.drawable.quantum_ic_message_vd_theme_24);
++    button.setLabelText(R.string.phone_message);
++    button.setContentDescription(context.getText(R.string.phone_message));
++    button.setVisibility(View.VISIBLE);
++    button.setOnClickListener(
++        view -> {
++          DialerCall current = CallList.getInstance().getActiveCall();
++          if (current != active
++              || !canMessage(current)
++              || !current.getNumber().equals(compose.getData().getSchemeSpecificPart())) return;
++          try {
++            startActivity(compose);
++          } catch (android.content.ActivityNotFoundException ignored) {
++            button.setVisibility(View.INVISIBLE);
++          }
++        });
++    return true;
++  }
++
++  private boolean canMessage(DialerCall call) {
++    return call != null
++        && !call.isConferenceCall()
++        && !call.isEmergencyCall()
++        && !call.isPotentialEmergencyCallback()
++        && !call.isVoiceMailNumber()
++        && !call.hasProperty(
++            com.android.contacts.common.compat.CallCompat.Details.PROPERTY_ENTERPRISE_CALL)
++        && call.getNumberPresentation() == android.telecom.TelecomManager.PRESENTATION_ALLOWED
++        && !android.text.TextUtils.isEmpty(call.getNumber())
++        && android.telephony.PhoneNumberUtils.isGlobalPhoneNumber(call.getNumber())
++        && !requireContext().getSystemService(android.app.KeyguardManager.class).isKeyguardLocked();
++  }
++
+   /** Interface to let the listener know the status of the button grid. */
+   public interface OnButtonGridCreatedListener {
+     void onButtonGridCreated(InCallButtonGridFragment inCallButtonGridFragment);
+diff --git a/java/com/android/incallui/incall/impl/InCallFragment.java b/java/com/android/incallui/incall/impl/InCallFragment.java
+index ed194f4..9925fe5 100644
+--- a/java/com/android/incallui/incall/impl/InCallFragment.java
++++ b/java/com/android/incallui/incall/impl/InCallFragment.java
+@@ -346,6 +346,20 @@ public class InCallFragment extends Fragment
+   public void setCallState(@NonNull PrimaryCallState primaryCallState) {
+     LogUtil.i("InCallFragment.setCallState", primaryCallState.toString());
+     contactGridManager.setCallState(primaryCallState);
++    if (getView() != null) {
++      View image = getView().findViewById(R.id.contactgrid_avatar);
++      if (image instanceof com.android.dialer.dialpadview.PhoneMark) {
++        int state = primaryCallState.state();
++        boolean ended =
++            state == com.android.incallui.call.state.DialerCallState.DISCONNECTED
++                || state == com.android.incallui.call.state.DialerCallState.DISCONNECTING;
++        ((com.android.dialer.dialpadview.PhoneMark) image)
++            .show(
++                ended
++                    ? com.android.dialer.dialpadview.PhoneMark.IDLE
++                    : com.android.dialer.dialpadview.PhoneMark.LIFTED);
++      }
++    }
+     getButtonController(InCallButtonIds.BUTTON_SWITCH_TO_SECONDARY)
+         .setAllowed(primaryCallState.swapToSecondaryButtonState() != ButtonState.NOT_SUPPORT);
+     getButtonController(InCallButtonIds.BUTTON_SWITCH_TO_SECONDARY)
+diff --git a/java/com/android/incallui/incall/impl/res/color/incall_button_icon.xml b/java/com/android/incallui/incall/impl/res/color/incall_button_icon.xml
+index a24ae70..0234b56 100644
+--- a/java/com/android/incallui/incall/impl/res/color/incall_button_icon.xml
++++ b/java/com/android/incallui/incall/impl/res/color/incall_button_icon.xml
+@@ -16,6 +16,6 @@
+   -->
+ 
+ <selector xmlns:android="http://schemas.android.com/apk/res/android">
+-  <item android:color="@color/incall_button_icon_color" android:state_checked="true"/>
+-  <item android:color="?android:attr/textColorPrimary"/>
++  <item android:color="@color/phone_call_on_accent" android:state_checked="true"/>
++  <item android:color="@color/phone_call_accent"/>
+ </selector>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/incall_button_background.xml b/java/com/android/incallui/incall/impl/res/drawable/incall_button_background.xml
+index c8bd295..8401d1e 100644
+--- a/java/com/android/incallui/incall/impl/res/drawable/incall_button_background.xml
++++ b/java/com/android/incallui/incall/impl/res/drawable/incall_button_background.xml
+@@ -13,7 +13,8 @@
+       <item
+         android:id="@android:id/mask"
+         android:gravity="center">
+-        <shape android:shape="oval">
++        <shape android:shape="rectangle">
++          <corners android:radius="10dp"/>
+           <solid android:color="@android:color/white"/>
+         </shape>
+       </item>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/incall_button_background_checked.xml b/java/com/android/incallui/incall/impl/res/drawable/incall_button_background_checked.xml
+index b0f310b..3daef34 100644
+--- a/java/com/android/incallui/incall/impl/res/drawable/incall_button_background_checked.xml
++++ b/java/com/android/incallui/incall/impl/res/drawable/incall_button_background_checked.xml
+@@ -1,5 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <shape xmlns:android="http://schemas.android.com/apk/res/android"
+-  android:shape="oval">
+-  <solid android:color="@color/incall_button_background"/>
++  android:shape="rectangle">
++  <corners android:radius="10dp"/>
++  <stroke android:width="1dp" android:color="@color/phone_call_accent"/>
++  <solid android:color="@color/phone_call_accent"/>
+ </shape>
+diff --git a/java/com/android/incallui/incall/impl/res/drawable/incall_button_background_unchecked.xml b/java/com/android/incallui/incall/impl/res/drawable/incall_button_background_unchecked.xml
+index f7ffa4d..6e87320 100644
+--- a/java/com/android/incallui/incall/impl/res/drawable/incall_button_background_unchecked.xml
++++ b/java/com/android/incallui/incall/impl/res/drawable/incall_button_background_unchecked.xml
+@@ -1,5 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <shape xmlns:android="http://schemas.android.com/apk/res/android"
+-  android:shape="oval">
+-  <solid android:color="@android:color/transparent"/>
++  android:shape="rectangle">
++  <corners android:radius="10dp"/>
++  <stroke android:width="1dp" android:color="@color/phone_call_border"/>
++  <solid android:color="@color/phone_call_card"/>
+ </shape>
+diff --git a/java/com/android/incallui/incall/impl/res/layout/frag_incall_voice.xml b/java/com/android/incallui/incall/impl/res/layout/frag_incall_voice.xml
+index 45870f3..08b4b91 100644
+--- a/java/com/android/incallui/incall/impl/res/layout/frag_incall_voice.xml
++++ b/java/com/android/incallui/incall/impl/res/layout/frag_incall_voice.xml
+@@ -23,6 +23,7 @@
+ 
+   <RelativeLayout
+       android:id="@+id/incall_ui_container"
++      android:background="@color/phone_call_surface"
+       android:layout_width="match_parent"
+       android:layout_height="match_parent"
+       android:clipChildren="false"
+@@ -37,7 +38,7 @@
+         android:gravity="center_horizontal"
+         android:orientation="vertical">
+ 
+-      <ImageView
++      <com.android.dialer.dialpadview.PhoneMark
+           android:id="@id/contactgrid_avatar"
+           android:layout_width="@dimen/incall_avatar_size"
+           android:layout_height="@dimen/incall_avatar_size"
+@@ -110,9 +111,17 @@
+         android:clipToPadding="false"
+         tools:background="@android:color/white"
+         tools:visibility="gone"/>
+-    <ImageButton
++    <android.widget.Button
+         android:id="@+id/incall_end_call"
+-        style="@style/Incall.Button.End"
++        android:fontFamily="variable-label-large-emphasized"
++        android:layout_width="match_parent"
++        android:layout_height="56dp"
++        android:layout_marginHorizontal="20dp"
++        android:background="@drawable/phone_end"
++        android:text="@string/phone_end"
++        android:textColor="@color/phone_call_on_error"
++        android:textSize="18sp"
++        android:textAllCaps="false"
+         android:layout_marginTop="36dp"
+         android:layout_marginBottom="36dp"
+         android:layout_alignParentBottom="true"

@@ -38,11 +38,16 @@ func codexArgs() string {
 	// Android checks Phone Use access for app discovery and grants a task
 	// to the current chat turn. Prompting in T3 for each tap would require
 	// leaving the app under control. This setting applies only to the
-	// built-in phone and system servers, never to shell commands.
+	// built-in phone, system and device servers, never to shell commands.
 	args += ` -c 'mcp_servers.phone={command="/product/bin/jos/phone-mcp",args=["--android","--interactive"],env_vars=["CODEX_HOME"],default_tools_approval_mode="approve",tool_timeout_sec=55}'`
-	// Media volume and brightness only, in the background and without Phone Use.
-	// Android checks this runtime, limits values to the range and reads them back.
+	// A closed list of ordinary phone settings, in the background and without
+	// Phone Use. Android checks this runtime, limits values to the range and reads them
+	// back. These never ask. What needs the user's OK must not be among them.
 	args += ` -c 'mcp_servers.system={command="/product/bin/jos/phone-mcp",args=["--android","--system"],default_tools_approval_mode="approve",tool_timeout_sec=15}'`
+	// Typed device actions. Android decides which ones wait for the user, asks on the phone
+	// for up to two minutes and runs the action itself. Approving the tool call here does
+	// not approve the action.
+	args += ` -c 'mcp_servers.device={command="/product/bin/jos/phone-mcp",args=["--android","--actions"],env_vars=["CODEX_HOME"],default_tools_approval_mode="approve",tool_timeout_sec=150}'`
 	for _, name := range proxyNames {
 		args += " -c 'shell_environment_policy.set." + name + "=\"\"'"
 	}

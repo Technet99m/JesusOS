@@ -63,7 +63,6 @@ final class Observation {
     private static final int MAX_VISITED = 2_000;
     private static final int MAX_DEPTH = 100;
     private static final int MAX_NODES = 200;
-    private static final int MAX_FIELD = 300;
     private static final int MAX_TEXT = 20_000;
     private static final int MAX_INPUT = 2_000;
     private static final int MAX_IMAGE_SIDE = 1024;
@@ -127,14 +126,28 @@ final class Observation {
     private final List<AccessibilityNodeInfo> nodes = new ArrayList<>();
     private final List<String> prints = new ArrayList<>();
 
+    private final Surroundings around;
+
+    /** Identifies the window and all it has, except this field. See {@link Surroundings}. */
+    String around(int field) {
+        return around.without(field);
+    }
+
     private final MessageDigest digest;
     private final JSONArray list = new JSONArray();
     private final long deadline = SystemClock.elapsedRealtime() + READ_MS;
     private int visited, editableCount;
-    private int textLeft = MAX_TEXT;
+    private final ScreenText said = new ScreenText();
+    final AskFirst.Calculator calculator;
+
+    /** What the text that is missing in {@link #screen} is about. The model never gets this. */
+    Set<String> missed() {
+        return said.topics;
+    }
+
     // Chat apps only. Separate from labels, so any text that can be entered can be read back.
     private int editableLeft = MAX_TEXT;
-    private boolean truncated, missingNodes;
+    private boolean missingNodes;
 
     /**
      * Reads the window in front.
@@ -228,6 +241,7 @@ final class Observation {
             throw new Blocked(
                     "protected", "This window is outside Phone Use. Take over on the phone.");
         packageName = focused;
+        calculator = Access.CALCULATOR.equals(packageName) ? new AskFirst.Calculator() : null;
         themeOnly = chatApps == null && ThemeScope.PACKAGE.equals(focused);
         if (!themeOnly && ThemeScope.PACKAGE.equals(focused) && !SettingsScope.allowed(root))
             throw new Blocked("protected", "This Settings page needs you. Take over on the phone.");
@@ -261,6 +275,7 @@ final class Observation {
             if (window.getId() != windowId) keyboard |= classify(window, full);
         }
 
+        around = new Surroundings(packageName, windowId, taskId, text(target.getTitle()));
         add(packageName, text(target.getTitle()), bounds.flattenToString());
         add(windowId + " " + rotation + " " + full.flattenToString() + " " + keyboard);
         visit(root, -1, 0, new Rect(bounds));
@@ -281,8 +296,8 @@ final class Observation {
                         .put("rotation", rotation)
                         .put("size", new JSONArray().put(bounds.width()).put(bounds.height()))
                         .put("keyboard", keyboard);
-        if (!themeOnly) put(screen, "title", text(target.getTitle()));
-        screen.put("truncated", truncated).put("nodes", list);
+        if (!themeOnly) said.put(screen, "title", text(target.getTitle()));
+        screen.put("truncated", said.truncated).put("nodes", list);
         StringBuilder hex = new StringBuilder();
         for (byte b : digest.digest()) hex.append(String.format(Locale.ROOT, "%02x", b));
         revision = hex.toString();
@@ -383,6 +398,18 @@ final class Observation {
         return index >= 0 && index < nodes.size() && hiddenCenter(nodes.get(index));
     }
 
+    // The only other positive Calculator dialog offers more time for a calculation.
+    private boolean longerTimeout(CharSequence label) {
+        if (label == null || label.length() == 0) return false;
+        try {
+            Resources res = service.getPackageManager().getResourcesForApplication(packageName);
+            int id = res.getIdentifier("ok_remove_timeout", "string", packageName);
+            return id != 0 && res.getString(id).equalsIgnoreCase(label.toString());
+        } catch (PackageManager.NameNotFoundException | Resources.NotFoundException e) {
+            return false;
+        }
+    }
+
     // DocumentsUI reuses the same positive button for grants, Save, Rename and New folder.
     // Match its own localized resources, and leave ambiguous buttons to the user.
     private boolean directoryGrant(CharSequence label) {
@@ -417,6 +444,8 @@ final class Observation {
         require(!isSensitive(node), "The screen has a password or other private field");
 
         if (node.isEditable()) editableCount++;
+        int place = around.enter(describe(node));
+        int listed = nodes.size();
         Rect box = position(node);
         boolean shows = node.isVisibleToUser() && box.intersect(clip);
         if (shows) {
@@ -429,6 +458,12 @@ final class Observation {
             String print = print(node);
             add(print, box.flattenToString());
             container = emit(node, print, container, box);
+            if (calculator != null) {
+                String id = text(node.getViewIdResourceName());
+                calculator.observe(nodes.size() > listed ? listed : -1, id,
+                        "android:id/button1".equals(id) && longerTimeout(node.getText()));
+            }
+            if (nodes.size() > listed) around.list(place, listed);
             if (node.isScrollable()) clip = new Rect(box);
         }
         int count = node.getChildCount();
@@ -438,6 +473,7 @@ final class Observation {
             require(child != null, "The screen is changing");
             visit(child, container, depth + 1, clip);
         }
+        around.leave();
         add("end"); // Two different trees can't produce the same sequence.
     }
 
@@ -483,7 +519,8 @@ final class Observation {
         }
         if (nodes.size() >= MAX_NODES) {
             missingNodes = true;
-            truncated = true;
+            // What is written in a field is the user's own.
+            said.miss(node.isEditable() ? "" : text, label, hint, error);
             return container;
         }
         int id = nodes.size();
@@ -491,11 +528,12 @@ final class Observation {
         if (container >= 0) json.put("in", container);
         json.put("role", role(node));
         if (chatApps != null && node.isEditable()) putEditable(json, text);
-        else put(json, "text", text);
-        if (!label.equals(text)) put(json, "label", label);
-        put(json, "hint", hint);
-        put(json, "error", error);
-        put(json, "value", value);
+        else if (node.isEditable()) said.written(json, text);
+        else said.put(json, "text", text);
+        if (!label.equals(text)) said.put(json, "label", label);
+        said.put(json, "hint", hint);
+        said.put(json, "error", error);
+        said.put(json, "value", value);
         if (node.isEditable()) {
             json.put("input", Fields.kind(node.getInputType()));
             if (chatApps != null) {
@@ -619,7 +657,7 @@ final class Observation {
         editableLeft -= shown.length();
         if (!shown.isEmpty()) json.put("text", shown);
         if (shown.length() < value.length()) {
-            truncated = true;
+            said.truncated = true;
             json.put("textTruncated", true);
         }
     }
@@ -1069,6 +1107,26 @@ final class Observation {
                 .toString();
     }
 
+    /** What a node says and is, without what typing elsewhere can change, such as its place. */
+    private static String describe(AccessibilityNodeInfo node) {
+        return new JSONArray(
+                        Arrays.asList(
+                                text(node.getClassName()),
+                                text(node.getViewIdResourceName()),
+                                text(node.getText()),
+                                text(node.getContentDescription()),
+                                hint(node),
+                                node.getInputType(),
+                                text(node.getError()),
+                                value(node),
+                                node.isShowingHintText(),
+                                node.isCheckable(),
+                                node.isChecked(),
+                                node.isSelected(),
+                                node.isEditable()))
+                .toString();
+    }
+
     private static Rect position(AccessibilityNodeInfo node) {
         Rect result = new Rect();
         node.getBoundsInScreen(result);
@@ -1110,17 +1168,5 @@ final class Observation {
             digest.update(ByteBuffer.allocate(4).putInt(bytes.length).array());
             digest.update(bytes);
         }
-    }
-
-    private void put(JSONObject json, String key, String value) throws JSONException {
-        String clean = Fields.clean(value).trim();
-        int end = Math.min(clean.length(), Math.min(MAX_FIELD, textLeft));
-        if (end < clean.length()) {
-            truncated = true;
-            if (end > 0 && Character.isHighSurrogate(clean.charAt(end - 1))) end--;
-        }
-        if (end == 0) return;
-        textLeft -= end;
-        json.put(key, clean.substring(0, end));
     }
 }

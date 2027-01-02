@@ -49,15 +49,11 @@ public final class AgentService extends AccessibilityService {
 
     private static String ended = "";
 
+    /** Names the current or last task if a chat started it, so that only that chat ends with it. */
+    private static String call = "";
+
     private void notifyActive() {
-        try {
-            getContentResolver()
-                    .notifyChange(
-                            android.net.Uri.parse("content://org.jesusos.phoneagent.tasks/active"),
-                            null);
-        } catch (RuntimeException unavailable) {
-            // Failure of an observer must never suppress Stop or prevent cleanup.
-        }
+        Asks.changed(this);
     }
 
     static String shown(String id) {
@@ -103,7 +99,9 @@ public final class AgentService extends AccessibilityService {
         reply.putBoolean("active", running());
         reply.putString("ended", running() ? "" : ended);
         reply.putString("resultId", resultId);
+        reply.putString("call", call);
         reply.putString("outcome", summary);
+        Asks.describe(reply);
         return running() ? "running" : "idle";
     }
 
@@ -153,7 +151,7 @@ public final class AgentService extends AccessibilityService {
     }
 
     private GuestEndpoint endpoint;
-    private View bar;
+    private View bar, question;
     private String returnFrom;
     // Kept between runs, because a picker can be left open by an earlier one.
     private final AppTasks tasks = new AppTasks();
@@ -193,23 +191,30 @@ public final class AgentService extends AccessibilityService {
     }
 
     static void start(MainActivity owner, String task) {
-        if (running() || !connected() || !owner.hasWindowFocus() || !Access.enabled(owner)) return;
+        if (running()
+                || Asks.waiting()
+                || !connected()
+                || !owner.hasWindowFocus()
+                || !Access.enabled(owner)) return;
         // The test variants bring their own model. The built-in controller asks the assistant.
         String id = Access.builtIn(owner) ? UUID.randomUUID().toString() : null;
-        service.begin(owner, task, id, -1);
+        service.begin(owner, task, id, "", -1);
     }
 
     static void startTheme(String id) {
-        service.begin(null, ThemeScope.ENABLE, id, -1);
+        service.begin(null, ThemeScope.ENABLE, id, "", -1);
     }
 
     /**
      * Starts a task under the active Phone Use setting with the assistant still in front. Call on
-     * the main thread with a fresh UUID. Returns whether the task started.
+     * the main thread with a fresh UUID. {@code call} names the tool call, or is empty. Returns
+     * whether the task started.
      */
-    static boolean startInteractive(String id, String task, int window) {
+    static boolean startInteractive(String id, String task, String call, int window) {
         if (Looper.myLooper() != Looper.getMainLooper()
                 || running()
+                // A task could tap the answer to a question that is open now.
+                || Asks.waiting()
                 || !connected()
                 || !uuid(id)
                 || task == null
@@ -218,7 +223,7 @@ public final class AgentService extends AccessibilityService {
                 || !Access.enabled(service)
                 || window < 0
                 || InteractiveConsent.chatWindow(service) != window) return false;
-        service.begin(null, task, id, window);
+        service.begin(null, task, id, call, window);
         return running() && id.equals(service.active.requestId);
     }
 
@@ -240,12 +245,14 @@ public final class AgentService extends AccessibilityService {
         }
     }
 
-    private void begin(MainActivity owner, String task, String id, int chatWindow) {
+    private void begin(
+            MainActivity owner, String task, String id, String call, int chatWindow) {
         draftSources.clear();
         cancelDraft();
         dismiss();
         Run run = new Run(owner, task, id, chatWindow);
         active = run;
+        AgentService.call = call;
         Decisions.begin(id);
         notifyActive();
         try {
@@ -294,6 +301,8 @@ public final class AgentService extends AccessibilityService {
     public void onDestroy() {
         if (service == this) {
             stop();
+            Asks.barGone();
+            hideQuestion();
             service = null;
         }
         unregisterReceiver(screenOff);
@@ -308,7 +317,8 @@ public final class AgentService extends AccessibilityService {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             cancelDraft();
             if (active == null) dismiss();
-            else stop();
+            // The user may be typing an answer on the card.
+            else if (!active.asking) stop();
         }
         return false;
     }
@@ -332,6 +342,8 @@ public final class AgentService extends AccessibilityService {
         Run run = active;
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
         if (draft != null && draft.boundToWindow() && !focused(draft.app)) cancelDraft();
+        // The card takes the focus while it asks. The screen is read again after the answer.
+        if (run != null && run.asking) return;
         if (run == null) {
             if (returnFrom != null && !focused(returnFrom)) dismiss();
             return;
@@ -348,6 +360,97 @@ public final class AgentService extends AccessibilityService {
                 return;
             }
         }
+    }
+
+    /** Asks on this service's own bar, when no card of the assistant can. */
+    static boolean showAsk(AskFirst.Ask ask, java.util.function.Consumer<String> answer) {
+        if (!connected() || service.question != null) return false;
+        // Somebody else may hold a locked phone.
+        if (service.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked())
+            return false;
+        return service.showQuestion(ask, answer);
+    }
+
+    static void hideAsk() {
+        if (connected()) service.hideQuestion();
+    }
+
+    private boolean showQuestion(AskFirst.Ask ask, java.util.function.Consumer<String> answer) {
+        View view = LayoutInflater.from(this).inflate(R.layout.ask, null);
+        view.<TextView>findViewById(R.id.ask_title)
+                .setText(ask.title.isEmpty() ? getString(question(ask.kind)) : ask.title);
+        TextView text = view.findViewById(R.id.ask_text);
+        text.setText(
+                ask.cut
+                        ? getString(R.string.ask_cut)
+                        : ask.app.isEmpty() ? ask.text : ask.text + "\n\n" + ask.app);
+        text.setMovementMethod(new android.text.method.ScrollingMovementMethod());
+        Button allow = view.findViewById(R.id.ask_allow);
+        allow.setText(
+                ask.kind.equals(AskFirst.MESSAGE)
+                        ? R.string.ask_send
+                        : ask.kind.equals(AskFirst.CALENDAR)
+                                ? R.string.ask_save
+                                : R.string.ask_allow);
+        allow.setVisibility(ask.cut ? View.GONE : View.VISIBLE);
+        // A tap that was on its way to the app must not answer.
+        allow.setEnabled(false);
+        allow.postDelayed(() -> allow.setEnabled(true), 800);
+        // Another app's window may hide what it says.
+        allow.setFilterTouchesWhenObscured(true);
+        allow.setOnTouchListener(
+                (v, event) ->
+                        (event.getFlags() & MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0);
+        allow.setOnClickListener(v -> answer.accept(Asks.ACCEPT));
+        view.findViewById(R.id.ask_skip).setOnClickListener(v -> answer.accept(Asks.DECLINE));
+        try {
+            attach(view);
+        } catch (RuntimeException refused) {
+            return false;
+        }
+        question = view;
+        return true;
+    }
+
+    private static int question(String kind) {
+        switch (kind) {
+            case AskFirst.MESSAGE:
+                return R.string.ask_message;
+            case AskFirst.CALENDAR:
+                return R.string.ask_calendar;
+            case AskFirst.SETTINGS:
+                return R.string.ask_settings;
+            case AskFirst.CALL:
+                return R.string.ask_call;
+            case AskFirst.BUY:
+                return R.string.ask_buy;
+            case AskFirst.DELETE:
+                return R.string.ask_delete;
+            case AskFirst.FINAL:
+                return R.string.ask_final;
+            case AskFirst.APP:
+                return R.string.ask_app;
+            case AskFirst.ACCESS:
+                return R.string.ask_access;
+            case AskFirst.ACCOUNT:
+                return R.string.ask_account;
+            case AskFirst.PAIR:
+                return R.string.ask_pair;
+            case AskFirst.UNCLEAR:
+                return R.string.ask_unclear;
+            default:
+                return R.string.ask_other;
+        }
+    }
+
+    private void hideQuestion() {
+        if (question == null) return;
+        try {
+            getSystemService(WindowManager.class).removeViewImmediate(question);
+        } catch (IllegalArgumentException absent) {
+            // Android has removed it already.
+        }
+        question = null;
     }
 
     private boolean focused(String app) {
@@ -394,6 +497,10 @@ public final class AgentService extends AccessibilityService {
     }
 
     private void attachBar() {
+        attach(bar);
+    }
+
+    private void attach(View view) {
         LayoutParams p =
                 new LayoutParams(
                         LayoutParams.MATCH_PARENT,
@@ -415,7 +522,7 @@ public final class AgentService extends AccessibilityService {
         // A hidden gesture bar can report zero insets while Recents still listens.
         p.y = Math.round(32 * getResources().getDisplayMetrics().density);
         p.setTitle("Phone Use");
-        getSystemService(WindowManager.class).addView(bar, p);
+        getSystemService(WindowManager.class).addView(view, p);
     }
 
     private void dismiss() {
@@ -431,7 +538,12 @@ public final class AgentService extends AccessibilityService {
     }
 
     private final class Run {
-        private final long deadline = SystemClock.elapsedRealtime() + 300000;
+        private static final long LIMIT_MS = 300000;
+        // Time that the user needs for an answer doesn't count.
+        private long deadline = SystemClock.elapsedRealtime() + LIMIT_MS;
+        private boolean asking;
+        private long askedAt;
+        private final Permit permit = new Permit();
         private final String task;
         private final Map<String, String> apps;
         // Only a task the assistant started through TaskProvider is in its log.
@@ -519,6 +631,7 @@ public final class AgentService extends AccessibilityService {
                     });
             bar.setOnTouchListener(
                     (v, e) -> {
+                        if (asking) return false;
                         if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE
                                 || e.getActionMasked() == MotionEvent.ACTION_DOWN) {
                             // MotionEventInjector uses a virtual touchscreen (-1) for our own
@@ -541,7 +654,7 @@ public final class AgentService extends AccessibilityService {
                         return false;
                     });
             attachBar();
-            main.postDelayed(() -> end("timeout", "Time limit reached."), 300000);
+            main.postDelayed(this::limit, LIMIT_MS);
             progress.setText(theme ? task : "Phone Use · Choosing an app");
             bar.post(
                     () -> {
@@ -549,8 +662,16 @@ public final class AgentService extends AccessibilityService {
                     });
         }
 
+        private void limit() {
+            if (active != this) return;
+            // Asks has its own limit.
+            long left = asking ? 1000 : deadline - SystemClock.elapsedRealtime();
+            if (left > 0) main.postDelayed(this::limit, left);
+            else end("timeout", "Time limit reached.");
+        }
+
         private boolean live() {
-            if (active != this) return false;
+            if (active != this || asking) return false;
             if (SystemClock.elapsedRealtime() >= deadline
                     || !Access.enabled(AgentService.this)
                     || bar == null
@@ -573,6 +694,11 @@ public final class AgentService extends AccessibilityService {
         void end(String state, String message) {
             if (active != this) return;
             active = null;
+            if (asking) {
+                asking = false;
+                Asks.drop();
+                bar.setVisibility(View.VISIBLE);
+            }
             bound = null;
             previousImage = null;
             Decisions.clear(state);
@@ -792,6 +918,10 @@ public final class AgentService extends AccessibilityService {
                 settle();
                 return;
             }
+            act(decision, action);
+        }
+
+        private void act(JSONObject decision, String action) {
             read(
                     (now, png) -> {
                         // A result is checked on this fresh read, so a running clock may differ.
@@ -820,11 +950,119 @@ public final class AgentService extends AccessibilityService {
                             end("stale", "Window changed.");
                             return;
                         }
+                        if (held(now, decision, action)) return;
                         try {
                             apply(now, decision, action);
                         } catch (JSONException | RuntimeException rejected) {
                             invalid();
                         }
+                    });
+        }
+
+        /** Waits for the user if this action needs their OK. */
+        private boolean held(Observation now, JSONObject decision, String action) {
+            if (theme || !interactive && !ordinary() && now.calculator == null) return false;
+            AskFirst.Ask ask =
+                    AskFirst.of(
+                            now.screen,
+                            Asks.app(AgentService.this, target, apps.get(target)),
+                            decision,
+                            now.missed(),
+                            now.calculator);
+            String place = ask == null ? "" : now.around(ask.field);
+            if (permit.take(ask, decision, place, SystemClock.elapsedRealtime())) return false;
+            if (!interactive) {
+                // A task without a chat has nowhere to ask.
+                end("declined", "This step needs you. Stopped.");
+                return true;
+            }
+            boolean editable = ask.kind.equals(AskFirst.MESSAGE) && ask.field >= 0;
+            asking = true;
+            askedAt = SystemClock.elapsedRealtime();
+            if (!Asks.open(
+                    AgentService.this,
+                    ask,
+                    editable,
+                    call,
+                    (how, text) -> answered(now, ask, decision, action, how, text))) {
+                asking = false;
+                end("unavailable", "Another question is open. Stopped.");
+                return true;
+            }
+            // Its touches and its place belong to the card now.
+            bar.setVisibility(View.GONE);
+            Decisions.waiting(true);
+            return true;
+        }
+
+        private void answered(
+                Observation now,
+                AskFirst.Ask ask,
+                JSONObject decision,
+                String action,
+                String how,
+                String text) {
+            if (active != this || !asking) return;
+            long spent = SystemClock.elapsedRealtime() - askedAt;
+            deadline += spent;
+            bar.setVisibility(View.VISIBLE);
+            Decisions.waiting(false);
+            // The card closes, and the app gets its focus back.
+            main.postDelayed(
+                    () -> {
+                        if (active != this || !asking) return;
+                        asking = false;
+                        long time = SystemClock.elapsedRealtime();
+                        switch (how) {
+                            case Asks.ACCEPT:
+                                permit.accept(ask, decision, now.around(ask.field), time);
+                                // Reads the screen again and acts only if it is still the same.
+                                act(decision, action);
+                                break;
+                            case Asks.EDIT:
+                                permit.edit(ask, text, now.around(ask.field), time);
+                                last = "edited";
+                                previousRevision = null;
+                                typed = text;
+                                replace(now, ask.field, text);
+                                break;
+                            case Asks.DECLINE:
+                                last = "refused";
+                                previousRevision = null;
+                                next();
+                                break;
+                            default:
+                                end("unanswered", "Nobody answered. Nothing was sent or changed.");
+                        }
+                    },
+                    700);
+        }
+
+        /**
+         * Puts the user's own wording in the field. The model then sends it, without a question if
+         * nothing else has changed.
+         */
+        private void replace(Observation now, int field, String text) {
+            if (!live()) return;
+            reader.execute(
+                    () -> {
+                        BooleanSupplier commit = now.prepare("type", field, text, -1, -1);
+                        main.post(
+                                () -> {
+                                    if (!live()) return;
+                                    bound = null;
+                                    boolean done = false;
+                                    try {
+                                        done = commit != null && commit.getAsBoolean();
+                                    } catch (RuntimeException denied) {
+                                        // The next observation shows what the field has.
+                                    }
+                                    if (!done) {
+                                        permit.drop();
+                                        last = "changed";
+                                    }
+                                    settle();
+                                });
                     });
         }
 

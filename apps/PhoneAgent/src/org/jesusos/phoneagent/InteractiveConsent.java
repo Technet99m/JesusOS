@@ -23,6 +23,7 @@ import org.json.JSONObject;
 final class InteractiveConsent {
     private static final Pattern ID =
             Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}");
+    private static final Pattern CALL = Pattern.compile("[0-9a-f]{64}");
     private static final int TASK_LIMIT = 2000;
     private static final long MAIN_MS = 3000;
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -54,7 +55,9 @@ final class InteractiveConsent {
         }
         if (!start && !"cancel".equals(op)) return null;
         Object id = request.opt("taskId");
-        if (request.length() != (start ? 3 : 2)
+        // Names the tool call, if Codex did. Only the chat that made it is stopped or asked.
+        boolean named = start && request.has("call");
+        if (request.length() != (named ? 4 : start ? 3 : 2)
                 || !(id instanceof String)
                 || !ID.matcher((String) id).matches()) return Decisions.state("invalid");
         String taskId = (String) id;
@@ -63,9 +66,12 @@ final class InteractiveConsent {
             Object task = request.opt("task");
             if (!(task instanceof String) || !readable((String) task))
                 return Decisions.state("invalid");
+            Object call = named ? request.get("call") : "";
+            if (!(call instanceof String) || named && !CALL.matcher((String) call).matches())
+                return Decisions.state("invalid");
             // Do not let a timed-out caller start a task from the main queue later.
             AtomicBoolean settled = new AtomicBoolean();
-            state = onMain(() -> start(context, taskId, (String) task, settled));
+            state = onMain(() -> start(context, taskId, (String) task, (String) call, settled));
             if (state == null) settled.compareAndSet(false, true);
         } else {
             // A late cancellation stays queued and still takes effect.
@@ -86,7 +92,8 @@ final class InteractiveConsent {
         return AgentService.instance() == null ? "unavailable" : null;
     }
 
-    private static String start(Context context, String id, String task, AtomicBoolean settled) {
+    private static String start(
+            Context context, String id, String task, String call, AtomicBoolean settled) {
         String refusal = unavailable(context);
         if (refusal != null) return refusal;
         int window = chatWindow(AgentService.instance());
@@ -96,7 +103,7 @@ final class InteractiveConsent {
         if (!claimed.edit().putBoolean(id, true).commit() || !settled.compareAndSet(false, true))
             return "unavailable";
         lastId = id;
-        return AgentService.startInteractive(id, task, window) ? "queued" : "unavailable";
+        return AgentService.startInteractive(id, task, call, window) ? "queued" : "unavailable";
     }
 
     private static String cancel(String id) throws JSONException, InterruptedException {

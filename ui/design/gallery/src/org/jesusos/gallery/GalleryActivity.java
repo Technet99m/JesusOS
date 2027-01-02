@@ -22,6 +22,7 @@ public final class GalleryActivity extends Activity {
             case "error" -> R.layout.error;
             case "overlay" -> R.layout.overlay;
             case "testing" -> R.layout.testing;
+            case "controls" -> R.layout.controls;
             case "fast_ask" -> R.layout.fast_ask;
             case "fast_answer" -> R.layout.fast_answer;
             default -> R.layout.compose;

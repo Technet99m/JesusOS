@@ -46,7 +46,7 @@ public final class JellySelectionTests extends Instrumentation {
     private static final String SELF = "org.jesusos.jellyselectiontests";
     private static final String JELLY = "org.lineageos.jelly";
     private static final String APP = "org.jesusos.assistant";
-    private static final String LABEL = "Use in Agents";
+    private static final String LABEL = "Use in T3 Code";
     private static final String FIRST = "Riverstone";
     private static final String SECOND = "Amberleaf";
     private static final String QUOTED = "Shared text:\n> ";
@@ -388,7 +388,9 @@ public final class JellySelectionTests extends Instrumentation {
         require((self.getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0);
         require(Build.VERSION.SDK_INT == 37 && "userdebug".equals(Build.TYPE));
         require("lineage_sdk_phone_x86_64".equals(Build.PRODUCT));
-        require("LineageOS Android SDK built for x86_64".equals(Build.MODEL));
+        require(
+                "JesusOS Android SDK built for x86_64".equals(Build.MODEL)
+                        || "LineageOS Android SDK built for x86_64".equals(Build.MODEL));
         require("emu64x".equals(Build.DEVICE) && "x86_64".equals(Build.SUPPORTED_ABIS[0]));
         PackageInfo info =
                 self.getPackageManager().getPackageInfo(SELF, PackageManager.GET_PERMISSIONS);

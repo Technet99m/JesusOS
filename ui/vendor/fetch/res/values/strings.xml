@@ -5,14 +5,15 @@
 -->
 <resources>
     <string name="app_name">JesusOS</string>
-    <string name="clock_name">Clock and summary</string>
+    <string name="clock_name">Date and summary</string>
     <string name="info_name">System info</string>
     <string name="info_description">Device, build, uptime, storage and memory as a terminal fetch</string>
     <string name="monitor_name">System monitor</string>
     <string name="monitor_description">CPU, memory and network with live graphs</string>
-    <string name="widget_description">Clock and system summary</string>
+    <string name="widget_description">Date and system summary</string>
+    <string name="wordmark" translatable="false">jesus os</string>
     <string name="os">os</string>
-    <string name="os_value">JesusOS</string>
+    <string name="os_value" translatable="false">L</string>
     <string name="host">host</string>
     <string name="build">build</string>
     <string name="cpu">cpu</string>
@@ -25,7 +26,12 @@
     <string name="used">used</string>
     <string name="cache">cache</string>
     <string name="swap">swap</string>
-    <string name="load">load %s</string>
+    <string name="load">load</string>
+    <string name="net_down">down</string>
+    <string name="net_up">up</string>
+    <!-- The same in one letter, for a narrow widget with large text -->
+    <string name="net_down_short" translatable="false">↓</string>
+    <string name="net_up_short" translatable="false">↑</string>
     <string name="received">received</string>
     <string name="sent">sent</string>
     <string name="unknown">n/a</string>
@@ -36,5 +42,8 @@
     </plurals>
     <string name="kernel">kernel</string>
     <string name="uptime">uptime</string>
+    <string name="up">up</string>
+    <string name="date">date</string>
+    <string name="free">%s free</string>
     <string name="date_format" translatable="false">EEE d MMM</string>
 </resources>

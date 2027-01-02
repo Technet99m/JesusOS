@@ -2,7 +2,7 @@
 
 JesusOS is an independent Android project based on [LineageOS 24.0](https://github.com/LineageOS/android/tree/lineage-24.0) (Android 17). Development starts in the **x86_64 Android Emulator**. The OnePlus 8 Pro (`instantnoodlep`) is the first physical target.
 
-The goal is a touch-first Android phone for everyday use and a Linux workspace for its owner and their agents. T3 Code should be on the first Home screen and in the app list, connected to **This phone** at first unlock. On an unlocked phone, hold Power or press Meta+Space to ask a question over the current app. The prompt starts without a screenshot until you enable screen access. Choose a linked project explicitly when the work belongs on a computer.
+The goal is a touch-first Android phone for everyday use and a Linux workspace for its owner and their agents. T3 Code should be easy to reach from the Home screen and in the app list, connected to **This phone** at first unlock. On an unlocked phone, hold Power or press Meta+Space to ask a question over the current app. The prompt starts without a screenshot until you enable screen access. Choose a linked project explicitly when the work belongs on a computer.
 
 The [MVP plan](PLAN.md) has two acceptance paths.
 
@@ -11,7 +11,7 @@ The [MVP plan](PLAN.md) has two acceptance paths.
 
 **Working.** Both the baseline and assistant images passed [two clean boots](tools/emulator/README.md), Home, Settings, Jelly, reboot and snapshot restore with test provisioning. The role-assigned assistant opened from Home, Settings and Jelly.
 
-**Local T3 on x86_64.** The [on-device T3 service](tools/local-agent/README.md) starts after owner unlock. Open [**Agents**](apps/JesusAssistant/README.md) for a full conversation. It uses the signed native client when available. To open the bundled T3 Code web client directly, touch and hold **Agents** and choose **Settings → Advanced → Web client**. Ask questions or request [a phone action](apps/PhoneAgent/README.md) in the same local conversation. Long-press the icon for setup and diagnostics. The local server and client ship together. A network-isolated test guest sent a message through the composer and received a scripted provider reply. This is an unofficial development integration for a private emulator.
+**Local T3 on x86_64.** The [on-device T3 service](tools/local-agent/README.md) starts after owner unlock. Open [**T3 Code**](apps/JesusAssistant/README.md) for a full conversation. It uses the signed native client when available. To open the bundled T3 Code web client directly, touch and hold **T3 Code** and choose **Settings → Advanced → Web client**. Ask questions or request [a phone action](apps/PhoneAgent/README.md) in the same local conversation. Long-press the icon for setup and diagnostics. The local server and client ship together. A network-isolated test guest sent a message through the composer and received a scripted provider reply. This is an unofficial development integration for a private emulator.
 
 **Experimental.** The [live linked lab](tools/emulator/live-t3.md) delivered synthetic context and a follow-up through an authenticated host. The emulator work also exercises local Linux processes and phone tools. A host-driven test or a scripted model response proves only the steps it actually runs.
 
@@ -21,16 +21,18 @@ The [MVP plan](PLAN.md) has two acceptance paths.
 
 This Git repository contains the Android Repo manifest. Cloning it is enough to edit the project definition and roadmap. The platform source lives in a separate workspace managed by [Repo](https://source.android.com/docs/setup/reference/repo).
 
-- `jesus-24.0` is the JesusOS development base. Open pull requests against this branch in this fork.
+- `main` is the development branch and the source for emulator builds. Open feature and fix PRs against `main` in this fork.
+- `prod` is the source for OnePlus OTAs. Promote tested changes from `main` with a [release PR](tools/ota/README.md#promote-a-release). Merging alone does not publish or install an update.
+- `jesus-24.0` remains available for older checkouts. Switch to the appropriate branch below when preparing a new build.
 - `lineage-24.0` preserves the initial upstream branch. Track subsequent changes from [LineageOS/android](https://github.com/LineageOS/android) and review them before integration.
-- [Upstream notes](UPSTREAM.mkdn) describe LineageOS itself. Use the JesusOS URL below for this project.
+- [Upstream notes](UPSTREAM.mkdn) describe the original platform. Use the JesusOS URL below for this project.
 
 ### Initialize a platform workspace
 
-Start with the default manifest on an x86_64 Linux host with KVM. Follow the [LineageOS host setup instructions](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for build packages. Use an empty directory on an SSD separate from this Git checkout. Plan for 64 GB RAM and about 500 GiB free for one target including cache and headroom.
+Start with the default manifest on an x86_64 Linux host with KVM. Follow the [upstream host setup instructions](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for build packages. Use an empty directory on an SSD separate from this Git checkout. Plan for 64 GB RAM and about 500 GiB free for one target including cache and headroom.
 
 ```sh
-repo init -u https://github.com/Technet99m/JesusOS.git -b jesus-24.0 --git-lfs --no-clone-bundle --depth=1
+repo init -u https://github.com/Technet99m/JesusOS.git -b main --git-lfs --no-clone-bundle --depth=1
 repo list -a -p | grep -E '^(device/generic/goldfish|prebuilts/android-emulator|vendor/lineage)$'
 ```
 
@@ -82,9 +84,13 @@ Run `bun test tools` for host tests with simulated command-line tools. Keep cred
 
 ### OnePlus 8 Pro
 
+**JesusOS updates and help.** Signed builds are distributed privately. Use **Settings → System → System updates** for builds offered to your phone. If an upgrade is blocked or a download is missing, ask the person who supplied your build for the matching package and upgrade instructions. Packages from other distributions can have different signing keys.
+
+Report problems privately to the same contact. Include the JesusOS version from **About phone** and steps to reproduce the problem. For a correction to Dialer's helpline directory, include the country, organization and a public source for the correction. Leave out personal phone numbers, call history and device identifiers.
+
 After the [emulator acceptance tests](PLAN.md#oneplus-8-pro-sign-off), select the device manifest below and repeat the sync. It includes the same platform plus the device tree, shared hardware and kernel. Follow the [device build guide](https://lineageos.github.io/lineage_wiki/devices/instantnoodlep/build/) for vendor extraction and hardware builds.
 
 ```sh
-repo init -u https://github.com/Technet99m/JesusOS.git -b jesus-24.0 -m instantnoodlep.xml --git-lfs --no-clone-bundle
+repo init -u https://github.com/Technet99m/JesusOS.git -b prod -m instantnoodlep.xml --git-lfs --no-clone-bundle
 repo list -a -p | grep -E '^(device/oneplus/|hardware/(oneplus|oplus)$|kernel/oneplus/)'
 ```

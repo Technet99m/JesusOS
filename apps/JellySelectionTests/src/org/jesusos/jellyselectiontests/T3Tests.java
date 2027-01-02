@@ -45,7 +45,7 @@ public final class T3Tests extends Instrumentation {
     private static final long PHASE_MS = 390_000;
 
     // Keep these the same as JesusAssistant's strings.
-    private static final String APP_NAME = "Agents";
+    private static final String APP_NAME = "T3 Code";
     private static final String THIS_PHONE = "This phone";
     private static final String SIGN_IN = "Sign in";
 
@@ -361,7 +361,9 @@ public final class T3Tests extends Instrumentation {
         require((self.getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0);
         require(Build.VERSION.SDK_INT == 37 && "userdebug".equals(Build.TYPE));
         require("lineage_sdk_phone_x86_64".equals(Build.PRODUCT));
-        require("LineageOS Android SDK built for x86_64".equals(Build.MODEL));
+        require(
+                "JesusOS Android SDK built for x86_64".equals(Build.MODEL)
+                        || "LineageOS Android SDK built for x86_64".equals(Build.MODEL));
         require("emu64x".equals(Build.DEVICE) && "x86_64".equals(Build.SUPPORTED_ABIS[0]));
         PackageInfo info =
                 self.getPackageManager().getPackageInfo(SELF, PackageManager.GET_PERMISSIONS);

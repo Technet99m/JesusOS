@@ -1,6 +1,6 @@
 # Select comments in Jelly and keep one draft
 
-This test-only APK instruments its own process on an English API 37 Lineage
+This test-only APK instruments its own process on an English API 37 JesusOS
 phone emulator. It needs the system copies of Jelly and JesusAssistant, a fresh
 unlocked user 0 without a lock credential, and no other tests on the same boot.
 It declares no permissions. Its only exported activity displays a synthetic parcel. Keep it out of the image.
@@ -22,7 +22,7 @@ path serves the comments. There are no links, inputs, scripts or remote assets.
 
 The driver waits for the marker and both comments in the visible WebView.
 It long-presses **Riverstone** at the center of its current text bounds and
-looks for **Use in Agents** in the selection toolbar or its overflow menu.
+looks for **Use in T3 Code** in the selection toolbar or its overflow menu.
 The assistant must show exactly that word as quoted text, without a changed
 link or truncation warning. The driver chooses **Discard** and waits for Jelly
 to return. It taps plain text to clear any old selection and repeats the
