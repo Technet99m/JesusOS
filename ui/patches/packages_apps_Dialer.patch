@@ -2134,6 +2134,46 @@ index 0df4fa2..b825a2d 100644
        </RelativeLayout>
  
        <include layout="@layout/expanded_search_bar"/>
+diff --git a/java/com/android/dialer/searchfragment/common/res/layout/search_contact_row.xml b/java/com/android/dialer/searchfragment/common/res/layout/search_contact_row.xml
+index 103da9e..afdfc4e 100644
+--- a/java/com/android/dialer/searchfragment/common/res/layout/search_contact_row.xml
++++ b/java/com/android/dialer/searchfragment/common/res/layout/search_contact_row.xml
+@@ -20,7 +20,8 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:orientation="horizontal"
+     android:layout_width="match_parent"
+-    android:layout_height="@dimen/search_row_height"
++    android:layout_height="wrap_content"
++    android:minHeight="@dimen/search_row_height"
+     android:paddingStart="8dp"
+     android:paddingEnd="8dp"
+     android:background="?android:attr/selectableItemBackground">
+@@ -29,6 +30,7 @@
+       android:id="@+id/photo"
+       android:layout_width="@dimen/search_row_height"
+       android:layout_height="@dimen/search_row_height"
++      android:layout_centerVertical="true"
+       android:padding="@dimen/search_photo_padding"
+       android:clickable="false"
+       android:forceDarkAllowed="false" />
+@@ -40,7 +42,8 @@
+       android:layout_toEndOf="@+id/photo"
+       android:layout_toStartOf="@+id/call_to_action"
+       android:layout_centerVertical="true"
+-      android:layout_marginStart="8dp">
++      android:layout_marginStart="8dp"
++      android:paddingVertical="4dp">
+ 
+     <com.android.dialer.widget.BidiTextView
+         android:id="@+id/primary"
+@@ -64,6 +67,7 @@
+       android:layout_width="@dimen/search_row_height"
+       android:layout_height="@dimen/search_row_height"
+       android:layout_alignParentEnd="true"
++      android:layout_centerVertical="true"
+       android:padding="@dimen/call_to_action_padding"
+       android:visibility="gone"
+       android:scaleType="center"
 diff --git a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml b/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
 index 919eea7..ac06678 100644
 --- a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
