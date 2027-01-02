@@ -16,7 +16,7 @@ Only the environment, thread, turn and message IDs are saved, for up to six hour
 
 ## Code
 
-`LiveReply` owns the card, the line and the list of chats. Each `LiveChat` has one `ReplyStream`. `LiveReplyState`, `LiveReplySteps`, `LiveAsk`, `LiveBlocks`, `LiveDiff`, `LivePlace`, `LiveRoom`, `LiveTouch`, `LiveUndo` and `RewriteField` decide what is shown and have no Android code. `LiveCard` and `LiveLog` draw it. `LiveReplyShield` takes the second half of a double tap, so that it doesn't press a key of the app behind. `ReplyService` keeps the process alive during a run.
+`LiveReply` owns the card, the line and the list of chats. Each `LiveChat` has one `ReplyStream`. `LiveReplyState`, `LiveReplySteps`, `LiveAsk`, `LiveBlocks`, `LiveClaim`, `LiveDiff`, `LivePlace`, `LiveRoom`, `LiveTouch`, `LiveUndo` and `RewriteField` decide what is shown and have no Android code. `LiveCard` and `LiveLog` draw it. `LiveReplyShield` takes the second half of a double tap, so that it doesn't press a key of the app behind. `ReplyService` keeps the process alive during a run.
 
 The window title `Agents reply` must stay as it is. The [keyboard guard](../../ui/ask/README.md#keyboard-focus) in the system server looks for it.
 

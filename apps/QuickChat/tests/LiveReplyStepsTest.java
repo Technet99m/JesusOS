@@ -233,8 +233,21 @@ public final class LiveReplyStepsTest {
         check(LiveRoom.share(false, true, false, true, false) == .6f);
     }
 
+    private static void claims() {
+        LiveClaim claims = new LiveClaim();
+        int rewrite = claims.take();
+        check(claims.holds(rewrite));
+        // Another prompt opened. The late answer and the timeout of the first one do nothing.
+        int newer = claims.take();
+        check(!claims.holds(rewrite) && claims.holds(newer));
+        // Opening ends its own claim too, so its timeout can't open it twice.
+        claims.take();
+        check(!claims.holds(newer) && !claims.holds(rewrite));
+    }
+
     public static void main(String[] args) {
         room();
+        claims();
         textOnlyAfterBack();
         lateRefusal();
         retiredInput();

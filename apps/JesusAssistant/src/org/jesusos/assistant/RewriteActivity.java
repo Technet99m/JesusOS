@@ -10,7 +10,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.widget.Toast;
-import java.util.function.Consumer;
 
 /**
  * "Rewrite" in Android's text selection menu. It shows nothing itself and opens a new chat with the
@@ -20,6 +19,7 @@ import java.util.function.Consumer;
 public final class RewriteActivity extends Activity {
     // The app gets its focus back first. Then Phone Use can find the selection in it.
     private static final long RETURN_MS = 350;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle state) {
@@ -48,30 +48,26 @@ public final class RewriteActivity extends Activity {
         String label = label(app, name);
         // Copying still works if there is no field to put the new text in.
         LiveReplySource copy = new LiveReplySource(name, label, null, text, true);
-        Handler main = new Handler(Looper.getMainLooper());
+        LiveReply reply = LiveReply.get(app);
+        if (reply.inDialog()) return;
         // Phone Use refuses a field while the card or the line covers part of the app.
-        LiveReply.get(app).stepAside(null);
-        boolean[] opened = {false};
-        Consumer<LiveReplySource> show =
-                source -> {
-                    if (opened[0]) return;
-                    opened[0] = true;
-                    LiveReply.get(app).compose(null, source, false, true);
-                };
-        main.postDelayed(
-                () -> look(app, copy, 1, SystemClock.uptimeMillis(), opened, show), RETURN_MS);
-        main.postDelayed(() -> show.accept(copy), RETURN_MS + RewriteField.WAIT_MS);
+        reply.stepAside(null);
+        int claim = reply.claim();
+        long returned = SystemClock.uptimeMillis() + RETURN_MS;
+        MAIN.postAtTime(() -> look(app, copy, 1, returned, claim), returned);
+        MAIN.postAtTime(
+                () -> reply.compose(claim, null, copy, true), returned + RewriteField.WAIT_MS);
     }
 
-    /** Looks for the selection, and again if the app was still moving. */
+    /** Looks for the selection, and again if the app was still moving. Opening ends the claim. */
     private static void look(
-            Context app,
-            LiveReplySource copy,
-            int looks,
-            long returned,
-            boolean[] opened,
-            Consumer<LiveReplySource> show) {
-        if (opened[0]) return;
+            Context app, LiveReplySource copy, int looks, long returned, int claim) {
+        LiveReply reply = LiveReply.get(app);
+        if (!reply.holds(claim)) return;
+        if (!RewriteField.mayLook(SystemClock.uptimeMillis() - returned)) {
+            reply.compose(claim, null, copy, true);
+            return;
+        }
         DraftPermit.inspect(
                 app,
                 copy.name,
@@ -81,23 +77,15 @@ public final class RewriteActivity extends Activity {
                     long since = SystemClock.uptimeMillis() - returned;
                     switch (RewriteField.next(found, state, copy.excerpt, looks, since)) {
                         case REPLACE:
-                            show.accept(found);
+                            reply.compose(claim, null, found, true);
                             return;
                         case AGAIN:
-                            new Handler(Looper.getMainLooper())
-                                    .postDelayed(
-                                            () ->
-                                                    look(
-                                                            app,
-                                                            copy,
-                                                            looks + 1,
-                                                            returned,
-                                                            opened,
-                                                            show),
-                                            RewriteField.PAUSE_MS);
+                            MAIN.postDelayed(
+                                    () -> look(app, copy, looks + 1, returned, claim),
+                                    RewriteField.PAUSE_MS);
                             return;
                         default:
-                            show.accept(copy);
+                            reply.compose(claim, null, copy, true);
                     }
                 });
     }

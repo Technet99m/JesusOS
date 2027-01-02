@@ -167,6 +167,13 @@ public final class LiveReplySourceTest {
         LiveReplySource retired = found.withoutReplacement("handle");
         check(retired.insertText(done) == null);
         check("Updated draft".equals(retired.fallbackText(done, true)));
+        // Spaces at the ends belong to the new text, as with Replace.
+        LiveReplyState spaced = reply("complete", "```text\n tomorrow \n```", false);
+        check(" tomorrow ".equals(found.insertText(spaced)));
+        check(" tomorrow ".equals(unbound.fallbackText(spaced, false)));
+        check(" tomorrow ".equals(retired.fallbackText(spaced, true)));
+        check(" tomorrow ".equals(LiveBlocks.of(spaced.answer()).get(0).text));
+        check("Plain".equals(unbound.fallbackText(reply("complete", "Plain", false), false)));
         // An ordinary question over an app never meant its answer for a field.
         check(chat(null).fallbackText(done, false) == null);
         for (String phase : new String[] {"working", "failed", "interrupted"})
@@ -191,6 +198,10 @@ public final class LiveReplySourceTest {
             check(RewriteField.next(none, moving, text, 2, 1_251) == RewriteField.Next.COPY);
             check(RewriteField.next(none, moving, text, 3, 200) == RewriteField.Next.COPY);
         }
+        // The main thread can be late for a look, or for its result.
+        check(RewriteField.mayLook(0) && RewriteField.mayLook(1_500));
+        check(!RewriteField.mayLook(1_501));
+        check(RewriteField.next(found, "rewrite", text, 1, 2_501) == RewriteField.Next.COPY);
         // "ambiguous": Messages in landscape hides the recipient while the keyboard is open.
         for (String refused :
                 new String[] {"ambiguous", "occupied", "remembered", "disabled", "stale", ""})

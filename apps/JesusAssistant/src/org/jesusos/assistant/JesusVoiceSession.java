@@ -84,6 +84,8 @@ final class JesusVoiceSession extends VoiceInteractionSession {
                 && eligible(visible)
                 && ScreenCapture.authorized(getContext())) {
             ScreenCapture.stage = "callbacks";
+            // A Rewrite that still looks for its field must not open into this gesture.
+            if (LiveReply.available(getContext())) LiveReply.get(getContext()).claim();
             expected = visible;
             waiting = true;
             handler.postDelayed(timeout, TIMEOUT_MS);
@@ -211,6 +213,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         LiveReply reply = LiveReply.get(getContext());
         boolean covered = reply.onScreen();
         Bitmap taken = reply.stepAside(ScreenCapture.take());
+        int claim = reply.claim();
         String label = ScreenCapture.source().replace(" (" + name + ")", "");
         LiveReplySource[] field = {new LiveReplySource(name, label, null)};
         Runnable show =
@@ -218,7 +221,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
                     asking = null;
                     picture = null;
                     hide();
-                    reply.compose(taken, field[0], false);
+                    reply.compose(claim, taken, field[0], false);
                 };
         asking = show;
         picture = taken;

@@ -22,12 +22,18 @@ final class RewriteField {
 
     private RewriteField() {}
 
-    /** Both times count from when the app got its focus back. {@code state} is Phone Use's reply. */
+    /** Checked when a look really starts, which a busy main thread can delay. */
+    static boolean mayLook(long since) {
+        return since <= LOOK_MS;
+    }
+
+    /** The time counts from when the app got its focus back. {@code state} is Phone Use's reply. */
     static Next next(LiveReplySource found, String state, String text, int looks, long since) {
+        if (since > WAIT_MS) return Next.COPY;
         if (found.field != null && text.equals(found.excerpt)) return Next.REPLACE;
         // The app still moves for a moment: its keyboard returns and the text menu closes. Every
         // other reply is about the field itself, and another look would not make it safer.
         boolean moving = "protected".equals(state) || "busy".equals(state);
-        return moving && looks < LOOKS && since + PAUSE_MS <= LOOK_MS ? Next.AGAIN : Next.COPY;
+        return moving && looks < LOOKS && mayLook(since + PAUSE_MS) ? Next.AGAIN : Next.COPY;
     }
 }

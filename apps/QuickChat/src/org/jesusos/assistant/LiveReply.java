@@ -92,6 +92,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     private LiveChat drafting;
 
+    private final LiveClaim claims = new LiveClaim();
     private final LiveUndo<LiveChat> undo = new LiveUndo<>();
 
     /** The Phone Use question that has come up in its chat, and the one that was left to it. */
@@ -200,7 +201,29 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         compose(picture, editor, photo, false);
     }
 
-    void compose(Bitmap picture, LiveReplySource editor, boolean photo, boolean rewrite) {
+    /** For an invocation that had to look at the app first. A newer one or the lock ends it. */
+    void compose(int claim, Bitmap picture, LiveReplySource editor, boolean rewrite) {
+        if (claims.holds(claim)) compose(picture, editor, false, rewrite);
+        else if (picture != null) picture.recycle();
+    }
+
+    /** Ends whatever still waits to open a prompt. */
+    int claim() {
+        return claims.take();
+    }
+
+    boolean holds(int claim) {
+        return claims.holds(claim);
+    }
+
+    /** A dialog can't step aside without losing what the user typed in it. */
+    boolean inDialog() {
+        return sheet != null || steps.pendingSheet();
+    }
+
+    private void compose(
+            Bitmap picture, LiveReplySource editor, boolean photo, boolean rewrite) {
+        claim();
         main.removeCallbacks(back);
         aside = false;
         if (locked()) {
@@ -1149,6 +1172,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
             chat.dropPicture();
             chat = next;
         }
+        claim();
         closing = false;
         locked = locked();
         steps.restore();
@@ -1301,6 +1325,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
 
     void write() {
         if (steps.writing()) return;
+        claim();
         if (unasked()) {
             startOver();
             steps.ask();
@@ -1540,6 +1565,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     private void onLock(boolean off) {
         locked = off || locked();
         if (locked) {
+            claim();
             listen(false);
             chat.dropPicture();
             chat.subject = null;

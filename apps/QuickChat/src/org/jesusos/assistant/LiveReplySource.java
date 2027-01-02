@@ -197,10 +197,12 @@ final class LiveReplySource {
 
     /**
      * The finished text, if it was meant for a field and can't go there. {@code closed} is after an
-     * edit was refused or taken back.
+     * edit was refused or taken back. A lone text block is the replacement, spaces included.
      */
     String fallbackText(LiveReplyState reply, boolean closed) {
-        return excerpt != null || closed ? copyText(reply, closed) : null;
+        if (excerpt == null && !closed || copyText(reply, closed) == null) return null;
+        String exact = finishedText(reply, true);
+        return exact != null ? exact : finishedText(reply, false);
     }
 
     private String finishedText(LiveReplyState reply, boolean rewrite) {
