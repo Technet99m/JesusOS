@@ -1,24 +1,33 @@
 diff --git a/java/com/android/dialer/app/BaseActivity.java b/java/com/android/dialer/app/BaseActivity.java
-index b672ad9..2982ef4 100644
+index b672ad9..5303884 100644
 --- a/java/com/android/dialer/app/BaseActivity.java
 +++ b/java/com/android/dialer/app/BaseActivity.java
-@@ -24,15 +24,25 @@ import androidx.core.view.WindowInsetsCompat;
+@@ -22,18 +22,36 @@ import androidx.core.graphics.Insets;
+ import androidx.core.view.ViewCompat;
+ import androidx.core.view.WindowInsetsCompat;
  
++import java.util.function.IntConsumer;
++
  public class BaseActivity extends AppCompatActivity {
      public void setupInsets(View rootView) {
 -        // Handle window insets for padding adjustments
-+        setupInsets(rootView, View.NO_ID);
++        setupInsets(rootView, View.NO_ID, covered -> {});
 +    }
 +
-+    /** Opt in one bottom editor without resizing other screens for the keyboard. */
-+    public void setupInsets(View rootView, int imeTargetId) {
++    /**
++     * Opt in one bottom editor without resizing other screens for the keyboard.
++     *
++     * @param keyboardCover told how much of the padded root the keyboard still covers
++     */
++    public void setupInsets(View rootView, int imeTargetId, IntConsumer keyboardCover) {
          ViewCompat.setOnApplyWindowInsetsListener(rootView, (view, insets) -> {
              Insets systemInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars());
  
 +            int bottom = systemInsets.bottom;
++            int ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
 +            View focus = imeTargetId == View.NO_ID ? null : view.findFocus();
 +            if (focus != null && focus.getId() == imeTargetId && focus.isShown()) {
-+                bottom = Math.max(bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
++                bottom = Math.max(bottom, ime);
 +            }
 +
              view.setPadding(
@@ -28,8 +37,10 @@ index b672ad9..2982ef4 100644
 -                systemInsets.bottom
 +                bottom
              );
++            keyboardCover.accept(Math.max(0, ime - bottom));
              return WindowInsetsCompat.CONSUMED;
          });
+     }
 diff --git a/java/com/android/dialer/app/calllog/CallLogFragment.java b/java/com/android/dialer/app/calllog/CallLogFragment.java
 index cd2371f..536cfb7 100644
 --- a/java/com/android/dialer/app/calllog/CallLogFragment.java
@@ -1693,7 +1704,7 @@ index 0000000..04a61f9
 +    <color name="phone_call_on_error">@android:color/system_on_error_dark</color>
 +</resources>
 diff --git a/java/com/android/dialer/main/impl/MainSearchController.java b/java/com/android/dialer/main/impl/MainSearchController.java
-index 0852695..9c6d878 100644
+index 0852695..c6bbbaf 100644
 --- a/java/com/android/dialer/main/impl/MainSearchController.java
 +++ b/java/com/android/dialer/main/impl/MainSearchController.java
 @@ -30,7 +30,6 @@ import android.widget.Toast;
@@ -1730,7 +1741,23 @@ index 0852695..9c6d878 100644
      toolbar.collapse(animate);
      activity.getSupportFragmentManager().beginTransaction().hide(searchFragment).commit();
  
-@@ -400,7 +398,7 @@ public class MainSearchController implements SearchBarListener {
+@@ -375,6 +373,15 @@ public class MainSearchController implements SearchBarListener {
+     return isSearchVisible();
+   }
+ 
++  /** Ends the search results above the keyboard, so the last ones can be scrolled into view. */
++  void onKeyboardCover(int covered) {
++    View results = activity.findViewById(R.id.phone_search_results);
++    if (results != null) {
++      int below = bottomNav.getVisibility() == View.GONE ? 0 : bottomNav.getHeight();
++      results.setPadding(0, 0, 0, Math.max(0, covered - below));
++    }
++  }
++
+   /** Closes the keyboard if necessary. */
+   private void closeKeyboard() {
+     if (searchFragment != null && searchFragment.isAdded()) {
+@@ -400,7 +407,7 @@ public class MainSearchController implements SearchBarListener {
      toolbar.expand(/* animate=*/ true, query, /* requestFocus */ true);
      toolbar.showKeyboard();
      hideBottomNav();
@@ -1739,7 +1766,7 @@ index 0852695..9c6d878 100644
  
      FragmentTransaction transaction = activity.getSupportFragmentManager().beginTransaction();
      // Show Search
-@@ -544,11 +542,6 @@ public class MainSearchController implements SearchBarListener {
+@@ -544,11 +551,6 @@ public class MainSearchController implements SearchBarListener {
      }
    }
  
@@ -1752,19 +1779,22 @@ index 0852695..9c6d878 100644
      for (OnSearchShowListener listener : onSearchShowListenerList) {
        listener.onSearchOpen();
 diff --git a/java/com/android/dialer/main/impl/OldMainActivityPeer.java b/java/com/android/dialer/main/impl/OldMainActivityPeer.java
-index fd7d1c4..d35087c 100644
+index fd7d1c4..1c5c86f 100644
 --- a/java/com/android/dialer/main/impl/OldMainActivityPeer.java
 +++ b/java/com/android/dialer/main/impl/OldMainActivityPeer.java
-@@ -175,7 +175,7 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
+@@ -175,7 +175,10 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
      initLayout(savedInstanceState);
      SmartDialPrefix.initializeNanpSettings(activity);
  
 -    activity.setupInsets(activity.findViewById(R.id.root_layout));
-+    activity.setupInsets(activity.findViewById(R.id.root_layout), R.id.phone_history_search);
++    activity.setupInsets(
++        activity.findViewById(R.id.root_layout),
++        R.id.phone_history_search,
++        searchController::onKeyboardCover);
    }
  
    /** should be called before {@link AppCompatActivity#setContentView(int)}. */
-@@ -274,7 +274,15 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
+@@ -274,7 +277,15 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
        searchController.onRestoreInstanceState(savedInstanceState);
        bottomNav.selectTab(savedInstanceState.getInt(KEY_CURRENT_TAB));
      } else {
@@ -1781,7 +1811,7 @@ index fd7d1c4..d35087c 100644
      }
    }
  
-@@ -614,8 +622,15 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
+@@ -614,8 +625,15 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
      }
    }
  
@@ -2174,11 +2204,47 @@ index 103da9e..afdfc4e 100644
        android:padding="@dimen/call_to_action_padding"
        android:visibility="gone"
        android:scaleType="center"
+diff --git a/java/com/android/dialer/searchfragment/list/NewSearchFragment.java b/java/com/android/dialer/searchfragment/list/NewSearchFragment.java
+index 8998d2b..888bfcf 100644
+--- a/java/com/android/dialer/searchfragment/list/NewSearchFragment.java
++++ b/java/com/android/dialer/searchfragment/list/NewSearchFragment.java
+@@ -35,6 +35,7 @@ import android.widget.FrameLayout.LayoutParams;
+ import androidx.activity.result.ActivityResultLauncher;
+ import androidx.activity.result.contract.ActivityResultContracts;
+ import androidx.annotation.Nullable;
++import androidx.core.view.ViewCompat;
+ import androidx.fragment.app.Fragment;
+ import androidx.loader.app.LoaderManager;
+ import androidx.loader.content.Loader;
+@@ -191,6 +192,13 @@ public final class NewSearchFragment extends Fragment
+     return view;
+   }
+ 
++  @Override
++  public void onViewCreated(View view, @Nullable Bundle savedInstanceState) {
++    super.onViewCreated(view, savedInstanceState);
++    // The keyboard may already be open by now.
++    ViewCompat.requestApplyInsets(view);
++  }
++
+   @Override
+   public void onSaveInstanceState(Bundle outState) {
+     super.onSaveInstanceState(outState);
 diff --git a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml b/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
-index 919eea7..ac06678 100644
+index 919eea7..4e70f22 100644
 --- a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
 +++ b/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
-@@ -24,12 +24,12 @@
+@@ -17,19 +17,21 @@
+   -->
+ <FrameLayout
+     xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/phone_search_results"
+     android:layout_height="match_parent"
+-    android:layout_width="match_parent">
++    android:layout_width="match_parent"
++    android:background="@color/phone_surface">
+ 
+   <androidx.recyclerview.widget.RecyclerView
        android:id="@+id/recycler_view"
        android:layout_width="match_parent"
        android:layout_height="match_parent"
