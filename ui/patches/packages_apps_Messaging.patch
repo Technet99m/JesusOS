@@ -589,10 +589,10 @@ index ea923cb..4284740 100644
          android:orderInCategory="100"
          android:title="@string/action_add_contact"
 diff --git a/res/values-night/lineage_colors.xml b/res/values-night/lineage_colors.xml
-index 1958fb2..c3dbac8 100644
+index 1958fb2..4135925 100644
 --- a/res/values-night/lineage_colors.xml
 +++ b/res/values-night/lineage_colors.xml
-@@ -16,14 +16,22 @@
+@@ -16,14 +16,24 @@
      limitations under the License.
  -->
  <resources>
@@ -620,6 +620,8 @@ index 1958fb2..c3dbac8 100644
 +    <color name="chat_outline_variant">@android:color/system_outline_variant_dark</color>
 +    <color name="chat_surface_container">@android:color/system_surface_container_dark</color>
 +    <color name="chat_error">@android:color/system_error_dark</color>
++    <!-- Dark enough for light text at every contrast setting, unlike the container roles -->
++    <color name="text_highlight_color">@android:color/system_accent1_700</color>
  </resources>
 diff --git a/res/values/colors.xml b/res/values/colors.xml
 index 1b48f34..45bd964 100644
