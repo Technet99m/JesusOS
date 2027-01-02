@@ -133,6 +133,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
                 release(undo.end());
                 changed();
             };
+    private final Runnable undoing = this::takeBack;
 
     static LiveReply get(Context context) {
         if (instance == null) instance = new LiveReply(context.getApplicationContext());
@@ -347,9 +348,12 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         return readable;
     }
 
-    /** Android takes the picture with this card in it. It covers the bottom, so cut there. */
+    /**
+     * Android takes the picture with this card in it. It covers the bottom, so cut there. The line
+     * with Undo may be at the top. It says nothing of a chat, so it may stay in the picture.
+     */
     private Bitmap withoutCard(Bitmap picture) {
-        int top = card.shown() ? card.top() : line.shown() ? line.top() : -1;
+        int top = card.shown() ? card.top() : line.shown() && !line.overApp() ? line.top() : -1;
         if (picture == null || top < 0) return picture;
         int height = LiveReplySource.uncoveredHeight(picture.getHeight(), card.screen(), top);
         if (height == 0) {
@@ -990,8 +994,21 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     @Override
     public void onUndo() {
         LiveChat c = undo.held();
-        if (c == null || !canUndo(c)) return;
+        if (c == null || !canUndo(c) || !undo.tap()) return;
         main.removeCallbacks(undone);
+        // The line stays for the second tap of a double tap, which would otherwise reach the app. A
+        // tap guard can't do that here: Phone Use refuses an app with another window over it.
+        main.removeCallbacks(undoing);
+        main.postDelayed(undoing, ViewConfiguration.getDoubleTapTimeout());
+    }
+
+    private void takeBack() {
+        if (!undo.tapped()) return;
+        LiveChat c = undo.held();
+        if (!canUndo(c)) {
+            undone.run();
+            return;
+        }
         undo.end();
         insert(c);
     }
@@ -1145,6 +1162,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     /** The line was tapped. One chat opens, and several are listed first. */
     @Override
     public void onLineTap() {
+        Runnable shield = line.shield();
         moved(
                 () -> {
                     if (chats.size() == 1) open(chats.get(0));
@@ -1153,6 +1171,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
                         render();
                     }
                 });
+        shield.run();
     }
 
     @Override

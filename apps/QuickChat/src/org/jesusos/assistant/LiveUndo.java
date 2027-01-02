@@ -6,6 +6,7 @@ package org.jesusos.assistant;
  */
 final class LiveUndo<C> {
     private C held;
+    private boolean tapped;
 
     /** The chat that Undo belongs to, or null. */
     C held() {
@@ -16,13 +17,27 @@ final class LiveUndo<C> {
     C offer(C next) {
         C old = held == next ? null : held;
         held = next;
+        tapped = false;
         return old;
     }
 
-    /** The time is over, or Undo was tapped. Returns the chat that is no longer kept, or null. */
+    /** Undo was tapped. Only the first tap counts. The chat is still held until the edit starts. */
+    boolean tap() {
+        if (held == null || tapped) return false;
+        tapped = true;
+        return true;
+    }
+
+    /** Whether the Undo on offer was tapped. */
+    boolean tapped() {
+        return tapped;
+    }
+
+    /** The time is over, or the edit starts. Returns the chat that is no longer kept, or null. */
     C end() {
         C old = held;
         held = null;
+        tapped = false;
         return old;
     }
 

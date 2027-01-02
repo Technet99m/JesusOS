@@ -152,7 +152,34 @@ public final class LiveReplyStateTest {
         check(LivePlace.of(false, false) == LivePlace.BOTTOM);
         check(LivePlace.of(false, true) == LivePlace.BOTTOM);
         check(LivePlace.of(true, false) == LivePlace.AWAY);
-        check(LivePlace.of(true, true) == LivePlace.ABOVE);
+        check(LivePlace.of(true, true) == LivePlace.TOP);
+        // Whatever ends the line's time over the app, a late tap on Undo must not reach the app.
+        for (LivePlace from : LivePlace.values())
+            for (LivePlace to : LivePlace.values())
+                check(from.uncovers(to) == (from == LivePlace.TOP && to != LivePlace.TOP));
+    }
+
+    /** Replace with the keyboard open, until Undo is used, runs out or the keyboard closes. */
+    private static void undoPlace() {
+        LiveUndo<String> undo = new LiveUndo<>();
+        check(!undo.tap() && LivePlace.of(true, undo.held() != null) == LivePlace.AWAY);
+        undo.offer("a");
+        LivePlace top = LivePlace.of(true, undo.held() != null);
+        check(top == LivePlace.TOP);
+        // The keyboard closes and opens again.
+        check(top.uncovers(LivePlace.of(false, undo.held() != null)));
+        check(LivePlace.of(true, undo.held() != null) == LivePlace.TOP);
+        // The time is over. A tap that comes after it does nothing.
+        check("a".equals(undo.end()) && !undo.tap() && !undo.tapped());
+        check(top.uncovers(LivePlace.of(true, undo.held() != null)));
+        // A tap keeps the line where it is, so that it also takes the second tap.
+        undo.offer("b");
+        check(undo.tap() && !undo.tap() && undo.tapped() && "b".equals(undo.held()));
+        check(LivePlace.of(true, undo.held() != null) == LivePlace.TOP);
+        check("b".equals(undo.end()) && !undo.tapped());
+        // A tap on one Undo never counts for the next.
+        undo.offer("c");
+        check(undo.tap() && "c".equals(undo.offer("d")) && !undo.tapped() && undo.tap());
     }
 
     /** One touch on the line is either the line's or the Undo button's. */
@@ -421,6 +448,7 @@ public final class LiveReplyStateTest {
         undo();
         touch();
         place();
+        undoPlace();
         System.out.println("Live reply state checks passed");
     }
 }

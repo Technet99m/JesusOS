@@ -4,8 +4,11 @@ package org.jesusos.assistant;
 enum LivePlace {
     /** At the bottom of the screen, where apps leave room for it. */
     BOTTOM,
-    /** Above the keyboard. */
-    ABOVE,
+    /**
+     * Just below the status bar. Chat apps have the field and its Send button right above the
+     * keyboard, and those must stay free.
+     */
+    TOP,
     /** Neither seen nor touched. Apps keep its room, so nothing jumps when it comes back. */
     AWAY;
 
@@ -15,6 +18,14 @@ enum LivePlace {
      */
     static LivePlace of(boolean keyboard, boolean undo) {
         if (!keyboard) return BOTTOM;
-        return undo ? ABOVE : AWAY;
+        return undo ? TOP : AWAY;
+    }
+
+    /**
+     * Whether the line lets go of a part of the app by going there. A tap meant for Undo may be on
+     * its way.
+     */
+    boolean uncovers(LivePlace next) {
+        return this == TOP && next != TOP;
     }
 }

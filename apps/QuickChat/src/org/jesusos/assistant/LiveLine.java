@@ -61,6 +61,21 @@ final class LiveLine {
         return at[1];
     }
 
+    /** Whether the line covers a part of the app, which has no room for it there. */
+    boolean overApp() {
+        return line != null && place == LivePlace.TOP;
+    }
+
+    /** Keeps a second tap from the app once the line is gone. Nothing if the line isn't over it. */
+    Runnable shield() {
+        if (!overApp()) return () -> {};
+        Context host = window;
+        int[] at = new int[2];
+        line.getLocationOnScreen(at);
+        Rect was = new Rect(at[0], at[1], at[0] + line.getWidth(), at[1] + line.getHeight());
+        return () -> LiveReplyShield.cover(host, was);
+    }
+
     /** What needs the user first, then news, then what runs. Otherwise the newest first. */
     static List<LiveChat> sorted(List<LiveChat> chats) {
         List<LiveChat> out = new ArrayList<>();
@@ -231,6 +246,8 @@ final class LiveLine {
         params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         params.setTitle("quick-chat line");
         params.windowAnimations = android.R.style.Animation_Toast;
+        // Otherwise it would slide across the field on its way to the top.
+        params.setCanPlayMoveAnimation(false);
         params.setFitInsetsTypes(
                 WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
         place = LivePlace.BOTTOM;
@@ -281,29 +298,28 @@ final class LiveLine {
     private void place() {
         LivePlace next = LivePlace.of(keyboard, undo);
         if (next == place) return;
+        Runnable shield = place.uncovers(next) ? shield() : () -> {};
         place = next;
-        boolean away = next == LivePlace.AWAY, above = next == LivePlace.ABOVE;
+        boolean away = next == LivePlace.AWAY, top = next == LivePlace.TOP;
         // A screen reader goes by the view. Touches only pass through a window that is clear itself.
         line.setAlpha(away ? 0 : 1);
         params.alpha = away ? 0 : 1;
         if (away) params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         else params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-        params.setFitInsetsTypes(
-                WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout()
-                        | (above ? WindowInsets.Type.ime() : 0));
-        params.y = above ? dp(GAP) : 0;
+        params.gravity = (top ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
+        params.y = top ? dp(GAP) : 0;
         keepGestures();
         window.getSystemService(WindowManager.class).updateViewLayout(line, params);
+        shield.run();
     }
 
-    /** A swipe up on the line is the line's, unless it is away. */
+    /** A swipe up on the line is the line's where the system's own swipe up starts. */
     private void keepGestures() {
         if (line == null) return;
         line.setSystemGestureExclusionRects(
-                place == LivePlace.AWAY
-                        ? List.of()
-                        : List.of(new Rect(0, 0, line.getWidth(), line.getHeight())));
+                place == LivePlace.BOTTOM
+                        ? List.of(new Rect(0, 0, line.getWidth(), line.getHeight()))
+                        : List.of());
     }
 
     private int dp(float value) {
