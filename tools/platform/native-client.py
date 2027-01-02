@@ -91,14 +91,14 @@ def stage_relay(module):
         if (len(names) != len(set(names)) or "classes.dex" not in names
                 or not archive.getinfo("classes.dex").file_size
                 or not {"lib/arm64-v8a/libtmessages.49.so", "lib/arm64-v8a/libtwidget.so"} <= set(libs)):
-            sys.exit("Expected the complete Relay application")
+            sys.exit("Expected the complete Telex application")
         for name in libs:
             with archive.open(name) as library:
                 header = library.read(20)
             if (not re.fullmatch(r"lib/arm64-v8a/[^/]+\.so", name)
                     or archive.getinfo(name).compress_type != 0
                     or not header.startswith(b"\x7fELF\x02\x01") or header[16:20] != b"\x03\x00\xb7\x00"):
-                sys.exit("Expected uncompressed ARM64 Relay libraries")
+                sys.exit("Expected uncompressed ARM64 Telex libraries")
     manifest = manifest_tree(apk)
     if (re.findall(r'^\s*A: package="([^"]+)"', manifest, re.M) != ["org.jesusos.relay"]
             or not re.search(r"^\s*E: application\b", manifest, re.M)

@@ -769,7 +769,7 @@ with zipfile.ZipFile(sys.argv[1], "w") as apk:
     ];
   };
   expect(stageHandset(relayFixture()).stderr.toString()).toContain(
-    "Relay requires a separate signing identity",
+    "Telex requires a separate signing identity",
   );
   disposable();
   for (const variant of [

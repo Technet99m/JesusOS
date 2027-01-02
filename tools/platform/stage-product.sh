@@ -170,7 +170,7 @@ MAKE
 fi
 
 if [[ -v JESUSOS_RELAY_APK || -v JESUSOS_RELAY_SHA256 ]]; then
-  [[ $goarch == arm64 ]] || fail "Relay requires the ARM64 handset"
+  [[ $goarch == arm64 ]] || fail "Telex requires the ARM64 handset"
   python3 -IB "$manifest/tools/platform/native-client.py" "$stage/JesusRelay" relay-arm64
   cat >>"$stage/product.mk" <<'MAKE'
 ifeq ($(TARGET_PRODUCT)-$(TARGET_BUILD_VARIANT),lineage_instantnoodlep-userdebug)

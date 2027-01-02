@@ -137,16 +137,16 @@ Keep both variables and any [private trust inputs](trust.md) unchanged between `
 
 Run `verify` immediately before every handset build. Keep the signing files unchanged through the build and ensure `PRODUCT_CERTIFICATE_OVERRIDES` does not replace any app's signer. Run `apply` again after any certificate change. The policy build tracks the certificate digest in the staged `keys.conf` and can otherwise reuse a stale signer on an incremental build. Always check the resulting APKs and policy together.
 
-### Include Relay on the OnePlus
+### Include Telex on the OnePlus
 
-The [Relay build wrapper](../../apps/Relay/build.sh) reads the pinned Android source tree from a local [Relay monorepo](https://github.com/Technet99m/Relay) checkout. It works with a sibling directory named `relay` or the path in `RELAY_SOURCE`. Fetch the revision containing the [Android build inputs](https://github.com/Technet99m/Relay/tree/1fa523ac116d56d8c03aa597e0f914fd34e21688/android) before building. The wrapper extracts only the approved Git tree, so desktop updates and local edits do not affect handset builds. Builds that omit Relay need no access to that repository.
+The [Telex build wrapper](../../apps/Relay/build.sh) reads the pinned Android source tree from a local [Telex monorepo](https://github.com/Technet99m/Telex) checkout. It works with a sibling directory named `telex` (or the old `relay` directory) or the path in `RELAY_SOURCE`. Fetch the revision containing the [Android build inputs](https://github.com/Technet99m/Telex/tree/3b8be5d6a95652670ab6e10080c351144a2c8693/android) before building. The wrapper extracts only the approved Git tree, so desktop updates and local edits do not affect handset builds. Builds that omit Telex need no access to that repository.
 
 Use a private Linux x86-64 build directory outside Git, JDK 21, Android SDK 36, Build Tools 36.0.0, CMake 3.22.1 and NDKs 27.2.12479018 and 28.2.13676358. Each build directory must be new. Keep the checkout, Gradle cache and APK private. The app ID and hash are embedded in the APK.
 
-Register a separate [Telegram application](https://core.telegram.org/api/obtaining_api_id) for `org.jesusos.relay`. Put its numeric ID and 32-character hash in separate owner-only files. Use the same APK and independently checked SHA-256 for both product staging steps.
+Telex retains the Relay package name and signing identity for in-place updates. Register a separate [Telegram application](https://core.telegram.org/api/obtaining_api_id) for `org.jesusos.relay`. Put its numeric ID and 32-character hash in separate owner-only files. Use the same APK and independently checked SHA-256 for both product staging steps.
 
 ```bash
-export RELAY_SOURCE=/absolute/path/to/relay
+export RELAY_SOURCE=/absolute/path/to/telex
 export RELAY_API_ID_FILE=/absolute/private/relay/id
 export RELAY_API_HASH_FILE=/absolute/private/relay/hash
 "$manifest/apps/Relay/build.sh" handset /absolute/private/relay/build
@@ -154,7 +154,7 @@ export JESUSOS_RELAY_APK=/absolute/private/relay/build/TMessagesProj_AppStandalo
 export JESUSOS_RELAY_SHA256='replace-with-verified-lowercase-sha256'
 ```
 
-Give Soong a dedicated `vendor/lineage-priv/keys/relay/` directory with mode 700 and the [certificate template](handset-certificate.bp.example) as `Android.bp`, replacing `jesusos_client` with `jesusos_relay`. Keep `jesusos_relay.x509.pem` and owner-only `jesusos_relay.pk8` there. Preserve this identity across updates. Verify the signer on `product/app/JesusRelay/JesusRelay.apk` after assembly. Relay runs as an ordinary app with Android permission prompts. Leave both staging variables unset to omit it.
+Give Soong a dedicated `vendor/lineage-priv/keys/relay/` directory with mode 700 and the [certificate template](handset-certificate.bp.example) as `Android.bp`, replacing `jesusos_client` with `jesusos_relay`. Keep `jesusos_relay.x509.pem` and owner-only `jesusos_relay.pk8` there. Preserve this identity across updates. Verify the signer on `product/app/JesusRelay/JesusRelay.apk` after assembly. Telex runs as an ordinary app with Android permission prompts. Leave both staging variables unset to omit it.
 
 For isolated UI testing, use `build.sh emulator /absolute/private/relay/test`. This builds a credential-free x86-64 debug APK in `TMessagesProj_AppStandalone/build/outputs/apk/afat/debug/app.apk`. Live sign-in requires the configured client. This fork uses the standalone notification path without Google services. Upstream reserves passkeys and Firebase phone-number verification for its own app. Retain the Telegram API disclosure, sponsored messages and [API terms](https://core.telegram.org/api/terms). Provide the pinned source, patch and build scripts under the [upstream license](https://github.com/TelegramMessenger/Telegram-Android/blob/6121048fa20114a8a44534ffad0758a5587be63d/LICENSE) when distributing builds.
 

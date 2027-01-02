@@ -71,9 +71,9 @@ if __name__ == "__main__":
             signer = public_key(keys / "jesusos_relay.x509.pem")
             others = [PUBLIC, *KEYS.parent.glob("*.x509.pem"), *KEYS.parent.glob("wireguard/*.x509.pem")]
             if any(signer == public_key(cert) for cert in others):
-                sys.exit("Relay requires a separate signing identity")
+                sys.exit("Telex requires a separate signing identity")
             with (stage / "JesusRelay/Android.bp").open("a") as bp:
-                bp.write(f"// Relay certificate sha256 {digest}\n")
+                bp.write(f"// Telex certificate sha256 {digest}\n")
         if (stage / "JesusWireGuard").is_dir():
             keys = KEYS.parent / "wireguard"
             digest = check_identity(keys, "jesusos_wg")
