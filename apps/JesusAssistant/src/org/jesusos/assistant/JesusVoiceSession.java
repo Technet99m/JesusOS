@@ -39,6 +39,10 @@ final class JesusVoiceSession extends VoiceInteractionSession {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable timeout = this::openWithoutScreen;
+
+    /** This gesture's turn to open the prompt. A newer invocation or the lock ends it. */
+    private int claim;
+
     private boolean waiting;
     private boolean confirmed;
     private ComponentName expected;
@@ -69,6 +73,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
             hide();
             return;
         }
+        claim = LiveReply.get(getContext()).claim();
         ScreenCapture.stage = "gesture";
         long now = SystemClock.elapsedRealtime();
         boolean settled = now - lastRequest >= TIMEOUT_MS;
@@ -84,8 +89,6 @@ final class JesusVoiceSession extends VoiceInteractionSession {
                 && eligible(visible)
                 && ScreenCapture.authorized(getContext())) {
             ScreenCapture.stage = "callbacks";
-            // A Rewrite that still looks for its field must not open into this gesture.
-            if (LiveReply.available(getContext())) LiveReply.get(getContext()).claim();
             expected = visible;
             waiting = true;
             handler.postDelayed(timeout, TIMEOUT_MS);
@@ -156,9 +159,17 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         return count > 0;
     }
 
+    /** Gives up on this gesture, with all it holds, if its turn is over. */
+    private boolean superseded() {
+        if (LiveReply.get(getContext()).holds(claim)) return false;
+        drop();
+        hide();
+        return true;
+    }
+
     @Override
     public void onHandleAssist(AssistState state) {
-        if (!waiting) return;
+        if (!waiting || superseded()) return;
         // A second answer means one of them belongs to another gesture.
         boolean matched;
         try {
@@ -178,6 +189,10 @@ final class JesusVoiceSession extends VoiceInteractionSession {
 
     @Override
     public void onHandleScreenshot(Bitmap bitmap) {
+        if (waiting && superseded()) {
+            if (bitmap != null) bitmap.recycle();
+            return;
+        }
         if (!waiting || bitmap == null || screenshot != null) {
             if (bitmap != null) bitmap.recycle();
             if (waiting) {
@@ -213,7 +228,6 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         LiveReply reply = LiveReply.get(getContext());
         boolean covered = reply.onScreen();
         Bitmap taken = reply.stepAside(ScreenCapture.take());
-        int claim = reply.claim();
         String label = ScreenCapture.source().replace(" (" + name + ")", "");
         LiveReplySource[] field = {new LiveReplySource(name, label, null)};
         Runnable show =
@@ -229,7 +243,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
         // Phone Use checks the focused editor now, before the prompt takes the focus from it.
         handler.postDelayed(
                 () -> {
-                    if (asking == show) find(show, name, field);
+                    if (asking == show && !superseded()) find(show, name, field);
                 },
                 covered ? ASIDE_MS : 0);
     }
@@ -256,6 +270,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
 
     /** The gesture asked about a screen that could not be read. Opens a text prompt. */
     private void openWithoutScreen() {
+        if (superseded()) return;
         if (ScreenCapture.unlocked(getContext()))
             Toast.makeText(getContext(), R.string.agent_capture_unavailable, Toast.LENGTH_SHORT)
                     .show();
@@ -266,7 +281,7 @@ final class JesusVoiceSession extends VoiceInteractionSession {
     private void ask() {
         drop();
         if (ScreenCapture.unlocked(getContext()))
-            LiveReply.get(getContext()).compose(null, LiveReplySource.NONE, false);
+            LiveReply.get(getContext()).compose(claim, null, LiveReplySource.NONE, false);
         hide();
     }
 
