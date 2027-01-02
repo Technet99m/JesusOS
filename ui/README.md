@@ -83,11 +83,15 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
 - **Other Settings pages:** the same frames, with switches drawn as text squares. The Internet page has
   Wi-Fi, mobile data and the most used network settings.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
-  themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
-  visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
+  themed icons by default, each in a thin frame. T3 Code and Ardia show their own logos. An app
+  without a single-colour symbol keeps its picture inside the frame. Covers the 4 by 5 and 5 by 5
+  grids. Tells the live widgets when they are visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
   It starts with the five apps opened most from the launcher, then has all apps from A to Z. Enter
-  opens the filled row. The dock keeps the places it had, and the search bar gets the room that is
-  left. Landscape keeps the plain list and dock.
+  opens the filled row. Typing also finds app actions, pages of Settings and contacts, up to three
+  of each. Contacts need a permission that the launcher asks for once, at the first search. The dock
+  keeps the places it had, and the search bar gets the room that is left. Landscape keeps the plain
+  list and dock. When SystemUI asks for more room above the navigation bar, for the line of
+  minimized chats, the dock, squares and search move up and the home screens get shorter.
 - **Home layout:** an overlay with the summary widget above the system monitor on the first screen,
   and apps, Agents among them, on the second. Used when the launcher first creates its database.
   `vendor/jesus` is inherited before `vendor/extra`, so it takes priority over the plain layout in
