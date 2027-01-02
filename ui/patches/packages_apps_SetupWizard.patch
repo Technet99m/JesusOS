@@ -338,7 +338,7 @@ index 49c1e7a..a081307 100644
          intent.putExtra(EXTRA_WIZARD_BUNDLE, wizardBundle)
          intent.addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
 diff --git a/app/src/main/res/layout-w600dp/welcome_activity.xml b/app/src/main/res/layout-w600dp/welcome_activity.xml
-index 946b94d..3ad9333 100644
+index 946b94d..48e12bd 100644
 --- a/app/src/main/res/layout-w600dp/welcome_activity.xml
 +++ b/app/src/main/res/layout-w600dp/welcome_activity.xml
 @@ -9,6 +9,7 @@
@@ -349,7 +349,7 @@ index 946b94d..3ad9333 100644
      android:layout="@layout/welcome_template">
  
      <LinearLayout
-@@ -34,22 +35,35 @@
+@@ -34,22 +35,37 @@
              <LinearLayout
                  android:layout_width="0dp"
                  android:layout_height="wrap_content"
@@ -369,6 +369,8 @@ index 946b94d..3ad9333 100644
 -                    app:lottie_rawRes="@raw/lottie_welcome" />
 +                    android:layout_width="match_parent"
 +                    android:layout_height="304dp"
++                    android:clipChildren="false"
++                    android:clipToPadding="false"
 +                    android:importantForAccessibility="noHideDescendants"
 +                    android:padding="20dp">
 +
@@ -393,7 +395,7 @@ index 946b94d..3ad9333 100644
                      android:layout_width="wrap_content"
                      android:layout_height="wrap_content"
                      android:hyphenationFrequency="none"
-@@ -68,7 +82,7 @@
+@@ -68,7 +84,7 @@
                  android:contentDescription="@string/accessibility_settings"
                  app:icon="@drawable/ic_accessibility"
                  app:iconSize="@dimen/welcome_accessibility_icon_size"
@@ -402,7 +404,7 @@ index 946b94d..3ad9333 100644
  
              <com.google.android.material.button.MaterialButton
                  android:id="@+id/start"
-@@ -80,12 +94,12 @@
+@@ -80,12 +96,12 @@
                  android:insetBottom="0dp"
                  android:minWidth="@dimen/welcome_wide_start_button_min_width"
                  android:minHeight="@dimen/welcome_footer_button_size"
@@ -469,7 +471,7 @@ index 648960e..48fb82e 100644
                  android:id="@+id/swipe_hint_icon"
                  android:layout_width="@dimen/swipe_hint_icon_size"
 diff --git a/app/src/main/res/layout/welcome_activity.xml b/app/src/main/res/layout/welcome_activity.xml
-index f5f1c11..e9fbcdc 100644
+index f5f1c11..2eac266 100644
 --- a/app/src/main/res/layout/welcome_activity.xml
 +++ b/app/src/main/res/layout/welcome_activity.xml
 @@ -8,7 +8,8 @@
@@ -482,7 +484,7 @@ index f5f1c11..e9fbcdc 100644
  
      <LinearLayout
          android:layout_width="match_parent"
-@@ -20,14 +21,24 @@
+@@ -20,14 +21,26 @@
              android:layout_height="0dp"
              android:layout_weight="2" />
  
@@ -496,6 +498,8 @@ index f5f1c11..e9fbcdc 100644
 -            app:lottie_loop="true"
 -            app:lottie_rawRes="@raw/lottie_welcome" />
 +            android:layout_height="304dp"
++            android:clipChildren="false"
++            android:clipToPadding="false"
 +            android:importantForAccessibility="noHideDescendants"
 +            android:padding="20dp">
 +
@@ -513,7 +517,7 @@ index f5f1c11..e9fbcdc 100644
  
          <Space
              android:layout_width="match_parent"
-@@ -46,6 +57,9 @@
+@@ -46,6 +59,9 @@
              <TextView
                  android:id="@+id/welcome_title"
                  style="@style/WelcomeTitle"
@@ -523,7 +527,7 @@ index f5f1c11..e9fbcdc 100644
                  android:layout_width="match_parent"
                  android:layout_height="wrap_content"
                  android:hyphenationFrequency="none" />
-@@ -70,7 +84,7 @@
+@@ -70,7 +86,7 @@
                  android:contentDescription="@string/accessibility_settings"
                  app:icon="@drawable/ic_accessibility"
                  app:iconSize="@dimen/welcome_accessibility_icon_size"
@@ -532,7 +536,7 @@ index f5f1c11..e9fbcdc 100644
  
              <Space
                  android:layout_width="0dp"
-@@ -86,12 +100,12 @@
+@@ -86,12 +102,12 @@
                  android:insetTop="0dp"
                  android:insetBottom="0dp"
                  android:minHeight="@dimen/welcome_footer_button_size"
