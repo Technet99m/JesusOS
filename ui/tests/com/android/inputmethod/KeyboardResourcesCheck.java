@@ -15,7 +15,7 @@ import javax.xml.xpath.XPathFactory;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
-/** Check the patched keyboard: its colours, default theme, Ukrainian rows and bottom row. */
+/** Check the patched keyboard: its colours, default theme, prompt, Ukrainian rows and bottom row. */
 public final class KeyboardResourcesCheck {
     private static final Map<String, String> ROLES =
             Map.of(
@@ -62,6 +62,12 @@ public final class KeyboardResourcesCheck {
             if (count == 0) throw new AssertionError("No Enter style in " + file);
         }
 
+        // The strip has a fixed height, so a prompt that grows with the text size gets cut off.
+        Path strip = res.resolve("layout/suggestions_strip.xml");
+        String title = "//TextView[@*[local-name()='id']='@+id/important_notice_title']";
+        expect(List.of("16dp"), read(strip, title + "/@*[local-name()='textSize']"));
+        expect(List.of("6dp"), read(strip, title + "/@*[local-name()='padding']"));
+
         String uk = "//case[@*[local-name()='languageCode']='uk']";
         String key = "//Key/@*[local-name()='keySpec']";
         expect(List.of("\u0457"), read(res.resolve("xml/rows_east_slavic.xml"), uk + key));
@@ -92,7 +98,7 @@ public final class KeyboardResourcesCheck {
                 List.of("languageSwitchKeyStyle", "spaceKeyStyle"),
                 read(space, globe + noEmoji + keys));
         expect(List.of("40%p"), read(space, globe + noEmoji + width));
-        System.out.println("Keyboard colours, theme, Ukrainian rows and globe passed");
+        System.out.println("Keyboard colours, theme, prompt, Ukrainian rows and globe passed");
     }
 
     private static int count(Path xml, String query) throws Exception {
