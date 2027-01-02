@@ -1,5 +1,6 @@
 package org.jesusos.assistant;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.jesusos.assistant.LiveReplyState.Command;
 import org.jesusos.assistant.LiveReplyState.Offer;
@@ -145,6 +146,93 @@ public final class LiveReplyStateTest {
         check(!undo.releases("b", asked("t1"), false, false));
         done.seen = false;
         check(!undo.releases("b", done, false, false));
+    }
+
+    /** The keys stay free, and Undo stays in reach of whoever types on. */
+    private static void place() {
+        check(LivePlace.of(false, false) == LivePlace.BOTTOM);
+        check(LivePlace.of(false, true) == LivePlace.BOTTOM);
+        check(LivePlace.of(true, false) == LivePlace.AWAY);
+        check(LivePlace.of(true, true) == LivePlace.TOP);
+    }
+
+    /** Replace with the keyboard open, until Undo is used, runs out or the keyboard closes. */
+    private static void undoPlace() {
+        LiveUndo<String> undo = new LiveUndo<>();
+        check(!undo.tap() && LivePlace.of(true, undo.held() != null) == LivePlace.AWAY);
+        undo.offer("a");
+        LivePlace top = LivePlace.of(true, undo.held() != null);
+        check(top == LivePlace.TOP);
+        // The keyboard closes and opens again.
+        check(top.uncovers(LivePlace.of(false, undo.held() != null)));
+        check(LivePlace.of(true, undo.held() != null) == LivePlace.TOP);
+        // The time is over. A tap that comes after it does nothing.
+        check("a".equals(undo.end()) && !undo.tap() && !undo.tapped());
+        check(top.uncovers(LivePlace.of(true, undo.held() != null)));
+        // A tap keeps the line where it is, so that it also takes the second tap.
+        undo.offer("b");
+        check(undo.tap() && !undo.tap() && undo.tapped() && "b".equals(undo.held()));
+        check(LivePlace.of(true, undo.held() != null) == LivePlace.TOP);
+        check("b".equals(undo.end()) && !undo.tapped());
+        // A tap on one Undo never counts for the next.
+        undo.offer("c");
+        check(undo.tap() && "c".equals(undo.offer("d")) && !undo.tapped() && undo.tap());
+    }
+
+    /** What may happen between the tap on Undo and the edit. */
+    private static void pendingUndo() {
+        LiveUndo<String> undo = new LiveUndo<>();
+        check(!undo.starts(true));
+        undo.offer("a");
+        // Hiding the line before the tap, as for a rotation, doesn't spoil the next tap.
+        undo.interrupt();
+        check(!undo.starts(true) && undo.tap() && undo.starts(true));
+        check(!undo.starts(false));
+        // The keyboard may close meanwhile. The line stays, without a guard in Phone Use's way.
+        LivePlace held = LivePlace.TOP.next(false, true, undo.tapped());
+        check(held == LivePlace.TOP && !LivePlace.TOP.uncovers(held));
+        // Another window came and went. The line is back, but the tap no longer counts.
+        undo.interrupt();
+        check(undo.tapped() && !undo.starts(true));
+        undo.end();
+        check(LivePlace.TOP.next(false, false, undo.tapped()) == LivePlace.BOTTOM);
+        check(LivePlace.TOP.next(true, false, undo.tapped()) == LivePlace.AWAY);
+        undo.offer("b");
+        check(undo.tap() && undo.starts(true));
+    }
+
+    /** A tap on Undo that comes too late must not reach the app, also if the line is gone. */
+    private static void expire() {
+        check(expired(List.of("a"), true).equals("hidden, guard"));
+        // The line stays for the other chat, and guards the place it leaves only once.
+        check(expired(List.of("a", "b"), true).equals("guard, AWAY"));
+        check(expired(List.of("a", "b"), false).equals("BOTTOM"));
+    }
+
+    /** What the line does when the time for Undo of chat "a", which was read, is over. */
+    private static String expired(List<String> open, boolean keyboard) {
+        List<String> chats = new ArrayList<>(open), did = new ArrayList<>();
+        LiveUndo<String> undo = new LiveUndo<>();
+        LiveReplyState done = asked("t1");
+        check(snap(done, 1, "complete", "Done", ""));
+        done.seen = true;
+        undo.offer("a");
+        LivePlace was = LivePlace.of(keyboard, true);
+        LivePlace.expire(
+                () -> {
+                    String old = undo.end();
+                    if (undo.releases(old, done, false, false)) chats.remove(old);
+                    if (chats.isEmpty()) {
+                        did.add("hidden");
+                        return;
+                    }
+                    LivePlace next = LivePlace.of(keyboard, undo.held() != null);
+                    if (was.uncovers(next)) did.add("guard");
+                    did.add(next.toString());
+                },
+                () -> !chats.isEmpty(),
+                () -> did.add("guard"));
+        return String.join(", ", did);
     }
 
     /** One touch on the line is either the line's or the Undo button's. */
@@ -412,6 +500,10 @@ public final class LiveReplyStateTest {
         owner();
         undo();
         touch();
+        place();
+        undoPlace();
+        pendingUndo();
+        expire();
         System.out.println("Live reply state checks passed");
     }
 }
