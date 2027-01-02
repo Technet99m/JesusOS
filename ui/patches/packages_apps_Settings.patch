@@ -2479,10 +2479,10 @@ index 0000000000000000000000000000000000000000..9549af4513b2230e570de564098bffb0
 +}
 diff --git a/src/com/android/settings/widget/FramedGroups.java b/src/com/android/settings/widget/FramedGroups.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..25fc5e99e6f5b02a595d49218fe885dbd67d0799
+index 0000000000000000000000000000000000000000..d788249f371e5d80bd997d08aab3003d287fdefc
 --- /dev/null
 +++ b/src/com/android/settings/widget/FramedGroups.java
-@@ -0,0 +1,219 @@
+@@ -0,0 +1,226 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -2600,22 +2600,29 @@ index 0000000000000000000000000000000000000000..25fc5e99e6f5b02a595d49218fe885db
 +            return; // No rows
 +        }
 +
-+        // Where the group goes on outside the visible part, so do its lines.
++        // Where the group goes on outside the list, its lines go as far as its rows. Settings doesn't
++        // clip them, so they show behind the navigation bar. The corners are cut off with the rest.
 +        float beyond = 2 * mRadius;
++        float firstTop = Math.min(0, first.getY());
++        float lastBottom = Math.max(parent.getHeight(), last.getY() + last.getHeight());
++        boolean startsHere = true;
 +        float top;
 +        if (title != null) {
 +            top = first.getY() + title.getTop() + title.getHeight() / 2f;
 +        } else if (adapter.getItem(from) instanceof PreferenceCategory) {
 +            top = first.getY() + first.getHeight();
 +        } else {
-+            top = group(adapter, from - 1) == group ? -beyond : first.getY();
++            startsHere = group(adapter, from - 1) != group;
++            top = startsHere ? first.getY() : firstTop - beyond;
 +        }
-+        float bottom = endsHere ? last.getY() + last.getHeight() : parent.getHeight() + beyond;
++        float bottom = endsHere ? last.getY() + last.getHeight() : lastBottom + beyond;
 +        float half = mLine.getStrokeWidth() / 2;
 +        float left = parent.getPaddingLeft() + mSide + half;
 +        float right = parent.getWidth() - parent.getPaddingRight() - mSide - half;
 +
 +        canvas.save();
++        canvas.clipRect(0, startsHere ? top - half : firstTop, parent.getWidth(),
++                endsHere ? bottom : lastBottom);
 +        if (title != null) {
 +            float x = first.getX() + title.getLeft();
 +            float y = first.getY() + title.getTop();
