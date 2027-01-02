@@ -162,31 +162,39 @@ final class LiveAsk {
      * run in the order of the touches, so the oldest touch that hasn't ended is the click's own.
      */
     static final class Touch {
-        private static final class Down {
-            final long time;
-            final boolean covered;
+        /** One touch. Two can begin in the same millisecond, so it is the object that counts. */
+        static final class Down {
+            private final long time;
+            private boolean covered;
 
-            Down(long time, boolean covered) {
+            private Down(long time) {
                 this.time = time;
-                this.covered = covered;
+            }
+
+            /** Call for each event of the touch. Once covered, it stays so. */
+            void cover(boolean obscured) {
+                covered |= obscured;
             }
         }
 
         private final ArrayDeque<Down> open = new ArrayDeque<>();
 
-        /** {@code time} is when the finger went down. It also names the touch. */
-        void begin(long time, boolean obscured) {
-            open.add(new Down(time, obscured));
+        /** {@code time} is when the finger went down. */
+        Down begin(long time) {
+            Down down = new Down(time);
+            open.add(down);
+            return down;
         }
 
         /** Call after the click of this touch. Later touches stay. */
-        void end(long time) {
-            while (!open.isEmpty() && open.peek().time <= time) open.remove();
+        void end(Down down) {
+            if (!open.contains(down)) return;
+            while (open.remove() != down) {}
         }
 
-        /** When the newest touch began, or 0. */
-        long last() {
-            return open.isEmpty() ? 0 : open.peekLast().time;
+        /** The newest touch, or null. */
+        Down last() {
+            return open.peekLast();
         }
 
         /** When a click that arrives {@code now} began. */

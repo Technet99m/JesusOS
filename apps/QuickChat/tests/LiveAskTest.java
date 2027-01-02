@@ -70,6 +70,12 @@ public final class LiveAskTest {
         check(!g.takes(ask, false, 9100) && g.takes(ask, false, 9000 + Guard.SETTLE_MS));
     }
 
+    private static LiveAsk.Touch.Down down(LiveAsk.Touch touch, long time, boolean covered) {
+        LiveAsk.Touch.Down down = touch.begin(time);
+        down.cover(covered);
+        return down;
+    }
+
     /** The finger has to go down on a button that has settled. When it goes up doesn't matter. */
     private static void touches() {
         LiveAsk ask = approval("access", "Exclude this app from Phone Use?", true);
@@ -78,29 +84,29 @@ public final class LiveAskTest {
         g.shown(ask, false, 0);
         // Show all became Allow at 1000. Down 620 ms later, up after 740 ms, or much later still.
         g.shown(ask, true, 1000);
-        touch.begin(1620, false);
+        LiveAsk.Touch.Down d1620 = down(touch, 1620, false);
         check(!g.takes(ask, touch.obscured(), touch.began(1740)));
         check(!g.takes(ask, touch.obscured(), touch.began(9000)));
         // Down before the button was there at all.
-        touch.end(1620);
-        touch.begin(900, false);
+        touch.end(d1620);
+        LiveAsk.Touch.Down d900 = down(touch, 900, false);
         check(!g.takes(ask, touch.obscured(), touch.began(9000)));
         // That touch is over. A screen reader or a keyboard clicks without one.
-        touch.end(900);
+        touch.end(d900);
         check(touch.began(1690) == 1690 && !g.takes(ask, touch.obscured(), touch.began(1690)));
         check(g.takes(ask, touch.obscured(), touch.began(1700)));
 
         g.again(2000);
-        touch.begin(2700, true);
+        LiveAsk.Touch.Down d2700 = down(touch, 2700, true);
         check(touch.obscured() && !g.takes(ask, touch.obscured(), touch.began(2800)));
         // The end of one touch leaves the next one alone.
-        touch.begin(2750, true);
-        check(touch.began(2900) == 2700 && touch.last() == 2750);
-        touch.end(2700);
+        LiveAsk.Touch.Down d2750 = down(touch, 2750, true);
+        check(touch.began(2900) == 2700 && touch.last() == d2750);
+        touch.end(d2700);
         check(touch.obscured() && touch.began(2900) == 2750);
-        touch.end(2750);
+        touch.end(d2750);
         check(!touch.obscured() && touch.began(2900) == 2900);
-        touch.begin(2950, false);
+        LiveAsk.Touch.Down d2950 = down(touch, 2950, false);
         check(g.takes(ask, touch.obscured(), touch.began(3000)));
         check(!g.takes(ask, touch.obscured(), touch.began(3100)));
     }
@@ -163,25 +169,72 @@ public final class LiveAskTest {
         Guard g = new Guard();
         g.shown(ask, false, 1000);
         // Too early, and up at 1740. Then a finger goes down anywhere on the card.
-        touch.begin(1620, false);
-        touch.begin(1850, false);
+        LiveAsk.Touch.Down d1620 = down(touch, 1620, false);
+        LiveAsk.Touch.Down d1850 = down(touch, 1850, false);
         check(!g.takes(ask, touch.obscured(), touch.began(1900)));
-        touch.end(1620);
+        touch.end(d1620);
         // The second touch counts for its own click.
         check(g.takes(ask, touch.obscured(), touch.began(1910)));
-        touch.end(1850);
+        touch.end(d1850);
 
         // Nor does a clear touch uncover the one before it, or the other way round.
         g.again(2000);
-        touch.begin(3000, true);
-        touch.begin(3100, false);
+        LiveAsk.Touch.Down d3000 = down(touch, 3000, true);
+        LiveAsk.Touch.Down d3100 = down(touch, 3100, false);
         check(!g.takes(ask, touch.obscured(), touch.began(3200)));
-        touch.end(3000);
-        touch.begin(3300, true);
+        touch.end(d3000);
+        LiveAsk.Touch.Down d3300 = down(touch, 3300, true);
         check(g.takes(ask, touch.obscured(), touch.began(3400)));
         // The window is gone, and every touch in it.
         touch.end(touch.last());
-        check(touch.began(3500) == 3500 && !touch.obscured() && touch.last() == 0);
+        check(touch.began(3500) == 3500 && !touch.obscured() && touch.last() == null);
+    }
+
+    /** Something may cover the card after the finger went down, until it goes up. */
+    private static void coveredTouches() {
+        LiveAsk ask = approval("access", "Exclude this app from Phone Use?", true);
+        LiveAsk.Touch touch = new LiveAsk.Touch();
+        Guard g = new Guard();
+        g.shown(ask, false, 1000);
+        // Each list is what the events of one touch said, from down to up.
+        long time = 2000;
+        for (List<Boolean> events :
+                List.of(
+                        List.of(true, false, false),
+                        List.of(false, true, false),
+                        List.of(false, false, true))) {
+            LiveAsk.Touch.Down covered = touch.begin(time);
+            for (boolean event : events) covered.cover(event);
+            // The next touch is clear, and waits behind it.
+            LiveAsk.Touch.Down clear = down(touch, time + 50, false);
+            check(!g.takes(ask, touch.obscured(), touch.began(time + 60)));
+            touch.end(covered);
+            check(!touch.obscured() && touch.began(time + 70) == time + 50);
+            // What covers a later touch says nothing about this click.
+            LiveAsk.Touch.Down later = touch.begin(time + 80);
+            later.cover(true);
+            check(!touch.obscured());
+            touch.end(clear);
+            check(touch.obscured());
+            // Its end, or the end of its window, leaves keyboard and screen reader clicks alone.
+            touch.end(touch.last());
+            check(!touch.obscured() && touch.began(time + 90) == time + 90);
+            time += 1000;
+        }
+        check(g.takes(ask, touch.obscured(), touch.began(time)));
+
+        // Two touches in the same millisecond are still two. An end that comes twice does nothing.
+        LiveAsk.Touch.Down one = down(touch, 9000, true), two = down(touch, 9000, false);
+        check(touch.obscured());
+        touch.end(one);
+        check(!touch.obscured() && touch.last() == two);
+        touch.end(one);
+        touch.end(null);
+        check(touch.last() == two);
+        // A canceled touch may still be told that it is covered.
+        touch.end(two);
+        two.cover(true);
+        check(touch.last() == null && !touch.obscured());
     }
 
     /** The text in the field only goes to the request it was written for. */
@@ -247,6 +300,7 @@ public final class LiveAskTest {
         arrivals();
         places();
         queuedTouches();
+        coveredTouches();
         touches();
         draft();
         picks();

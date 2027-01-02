@@ -347,6 +347,9 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
 
     /** Lets the card slide inside its own window, which is never larger than the card. */
     private final class FrameHost extends android.widget.FrameLayout {
+        /** The touch that is going on, or null. */
+        private LiveAsk.Touch.Down down;
+
         FrameHost(Context context) {
             super(context);
         }
@@ -380,17 +383,25 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
 
         @Override
         public boolean dispatchTouchEvent(MotionEvent event) {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
-                touch.begin(
-                        event.getDownTime(),
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                // Normally the last touch has ended by now.
+                if (down != null) untouch(down);
+                down = touch.begin(event.getDownTime());
+            }
+            // Something may cover the card at any time until the finger goes up.
+            if (down != null)
+                down.cover(
                         (event.getFlags()
                                         & (MotionEvent.FLAG_WINDOW_IS_OBSCURED
                                                 | MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))
                                 != 0);
             boolean used = super.dispatchTouchEvent(event);
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
-                untouch(event.getDownTime());
+            if (down != null
+                    && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
+                untouch(down);
+                down = null;
+            }
             return used;
         }
 
@@ -403,7 +414,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
     }
 
     /** A button posts its click when the finger goes up. So this is posted too, after it. */
-    private void untouch(long down) {
+    private void untouch(LiveAsk.Touch.Down down) {
         app.getMainExecutor().execute(() -> touch.end(down));
     }
 
