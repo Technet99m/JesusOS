@@ -436,7 +436,7 @@ index e5f2f96..ba865de 100644
          setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
      }
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
-index 4f999e0..753db0c 100644
+index 4f999e0..2269967 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
 @@ -4039,5 +4039,5 @@ public class Theme {
@@ -584,11 +584,18 @@ index 4f999e0..753db0c 100644
 +
      public static void loadWallpaper(boolean async) {
          if (wallpaper != null) {
-@@ -9231,5 +9256,12 @@ public class Theme {
+@@ -9123,5 +9148,6 @@ public class Theme {
+         }
+         int intensity;
+-        OverrideWallpaperInfo overrideWallpaper = currentTheme.overrideWallpaper;
++        // Leave saved wallpaper preferences intact. Relay uses the same surface in every chat.
++        OverrideWallpaperInfo overrideWallpaper = usesRelayPalette(currentTheme) ? null : currentTheme.overrideWallpaper;
+         if (overrideWallpaper != null) {
+             intensity = (int) (overrideWallpaper.intensity * 100);
+@@ -9231,5 +9257,11 @@ public class Theme {
          }
          if (!overrideTheme) {
 -            int backgroundColor = defaultTheme ? 0 : currentColors.get(key_chat_wallpaper);
-+            // Use the system surface for the stock wallpaper only. User wallpapers win above.
 +            boolean relay = usesRelayPalette(currentTheme);
 +            if (relay) {
 +                patternSlug = null;
@@ -790,6 +797,16 @@ index 7947ff7..4fac444 100644
 +                        canvas.drawRect(rect, counterPaintOutline);
                      }
                  }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/Messages/NoticeCardActionLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/Messages/NoticeCardActionLayout.java
+index af87766..dfa6a28 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/Messages/NoticeCardActionLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/Messages/NoticeCardActionLayout.java
+@@ -70,5 +70,4 @@ class NoticeCardActionLayout extends ButtonCardActionLayout {
+         if (messageObject.type == MessageObject.TYPE_COMMUNITY_CHANGED
+             || messageObject.type == MessageObject.TYPE_SUGGEST_PHOTO
+-            || messageObject.type == MessageObject.TYPE_ACTION_WALLPAPER
+             || messageObject.isStoryMention()) {
+             return true;
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ProfileSearchCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ProfileSearchCell.java
 index 7fa5853..e20eb65 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ProfileSearchCell.java
@@ -834,6 +851,43 @@ index b319fc6..0a9233e 100644
 +        avatarImageView.setRoundRadius(dp(3));
 
          ThemeBind.textColor(nameTextView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 0d708c5..d81b965 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -45138,4 +45138,7 @@ public class ChatActivity extends BaseFragment implements
+
+     private void showChatThemeBottomSheet() {
++        if (!themeDelegate.isThemeChangeAvailable(true)) {
++            return;
++        }
+         if (currentChat != null) {
+             if (ChatObject.isMegagroup(currentChat)) {
+@@ -45183,5 +45186,5 @@ public class ChatActivity extends BaseFragment implements
+
+     private void setChatThemeEmoticon(final TLGen_ChatTheme theme) {
+-        if (themeDelegate == null || parentThemeDelegate != null) {
++        if (themeDelegate == null || parentThemeDelegate != null || !themeDelegate.isThemeChangeAvailable(false)) {
+             return;
+         }
+@@ -45482,8 +45485,6 @@ public class ChatActivity extends BaseFragment implements
+
+         public boolean isThemeChangeAvailable(boolean canEdit) {
+-            return currentEncryptedChat == null && (
+-                (!canEdit /*|| currentChat != null && ChatObject.isChannelAndNotMegaGroup(currentChat) && ChatObject.canChangeChatInfo(currentChat)*/) ||
+-                currentChat == null && currentUser != null && !currentUser.bot
+-            );
++            // Relay always renders conversations with the app palette, including shared themes.
++            return false;
+         }
+
+@@ -45514,5 +45515,5 @@ public class ChatActivity extends BaseFragment implements
+             ThemeKey oldEmoticon = this.chatTheme != null ? this.chatTheme.getThemeKey() : null;
+             TLGen_WallPaper oldWallpaper = this.wallpaper;
+-            if (!force && (!isThemeChangeAvailable(false) || (ThemeKey.equals(oldEmoticon, newEmoticon) && this.isDark == newIsDark && ChatThemeController.equals(newWallpaper, oldWallpaper)))) {
++            if (!isThemeChangeAvailable(false) || (!force && ThemeKey.equals(oldEmoticon, newEmoticon) && this.isDark == newIsDark && ChatThemeController.equals(newWallpaper, oldWallpaper))) {
+                 return;
+             }
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomPagesView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomPagesView.java
 index 0315350..f1b3b5a 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomPagesView.java
@@ -2135,6 +2189,21 @@ index 49bf821..1697f2b 100644
 +        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.drawable.relay_foreground, R.string.AppIconNox, true);
 
          public final String key;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LinkManager.java b/TMessagesProj/src/main/java/org/telegram/ui/LinkManager.java
+index 06750c8..ce90cfc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LinkManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LinkManager.java
+@@ -1104,10 +1104,4 @@ public class LinkManager {
+                 return true;
+             }
+-            if (!TextUtils.isEmpty(third) && ("wallpaper".equalsIgnoreCase(second) || "wallpapers".equalsIgnoreCase(second))) {
+-                presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL));
+-                if ("set".equalsIgnoreCase(third) || "choose-photo".equalsIgnoreCase(third))
+-                    scrollTo("uploadImageRow");
+-                return true;
+-            }
+             if (!TextUtils.isEmpty(third) && ("your-color".equalsIgnoreCase(second) || "color".equalsIgnoreCase(second))) {
+                 final PeerColorActivity f = new PeerColorActivity(0);
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
 index a31ccd5..639b6cf 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
@@ -2170,7 +2239,7 @@ index a31ccd5..639b6cf 100644
              phoneField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
              phoneField.setMaxLines(1);
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
-index a39aab9..5dd0a38 100644
+index a39aab9..a3c18f6 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
 @@ -4419,4 +4419,5 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
@@ -2195,9 +2264,12 @@ index a39aab9..5dd0a38 100644
 +        return isTopic ? 0 : dp(3);
      }
 
-@@ -15315,12 +15307,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
-                     new SearchResult(303, getString(R.string.SetColor), null, getString(R.string.ChatSettings), getString(R.string.ChatBackground), R.drawable.msg2_discussion, () -> f.presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_COLOR))),
-                     new SearchResult(304, getString(R.string.ResetChatBackgrounds), "resetRow", getString(R.string.ChatSettings), getString(R.string.ChatBackground), R.drawable.msg2_discussion, () -> f.presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL))),
+@@ -15312,15 +15304,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                     new SearchResult(300, getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))).withLink("tg://settings/appearance/themes"),
+                     new SearchResult(301, getString(R.string.TextSizeHeader), "textSizeHeaderRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))).withLink("tg://settings/appearance/text-size"),
+-                    new SearchResult(302, getString(R.string.ChangeChatBackground), getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL))).withLink("tg://settings/appearance/wallpapers"),
+-                    new SearchResult(303, getString(R.string.SetColor), null, getString(R.string.ChatSettings), getString(R.string.ChatBackground), R.drawable.msg2_discussion, () -> f.presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_COLOR))),
+-                    new SearchResult(304, getString(R.string.ResetChatBackgrounds), "resetRow", getString(R.string.ChatSettings), getString(R.string.ChatBackground), R.drawable.msg2_discussion, () -> f.presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL))),
 -                    new SearchResult(306, getString(R.string.ColorTheme), "themeHeaderRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))),
 -                    new SearchResult(319, getString(R.string.BrowseThemes), null, getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_THEMES_BROWSER))),
 -                    new SearchResult(320, getString(R.string.CreateNewTheme), "createNewThemeRow", getString(R.string.ChatSettings), getString(R.string.BrowseThemes), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_THEMES_BROWSER))).withLink("tg://settings/appearance/themes/create"),
@@ -2288,7 +2360,7 @@ index 9bd4995..6d963a3 100644
              titleView.setText(title);
              subtitleView.setVisibility((twoLines = !TextUtils.isEmpty(subtitle)) ? View.VISIBLE : View.GONE);
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
-index 5abcc1d..1a3ad2a 100644
+index 5abcc1d..4029edd 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
 @@ -757,5 +757,6 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
@@ -2299,7 +2371,13 @@ index 5abcc1d..1a3ad2a 100644
 +        currentType = type == THEME_TYPE_THEMES_BROWSER || type == THEME_TYPE_NIGHT ? THEME_TYPE_BASIC : type;
          updateRows(true);
      }
-@@ -1087,8 +1088,5 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+@@ -1081,5 +1082,4 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+             textSizeHeaderRow = rowCount++;
+             textSizeRow = rowCount++;
+-            backgroundRow = rowCount++;
+             changeUserColor = rowCount++;
+             newThemeInfoRow = rowCount++;
+@@ -1087,8 +1087,5 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
              messageStyleRow = rowCount++;
              messageStyleInfoRow = rowCount++;
 -            themeHeaderRow = rowCount++;
@@ -2309,7 +2387,7 @@ index 5abcc1d..1a3ad2a 100644
 +            themeHeaderRow = themeListRow2 = themeInfoRow = -1;
 
              bubbleRadiusHeaderRow = rowCount++;
-@@ -1108,5 +1106,5 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+@@ -1108,5 +1105,5 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
              swipeGestureInfoRow = rowCount++;
 
 -            nightThemeRow = rowCount++;
@@ -2317,7 +2395,7 @@ index 5abcc1d..1a3ad2a 100644
              browserRow = rowCount++;
              liteModeRow = rowCount++;
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java
-index 0cc5523..eff3925 100644
+index 0cc5523..3a40446 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java
 @@ -738,4 +738,8 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
@@ -2334,7 +2412,7 @@ index 0cc5523..eff3925 100644
      private void setCurrentImage(boolean setThumb) {
 -        if (screenType == SCREEN_TYPE_PREVIEW && accent == null) {
 +        if (screenType == SCREEN_TYPE_PREVIEW && applyingTheme == Theme.getCurrentTheme()
-+                && Theme.usesRelayPalette(applyingTheme) && applyingTheme.overrideWallpaper == null) {
++                && Theme.usesRelayPalette(applyingTheme)) {
 +            backgroundImage.setBackground(new android.graphics.drawable.ColorDrawable(Theme.getColor(Theme.key_chat_wallpaper)));
 +        } else if (screenType == SCREEN_TYPE_PREVIEW && accent == null) {
              backgroundImage.setBackground(Theme.getCachedWallpaper());
