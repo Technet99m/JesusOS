@@ -25,11 +25,22 @@ public final class LiveTest {
     /** Binds like ActivityManager: once per action, then onRebind if onUnbind asked for it. */
     private static final class Phone extends Context {
         final Map<ServiceConnection, Intent> bound = new HashMap<>();
+        private final Map<ServiceConnection, Context> owners = new HashMap<>();
         private final Set<String> known = new HashSet<>(), again = new HashSet<>();
         private Service service;
 
         @Override
         public boolean bindService(Intent intent, ServiceConnection connection, int flags) {
+            return bind(this, intent, connection);
+        }
+
+        @Override
+        public void unbindService(ServiceConnection connection) {
+            unbind(this, connection);
+        }
+
+        boolean bind(Context owner, Intent intent, ServiceConnection connection) {
+            owners.put(connection, owner);
             if (service == null) service = new Live();
             bound.put(connection, intent);
             if (known.add(intent.getAction())) service.onBind(intent);
@@ -37,14 +48,29 @@ public final class LiveTest {
             return true;
         }
 
-        @Override
-        public void unbindService(ServiceConnection connection) {
+        /** Like LoadedApk, which keeps the connections of each context apart. */
+        void unbind(Context owner, ServiceConnection connection) {
+            if (!owners.remove(connection, owner))
+                throw new IllegalArgumentException("Service not registered: " + connection);
             Intent intent = bound.remove(connection);
             if (service.onUnbind(intent)) again.add(intent.getAction());
             if (!bound.isEmpty()) return;
             service = null;
             known.clear();
             again.clear();
+        }
+    }
+
+    /** The home screen in Settings, which is its own application context. */
+    private static final class Preview extends Context {
+        @Override
+        public boolean bindService(Intent intent, ServiceConnection connection, int flags) {
+            return PHONE.bind(this, intent, connection);
+        }
+
+        @Override
+        public void unbindService(ServiceConnection connection) {
+            PHONE.unbind(this, connection);
         }
     }
 
@@ -136,6 +162,8 @@ public final class LiveTest {
         monitor.onVisibilityAggregated(false);
 
         summary(info, monitor);
+        for (String kind : new String[] {"FetchWidget", "InfoWidget", "MonitorWidget"})
+            previews(kind);
 
         // A preview in the widget picker needs no readings.
         for (String kind : new String[] {"FetchWidget", "InfoWidget", "MonitorWidget"}) {
@@ -202,6 +230,47 @@ public final class LiveTest {
             view.onVisibilityAggregated(false);
         all(0);
         expect(0, Handler.waiting());
+    }
+
+    /** The same widget at home and in previews, which overlap while the palette changes. */
+    private static void previews(String kind) {
+        var home = new LauncherAppWidgetHostView(PHONE, 5, kind);
+        var preview = new LauncherAppWidgetHostView(new Preview(), 5, kind);
+        var next = new LauncherAppWidgetHostView(new Preview(), 5, kind);
+        for (var views : new LauncherAppWidgetHostView[][] {
+                {home, preview}, {preview, home}, {preview, next}, {preview, next, home}}) {
+            for (boolean updated : new boolean[] {false, true}) {
+                for (var view : views) {
+                    view.onVisibilityAggregated(true);
+                    move(true, view);
+                }
+                // One binding for all of them, from the first
+                var first = PHONE.bound.keySet().iterator().next();
+                expect(1, PHONE.bound.size());
+                expect(views[0].getContext(), PHONE.owners.get(first));
+                for (int i = 0; i < views.length - 1; i++) views[i].onVisibilityAggregated(false);
+                expect(Set.of(first), PHONE.bound.keySet());
+                var last = first;
+                if (updated) {
+                    // The first is gone by now, but the binding is still its own.
+                    first.onBindingDied(null);
+                    last = PHONE.bound.keySet().iterator().next();
+                    expect(false, first == last);
+                    expect(views[0].getContext(), PHONE.owners.get(last));
+                    // Too late, it was replaced.
+                    first.onBindingDied(null);
+                    expect(Set.of(last), PHONE.bound.keySet());
+                }
+                views[views.length - 1].onVisibilityAggregated(false);
+                expect(0, PHONE.bound.size());
+                // Too late, nothing is on screen.
+                last.onBindingDied(null);
+                expect(0, PHONE.bound.size());
+                all(0);
+                expect(0, Handler.waiting());
+            }
+        }
+        expect(0, LauncherAppWidgetHostView.WINDOW.size());
     }
 
     /** Like work, with the summary's readings and updates. */

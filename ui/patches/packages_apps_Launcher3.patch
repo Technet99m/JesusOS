@@ -2780,10 +2780,10 @@ index ed7362d9337d390cc3acb146720f6e873b78c72f..326a2b8d8cf2d19a46deb6f689a3ef16
          Advanceable target = getAdvanceable();
 diff --git a/src/com/android/launcher3/widget/LiveWidgets.java b/src/com/android/launcher3/widget/LiveWidgets.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..e20dd05b977f0169dea61348326fcbaf2aaa0edb
+index 0000000000000000000000000000000000000000..738874ba15f5166950294392e406a88200f9c60f
 --- /dev/null
 +++ b/src/com/android/launcher3/widget/LiveWidgets.java
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,142 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -2824,7 +2824,7 @@ index 0000000000000000000000000000000000000000..e20dd05b977f0169dea61348326fcbaf
 +
 +    private final String mAction;
 +    private final Set<LauncherAppWidgetHostView> mOnScreen = new HashSet<>();
-+    private ServiceConnection mConnection;
++    private Connection mConnection;
 +
 +    private LiveWidgets(String action) {
 +        mAction = action;
@@ -2849,24 +2849,11 @@ index 0000000000000000000000000000000000000000..e20dd05b977f0169dea61348326fcbaf
 +
 +    private void onScreen(LauncherAppWidgetHostView view, boolean onScreen) {
 +        if (!(onScreen ? mOnScreen.add(view) : mOnScreen.remove(view))) return;
-+        Context context = view.getContext().getApplicationContext();
 +        if (!mOnScreen.isEmpty() && mConnection == null) {
-+            bind(context);
++            new Connection(view.getContext().getApplicationContext()).bind();
 +        } else if (mOnScreen.isEmpty() && mConnection != null) {
-+            unbind(context);
++            mConnection.unbind();
 +        }
-+    }
-+
-+    private void bind(Context context) {
-+        mConnection = new Connection(context);
-+        // Even a failed bind has to be undone.
-+        context.bindService(new Intent(mAction).setComponent(SERVICE), mConnection,
-+                Context.BIND_AUTO_CREATE | Context.BIND_NOT_FOREGROUND);
-+    }
-+
-+    private void unbind(Context context) {
-+        context.unbindService(mConnection);
-+        mConnection = null;
 +    }
 +
 +    /**
@@ -2900,12 +2887,28 @@ index 0000000000000000000000000000000000000000..e20dd05b977f0169dea61348326fcbaf
 +        }
 +    }
 +
-+    /** The binding itself is the message. */
++    /**
++     * The binding itself is the message. It can only be undone from the context that made it. A
++     * preview of the home screen in Settings is its own application context, so the last widget
++     * to go may have another one than the first.
++     */
 +    private final class Connection implements ServiceConnection {
 +        private final Context mContext;
 +
 +        Connection(Context context) {
 +            mContext = context;
++        }
++
++        void bind() {
++            mConnection = this;
++            // Even a failed bind has to be undone.
++            mContext.bindService(new Intent(mAction).setComponent(SERVICE), this,
++                    Context.BIND_AUTO_CREATE | Context.BIND_NOT_FOREGROUND);
++        }
++
++        void unbind() {
++            mContext.unbindService(this);
++            mConnection = null;
 +        }
 +
 +        @Override
@@ -2918,8 +2921,8 @@ index 0000000000000000000000000000000000000000..e20dd05b977f0169dea61348326fcbaf
 +        @Override
 +        public void onBindingDied(ComponentName name) {
 +            if (mConnection != this) return;
-+            unbind(mContext);
-+            bind(mContext);
++            unbind();
++            new Connection(mContext).bind();
 +        }
 +    }
 +}
