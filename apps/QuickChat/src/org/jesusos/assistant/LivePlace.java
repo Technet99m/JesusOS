@@ -1,5 +1,7 @@
 package org.jesusos.assistant;
 
+import java.util.function.BooleanSupplier;
+
 /** Where the line of minimized chats is while a keyboard may be open. No Android code. */
 enum LivePlace {
     /** At the bottom of the screen, where apps leave room for it. */
@@ -27,5 +29,16 @@ enum LivePlace {
      */
     boolean uncovers(LivePlace next) {
         return this == TOP && next != TOP;
+    }
+
+    /**
+     * Ends the time for Undo. With the last chat, the line goes away without changing its place
+     * first, so {@code guard} has to cover where it was. A line that stays does that itself when it
+     * moves. Hiding the line to take the text back must not leave a guard, because Phone Use refuses
+     * an app with another window over it.
+     */
+    static void expire(Runnable end, BooleanSupplier shown, Runnable guard) {
+        end.run();
+        if (!shown.getAsBoolean()) guard.run();
     }
 }

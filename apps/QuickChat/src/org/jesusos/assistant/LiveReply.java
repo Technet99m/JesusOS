@@ -128,11 +128,7 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
                 aside = false;
                 render();
             };
-    private final Runnable undone =
-            () -> {
-                release(undo.end());
-                changed();
-            };
+    private final Runnable undone = this::undoOver;
     private final Runnable undoing = this::takeBack;
 
     static LiveReply get(Context context) {
@@ -1002,11 +998,21 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         main.postDelayed(undoing, ViewConfiguration.getDoubleTapTimeout());
     }
 
+    private void undoOver() {
+        LivePlace.expire(
+                () -> {
+                    release(undo.end());
+                    changed();
+                },
+                line::shown,
+                line.shield());
+    }
+
     private void takeBack() {
         if (!undo.tapped()) return;
         LiveChat c = undo.held();
         if (!canUndo(c)) {
-            undone.run();
+            undoOver();
             return;
         }
         undo.end();
