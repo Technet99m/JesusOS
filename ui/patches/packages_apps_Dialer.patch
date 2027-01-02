@@ -990,19 +990,6 @@ index 40a522b..b617a06 100644
    <!-- Color for answered call icons. -->
    <color name="answered_incoming_call">#00a8ff</color>
    <!-- Color for outgoing call icons. -->
-diff --git a/java/com/android/dialer/callstats/res/layout/call_stats_fragment.xml b/java/com/android/dialer/callstats/res/layout/call_stats_fragment.xml
-index 1d2bcdc..228f52f 100644
---- a/java/com/android/dialer/callstats/res/layout/call_stats_fragment.xml
-+++ b/java/com/android/dialer/callstats/res/layout/call_stats_fragment.xml
-@@ -76,7 +76,7 @@
-     android:layout_width="match_parent"
-     android:layout_height="match_parent"
-     android:gravity="center_vertical"
--    android:background="?android:attr/colorBackground"
-+    android:background="@color/phone_surface"
-     android:visibility="gone" />
- 
- </androidx.coordinatorlayout.widget.CoordinatorLayout>
 diff --git a/java/com/android/dialer/dialpadview/DialpadFragment.java b/java/com/android/dialer/dialpadview/DialpadFragment.java
 index e8f45f0..8497a88 100644
 --- a/java/com/android/dialer/dialpadview/DialpadFragment.java
