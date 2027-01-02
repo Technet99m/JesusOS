@@ -77,6 +77,9 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
     private String shownSteps = "", shownAsk = "", shownActs = "";
     private LiveChat shownChat;
 
+    /** Whether the small card hides a part of the open approval. */
+    private boolean clipped;
+
     /** Whether something lies over the button that is being pressed. */
     private boolean obscured;
 
@@ -232,6 +235,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         ((ImageView) old.findViewById(R.id.live_picture)).setImageBitmap(null);
         panel = null;
         drawn = shownSteps = shownAsk = shownActs = "";
+        clipped = false;
         growing = null;
         growingSteps = null;
         shownChat = null;
@@ -512,6 +516,11 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                 });
         // The short card doesn't scroll. A drag there opens or folds it.
         panel.findViewById(R.id.live_scroll).setOnTouchListener((v, event) -> !scrolls());
+        panel.findViewById(R.id.live_scroll)
+                .addOnLayoutChangeListener(
+                        (v, l, t, r, b, wasL, wasT, wasR, wasB) -> {
+                            if (clips() != clipped) v.post(this::clip);
+                        });
         actions();
     }
 
@@ -595,7 +604,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         }
         List<Act> acts = acts(chat, state, ask);
         body(chat, state, ask, acts, full, compose);
-        status(chat, state, ask, compose);
+        status(chat, state, ask, acts, compose);
 
         // The comparison of old and new text is where the user decides about it.
         boolean deciding =
@@ -733,7 +742,14 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
 
     private List<Act> copy(LiveChat chat) {
         String text = owner.copyInstead(chat);
-        return List.of(new Act(R.string.live_copy, true, () -> owner.copy(text)));
+        return List.of(new Act(copyLabel(chat), true, () -> owner.copy(text)));
+    }
+
+    /** With little room the button says that it worked, as a line of its own would hide the text. */
+    private int copyLabel(LiveChat chat) {
+        return tight() && chat.note == R.string.live_copied
+                ? R.string.live_copied_short
+                : R.string.live_copy;
     }
 
     /** Whether the whole log shows the answer with a code block. The comparison has none. */
@@ -754,9 +770,14 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                 out.add(new Act(R.string.live_stop, false, owner::stop));
                 return out;
             }
-            if (ask.canAllow) out.add(new Act(allow(ask.kind), true, null, ask, "accept"));
+            LiveAsk.Main main = ask.main(owner.steps.full() || !clipped);
+            if (main == LiveAsk.Main.ALLOW)
+                out.add(new Act(allow(ask.kind), true, null, ask, "accept"));
+            else if (main == LiveAsk.Main.SHOW_ALL)
+                out.add(new Act(R.string.live_more, true, owner::dragUp));
             else out.add(new Act(R.string.live_open_chat, true, owner::openChat));
-            if (ask.editable || ask.canExplain)
+            // The whole log has this one too. Here the longer label needs the room.
+            if (main != LiveAsk.Main.SHOW_ALL && (ask.editable || ask.canExplain))
                 out.add(
                         new Act(
                                 R.string.live_edit,
@@ -778,11 +799,29 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         if (offer == 0 && owner.copyInstead(chat) != null) out.addAll(0, copy(chat));
         if (rewrite) {
             String text = chat.source.insertText(state);
-            out.add(new Act(R.string.live_copy, false, () -> owner.copy(text)));
+            out.add(new Act(copyLabel(chat), false, () -> owner.copy(text)));
         } else if (state.live()) {
             if (!state.stopping()) out.add(new Act(R.string.live_stop, false, owner::stop));
         } else out.add(new Act(R.string.live_close, false, owner::close));
         return out;
+    }
+
+    /** Whether the small card hides a part of an approval right now. */
+    private boolean clips() {
+        if (panel == null || owner.steps.full() || owner.steps.writing()) return false;
+        LiveAsk ask = owner.ask();
+        if (ask == null || ask.question()) return false;
+        ScrollView scroll = panel.findViewById(R.id.live_scroll);
+        return !LiveRoom.whole(scroll.getChildAt(0).getHeight(), scroll.getHeight());
+    }
+
+    /** Changes the main button with the room there is. The new one is not for a tap on its way. */
+    private void clip() {
+        boolean now = clips();
+        if (panel == null || now == clipped) return;
+        clipped = now;
+        owner.chat.guard.shown(owner.ask(), true, SystemClock.uptimeMillis());
+        draw();
     }
 
     private static int allow(String kind) {
@@ -857,6 +896,11 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             if (i > 0) place.setMarginStart(dp(8));
             press(button, act);
             row.addView(button, place);
+            if (act.label == R.string.live_copied_short) {
+                // Set once it is on screen, so that a screen reader says it.
+                button.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                button.post(() -> button.setStateDescription(app.getString(R.string.live_copied)));
+            }
         }
     }
 
@@ -865,8 +909,12 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                 v -> {
                     if (owner.quiet()) return;
                     if (act.label != R.string.live_close) owner.closing = false;
-                    if (act.ask != null) owner.answer(act.ask, act.how, obscured);
-                    else if (act.label == R.string.live_reply || act.label == R.string.live_draft)
+                    // The room may have changed since the button was drawn.
+                    if ("accept".equals(act.how) && clips()) clip();
+                    else if (act.ask != null) owner.answer(act.ask, act.how, obscured);
+                    else if (act.label == R.string.live_reply
+                            || act.label == R.string.live_draft
+                            || act.label == R.string.live_more)
                         owner.moved(act.tap);
                     else act.tap.run();
                 });
@@ -883,7 +931,8 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         return project.isEmpty() || project.equals(name) ? name : name + " · " + project;
     }
 
-    private void status(LiveChat chat, LiveReplyState state, LiveAsk ask, boolean compose) {
+    private void status(
+            LiveChat chat, LiveReplyState state, LiveAsk ask, List<Act> acts, boolean compose) {
         int line = 0;
         if (compose) {
             if (owner.listening) line = R.string.live_listening;
@@ -911,7 +960,9 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             line = R.string.live_working;
         }
         String said = line == 0 ? "" : app.getString(line);
-        if (line == 0 && chat.note != 0) said = app.getString(chat.note, chat.source.label);
+        boolean onButton = acts.stream().anyMatch(a -> a.label == R.string.live_copied_short);
+        if (line == 0 && chat.note != 0 && !onButton)
+            said = app.getString(chat.note, chat.source.label);
         // Without room for both, the answer and Copy say enough.
         else if (line == 0
                 && !compose
@@ -1031,6 +1082,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             if (!empty) build(body, chat, state, full, diff);
             if (place >= 0) scroll.post(() -> scroll.scrollTo(0, place));
         }
+        String askedBefore = shownAsk;
         scroll.setVerticalScrollBarEnabled(full);
         scroll.setVisibility(empty ? View.GONE : View.VISIBLE);
         visible(R.id.live_more, false);
@@ -1049,7 +1101,14 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             growing.view.setVisibility(answer.isEmpty() ? View.GONE : View.VISIBLE);
             asked(body.findViewById(R.id.live_ask), chat, ask, acts, full, compose);
         }
-        if (full && (fresh || atEnd) && (state.live() || fresh)) follow(scroll, state, body, fresh);
+        // Picking an answer isn't a new request.
+        boolean asked =
+                ask != null && (askedBefore.isEmpty() || !askedBefore.startsWith(ask.seen));
+        // A request is read from its start. After that the user scrolls.
+        if (full && ask != null) {
+            if (asked && (fresh || atEnd)) scroll.post(() -> start(scroll, body));
+        } else if (full && (fresh || atEnd) && (state.live() || fresh))
+            follow(scroll, state, body, fresh);
         else if (!full && state.live() && ask == null) follow(scroll, state, body, false);
         else if (!full && fresh) scroll.post(() -> scroll.scrollTo(0, 0));
         if (!full && !compose && ask == null && !state.live()) panel.post(this::more);
@@ -1139,6 +1198,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         StringBuilder key = new StringBuilder();
         if (ask != null) {
             key.append(ask.seen).append(full).append(compose).append(owner.answering());
+            key.append(!full && clipped);
             for (LiveAsk.Question q : ask.questions) {
                 key.append('|').append(chat.picks.other(q));
                 for (LiveAsk.Choice c : q.choices) key.append(chat.picks.on(q, c.value));
@@ -1154,6 +1214,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         into.addView(
                 log.ask(
                         ask,
+                        full || !clipped,
                         chat.picks,
                         () -> {
                             if (panel != null) draw();
@@ -1165,6 +1226,12 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         place.topMargin = dp(12);
         into.addView(row, place);
         buttons(row, acts, true);
+    }
+
+    /** Shows the open request from its heading on. Its buttons are below it. */
+    private void start(ScrollView scroll, LinearLayout body) {
+        View ask = panel == null ? null : body.findViewById(R.id.live_ask);
+        if (ask != null) scroll.scrollTo(0, Math.max(0, ask.getTop() - dp(8)));
     }
 
     /** A running answer shows its newest lines. A finished one is read from its question. */

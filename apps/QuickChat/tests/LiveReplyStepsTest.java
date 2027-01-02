@@ -223,6 +223,9 @@ public final class LiveReplyStepsTest {
         check(!LiveRoom.tight(phone, true, true, false));
         check(!LiveRoom.tight(phone, true, false, true));
         check(!LiveRoom.tight(891, true, false, false));
+        // One hidden pixel, no room at all, or a card that isn't laid out yet.
+        check(LiveRoom.whole(200, 200) && LiveRoom.whole(200, 300));
+        check(!LiveRoom.whole(201, 200) && !LiveRoom.whole(200, 0) && !LiveRoom.whole(0, 0));
     }
 
     private static void claims() {

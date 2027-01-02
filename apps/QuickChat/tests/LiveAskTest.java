@@ -40,6 +40,36 @@ public final class LiveAskTest {
         check(!g.takes(changed, false, 20_100) && g.takes(changed, false, 21_000));
     }
 
+    private static LiveAsk approval(String kind, String title, boolean canAllow) {
+        return new LiveAsk(
+                "a", "1", kind, title, "Hi", List.of("Test Parcel"), List.of(), canAllow, true,
+                true, false, true, "decline");
+    }
+
+    /** Nothing is allowed from a card that hides a part of the request, whatever it is for. */
+    private static void approvals() {
+        for (String kind :
+                List.of(
+                        "command", "file-change", "message", "calendar", "settings", "call", "buy",
+                        "delete", "final", "app", "access", "account", "pair", "unclear", "new"))
+            for (String title : List.of("", "Exclude this app from Phone Use?")) {
+                LiveAsk ask = approval(kind, title, true), cut = approval(kind, title, false);
+                check(ask.main(true) == LiveAsk.Main.ALLOW);
+                check(ask.main(false) == LiveAsk.Main.SHOW_ALL);
+                check(cut.main(true) == LiveAsk.Main.OPEN_CHAT);
+                check(cut.main(false) == LiveAsk.Main.OPEN_CHAT);
+                check(ask.canRefuse && cut.canRefuse);
+                // The app is below "this app", unless the request is the command itself.
+                check(!ask.notesFirst(true) && ask.notesFirst(false) != title.isEmpty());
+            }
+        // The button that replaces another one isn't for a tap on its way.
+        LiveAsk ask = approval("access", "Exclude this app from Phone Use?", true);
+        Guard g = new Guard();
+        g.shown(ask, false, 1000);
+        g.shown(ask, true, 9000);
+        check(!g.takes(ask, false, 9100) && g.takes(ask, false, 9000 + Guard.SETTLE_MS));
+    }
+
     /** The text in the field only goes to the request it was written for. */
     private static void draft() {
         Question why = new Question("why", "Why?", List.of(), false, true);
@@ -99,6 +129,7 @@ public final class LiveAskTest {
 
     public static void main(String[] args) {
         guard();
+        approvals();
         draft();
         picks();
         diff();

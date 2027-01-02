@@ -45,6 +45,8 @@
     <string name="live_copy">Copy</string>
     <string name="live_copy_instead">The text can’t be replaced from here. Copy the new one instead.</string>
     <string name="live_copied">Copied. You can paste it where you want it.</string>
+    <!-- On the Copy button itself, where there is no room for the sentence above. -->
+    <string name="live_copied_short">Copied</string>
     <string name="live_insert_refused">This couldn’t be added to %s. Nothing was changed.</string>
     <string name="live_insert_unclear">Check the draft in %s. The change couldn’t be verified. Nothing was sent.</string>
     <string name="live_insert_stopped">Stopped. Check the draft in %s.</string>

@@ -91,6 +91,29 @@ final class LiveAsk {
         return !questions.isEmpty();
     }
 
+    /** What the main button does for an approval. */
+    enum Main {
+        ALLOW,
+        /** Opens the whole log, where the button to allow it is below the request. */
+        SHOW_ALL,
+        /** Only T3 Code can allow it. */
+        OPEN_CHAT
+    }
+
+    /** Nothing is allowed from a card that hides a part of it. Refusing is always possible. */
+    Main main(boolean whole) {
+        if (!canAllow) return Main.OPEN_CHAT;
+        return whole ? Main.ALLOW : Main.SHOW_ALL;
+    }
+
+    /**
+     * Whether the app comes before the text when not all of it is visible. Phone Use gives a heading
+     * and the app. A command from the agent has neither, and is itself what matters most.
+     */
+    boolean notesFirst(boolean whole) {
+        return !whole && !title.isEmpty();
+    }
+
     boolean same(LiveAsk other) {
         return other != null && id.equals(other.id) && seen.equals(other.seen);
     }

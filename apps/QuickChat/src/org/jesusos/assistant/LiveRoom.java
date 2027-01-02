@@ -19,6 +19,11 @@ final class LiveRoom {
         return shallow(heightDp) && typing && !writing && !full;
     }
 
+    /** Whether a text of this height is visible without scrolling. */
+    static boolean whole(int content, int room) {
+        return content > 0 && content <= room;
+    }
+
     /** The share of the screen's height. */
     static float share(
             boolean landscape, boolean asking, boolean tight, boolean typing, boolean noted) {
