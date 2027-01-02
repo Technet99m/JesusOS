@@ -8,8 +8,10 @@ package com.android.settings.homepage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Element;
 
@@ -64,6 +66,13 @@ public final class HomeScreenCheck {
                 "accounts_and_backup", "emergency")) {
             if (!system.contains("top_level_" + key)) throw new AssertionError("Lost " + key);
         }
+        // They are filled with the colour of the page, and only the main screen tints its icons.
+        for (String icon : List.of("drawable/ic_settings_about_device",
+                "drawable-sw600dp/ic_settings_about_device", "drawable/ic_settings_accessibility",
+                "drawable/ic_settings_accounts", "drawable/ic_settings_emergency")) {
+            same("?android:attr/colorControlNormal",
+                    read(app, "../" + icon).getAttribute("android:tint"), icon);
+        }
         if (!keys(read(app, "configure_notification_settings"))
                 .contains("top_level_priority_modes")) {
             throw new AssertionError("Lost modes");
@@ -80,7 +89,47 @@ public final class HomeScreenCheck {
         if (start < 0 || theme < 0 || theme > restore) {
             throw new AssertionError("Theme after the list");
         }
-        System.out.println("Settings main screen passed");
+        internet(read(app, "network_provider_settings"));
+        System.out.println("Settings main screen and Internet page passed");
+    }
+
+    /** The code finds rows by key, and a second row with the same key would never update. */
+    private static void internet(Element screen) {
+        var keys = keys(screen);
+        keys.removeIf(String::isEmpty);
+        same(keys.size(), new HashSet<>(keys).size(), "unique keys");
+        var groups = Map.of(
+                "wifi_category", List.of("main_toggle_wifi", "access_points"),
+                "mobile_category",
+                List.of("main_toggle_mobile_data", "provider_model_mobile_network",
+                        "mobile_data_usage"),
+                "internet_more_category",
+                List.of("tether_settings", "airplane_mode_on", "vpn_settings",
+                        "all_network_settings"));
+        int found = 0;
+        for (var group : rows(screen)) {
+            var expected = groups.get(group.getAttribute("android:key"));
+            if (expected == null) continue;
+            found++;
+            same(expected, rows(group).stream().map(row -> row.getAttribute("android:key")).toList(),
+                    "Internet rows");
+        }
+        same(groups.size(), found, "Internet groups");
+
+        // The theme's layout wins over android:layout.
+        var nested = new HashSet<String>();
+        var categories = screen.getElementsByTagName("PreferenceCategory");
+        for (int i = 0; i < categories.getLength(); i++) {
+            var category = (Element) categories.item(i);
+            if (category.hasAttribute("android:layout")) {
+                throw new AssertionError("The theme's layout wins over android:layout");
+            }
+            if (category.getAttribute("settings:layout").equals("@layout/jesus_nested_category")) {
+                nested.add(category.getAttribute("android:key"));
+            }
+        }
+        same(Set.of("access_points", "provider_model_mobile_network"), nested,
+                "nested categories");
     }
 
     private static void accents() {

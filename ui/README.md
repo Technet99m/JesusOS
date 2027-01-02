@@ -80,6 +80,8 @@ The OnePlus model, build fingerprint, package and resource IDs, `ro.lineage.*` p
 - **Settings main screen:** four framed groups with the current value at the end of each row. Modes
   moved to the Notifications page. About phone, Accessibility, Accounts and Safety & emergency moved
   to the System page.
+- **Other Settings pages:** the same frames, with switches drawn as text squares. The Internet page has
+  Wi-Fi, mobile data and the most used network settings.
 - **Launcher3:** one bar at the bottom with search and the main apps, squares for the home screens,
   themed icons by default. Covers the 4 by 5 and 5 by 5 grids. Tells the live widgets when they are
   visible. There is no apps page: search, or a swipe up, opens a framed list over the home screen.
