@@ -39,6 +39,7 @@
             <org.jesusos.design.CrossView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
             <org.jesusos.design.CrossView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" app:josFilled="22%" />
         </LinearLayout>
+        <org.jesusos.design.CassetteView android:layout_width="match_parent" android:layout_height="160dp" android:layout_marginTop="@dimen/jos_space_3" />
         <TextView style="@style/JosText" android:gravity="center" android:paddingTop="@dimen/jos_space_3" android:text="Wrong PIN" android:textColor="@color/jos_error" />
     </LinearLayout>
 </ScrollView>

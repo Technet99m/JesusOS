@@ -19,12 +19,13 @@ git -C "$work/base" apply --include='*/homepage/Accent.java' "$ui/patches/packag
 find "$work/base/packages" "$work/base/src" "$ui/tests" -name '*.java' -print0 |
   xargs -0 javac -encoding UTF-8 -d "$work/classes" \
     "$ui"/vendor/fetch/src/org/jesusos/fetch/{ProcStat,History,Units,Sampler,Live}.java \
-    "$ui/design/src/org/jesusos/design/Squares.java" \
+    "$ui"/design/src/org/jesusos/design/{Squares,Cassette}.java \
     "$work/src/com/android/launcher3/widget/LiveWidgets.java" \
     "$work/java/src/com/android/inputmethod/latin/ChatLanguages.java" \
     "$work/src/com/android/documentsui/places/Usage.java"
 java -cp "$work/classes" com.android.systemui.theme.PaletteCheck
 java -cp "$work/classes" org.jesusos.design.SquaresTest
+java -cp "$work/classes" org.jesusos.design.CassetteTest
 java -cp "$work/classes" com.android.documentsui.places.UsageTest
 java -cp "$work/classes" org.jesusos.fetch.ReadingsTest
 java -cp "$work/classes" org.jesusos.fetch.LiveTest
@@ -47,6 +48,7 @@ if (($#)); then
       packages_apps_Launcher3) project=packages/apps/Launcher3 ;;
       packages_apps_Messaging) project=packages/apps/Messaging ;;
       packages_apps_Settings) project=packages/apps/Settings ;;
+      packages_apps_Twelve) project=packages/apps/Twelve ;;
       packages_apps_LineageParts) project=packages/apps/LineageParts ;;
       packages_apps_DeskClock) project=packages/apps/DeskClock ;;
       packages_apps_ExactCalculator) project=packages/apps/ExactCalculator ;;
@@ -78,6 +80,7 @@ if (($#)); then
   resources packages/apps/LineageParts res
   resources packages/apps/SetupWizard app/src/main/res
   resources packages/apps/Updater app/src/main/res
+  resources packages/apps/Twelve app/src/main/res
   resources packages/apps/Dialer java/com/android/dialer/helplines/res
   recovery=$work/platform/bootable/recovery
   git clone -q --shared --no-checkout "$1/bootable/recovery" "$recovery"
@@ -96,6 +99,7 @@ if (($#)); then
   "$ui/apply.sh" check "$work/platform"
   java -cp "$work/classes" com.android.inputmethod.KeyboardResourcesCheck "$work/platform"
   java -cp "$work/classes" com.android.systemui.shade.QuickSettingsResourcesCheck "$work/platform"
+  java -cp "$work/classes" org.lineageos.twelve.PlayerResourcesCheck "$work/platform"
   for file in "$recovery/res-xxxhdpi/images/fastbootd.png" \
     "$work/platform/vendor/jesus/branding/lineage-sdk/lineage/res/res/values-uk/strings.xml"; do
     cp "$file" "$work/original"
