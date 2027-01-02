@@ -138,6 +138,7 @@ final class Observation {
     private final long deadline = SystemClock.elapsedRealtime() + READ_MS;
     private int visited, editableCount;
     private final ScreenText said = new ScreenText();
+    final AskFirst.Calculator calculator;
 
     /** What the text that is missing in {@link #screen} is about. The model never gets this. */
     Set<String> missed() {
@@ -240,6 +241,7 @@ final class Observation {
             throw new Blocked(
                     "protected", "This window is outside Phone Use. Take over on the phone.");
         packageName = focused;
+        calculator = Access.CALCULATOR.equals(packageName) ? new AskFirst.Calculator() : null;
         themeOnly = chatApps == null && ThemeScope.PACKAGE.equals(focused);
         if (!themeOnly && ThemeScope.PACKAGE.equals(focused) && !SettingsScope.allowed(root))
             throw new Blocked("protected", "This Settings page needs you. Take over on the phone.");
@@ -396,6 +398,18 @@ final class Observation {
         return index >= 0 && index < nodes.size() && hiddenCenter(nodes.get(index));
     }
 
+    // The only other positive Calculator dialog offers more time for a calculation.
+    private boolean longerTimeout(CharSequence label) {
+        if (label == null || label.length() == 0) return false;
+        try {
+            Resources res = service.getPackageManager().getResourcesForApplication(packageName);
+            int id = res.getIdentifier("ok_remove_timeout", "string", packageName);
+            return id != 0 && res.getString(id).equalsIgnoreCase(label.toString());
+        } catch (PackageManager.NameNotFoundException | Resources.NotFoundException e) {
+            return false;
+        }
+    }
+
     // DocumentsUI reuses the same positive button for grants, Save, Rename and New folder.
     // Match its own localized resources, and leave ambiguous buttons to the user.
     private boolean directoryGrant(CharSequence label) {
@@ -444,6 +458,11 @@ final class Observation {
             String print = print(node);
             add(print, box.flattenToString());
             container = emit(node, print, container, box);
+            if (calculator != null) {
+                String id = text(node.getViewIdResourceName());
+                calculator.observe(nodes.size() > listed ? listed : -1, id,
+                        "android:id/button1".equals(id) && longerTimeout(node.getText()));
+            }
             if (nodes.size() > listed) around.list(place, listed);
             if (node.isScrollable()) clip = new Rect(box);
         }
