@@ -136,7 +136,7 @@ javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d "$classes" \
     src/org/jesusos/assistant/LabPixels.java \
     src/org/jesusos/assistant/SharedDraft.java \
     src/org/jesusos/assistant/{CameraAskSession,LockAskRequest,PhoneResult,ChatRoute,ThreadHandoff,MobileStart,GatewayPin,SendToAgentInput,ScenarioModels,HandsetProduct}.java \
-    ../QuickChat/src/org/jesusos/assistant/{LiveAsk,LiveBlocks,LiveDiff,LivePlace,LiveReplyText,LiveReplySource,LiveReplyState,LiveReplySteps,LiveTouch,LiveUndo,QuickChat}.java \
+    ../QuickChat/src/org/jesusos/assistant/{LiveAsk,LiveBlocks,LiveClaim,LiveDiff,LivePlace,LiveRoom,LiveReplyText,LiveReplySource,LiveReplyState,LiveReplySteps,LiveTouch,LiveUndo,QuickChat,RewriteField}.java \
     tests/*.java ../QuickChat/tests/*.java
 java -cp "$classes" org.jesusos.assistant.QuickChatTest
 java -cp "$classes" org.jesusos.assistant.LiveAskTest

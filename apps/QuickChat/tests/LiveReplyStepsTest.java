@@ -213,7 +213,33 @@ public final class LiveReplyStepsTest {
         check(state.canReply() && state.answer().equals("Answer"));
     }
 
+    /** A phone in landscape, 411 dp high, with the keyboard of the app open. */
+    private static void room() {
+        float phone = 411;
+        check(LiveRoom.tight(phone, true, false, false));
+        check(LiveRoom.share(true, false, true, true, false) == .6f);
+        // Only then. The user's own prompt, the whole log and portrait keep what they had.
+        check(!LiveRoom.tight(phone, false, false, false));
+        check(!LiveRoom.tight(phone, true, true, false));
+        check(!LiveRoom.tight(phone, true, false, true));
+        check(!LiveRoom.tight(891, true, false, false));
+    }
+
+    private static void claims() {
+        LiveClaim claims = new LiveClaim();
+        int rewrite = claims.take();
+        check(claims.holds(rewrite));
+        // Another prompt opened. The late answer and the timeout of the first one do nothing.
+        int newer = claims.take();
+        check(!claims.holds(rewrite) && claims.holds(newer));
+        // Opening ends its own claim too, so its timeout can't open it twice.
+        claims.take();
+        check(!claims.holds(newer) && !claims.holds(rewrite));
+    }
+
     public static void main(String[] args) {
+        room();
+        claims();
         textOnlyAfterBack();
         lateRefusal();
         retiredInput();

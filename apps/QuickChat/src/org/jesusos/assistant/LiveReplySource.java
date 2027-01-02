@@ -100,11 +100,25 @@ final class LiveReplySource {
     final String excerpt;
     final boolean selection;
 
+    /** Whether the answer is still a rewrite, although its field and excerpt were given up. */
+    private final boolean retired;
+
     LiveReplySource(String name, String label, String field) {
         this(name, label, field, null, false);
     }
 
     LiveReplySource(String name, String label, String field, String excerpt, boolean selection) {
+        this(name, label, field, excerpt, selection, false);
+    }
+
+    private LiveReplySource(
+            String name,
+            String label,
+            String field,
+            String excerpt,
+            boolean selection,
+            boolean retired) {
+        this.retired = retired;
         this.excerpt = excerpt;
         this.selection = selection;
         this.name = name;
@@ -115,7 +129,7 @@ final class LiveReplySource {
     /** A new chat may use a fresh empty field, never the previous chat's occupied one. */
     LiveReplySource withoutReplacement(String inserted) {
         return field != null && field.equals(inserted)
-                ? new LiveReplySource(name, label, null)
+                ? new LiveReplySource(name, label, null, null, false, excerpt != null)
                 : this;
     }
 
@@ -126,7 +140,9 @@ final class LiveReplySource {
      * answer has none, and never gets the previous one.
      */
     LiveReplySource next(LiveReplySource asked) {
-        return asked == null ? this : asked;
+        if (asked != null) return asked;
+        // The reply goes out as an ordinary question, so its answer is no new text.
+        return retired ? new LiveReplySource(name, label, null) : this;
     }
 
     LiveReplySource forQuestion(boolean rewrite) {
@@ -193,6 +209,16 @@ final class LiveReplySource {
     String copyText(LiveReplyState reply, boolean stale) {
         if (field != null && !stale && (excerpt == null || insertText(reply) != null)) return null;
         return finishedText(reply, false);
+    }
+
+    /**
+     * The new text of a rewrite that can't go into the field. A lone text block is the replacement,
+     * spaces included.
+     */
+    String fallbackText(LiveReplyState reply) {
+        if (excerpt == null && !retired || copyText(reply, false) == null) return null;
+        String exact = finishedText(reply, true);
+        return exact != null ? exact : finishedText(reply, false);
     }
 
     private String finishedText(LiveReplyState reply, boolean rewrite) {
