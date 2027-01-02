@@ -1490,7 +1490,7 @@ index 0000000..441ee70
 +  </item>
 +</ripple>
 diff --git a/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml b/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml
-index 71c2977..60348f3 100644
+index 71c2977..4bf7186 100644
 --- a/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml
 +++ b/java/com/android/dialer/dialpadview/res/layout/dialpad_fragment.xml
 @@ -19,23 +19,25 @@
@@ -1523,7 +1523,7 @@ index 71c2977..60348f3 100644
      <!-- "Dialpad chooser" UI, shown only when the user brings up the
               Dialer while a call is already in progress.
               When this UI is visible, the other Dialer elements
-@@ -64,9 +66,47 @@
+@@ -64,9 +66,49 @@
        android:layout_centerHorizontal="true"
        android:contentDescription="@string/description_dial_button"
        android:src="@drawable/quantum_ic_call_vd_theme_24"
@@ -1556,6 +1556,8 @@ index 71c2977..60348f3 100644
 +        android:layout_width="wrap_content"
 +        android:layout_height="match_parent"
 +        android:background="@drawable/phone_key"
++        android:stateListAnimator="@null"
++        android:fontFamily="variable-label-large-emphasized"
 +        android:paddingHorizontal="12dp"
 +        android:maxWidth="92dp"
 +        android:maxLines="2"
