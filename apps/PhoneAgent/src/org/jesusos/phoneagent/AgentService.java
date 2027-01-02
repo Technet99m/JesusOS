@@ -28,6 +28,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.Button;
 import android.widget.TextView;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -350,7 +351,8 @@ public final class AgentService extends AccessibilityService {
         }
         if (run.interactive && run.target == null && !run.assistantFocused()) {
             // Allow brief focus transitions during a window update.
-            main.postDelayed(run::requireAssistant, 300);
+            // Android also needs time to find the app that the card hid.
+            main.postDelayed(run::requireAssistant, run.chat.card ? 1000 : 300);
             return;
         }
         if (run.bound == null) return;
@@ -549,7 +551,7 @@ public final class AgentService extends AccessibilityService {
         // Only a task the assistant started through TaskProvider is in its log.
         private final String requestId, manualId;
         private final boolean theme, desired, interactive;
-        private final int chatWindow;
+        private final ChatHold chat;
         private final GeneralTask general;
         private boolean switchSent;
         private Configuration beforeToggle;
@@ -572,8 +574,13 @@ public final class AgentService extends AccessibilityService {
         Run(MainActivity owner, String task, String id, int chatWindow) {
             requestId = owner == null ? id : null;
             manualId = owner == null ? null : id;
-            this.chatWindow = chatWindow;
             interactive = chatWindow >= 0;
+            List<AccessibilityWindowInfo> windows = interactive ? getWindows() : List.of();
+            chat =
+                    new ChatHold(
+                            chatWindow,
+                            QuickChatCard.floats(windows, chatWindow),
+                            QuickChatCard.under(windows));
             general = interactive ? null : new GeneralTask(task);
             desired = ThemeScope.ENABLE.equals(task);
             boolean lab = (getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0;
@@ -599,7 +606,9 @@ public final class AgentService extends AccessibilityService {
 
         private boolean assistantFocused() {
             return interactive
-                    ? InteractiveConsent.chatWindow(AgentService.this) == chatWindow
+                    ? chat.holds(
+                            InteractiveConsent.chatWindow(AgentService.this),
+                            QuickChatCard.app(getWindows()))
                     : focused(Access.ASSISTANT);
         }
 

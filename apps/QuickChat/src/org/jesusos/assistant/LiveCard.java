@@ -618,6 +618,10 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         }
         params.flags = flags();
         place();
+        // Phone Use looks for this view before it starts a task. Nothing else may have it, and
+        // the dialog over a screen that hides overlays doesn't count.
+        boolean phone = owner.sheet == null && state != null && state.mayUsePhone();
+        ((View) panel.getParent()).setId(phone ? R.id.live_local_run : View.NO_ID);
         if (owner.sheet == null)
             window.getSystemService(WindowManager.class)
                     .updateViewLayout((View) panel.getParent(), params);

@@ -114,23 +114,30 @@ final class InteractiveConsent {
                 .getString("state");
     }
 
-    /** Only a focused, visible chat qualifies, including during the wait for the first launch. */
+    /** Only a focused, visible chat in T3 Code or a visible Quick Chat card with a run counts. */
     static int chatWindow(AgentService service) {
         try {
-            for (AccessibilityWindowInfo window : service.getWindows()) {
-                if (!window.isFocused()) continue;
-                if (!window.isActive()
-                        || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) return -1;
-                AccessibilityNodeInfo root = window.getRoot();
-                if (root == null) return -1;
-                if (MobileChat.PACKAGE.contentEquals(name(root.getPackageName())))
-                    return Access.mobile(service) && MobileChat.visible(root, window.getId())
-                            ? window.getId()
-                            : -1;
-                return webChat(root) ? window.getId() : -1;
-            }
+            List<AccessibilityWindowInfo> windows = service.getWindows();
+            int chat = appChat(service, windows);
+            return chat >= 0 ? chat : QuickChatCard.window(windows);
         } catch (RuntimeException unavailable) {
             // A window or its client can go away during inspection.
+            return -1;
+        }
+    }
+
+    private static int appChat(AgentService service, List<AccessibilityWindowInfo> windows) {
+        for (AccessibilityWindowInfo window : windows) {
+            if (!window.isFocused()) continue;
+            if (!window.isActive()
+                    || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) return -1;
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root == null) return -1;
+            if (MobileChat.PACKAGE.contentEquals(name(root.getPackageName())))
+                return Access.mobile(service) && MobileChat.visible(root, window.getId())
+                        ? window.getId()
+                        : -1;
+            return webChat(root) ? window.getId() : -1;
         }
         return -1;
     }

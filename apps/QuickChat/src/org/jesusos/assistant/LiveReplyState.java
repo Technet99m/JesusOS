@@ -120,6 +120,9 @@ final class LiveReplyState {
     private Command command;
     private boolean refused, stopped, stopping, repeated;
 
+    /** Whether this only assumes that the run still goes on, until the first report about it. */
+    private boolean assumed;
+
     /** Whether the run is followed over a new connection that has not confirmed anything yet. */
     private boolean resumed;
 
@@ -171,6 +174,7 @@ final class LiveReplyState {
         begin();
         turnId = turn == null ? "" : turn;
         phase = Phase.WORKING;
+        assumed = true;
     }
 
     /** A text-only fallback can still observe this turn, but cannot restore or replay its input. */
@@ -207,7 +211,7 @@ final class LiveReplyState {
         phase = Phase.SENDING;
         turnId = reason = kind = "";
         truncated = reconnecting = resumed = rejected = false;
-        refused = stopped = stopping = queued = false;
+        refused = stopped = stopping = queued = assumed = false;
         ask = null;
         answer = "";
         phoneCalls = List.of();
@@ -290,6 +294,7 @@ final class LiveReplyState {
         // a status check without claiming a result or clearing the warning.
         if (stopUnclear() && (unknown || !terminal(next))) return learned;
         reconnecting = "offline".equals(why) && next != Phase.FAILED;
+        if (!reconnecting) assumed = false;
         if (next != phase && (next == Phase.WAITING || terminal(next))) seen = false;
         if (next == Phase.STOPPED) stopped = true;
         if (terminal(next)) stopping = false;
@@ -446,6 +451,7 @@ final class LiveReplyState {
     boolean checkStatus() {
         if (offer() != Offer.CHECK_STATUS) return false;
         phase = Phase.WORKING;
+        assumed = true;
         reconnect();
         return true;
     }
@@ -490,6 +496,14 @@ final class LiveReplyState {
 
     boolean running() {
         return phase == Phase.SENDING || phase == Phase.WORKING;
+    }
+
+    /**
+     * Whether the agent may start a phone task for this chat while the card shows it. Stop holds
+     * even if nothing ever confirmed it.
+     */
+    boolean mayUsePhone() {
+        return local && live() && !stopped && !assumed;
     }
 
     /** Whether the stream still has something to say. */

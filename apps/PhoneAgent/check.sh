@@ -87,6 +87,10 @@ mkdir "$work/mobile"
 mapfile -d '' mobile < <(find "$here/tests/mobile" -name '*.java' -print0)
 javac --release 11 -Xlint:all -Werror -d "$work/mobile" "${mobile[@]}" "$src/MobileChat.java"
 java -cp "$work/mobile" org.jesusos.phoneagent.MobileChatTest
+mkdir "$work/card"
+mapfile -d '' card < <(find "$here/tests/card" -name '*.java' -print0)
+javac --release 11 -Xlint:all -Werror -d "$work/card" "${card[@]}" "$src"/{QuickChatCard,ChatHold}.java
+java -cp "$work/card" org.jesusos.phoneagent.QuickChatCardTest
 if [[ -n ${ANDROID_ALL_JAR:-} ]]; then
     mkdir "$work/spans"
     mapfile -d '' spans < <(find "$here/tests/spans" -name '*.java' -print0)
