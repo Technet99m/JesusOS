@@ -309,7 +309,7 @@ index 075e999..598a779 100644
                />
            </shape>
 diff --git a/java/com/android/dialer/app/res/layout/call_log_fragment.xml b/java/com/android/dialer/app/res/layout/call_log_fragment.xml
-index 09780aa..e4501fb 100644
+index 09780aa..782b148 100644
 --- a/java/com/android/dialer/app/res/layout/call_log_fragment.xml
 +++ b/java/com/android/dialer/app/res/layout/call_log_fragment.xml
 @@ -18,6 +18,8 @@
@@ -354,7 +354,7 @@ index 09780aa..e4501fb 100644
      android:layout_gravity="center"
      android:gravity="center_vertical"/>
  
-+  <EditText
++  <com.android.dialer.dialpadview.PhoneSearchField
 +      android:id="@+id/phone_history_search"
 +      android:fontFamily="variable-body-medium"
 +      android:layout_width="match_parent"
@@ -1078,16 +1078,18 @@ index eb9cba8..b7276cb 100644
  
 diff --git a/java/com/android/dialer/dialpadview/PhoneLabel.java b/java/com/android/dialer/dialpadview/PhoneLabel.java
 new file mode 100644
-index 0000000..ae53506
+index 0000000..0a6db37
 --- /dev/null
 +++ b/java/com/android/dialer/dialpadview/PhoneLabel.java
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,65 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
 + */
 +package com.android.dialer.dialpadview;
 +
++import android.text.Layout;
++import android.text.StaticLayout;
 +import android.text.TextPaint;
 +import android.widget.TextView;
 +
@@ -1097,26 +1099,52 @@ index 0000000..ae53506
 +
 +  /** The given text size, or the largest smaller one at which every word fits into the width. */
 +  public static float fit(TextView label, float textSize, int width) {
-+    float widest = widestWord(label, textSize);
++    return fit(label, label.getText(), textSize, width);
++  }
++
++  /** Like {@link #fit(TextView, float, int)}, with all lines inside the height as well. */
++  static float fit(
++      TextView label, CharSequence text, float textSize, int width, int height, int maxLines) {
++    float size = fit(label, text, textSize, width);
++    while (size > 1 && !fits(label, text, size, width, height, maxLines)) {
++      size--;
++    }
++    return size;
++  }
++
++  private static float fit(TextView label, CharSequence text, float textSize, int width) {
++    float widest = widestWord(label, text, textSize);
 +    if (widest <= width) {
 +      return textSize;
 +    }
 +    float smaller = (float) Math.floor(textSize * width / widest);
 +    // Rounded glyph widths don't shrink evenly.
-+    while (smaller > 1 && widestWord(label, smaller) > width) {
++    while (smaller > 1 && widestWord(label, text, smaller) > width) {
 +      smaller--;
 +    }
 +    return Math.max(1, smaller);
 +  }
 +
-+  static float widestWord(TextView label, float textSize) {
++  static float widestWord(TextView label, CharSequence text, float textSize) {
 +    TextPaint paint = new TextPaint(label.getPaint());
 +    paint.setTextSize(textSize);
 +    float widest = 0;
-+    for (String word : label.getText().toString().split("\\s+")) {
++    for (String word : text.toString().split("\\s+")) {
 +      widest = Math.max(widest, paint.measureText(word));
 +    }
 +    return widest;
++  }
++
++  private static boolean fits(
++      TextView label, CharSequence text, float textSize, int width, int height, int maxLines) {
++    TextPaint paint = new TextPaint(label.getPaint());
++    paint.setTextSize(textSize);
++    Layout layout =
++        StaticLayout.Builder.obtain(text, 0, text.length(), paint, Math.max(0, width))
++            .setIncludePad(label.getIncludeFontPadding())
++            .setUseLineSpacingFromFallbacks(true)
++            .build();
++    return layout.getLineCount() <= maxLines && layout.getHeight() <= height;
 +  }
 +}
 diff --git a/java/com/android/dialer/dialpadview/PhoneMark.java b/java/com/android/dialer/dialpadview/PhoneMark.java
@@ -1209,10 +1237,10 @@ index 0000000..7e5877b
 +}
 diff --git a/java/com/android/dialer/dialpadview/PhoneRecentsButton.java b/java/com/android/dialer/dialpadview/PhoneRecentsButton.java
 new file mode 100644
-index 0000000..96f792c
+index 0000000..9988a3d
 --- /dev/null
 +++ b/java/com/android/dialer/dialpadview/PhoneRecentsButton.java
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,44 @@
 +/*
 + * SPDX-FileCopyrightText: The JesusOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1220,9 +1248,6 @@ index 0000000..96f792c
 +package com.android.dialer.dialpadview;
 +
 +import android.content.Context;
-+import android.text.Layout;
-+import android.text.StaticLayout;
-+import android.text.TextPaint;
 +import android.util.AttributeSet;
 +import android.util.TypedValue;
 +import android.widget.Button;
@@ -1244,14 +1269,13 @@ index 0000000..96f792c
 +  @Override
 +  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
 +    int padding = getCompoundPaddingLeft() + getCompoundPaddingRight();
-+    int widest = (int) Math.ceil(PhoneLabel.widestWord(this, usualTextSize)) + padding;
++    int widest = (int) Math.ceil(PhoneLabel.widestWord(this, getText(), usualTextSize)) + padding;
 +    int width = Math.min(MeasureSpec.getSize(widthMeasureSpec), Math.max(usualWidth, widest));
 +    int height =
 +        MeasureSpec.getSize(heightMeasureSpec) - getCompoundPaddingTop() - getCompoundPaddingBottom();
-+    float textSize = PhoneLabel.fit(this, usualTextSize, width - padding);
-+    while (textSize > 1 && !fits(textSize, width - padding, height)) {
-+      textSize--;
-+    }
++    float textSize =
++        PhoneLabel.fit(
++            this, getText(), usualTextSize, width - padding, height, getMaxLines());
 +    if (textSize != getTextSize()) {
 +      setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
 +    }
@@ -1260,16 +1284,101 @@ index 0000000..96f792c
 +    }
 +    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 +  }
++}
+diff --git a/java/com/android/dialer/dialpadview/PhoneSearchField.java b/java/com/android/dialer/dialpadview/PhoneSearchField.java
+new file mode 100644
+index 0000000..5f28378
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/PhoneSearchField.java
+@@ -0,0 +1,48 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.dialpadview;
 +
-+  private boolean fits(float textSize, int width, int height) {
-+    TextPaint paint = new TextPaint(getPaint());
-+    paint.setTextSize(textSize);
-+    Layout text =
-+        StaticLayout.Builder.obtain(getText(), 0, getText().length(), paint, Math.max(0, width))
-+            .setIncludePad(getIncludeFontPadding())
-+            .setUseLineSpacingFromFallbacks(true)
-+            .build();
-+    return text.getLineCount() <= getMaxLines() && text.getHeight() <= height;
++import android.content.Context;
++import android.text.SpannableString;
++import android.text.Spanned;
++import android.text.style.AbsoluteSizeSpan;
++import android.util.AttributeSet;
++import androidx.appcompat.widget.AppCompatEditText;
++
++/** A search field of one line. Only its hint gets smaller to fit, never the text typed into it. */
++public final class PhoneSearchField extends AppCompatEditText {
++  private float hintSize;
++
++  public PhoneSearchField(Context context, AttributeSet attrs) {
++    super(context, attrs);
++    hintSize = getTextSize();
++  }
++
++  @Override
++  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++    CharSequence hint = getHint();
++    if (hint != null) {
++      int width =
++          MeasureSpec.getSize(widthMeasureSpec)
++              - getCompoundPaddingLeft()
++              - getCompoundPaddingRight();
++      float size =
++          PhoneLabel.fit(this, hint.toString(), getTextSize(), width, Integer.MAX_VALUE, 1);
++      boolean styled = hint instanceof Spanned;
++      if (size < getTextSize() ? !styled || size != hintSize : styled) {
++        hintSize = size;
++        setHint(size < getTextSize() ? withSize(hint.toString(), size) : hint.toString());
++      }
++    }
++    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++  }
++
++  private static CharSequence withSize(String hint, float size) {
++    SpannableString text = new SpannableString(hint);
++    text.setSpan(
++        new AbsoluteSizeSpan((int) size), 0, hint.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
++    return text;
++  }
++}
+diff --git a/java/com/android/dialer/dialpadview/PhoneSearchLabel.java b/java/com/android/dialer/dialpadview/PhoneSearchLabel.java
+new file mode 100644
+index 0000000..9a88631
+--- /dev/null
++++ b/java/com/android/dialer/dialpadview/PhoneSearchLabel.java
+@@ -0,0 +1,36 @@
++/*
++ * SPDX-FileCopyrightText: The JesusOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.dialer.dialpadview;
++
++import android.content.Context;
++import android.util.AttributeSet;
++import android.util.TypedValue;
++import androidx.appcompat.widget.AppCompatTextView;
++
++/** The hint of a closed search field. Its text gets smaller when it doesn't fit into the field. */
++public final class PhoneSearchLabel extends AppCompatTextView {
++  private final float usualTextSize;
++
++  public PhoneSearchLabel(Context context, AttributeSet attrs) {
++    super(context, attrs);
++    usualTextSize = getTextSize();
++  }
++
++  @Override
++  protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++    int width =
++        MeasureSpec.getSize(widthMeasureSpec) - getCompoundPaddingLeft() - getCompoundPaddingRight();
++    int height =
++        MeasureSpec.getSize(heightMeasureSpec) - getCompoundPaddingTop() - getCompoundPaddingBottom();
++    if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
++      height = Integer.MAX_VALUE;
++    }
++    float textSize = PhoneLabel.fit(this, getText(), usualTextSize, width, height, getMaxLines());
++    if (textSize != getTextSize()) {
++      setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
++    }
++    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 +  }
 +}
 diff --git a/java/com/android/dialer/dialpadview/res/drawable/phone_answer.xml b/java/com/android/dialer/dialpadview/res/drawable/phone_answer.xml
@@ -1882,7 +1991,7 @@ index f352901..00e14f6 100644
  </shape>
 \ No newline at end of file
 diff --git a/java/com/android/dialer/main/impl/toolbar/res/layout/expanded_search_bar.xml b/java/com/android/dialer/main/impl/toolbar/res/layout/expanded_search_bar.xml
-index 35b7900..1163aca 100644
+index 35b7900..2e19bc1 100644
 --- a/java/com/android/dialer/main/impl/toolbar/res/layout/expanded_search_bar.xml
 +++ b/java/com/android/dialer/main/impl/toolbar/res/layout/expanded_search_bar.xml
 @@ -32,11 +32,12 @@
@@ -1892,7 +2001,8 @@ index 35b7900..1163aca 100644
 -      app:tint="?colorIcon" />
 +      app:tint="@color/phone_accent" />
  
-   <EditText
+-  <EditText
++  <com.android.dialer.dialpadview.PhoneSearchField
        android:forceDarkAllowed="false"
        android:id="@+id/search_view"
 +      android:fontFamily="variable-body-medium"
@@ -1918,7 +2028,7 @@ index 35b7900..1163aca 100644
 +      app:tint="@color/phone_accent" />
  </RelativeLayout>
 diff --git a/java/com/android/dialer/main/impl/toolbar/res/layout/toolbar_layout.xml b/java/com/android/dialer/main/impl/toolbar/res/layout/toolbar_layout.xml
-index 0df4fa2..554ad22 100644
+index 0df4fa2..b825a2d 100644
 --- a/java/com/android/dialer/main/impl/toolbar/res/layout/toolbar_layout.xml
 +++ b/java/com/android/dialer/main/impl/toolbar/res/layout/toolbar_layout.xml
 @@ -20,6 +20,8 @@
@@ -1946,7 +2056,8 @@ index 0df4fa2..554ad22 100644
 -            app:tint="@color/searchbar_icon_color" />
 +            app:tint="@color/phone_accent" />
  
-         <TextView
+-        <TextView
++        <com.android.dialer.dialpadview.PhoneSearchLabel
              android:id="@+id/search_box_start_search"
 +            android:fontFamily="variable-body-medium"
 +            android:textColor="@color/phone_muted"
