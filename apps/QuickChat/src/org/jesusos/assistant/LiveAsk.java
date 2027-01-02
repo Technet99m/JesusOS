@@ -125,6 +125,38 @@ final class LiveAsk {
     }
 
     /**
+     * Whether the whole log goes to the heading of {@code now}. {@code kept} is the place to stay
+     * at, or -1. Someone who reads further up when the first request comes is left alone. One that
+     * replaces another has to be read from its heading, wherever the user was in the old one.
+     */
+    static boolean toStart(LiveAsk before, LiveAsk now, boolean fresh, boolean atEnd, int kept) {
+        if (now == null) return false;
+        if (arrived(before, now)) return fresh || atEnd || before != null;
+        return fresh && kept < 0;
+    }
+
+    /** Where the user was in the whole log while a keyboard takes its place on a short screen. */
+    static final class Place {
+        private Object chat;
+        private LiveAsk ask;
+        private int at;
+
+        void hide(Object chat, LiveAsk ask, int at) {
+            this.chat = chat;
+            this.ask = ask;
+            this.at = at;
+        }
+
+        /** The place, or -1 if this isn't the same request in the same chat. Forgets it. */
+        int back(Object chat, LiveAsk ask) {
+            boolean same = this.ask != null && this.chat == chat && this.ask.same(ask);
+            this.chat = null;
+            this.ask = null;
+            return same ? at : -1;
+        }
+    }
+
+    /**
      * The touch that a click comes from. Clicks of a keyboard or a screen reader have none. A click
      * runs some time after its touch, when the next one may have begun already. Clicks and ends both
      * run in the order of the touches, so the oldest touch that hasn't ended is the click's own.

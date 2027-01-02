@@ -120,6 +120,42 @@ public final class LiveAskTest {
         check(!LiveAsk.arrived(first, null) && !LiveAsk.arrived(null, null));
     }
 
+    /** What the whole log does in {@code to}, after a keyboard hid it at {@code at}. */
+    private static int shownAgain(Object from, LiveAsk before, int at, Object to, LiveAsk now) {
+        LiveAsk.Place place = new LiveAsk.Place();
+        place.hide(from, before, at);
+        int kept = place.back(to, now);
+        // It is only good for once.
+        check(place.back(from, before) == -1);
+        return LiveAsk.toStart(before, now, true, true, kept) ? -1 : kept;
+    }
+
+    private static void places() {
+        LiveAsk a = ask("a", "1", List.of()), again = ask("a", "1", List.of());
+        LiveAsk changed = ask("a", "2", List.of()), b = ask("b", "1", List.of());
+        Object chat = new Object(), other = new Object();
+        // Top, middle and end of the same request stay. All others start at the heading.
+        for (int at : new int[] {0, 300, 1200}) {
+            check(shownAgain(chat, a, at, chat, again) == at);
+            check(shownAgain(chat, a, at, chat, changed) == -1);
+            check(shownAgain(chat, a, at, chat, b) == -1);
+            check(shownAgain(chat, a, at, other, a) == -1);
+            check(shownAgain(chat, a, at, other, b) == -1);
+        }
+        check(new LiveAsk.Place().back(chat, a) == -1);
+
+        // Another request in place of this one, read from the middle or the end.
+        check(LiveAsk.toStart(a, b, false, false, -1) && LiveAsk.toStart(a, b, true, false, 300));
+        check(LiveAsk.toStart(a, changed, false, false, -1));
+        // The first one, while the user reads further up, or at the end.
+        check(!LiveAsk.toStart(null, a, false, false, -1));
+        check(LiveAsk.toStart(null, a, false, true, -1));
+        // The same one drawn again, and none.
+        check(!LiveAsk.toStart(a, again, false, true, -1));
+        check(!LiveAsk.toStart(a, again, true, true, 300));
+        check(!LiveAsk.toStart(a, null, true, true, -1));
+    }
+
     /** Android may deliver the next touch before the click of the last one has run. */
     private static void queuedTouches() {
         LiveAsk ask = approval("access", "Exclude this app from Phone Use?", true);
@@ -209,6 +245,7 @@ public final class LiveAskTest {
         guard();
         approvals();
         arrivals();
+        places();
         queuedTouches();
         touches();
         draft();
