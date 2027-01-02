@@ -828,14 +828,15 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
     }
 
     /** Only from a tap on what {@code shown} says. {@code how} is accept, decline or answers. */
-    void answer(LiveAsk shown, String how, boolean obscured) {
+    void answer(LiveAsk shown, String how, LiveAsk.Touch touch) {
         LiveAsk now = ask();
         if (now == null || !now.same(shown) || locked()) return;
         Map<String, List<String>> answers = null;
         if (how.equals("answers") && (answers = chat.picks.complete(now)) == null) return;
         boolean forPhone = phoneAsk() != null;
         if (!forPhone && (chat.stream == null || answering())) return;
-        if (!chat.guard.takes(now, obscured, SystemClock.uptimeMillis())) return;
+        long began = touch.began(SystemClock.uptimeMillis());
+        if (!chat.guard.takes(now, touch.obscured(), began)) return;
         if (forPhone) {
             phone.answer(now, how, "", () -> {});
             changed();

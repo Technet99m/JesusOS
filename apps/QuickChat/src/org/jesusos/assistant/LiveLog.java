@@ -303,13 +303,20 @@ final class LiveLog {
                 });
     }
 
-    /** What the agent wants to do, without the buttons. */
-    View ask(LiveAsk ask, LiveAsk.Picks picks, Runnable changed, Consumer<String> write) {
+    /** What the agent wants to do, without the buttons. {@code whole} is false if it's cut off. */
+    View ask(
+            LiveAsk ask,
+            boolean whole,
+            LiveAsk.Picks picks,
+            Runnable changed,
+            Consumer<String> write) {
         LinearLayout out = column();
         if (!ask.question()) {
             TextView title = text(R.style.LiveText_Title);
             title.setText(ask.title.isEmpty() ? window.getString(title(ask.kind)) : ask.title);
             out.addView(title);
+            boolean notesFirst = ask.notesFirst(whole);
+            if (notesFirst) for (String note : ask.notes) note(out, note);
             if (!ask.text.isEmpty()) {
                 TextView text = text(R.style.LiveText_Quote);
                 text.setText(ask.kind.equals("message") ? "“" + ask.text + "”" : ask.text);
@@ -319,7 +326,7 @@ final class LiveLog {
                 quote.topMargin = dp(8);
                 out.addView(text, quote);
             }
-            for (String note : ask.notes) note(out, note);
+            if (!notesFirst) for (String note : ask.notes) note(out, note);
             if (ask.cut) note(out, window.getString(R.string.live_ask_cut));
             return out;
         }

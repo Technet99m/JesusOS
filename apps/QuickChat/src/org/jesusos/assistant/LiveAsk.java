@@ -1,5 +1,6 @@
 package org.jesusos.assistant;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -91,8 +92,111 @@ final class LiveAsk {
         return !questions.isEmpty();
     }
 
+    /** What the main button does for an approval. */
+    enum Main {
+        ALLOW,
+        /** Opens the whole log, where the button to allow it is below the request. */
+        SHOW_ALL,
+        /** Only T3 Code can allow it. */
+        OPEN_CHAT
+    }
+
+    /** Nothing is allowed from a card that hides a part of it. Refusing is always possible. */
+    Main main(boolean whole) {
+        if (!canAllow) return Main.OPEN_CHAT;
+        return whole ? Main.ALLOW : Main.SHOW_ALL;
+    }
+
+    /**
+     * Whether the app comes before the text when not all of it is visible. Phone Use gives a heading
+     * and the app. A command from the agent has neither, and is itself what matters most.
+     */
+    boolean notesFirst(boolean whole) {
+        return !whole && !title.isEmpty();
+    }
+
     boolean same(LiveAsk other) {
         return other != null && id.equals(other.id) && seen.equals(other.seen);
+    }
+
+    /** Whether {@code now} is another request than the one shown before. */
+    static boolean arrived(LiveAsk before, LiveAsk now) {
+        return now != null && !now.same(before);
+    }
+
+    /**
+     * Whether the whole log goes to the heading of {@code now}. {@code kept} is the place to stay
+     * at, or -1. Someone who reads further up when the first request comes is left alone. One that
+     * replaces another has to be read from its heading, wherever the user was in the old one.
+     */
+    static boolean toStart(LiveAsk before, LiveAsk now, boolean fresh, boolean atEnd, int kept) {
+        if (now == null) return false;
+        if (arrived(before, now)) return fresh || atEnd || before != null;
+        return fresh && kept < 0;
+    }
+
+    /** Where the user was in the whole log while a keyboard takes its place on a short screen. */
+    static final class Place {
+        private Object chat;
+        private LiveAsk ask;
+        private int at;
+
+        void hide(Object chat, LiveAsk ask, int at) {
+            this.chat = chat;
+            this.ask = ask;
+            this.at = at;
+        }
+
+        /** The place, or -1 if this isn't the same request in the same chat. Forgets it. */
+        int back(Object chat, LiveAsk ask) {
+            boolean same = this.ask != null && this.chat == chat && this.ask.same(ask);
+            this.chat = null;
+            this.ask = null;
+            return same ? at : -1;
+        }
+    }
+
+    /**
+     * The touch that a click comes from. Clicks of a keyboard or a screen reader have none. A click
+     * runs some time after its touch, when the next one may have begun already. Clicks and ends both
+     * run in the order of the touches, so the oldest touch that hasn't ended is the click's own.
+     */
+    static final class Touch {
+        private static final class Down {
+            final long time;
+            final boolean covered;
+
+            Down(long time, boolean covered) {
+                this.time = time;
+                this.covered = covered;
+            }
+        }
+
+        private final ArrayDeque<Down> open = new ArrayDeque<>();
+
+        /** {@code time} is when the finger went down. It also names the touch. */
+        void begin(long time, boolean obscured) {
+            open.add(new Down(time, obscured));
+        }
+
+        /** Call after the click of this touch. Later touches stay. */
+        void end(long time) {
+            while (!open.isEmpty() && open.peek().time <= time) open.remove();
+        }
+
+        /** When the newest touch began, or 0. */
+        long last() {
+            return open.isEmpty() ? 0 : open.peekLast().time;
+        }
+
+        /** When a click that arrives {@code now} began. */
+        long began(long now) {
+            return open.isEmpty() ? now : open.peek().time;
+        }
+
+        boolean obscured() {
+            return !open.isEmpty() && open.peek().covered;
+        }
     }
 
     /**
@@ -117,8 +221,9 @@ final class LiveAsk {
             since = now;
         }
 
-        boolean takes(LiveAsk ask, boolean obscured, long now) {
-            if (ask == null || used || obscured || now - since < SETTLE_MS) return false;
+        /** {@code began} is when the finger went down, however late the tap arrives. */
+        boolean takes(LiveAsk ask, boolean obscured, long began) {
+            if (ask == null || used || obscured || began - since < SETTLE_MS) return false;
             if (!Objects.equals(ask.id, id) || !Objects.equals(ask.seen, seen)) return false;
             used = true;
             return true;

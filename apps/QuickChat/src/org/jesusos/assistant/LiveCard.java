@@ -77,8 +77,16 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
     private String shownSteps = "", shownAsk = "", shownActs = "";
     private LiveChat shownChat;
 
-    /** Whether something lies over the button that is being pressed. */
-    private boolean obscured;
+    /** The request in the body, or null. */
+    private LiveAsk askShown;
+
+    private final LiveAsk.Place concealed = new LiveAsk.Place();
+
+    /** Whether the small card hides a part of the open approval. */
+    private boolean clipped;
+
+    /** When the button was touched, and whether something lay over it. */
+    private final LiveAsk.Touch touch = new LiveAsk.Touch();
 
     LiveCard(LiveReply owner) {
         this.owner = owner;
@@ -232,11 +240,16 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         ((ImageView) old.findViewById(R.id.live_picture)).setImageBitmap(null);
         panel = null;
         drawn = shownSteps = shownAsk = shownActs = "";
+        askShown = null;
+        concealed.back(null, null);
+        clipped = false;
         growing = null;
         growingSteps = null;
         shownChat = null;
         typing = false;
         old.listen(null);
+        // The end of a touch never arrives in a window that is gone.
+        untouch(touch.last());
         if (owner.sheet == null)
             window.getSystemService(WindowManager.class).removeViewImmediate(host);
         window = null;
@@ -368,12 +381,17 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         @Override
         public boolean dispatchTouchEvent(MotionEvent event) {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
-                obscured =
+                touch.begin(
+                        event.getDownTime(),
                         (event.getFlags()
                                         & (MotionEvent.FLAG_WINDOW_IS_OBSCURED
                                                 | MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))
-                                != 0;
-            return super.dispatchTouchEvent(event);
+                                != 0);
+            boolean used = super.dispatchTouchEvent(event);
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+                untouch(event.getDownTime());
+            return used;
         }
 
         /** The keyboard only opens for a focused window, once it is connected to the field. */
@@ -382,6 +400,11 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             super.onWindowFocusChanged(focused);
             if (focused) post(LiveCard.this::keyboard);
         }
+    }
+
+    /** A button posts its click when the finger goes up. So this is posted too, after it. */
+    private void untouch(long down) {
+        app.getMainExecutor().execute(() -> touch.end(down));
     }
 
     /** Once for every prompt. After that it is the user who opens and closes the keyboard. */
@@ -512,6 +535,11 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                 });
         // The short card doesn't scroll. A drag there opens or folds it.
         panel.findViewById(R.id.live_scroll).setOnTouchListener((v, event) -> !scrolls());
+        panel.findViewById(R.id.live_scroll)
+                .addOnLayoutChangeListener(
+                        (v, l, t, r, b, wasL, wasT, wasR, wasB) -> {
+                            if (clips() != clipped) v.post(this::clip);
+                        });
         actions();
     }
 
@@ -595,7 +623,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         }
         List<Act> acts = acts(chat, state, ask);
         body(chat, state, ask, acts, full, compose);
-        status(chat, state, ask, compose);
+        status(chat, state, ask, acts, compose);
 
         // The comparison of old and new text is where the user decides about it.
         boolean deciding =
@@ -733,7 +761,14 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
 
     private List<Act> copy(LiveChat chat) {
         String text = owner.copyInstead(chat);
-        return List.of(new Act(R.string.live_copy, true, () -> owner.copy(text)));
+        return List.of(new Act(copyLabel(chat), true, () -> owner.copy(text)));
+    }
+
+    /** With little room the button says that it worked, as a line of its own would hide the text. */
+    private int copyLabel(LiveChat chat) {
+        return tight() && chat.note == R.string.live_copied
+                ? R.string.live_copied_short
+                : R.string.live_copy;
     }
 
     /** Whether the whole log shows the answer with a code block. The comparison has none. */
@@ -754,9 +789,14 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                 out.add(new Act(R.string.live_stop, false, owner::stop));
                 return out;
             }
-            if (ask.canAllow) out.add(new Act(allow(ask.kind), true, null, ask, "accept"));
+            LiveAsk.Main main = ask.main(owner.steps.full() || !clipped);
+            if (main == LiveAsk.Main.ALLOW)
+                out.add(new Act(allow(ask.kind), true, null, ask, "accept"));
+            else if (main == LiveAsk.Main.SHOW_ALL)
+                out.add(new Act(R.string.live_more, true, owner::dragUp));
             else out.add(new Act(R.string.live_open_chat, true, owner::openChat));
-            if (ask.editable || ask.canExplain)
+            // The whole log has this one too. Here the longer label needs the room.
+            if (main != LiveAsk.Main.SHOW_ALL && (ask.editable || ask.canExplain))
                 out.add(
                         new Act(
                                 R.string.live_edit,
@@ -778,11 +818,29 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         if (offer == 0 && owner.copyInstead(chat) != null) out.addAll(0, copy(chat));
         if (rewrite) {
             String text = chat.source.insertText(state);
-            out.add(new Act(R.string.live_copy, false, () -> owner.copy(text)));
+            out.add(new Act(copyLabel(chat), false, () -> owner.copy(text)));
         } else if (state.live()) {
             if (!state.stopping()) out.add(new Act(R.string.live_stop, false, owner::stop));
         } else out.add(new Act(R.string.live_close, false, owner::close));
         return out;
+    }
+
+    /** Whether the small card hides a part of an approval right now. */
+    private boolean clips() {
+        if (panel == null || owner.steps.full() || owner.steps.writing()) return false;
+        LiveAsk ask = owner.ask();
+        if (ask == null || ask.question()) return false;
+        ScrollView scroll = panel.findViewById(R.id.live_scroll);
+        return !LiveRoom.whole(scroll.getChildAt(0).getHeight(), scroll.getHeight());
+    }
+
+    /** Changes the main button with the room there is. The new one is not for a tap on its way. */
+    private void clip() {
+        boolean now = clips();
+        if (panel == null || now == clipped) return;
+        clipped = now;
+        owner.chat.guard.shown(owner.ask(), true, SystemClock.uptimeMillis());
+        draw();
     }
 
     private static int allow(String kind) {
@@ -857,6 +915,11 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             if (i > 0) place.setMarginStart(dp(8));
             press(button, act);
             row.addView(button, place);
+            if (act.label == R.string.live_copied_short) {
+                // Set once it is on screen, so that a screen reader says it.
+                button.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                button.post(() -> button.setStateDescription(app.getString(R.string.live_copied)));
+            }
         }
     }
 
@@ -865,8 +928,12 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                 v -> {
                     if (owner.quiet()) return;
                     if (act.label != R.string.live_close) owner.closing = false;
-                    if (act.ask != null) owner.answer(act.ask, act.how, obscured);
-                    else if (act.label == R.string.live_reply || act.label == R.string.live_draft)
+                    // The room may have changed since the button was drawn.
+                    if ("accept".equals(act.how) && clips()) clip();
+                    else if (act.ask != null) owner.answer(act.ask, act.how, touch);
+                    else if (act.label == R.string.live_reply
+                            || act.label == R.string.live_draft
+                            || act.label == R.string.live_more)
                         owner.moved(act.tap);
                     else act.tap.run();
                 });
@@ -883,7 +950,8 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         return project.isEmpty() || project.equals(name) ? name : name + " · " + project;
     }
 
-    private void status(LiveChat chat, LiveReplyState state, LiveAsk ask, boolean compose) {
+    private void status(
+            LiveChat chat, LiveReplyState state, LiveAsk ask, List<Act> acts, boolean compose) {
         int line = 0;
         if (compose) {
             if (owner.listening) line = R.string.live_listening;
@@ -911,7 +979,9 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             line = R.string.live_working;
         }
         String said = line == 0 ? "" : app.getString(line);
-        if (line == 0 && chat.note != 0) said = app.getString(chat.note, chat.source.label);
+        boolean onButton = acts.stream().anyMatch(a -> a.label == R.string.live_copied_short);
+        if (line == 0 && chat.note != 0 && !onButton)
+            said = app.getString(chat.note, chat.source.label);
         // Without room for both, the answer and Copy say enough.
         else if (line == 0
                 && !compose
@@ -1018,18 +1088,28 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                                 + " "
                                 + problem(state);
         boolean fresh = !key.equals(drawn), atEnd = !scroll.canScrollVertically(1);
+        boolean arrived = LiveAsk.arrived(askShown, ask);
+        int place = -1;
         if (fresh) {
             // Only another view of the chat starts over. Its end must not move the text away from
             // someone who reads it.
             boolean same = drawn.startsWith(full + " ") && !empty;
-            int place = full && same && !atEnd ? scroll.getScrollY() : -1;
+            boolean reading = !atEnd || ask != null && !arrived;
+            if (full && same && reading) place = scroll.getScrollY();
+            else if (empty && drawn.startsWith("true "))
+                concealed.hide(chat, askShown, scroll.getScrollY());
+            else if (!empty) {
+                int before = concealed.back(chat, ask);
+                if (full) place = before;
+            }
             drawn = key;
             growing = null;
             growingSteps = null;
             shownSteps = shownAsk = "";
             body.removeAllViews();
             if (!empty) build(body, chat, state, full, diff);
-            if (place >= 0) scroll.post(() -> scroll.scrollTo(0, place));
+            int kept = place;
+            if (kept >= 0) scroll.post(() -> scroll.scrollTo(0, kept));
         }
         scroll.setVerticalScrollBarEnabled(full);
         scroll.setVisibility(empty ? View.GONE : View.VISIBLE);
@@ -1049,9 +1129,17 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
             growing.view.setVisibility(answer.isEmpty() ? View.GONE : View.VISIBLE);
             asked(body.findViewById(R.id.live_ask), chat, ask, acts, full, compose);
         }
-        if (full && (fresh || atEnd) && (state.live() || fresh)) follow(scroll, state, body, fresh);
+        // A request is read from its start. After that the user scrolls. Picking an answer or
+        // drawing the same request again moves nothing.
+        boolean start = LiveAsk.toStart(askShown, ask, fresh, atEnd, place);
+        askShown = ask;
+        if (full && ask != null) {
+            if (start) scroll.post(() -> start(scroll, body));
+        } else if (full && (fresh || atEnd) && (state.live() || fresh))
+            follow(scroll, state, body, fresh);
         else if (!full && state.live() && ask == null) follow(scroll, state, body, false);
-        else if (!full && fresh) scroll.post(() -> scroll.scrollTo(0, 0));
+        // The card may still be at the end of the steps it followed.
+        else if (!full && (fresh || arrived)) scroll.post(() -> scroll.scrollTo(0, 0));
         if (!full && !compose && ask == null && !state.live()) panel.post(this::more);
     }
 
@@ -1139,6 +1227,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         StringBuilder key = new StringBuilder();
         if (ask != null) {
             key.append(ask.seen).append(full).append(compose).append(owner.answering());
+            key.append(!full && clipped);
             for (LiveAsk.Question q : ask.questions) {
                 key.append('|').append(chat.picks.other(q));
                 for (LiveAsk.Choice c : q.choices) key.append(chat.picks.on(q, c.value));
@@ -1154,6 +1243,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         into.addView(
                 log.ask(
                         ask,
+                        full || !clipped,
                         chat.picks,
                         () -> {
                             if (panel != null) draw();
@@ -1165,6 +1255,12 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         place.topMargin = dp(12);
         into.addView(row, place);
         buttons(row, acts, true);
+    }
+
+    /** Shows the open request from its heading on. Its buttons are below it. */
+    private void start(ScrollView scroll, LinearLayout body) {
+        View ask = panel == null ? null : body.findViewById(R.id.live_ask);
+        if (ask != null) scroll.scrollTo(0, Math.max(0, ask.getTop() - dp(8)));
     }
 
     /** A running answer shows its newest lines. A finished one is read from its question. */
