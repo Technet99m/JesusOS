@@ -2437,7 +2437,7 @@ index 103da9e..afdfc4e 100644
        android:visibility="gone"
        android:scaleType="center"
 diff --git a/java/com/android/dialer/searchfragment/list/NewSearchFragment.java b/java/com/android/dialer/searchfragment/list/NewSearchFragment.java
-index 8998d2b..888bfcf 100644
+index 8998d2b..a1e5bb2 100644
 --- a/java/com/android/dialer/searchfragment/list/NewSearchFragment.java
 +++ b/java/com/android/dialer/searchfragment/list/NewSearchFragment.java
 @@ -35,6 +35,7 @@ import android.widget.FrameLayout.LayoutParams;
@@ -2462,6 +2462,53 @@ index 8998d2b..888bfcf 100644
    @Override
    public void onSaveInstanceState(Bundle outState) {
      super.onSaveInstanceState(outState);
+@@ -274,6 +282,10 @@ public final class NewSearchFragment extends Fragment
+   public void setQuery(String query, CallInitiationType.Type callInitiationType) {
+     this.query = query;
+     this.callInitiationType = callInitiationType;
++    if (isRegularSearch()) {
++      // A number left over from the dialpad must not be called or messaged instead of this one.
++      rawNumber = null;
++    }
+     if (adapter != null) {
+       adapter.setQuery(query, rawNumber);
+       adapter.setSearchActions(getActions());
+diff --git a/java/com/android/dialer/searchfragment/list/SearchAdapter.java b/java/com/android/dialer/searchfragment/list/SearchAdapter.java
+index 660dc01..f06d113 100644
+--- a/java/com/android/dialer/searchfragment/list/SearchAdapter.java
++++ b/java/com/android/dialer/searchfragment/list/SearchAdapter.java
+@@ -117,7 +117,7 @@ public final class SearchAdapter extends RecyclerView.Adapter<ViewHolder> {
+           .setAction(
+               searchCursorManager.getSearchAction(position),
+               position,
+-              TextUtils.isEmpty(rawNumber) ? query : rawNumber);
++              getActionNumber());
+     } else if (holder instanceof LocationPermissionViewHolder) {
+       // No-op
+     } else {
+@@ -143,13 +143,21 @@ public final class SearchAdapter extends RecyclerView.Adapter<ViewHolder> {
+   }
+ 
+   public void setQuery(String query, @Nullable String rawNumber) {
++    String oldActionNumber = getActionNumber();
+     this.query = query;
+     this.rawNumber = rawNumber;
+-    if (searchCursorManager.setQuery(query)) {
++    boolean updated = searchCursorManager.setQuery(query);
++    // The actions shown hold the number they are for, also when the results stay the same.
++    if (updated || !TextUtils.equals(oldActionNumber, getActionNumber())) {
+       notifyDataSetChanged();
+     }
+   }
+ 
++  /** Returns the number that the search actions are for. */
++  private String getActionNumber() {
++    return TextUtils.isEmpty(rawNumber) ? query : rawNumber;
++  }
++
+   /** Sets the actions to be shown at the bottom of the search results. */
+   void setSearchActions(List<Integer> actions) {
+     if (searchCursorManager.setSearchActions(actions)) {
 diff --git a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml b/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
 index 919eea7..d1daa07 100644
 --- a/java/com/android/dialer/searchfragment/list/res/layout/fragment_search.xml
