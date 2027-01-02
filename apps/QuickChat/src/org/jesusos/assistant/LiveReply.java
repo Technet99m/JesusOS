@@ -920,11 +920,11 @@ final class LiveReply implements PhoneUseWatch.Listener, LiveLine.Listener, Live
         return c.edit == Edit.INSERT && c.state != null && c.source.insertText(c.state) != null;
     }
 
-    /** The finished text, if the user has to take it to the field themselves. Or null. */
+    /** The new text, if the user has to take it to the field themselves. Or null. */
     String copyInstead(LiveChat c) {
         return c.state == null || canInsert(c) || canUndo(c)
                 ? null
-                : c.source.fallbackText(c.state, c.edit == Edit.CLOSED && c.inserted == null);
+                : c.source.fallbackText(c.state);
     }
 
     private void invalidateDraft() {

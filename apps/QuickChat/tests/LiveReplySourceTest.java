@@ -160,25 +160,30 @@ public final class LiveReplySourceTest {
         LiveReplySource found = new LiveReplySource(APP, "Chat", "handle", "Test draft", true);
         LiveReplySource unbound = new LiveReplySource("text", "", null, "Test draft", true);
         check(unbound.insertText(done) == null);
-        check("Updated draft".equals(unbound.fallbackText(done, false)));
+        check("Updated draft".equals(unbound.fallbackText(done)));
         check("Updated draft".equals(found.insertText(done)));
-        check(found.fallbackText(done, false) == null);
+        check(found.fallbackText(done) == null);
         // Phone Use refused the field later, and the handle is gone.
         LiveReplySource retired = found.withoutReplacement("handle");
         check(retired.insertText(done) == null);
-        check("Updated draft".equals(retired.fallbackText(done, true)));
+        check("Updated draft".equals(retired.fallbackText(done)));
         // Spaces at the ends belong to the new text, as with Replace.
         LiveReplyState spaced = reply("complete", "```text\n tomorrow \n```", false);
         check(" tomorrow ".equals(found.insertText(spaced)));
-        check(" tomorrow ".equals(unbound.fallbackText(spaced, false)));
-        check(" tomorrow ".equals(retired.fallbackText(spaced, true)));
+        check(" tomorrow ".equals(unbound.fallbackText(spaced)));
+        check(" tomorrow ".equals(retired.fallbackText(spaced)));
         check(" tomorrow ".equals(LiveBlocks.of(spaced.answer()).get(0).text));
-        check("Plain".equals(unbound.fallbackText(reply("complete", "Plain", false), false)));
+        check("Plain".equals(unbound.fallbackText(reply("complete", "Plain", false))));
+        // Phone Use starting retires the fields of every chat. That makes no other answer new text.
+        LiveReplyState other = reply("complete", "Dark mode is on", false);
+        check(chat("field").withoutReplacement("field").fallbackText(other) == null);
+        check(retired.withoutReplacement(retired.field).fallbackText(done) != null);
+        check(retired.next(null).fallbackText(other) == null);
         // An ordinary question over an app never meant its answer for a field.
-        check(chat(null).fallbackText(done, false) == null);
+        check(chat(null).fallbackText(done) == null);
         for (String phase : new String[] {"working", "failed", "interrupted"})
-            check(unbound.fallbackText(reply(phase, "Updated draft", false), false) == null);
-        check(unbound.fallbackText(reply("complete", "Updated", true), false) == null);
+            check(unbound.fallbackText(reply(phase, "Updated draft", false)) == null);
+        check(unbound.fallbackText(reply("complete", "Updated", true)) == null);
     }
 
     private static void rewriteField() {

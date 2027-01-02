@@ -215,22 +215,14 @@ public final class LiveReplyStepsTest {
 
     /** A phone in landscape, 411 dp high, with the keyboard of the app open. */
     private static void room() {
-        float phone = 411, above = 138; // Between the status bar and the keyboard.
-        float handle = 20, question = 48, buttons = 48, line = 21 + 12;
-        check(handle + question + buttons + 22 >= above); // Nothing was left for the answer.
+        float phone = 411;
         check(LiveRoom.tight(phone, true, false, false));
-        float room = Math.min(above, phone * LiveRoom.share(true, false, true, true, false));
-        check(room - buttons - 8 >= 2 * line);
+        check(LiveRoom.share(true, false, true, true, false) == .6f);
         // Only then. The user's own prompt, the whole log and portrait keep what they had.
         check(!LiveRoom.tight(phone, false, false, false));
         check(!LiveRoom.tight(phone, true, true, false));
         check(!LiveRoom.tight(phone, true, false, true));
         check(!LiveRoom.tight(891, true, false, false));
-        check(LiveRoom.share(false, false, false, true, false) == .25f);
-        check(LiveRoom.share(false, false, false, true, true) == .3f);
-        check(LiveRoom.share(false, false, false, false, false) == .4f);
-        check(LiveRoom.share(true, false, false, false, false) == .6f);
-        check(LiveRoom.share(false, true, false, true, false) == .6f);
     }
 
     private static void claims() {

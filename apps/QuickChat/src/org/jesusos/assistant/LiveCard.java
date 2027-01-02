@@ -600,7 +600,13 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         // The comparison of old and new text is where the user decides about it.
         boolean deciding =
                 diff(chat, state, full) && (owner.canInsert(chat) || owner.canUndo(chat));
-        boolean row = state != null && !compose && (!full || deciding) && !acts.isEmpty();
+        // The whole log has the other actions elsewhere, and a code block its own Copy.
+        if (full && !deciding)
+            acts =
+                    owner.copyInstead(chat) == null || code(chat, state)
+                            ? List.of()
+                            : copy(chat);
+        boolean row = state != null && !compose && !acts.isEmpty();
         visible(R.id.live_actions, row);
         if (row) {
             View around = panel.findViewById(R.id.live_actions);
@@ -725,6 +731,18 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                 .setEnabled(unsent && (chat.about != null || !chat.held()));
     }
 
+    private List<Act> copy(LiveChat chat) {
+        String text = owner.copyInstead(chat);
+        return List.of(new Act(R.string.live_copy, true, () -> owner.copy(text)));
+    }
+
+    /** Whether the whole log shows the answer with a code block. The comparison has none. */
+    private static boolean code(LiveChat chat, LiveReplyState state) {
+        return !diff(chat, state, true)
+                && LiveBlocks.of(state.answer()).stream()
+                        .anyMatch(block -> block.kind == LiveBlocks.Kind.CODE);
+    }
+
     /** What the user can do now, most useful first. */
     private List<Act> acts(LiveChat chat, LiveReplyState state, LiveAsk ask) {
         List<Act> out = new ArrayList<>();
@@ -756,10 +774,8 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
                             chat.unsent() ? R.string.live_draft : R.string.live_reply,
                             false,
                             owner::write));
-        String instead = owner.copyInstead(chat);
         // Nothing can be replaced here, so the text itself comes first.
-        if (instead != null && offer == 0)
-            out.add(0, new Act(R.string.live_copy, true, () -> owner.copy(instead)));
+        if (offer == 0 && owner.copyInstead(chat) != null) out.addAll(0, copy(chat));
         if (rewrite) {
             String text = chat.source.insertText(state);
             out.add(new Act(R.string.live_copy, false, () -> owner.copy(text)));
@@ -900,7 +916,6 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         else if (line == 0
                 && !compose
                 && !tight()
-                && chat.source.excerpt != null
                 && owner.copyInstead(chat) != null)
             said = app.getString(R.string.live_copy_instead);
         // Close asked first, because there is unsent text.
