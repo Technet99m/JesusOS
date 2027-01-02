@@ -1,5 +1,6 @@
 package org.jesusos.assistant;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -118,34 +119,46 @@ final class LiveAsk {
         return other != null && id.equals(other.id) && seen.equals(other.seen);
     }
 
-    /** The touch that a click comes from. Clicks of a keyboard or a screen reader have none. */
+    /**
+     * The touch that a click comes from. Clicks of a keyboard or a screen reader have none. A click
+     * runs some time after its touch, when the next one may have begun already. Clicks and ends both
+     * run in the order of the touches, so the oldest touch that hasn't ended is the click's own.
+     */
     static final class Touch {
-        private boolean on, covered;
-        private long down;
+        private static final class Down {
+            final long time;
+            final boolean covered;
+
+            Down(long time, boolean covered) {
+                this.time = time;
+                this.covered = covered;
+            }
+        }
+
+        private final ArrayDeque<Down> open = new ArrayDeque<>();
 
         /** {@code time} is when the finger went down. It also names the touch. */
         void begin(long time, boolean obscured) {
-            on = true;
-            down = time;
-            covered = obscured;
+            open.add(new Down(time, obscured));
         }
 
-        /** Call after the click of this touch. Does nothing once another touch has begun. */
+        /** Call after the click of this touch. Later touches stay. */
         void end(long time) {
-            if (down == time) on = false;
+            while (!open.isEmpty() && open.peek().time <= time) open.remove();
         }
 
-        long down() {
-            return down;
+        /** When the newest touch began, or 0. */
+        long last() {
+            return open.isEmpty() ? 0 : open.peekLast().time;
         }
 
         /** When a click that arrives {@code now} began. */
         long began(long now) {
-            return on ? down : now;
+            return open.isEmpty() ? now : open.peek().time;
         }
 
         boolean obscured() {
-            return on && covered;
+            return !open.isEmpty() && open.peek().covered;
         }
     }
 

@@ -242,7 +242,7 @@ final class LiveCard implements LiveReplyPanel.Listener, LiveLog.Listener {
         typing = false;
         old.listen(null);
         // The end of a touch never arrives in a window that is gone.
-        untouch(touch.down());
+        untouch(touch.last());
         if (owner.sheet == null)
             window.getSystemService(WindowManager.class).removeViewImmediate(host);
         window = null;

@@ -82,6 +82,7 @@ public final class LiveAskTest {
         check(!g.takes(ask, touch.obscured(), touch.began(1740)));
         check(!g.takes(ask, touch.obscured(), touch.began(9000)));
         // Down before the button was there at all.
+        touch.end(1620);
         touch.begin(900, false);
         check(!g.takes(ask, touch.obscured(), touch.began(9000)));
         // That touch is over. A screen reader or a keyboard clicks without one.
@@ -92,8 +93,9 @@ public final class LiveAskTest {
         g.again(2000);
         touch.begin(2700, true);
         check(touch.obscured() && !g.takes(ask, touch.obscured(), touch.began(2800)));
-        // The late end of one touch leaves the next one alone.
+        // The end of one touch leaves the next one alone.
         touch.begin(2750, true);
+        check(touch.began(2900) == 2700 && touch.last() == 2750);
         touch.end(2700);
         check(touch.obscured() && touch.began(2900) == 2750);
         touch.end(2750);
@@ -101,6 +103,34 @@ public final class LiveAskTest {
         touch.begin(2950, false);
         check(g.takes(ask, touch.obscured(), touch.began(3000)));
         check(!g.takes(ask, touch.obscured(), touch.began(3100)));
+    }
+
+    /** Android may deliver the next touch before the click of the last one has run. */
+    private static void queuedTouches() {
+        LiveAsk ask = approval("access", "Exclude this app from Phone Use?", true);
+        LiveAsk.Touch touch = new LiveAsk.Touch();
+        Guard g = new Guard();
+        g.shown(ask, false, 1000);
+        // Too early, and up at 1740. Then a finger goes down anywhere on the card.
+        touch.begin(1620, false);
+        touch.begin(1850, false);
+        check(!g.takes(ask, touch.obscured(), touch.began(1900)));
+        touch.end(1620);
+        // The second touch counts for its own click.
+        check(g.takes(ask, touch.obscured(), touch.began(1910)));
+        touch.end(1850);
+
+        // Nor does a clear touch uncover the one before it, or the other way round.
+        g.again(2000);
+        touch.begin(3000, true);
+        touch.begin(3100, false);
+        check(!g.takes(ask, touch.obscured(), touch.began(3200)));
+        touch.end(3000);
+        touch.begin(3300, true);
+        check(g.takes(ask, touch.obscured(), touch.began(3400)));
+        // The window is gone, and every touch in it.
+        touch.end(touch.last());
+        check(touch.began(3500) == 3500 && !touch.obscured() && touch.last() == 0);
     }
 
     /** The text in the field only goes to the request it was written for. */
@@ -163,6 +193,7 @@ public final class LiveAskTest {
     public static void main(String[] args) {
         guard();
         approvals();
+        queuedTouches();
         touches();
         draft();
         picks();
