@@ -137,6 +137,27 @@ Keep both variables and any [private trust inputs](trust.md) unchanged between `
 
 Run `verify` immediately before every handset build. Keep the signing files unchanged through the build and ensure `PRODUCT_CERTIFICATE_OVERRIDES` does not replace any app's signer. Run `apply` again after any certificate change. The policy build tracks the certificate digest in the staged `keys.conf` and can otherwise reuse a stale signer on an incremental build. Always check the resulting APKs and policy together.
 
+### Include Telex on the OnePlus
+
+The [Telex build wrapper](../../apps/Relay/build.sh) reads the pinned Android source tree from a local [Telex monorepo](https://github.com/Technet99m/Telex) checkout. It works with a sibling directory named `telex` (or the old `relay` directory) or the path in `RELAY_SOURCE`. Fetch the revision containing the [Android build inputs](https://github.com/Technet99m/Telex/tree/3b8be5d6a95652670ab6e10080c351144a2c8693/android) before building. The wrapper extracts only the approved Git tree, so desktop updates and local edits do not affect handset builds. Builds that omit Telex need no access to that repository.
+
+Use a private Linux x86-64 build directory outside Git, JDK 21, Android SDK 36, Build Tools 36.0.0, CMake 3.22.1 and NDKs 27.2.12479018 and 28.2.13676358. Staging defaults to Build Tools 35.0.0. If only 36.0.0 is installed, set `JESUSOS_AAPT2` to `$ANDROID_HOME/build-tools/36.0.0/aapt2`. Each build directory must be new. Keep the checkout, Gradle cache and APK private. The app ID and hash are embedded in the APK.
+
+Telex retains the Relay package name and signing identity for in-place updates. Register a separate [Telegram application](https://core.telegram.org/api/obtaining_api_id) for `org.jesusos.relay`. Put its numeric ID and 32-character hash in separate owner-only files. Use the same APK and independently checked SHA-256 for both product staging steps.
+
+```bash
+export RELAY_SOURCE=/absolute/path/to/telex
+export RELAY_API_ID_FILE=/absolute/private/relay/id
+export RELAY_API_HASH_FILE=/absolute/private/relay/hash
+"$manifest/apps/Relay/build.sh" handset /absolute/private/relay/build
+export JESUSOS_RELAY_APK=/absolute/private/relay/build/TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/app.apk
+export JESUSOS_RELAY_SHA256='replace-with-verified-lowercase-sha256'
+```
+
+Give Soong a dedicated `vendor/lineage-priv/keys/relay/` directory with mode 700 and the [certificate template](handset-certificate.bp.example) as `Android.bp`, replacing `jesusos_client` with `jesusos_relay`. Keep `jesusos_relay.x509.pem` and owner-only `jesusos_relay.pk8` there. Preserve this identity across updates. After assembly, verify the signer with `apksigner verify --print-certs` and run `zipalign -c -P 16 4` on `product/app/JesusRelay/JesusRelay.apk`. Telex runs as an ordinary app with Android permission prompts. Leave both staging variables unset to omit it.
+
+For isolated UI testing, use `build.sh emulator /absolute/private/relay/test`. This builds a credential-free x86-64 debug APK in `TMessagesProj_AppStandalone/build/outputs/apk/afat/debug/app.apk`. Live sign-in requires the configured client. This fork uses the standalone notification path without Google services. Upstream reserves passkeys and Firebase phone-number verification for its own app. Retain the Telegram API disclosure, sponsored messages and [API terms](https://core.telegram.org/api/terms). Provide the pinned source, patch and build scripts under the [upstream license](https://github.com/TelegramMessenger/Telegram-Android/blob/6121048fa20114a8a44534ffad0758a5587be63d/LICENSE) when distributing builds.
+
 ### Include the ARM64 WireGuard test app
 
 Build the [WireGuard Live](../../networking/wireguard/Live/README.md) APK with only the stored `lib/arm64-v8a/libwg.so`. Verify its checksum independently. Set both values for `apply` and `verify`, or leave both unset to omit the app.
@@ -159,7 +180,7 @@ source build/envsetup.sh
 breakfast instantnoodlep userdebug
 test "$TARGET_PRODUCT" = lineage_instantnoodlep && test "$TARGET_BUILD_VARIANT" = userdebug || exit 1
 "$stage" verify "$receipts" || exit 1
-m -j4 Ardia FDroid JesusAssistant JesusPhoneAgent ${JESUSOS_MOBILE_APK:+JesusMobile} ${JESUSOS_WG_APK:+JesusWireGuard} JesusShortcutOverlay JesusRuntime selinux_policy precompiled_sepolicy
+m -j4 Ardia FDroid JesusAssistant JesusPhoneAgent ${JESUSOS_MOBILE_APK:+JesusMobile} ${JESUSOS_WG_APK:+JesusWireGuard} ${JESUSOS_RELAY_APK:+JesusRelay} JesusShortcutOverlay JesusRuntime selinux_policy precompiled_sepolicy
 ```
 
 The peer is a product-only JNI library. Soong must select its product variant even on devices with product interface enforcement off. Use a private scratch directory outside the platform checkout for the APK check. Set `test_dir` to its absolute path and make the SDK and JDK available.

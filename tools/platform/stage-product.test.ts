@@ -703,21 +703,21 @@ with zipfile.ZipFile(path, "w") as apk:
         createHash("sha256").update(readFileSync(vpn)).digest("hex"),
     ];
   };
-  const stageWg = (args: string[], action = "apply") =>
+  const stageHandset = (args: string[], action = "apply") =>
     run(action, evidence, [...local, ...mobile, "JESUSOS_ARCH=arm64", ...args]);
-  expect(stageWg(liveFixture("valid")).stderr.toString()).toContain(
+  expect(stageHandset(liveFixture("valid")).stderr.toString()).toContain(
     "separate signing identity",
   );
   disposable();
   for (const variant of ["compressed", "wrong-package", "x86"])
-    expect(stageWg(liveFixture(variant)).exitCode).not.toBe(0);
+    expect(stageHandset(liveFixture(variant)).exitCode).not.toBe(0);
   const wg = liveFixture("valid");
-  expect(stageWg([wg[0]]).exitCode).not.toBe(0);
+  expect(stageHandset([wg[0]]).exitCode).not.toBe(0);
   expect(
-    stageWg([...wg, "JESUSOS_WG_SHA256=" + "0".repeat(64)]).exitCode,
+    stageHandset([...wg, "JESUSOS_WG_SHA256=" + "0".repeat(64)]).exitCode,
   ).not.toBe(0);
   expect(existsSync(join(staged, "JesusWireGuard"))).toBe(false);
-  const imported = stageWg(wg);
+  const imported = stageHandset(wg);
   expect(imported.exitCode, imported.stderr.toString()).toBe(0);
   expect(
     readFileSync(join(staged, "JesusWireGuard/Android.bp"), "utf8"),
@@ -725,9 +725,86 @@ with zipfile.ZipFile(path, "w") as apk:
   expect(readFileSync(join(staged, "product.mk"), "utf8")).toContain(
     "PRODUCT_PACKAGES += JesusWireGuard",
   );
-  expect(stageWg(wg, "verify").exitCode).toBe(0);
+  expect(stageHandset(wg, "verify").exitCode).toBe(0);
+  const relay = join(root, "Relay.apk");
+  const relayKeys = join(cwd, "vendor/lineage-priv/keys/relay");
+  mkdirSync(relayKeys, { mode: 0o700 });
+  file(
+    join(relayKeys, "Android.bp"),
+    readFileSync(join(keys, "Android.bp"), "utf8").replaceAll(
+      name,
+      "jesusos_relay",
+    ),
+  );
+  const relayPub = join(relayKeys, "jesusos_relay.x509.pem");
+  copyFileSync(wgPub, relayPub);
+  expect(stageHandset(wg, "verify").stderr.toString()).toContain(
+    "WireGuard requires a separate signing identity",
+  );
+  copyFileSync(pub, relayPub);
+  copyFileSync(priv, join(relayKeys, "jesusos_relay.pk8"));
+  const relayFixture = (variant = "valid") => {
+    const result = Bun.spawnSync([
+      "python3",
+      "-IBc",
+      `import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as apk:
+    manifest = 'E: manifest\\n  A: package="org.jesusos.relay"\\n  E: application\\n'
+    variant = sys.argv[2]
+    if variant == "wrong-package":
+        manifest = manifest.replace("jesusos.relay", "telegram.messenger")
+    elif variant in ("testOnly", "debuggable", "sharedUserId"):
+        manifest += f"    A: android:{variant}(0x1)=true\\n"
+    apk.writestr("AndroidManifest.xml", manifest)
+    apk.writestr("classes.dex", "fixture")
+    machine = 62 if variant == "x86" else 183
+    header = b"\\x7fELF\\x02\\x01" + bytes(10) + b"\\x03\\x00" + machine.to_bytes(2, "little")
+    apk.writestr("lib/arm64-v8a/libtmessages.49.so", header)
+    if variant != "missing":
+        apk.writestr("lib/arm64-v8a/libtwidget.so", header, compress_type=8 if variant == "compressed" else 0)
+`,
+      relay,
+      variant,
+    ]);
+    expect(result.exitCode).toBe(0);
+    return [
+      "JESUSOS_RELAY_APK=" + relay,
+      "JESUSOS_RELAY_SHA256=" +
+        createHash("sha256").update(readFileSync(relay)).digest("hex"),
+    ];
+  };
+  expect(stageHandset(relayFixture()).stderr.toString()).toContain(
+    "Telex requires a separate signing identity",
+  );
+  disposable();
+  for (const variant of [
+    "wrong-package",
+    "debuggable",
+    "testOnly",
+    "sharedUserId",
+    "x86",
+    "compressed",
+    "missing",
+  ]) {
+    expect(stageHandset(relayFixture(variant)).exitCode).not.toBe(0);
+  }
+  const messenger = relayFixture();
+  expect(stageHandset([messenger[0]]).exitCode).not.toBe(0);
+  expect(
+    stageHandset([...messenger, "JESUSOS_RELAY_SHA256=" + "0".repeat(64)])
+      .exitCode,
+  ).not.toBe(0);
+  const combined = stageHandset([...wg, ...messenger]);
+  expect(combined.exitCode, combined.stderr.toString()).toBe(0);
+  const bp = readFileSync(join(staged, "JesusRelay/Android.bp"), "utf8");
+  expect(bp).toContain('certificate: ":jesusos_relay"');
+  expect(bp).not.toContain("privileged:");
+  expect(readFileSync(join(staged, "product.mk"), "utf8")).toContain(
+    "PRODUCT_PACKAGES += JesusRelay",
+  );
+  expect(stageHandset([...wg, ...messenger], "verify").exitCode).toBe(0);
   expect(arm("verify").exitCode).not.toBe(0);
   expect(arm().exitCode).toBe(0);
   disposable();
   expect(arm("verify").exitCode).not.toBe(0);
-}, 20000);
+}, 40000);

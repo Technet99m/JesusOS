@@ -81,6 +81,44 @@ def manifest_tree(apk):
     )
 
 
+def stage_relay(module):
+    module.mkdir()
+    apk = module / "Relay.apk"
+    copy_apk(apk, "JESUSOS_RELAY")
+    with ZipFile(apk) as archive:
+        names = archive.namelist()
+        libs = [name for name in names if name.startswith("lib/") and name.endswith(".so")]
+        if (len(names) != len(set(names)) or "classes.dex" not in names
+                or not archive.getinfo("classes.dex").file_size
+                or not {"lib/arm64-v8a/libtmessages.49.so", "lib/arm64-v8a/libtwidget.so"} <= set(libs)):
+            sys.exit("Expected the complete Telex application")
+        for name in libs:
+            with archive.open(name) as library:
+                header = library.read(20)
+            if (not re.fullmatch(r"lib/arm64-v8a/[^/]+\.so", name)
+                    or archive.getinfo(name).compress_type != 0
+                    or not header.startswith(b"\x7fELF\x02\x01") or header[16:20] != b"\x03\x00\xb7\x00"):
+                sys.exit("Expected uncompressed ARM64 Telex libraries")
+    manifest = manifest_tree(apk)
+    if (re.findall(r'^\s*A: package="([^"]+)"', manifest, re.M) != ["org.jesusos.relay"]
+            or not re.search(r"^\s*E: application\b", manifest, re.M)
+            or re.search(r"^\s*E: instrumentation\b|^\s*A: .*:sharedUserId\(", manifest, re.M)
+            or re.search(r"^\s*A: .*:(?:debuggable|testOnly)\([^)]+\)=(?!false$)", manifest, re.M)):
+        sys.exit("Expected the org.jesusos.relay release application")
+    (module / "Android.bp").write_text("""android_app_import {
+    name: "JesusRelay",
+    apk: "Relay.apk",
+    product_specific: true,
+    certificate: ":jesusos_relay",
+    optional_uses_libs: [
+        "com.google.android.maps",
+        "com.sec.android.app.multiwindow",
+        "org.apache.http.legacy",
+    ],
+}
+""")
+
+
 def stage_wireguard(module):
     module.mkdir()
     apk = module / "Live.apk"
@@ -136,7 +174,9 @@ def stage(module, target):
 
 if __name__ == "__main__":
     try:
-        if sys.argv[2] == "wireguard-arm64":
+        if sys.argv[2] == "relay-arm64":
+            stage_relay(Path(sys.argv[1]))
+        elif sys.argv[2] == "wireguard-arm64":
             stage_wireguard(Path(sys.argv[1]))
         else:
             stage(Path(sys.argv[1]), sys.argv[2])

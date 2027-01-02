@@ -65,11 +65,21 @@ if __name__ == "__main__":
     try:
         stage = Path(sys.argv[1])
         bind(stage, check_identity())
+        if (stage / "JesusRelay").is_dir():
+            keys = KEYS.parent / "relay"
+            digest = check_identity(keys, "jesusos_relay")
+            signer = public_key(keys / "jesusos_relay.x509.pem")
+            others = [PUBLIC, *KEYS.parent.glob("*.x509.pem"), *KEYS.parent.glob("wireguard/*.x509.pem")]
+            if any(signer == public_key(cert) for cert in others):
+                sys.exit("Telex requires a separate signing identity")
+            with (stage / "JesusRelay/Android.bp").open("a") as bp:
+                bp.write(f"// Telex certificate sha256 {digest}\n")
         if (stage / "JesusWireGuard").is_dir():
             keys = KEYS.parent / "wireguard"
             digest = check_identity(keys, "jesusos_wg")
             signer = public_key(keys / "jesusos_wg.x509.pem")
-            if any(signer == public_key(cert) for cert in [PUBLIC, *KEYS.parent.glob("*.x509.pem")]):
+            others = [PUBLIC, *KEYS.parent.glob("*.x509.pem"), *KEYS.parent.glob("relay/*.x509.pem")]
+            if any(signer == public_key(cert) for cert in others):
                 sys.exit("WireGuard requires a separate signing identity")
             with (stage / "JesusWireGuard/Android.bp").open("a") as bp:
                 bp.write(f"// WireGuard certificate sha256 {digest}\n")
